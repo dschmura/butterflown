@@ -5,6 +5,7 @@ en:
       flag: "Flags"
       block_report: "Block reports"
       author_reveal: "Author reveals"
+      operator_intervention: "Operator interventions"
     actions:
       flag:
         created: "flagged something"
@@ -14,6 +15,8 @@ en:
       author_reveal:
         created: "revealed who wrote an anonymous memory"
         updated: "updated an author reveal"
+      operator_intervention:
+        created: "changed roles here as an operator"
       membership:
         memories_cleared: "deleted the memories of someone removed for cause"
       block_report:
@@ -29,6 +32,8 @@ en:
   users:
     deleted_account:
       workspace_name: "A deleted account"
+  operator_interventions:
+    removal_reason: "Removed for cause by an operator"
   activerecord:
     attributes:
       memory:
@@ -100,6 +105,17 @@ en:
           attributes:
             base:
               no_block: "There is no block to report"
+        operator_intervention:
+          attributes:
+            operator:
+              not_an_operator: "isn't an operator"
+              a_member_here: "is a member of this community, so another operator steps in"
+            appointed_as:
+              not_a_promotion: "must be a higher role than the one they have"
+            appointed:
+              not_a_member_here: "must be another current member of this community"
+            removed:
+              not_an_admin_here: "must be a current admin or owner of this community"
         flag:
           attributes:
             flaggable:

@@ -35,6 +35,14 @@ module Moderation
       end
     end
 
+    # Every intervention, reason and all, except in a community the operator belongs to; the admins'
+    # log shows them without the reason.
+    def interventions
+      return [] unless operator?
+
+      OperatorIntervention.where.not(workspace_id: @operator.memberships.kept.select(:workspace_id)).order(created_at: :desc).to_a
+    end
+
     private
 
     def handled(items) = operator? ? items.select { |item| item.handled_by?(@operator) } : []
