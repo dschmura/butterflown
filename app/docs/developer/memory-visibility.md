@@ -22,7 +22,7 @@ and at least one of these grants it:
 
 - They wrote it.
 - They were named on it (`MemoryAccess`), and it is shared beyond its author: `specific_people` or `community`. Setting a memory back to `only_me` hides it from everyone named on it, without deleting the names, so sharing it again restores them (the spec's "Sharing again"). A screen that re-shares should show the author who that brings back.
-- They are tagged on one of its resources, and it is shared beyond its author ([Tags](tags)).
+- The author mentioned them on one of its resources, and it is shared beyond its author ([Mentions](mentions)). A keyword [tag](tags) grants nothing.
 - It is shared with the community and they are a member or admin, or it is also opened to guests.
 
 Admins and the owner have no override. They see a private memory only when its author names them.

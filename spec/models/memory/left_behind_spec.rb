@@ -137,13 +137,13 @@ RSpec.describe Memory, type: :model do
       expect(Memory.where(author: author).pluck(:id)).to eq([ kept_elsewhere.id ])
     end
 
-    it "takes the memory's resources and tags with it" do
+    it "takes the memory's resources and mentions with it" do
       private_memory = memory
-      private_memory.resources.first.tag(by: author, name: "A cousin")
+      private_memory.resources.first.mention(by: author, name: "A cousin")
       author_membership.leave!
 
       expect { Memory.purge_left_behind(now: 1.year.from_now) }
-        .to change(MemoryResource, :count).by(-1).and change(Tag, :count).by(-1)
+        .to change(MemoryResource, :count).by(-1).and change(Mention, :count).by(-1)
     end
   end
 

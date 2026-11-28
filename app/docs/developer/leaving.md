@@ -39,9 +39,9 @@ An anonymous credit never carries the former-member label, since that label woul
 ## What happens to their memories
 
 - **Shared memories stay.** `community` and `specific_people` memories keep their audience. The visibility rules never asked whether the author is still a member ([Memory visibility](memory-visibility)).
-- **Private memories are held for 90 days, then purged.** `Memory.purge_left_behind(now:)` destroys "only me" memories, including ones the author had already deleted, whose author left or was removed more than 90 days ago, with their resources and tags. `LeftBehindMemoriesSweepJob` calls it daily.
+- **Private memories are held for 90 days, then purged.** `Memory.purge_left_behind(now:)` destroys "only me" memories, including ones the author had already deleted, whose author left or was removed more than 90 days ago, with their resources, mentions and tags. `LeftBehindMemoriesSweepJob` calls it daily.
 - **The departing person loses sight** of everything in that community, because every grant needs them to be a member.
-- **Pending tags naming them become unnamed.** Approved tags stay approved. Tags elsewhere are untouched.
+- **Pending mentions naming them become unnamed.** Approved mentions stay approved. Mentions elsewhere are untouched.
 
 ## The exit page
 
@@ -65,11 +65,11 @@ Both rules read the membership as it is now, not a copy taken when the person le
 
 ## Deleting an account
 
-Deleting an account follows the same rule in every community at once, after a 30-day hold. The users row then stays as a tombstone, because shared memories, approved tags and the tags the person made all point at it; destroying it would cascade those tags away. The model refuses to destroy a deleted account.
+Deleting an account follows the same rule in every community at once, after a 30-day hold. The users row then stays as a tombstone, because shared memories, approved mentions and the mentions the person made all point at it; destroying it would cascade those mentions away. The model refuses to destroy a deleted account.
 
 ### Asking: `User#request_deletion!(remove_name: false)`
 
-1. **They leave every community now** through `Membership#leave!`, so pending tags unname and shared memories are credited exactly as on leaving. With `remove_name: true` their name comes off those memories now too. A removal for cause stays as it was, so those memories stay hidden.
+1. **They leave every community now** through `Membership#leave!`, so pending mentions unname and shared memories are credited exactly as on leaving. With `remove_name: true` their name comes off those memories now too. A removal for cause stays as it was, so those memories stay hidden.
 2. **They are signed out everywhere.** Their email, password, passkeys and OAuth links stay, so they can sign in to cancel.
 3. **`deletion_requested_at` is stamped,** with the name choice in `deletion_removes_name`. Asking again doesn't restart the clock.
 

@@ -8,7 +8,7 @@ keywords: preset contributor participant reader guest member capabilities post r
 
 A community has four roles: owner, admin, member and guest. Members come in three presets, which decide what they may add to the community. Everyone can read what is shared with them; presets are about contributing.
 
-| Preset | Post memories | Reflect | Comment | Tag | Create collections | Suggest invites |
+| Preset | Post memories | Reflect | Comment | Tag and mention | Create collections | Suggest invites |
 | --- | --- | --- | --- | --- | --- | --- |
 | Contributor | yes | yes | yes | yes | yes | yes |
 | Participant | no | yes | yes | yes | no | yes |
@@ -18,7 +18,7 @@ A community has four roles: owner, admin, member and guest. Members come in thre
 
 Only members. Admins and the owner act as contributors whatever their row's `preset` column holds, and a guest may do none of it. A guest is a membership with the template's `viewer` role; the product calls it a guest. A member who has left may do nothing.
 
-Every preset keeps the personal protections: managing your own tags, blocking, flagging, requesting removal and downloading your own memories. Those are not preset capabilities and are never gated on them.
+Every preset keeps the personal protections: managing the mentions of you, blocking, flagging, requesting removal and downloading your own memories. Those are not preset capabilities and are never gated on them.
 
 ## Where the rules live
 

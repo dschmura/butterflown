@@ -1,0 +1,97 @@
+require "rails_helper"
+
+RSpec.describe MentionPolicy, :community_members do
+  let(:community) { create(:workspace, max_members: 20).tap { |w| Current.workspace = w } }
+  let(:author) { create(:membership, workspace: community).user }
+
+  after { Current.workspace = nil }
+
+  def memory(**attrs)
+    create(:memory, workspace: community, author: author, visibility: "community", **attrs)
+  end
+
+  def new_mention(mentioned_by, on:, person: nil, name: nil)
+    Mention.new(memory_resource: on.resources.first, mentioned_by: mentioned_by, mentioned_user: person, typed_name: name)
+  end
+
+  describe "#create?" do
+    it "lets anyone who can see it mention someone who can too, by default" do
+      viewer = community_member
+
+      expect(described_class.new(viewer, new_mention(viewer, on: memory, person: community_member)).create?).to be true
+      expect(described_class.new(viewer, new_mention(viewer, on: memory, name: "Coach Ellery")).create?).to be true
+    end
+
+    it "lets only the author mention when the author limits mentioning" do
+      limited = memory(tag_rule: "author")
+      viewer = community_member
+
+      expect(described_class.new(viewer, new_mention(viewer, on: limited, person: community_member)).create?).to be false
+      expect(described_class.new(author, new_mention(author, on: limited, person: community_member)).create?).to be true
+    end
+
+    it "lets only the author widen the audience by mentioning someone who can't see it yet" do
+      named_only = memory(visibility: "specific_people")
+      viewer = community_member
+      MemoryAccess.create!(memory: named_only, user: viewer)
+      outside = community_member
+
+      expect(described_class.new(viewer, new_mention(viewer, on: named_only, person: outside)).create?).to be false
+      expect(described_class.new(author, new_mention(author, on: named_only, person: outside)).create?).to be true
+    end
+
+    it "refuses someone who can't see the memory, a reader, or a guest" do
+      hidden = memory(visibility: "only_me")
+      stranger = community_member
+
+      expect(described_class.new(stranger, new_mention(stranger, on: hidden, name: "x")).create?).to be false
+      [ community_member(preset: "reader"), community_member(:viewer) ].each do |user|
+        expect(described_class.new(user, new_mention(user, on: memory(visible_to_guests: true), name: "x")).create?).to be false
+      end
+    end
+
+    it "refuses a mention on a memory from another community than the one in hand" do
+      viewer = community_member
+      mention = new_mention(viewer, on: memory, name: "x")
+      elsewhere = create(:workspace)
+      create(:membership, workspace: elsewhere, user: viewer)
+      Current.workspace = elsewhere
+
+      expect(described_class.new(viewer, mention).create?).to be false
+    end
+
+    it "refuses mentioning on someone else's behalf" do
+      viewer = community_member
+
+      expect(described_class.new(viewer, new_mention(author, on: memory, name: "x")).create?).to be false
+    end
+  end
+
+  describe "#update? (approve, remove my name, restore) and #destroy?" do
+    let(:mentioned_by) { community_member }
+    let(:person) { community_member }
+    let(:mention) { memory.resources.first.mention(person: person, by: mentioned_by) }
+
+    it "lets only the mentioned person choose how they appear" do
+      expect(described_class.new(person, mention).update?).to be true
+      [ mentioned_by, author, community_member(:admin), nil ].each do |user|
+        expect(described_class.new(user, mention).update?).to be false
+      end
+    end
+
+    it "lets whoever added it and the author delete it, and nobody else" do
+      [ mentioned_by, author ].each { |user| expect(described_class.new(user, mention).destroy?).to be true }
+      [ person, community_member, community_member(:admin), nil ].each { |user| expect(described_class.new(user, mention).destroy?).to be false }
+    end
+
+    it "refuses deleting from outside the memory's community, or once they have left it" do
+      mention
+      Current.workspace = create(:membership, workspace: create(:workspace), user: mentioned_by).workspace
+      expect(described_class.new(mentioned_by, mention).destroy?).to be false
+
+      Current.workspace = community
+      community.memberships.find_by!(user: mentioned_by).leave!
+      expect(described_class.new(mentioned_by, mention).destroy?).to be false
+    end
+  end
+end

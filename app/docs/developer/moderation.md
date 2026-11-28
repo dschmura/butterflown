@@ -118,4 +118,4 @@ The community feed never shows them. `Moderation::Log.new(workspace, admin).entr
 
 ## Reading resources
 
-`MemoryResource.visible_to(user)` is whoever sees the memory, less hidden resources (except their author's own) and resources the viewer hid for themselves (`counting_hidden_for_me: true` keeps those, to ask about them or take the hide off). The memory read guard allows it alongside `Memory.visible_to`, and catches a memory's `resources` read without it. `Tag.visible_to` reads through it, so a tag on a hidden resource, or one the viewer hid for themselves, is out of sight too.
+`MemoryResource.visible_to(user)` is whoever sees the memory, less hidden resources (except their author's own) and resources the viewer hid for themselves (`counting_hidden_for_me: true` keeps those, to ask about them or take the hide off). The memory read guard allows it alongside `Memory.visible_to`, and catches a memory's `resources` read without it. `Mention.visible_to` and `Tagging.visible_to` read through it, so a mention or tag on a hidden resource, or one the viewer hid for themselves, is out of sight too.

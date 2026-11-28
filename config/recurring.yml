@@ -90,6 +90,12 @@ production:
     # hold is the promise, a few hours past it changes nothing.
     schedule: every day at 2:30am
 
+  mention_lapse_sweep:
+    class: MentionLapseSweepJob
+    queue: low
+    # Turns pending mentions unnamed once their 14 days are up.
+    schedule: every day at 2:15am
+
   removal_request_escalation:
     class: RemovalRequestEscalationJob
     queue: low

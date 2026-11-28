@@ -1,51 +1,37 @@
 ---
 title: Tags
-description: How people are tagged on a memory's resources — the three states, the tag setting, who may tag and remove, and how a tag grants sight of a memory
-keywords: tag tags tagged pending approved unnamed typed name consent tag setting approve okay lapse 14 days visibility anonymous block
+description: Keyword tags for finding memories — each community's vocabulary, tagging memories and resources, who may tag, and browsing by tag and by person within what a viewer can see
+keywords: tag tags tagging keyword context vocabulary find filter browse search spring musical year place people mention
 ---
 
 # Tags
 
-A tag links one person, or a typed name, to one resource: one photo or written reflection inside a memory ([Memories](memories)). It only ever decides whether a name shows; it never hides or changes the resource. Naming someone in a reflection's words is not a tag.
+A tag is a community's word for finding memories: a keyword or some context, such as "Spring Musical", "1998" or "Jones Hall". It is never a person. People on a memory are [mentions](mentions), which ask their consent and can grant sight. A tag needs no consent and never lets anyone see anything they couldn't already.
 
-## States
+## A community's vocabulary
 
-| State | Name shown? | How it gets there |
-| --- | --- | --- |
-| `pending` | No | The tagged person approves their tags (`tag_setting: "approve"`, the default) |
-| `approved` | Yes | They approve it, they're okay appearing, they tagged themselves, or it's a typed name |
-| `unnamed` | No, "unnamed" | They remove their name, or a pending tag goes 14 days unanswered |
+`Tag.for(name, community:)` is that community's tag by that name, or a new one built but not saved. Case, spacing and Unicode form don't make a second tag: "Spring Musical", "  spring   musical ", a non-breaking space or full-width letters, and an accent typed as a combining mark or as one letter all land on one name (NFKC, then squished and downcased). The database holds one name per community. The same word in another community is another tag. A name is up to 60 characters, counted once tidied.
 
-`MemoryResource#tag(by:, person: nil, name: nil)` creates a tag in the right opening state and returns it, persisted or carrying its errors. The tagged person moves it with `approve!`, `unname!` and `restore!`, with no say from the author. `Tag#name_shown?` is the one answer to "show the name?": approved, and no block between tagger and tagged.
+Tags are plain text, not encrypted, so they can be filtered on. They name events, places and years, not people.
 
-`Tag.lapse_overdue(now:)` turns pending tags past their 14 days unnamed. A recurring job to call it is not wired yet. A pending tag on a memory that is still private to its author has no expiry: the clock starts when the memory is first shared, which belongs to the sharing verb.
+## Tagging
 
-Typed names are encrypted at rest and grant nothing.
+`Memory#tag_with(name, by:)` and `MemoryResource#tag_with(name, by:)` put a tag on a memory or on one of its resources, and return the `Tagging`, persisted or carrying its errors (an over-long name is an error, not an exception). A new tag is saved with its tagging, in one transaction, so a refused tagging leaves no word in the vocabulary. A tag goes on each memory or resource once, whatever case it is typed in, and only from that memory's own community.
 
-## What a tag refuses
+- **Who may (`TaggingPolicy#create?`):** the same rule as mentioning. Anyone who can see what they are tagging, whose preset allows it (`may_tag?`), in that memory's community, in their own name. When the author limits tagging (`tag_rule: "author"`), only the author.
+- **Who may take it off (`destroy?`):** whoever added it, and the memory's author, as current members acting from inside that community.
+- **Anonymous memories may carry tags.** Who added one isn't shown when it was the memory's author (`Tagging#added_by_shown?`), which would say who wrote it.
+- **Reads** go through `Tagging.visible_to(user)`: only taggings on memories and resources the viewer can see.
+- **When what it is on goes:** the target is polymorphic, so no foreign key clears it. Every hard delete does instead: destroying a memory destroys its resources, and both delete their taggings; a community's tags cascade with it, and their taggings with them. A discarded memory keeps its taggings, out of every read. `Tagging#memory` answers nil when its target is gone, and `added_by_shown?` false.
 
-- Anonymous memories carry no tags, and a memory with tags can't be made anonymous afterwards.
-- A tagged account must be a current member of the community; anyone else is a typed name.
-- A person and a typed name together, or neither.
-- Tagging across a block, either way. It gives the same answer as for a non-member (`:not_taggable`), so a failed tag can't tell the tagger they were blocked.
-- The same person twice on one resource.
+## Finding memories
 
-## Who may tag, change and remove
+`Memory.browse_for(viewer, tags: [], mentioning: nil)` is always inside `Memory.visible_to(viewer)`, so a filter never surfaces a memory the viewer couldn't already see.
 
-`TagPolicy`:
+- **By tag:** memories carrying every tag asked for, on the memory itself or on a resource the viewer can see.
+- **By person:** memories with an approved mention of that person, on a resource the viewer can see, that reads with their name: no block between them and whoever mentioned them or the memory's author ([Mentions](mentions)). A pending mention isn't found, since that would reveal it before they said yes.
+- **Blocks:** across a block between the viewer and that person, either way, filtering by them finds nothing.
+- **Both** combine: memories tagged "Spring Musical" that mention Cleo.
+- **Nothing asked for** is everything the viewer can see.
 
-- **Tag:** tagging is open by default, within what each member's preset allows: anyone who can see the memory and whose preset allows tagging (`may_tag?`; readers and guests can't), in the memory's own community. When the author limits tagging (`tag_rule: "author"`), only the author. Only the author may tag someone who can't already see the memory, because that widens its audience.
-- **Approve, remove my name, restore:** only the tagged person.
-- **Delete:** whoever added it, and the memory's author.
-
-Because `Tag` has no `workspace_id`, `ApplicationPolicy`'s cross-workspace guard can't check it, so the policy verifies that the memory's community matches the current one itself.
-
-## Tags and who can see the memory
-
-A member the author tagged sees the memory, through a fourth grant in `Memory.visible_to` ([Memory Visibility](memory-visibility)). Any state grants sight, pending and unnamed included. It holds only while the memory is shared beyond its author, like being named: withdrawing to "only me" hides it from the people tagged too. Removing the tag removes the sight, because the grant is derived from the tag itself. A block still beats it.
-
-Only the author's tags grant sight. Anyone else can only tag people who can already see the memory, so their tags add nothing; and if they granted sight, a tag made while a memory was shared with the community would hold it open after the author narrowed it. This is the narrower of two readings of the spec, logged as an open question.
-
-Reads of tags go through `Tag.visible_to(user)`, which keeps tags on resources the viewer can't see out of lists such as My tags: tags on memories they can't see, and on resources moderation hid or they asked to have removed ([Moderation](moderation)). The read guard covers `Tag` and `tags` too. It filters by resource, not by state, so pending and unnamed tags come back with their rows: anything that shows a name asks `name_shown?`.
-
-Not built yet: the record that stops anyone but the author re-tagging a person the author removed, the change history, and notices and digests.
+**Counts come from browsing too.** Any count of memories for a tag or a person (a filter's "12 memories") must be counted from `browse_for`, never from `Tag#taggings.count` or a mention count: those count memories the viewer can't see, and a count alone says something about them.

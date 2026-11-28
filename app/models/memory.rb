@@ -6,6 +6,8 @@ class Memory < ApplicationRecord
   include Visibility
   include LeftBehind
   include Moderated
+  include Taggable
+  include Browsing
 
   AUDIENCES = %w[only_me specific_people community].freeze
   RULES = %w[viewers author].freeze
@@ -22,7 +24,7 @@ class Memory < ApplicationRecord
   validate :community_accepts_new_memories, on: :create
   validate :anonymity_allowed_by_community
   validate :has_a_resource, on: :create
-  validate :anonymous_only_without_tags, on: :update
+  validate :anonymous_only_without_mentions, on: :update
 
   def credit
     Credit.of(author, community: workspace, anonymous: anonymous?)
@@ -45,9 +47,9 @@ class Memory < ApplicationRecord
     errors.add(:anonymous, :not_allowed_here) unless workspace.anonymous_posting?
   end
 
-  def anonymous_only_without_tags
+  def anonymous_only_without_mentions
     return unless anonymous? && will_save_change_to_anonymous?
-    errors.add(:anonymous, :has_tags) if Tag.joins(:memory_resource).exists?(memory_resources: { memory_id: id })
+    errors.add(:anonymous, :has_mentions) if Mention.joins(:memory_resource).exists?(memory_resources: { memory_id: id })
   end
 
   def has_a_resource

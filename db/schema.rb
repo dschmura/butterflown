@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_195155) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -238,7 +238,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
     t.datetime "updated_at", null: false
     t.datetime "last_accessed_at"
     t.string "preset", default: "contributor", null: false
-    t.string "tag_setting", default: "approve", null: false
+    t.string "mention_setting", default: "approve", null: false
     t.string "departure"
     t.boolean "name_removed", default: false, null: false
     t.index ["discarded_at"], name: "index_memberships_on_discarded_at"
@@ -248,8 +248,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
     t.check_constraint "departure IN ('left','removed','removed_for_cause')", name: "memberships_departure_valid"
     t.check_constraint "departure IS NULL OR discarded_at IS NOT NULL", name: "memberships_departure_only_when_gone"
+    t.check_constraint "mention_setting IN ('approve','okay')", name: "memberships_mention_setting_valid"
     t.check_constraint "preset IN ('contributor','participant','reader')", name: "memberships_preset_valid"
-    t.check_constraint "tag_setting IN ('approve','okay')", name: "memberships_tag_setting_valid"
   end
 
   create_table "memories", force: :cascade do |t|
@@ -295,6 +295,25 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
     t.index ["contributor_id"], name: "index_memory_resources_on_contributor_id"
     t.index ["memory_id"], name: "index_memory_resources_on_memory_id"
     t.check_constraint "kind IN ('written_reflection','photo')", name: "memory_resources_kind_valid"
+  end
+
+  create_table "mentions", force: :cascade do |t|
+    t.integer "memory_resource_id", null: false
+    t.integer "mentioned_user_id"
+    t.string "typed_name"
+    t.integer "mentioned_by_id", null: false
+    t.string "state", null: false
+    t.datetime "state_changed_at", null: false
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["memory_resource_id", "mentioned_user_id"], name: "index_mentions_on_memory_resource_id_and_mentioned_user_id", unique: true, where: "\"mentioned_user_id\" IS NOT NULL"
+    t.index ["memory_resource_id"], name: "index_mentions_on_memory_resource_id"
+    t.index ["mentioned_by_id"], name: "index_mentions_on_mentioned_by_id"
+    t.index ["mentioned_user_id"], name: "index_mentions_on_mentioned_user_id"
+    t.index ["state", "expires_at"], name: "index_mentions_on_state_and_expires_at"
+    t.check_constraint "(mentioned_user_id IS NULL) <> (typed_name IS NULL)", name: "mentions_person_or_name"
+    t.check_constraint "state IN ('pending','approved','unnamed')", name: "mentions_state_valid"
   end
 
   create_table "noticed_events", force: :cascade do |t|
@@ -478,23 +497,28 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
-  create_table "tags", force: :cascade do |t|
-    t.integer "memory_resource_id", null: false
-    t.integer "tagged_user_id"
-    t.string "typed_name"
-    t.integer "tagger_id", null: false
-    t.string "state", null: false
-    t.datetime "state_changed_at", null: false
-    t.datetime "expires_at"
+  create_table "taggings", force: :cascade do |t|
+    t.integer "tag_id", null: false
+    t.string "taggable_type", null: false
+    t.integer "taggable_id", null: false
+    t.integer "added_by_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["memory_resource_id", "tagged_user_id"], name: "index_tags_on_memory_resource_id_and_tagged_user_id", unique: true, where: "tagged_user_id IS NOT NULL"
-    t.index ["memory_resource_id"], name: "index_tags_on_memory_resource_id"
-    t.index ["state", "expires_at"], name: "index_tags_on_state_and_expires_at"
-    t.index ["tagged_user_id"], name: "index_tags_on_tagged_user_id"
-    t.index ["tagger_id"], name: "index_tags_on_tagger_id"
-    t.check_constraint "(tagged_user_id IS NULL) <> (typed_name IS NULL)", name: "tags_person_or_name"
-    t.check_constraint "state IN ('pending','approved','unnamed')", name: "tags_state_valid"
+    t.index ["added_by_id"], name: "index_taggings_on_added_by_id"
+    t.index ["tag_id", "taggable_type", "taggable_id"], name: "index_taggings_on_tag_id_and_taggable_type_and_taggable_id", unique: true
+    t.index ["tag_id"], name: "index_taggings_on_tag_id"
+    t.index ["taggable_type", "taggable_id"], name: "index_taggings_on_taggable"
+    t.check_constraint "taggable_type IN ('Memory','MemoryResource')", name: "taggings_taggable_type_valid"
+  end
+
+  create_table "tags", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "name", null: false
+    t.string "normalized_name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "normalized_name"], name: "index_tags_on_workspace_id_and_normalized_name", unique: true
+    t.index ["workspace_id"], name: "index_tags_on_workspace_id"
   end
 
   create_table "user_preferences", force: :cascade do |t|
@@ -645,6 +669,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
   add_foreign_key "memory_accesses", "users", on_delete: :cascade
   add_foreign_key "memory_resources", "memories"
   add_foreign_key "memory_resources", "users", column: "contributor_id", on_delete: :restrict
+  add_foreign_key "mentions", "memory_resources", on_delete: :cascade
+  add_foreign_key "mentions", "users", column: "mentioned_by_id", on_delete: :cascade
+  add_foreign_key "mentions", "users", column: "mentioned_user_id", on_delete: :cascade
   add_foreign_key "noticed_notifications", "noticed_events", column: "event_id", on_delete: :cascade
   add_foreign_key "operator_interventions", "users", column: "appointed_id", on_delete: :restrict
   add_foreign_key "operator_interventions", "users", column: "operator_id", on_delete: :restrict
@@ -669,9 +696,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
   add_foreign_key "resources", "users", column: "created_by_id"
   add_foreign_key "roles", "workspaces"
   add_foreign_key "sessions", "users"
-  add_foreign_key "tags", "memory_resources", on_delete: :cascade
-  add_foreign_key "tags", "users", column: "tagged_user_id", on_delete: :cascade
-  add_foreign_key "tags", "users", column: "tagger_id", on_delete: :cascade
+  add_foreign_key "taggings", "tags", on_delete: :cascade
+  add_foreign_key "taggings", "users", column: "added_by_id", on_delete: :restrict
+  add_foreign_key "tags", "workspaces", on_delete: :cascade
   add_foreign_key "user_preferences", "users"
   add_foreign_key "users", "workspaces", column: "personal_workspace_id", on_delete: :nullify
   add_foreign_key "webauthn_challenges", "users"

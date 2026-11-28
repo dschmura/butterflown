@@ -9,7 +9,7 @@ class Membership < ApplicationRecord
   include Ownership
   include Announcements
   include Preset
-  include TagSetting
+  include MentionSetting
   include Departure
 
   # Removal has one door: bare discard!/undiscard! skip their guards (#1120).

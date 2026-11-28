@@ -17,7 +17,7 @@ When A blocks B:
 - B's anonymous memories stay in A's feed. Otherwise blocking someone and watching which anonymous memories vanish would reveal who wrote them; blocks are free, silent and reversible, so that would unmask every anonymous author in turn.
 - Nothing changes for anyone else. B's memories stay visible to the rest of the community.
 
-Tags are off both ways between them, and existing tags read as unnamed; that arrives with tags.
+Mentions are off both ways between them, and existing mentions read as unnamed: a mention reads unnamed under a block between the person mentioned and whoever mentioned them or the memory's author ([Mentions](mentions)). Filtering memories by a person finds nothing across a block between the viewer and that person ([Tags](tags#finding-memories)).
 
 ## Where a block applies
 
@@ -31,4 +31,4 @@ Only the blocker. `BlockPolicy` lets any current member create a block for thems
 
 1. **The moderation exemption.** A member who blocks the only admin hides their content from that admin. Moderation must read flagged content through its own sanctioned path, scoped to items in the queue, never through `visible_to` with the block in it. Until it exists nothing is hidden from oversight that oversight could otherwise see, because there is no moderation path at all.
 2. **The optional report and the pattern signal.** The report goes to the queue with the blocker's name; the signal shows a count of three or more blockers, never their names, and never to the admin it is about.
-3. **The private prompt** when a blocked person turns up in another community, and tags between them going unnamed (with tags).
+3. **The private prompt** when a blocked person turns up in another community, and the screens that show mentions going unnamed.

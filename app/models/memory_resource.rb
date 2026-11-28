@@ -2,8 +2,9 @@
 class MemoryResource < ApplicationRecord
   KINDS = %w[written_reflection photo].freeze
 
-  include Tagging
+  include Mentioning
   include Visibility
+  include Taggable
 
   belongs_to :memory, inverse_of: :resources
   belongs_to :contributor, class_name: "User"

@@ -1,5 +1,5 @@
 class Membership
-  # How someone left a community, and what leaving does to the tags naming them. Read on every
+  # How someone left a community, and what leaving does to the mentions naming them. Read on every
   # deactivation, so the template's own leave and remove paths obey it. See /docs/developer/leaving.
   module Departure
     extend ActiveSupport::Concern
@@ -18,7 +18,7 @@ class Membership
 
       before_save :record_departure, if: :deactivating?
       before_save :forget_departure, if: :reactivating?
-      after_update :unname_pending_tags, if: :just_deactivated?
+      after_update :unname_pending_mentions, if: :just_deactivated?
       after_update :log_removal_for_cause, :revoke_pending_invitations,
         if: -> { departure_removed_for_cause? && saved_change_to_departure? }
     end
@@ -87,9 +87,9 @@ class Membership
       self.name_removed = false
     end
 
-    def unname_pending_tags
+    def unname_pending_mentions
       now = Time.current
-      Tag.pending.where(tagged_user_id: user_id)
+      Mention.pending.where(mentioned_user_id: user_id)
         .where(memory_resource_id: MemoryResource.joins(:memory).where(memories: { workspace_id: workspace_id }))
         .update_all(state: "unnamed", state_changed_at: now, expires_at: nil, updated_at: now)
     end
