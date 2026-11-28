@@ -9,6 +9,14 @@ class Memory < ApplicationRecord
   include Taggable
   include Browsing
 
+  # Every comment under the memory or under a reflection on it; the reflections' own go first, with them.
+  has_many :comments, dependent: :destroy
+
+  # Returns the reflection, persisted or carrying its errors; ReflectionPolicy decides who may.
+  def add_reflection(by:, body:)
+    resources.create(contributor: by, kind: "written_reflection", body: body)
+  end
+
   AUDIENCES = %w[only_me specific_people community].freeze
   RULES = %w[viewers author].freeze
 

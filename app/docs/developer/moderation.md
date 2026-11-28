@@ -63,7 +63,7 @@ So answering one flag or request `changed` or `kept` never brings back a resourc
 
 ## Flags
 
-`Flag` is a member asking the admins to look at a memory or one of its resources, with a reason (encrypted). Comments don't exist yet; they will be flaggable too. Only `Memory` and `MemoryResource` can be flagged (`Flag::FLAGGABLE_TYPES`); anything else, or something that doesn't exist, fails like an item the flagger can't see.
+`Flag` is a member asking the admins to look at a memory, one of its resources, or a [comment](comments), with a reason (encrypted). Only `Memory`, `MemoryResource` and `Comment` can be flagged (`Flag::FLAGGABLE_TYPES`); anything else, or something that doesn't exist, fails like an item the flagger can't see.
 
 - **Who can flag:** any member who can see it, except its author. Once per person per item.
 - **The flagger keeps seeing it.** Unlike a removal request, a flag takes nothing out of sight.

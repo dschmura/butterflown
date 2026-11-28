@@ -1,11 +1,11 @@
-# A member asking the admins to look at a memory or one of its resources. Unlike a removal request,
+# A member asking the admins to look at a memory, one of its resources, or a comment. Unlike a removal request,
 # the flagger keeps seeing it. See /docs/developer/moderation.
 class Flag < ApplicationRecord
   include Tenanted
   include Moderation::Handled
 
   OUTCOMES = %w[removed changed kept].freeze
-  FLAGGABLE_TYPES = %w[Memory MemoryResource].freeze
+  FLAGGABLE_TYPES = %w[Memory MemoryResource Comment].freeze
 
   # Optional: a flag outlives what it flagged, keeping whose it was and whether anonymously.
   belongs_to :flaggable, polymorphic: true, optional: true
@@ -33,6 +33,11 @@ class Flag < ApplicationRecord
       .where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
   }
 
+  # Open flags, or ones answered removed, that hid this comment.
+  scope :hiding_comment, ->(comment) {
+    where(flaggable: comment).where.not(hid_at: nil).where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
+  }
+
   # Hides of the whole memory that still stand: open, or answered removed. Nothing is added to it meanwhile.
   scope :holding, ->(memory) {
     where(flaggable: memory).where.not(hid_at: nil).where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
@@ -55,7 +60,12 @@ class Flag < ApplicationRecord
 
   def flagged_memory = flaggable.is_a?(Memory) ? flaggable : flaggable&.memory
 
-  def author_of_flagged = flaggable.is_a?(Memory) ? flaggable.author : flaggable&.contributor
+  def author_of_flagged
+    case flaggable
+    when Memory, Comment then flaggable.author
+    when MemoryResource then flaggable.contributor
+    end
+  end
 
   def hide_now!(by:)
     transaction do
@@ -63,7 +73,7 @@ class Flag < ApplicationRecord
       raise AlreadyResolved unless open?
 
       update!(hid_at: hid_at || Time.current)
-      flagged_resources.each(&:hide!)
+      flagged_items.each(&:hide!)
       audit!("flag.hidden", by: by, metadata: { "hidden_by" => by.id })
     end
   end
@@ -74,16 +84,17 @@ class Flag < ApplicationRecord
     close!(by: by, outcome: outcome) do
       if outcome_removed?
         update!(hid_at: hid_at || Time.current)
-        flagged_resources.each(&:hide!)
+        flagged_items.each(&:hide!)
       else
-        flagged_resources.each(&:bring_back!)
+        flagged_items.each(&:bring_back!)
       end
     end
   end
 
   private
 
-  def flagged_resources
+  # What a hide takes out of sight: every resource of a flagged memory, or the one resource or comment flagged.
+  def flagged_items
     return [] if flaggable.nil?
 
     flaggable.is_a?(Memory) ? flaggable.resources.to_a : [ flaggable ]

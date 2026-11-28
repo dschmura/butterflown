@@ -1,0 +1,96 @@
+require "rails_helper"
+
+RSpec.describe CommentPolicy, :community_members do
+  let(:community) { create(:workspace, max_members: 30).tap { |w| Current.workspace = w } }
+  let(:author) { community_member }
+  let(:shared) { create(:memory, workspace: community, author: author, visibility: "community") }
+
+  after { Current.workspace = nil }
+
+  def comment(by, on: shared, **attrs) = Comment.new(commentable: on, author: by, body: "Cool memory", **attrs)
+
+  describe "#create?" do
+    it "lets contributors and participants who can see it comment, by default, on the memory or a reflection" do
+      reflection = create(:memory_resource, memory: shared, contributor: community_member)
+
+      [ community_member, community_member(preset: "participant"), community_member(:admin) ].each do |user|
+        expect([ allowed?(user, comment(user)), allowed?(user, comment(user, on: reflection)) ]).to all(be(true)), user.memberships.first.preset
+      end
+    end
+
+    it "refuses someone the memory's author blocked, who can't see it" do
+      blocked = community_member
+      Block.create!(workspace: community, blocker: author, blocked: blocked)
+
+      expect(allowed?(blocked, comment(blocked))).to be(false)
+    end
+
+    it "lets only the author comment when the author limits comments, and anyone who can see it otherwise" do
+      limited = create(:memory, workspace: community, author: author, visibility: "community", comment_rule: "author")
+      viewer = community_member
+
+      expect([ allowed?(viewer, comment(viewer, on: limited)), allowed?(author, comment(author, on: limited)) ]).to eq([ false, true ])
+      expect(allowed?(viewer, comment(viewer))).to be(true)
+    end
+
+    it "refuses a reader, a guest, someone who can't see it, and commenting in someone else's name" do
+      reader = community_member(preset: "reader")
+      guest = community_member(:viewer)
+      shared.update!(visible_to_guests: true)
+      hidden = create(:memory, workspace: community, author: author, visibility: "only_me")
+      viewer = community_member
+
+      expect([ allowed?(reader, comment(reader)), allowed?(guest, comment(guest)), allowed?(viewer, comment(viewer, on: hidden)),
+               allowed?(viewer, comment(author)) ]).to all(be(false))
+    end
+
+    it "refuses commenting on a reflection by someone who blocked them, even on a memory they can see" do
+      viewer = community_member
+      writer = community_member
+      reflection = create(:memory_resource, memory: shared, contributor: writer)
+      Block.create!(workspace: community, blocker: writer, blocked: viewer)
+
+      expect(allowed?(viewer, comment(viewer, on: reflection))).to be(false)
+      expect(allowed?(viewer, comment(viewer))).to be(true)
+    end
+
+    it "refuses while moderation has the whole memory hidden" do
+      viewer = community_member
+      Flag.create!(flaggable: shared, flagger: community_member, reason: "x").hide_now!(by: community_member(:admin))
+
+      expect(allowed?(viewer, comment(viewer))).to be(false)
+    end
+
+    it "refuses a memory from another community than the one at hand, whatever memory it was handed" do
+      viewer = community_member
+      elsewhere = create(:workspace)
+      create(:membership, workspace: elsewhere, user: viewer)
+      theirs = create(:memory, workspace: elsewhere, visibility: "community")
+
+      expect(allowed?(viewer, comment(viewer, on: theirs))).to be(false)
+      expect(allowed?(viewer, comment(viewer, on: theirs, memory: shared))).to be(false)
+    end
+  end
+
+  describe "#update? and #destroy?" do
+    let(:commenter) { community_member }
+    let(:record) { Comment.create!(commentable: shared, author: commenter, body: "Cool memory") }
+
+    it "lets only its writer change it, and its writer or the memory's author take it down" do
+      someone = community_member
+
+      expect([ commenter, author, someone ].map { |user| described_class.new(user, record).update? }).to eq([ true, false, false ])
+      expect([ commenter, author, someone ].map { |user| described_class.new(user, record).destroy? }).to eq([ true, true, false ])
+    end
+
+    it "refuses both from outside the community, or once they have left it" do
+      record
+      Current.workspace = create(:membership, workspace: create(:workspace), user: commenter).workspace
+      expect(described_class.new(commenter, record)).to have_attributes(update?: false, destroy?: false)
+
+      Current.workspace = community
+      community.memberships.find_by!(user: commenter).leave!
+      expect(described_class.new(commenter, record)).to have_attributes(update?: false, destroy?: false)
+    end
+  end
+end

@@ -29,7 +29,9 @@ Admins and the owner have no override. They see a private memory only when its a
 
 Names outlive a membership. Someone who leaves sees nothing, but their names stay on the memories, so if they are invited back everything reconnects, as the spec's leaving rules ask.
 
-In code the four grants are named constants in `Memory::Visibility` (`AUTHORED`, `NAMED`, `TAGGED`, `REACHED_THROUGH_COMMUNITY`) joined by `OR`; a new grant is a new constant in that list.
+In code the four grants are named constants in `Memory::Visibility` (`AUTHORED`, `NAMED`, `MENTIONED`, `REACHED_THROUGH_COMMUNITY`) joined by `OR`; a new grant is a new constant in that list.
+
+Resources follow their memory (`MemoryResource.visible_to`), with one addition: a writer keeps their own reflection when the memory is withdrawn from them, without the memory ([Memories](memories#reflections)). Comments follow their memory and never that addition ([Comments](comments)).
 
 A guest is a membership with the template's `viewer` role; see [Member Presets](member-presets).
 

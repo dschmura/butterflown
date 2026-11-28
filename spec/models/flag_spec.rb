@@ -1,11 +1,11 @@
 require "rails_helper"
 
-RSpec.describe Flag, type: :model do
+RSpec.describe Flag, type: :model, community_members: true do
   let(:community) { create(:workspace, max_members: 20, anonymous_posting: true) }
-  let(:admin) { create(:membership, :admin, workspace: community).user }
-  let(:author) { create(:membership, workspace: community).user }
-  let(:flagger) { create(:membership, workspace: community).user }
-  let(:onlooker) { create(:membership, workspace: community).user }
+  let(:admin) { community_member(:admin) }
+  let(:author) { community_member }
+  let(:flagger) { community_member }
+  let(:onlooker) { community_member }
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
 
   def flag(target = memory, by: flagger, reason: "This names a child without asking")
@@ -53,7 +53,7 @@ RSpec.describe Flag, type: :model do
 
   describe "who handles it" do
     it "routes around an admin with a block involving the author, even on an anonymous memory" do
-      sage = create(:membership, :admin, workspace: community).user
+      sage = community_member(:admin)
       anonymous = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true)
       Block.create!(workspace: community, blocker: author, blocked: admin)
 
@@ -66,13 +66,54 @@ RSpec.describe Flag, type: :model do
     let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
 
     it "is part of a flag on someone else's perspective on it, so an admin they blocked is routed around" do
-      sage = create(:membership, :admin, workspace: community).user
+      sage = community_member(:admin)
       Block.create!(workspace: community, blocker: author, blocked: admin)
       perspective = create(:memory_resource, memory: anonymous, contributor: onlooker)
 
       record = flag(perspective)
 
       expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
+    end
+  end
+
+  describe "on a comment" do
+    let(:comment) { Comment.create!(commentable: memory, author: onlooker, body: "Something cruel") }
+
+    it "flags a comment the flagger can see, and hides it, and only it, at once" do
+      record = flag(comment)
+
+      record.hide_now!(by: admin)
+
+      expect(Comment.visible_to(author)).to be_empty
+      expect(Comment.visible_to(onlooker)).to contain_exactly(comment)
+      expect(MemoryResource.visible_to(author)).to match_array(memory.resources)
+    end
+
+    it "keeps it hidden once removed, and brings it back once kept" do
+      flag(comment).tap { |record| record.hide_now!(by: admin) }.resolve!("removed", by: admin)
+      expect(comment.reload).to be_hidden
+
+      other = Comment.create!(commentable: memory, author: onlooker, body: "Another")
+      flag(other).tap { |record| record.hide_now!(by: admin) }.resolve!("kept", by: admin)
+      expect(other.reload).not_to be_hidden
+    end
+
+    it "keeps who wrote it and routes around an admin with a block involving them" do
+      sage = community_member(:admin)
+      Block.create!(workspace: community, blocker: onlooker, blocked: admin)
+
+      record = flag(comment)
+
+      expect(record.flagged_author).to eq(onlooker)
+      expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
+    end
+
+    it "isn't for a comment the flagger can't see, or their own" do
+      memory.update!(visibility: "only_me")
+      expect { flag(comment) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      memory.update!(visibility: "community")
+      expect { flag(comment, by: onlooker) }.to raise_error(ActiveRecord::RecordInvalid)
     end
   end
 
@@ -170,7 +211,7 @@ RSpec.describe Flag, type: :model do
     end
 
     it "leaves the decision to another admin, since the one who hid it raised it" do
-      sage = create(:membership, :admin, workspace: community).user
+      sage = community_member(:admin)
       record = Flag.hide_directly!(memory, by: admin, reason: "Shows a home address")
 
       expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
@@ -244,7 +285,7 @@ RSpec.describe Flag, type: :model do
 
       first.resolve!("kept", by: admin)
 
-      expect(MemoryResource.visible_to(create(:membership, workspace: community).user)).to be_empty
+      expect(MemoryResource.visible_to(community_member)).to be_empty
     end
 
     it "brings it back once no flag that hid it is still open, and none was answered removed" do
@@ -298,7 +339,7 @@ RSpec.describe Flag, type: :model do
 
     it "isn't held by an open flag that never hid it, or by a hide on one resource" do
       flag
-      flag(memory.resources.first, by: create(:membership, workspace: community).user).hide_now!(by: admin)
+      flag(memory.resources.first, by: community_member).hide_now!(by: admin)
 
       expect(add_to(memory.reload)).to be_valid
     end
