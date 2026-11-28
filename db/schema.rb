@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_162435) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -89,7 +89,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
 
   create_table "author_reveals", force: :cascade do |t|
     t.integer "workspace_id", null: false
-    t.integer "memory_id", null: false
+    t.integer "memory_id"
     t.integer "revealed_by_id", null: false
     t.text "reason", null: false
     t.datetime "created_at", null: false
@@ -148,8 +148,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
 
   create_table "flags", force: :cascade do |t|
     t.integer "workspace_id", null: false
-    t.string "flaggable_type", null: false
-    t.integer "flaggable_id", null: false
+    t.string "flaggable_type"
+    t.integer "flaggable_id"
     t.integer "flagger_id", null: false
     t.text "reason", null: false
     t.string "outcome"
@@ -157,8 +157,12 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
     t.datetime "resolved_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "hid_at"
+    t.integer "flagged_author_id"
+    t.boolean "anonymous", default: false, null: false
     t.index ["flaggable_type", "flaggable_id", "flagger_id"], name: "index_flags_one_per_flagger", unique: true
     t.index ["flaggable_type", "flaggable_id"], name: "index_flags_on_flaggable"
+    t.index ["flagged_author_id"], name: "index_flags_on_flagged_author_id"
     t.index ["flagger_id"], name: "index_flags_on_flagger_id"
     t.index ["resolved_by_id"], name: "index_flags_on_resolved_by_id"
     t.index ["workspace_id"], name: "index_flags_on_workspace_id"
@@ -379,6 +383,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
     t.datetime "decided_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "hid_at"
     t.index ["decided_by_id"], name: "index_removal_requests_on_decided_by_id"
     t.index ["memory_resource_id", "requester_id"], name: "index_removal_requests_on_memory_resource_id_and_requester_id", unique: true
     t.index ["memory_resource_id"], name: "index_removal_requests_on_memory_resource_id"
@@ -567,7 +572,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activity_logs", "workspaces"
   add_foreign_key "authentications", "users"
-  add_foreign_key "author_reveals", "memories", on_delete: :cascade
+  add_foreign_key "author_reveals", "memories", on_delete: :nullify
   add_foreign_key "author_reveals", "users", column: "revealed_by_id", on_delete: :restrict
   add_foreign_key "author_reveals", "workspaces", on_delete: :cascade
   add_foreign_key "block_reports", "users", column: "reported_id", on_delete: :restrict
@@ -579,6 +584,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_160058) do
   add_foreign_key "blocks", "workspaces", on_delete: :cascade
   add_foreign_key "client_accesses", "projects"
   add_foreign_key "client_accesses", "users"
+  add_foreign_key "flags", "users", column: "flagged_author_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "flagger_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "resolved_by_id", on_delete: :restrict
   add_foreign_key "flags", "workspaces", on_delete: :cascade

@@ -1,8 +1,10 @@
 module Moderation
-  # An item admins handle and close once. Includers include Trackable first, so these overrides sit
-  # above it, and define #involved. See /docs/developer/moderation.
+  # An item admins handle and close once. Includers define #involved, everyone the item is about.
+  # See /docs/developer/moderation.
   module Handled
     extend ActiveSupport::Concern
+
+    include Audited
 
     class AlreadyResolved < StandardError; end
 
@@ -27,16 +29,8 @@ module Moderation
 
         update!(resolved_by: by, resolved_at: Time.current, **attributes)
         yield if block_given?
-        create_activity("#{model_name.param_key}.resolved", { "resolved_by" => by.id, **attributes.stringify_keys })
+        audit!("#{model_name.param_key}.resolved", by: by, metadata: { "resolved_by" => by.id, **attributes.stringify_keys })
       end
     end
-
-    # Only what admins do is logged; the item itself is the record of raising it.
-    def track_creation = nil
-    def track_update = nil
-
-    def activity_visibility(_action) = "admin"
-
-    def activity_workspace = workspace
   end
 end

@@ -6,7 +6,7 @@ RSpec.describe Moderation::History do
   let(:person) { create(:membership, workspace: community).user }
   let(:member) { create(:membership, workspace: community).user }
 
-  def history = described_class.new(community.memberships.find_by!(user: person))
+  def history(viewer: admin) = described_class.new(community.memberships.find_by!(user: person), viewer: viewer)
 
   def memory_of(author, anonymous: false)
     create(:memory, workspace: community, author: author, visibility: "community", anonymous: anonymous)
@@ -66,5 +66,36 @@ RSpec.describe Moderation::History do
     Block.create!(workspace: elsewhere, blocker: member, blocked: person).report!(reason: "other")
 
     expect(history).to have_attributes(flags_against: [], block_reports: [])
+  end
+
+  describe "routed like the queue" do
+    let!(:sage) { create(:membership, :admin, workspace: community).user }
+
+    it "leaves out, for an admin with a block involving someone in an item, what the queue sends past them" do
+      flag = Flag.create!(flaggable: memory_of(person), flagger: member, reason: "x")
+      Block.create!(workspace: community, blocker: member, blocked: admin)
+
+      expect([ history.flags_against, history(viewer: sage).flags_against ]).to eq([ [], [ flag ] ])
+    end
+
+    it "leaves everything out for an admin with a block involving the person themselves" do
+      Flag.create!(flaggable: memory_of(person), flagger: member, reason: "x")
+      blocks = Array.new(3) { Block.create!(workspace: community, blocker: create(:membership, workspace: community).user, blocked: person) }
+      blocks.first.report!(reason: "other")
+      resource = memory_of(person).resources.first
+      RemovalRequest.create!(memory_resource: resource, requester: member, recipients: "admins", reason: "x").decide!("removed", by: sage)
+      Block.create!(workspace: community, blocker: person, blocked: admin)
+
+      expect(history).to have_attributes(flags_against: [], upheld_requests: [], block_reports: [], blocked_by_count: nil)
+      expect(history(viewer: sage).blocked_by_count).to eq(3)
+    end
+
+    it "keeps a flag on what they posted after it is gone" do
+      memory = memory_of(person)
+      flag = Flag.create!(flaggable: memory, flagger: member, reason: "x")
+      memory.destroy!
+
+      expect(history.flags_against).to contain_exactly(flag)
+    end
   end
 end

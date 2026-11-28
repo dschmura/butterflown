@@ -86,6 +86,12 @@ en:
           attributes:
             memory:
               not_anonymous: "has its author's name on it already"
+            revealed_by:
+              not_an_admin: "isn't an admin of this community"
+        block_report:
+          attributes:
+            base:
+              no_block: "There is no block to report"
         flag:
           attributes:
             flaggable:

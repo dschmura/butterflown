@@ -4,13 +4,14 @@ class Memory
     extend ActiveSupport::Concern
 
     included do
-      has_many :flags, as: :flaggable, dependent: :delete_all
-      has_many :author_reveals, dependent: :delete_all
+      # Nullified, not deleted: what was flagged and revealed stays on the admins' record.
+      has_many :flags, as: :flaggable, dependent: :nullify
+      has_many :author_reveals, dependent: :nullify
     end
 
-    # Returns the author; MemoryPolicy#reveal_author? decides who may ask.
+    # Returns the author only once the reveal and its audit row are written; MemoryPolicy#reveal_author? decides who may ask.
     def reveal_author_to!(admin, reason:)
-      author_reveals.create!(workspace: workspace, revealed_by: admin, reason: reason)
+      author_reveals.create!(revealed_by: admin, reason: reason)
       author
     end
   end

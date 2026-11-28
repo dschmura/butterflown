@@ -5,6 +5,7 @@ require "rails_helper"
 RSpec.describe "Code smell: memories are read through visible_to" do
   constants = %i[Memory MemoryResource MemoryAccess Tag]
   calls = %i[memories accesses tags]
+  # Projects have resources too, so `resources` counts only on a receiver named for a memory.
   # The exit page is the one other door: a removed member's own memories, for 90 days.
   readers = %i[visible_to on_exit_page_of]
 
@@ -43,7 +44,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
           case node
           when Prism::ConstantReadNode then constants.include?(node.name)
           when Prism::SymbolNode then calls.include?(node.unescaped.to_sym)
-          when Prism::CallNode then calls.include?(node.name)
+          when Prism::CallNode
+            calls.include?(node.name) || (node.name == :resources && node.receiver&.slice&.match?(/memor/i))
           end
         if mention
           parent = ancestors.last
@@ -86,7 +88,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "MemoryAccess.where(user: user)",
       "memory.accesses.pluck(:user_id)",
       "Tag.where(tagged_user: user)",
-      "resource.tags.pending"
+      "resource.tags.pending",
+      "memory.resources.each { |resource| resource }",
+      "@memory.resources.first",
+      "workspace.memories.first.resources"
     ]
     files = planted.each_with_index.to_h { |line, i| [ "app/models/x#{i}.rb", "#{line}\n" ] }
     files["app/views/x/index.html.erb"] = "<% @workspace.memories.each do |memory| %><% end %>\n"
@@ -105,6 +110,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
         Tag.visible_to(user).where(tagged_user: user)
         Memory.on_exit_page_of(user).exists?(id)
         MemoryResource.visible_to(user).exists?(id)
+        memory.resources.visible_to(user)
+        @project.resources.kept.positioned
         @workspace.memories
           .visible_to(Current.user)
       RUBY

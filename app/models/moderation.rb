@@ -9,6 +9,9 @@ module Moderation
     clear.presence || admins
   end
 
+  # Every read of a moderation item, its history and its log asks this, so none routes differently.
+  def self.routed_to?(admin, workspace, involving:) = admins_for(workspace, involving: involving).include?(admin)
+
   SIGNAL_AT = 3
 
   # Person id => how many current members block them, here or everywhere, from three up. Never who.

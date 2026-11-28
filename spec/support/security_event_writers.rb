@@ -14,9 +14,8 @@
 # namespace, and collides across spec files CI shards into one worker (the
 # ALLOWED collision that broke CI).
 module SecurityEventWriters
-  # path => why this call site legitimately writes ActivityLog directly. All
-  # four are BEST-EFFORT, workspace-domain writers — a security-tier write
-  # does not belong here; it goes through record_security_event! instead.
+  # path => why this call site writes ActivityLog directly: best-effort, or must-write-or-roll-back.
+  # A security-tier write never belongs here; it goes through record_security_event!.
   ALLOWED = {
     "app/models/concerns/trackable.rb" =>
       "the best-effort, workspace-domain write shape itself — the concern this " \
@@ -30,6 +29,13 @@ module SecurityEventWriters
     "app/models/invitation/suppression.rb" =>
       "record_suppressed_delivery — best-effort, admin-visibility, fired from " \
       "mailer callbacks where Trackable's hooks must not run (a block oracle " \
-      "otherwise)"
+      "otherwise)",
+    "app/models/moderation/audited.rb" =>
+      "audit! for moderation decisions, urgent hides, relays, resolutions and " \
+      "reveals — the opposite guarantee: the row is part of the act and a " \
+      "failure rolls the act back, so it must not go through create_activity",
+    "app/models/membership/departure.rb" =>
+      "clear_memories_for_cause!, whose admin-only row must be written or the " \
+      "clearing rolls back; create_activity would swallow the failure"
   }.freeze
 end
