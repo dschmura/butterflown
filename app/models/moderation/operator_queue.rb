@@ -29,7 +29,7 @@ module Moderation
       return [] unless operator?
 
       AuthorReveal.where(created_at: Queue::REVEALS_SHOWN_FOR.ago..).order(created_at: :desc).select do |reveal|
-        (Moderation.admins_for(reveal.workspace, involving: reveal.involved) - [ reveal.revealed_by ]).empty?
+        reveal.by_operator? || (Moderation.admins_for(reveal.workspace, involving: reveal.involved) - [ reveal.revealed_by ]).empty?
       end
     end
 

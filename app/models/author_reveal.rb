@@ -18,7 +18,7 @@ class AuthorReveal < ApplicationRecord
   before_validation :take_from_the_memory, on: :create
 
   validates :reason, presence: true
-  validate :memory_is_anonymous, :revealed_by_an_admin_here, :through_an_open_item_that_reaches_them, on: :create
+  validate :memory_is_anonymous, :revealed_by_an_admin_or_operator, :through_an_open_item_that_reaches_them, on: :create
 
   # Inside the save's transaction: a reveal whose audit row fails is no reveal.
   after_create :log_the_reveal
@@ -32,15 +32,19 @@ class AuthorReveal < ApplicationRecord
 
     self.workspace = memory.workspace
     self.revealed_author = memory.author
+    self.by_operator = !admin_here? && revealed_by&.operator?
   end
 
   def memory_is_anonymous
     errors.add(:memory, :not_anonymous) unless memory&.anonymous?
   end
 
-  def revealed_by_an_admin_here
-    errors.add(:revealed_by, :not_an_admin) unless workspace&.memberships&.kept&.find_by(user: revealed_by)&.admin?
+  # by_operator is set only for a current operator; the item check below decides whether it fell to them.
+  def revealed_by_an_admin_or_operator
+    errors.add(:revealed_by, :not_an_admin) unless admin_here? || by_operator?
   end
+
+  def admin_here? = workspace&.memberships&.kept&.find_by(user: revealed_by)&.admin? || false
 
   def through_an_open_item_that_reaches_them
     item = moderation_item if ITEM_TYPES.include?(moderation_item_type)
