@@ -1,0 +1,30 @@
+# A tag on a memory or one of its resources. Read only where what it is on can be seen; it never lets
+# anyone see more. See /docs/developer/tags.
+class Tagging < ApplicationRecord
+  TAGGABLE_TYPES = %w[Memory MemoryResource].freeze
+
+  belongs_to :tag
+  belongs_to :taggable, polymorphic: true
+  belongs_to :added_by, class_name: "User"
+
+  validates :tag_id, uniqueness: { scope: [ :taggable_type, :taggable_id ] }
+  validate :on_a_memory_of_the_tags_community
+
+  scope :visible_to, ->(user) {
+    where(taggable_type: "Memory", taggable_id: Memory.visible_to(user).select(:id))
+      .or(where(taggable_type: "MemoryResource", taggable_id: MemoryResource.visible_to(user).select(:id)))
+  }
+
+  def memory = taggable.is_a?(Memory) ? taggable : taggable&.memory
+
+  # On an anonymous memory, who added a tag isn't shown when it was its author: that would say who wrote it.
+  def added_by_shown? = !(memory.anonymous? && added_by_id == memory.author_id)
+
+  private
+
+  def on_a_memory_of_the_tags_community
+    return if TAGGABLE_TYPES.include?(taggable_type) && memory && tag && memory.workspace_id == tag.workspace_id
+
+    errors.add(:taggable, :not_taggable)
+  end
+end

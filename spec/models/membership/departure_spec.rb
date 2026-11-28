@@ -80,56 +80,56 @@ RSpec.describe Membership, type: :model do
     end
   end
 
-  describe "tags naming the person, when they go" do
+  describe "mentions naming the person, when they go" do
     let(:author) { create(:membership, workspace: community).user }
     let(:resource) { create(:memory, workspace: community, author: author, visibility: "community").resources.first }
 
-    it "turns their pending tags in this community unnamed, as of when they left" do
-      tag = resource.tag(person: person, by: author)
-      expect(tag.expires_at).to be_present
+    it "turns their pending mentions in this community unnamed, as of when they left" do
+      mention = resource.mention(person: person, by: author)
+      expect(mention.expires_at).to be_present
 
       travel(3.days) { membership.leave! }
 
-      expect(tag.reload).to have_attributes(state: "unnamed", expires_at: nil)
-      expect(tag.state_changed_at).to be_within(1.minute).of(3.days.from_now)
+      expect(mention.reload).to have_attributes(state: "unnamed", expires_at: nil)
+      expect(mention.state_changed_at).to be_within(1.minute).of(3.days.from_now)
     end
 
     it "does the same when an admin removes them" do
-      tag = resource.tag(person: person, by: author)
+      mention = resource.mention(person: person, by: author)
 
       membership.deactivate!(removed_by: admin)
 
-      expect(tag.reload.state).to eq("unnamed")
+      expect(mention.reload.state).to eq("unnamed")
     end
 
-    it "leaves their approved tags approved" do
-      tag = resource.tag(person: person, by: author)
-      tag.approve!
+    it "leaves their approved mentions approved" do
+      mention = resource.mention(person: person, by: author)
+      mention.approve!
 
       membership.leave!
 
-      expect(tag.reload.state).to eq("approved")
+      expect(mention.reload.state).to eq("approved")
     end
 
-    it "leaves their pending tags in another community alone" do
+    it "leaves their pending mentions in another community alone" do
       elsewhere = create(:workspace)
       create(:membership, workspace: elsewhere, user: person)
       other_author = create(:membership, workspace: elsewhere).user
       other_resource = create(:memory, workspace: elsewhere, author: other_author, visibility: "community").resources.first
-      tag = other_resource.tag(person: person, by: other_author)
+      mention = other_resource.mention(person: person, by: other_author)
 
       membership.leave!
 
-      expect(tag.reload.state).to eq("pending")
+      expect(mention.reload.state).to eq("pending")
     end
 
-    it "leaves other people's pending tags alone" do
+    it "leaves other people's pending mentions alone" do
       someone = create(:membership, workspace: community).user
-      tag = resource.tag(person: someone, by: author)
+      mention = resource.mention(person: someone, by: author)
 
       membership.leave!
 
-      expect(tag.reload.state).to eq("pending")
+      expect(mention.reload.state).to eq("pending")
     end
   end
 end

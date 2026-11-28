@@ -1,13 +1,13 @@
 class User
   # Deleting an account is held for 30 days, then the row stays as a tombstone, so shared memories and
-  # approved tags keep their credit; whatever identifies the person or signs them in goes. See /docs/developer/leaving.
+  # approved mentions keep their credit; whatever identifies the person or signs them in goes. See /docs/developer/leaving.
   module AccountDeletion
     extend ActiveSupport::Concern
 
     DELETION_HELD_FOR = 30.days
 
     included do
-      # Destroying the row would cascade away every tag they made and every tag naming them.
+      # Destroying the row would cascade away every mention they made and every mention naming them.
       before_destroy :keep_the_tombstone, prepend: true
 
       scope :deletion_due, ->(now: Time.current) {

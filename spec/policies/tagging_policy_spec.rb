@@ -1,0 +1,60 @@
+require "rails_helper"
+
+RSpec.describe TaggingPolicy, :community_members do
+  let(:community) { create(:workspace, max_members: 20).tap { |w| Current.workspace = w } }
+  let(:author) { community_member }
+
+  after { Current.workspace = nil }
+
+  let(:shared) { create(:memory, workspace: community, author: author, visibility: "community") }
+
+  def tagging(by, on:)
+    Tagging.new(tag: Tag.named("Spring Musical", community: community), taggable: on, added_by: by)
+  end
+
+  describe "#create?" do
+    it "lets anyone who can see it tag a memory or a resource, by default" do
+      viewer = community_member
+
+      expect(described_class.new(viewer, tagging(viewer, on: shared)).create?).to be(true)
+      expect(described_class.new(viewer, tagging(viewer, on: shared.resources.first)).create?).to be(true)
+    end
+
+    it "lets only the author tag when the author limits tagging, as with mentions" do
+      limited = create(:memory, workspace: community, author: author, visibility: "community", tag_rule: "author")
+      viewer = community_member
+
+      expect(described_class.new(viewer, tagging(viewer, on: limited)).create?).to be(false)
+      expect(described_class.new(author, tagging(author, on: limited)).create?).to be(true)
+    end
+
+    it "refuses someone who can't see it, a preset that can't tag, or tagging in someone else's name" do
+      hidden = create(:memory, workspace: community, author: author, visibility: "only_me")
+      reader = community_member(preset: "reader")
+      viewer = community_member
+
+      expect(described_class.new(viewer, tagging(viewer, on: hidden)).create?).to be(false)
+      expect(described_class.new(reader, tagging(reader, on: shared)).create?).to be(false)
+      expect(described_class.new(viewer, tagging(author, on: shared)).create?).to be(false)
+    end
+
+    it "refuses a memory from another community than the one at hand" do
+      elsewhere = create(:workspace)
+      viewer = community_member
+      create(:membership, workspace: elsewhere, user: viewer)
+      theirs = create(:memory, workspace: elsewhere, visibility: "community")
+
+      expect(described_class.new(viewer, Tagging.new(tag: Tag.named("x", community: elsewhere), taggable: theirs, added_by: viewer)).create?)
+        .to be(false)
+    end
+  end
+
+  describe "#destroy?" do
+    it "lets whoever added it, or the memory's author, take it off" do
+      viewer = community_member
+      record = shared.tag_with("Spring Musical", by: viewer)
+
+      expect([ viewer, author, community_member ].map { |user| described_class.new(user, record).destroy? }).to eq([ true, true, false ])
+    end
+  end
+end

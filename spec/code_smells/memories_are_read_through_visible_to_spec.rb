@@ -3,8 +3,8 @@ require "rails_helper"
 # A read that skips Memory.visible_to can leak a private memory; parsed, so a comment can't pass it.
 # See /docs/developer/memory-visibility.
 RSpec.describe "Code smell: memories are read through visible_to" do
-  constants = %i[Memory MemoryResource MemoryAccess Tag]
-  calls = %i[memories accesses tags]
+  constants = %i[Memory MemoryResource MemoryAccess Mention]
+  calls = %i[memories accesses mentions]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
   # The exit page is the one other door: a removed member's own memories, for 90 days.
   readers = %i[visible_to on_exit_page_of]
@@ -15,17 +15,21 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory/visibility.rb" => "defines visible_to",
     "app/models/memory_access.rb" => "defines the model",
     "app/models/memory_resource.rb" => "defines the model",
-    "app/models/memory_resource/tagging.rb" => "declares the association and creates tags",
+    "app/models/memory_resource/mentioning.rb" => "declares the association and creates mentions",
     "app/models/memory_resource/visibility.rb" => "defines MemoryResource.visible_to",
     "app/models/flag.rb" => "routes, hides and brings back what was flagged; never shows",
     "app/models/memory/moderated.rb" => "declares the flag and reveal associations",
     "app/models/author_reveal.rb" => "checks which memory a moderation item is about; never shows one",
+    "app/models/concerns/taggable.rb" => "finds the tagged memory's community to name the tag; never shows one",
+    "app/models/memory/browsing.rb" => "browse_for reads through visible_to and adds only filters",
+    "app/models/tagging.rb" => "checks a tagging's memory and author; its visible_to reads through Memory.visible_to",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
     "app/models/user/account_deletion.rb" => "deletes the departing author's own private memories; never shows",
     "app/jobs/left_behind_memories_sweep_job.rb" => "calls the purge of private memories left behind; never shows",
-    "app/models/membership/departure.rb" => "unnames pending tags when someone goes; writes, never shows",
-    "app/models/tag.rb" => "defines the model and Tag.visible_to",
+    "app/jobs/mention_lapse_sweep_job.rb" => "turns overdue pending mentions unnamed; never shows",
+    "app/models/membership/departure.rb" => "unnames pending mentions when someone goes; writes, never shows",
+    "app/models/mention.rb" => "defines the model and Mention.visible_to",
     "app/models/workspace/memories.rb" => "declares the association and builds new memories"
   }
 
@@ -87,8 +91,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "MemoryResource.where(memory_id: ids)",
       "MemoryAccess.where(user: user)",
       "memory.accesses.pluck(:user_id)",
-      "Tag.where(tagged_user: user)",
-      "resource.tags.pending",
+      "Mention.where(mentioned_user: user)",
+      "resource.mentions.pending",
       "memory.resources.each { |resource| resource }",
       "@memory.resources.first",
       "workspace.memories.first.resources"
@@ -107,7 +111,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
         @memories = @workspace.memories.visible_to(Current.user)
         @memory = policy_scope(@workspace.memories).find(params[:id])
         Memory.visible_to(user).exists?(id)
-        Tag.visible_to(user).where(tagged_user: user)
+        Mention.visible_to(user).where(mentioned_user: user)
         Memory.on_exit_page_of(user).exists?(id)
         MemoryResource.visible_to(user).exists?(id)
         memory.resources.visible_to(user)

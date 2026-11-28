@@ -189,16 +189,16 @@ RSpec.describe User, type: :model do
       expect(here.reload).to have_attributes(discarded?: true, departure: "left")
     end
 
-    it "unnames pending tags naming them, and keeps approved ones and the tags they made" do
-      pending = memory_of(neighbour, community, "community").resources.first.tag(person: person, by: neighbour)
-      approved = memory_of(neighbour, community, "community").resources.first.tag(person: person, by: neighbour).tap(&:approve!)
-      their_own = memory_of(person, community, "community").resources.first.tag(person: neighbour, by: person)
+    it "unnames pending mentions naming them, and keeps approved ones and the mentions they made" do
+      pending = memory_of(neighbour, community, "community").resources.first.mention(person: person, by: neighbour)
+      approved = memory_of(neighbour, community, "community").resources.first.mention(person: person, by: neighbour).tap(&:approve!)
+      their_own = memory_of(person, community, "community").resources.first.mention(person: neighbour, by: person)
 
       delete_after_the_hold
 
       expect(pending.reload.state).to eq("unnamed")
       expect(approved.reload.state).to eq("approved")
-      expect(Tag.exists?(their_own.id)).to be(true)
+      expect(Mention.exists?(their_own.id)).to be(true)
     end
 
     it "leaves nothing to sign in with, and frees the email for a new account" do
@@ -288,7 +288,7 @@ RSpec.describe User, type: :model do
     end
   end
 
-  it "never lets a deleted account's row be destroyed, which would take approved tags with it" do
+  it "never lets a deleted account's row be destroyed, which would take approved mentions with it" do
     delete_after_the_hold
 
     expect(person.reload.destroy).to be(false)
