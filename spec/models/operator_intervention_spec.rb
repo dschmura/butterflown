@@ -63,6 +63,81 @@ RSpec.describe OperatorIntervention, type: :model, community_members: true do
     expect(abusing.reload.kept?).to be(true)
   end
 
+  describe "an operator who is a member of that community" do
+    it "can't intervene there at all, for themselves or anyone else" do
+      create(:membership, workspace: community, user: operator)
+      self_membership = community.memberships.find_by!(user: operator)
+
+      [ { appoint: self_membership }, {} ].each do |change|
+        expect { intervene(**change) }.to raise_error(ActiveRecord::RecordInvalid), change.keys.inspect
+      end
+      expect(abusing.reload.kept?).to be(true)
+    end
+
+    it "may intervene once they have left it" do
+      create(:membership, workspace: community, user: operator).leave!
+
+      intervene
+
+      expect(abusing.reload.discarded?).to be(true)
+    end
+
+    it "doesn't see another operator's intervention there" do
+      other = create(:user).tap { |user| Operatorship.grant!(user: user) }
+      record = intervene(by: other)
+      create(:membership, workspace: community, user: operator)
+
+      expect(Moderation::OperatorQueue.new(operator).interventions).to be_empty
+      expect(Moderation::OperatorQueue.new(other).interventions).to eq([ record ])
+    end
+  end
+
+  describe "the appointment" do
+    it "only ever raises the appointee's role, never lowers or repeats it" do
+      owner = community.memberships.find_by!(user: community_member(:owner))
+      admin = community.memberships.find_by!(user: community_member(:admin))
+
+      [ [ owner, "admin" ], [ owner, "owner" ], [ admin, "admin" ] ].each do |appointee, as|
+        expect { intervene(appoint: appointee, as: as) }.to raise_error(ActiveRecord::RecordInvalid), [ appointee.role.slug, as ].inspect
+      end
+      intervene(appoint: admin, as: "owner")
+      expect(admin.reload.role.slug).to eq("owner")
+    end
+  end
+
+  describe "checks re-read inside the transaction" do
+    def refused_after(&change)
+      appoint = community.memberships.find(trusted.id)
+      remove = community.memberships.find(abusing.id)
+      change.call
+
+      expect { intervene(appoint: appoint, remove: remove) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(described_class.count).to eq(0)
+    end
+
+    it "refuses when the abusing admin left since they were read" do
+      refused_after { Membership.find(abusing.id).leave! }
+    end
+
+    it "refuses when the abusing admin was demoted since they were read" do
+      refused_after { Membership.find(abusing.id).change_role!(Role.system_default!("member")) }
+    end
+
+    it "refuses when the appointee left since they were read" do
+      refused_after { Membership.find(trusted.id).leave! }
+    end
+
+    it "rolls everything back, with no audit row, when the removal didn't happen" do
+      [ trusted, operator ]
+      allow(abusing).to receive(:deactivate!).and_return(nil)
+
+      expect { intervene }.to raise_error(OperatorIntervention::NotRemoved)
+      expect(trusted.reload.role.slug).to eq("member")
+      expect(ActivityLog.where(action: "operator_intervention.created")).to be_empty
+      expect(described_class.count).to eq(0)
+    end
+  end
+
   it "needs a reason, kept encrypted for the operators" do
     expect { intervene(reason: " ") }.to raise_error(ActiveRecord::RecordInvalid)
 

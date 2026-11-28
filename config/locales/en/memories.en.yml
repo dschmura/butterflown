@@ -109,6 +109,9 @@ en:
           attributes:
             operator:
               not_an_operator: "isn't an operator"
+              a_member_here: "is a member of this community, so another operator steps in"
+            appointed_as:
+              not_a_promotion: "must be a higher role than the one they have"
             appointed:
               not_a_member_here: "must be another current member of this community"
             removed:

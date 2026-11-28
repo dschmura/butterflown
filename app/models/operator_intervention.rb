@@ -6,6 +6,9 @@ class OperatorIntervention < ApplicationRecord
 
   APPOINTED_AS = %w[admin owner].freeze
   REMOVALS = %w[removed removed_for_cause].freeze
+  RANK = { "admin" => 1, "owner" => 2 }.freeze
+
+  class NotRemoved < StandardError; end
 
   belongs_to :operator, class_name: "User"
   belongs_to :appointed, class_name: "User"
@@ -19,14 +22,18 @@ class OperatorIntervention < ApplicationRecord
   validates :reason, presence: true
   validates :appointed_as, inclusion: { in: APPOINTED_AS }
   validates :removal, inclusion: { in: REMOVALS }
-  validate :by_a_current_operator, :appointing_a_member_here, :removing_an_admin_here, on: :create
+  validate :by_a_current_operator, :by_an_outsider, :appointing_a_member_here, :raising_the_appointee,
+    :removing_an_admin_here, on: :create
 
   # Raises Membership::LastOwner, changing nothing, when the removal would leave the community without an owner.
   def self.carry_out!(operator:, appoint:, as:, remove:, removal:, reason:)
     intervention = new(workspace: remove.workspace, operator: operator, appointed: appoint.user, removed: remove.user,
       appointed_as: as, removal: removal, reason: reason, appointed_membership: appoint, removed_membership: remove)
 
+    # Validated on both memberships as they stand under the workspace's lock, not as the caller read them.
     transaction do
+      remove.workspace.lock!
+      [ appoint, remove ].each(&:reload)
       intervention.save!
       intervention.send(:step_in!)
     end
@@ -46,12 +53,24 @@ class OperatorIntervention < ApplicationRecord
     else
       removed_membership.deactivate!(removed_by: operator)
     end
+    raise NotRemoved unless removed_membership.reload.discarded?
+
     audit!("operator_intervention.created", by: operator,
       metadata: { "appointed_id" => appointed_id, "as" => appointed_as, "removed_id" => removed_id, "removal" => removal })
   end
 
   def by_a_current_operator
     errors.add(:operator, :not_an_operator) unless operator&.operator?
+  end
+
+  # An operator with a place in the community can't step into its roles: that would be self-dealing.
+  def by_an_outsider
+    errors.add(:operator, :a_member_here) if workspace && workspace.memberships.kept.exists?(user_id: operator_id)
+  end
+
+  def raising_the_appointee
+    current = if appointed_membership&.owner? then RANK["owner"] elsif appointed_membership&.admin? then RANK["admin"] else 0 end
+    errors.add(:appointed_as, :not_a_promotion) unless RANK.fetch(appointed_as, 0) > current
   end
 
   def appointing_a_member_here
