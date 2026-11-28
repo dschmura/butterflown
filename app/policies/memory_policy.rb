@@ -21,10 +21,11 @@ class MemoryPolicy < ApplicationPolicy
     authored_by_current_member? || deletable_from_exit_page? || clearing_a_removal_for_cause?
   end
 
-  # Only through an open flag or request about it that reaches them; every reveal is logged and
-  # shown to the other admins. See AuthorReveal.
+  # Only through an open flag or request about it that reaches them, an admin or an operator it fell to;
+  # every reveal is logged. See AuthorReveal.
   def reveal_author?
-    can?("manage_members") && record.anonymous? && record.open_moderation_items.any? { |item| item.handled_by?(user) }
+    (can?("manage_members") || user.operator?) && record.anonymous? &&
+      record.open_moderation_items.any? { |item| item.handled_by?(user) }
   end
 
   private

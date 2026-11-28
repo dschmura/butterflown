@@ -9,7 +9,8 @@ module Moderation
       @admin = admin
     end
 
-    # A row whose item is gone is left out: nothing is left to route it by.
+    # A row whose item is gone is left out: nothing is left to route it by. An operator's reveal has
+    # no community, so it is never here.
     def entries
       ActivityLog.where(workspace: @workspace, trackable_type: TRACKABLES).includes(:trackable)
         .order(created_at: :desc, id: :desc)

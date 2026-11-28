@@ -25,8 +25,9 @@ module Moderation
     def actionable?(item) = item.handled_by?(@admin)
 
     # Reveals by the other admins, as each would be routed, so a reveal is never one admin's secret.
+    # An operator's reveal is never shown here.
     def reveals
-      AuthorReveal.where(workspace: @workspace, created_at: REVEALS_SHOWN_FOR.ago..).where.not(revealed_by: @admin)
+      AuthorReveal.where(workspace: @workspace, by_operator: false, created_at: REVEALS_SHOWN_FOR.ago..).where.not(revealed_by: @admin)
         .order(created_at: :desc).select { |reveal| Moderation.routed_to?(@admin, @workspace, involving: reveal.involved) }
     end
 
