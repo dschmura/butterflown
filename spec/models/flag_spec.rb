@@ -76,6 +76,47 @@ RSpec.describe Flag, type: :model do
     end
   end
 
+  describe "on a comment" do
+    let(:comment) { Comment.create!(commentable: memory, author: onlooker, body: "Something cruel") }
+
+    it "flags a comment the flagger can see, and hides it, and only it, at once" do
+      record = flag(comment)
+
+      record.hide_now!(by: admin)
+
+      expect(Comment.visible_to(author)).to be_empty
+      expect(Comment.visible_to(onlooker)).to contain_exactly(comment)
+      expect(MemoryResource.visible_to(author)).to match_array(memory.resources)
+    end
+
+    it "keeps it hidden once removed, and brings it back once kept" do
+      flag(comment).tap { |record| record.hide_now!(by: admin) }.resolve!("removed", by: admin)
+      expect(comment.reload).to be_hidden
+
+      other = Comment.create!(commentable: memory, author: onlooker, body: "Another")
+      flag(other).tap { |record| record.hide_now!(by: admin) }.resolve!("kept", by: admin)
+      expect(other.reload).not_to be_hidden
+    end
+
+    it "keeps who wrote it and routes around an admin with a block involving them" do
+      sage = create(:membership, :admin, workspace: community).user
+      Block.create!(workspace: community, blocker: onlooker, blocked: admin)
+
+      record = flag(comment)
+
+      expect(record.flagged_author).to eq(onlooker)
+      expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
+    end
+
+    it "isn't for a comment the flagger can't see, or their own" do
+      memory.update!(visibility: "only_me")
+      expect { flag(comment) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      memory.update!(visibility: "community")
+      expect { flag(comment, by: onlooker) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+  end
+
   describe "#hide_now!" do
     it "hides every resource of a flagged memory from everyone but its author, and logs it" do
       flag.hide_now!(by: admin)

@@ -13,6 +13,17 @@ class MemoryResource < ApplicationRecord
                     AND personal_hides.user_id = :viewer)
     SQL
 
+    # A writer keeps their own written reflection when the memory is withdrawn or deleted, or its author
+    # blocks them, but not the original: while they are a member, in an open community.
+    OWN_REFLECTION = <<~SQL.squish
+      memory_resources.contributor_id = :viewer
+      AND memory_resources.kind = 'written_reflection'
+      AND EXISTS (SELECT 1 FROM memories
+                  WHERE memories.id = memory_resources.memory_id
+                    AND #{Memory::Visibility::OPEN_COMMUNITY}
+                    AND #{Memory::Visibility::VIEWER_IS_A_MEMBER})
+    SQL
+
     included do
       # Nullified, not deleted: what was asked and answered stays on the admins' record.
       has_many :removal_requests, dependent: :nullify
@@ -23,7 +34,8 @@ class MemoryResource < ApplicationRecord
       scope :visible_to, ->(user, counting_hidden_for_me: false) {
         next none if user.nil?
 
-        within_reach = where(memory_id: Memory.visible_to(user)).where(NOT_HIDDEN, viewer: user.id)
+        within_reach = where(memory_id: Memory.visible_to(user)).or(where(OWN_REFLECTION, viewer: user.id))
+          .where(NOT_HIDDEN, viewer: user.id)
         counting_hidden_for_me ? within_reach : within_reach.where(NOT_HIDDEN_FOR_ME, viewer: user.id)
       }
     end

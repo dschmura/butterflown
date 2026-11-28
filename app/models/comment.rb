@@ -1,0 +1,86 @@
+# A lightweight acknowledgement under a memory or under someone's reflection on it. Seen only with its
+# memory, so it hides when the memory is withdrawn and returns when it is shared again. See /docs/developer/comments.
+class Comment < ApplicationRecord
+  COMMENTABLE_TYPES = %w[Memory MemoryResource].freeze
+
+  belongs_to :memory
+  belongs_to :commentable, polymorphic: true
+  belongs_to :author, class_name: "User"
+
+  # Nullified, not deleted: what was flagged stays on the admins' record.
+  has_many :flags, as: :flaggable, dependent: :nullify
+
+  encrypts :body
+
+  before_validation :take_the_memory
+
+  validates :body, presence: true, length: { maximum: 2000 }
+  validate :on_a_memory_or_reflection
+
+  NOT_HIDDEN = "comments.hidden_at IS NULL OR comments.author_id = :viewer".freeze
+
+  # "B can't see A's discussion": a block in the memory's community, or everywhere, hides A's comments from B.
+  NOT_BLOCKED_BY_AUTHOR = <<~SQL.squish
+    NOT EXISTS (SELECT 1 FROM blocks JOIN memories ON memories.id = comments.memory_id
+                WHERE blocks.blocker_id = comments.author_id AND blocks.blocked_id = :viewer
+                  AND (blocks.workspace_id = memories.workspace_id OR blocks.everywhere))
+  SQL
+
+  # Hidden like their memories, unless credited anonymously, which would point at who wrote them.
+  AUTHOR_NOT_REMOVED_FOR_CAUSE = <<~SQL.squish
+    EXISTS (SELECT 1 FROM memories WHERE memories.id = comments.memory_id
+              AND memories.anonymous AND memories.author_id = comments.author_id)
+    OR NOT EXISTS (SELECT 1 FROM memberships JOIN memories ON memories.id = comments.memory_id
+                   WHERE memberships.workspace_id = memories.workspace_id
+                     AND memberships.user_id = comments.author_id
+                     AND memberships.departure = 'removed_for_cause')
+  SQL
+
+  scope :visible_to, ->(user) {
+    next none if user.nil?
+
+    on_what_they_see = Comment.where(commentable_type: "Memory")
+      .or(Comment.where(commentable_type: "MemoryResource", commentable_id: MemoryResource.visible_to(user).select(:id)))
+
+    where(memory_id: Memory.visible_to(user)).merge(on_what_they_see)
+      .where(NOT_HIDDEN, viewer: user.id)
+      .where(NOT_BLOCKED_BY_AUTHOR, viewer: user.id)
+      .where(AUTHOR_NOT_REMOVED_FOR_CAUSE)
+  }
+
+  # Shown, but collapsed, for someone who blocked its writer.
+  def collapsed_for?(viewer)
+    viewer.present? && Block.where(blocker: viewer, blocked_id: author_id)
+      .merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).exists?
+  end
+
+  # The anonymous memory's own author comments on it anonymously.
+  def credit
+    Memory::Credit.of(author, community: memory.workspace, anonymous: memory.anonymous? && author_id == memory.author_id)
+  end
+
+  # The memory it is under, before it is saved too.
+  def target_memory = memory || (on_reflection? ? commentable.memory : (commentable if commentable.is_a?(Memory)))
+
+  def on_reflection? = commentable.is_a?(MemoryResource)
+
+  def hide! = update!(hidden_at: hidden_at || Time.current)
+
+  def bring_back!
+    update!(hidden_at: nil) unless Flag.hiding_comment(self).exists?
+  end
+
+  def hidden? = hidden_at.present?
+
+  private
+
+  def take_the_memory
+    self.memory = commentable.is_a?(Memory) ? commentable : commentable.memory if COMMENTABLE_TYPES.include?(commentable_type) && commentable
+  end
+
+  def on_a_memory_or_reflection
+    return if commentable.is_a?(Memory) || (commentable.is_a?(MemoryResource) && commentable.reflection?)
+
+    errors.add(:commentable, :not_commentable)
+  end
+end

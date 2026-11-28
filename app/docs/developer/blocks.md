@@ -32,3 +32,7 @@ Only the blocker. `BlockPolicy` lets any current member create a block for thems
 1. **The moderation exemption.** A member who blocks the only admin hides their content from that admin. Moderation must read flagged content through its own sanctioned path, scoped to items in the queue, never through `visible_to` with the block in it. Until it exists nothing is hidden from oversight that oversight could otherwise see, because there is no moderation path at all.
 2. **The optional report and the pattern signal.** The report goes to the queue with the blocker's name; the signal shows a count of three or more blockers, never their names, and never to the admin it is about.
 3. **The private prompt** when a blocked person turns up in another community, and the screens that show mentions going unnamed.
+
+## Comments
+
+Someone's comments are hidden from a person they blocked, and shown collapsed to a person who blocked them ([Comments](comments)). A reflection's writer blocking someone closes that reflection to their comments. A writer whose memory's author blocks them keeps their own reflection, without the memory ([Memories](memories#reflections)).

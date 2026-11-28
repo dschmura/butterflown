@@ -5,6 +5,7 @@ class MemoryResource < ApplicationRecord
   include Mentioning
   include Visibility
   include Taggable
+  include Reflection
 
   belongs_to :memory, inverse_of: :resources
   belongs_to :contributor, class_name: "User"
@@ -23,6 +24,14 @@ class MemoryResource < ApplicationRecord
 
   def perspective?
     contributor_id != memory.author_id
+  end
+
+  # Someone else's written reflection on the memory: an item of its own, with its own comments.
+  def reflection? = kind_written_reflection? && perspective?
+
+  # The writer still has their reflection, but not the original it was on.
+  def original_withdrawn_for?(user)
+    reflection? && contributor_id == user&.id && !Memory.visible_to(user).exists?(memory_id)
   end
 
   def credit

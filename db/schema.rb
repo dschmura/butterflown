@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_195155) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_203658) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -147,6 +147,21 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_195155) do
     t.index ["user_id"], name: "index_client_accesses_on_user_id"
   end
 
+  create_table "comments", force: :cascade do |t|
+    t.integer "memory_id", null: false
+    t.string "commentable_type", null: false
+    t.integer "commentable_id", null: false
+    t.integer "author_id", null: false
+    t.text "body", null: false
+    t.datetime "hidden_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_comments_on_author_id"
+    t.index ["commentable_type", "commentable_id"], name: "index_comments_on_commentable"
+    t.index ["memory_id"], name: "index_comments_on_memory_id"
+    t.check_constraint "commentable_type IN ('Memory','MemoryResource')", name: "comments_commentable_type_valid"
+  end
+
   create_table "documents", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
@@ -176,7 +191,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_195155) do
     t.index ["workspace_id"], name: "index_flags_on_workspace_id"
     t.index ["workspace_id"], name: "index_flags_open", where: "resolved_at IS NULL"
     t.check_constraint "(outcome IS NULL) = (resolved_at IS NULL)", name: "flags_resolved_with_outcome"
-    t.check_constraint "flaggable_type IN ('Memory','MemoryResource')", name: "flags_flaggable_type_valid"
+    t.check_constraint "flaggable_type IN ('Memory','MemoryResource','Comment')", name: "flags_flaggable_type_valid"
     t.check_constraint "outcome IS NULL OR outcome IN ('removed','changed','kept')", name: "flags_outcome_valid"
   end
 
@@ -651,6 +666,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_195155) do
   add_foreign_key "blocks", "workspaces", on_delete: :cascade
   add_foreign_key "client_accesses", "projects"
   add_foreign_key "client_accesses", "users"
+  add_foreign_key "comments", "memories", on_delete: :cascade
+  add_foreign_key "comments", "users", column: "author_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "flagged_author_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "flagger_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "hidden_author_id", on_delete: :restrict
