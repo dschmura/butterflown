@@ -9,7 +9,7 @@ RSpec.describe TaggingPolicy, :community_members do
   let(:shared) { create(:memory, workspace: community, author: author, visibility: "community") }
 
   def tagging(by, on:)
-    Tagging.new(tag: Tag.named("Spring Musical", community: community), taggable: on, added_by: by)
+    Tagging.new(tag: Tag.for("Spring Musical", community: community), taggable: on, added_by: by)
   end
 
   describe "#create?" do
@@ -44,7 +44,7 @@ RSpec.describe TaggingPolicy, :community_members do
       create(:membership, workspace: elsewhere, user: viewer)
       theirs = create(:memory, workspace: elsewhere, visibility: "community")
 
-      expect(described_class.new(viewer, Tagging.new(tag: Tag.named("x", community: elsewhere), taggable: theirs, added_by: viewer)).create?)
+      expect(described_class.new(viewer, Tagging.new(tag: Tag.for("x", community: elsewhere), taggable: theirs, added_by: viewer)).create?)
         .to be(false)
     end
   end
@@ -55,6 +55,18 @@ RSpec.describe TaggingPolicy, :community_members do
       record = shared.tag_with("Spring Musical", by: viewer)
 
       expect([ viewer, author, community_member ].map { |user| described_class.new(user, record).destroy? }).to eq([ true, true, false ])
+    end
+
+    it "refuses them from outside the memory's community, or once they have left it" do
+      viewer = community_member
+      record = shared.tag_with("Spring Musical", by: viewer)
+
+      Current.workspace = create(:membership, workspace: create(:workspace), user: viewer).workspace
+      expect(described_class.new(viewer, record).destroy?).to be(false)
+
+      Current.workspace = community
+      community.memberships.find_by!(user: viewer).leave!
+      expect(described_class.new(viewer, record).destroy?).to be(false)
     end
   end
 end

@@ -11,8 +11,9 @@ class MentionPolicy < ApplicationPolicy
     user.present? && record.mentioned_user_id == user.id
   end
 
+  # From inside the memory's community, by a current member, like adding one.
   def destroy?
-    user.present? && (record.mentioned_by_id == user.id || authored?)
+    user.present? && in_the_memorys_community? && membership.present? && (record.mentioned_by_id == user.id || authored?)
   end
 
   private

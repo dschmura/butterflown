@@ -1,29 +1,28 @@
 require "rails_helper"
 
-RSpec.describe Mention, type: :model do
+RSpec.describe Mention, type: :model, community_members: true do
   let(:community) { create(:workspace, max_members: 20, anonymous_posting: true) }
   let(:author) { create(:membership, workspace: community).user }
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
   let(:resource) { memory.resources.first }
 
-  def member(mention_setting: "approve")
-    create(:membership, workspace: community, mention_setting: mention_setting).user
-  end
 
   describe "a new mention's state" do
-    it "waits for someone who approves their mentions" do
-      mention = resource.mention(person: member, by: author)
+    it "waits for someone who approves their mentions, for 14 days" do
+      person = community_member
+      freeze_time do
+        mention = resource.mention(person: person, by: author)
 
-      expect(mention).to have_attributes(state: "pending", persisted?: true)
-      expect(mention.expires_at).to be_within(1.minute).of(14.days.from_now)
+        expect(mention).to have_attributes(state: "pending", persisted?: true, expires_at: 14.days.from_now)
+      end
     end
 
     it "shows at once for someone okay appearing" do
-      expect(resource.mention(person: member(mention_setting: "okay"), by: author).state).to eq("approved")
+      expect(resource.mention(person: community_member(mention_setting: "okay"), by: author).state).to eq("approved")
     end
 
     it "shows at once when you mention yourself" do
-      mentioned_by = member
+      mentioned_by = community_member
 
       expect(resource.mention(person: mentioned_by, by: mentioned_by).state).to eq("approved")
     end
@@ -37,7 +36,7 @@ RSpec.describe Mention, type: :model do
     it "starts no clock while the memory is private to its author" do
       memory.update_columns(visibility: "only_me")
 
-      expect(resource.mention(person: member, by: author).expires_at).to be_nil
+      expect(resource.mention(person: community_member, by: author).expires_at).to be_nil
     end
   end
 
@@ -45,12 +44,12 @@ RSpec.describe Mention, type: :model do
     it "refuses a mention on an anonymous memory" do
       anonymous = create(:memory, workspace: community, author: author, anonymous: true)
 
-      mention = anonymous.resources.first.mention(person: member, by: author)
+      mention = anonymous.resources.first.mention(person: community_member, by: author)
 
       expect(mention.errors).to be_added(:base, :anonymous_memory)
     end
 
-    it "refuses mentioning someone who isn't a member, or has left, by account" do
+    it "refuses mentioning someone who isn't a community_member, or has left, by account" do
       leaver = create(:membership, :deactivated, workspace: community).user
 
       [ create(:user), leaver ].each do |person|
@@ -59,13 +58,13 @@ RSpec.describe Mention, type: :model do
     end
 
     it "refuses both a person and a typed name, or neither" do
-      expect(resource.mention(person: member, name: "Someone", by: author).errors).to be_added(:base, :person_or_name)
+      expect(resource.mention(person: community_member, name: "Someone", by: author).errors).to be_added(:base, :person_or_name)
       expect(resource.mention(by: author).errors).to be_added(:base, :person_or_name)
     end
 
-    it "refuses mentioning across a block, either way, with the same answer as for a non-member" do
-      blocker = member
-      blocked = member
+    it "refuses mentioning across a block, either way, with the same answer as for a non-community_member" do
+      blocker = community_member
+      blocked = community_member
       Block.create!(workspace: community, blocker: blocker, blocked: blocked)
 
       expect(resource.mention(person: blocked, by: blocker).errors).to be_added(:mentioned_user, :not_mentionable)
@@ -73,7 +72,7 @@ RSpec.describe Mention, type: :model do
     end
 
     it "mentions a person once per resource, in the database too" do
-      person = member
+      person = community_member
       resource.mention(person: person, by: author)
 
       expect(resource.mention(person: person, by: author).errors.of_kind?(:mentioned_user_id, :taken)).to be true
@@ -83,7 +82,7 @@ RSpec.describe Mention, type: :model do
   end
 
   describe "the mentioned person's choices" do
-    let(:person) { member }
+    let(:person) { community_member }
     let(:mention) { resource.mention(person: person, by: author) }
 
     it "approves, removes and restores, with no say from the author" do
@@ -166,11 +165,11 @@ RSpec.describe Mention, type: :model do
 
   describe ".lapse_overdue" do
     it "turns pending mentions past their 14 days unnamed, and leaves the rest" do
-      overdue = resource.mention(person: member, by: author).tap { |t| t.update_columns(expires_at: 1.hour.ago) }
-      waiting = resource.mention(person: member, by: author)
-      approved = resource.mention(person: member(mention_setting: "okay"), by: author)
+      overdue = resource.mention(person: community_member, by: author).tap { |t| t.update_columns(expires_at: 1.hour.ago) }
+      waiting = resource.mention(person: community_member, by: author)
+      approved = resource.mention(person: community_member(mention_setting: "okay"), by: author)
       memory.update_columns(visibility: "only_me")
-      draft = resource.mention(person: member, by: author)
+      draft = resource.mention(person: community_member, by: author)
 
       Mention.lapse_overdue(now: Time.current)
 
@@ -180,9 +179,9 @@ RSpec.describe Mention, type: :model do
 
   describe "sight" do
     it "lets a mention from the author keep someone in the audience, and a mention from anyone else not" do
-      viewer = member
-      by_author = member
-      by_viewer = member
+      viewer = community_member
+      by_author = community_member
+      by_viewer = community_member
       resource.mention(person: by_author, by: author)
       resource.mention(person: by_viewer, by: viewer)
 
@@ -194,7 +193,7 @@ RSpec.describe Mention, type: :model do
     end
 
     it "keeps a memory with mentions from becoming anonymous" do
-      resource.mention(person: member, by: author)
+      resource.mention(person: community_member, by: author)
 
       expect(memory.update(anonymous: true)).to be false
       expect(memory.errors).to be_added(:anonymous, :has_mentions)
@@ -203,8 +202,8 @@ RSpec.describe Mention, type: :model do
 
   describe ".visible_to" do
     it "lists only mentions on memories the viewer can see" do
-      person = member
-      onlooker = member
+      person = community_member
+      onlooker = community_member
       seen = resource.mention(person: person, by: author)
       private_memory = create(:memory, workspace: community, author: author, visibility: "only_me")
       hidden = private_memory.resources.first.mention(person: person, by: author)
@@ -225,7 +224,7 @@ RSpec.describe Mention, type: :model do
   end
 
   it "leaves no trace in the community's activity feed" do
-    person = member
+    person = community_member
     resource
 
     expect { resource.mention(person: person, by: author) }.not_to change(ActivityLog, :count)
@@ -233,13 +232,13 @@ RSpec.describe Mention, type: :model do
 
   describe ".visible_to" do
     it "leaves out mentions on a resource the viewer asked to have removed, or that an admin hid" do
-      viewer = member
-      mention = resource.mention(person: member, by: author)
+      viewer = community_member
+      mention = resource.mention(person: community_member, by: author)
       RemovalRequest.create!(memory_resource: resource, requester: viewer, recipients: "admins", reason: "x")
 
       expect(Mention.visible_to(viewer)).not_to include(mention)
 
-      onlooker = member
+      onlooker = community_member
       resource.hide!
       expect(Mention.visible_to(onlooker)).not_to include(mention)
     end

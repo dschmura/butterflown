@@ -8,8 +8,9 @@ class TaggingPolicy < ApplicationPolicy
     true
   end
 
+  # From inside the memory's community, by a current member, like adding one.
   def destroy?
-    user.present? && (record.added_by_id == user.id || authored?)
+    user.present? && in_the_memorys_community? && membership.present? && (record.added_by_id == user.id || authored?)
   end
 
   private
@@ -20,7 +21,7 @@ class TaggingPolicy < ApplicationPolicy
     record.taggable.class.visible_to(user).exists?(record.taggable_id)
   end
 
-  def authored? = memory.author_id == user&.id
+  def authored? = memory&.author_id == user&.id
 
   # A tagging carries no workspace_id, so ApplicationPolicy's cross-workspace guard can't see it.
   def in_the_memorys_community? = memory.present? && memory.workspace_id == Current.workspace&.id

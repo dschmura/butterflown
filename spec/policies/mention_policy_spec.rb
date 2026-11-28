@@ -83,5 +83,15 @@ RSpec.describe MentionPolicy, :community_members do
       [ mentioned_by, author ].each { |user| expect(described_class.new(user, mention).destroy?).to be true }
       [ person, community_member, community_member(:admin), nil ].each { |user| expect(described_class.new(user, mention).destroy?).to be false }
     end
+
+    it "refuses deleting from outside the memory's community, or once they have left it" do
+      mention
+      Current.workspace = create(:membership, workspace: create(:workspace), user: mentioned_by).workspace
+      expect(described_class.new(mentioned_by, mention).destroy?).to be false
+
+      Current.workspace = community
+      community.memberships.find_by!(user: mentioned_by).leave!
+      expect(described_class.new(mentioned_by, mention).destroy?).to be false
+    end
   end
 end

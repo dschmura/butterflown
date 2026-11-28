@@ -10,12 +10,13 @@ class Tag < ApplicationRecord
   validates :name, presence: true, length: { maximum: 60 }
   validates :normalized_name, uniqueness: { scope: :workspace_id }
 
-  # The community's tag by that name, whatever its case or spacing, made the first time it is used.
-  def self.named(name, community:)
-    find_or_create_by!(workspace: community, normalized_name: normalized(name)) { |tag| tag.name = name.to_s.squish }
+  # The community's tag by that name, whatever its case, spacing or Unicode form; built, not saved, when
+  # it is new, so nothing joins the vocabulary before a tagging is allowed (Taggable#tag_with saves it).
+  def self.for(name, community:)
+    find_by(workspace: community, normalized_name: normalized(name)) || new(workspace: community, name: name)
   end
 
-  def self.normalized(name) = name.to_s.squish.downcase
+  def self.normalized(name) = name.to_s.unicode_normalize(:nfkc).squish.downcase
 
   private
 

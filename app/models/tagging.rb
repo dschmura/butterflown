@@ -15,10 +15,11 @@ class Tagging < ApplicationRecord
       .or(where(taggable_type: "MemoryResource", taggable_id: MemoryResource.visible_to(user).select(:id)))
   }
 
+  # Nil when what it was on is gone: the target is polymorphic, so no foreign key clears it.
   def memory = taggable.is_a?(Memory) ? taggable : taggable&.memory
 
   # On an anonymous memory, who added a tag isn't shown when it was its author: that would say who wrote it.
-  def added_by_shown? = !(memory.anonymous? && added_by_id == memory.author_id)
+  def added_by_shown? = memory.present? && !(memory.anonymous? && added_by_id == memory.author_id)
 
   private
 

@@ -43,7 +43,7 @@ Typed names are encrypted at rest and grant nothing.
 
 - **Mention:** open by default, within what each member's preset allows: anyone who can see the memory and whose preset allows it (`may_tag?`: one permission, named for tagging, covers both mentions and tags; readers and guests have neither), in the memory's own community. When the author limits it (`tag_rule: "author"`, which covers mentions and tags alike), only the author. Only the author may mention someone who can't already see the memory, because that widens its audience.
 - **Approve, remove my name, restore:** only the mentioned person.
-- **Delete:** whoever added it, and the memory's author.
+- **Delete:** whoever added it, and the memory's author, as current members acting from inside that community.
 
 Because `Mention` has no `workspace_id`, `ApplicationPolicy`'s cross-workspace guard can't check it, so the policy verifies that the memory's community matches the current one itself.
 

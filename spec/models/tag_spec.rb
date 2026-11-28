@@ -3,28 +3,50 @@ require "rails_helper"
 RSpec.describe Tag, type: :model do
   let(:community) { create(:workspace, max_members: 20) }
 
-  it "is one community's word: the same name is one tag there, whatever its case or spacing" do
-    first = Tag.named("Spring Musical", community: community)
+  describe ".for" do
+    it "finds the community's tag by that name, whatever its case or spacing" do
+      first = create(:tag, workspace: community, name: "Spring Musical")
 
-    expect(Tag.named("  spring   musical ", community: community)).to eq(first)
-    expect(first.name).to eq("Spring Musical")
+      expect(Tag.for("  spring   musical ", community: community)).to eq(first)
+    end
+
+    it "builds a new one without saving it, so nothing is planted before a tagging is allowed" do
+      built = Tag.for("Spring Musical", community: community)
+
+      expect(built).to be_new_record
+      expect(Tag.count).to eq(0)
+    end
+
+    it "is a different tag in another community" do
+      create(:tag, workspace: community, name: "Spring Musical")
+
+      expect(Tag.for("Spring Musical", community: create(:workspace))).to be_new_record
+    end
   end
 
-  it "is a different tag in another community" do
-    elsewhere = create(:workspace)
+  describe "normalizing" do
+    def normalized(name) = Tag.normalized(name)
 
-    expect(Tag.named("Spring Musical", community: elsewhere)).not_to eq(Tag.named("Spring Musical", community: community))
+    it "folds compatibility forms, non-breaking spaces, and combining accents into one name" do
+      expect(normalized("Ｓｐｒｉｎｇ Musical")).to eq(normalized("spring musical"))
+      expect(normalized("Café")).to eq(normalized("Café"))
+    end
+
+    it "keeps the name as written, tidied" do
+      expect(create(:tag, workspace: community, name: "  Spring  Musical ").name).to eq("Spring Musical")
+    end
   end
 
-  it "needs a name of up to 60 characters" do
-    expect { Tag.named(" ", community: community) }.to raise_error(ActiveRecord::RecordInvalid)
-    expect { Tag.named("x" * 61, community: community) }.to raise_error(ActiveRecord::RecordInvalid)
-    expect(Tag.named("x" * 60, community: community)).to be_persisted
+  it "needs a name of up to 60 characters, counted once tidied" do
+    expect(build(:tag, workspace: community, name: " ")).not_to be_valid
+    expect(build(:tag, workspace: community, name: "x" * 61)).not_to be_valid
+    expect(build(:tag, workspace: community, name: "#{'x' * 60}   ")).to be_valid
   end
 
   it "holds one name per community in the database too" do
-    Tag.named("Jones Hall", community: community)
+    create(:tag, workspace: community, name: "Jones Hall")
 
-    expect { Tag.new(workspace: community, name: "jones hall", normalized_name: "jones hall").save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
+    expect { Tag.new(workspace: community, name: "jones hall", normalized_name: "jones hall").save!(validate: false) }
+      .to raise_error(ActiveRecord::RecordNotUnique)
   end
 end

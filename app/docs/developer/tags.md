@@ -10,18 +10,19 @@ A tag is a community's word for finding memories: a keyword or some context, suc
 
 ## A community's vocabulary
 
-`Tag.named(name, community:)` is that community's tag by that name, made the first time it is used. Case and spacing don't make a second tag ("Spring Musical" and "  spring   musical " are one), and the database holds one name per community. The same word in another community is another tag. A name is up to 60 characters.
+`Tag.for(name, community:)` is that community's tag by that name, or a new one built but not saved. Case, spacing and Unicode form don't make a second tag: "Spring Musical", "  spring   musical ", a non-breaking space or full-width letters, and an accent typed as a combining mark or as one letter all land on one name (NFKC, then squished and downcased). The database holds one name per community. The same word in another community is another tag. A name is up to 60 characters, counted once tidied.
 
 Tags are plain text, not encrypted, so they can be filtered on. They name events, places and years, not people.
 
 ## Tagging
 
-`Memory#tag_with(name, by:)` and `MemoryResource#tag_with(name, by:)` put a tag on a memory or on one of its resources, and return the `Tagging`, persisted or carrying its errors. A tag goes on each memory or resource once, and only from that memory's own community.
+`Memory#tag_with(name, by:)` and `MemoryResource#tag_with(name, by:)` put a tag on a memory or on one of its resources, and return the `Tagging`, persisted or carrying its errors (an over-long name is an error, not an exception). A new tag is saved with its tagging, in one transaction, so a refused tagging leaves no word in the vocabulary. A tag goes on each memory or resource once, whatever case it is typed in, and only from that memory's own community.
 
 - **Who may (`TaggingPolicy#create?`):** the same rule as mentioning. Anyone who can see what they are tagging, whose preset allows it (`may_tag?`), in that memory's community, in their own name. When the author limits tagging (`tag_rule: "author"`), only the author.
-- **Who may take it off (`destroy?`):** whoever added it, and the memory's author.
+- **Who may take it off (`destroy?`):** whoever added it, and the memory's author, as current members acting from inside that community.
 - **Anonymous memories may carry tags.** Who added one isn't shown when it was the memory's author (`Tagging#added_by_shown?`), which would say who wrote it.
-- **Reads** go through `Tagging.visible_to(user)`: only taggings on memories and resources the viewer can see. A tagging goes with its memory or resource.
+- **Reads** go through `Tagging.visible_to(user)`: only taggings on memories and resources the viewer can see.
+- **When what it is on goes:** the target is polymorphic, so no foreign key clears it. Every hard delete does instead: destroying a memory destroys its resources, and both delete their taggings; a community's tags cascade with it, and their taggings with them. A discarded memory keeps its taggings, out of every read. `Tagging#memory` answers nil when its target is gone, and `added_by_shown?` false.
 
 ## Finding memories
 
@@ -32,3 +33,5 @@ Tags are plain text, not encrypted, so they can be filtered on. They name events
 - **Blocks:** across a block between the viewer and that person, either way, filtering by them finds nothing.
 - **Both** combine: memories tagged "Spring Musical" that mention Cleo.
 - **Nothing asked for** is everything the viewer can see.
+
+**Counts come from browsing too.** Any count of memories for a tag or a person (a filter's "12 memories") must be counted from `browse_for`, never from `Tag#taggings.count` or a mention count: those count memories the viewer can't see, and a count alone says something about them.
