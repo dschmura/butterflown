@@ -90,6 +90,12 @@ production:
     # hold is the promise, a few hours past it changes nothing.
     schedule: every day at 2:30am
 
+  removal_request_escalation:
+    class: RemovalRequestEscalationJob
+    queue: low
+    # Passes author-route removal requests unanswered after 3 days to the admins.
+    schedule: every hour
+
   left_behind_memories_sweep:
     class: LeftBehindMemoriesSweepJob
     queue: low

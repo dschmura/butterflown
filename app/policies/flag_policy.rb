@@ -1,4 +1,6 @@
 class FlagPolicy < ApplicationPolicy
+  include ModerationHandling
+
   # The flag has no workspace of its own until saved, so the flagged item's community is checked here.
   def create?
     membership.present? && record.flaggable_known? && record.flagger_id == user.id &&
@@ -7,8 +9,13 @@ class FlagPolicy < ApplicationPolicy
   end
 
   def resolve?
-    membership.present? && record.open? && record.handled_by?(user)
+    handling_here?
   end
 
   alias_method :hide_now?, :resolve?
+
+  # An admin hiding what they came across: a flag in their own name, so another admin decides.
+  def hide_directly?
+    create? && can?("manage_members")
+  end
 end

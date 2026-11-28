@@ -20,7 +20,7 @@ RSpec.describe RemovalRequestPolicy do
 
   describe "#create?" do
     it "lets a member who sees the resource ask, but not its author" do
-      build = ->(user) { RemovalRequest.new(memory_resource: resource, requester: user, recipients: "both", reason: "x") }
+      build = ->(user) { RemovalRequest.new(memory_resource: resource, requester: user, recipients: "admins", reason: "x") }
 
       expect(policy(requester, build.call(requester)).create?).to be(true)
       expect(policy(author, build.call(author)).create?).to be(false)
@@ -31,7 +31,7 @@ RSpec.describe RemovalRequestPolicy do
       create(:membership, workspace: elsewhere, user: requester)
       theirs = create(:memory, workspace: elsewhere, visibility: "community").resources.first
 
-      request = RemovalRequest.new(memory_resource: theirs, requester: requester, recipients: "both", reason: "x")
+      request = RemovalRequest.new(memory_resource: theirs, requester: requester, recipients: "admins", reason: "x")
 
       expect(policy(requester, request).create?).to be(false)
     end
@@ -43,7 +43,7 @@ RSpec.describe RemovalRequestPolicy do
     end
 
     it "refuses asking in someone else's name" do
-      request = RemovalRequest.new(memory_resource: resource, requester: onlooker, recipients: "both", reason: "x")
+      request = RemovalRequest.new(memory_resource: resource, requester: onlooker, recipients: "admins", reason: "x")
 
       expect(policy(requester, request).create?).to be(false)
     end
@@ -64,12 +64,9 @@ RSpec.describe RemovalRequestPolicy do
     end
 
     it "leaves a request that reaches the admins to the admins" do
-      %w[admins both].each do |to|
-        request = ask(to: to)
+      request = ask(to: "admins")
 
-        expect([ author, admin ].map { |user| policy(user, request).decide? }).to eq([ false, true ]), to
-        request.destroy!
-      end
+      expect([ author, admin ].map { |user| policy(user, request).decide? }).to eq([ false, true ])
     end
 
     it "keeps a blocked admin out while another admin is clear" do
@@ -89,7 +86,7 @@ RSpec.describe RemovalRequestPolicy do
 
   describe "#hide_now? and #relay?" do
     it "lets a handling admin hide at once, but not the author" do
-      request = ask(to: "both")
+      request = ask(to: "admins")
 
       expect([ admin, author ].map { |user| policy(user, request).hide_now? }).to eq([ true, false ])
     end
@@ -106,5 +103,47 @@ RSpec.describe RemovalRequestPolicy do
     it "has nothing to relay on a memory with its author's name on it" do
       expect(policy(admin, ask(to: "admins")).relay?).to be(false)
     end
+  end
+
+  describe "#escalate?" do
+    it "lets the requester take a kept answer to the admins, and nobody else" do
+      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+
+      expect([ requester, author, admin ].map { |user| policy(user, request).escalate? }).to eq([ true, false, false ])
+    end
+
+    it "waits for an answer or 3 days of silence, to the second" do
+      request = ask(to: "author")
+      due = request.due_at
+
+      allowed = [ due - 1.second, due, due + 1.second ].map { |moment| travel_to(moment, with_usec: true) { policy(requester, request).escalate? } }
+
+      expect(allowed).to eq([ false, true, true ])
+    end
+  end
+
+  describe "an operator" do
+    let(:operator) { create(:user).tap { |user| Operatorship.grant!(user: user) } }
+
+    it "answers a request involving the only admin, from outside the community" do
+      theirs = create(:memory, workspace: community, author: admin, visibility: "community").resources.first
+      request = ask(to: "admins", about: theirs)
+      Current.workspace = nil
+
+      expect(policy(operator, request)).to have_attributes(decide?: true, hide_now?: true)
+    end
+
+    it "has nothing to answer while an admin can" do
+      admin
+
+      expect(policy(operator, ask(to: "admins")).decide?).to be(false)
+    end
+  end
+
+  it "keeps an admin answering only from inside their own community" do
+    request = ask(to: "admins")
+    Current.workspace = create(:membership, workspace: create(:workspace), user: admin).workspace
+
+    expect(policy(admin, request).decide?).to be(false)
   end
 end

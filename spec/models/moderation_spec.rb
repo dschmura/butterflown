@@ -63,10 +63,46 @@ RSpec.describe Moderation do
     expect(handlers(member, rowan)).to contain_exactly(sage)
   end
 
-  it "has nobody when the only admin is part of it" do
+  it "has no admin when the only admin is part of it" do
     rowan = admin_named("Rowan")
 
     expect(handlers(member, rowan)).to be_empty
+  end
+
+  describe ".handlers" do
+    let(:operator) { create(:user).tap { |user| Operatorship.grant!(user: user) } }
+
+    it "is the admins whenever one isn't part of it" do
+      rowan = admin_named("Rowan")
+      operator
+
+      expect(described_class.handlers(community, involving: [ member ])).to contain_exactly(rowan)
+    end
+
+    it "goes to the operators when every admin is part of it" do
+      rowan = admin_named("Rowan")
+      operator
+      former = create(:user).tap { |user| Operatorship.grant!(user: user).revoke! }
+
+      expect(described_class.handlers(community, involving: [ member, rowan ])).to contain_exactly(operator)
+      expect(described_class.handlers(community, involving: [ member, rowan ])).not_to include(former)
+    end
+
+    it "never hands an item to an operator who is part of it, and has nobody when every operator is" do
+      rowan = admin_named("Rowan")
+      other = create(:user).tap { |user| Operatorship.grant!(user: user) }
+
+      expect(described_class.handlers(community, involving: [ operator, rowan ])).to contain_exactly(other)
+      expect(described_class.handlers(community, involving: [ operator, other, rowan ])).to be_empty
+    end
+
+    it "stays with blocked admins rather than going to the operators" do
+      rowan = admin_named("Rowan")
+      operator
+      Block.create!(workspace: community, blocker: member, blocked: rowan)
+
+      expect(described_class.handlers(community, involving: [ member ])).to contain_exactly(rowan)
+    end
   end
 
   it "leaves out admins who have left" do

@@ -8,20 +8,6 @@ RSpec.describe "Admin moderation tools", type: :policy do
 
   after { Current.workspace = nil }
 
-  describe MemoryPolicy, "#reveal_author?" do
-    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
-
-    it "lets an admin reveal an anonymous memory's author, and nobody else" do
-      expect([ admin, member ].map { |user| MemoryPolicy.new(user, anonymous).reveal_author? }).to eq([ true, false ])
-    end
-
-    it "has nothing to reveal on a named memory" do
-      named = create(:memory, workspace: community, author: author, visibility: "community")
-
-      expect(MemoryPolicy.new(admin, named).reveal_author?).to be(false)
-    end
-  end
-
   describe MembershipPolicy do
     it "lets an admin open a member's moderation history, but never their own" do
       target = community.memberships.find_by!(user: member)

@@ -37,7 +37,49 @@ RSpec.describe FlagPolicy do
 
     expect([ admin, author, flagger ].map { |user| policy(user, record).resolve? }).to eq([ true, false, false ])
     expect(policy(admin, record).hide_now?).to be(true)
-    record.resolve!("dismissed", by: admin)
+    record.resolve!("kept", by: admin)
     expect(policy(admin, record).resolve?).to be(false)
+  end
+
+  describe "#hide_directly?" do
+    it "lets an admin who sees it hide it in their own name, and nobody else" do
+      expect(policy(admin, Flag.new(flaggable: memory, flagger: admin, reason: "x")).hide_directly?).to be(true)
+      expect(policy(flagger, Flag.new(flaggable: memory, flagger: flagger, reason: "x")).hide_directly?).to be(false)
+      expect(policy(admin, Flag.new(flaggable: memory, flagger: flagger, reason: "x")).hide_directly?).to be(false)
+    end
+
+    it "refuses an admin hiding their own memory" do
+      theirs = create(:memory, workspace: community, author: admin, visibility: "community")
+
+      expect(policy(admin, Flag.new(flaggable: theirs, flagger: admin, reason: "x")).hide_directly?).to be(false)
+    end
+  end
+
+  describe "an operator" do
+    let(:operator) { create(:user).tap { |user| Operatorship.grant!(user: user) } }
+
+    it "resolves a flag involving the only admin, from outside the community" do
+      theirs = create(:memory, workspace: community, author: admin, visibility: "community")
+      record = Flag.create!(flaggable: theirs, flagger: flagger, reason: "x")
+      Current.workspace = nil
+
+      expect(policy(operator, record)).to have_attributes(resolve?: true, hide_now?: true)
+    end
+
+    it "has nothing to resolve while an admin can" do
+      admin
+      record = Flag.create!(flaggable: memory, flagger: flagger, reason: "x")
+
+      expect(policy(operator, record).resolve?).to be(false)
+    end
+  end
+
+  it "shows who raised it to the handlers and the flagger, not to an admin it is about" do
+    sage = create(:membership, :admin, workspace: community).user
+    community.update!(anonymous_posting: true)
+    theirs = create(:memory, workspace: community, author: admin, visibility: "community", anonymous: true)
+    record = Flag.create!(flaggable: theirs, flagger: flagger, reason: "x")
+
+    expect([ admin, sage, flagger ].map { |user| policy(user, record).see_who_raised? }).to eq([ false, true, true ])
   end
 end

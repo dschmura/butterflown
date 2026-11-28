@@ -17,6 +17,8 @@ class BlockReport < ApplicationRecord
 
   def involved = [ reporter, reported ]
 
+  def raised_by = reporter
+
   def resolve!(by:) = close!(by: by)
 
   private

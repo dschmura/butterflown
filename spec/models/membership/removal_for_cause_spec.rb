@@ -91,28 +91,80 @@ RSpec.describe Membership, type: :model do
   describe "coming back" do
     before { remove_for_cause }
 
-    it "refuses a self-join through an open link" do
-      expect { community.admit(person, role: Role.system_default!("member"), self_join: true) }
-        .to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
+    def still_removed
       expect(membership.reload).to have_attributes(discarded?: true, departure: "removed_for_cause")
     end
 
-    it "refuses an invitation from someone here who isn't an admin, such as a project editor" do
-      expect { community.admit(person, role: Role.system_default!("member"), granted_by: onlooker, on_existing: :adopt) }
-        .to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
+    it "refuses an admin's email invitation, accepted" do
+      invitation = create(:invitation, invitable: community, email: "new-#{person.id}@example.test", invited_by: admin)
+
+      expect { invitation.accept!(person) }.to raise_error(Workspace::NotAdmittableError)
+      still_removed
     end
 
-    it "refuses an invitation from an admin of another community" do
-      outsider = create(:membership, :admin, workspace: create(:workspace)).user
+    it "refuses an admin's magic-link invitation, accepted" do
+      invitation = create(:invitation, :magic_link, invitable: community, invited_by: admin)
 
-      expect { community.admit(person, role: Role.system_default!("member"), granted_by: outsider) }
-        .to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
+      expect { invitation.accept!(person) }.to raise_error(Workspace::NotAdmittableError)
+      still_removed
     end
 
-    it "lets an admin's invitation bring them back, clearing the cause" do
-      community.admit(person, role: Role.system_default!("member"), granted_by: admin)
+    it "refuses a join link" do
+      allow(Rails.configuration.x.signup).to receive(:permitted_join_strategies).and_return(%i[invite open_link])
+      community.update!(personal: false, join_policy: "open_link")
+      link = WorkspaceJoinLink.create!(workspace: community, created_by: admin)
+
+      expect { link.admit(person) }.to raise_error(Workspace::NotAdmittableError)
+      still_removed
+    end
+
+    it "refuses an invitation to one of this community's projects" do
+      project = create(:project, workspace: community)
+      invitation = create(:invitation, :magic_link, invitable: project, invited_by: admin, project_role: "editor")
+
+      expect { invitation.accept!(person) }.to raise_error(Workspace::NotAdmittableError)
+      still_removed
+      expect(project.project_memberships.exists?(user: person)).to be(false)
+    end
+
+    it "refuses a client invitation to one of this community's projects" do
+      project = create(:project, workspace: community, clientside_enabled: true)
+      invitation = create(:invitation, :client, :magic_link, invitable: project, invited_by: admin)
+
+      expect { invitation.accept!(person) }.to raise_error(Invitation::NotAcceptable)
+      expect(project.client_accesses.exists?(user: person)).to be(false)
+    end
+
+    it "revokes a pending client invitation to them at the removal" do
+      project = create(:project, workspace: community, clientside_enabled: true)
+      membership.reload.reactivate!(granted_by: admin)
+      invitation = create(:invitation, :client, invitable: project, invited_by: admin, email: person.email_address)
+
+      membership.reload.remove_for_cause!(by: admin, reason: "Threats again")
+
+      expect(invitation.reload.status).to eq("revoked")
+    end
+
+    it "lets an admin reactivate them from the members screen, clearing the cause" do
+      membership.reload.reactivate!(granted_by: admin)
 
       expect(membership.reload).to have_attributes(kept?: true, departure: nil)
+    end
+
+    it "refuses a reactivation by anyone who isn't an admin here" do
+      outsider = create(:membership, :admin, workspace: create(:workspace)).user
+
+      [ onlooker, outsider ].each do |granter|
+        expect { membership.reload.reactivate!(granted_by: granter) }.to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
+      end
+    end
+
+    it "leaves admission alone for someone who simply left" do
+      someone = create(:membership, workspace: community).tap(&:leave!)
+
+      community.admit(someone.user, role: Role.system_default!("member"), self_join: true)
+
+      expect(someone.reload.kept?).to be(true)
     end
   end
 
@@ -141,7 +193,7 @@ RSpec.describe Membership, type: :model do
 
     it "shows them again once an admin brings the person back" do
       remove_for_cause
-      community.admit(person, role: Role.system_default!("member"), granted_by: admin)
+      membership.reload.reactivate!(granted_by: admin)
 
       expect(Memory.visible_to(onlooker)).to contain_exactly(shared, anonymous, named, someone_elses)
     end
@@ -161,6 +213,28 @@ RSpec.describe Membership, type: :model do
       remove_for_cause
 
       expect(Memory.on_exit_page_of(person)).to contain_exactly(shared, anonymous, named, private_memory)
+    end
+
+    it "holds them on the exit page for 90 days, to the second" do
+      remove_for_cause
+      removed_at = membership.reload.discarded_at
+      hold = Memory::LeftBehind::HELD_FOR
+
+      on_page = [ hold - 1.second, hold, hold + 1.second ].map { |elapsed| Memory.on_exit_page_of(person, now: removed_at + elapsed).count }
+
+      expect(on_page).to eq([ 4, 0, 0 ])
+    end
+
+    it "purges the private one once the 90 days are up, to the second, and not before" do
+      remove_for_cause
+      removed_at = membership.reload.discarded_at
+      hold = Memory::LeftBehind::HELD_FOR
+
+      Memory.purge_left_behind(now: removed_at + hold - 1.second)
+      expect(Memory.exists?(private_memory.id)).to be(true)
+
+      Memory.purge_left_behind(now: removed_at + hold)
+      expect(Memory.exists?(private_memory.id)).to be(false)
     end
 
     it "purges the private one after 90 days and holds the shared ones" do
