@@ -4,8 +4,9 @@ module Moderation
   module Audited
     private
 
-    def audit!(action, by:, metadata: {})
-      ActivityLog.create!(actor: by, action: action, trackable: self, workspace: workspace, visibility: "admin", metadata: metadata)
+    # in_workspace: nil keeps a row out of every community's log, in the operations feed only.
+    def audit!(action, by:, metadata: {}, in_workspace: workspace)
+      ActivityLog.create!(actor: by, action: action, trackable: self, workspace: in_workspace, visibility: "admin", metadata: metadata)
     end
   end
 end

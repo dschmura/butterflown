@@ -44,6 +44,14 @@ RSpec.describe AuthorReveal, type: :model do
     Current.workspace = nil
   end
 
+  it "is refused through an item closed since it was read, under the item's lock" do
+    stale = Flag.find(flag.id)
+    flag.resolve!("kept", by: admin)
+
+    expect { reveal(through: stale) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(AuthorReveal.count).to eq(0)
+  end
+
   it "is only for an admin the item reaches, not one routed away by a block" do
     sage = create(:membership, :admin, workspace: community).user
     Block.create!(workspace: community, blocker: author, blocked: admin)

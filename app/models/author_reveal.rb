@@ -15,7 +15,8 @@ class AuthorReveal < ApplicationRecord
 
   encrypts :reason
 
-  before_validation :take_from_the_memory, on: :create
+  # Inside the save's transaction: the item is re-read under its lock, so one closed meanwhile is refused.
+  before_validation :lock_the_item, :take_from_the_memory, on: :create
 
   validates :reason, presence: true
   validate :memory_is_anonymous, :revealed_by_an_admin_or_operator, :through_an_open_item_that_reaches_them, on: :create
@@ -26,6 +27,10 @@ class AuthorReveal < ApplicationRecord
   def involved = [ revealed_author ]
 
   private
+
+  def lock_the_item
+    moderation_item.lock! if ITEM_TYPES.include?(moderation_item_type) && moderation_item&.persisted?
+  end
 
   def take_from_the_memory
     return unless memory
@@ -67,7 +72,8 @@ class AuthorReveal < ApplicationRecord
   end
 
   def log_the_reveal
-    audit!("author_reveal.created", by: revealed_by,
+    # An operator's reveal stays out of the community's log: telling its admins would tell a sole admin who wrote it.
+    audit!("author_reveal.created", by: revealed_by, in_workspace: (workspace unless by_operator?),
       metadata: { "revealed_by" => revealed_by_id, "memory_id" => memory_id, "through" => "#{moderation_item_type} #{moderation_item_id}" })
   end
 end

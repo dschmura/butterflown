@@ -9,16 +9,12 @@ module Moderation
       @admin = admin
     end
 
-    # A row whose item is gone is left out: nothing is left to route it by. So is an operator's reveal,
-    # which would tell a sole admin who wrote the memory that they had been revealed.
+    # A row whose item is gone is left out: nothing is left to route it by. An operator's reveal has
+    # no community, so it is never here.
     def entries
       ActivityLog.where(workspace: @workspace, trackable_type: TRACKABLES).includes(:trackable)
         .order(created_at: :desc, id: :desc)
-        .select { |row| row.trackable && !operators_only?(row.trackable) && Moderation.routed_to?(@admin, @workspace, involving: row.trackable.involved) }
+        .select { |row| row.trackable && Moderation.routed_to?(@admin, @workspace, involving: row.trackable.involved) }
     end
-
-    private
-
-    def operators_only?(trackable) = trackable.is_a?(AuthorReveal) && trackable.by_operator?
   end
 end

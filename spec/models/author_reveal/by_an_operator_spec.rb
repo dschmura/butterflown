@@ -73,6 +73,32 @@ RSpec.describe AuthorReveal, "by an operator", community_members: true do
     end
   end
 
+  it "is never shown to an operator it is about, as a sole admin who is also an operator" do
+    Operatorship.grant!(user: only_admin)
+    [ flag, operator ]
+    reveal
+
+    expect(Moderation::OperatorQueue.new(only_admin).reveals).to be_empty
+    expect(Moderation::OperatorQueue.new(operator).reveals.size).to eq(1)
+  end
+
+  it "is refused through an item closed since it was read, under the item's lock" do
+    stale = Flag.find(flag.id)
+    flag.resolve!("kept", by: operator)
+
+    expect { reveal(through: stale) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(AuthorReveal.count).to eq(0)
+  end
+
+  it "keeps its audit row out of every community's log, in the operations feed only" do
+    reveal
+
+    entry = ActivityLog.find_by!(action: "author_reveal.created")
+    expect(entry.workspace_id).to be_nil
+    expect(ActivityLog.for_operations_feed).to include(entry)
+    expect(ActivityLog.where(workspace: community)).not_to include(entry)
+  end
+
   it "counts an admin who is also an operator as an admin, shown to the other admins" do
     sage = community_member(:admin)
     author = community_member
