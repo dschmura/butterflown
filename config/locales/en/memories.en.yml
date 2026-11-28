@@ -94,6 +94,8 @@ en:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
             photo:
               only_on_a_photo: "belongs on a photo, not a written reflection"
+              not_cleaned: "couldn't be cleaned of its embedded details, so it wasn't kept; try a JPEG, PNG, WebP or HEIC photo"
+              must_be_uploaded: "must be uploaded with the memory"
         removal_request:
           attributes:
             memory_resource:

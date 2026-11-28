@@ -1,6 +1,6 @@
 class MemoryResource < ApplicationRecord
-  # A photo: alt text apart from its caption, details shown only if its contributor chooses, and a stored file
-  # cleaned of the location a phone embeds before it is served. See /docs/developer/memories.
+  # A photo: alt text apart from its caption, details shown only if its contributor chooses, and an upload
+  # cleaned of its metadata before anything is stored. See /docs/developer/memories.
   module Photo
     extend ActiveSupport::Concern
 
@@ -12,29 +12,35 @@ class MemoryResource < ApplicationRecord
       validates :alt_text, presence: true, length: { maximum: 1000 }, if: :kind_photo?
       validates :taken_on, length: { maximum: 40 }
       validates :place, length: { maximum: 200 }
-      validate :details_only_on_a_photo
+      validate :details_only_on_a_photo, :photo_cleaned
 
-      after_create_commit :clean_photo_later, if: :kind_photo?
+      # Before validation, so the raw upload is replaced before its blob is ever uploaded or saved.
+      before_validation :clean_the_upload, if: :kind_photo?
     end
 
-    def details_shown_to?(viewer) = share_details? || contributor_id == viewer&.id
+    def details_shown_to?(viewer) = share_details? || (viewer.present? && contributor_id == viewer.id)
 
-    # Served only once the stored file has been cleaned.
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?
-
-    # Replaces the stored file with a copy stripped of its metadata, the embedded location with it. The copy is
-    # made by Active Storage's configured variant processor, so it decodes in the sandboxed cell when that is on.
-    def clean_photo!
-      return if photo_cleaned_at.present? || !photo.attached?
-
-      cleaned = photo.variant(saver: { strip: true }).processed.download
-      photo.attach(io: StringIO.new(cleaned), filename: photo.filename.to_s, content_type: photo.content_type)
-      update_column(:photo_cleaned_at, Time.current)
-    end
 
     private
 
-    def clean_photo_later = PhotoCleaningJob.perform_later(self)
+    def clean_the_upload
+      change = attachment_changes["photo"]
+      return if change.nil? || @cleaned_upload.equal?(change.attachable)
+
+      upload = Cleaning.upload_of(change.attachable)
+      cleaned = upload && Cleaning.clean(upload)
+      @photo_refusal = upload ? (:not_cleaned unless cleaned) : :must_be_uploaded
+      return if @photo_refusal
+
+      @cleaned_upload = { io: StringIO.new(cleaned), filename: Cleaning.jpeg_name(upload[:filename]), content_type: "image/jpeg" }
+      self.photo = @cleaned_upload
+      self.photo_cleaned_at = Time.current
+    end
+
+    def photo_cleaned
+      errors.add(:photo, @photo_refusal) if @photo_refusal
+    end
 
     def details_only_on_a_photo
       return if kind_photo?

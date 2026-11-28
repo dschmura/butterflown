@@ -6,6 +6,10 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
   let(:viewer) { community_member }
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
 
+  it "starts from fixtures that really do carry a location" do
+    expect([ embedded_location?(jpeg_with_location), embedded_location?(png_with_location) ]).to eq([ true, true ])
+  end
+
   describe "what it carries" do
     it "needs alt text describing what is in it, apart from any caption" do
       expect { photo_on(memory, by: author, alt_text: " ") }.to raise_error(ActiveRecord::RecordInvalid)
@@ -29,8 +33,9 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
   describe "the date taken and the place" do
     let(:photo) { photo_on(memory, by: author, taken_on: "1998-05-02", place: "Jones Hall") }
 
-    it "are shown only to whoever added the photo, unless they choose to share them" do
-      expect([ photo.details_shown_to?(author), photo.details_shown_to?(viewer) ]).to eq([ true, false ])
+    it "are kept to whoever added the photo unless they choose to share them, which starts off" do
+      expect(photo.share_details).to be(false)
+      expect([ photo.details_shown_to?(author), photo.details_shown_to?(viewer), photo.details_shown_to?(nil) ]).to eq([ true, false, false ])
 
       photo.update!(share_details: true)
 
@@ -39,27 +44,73 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
   end
 
   describe "the stored file" do
-    it "is cleaned after upload: the embedded location goes, and only then is it served" do
+    it "is cleaned before it is ever stored: the only blob written carries no location" do
       photo = photo_on(memory, by: author)
-      expect(photo).not_to be_ready_to_serve
 
-      photo.clean_photo!
+      expect(ActiveStorage::Blob.count).to eq(1)
+      expect(embedded_location?(photo.photo.download)).to be(false)
+      expect(photo).to be_ready_to_serve
+    end
 
-      expect(photo.reload).to be_ready_to_serve
+    it "is stored as a JPEG, whatever image it came as, named and labelled so" do
+      photo = photo_on(memory, by: author, bytes: png_with_location, filename: "stage.png", content_type: "image/png")
+
+      expect(photo.photo.blob).to have_attributes(content_type: "image/jpeg", filename: ActiveStorage::Filename.new("stage.jpg"))
+      expect(photo.photo.download.byteslice(0, 2).bytes).to eq([ 0xFF, 0xD8 ])
       expect(embedded_location?(photo.photo.download)).to be(false)
     end
 
-    it "is cleaned by a job queued on upload" do
-      expect { photo_on(memory, by: author) }.to have_enqueued_job(PhotoCleaningJob)
+    it "is refused, and nothing stored, when it isn't an image it can clean" do
+      [ [ "<svg xmlns='http://www.w3.org/2000/svg'/>", "a.svg", "image/svg+xml" ],
+        [ "<html><body>not a photo</body></html>", "a.jpg", "image/jpeg" ],
+        [ jpeg_with_location, "a.jpg", "text/html" ] ].each do |bytes, filename, content_type|
+        expect { photo_on(memory, by: author, bytes: bytes, filename: filename, content_type: content_type) }
+          .to raise_error(ActiveRecord::RecordInvalid), filename
+      end
+      expect(ActiveStorage::Blob.count).to eq(0)
     end
 
-    it "is cleaned once" do
-      photo = photo_on(memory, by: author).tap(&:clean_photo!)
-      cleaned_blob = photo.reload.photo.blob
+    it "is refused when cleaning leaves any metadata behind" do
+      allow(MemoryResource::Photo::Cleaning).to receive(:metadata_free?).and_return(false)
 
-      photo.clean_photo!
+      expect { photo_on(memory, by: author) }.to raise_error(ActiveRecord::RecordInvalid, /couldn't be cleaned/i)
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
 
-      expect(photo.reload.photo.blob).to eq(cleaned_blob)
+    it "is refused under any image processor but vips, which is what strips it" do
+      allow(ActiveStorage).to receive(:variant_transformer).and_return(ActiveStorage::Transformers::ImageMagick)
+
+      expect { photo_on(memory, by: author) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it "is refused when it comes as a blob already stored, which no cleaning could have touched" do
+      stored = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(jpeg_with_location), filename: "raw.jpg", content_type: "image/jpeg")
+      resource = MemoryResource.new(memory: memory, contributor: author, kind: "photo", alt_text: "x")
+      resource.photo.attach(stored.signed_id)
+
+      expect(resource).not_to be_valid
+    end
+  end
+
+  describe MemoryResource::Photo::Cleaning, ".metadata_free?" do
+    def jpeg_with(*segments) = "\xFF\xD8".b + segments.join.b + "\xFF\xDA\x00\x02".b
+
+    def segment(marker, payload) = [ 0xFF, marker ].pack("C*") + [ payload.bytesize + 2 ].pack("n") + payload.b
+
+    it "passes a JPEG carrying only its image segments" do
+      expect(described_class.metadata_free?(jpeg_with(segment(0xE0, "JFIF\x00")))).to be(true)
+    end
+
+    it "refuses EXIF or XMP (APP1) and IPTC (APP13) left in it" do
+      expect(described_class.metadata_free?(jpeg_with(segment(0xE1, "Exif\x00\x00GPS")))).to be(false)
+      expect(described_class.metadata_free?(jpeg_with(segment(0xED, "Photoshop 3.0")))).to be(false)
+    end
+
+    it "refuses anything that isn't a JPEG, or one cut off before its image" do
+      expect(described_class.metadata_free?(png_with_location)).to be(false)
+      expect(described_class.metadata_free?("\xFF\xD8".b + segment(0xE0, "JFIF"))).to be(false)
+      expect(described_class.metadata_free?(nil)).to be(false)
     end
   end
 end

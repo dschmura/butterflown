@@ -4,21 +4,67 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
   let(:community) { create(:workspace, max_members: 20) }
   let(:author) { community_member }
   let(:viewer) { community_member }
+  let(:admin) { community_member(:admin) }
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
-  let(:photo) { photo_on(memory, by: author).tap(&:clean_photo!) }
+  let(:photo) { photo_on(memory, by: author) }
 
-  it "serves a cleaned photo to someone who can see it, never to be stored by a cache" do
+  def fetch = get(memory_photo_path(photo)).then { response.status }
+
+  # The same URL answers 200 first, so each 404 below is the filter's doing.
+  def refused_after(&change)
+    sign_in(viewer)
+    expect(fetch).to eq(200)
+
+    change.call
+
+    expect(fetch).to eq(404)
+  end
+
+  it "serves a cleaned photo to someone who can see it, as a JPEG, sniffing off, cached by nobody" do
     sign_in(viewer)
 
     get memory_photo_path(photo)
 
     expect(response).to have_http_status(:ok)
-    expect(response.media_type).to eq("image/jpeg")
-    expect(response.headers["Cache-Control"]).to include("no-store")
+    expect(response.headers["Content-Type"]).to eq("image/jpeg")
+    expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+    expect(response.headers["Cache-Control"]).to include("private").and include("no-store")
+    expect(response.headers["Cache-Control"]).not_to match(/public|max-age/)
+    expect(response.headers["ETag"]).to be_nil
     expect(embedded_location?(response.body)).to be(false)
   end
 
-  it "answers not found to someone who can't see it, exactly as for one that doesn't exist" do
+  describe "every hard filter, on a URL that worked a moment before" do
+    it "takes a block by the author" do
+      refused_after { Block.create!(workspace: community, blocker: author, blocked: viewer) }
+    end
+
+    it "takes the viewer hiding it for themselves" do
+      refused_after { photo.hide_for!(viewer) }
+    end
+
+    it "takes moderation hiding it" do
+      refused_after { photo.hide! }
+    end
+
+    it "takes the author narrowing the memory" do
+      refused_after { memory.update!(visibility: "only_me") }
+    end
+
+    it "takes the community being suspended" do
+      refused_after { community.update_column(:suspended_at, Time.current) }
+    end
+
+    it "takes the author being removed for cause" do
+      refused_after { community.memberships.find_by!(user: author).remove_for_cause!(by: admin, reason: "Threats") }
+    end
+
+    it "takes the photo being deleted" do
+      refused_after { photo.destroy! }
+    end
+  end
+
+  it "answers someone who can't see it exactly as for one that doesn't exist" do
     photo
     memory.update!(visibility: "only_me")
     sign_in(viewer)
@@ -30,23 +76,11 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
     expect([ hidden, response.status ]).to eq([ 404, 404 ])
   end
 
-  it "takes a hide straight away: hidden for the viewer, or by moderation" do
-    photo.hide_for!(viewer)
-    sign_in(viewer)
-
-    get memory_photo_path(photo)
-
-    expect(response).to have_http_status(:not_found)
-  end
-
-  it "serves nothing until the photo is cleaned, and nothing that isn't a photo" do
-    uncleaned = photo_on(memory, by: author)
+  it "serves nothing that isn't a photo" do
     sign_in(author)
 
-    get memory_photo_path(uncleaned)
-    expect(response).to have_http_status(:not_found)
-
     get memory_photo_path(memory.resources.first)
+
     expect(response).to have_http_status(:not_found)
   end
 
