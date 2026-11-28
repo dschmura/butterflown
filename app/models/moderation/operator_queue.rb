@@ -35,6 +35,9 @@ module Moderation
       end
     end
 
+    # Every intervention, reason and all: the admins' log shows them without it.
+    def interventions = operator? ? OperatorIntervention.order(created_at: :desc).to_a : []
+
     private
 
     def handled(items) = operator? ? items.select { |item| item.handled_by?(@operator) } : []

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_185040) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_190342) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -325,6 +325,24 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_185040) do
     t.check_constraint "recipient_type = 'User'", name: "recipient_type_user_only_v1"
   end
 
+  create_table "operator_interventions", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "operator_id", null: false
+    t.integer "appointed_id", null: false
+    t.integer "removed_id", null: false
+    t.string "appointed_as", null: false
+    t.string "removal", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["appointed_id"], name: "index_operator_interventions_on_appointed_id"
+    t.index ["operator_id"], name: "index_operator_interventions_on_operator_id"
+    t.index ["removed_id"], name: "index_operator_interventions_on_removed_id"
+    t.index ["workspace_id"], name: "index_operator_interventions_on_workspace_id"
+    t.check_constraint "appointed_as IN ('admin','owner')", name: "operator_interventions_appointed_as_valid"
+    t.check_constraint "removal IN ('removed','removed_for_cause')", name: "operator_interventions_removal_valid"
+  end
+
   create_table "operatorships", force: :cascade do |t|
     t.integer "user_id", null: false
     t.integer "granted_by_id"
@@ -628,6 +646,10 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_185040) do
   add_foreign_key "memory_resources", "memories"
   add_foreign_key "memory_resources", "users", column: "contributor_id", on_delete: :restrict
   add_foreign_key "noticed_notifications", "noticed_events", column: "event_id", on_delete: :cascade
+  add_foreign_key "operator_interventions", "users", column: "appointed_id", on_delete: :restrict
+  add_foreign_key "operator_interventions", "users", column: "operator_id", on_delete: :restrict
+  add_foreign_key "operator_interventions", "users", column: "removed_id", on_delete: :restrict
+  add_foreign_key "operator_interventions", "workspaces", on_delete: :cascade
   add_foreign_key "operatorships", "users"
   add_foreign_key "operatorships", "users", column: "granted_by_id"
   add_foreign_key "personal_hides", "memory_resources", on_delete: :cascade

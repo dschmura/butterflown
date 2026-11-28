@@ -1,7 +1,7 @@
 ---
 title: Moderation
 description: Removal requests, flags, block reports and the block signal, the moderation queue, admin tools, urgent hides, and how moderation routes around an admin with a block involved
-keywords: moderation hide for me personal hide escalate operator removal request remove change keep hide urgent relay anonymous admin block routing audit log 3 days flag report block report signal queue reveal anonymous author history clear removed for cause
+keywords: moderation operator intervention appoint admin owner hide for me personal hide escalate operator removal request remove change keep hide urgent relay anonymous admin block routing audit log 3 days flag report block report signal queue reveal anonymous author history clear removed for cause
 ---
 
 # Moderation
@@ -96,6 +96,15 @@ After blocking, the blocker may tell the admins: `Block#report!(reason:, note:)`
 - **An operator revealing an anonymous author:** an operator may reveal, by the same rules, through an open item that fell to them in `Moderation::OperatorQueue`: about the memory or the author's own resource, routed to them (an operator who is part of it never is), with a reason, the author returned to them alone, and the audit row written in the same transaction. Admin and operator reveals alike re-read the item under its lock inside that transaction, so an item closed meanwhile is refused. The reveal is marked `by_operator`. It is shown to the operators only (`OperatorQueue#reveals`, never to an operator it is about) and to no admin, in neither the queue nor the moderation log. Its audit row is written with no community (`workspace_id` nil), so it appears in the operations feed and in no community's log, whatever reads those later: the items that fall to operators are the ones every admin is part of, so telling the admins would tell a sole admin who wrote the memory that they had been revealed.
 - **Clearing the memories of someone removed for cause:** `Membership#clear_memories_for_cause!(by:)` deletes every memory they posted in this community, anonymous ones too, without listing which, so it never points at who wrote an anonymous one. It is logged with a count. `MembershipPolicy#clear_memories_for_cause?` allows any admin, only after a removal for cause. Deleting one named memory of theirs stays as before (`MemoryPolicy#destroy?`).
 - **A member's moderation history:** `Moderation::History.new(membership, viewer: admin)` holds the flags against what they posted, the removal requests upheld against their resources (removed or changed), block reports about them, and how many members block them once it reaches three. What they posted anonymously is left out, since counting it would say who wrote it. Each item is routed like the queue: an admin the queue sends an item past doesn't find it in the history either, and an admin with a block involving the person sees no block count. `MembershipPolicy#moderation_history?` allows any admin, never on their own record.
+
+## Operator intervention
+
+Short of suspending a community, an operator can step in when an admin abuses the role: `OperatorIntervention.carry_out!(operator:, appoint:, as:, remove:, removal:, reason:)` appoints a current member as admin or owner (`as:`), then removes the abusing admin or owner, plainly (`"removed"`) or for cause (`"removed_for_cause"`), in one transaction.
+
+- **The order keeps an owner.** The appointment comes first, so removing a community's only owner works when the appointee is made owner, and raises `Membership::LastOwner`, changing nothing, when they are only made admin. It goes through the template's `change_role!` and `deactivate!`, so the ownership invariants hold as everywhere else.
+- **Who may:** a current operator (`OperatorInterventionPolicy#create?`). The appointee must be another current member of that community; the person removed must be one of its current admins or owners.
+- **The reason** is required and kept encrypted on the intervention, for the operators (`Moderation::OperatorQueue#interventions`): it may name the anonymous case behind it. A removal for cause records only "Removed for cause by an operator" on the membership, so the reason never reaches the admins.
+- **What is logged:** an `operator_intervention.created` row, written in the transaction, with who was appointed, as what, who was removed and how, never the reason. Operators read it in the operations feed. The community's admins see it in `Moderation::Log`: an operator changed roles here.
 
 ## What is logged
 
