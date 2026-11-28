@@ -49,11 +49,17 @@ class AuthorReveal < ApplicationRecord
     errors.add(:moderation_item, :no_open_item)
   end
 
+  # About the memory itself or the author's own resource on it: an item about someone else's
+  # perspective was never about the hidden author.
   def item_about_the_memory?(item)
     case item
-    when Flag then item.flagged_memory == memory
-    when RemovalRequest then item.memory_resource&.memory_id == memory.id
+    when Flag then item.flaggable == memory || authors_own_resource?(item.flaggable)
+    when RemovalRequest then authors_own_resource?(item.memory_resource)
     end
+  end
+
+  def authors_own_resource?(resource)
+    resource.is_a?(MemoryResource) && resource.memory_id == memory.id && !resource.perspective?
   end
 
   def log_the_reveal

@@ -25,12 +25,23 @@ RSpec.describe AuthorReveal, type: :model do
   it "needs an open item: none, a closed one, or one about another memory won't do" do
     other = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true)
     elsewhere = Flag.create!(flaggable: other, flagger: flagger, reason: "x")
+    asked_elsewhere = RemovalRequest.create!(memory_resource: other.resources.first, requester: flagger, recipients: "admins", reason: "x")
     closed = flag.tap { |item| item.resolve!("kept", by: admin) }
 
-    [ nil, closed, elsewhere ].each do |item|
+    [ nil, closed, elsewhere, asked_elsewhere ].each do |item|
       expect { reveal(through: item) }.to raise_error(ActiveRecord::RecordInvalid)
     end
     expect(AuthorReveal.count).to eq(0)
+  end
+
+  it "never goes through an item about someone else's perspective on it, which wasn't about the author" do
+    perspective = create(:memory_resource, memory: anonymous, contributor: flagger)
+    item = Flag.create!(flaggable: perspective, flagger: create(:membership, workspace: community).user, reason: "x")
+
+    expect { reveal(through: item) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(MemoryPolicy.new(admin, anonymous).tap { Current.workspace = community }.reveal_author?).to be(false)
+  ensure
+    Current.workspace = nil
   end
 
   it "is only for an admin the item reaches, not one routed away by a block" do
@@ -121,10 +132,15 @@ RSpec.describe AuthorReveal, type: :model do
     expect([ admin, sage, teal ].map { |user| Moderation::Queue.new(community, user).reveals.size }).to eq([ 0, 1, 0 ])
   end
 
-  it "leaves the other admins' queues after 30 days" do
+  it "stays in the other admins' queues for 30 days, to the second" do
     sage = create(:membership, :admin, workspace: community).user
     reveal
+    revealed_at = AuthorReveal.sole.created_at
+    window = Moderation::Queue::REVEALS_SHOWN_FOR
 
-    travel(31.days) { expect(Moderation::Queue.new(community, sage).reveals).to be_empty }
+    shown = [ window - 1.second, window, window + 1.second ].map do |elapsed|
+      travel_to(revealed_at + elapsed, with_usec: true) { Moderation::Queue.new(community, sage).reveals.size }
+    end
+    expect(shown).to eq([ 1, 1, 0 ])
   end
 end

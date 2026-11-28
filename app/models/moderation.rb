@@ -10,8 +10,10 @@ module Moderation
   end
 
   # Who acts on an item: its admins, or the operators when every admin there is part of it.
+  # An operator part of it never handles it either; with every operator part of it, nobody does.
   def self.handlers(workspace, involving:)
-    admins_for(workspace, involving: involving).presence || operators
+    involved_ids = involving.compact.map(&:id)
+    admins_for(workspace, involving: involving).presence || operators.reject { |operator| involved_ids.include?(operator.id) }
   end
 
   def self.operators = User.where(id: Operatorship.kept.select(:user_id)).to_a

@@ -88,6 +88,14 @@ RSpec.describe Moderation do
       expect(described_class.handlers(community, involving: [ member, rowan ])).not_to include(former)
     end
 
+    it "never hands an item to an operator who is part of it, and has nobody when every operator is" do
+      rowan = admin_named("Rowan")
+      other = create(:user).tap { |user| Operatorship.grant!(user: user) }
+
+      expect(described_class.handlers(community, involving: [ operator, rowan ])).to contain_exactly(other)
+      expect(described_class.handlers(community, involving: [ operator, other, rowan ])).to be_empty
+    end
+
     it "stays with blocked admins rather than going to the operators" do
       rowan = admin_named("Rowan")
       operator

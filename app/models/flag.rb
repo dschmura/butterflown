@@ -11,6 +11,8 @@ class Flag < ApplicationRecord
   belongs_to :flaggable, polymorphic: true, optional: true
   belongs_to :flagger, class_name: "User"
   belongs_to :flagged_author, class_name: "User", optional: true
+  # An anonymous memory's author, part of every flag about it, someone else's perspective included.
+  belongs_to :hidden_author, class_name: "User", optional: true
 
   encrypts :reason
 
@@ -36,7 +38,7 @@ class Flag < ApplicationRecord
     where(flaggable: memory).where.not(hid_at: nil).where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
   }
 
-  def involved = [ flagger, flagged_author ]
+  def involved = [ flagger, flagged_author, hidden_author ]
 
   def raised_by = flagger
 
@@ -92,6 +94,7 @@ class Flag < ApplicationRecord
 
     self.workspace = flagged_memory.workspace
     self.flagged_author = author_of_flagged
+    self.hidden_author = flagged_memory.author if flagged_memory.anonymous?
     self.anonymous = flaggable.is_a?(Memory) ? flaggable.anonymous? : flaggable.credit.anonymous?
   end
 

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_172826) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_182247) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -165,10 +165,12 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_172826) do
     t.datetime "hid_at"
     t.integer "flagged_author_id"
     t.boolean "anonymous", default: false, null: false
+    t.integer "hidden_author_id"
     t.index ["flaggable_type", "flaggable_id", "flagger_id"], name: "index_flags_one_per_flagger", unique: true
     t.index ["flaggable_type", "flaggable_id"], name: "index_flags_on_flaggable"
     t.index ["flagged_author_id"], name: "index_flags_on_flagged_author_id"
     t.index ["flagger_id"], name: "index_flags_on_flagger_id"
+    t.index ["hidden_author_id"], name: "index_flags_on_hidden_author_id"
     t.index ["resolved_by_id"], name: "index_flags_on_resolved_by_id"
     t.index ["workspace_id"], name: "index_flags_on_workspace_id"
     t.index ["workspace_id"], name: "index_flags_open", where: "resolved_at IS NULL"
@@ -402,7 +404,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_172826) do
     t.integer "resource_author_id"
     t.boolean "anonymous", default: false, null: false
     t.datetime "escalated_at"
+    t.integer "hidden_author_id"
     t.index ["decided_by_id"], name: "index_removal_requests_on_decided_by_id"
+    t.index ["hidden_author_id"], name: "index_removal_requests_on_hidden_author_id"
     t.index ["memory_resource_id", "requester_id"], name: "index_removal_requests_on_memory_resource_id_and_requester_id", unique: true
     t.index ["memory_resource_id"], name: "index_removal_requests_on_memory_resource_id"
     t.index ["requester_id"], name: "index_removal_requests_on_requester_id"
@@ -606,6 +610,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_172826) do
   add_foreign_key "client_accesses", "users"
   add_foreign_key "flags", "users", column: "flagged_author_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "flagger_id", on_delete: :restrict
+  add_foreign_key "flags", "users", column: "hidden_author_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "resolved_by_id", on_delete: :restrict
   add_foreign_key "flags", "workspaces", on_delete: :cascade
   add_foreign_key "invitation_blocks", "users", column: "inviter_id"
@@ -633,6 +638,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_172826) do
   add_foreign_key "reauthentication_challenges", "users"
   add_foreign_key "removal_requests", "memory_resources", on_delete: :nullify
   add_foreign_key "removal_requests", "users", column: "decided_by_id", on_delete: :restrict
+  add_foreign_key "removal_requests", "users", column: "hidden_author_id", on_delete: :restrict
   add_foreign_key "removal_requests", "users", column: "requester_id", on_delete: :restrict
   add_foreign_key "removal_requests", "users", column: "resource_author_id", on_delete: :restrict
   add_foreign_key "removal_requests", "workspaces", on_delete: :cascade

@@ -113,6 +113,45 @@ RSpec.describe RemovalRequest, type: :model do
     end
   end
 
+  describe "the 3-day clock, at its edge" do
+    it "lets the requester take it on from the moment the 3 days are up, not a second before" do
+      request = ask(to: "author")
+      due = request.due_at
+
+      expect([ due - 1.second, due, due + 1.second ].map { |moment| request.escalatable?(now: moment) }).to eq([ false, true, true ])
+    end
+
+    it "counts a request overdue from the moment the 3 days are up" do
+      request = ask(to: "admins")
+      due = request.due_at
+
+      expect([ due - 1.second, due, due + 1.second ].map { |moment| RemovalRequest.overdue(now: moment).include?(request) })
+        .to eq([ false, true, true ])
+    end
+  end
+
+  describe "an anonymous memory's hidden author" do
+    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
+    let(:perspective) { create(:memory_resource, memory: anonymous, contributor: onlooker) }
+
+    it "is part of a request about someone else's perspective on it, so an admin they blocked is routed around" do
+      sage = create(:membership, :admin, workspace: community).user
+      Block.create!(workspace: community, blocker: author, blocked: admin)
+
+      request = ask(about: perspective)
+
+      expect([ admin, sage ].map { |user| request.handled_by?(user) }).to eq([ false, true ])
+    end
+
+    it "stays part of it once the memory is gone" do
+      request = ask(about: perspective)
+
+      anonymous.destroy!
+
+      expect(request.reload.involved).to include(author)
+    end
+  end
+
   describe "taking it to the admins" do
     it "lets the requester take it on once the author answers kept" do
       request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
@@ -211,13 +250,14 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "doesn't bring back a resource another request had removed" do
-      ask(to: "admins").decide!("removed", by: admin)
-      second = ask(to: "admins", by: onlooker.tap { resource.update_column(:hidden_at, nil) })
-      resource.update_column(:hidden_at, Time.current)
+      first = ask(to: "admins")
+      second = ask(to: "admins", by: onlooker)
+      second.hide_now!(by: admin)
+      first.decide!("removed", by: admin)
 
       second.decide!("kept", by: admin)
 
-      expect(resource.reload.hidden_at).to be_present
+      expect(resource.reload).to be_hidden
     end
 
     it "logs the decision where only admins read it, without the reason" do
@@ -227,6 +267,32 @@ RSpec.describe RemovalRequest, type: :model do
       expect(entry).to have_attributes(visibility: "admin", workspace_id: community.id)
       expect(entry.metadata).to include("outcome" => "removed", "decided_by" => admin.id)
       expect(entry.metadata.to_s).not_to include("house number")
+    end
+
+    it "refuses the author's answer once the request was taken to the admins, even from a copy read before" do
+      request = ask(to: "author")
+      stale = RemovalRequest.find(request.id)
+      travel(3.days + 1.second) { request.escalate!(by: requester) }
+
+      expect { stale.decide!("kept", by: author) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect(request.reload).to be_open
+    end
+
+    it "refuses an answer, hide or relay from anyone it isn't routed to" do
+      request = ask(to: "admins")
+      [ admin, onlooker, author ]
+
+      expect { request.decide!("removed", by: onlooker) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect { request.decide!("kept", by: author) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect { request.hide_now!(by: onlooker) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect { request.relay!(by: onlooker) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect(request.reload).to have_attributes(open?: true, hid_at: nil)
+    end
+
+    it "refuses an admin's answer to a request sent only to the author" do
+      request = ask(to: "author")
+
+      expect { request.decide!("removed", by: admin) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
     end
 
     it "answers only once" do

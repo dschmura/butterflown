@@ -63,6 +63,8 @@ class Invitation < ApplicationRecord
 
     def accept_client_invitation!(user)
       raise NotAcceptable, "Invitation no longer acceptable" unless invitable.kept?
+      # No invitation of any kind brings back someone removed for cause. See /docs/developer/leaving.
+      raise NotAcceptable, "Invitation no longer acceptable" if invitable.workspace.memberships.exists?(user: user, departure: "removed_for_cause")
       raise NotAcceptable, "Clientside is disabled for this project" unless invitable.clientside_enabled?
 
       access = invitable.client_accesses.find_by(user: user)

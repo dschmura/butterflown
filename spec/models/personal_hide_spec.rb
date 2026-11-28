@@ -1,10 +1,10 @@
 require "rails_helper"
 
-RSpec.describe PersonalHide, type: :model do
+RSpec.describe PersonalHide, type: :model, community_members: true do
   let(:community) { create(:workspace, max_members: 20) }
-  let(:author) { create(:membership, workspace: community).user }
-  let(:viewer) { create(:membership, workspace: community).user }
-  let(:onlooker) { create(:membership, workspace: community).user }
+  let(:author) { community_member }
+  let(:viewer) { community_member }
+  let(:onlooker) { community_member }
   let(:resource) { create(:memory, workspace: community, author: author, visibility: "community").resources.first }
 
   describe "hiding a resource for yourself" do

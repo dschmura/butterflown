@@ -61,6 +61,21 @@ RSpec.describe Flag, type: :model do
     end
   end
 
+  describe "an anonymous memory's hidden author" do
+    let(:community) { create(:workspace, max_members: 20, anonymous_posting: true) }
+    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
+
+    it "is part of a flag on someone else's perspective on it, so an admin they blocked is routed around" do
+      sage = create(:membership, :admin, workspace: community).user
+      Block.create!(workspace: community, blocker: author, blocked: admin)
+      perspective = create(:memory_resource, memory: anonymous, contributor: onlooker)
+
+      record = flag(perspective)
+
+      expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
+    end
+  end
+
   describe "#hide_now!" do
     it "hides every resource of a flagged memory from everyone but its author, and logs it" do
       flag.hide_now!(by: admin)

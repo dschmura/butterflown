@@ -112,11 +112,13 @@ RSpec.describe RemovalRequestPolicy do
       expect([ requester, author, admin ].map { |user| policy(user, request).escalate? }).to eq([ true, false, false ])
     end
 
-    it "waits for an answer or 3 days of silence" do
+    it "waits for an answer or 3 days of silence, to the second" do
       request = ask(to: "author")
+      due = request.due_at
 
-      expect(policy(requester, request).escalate?).to be(false)
-      travel(3.days + 1.minute) { expect(policy(requester, request).escalate?).to be(true) }
+      allowed = [ due - 1.second, due, due + 1.second ].map { |moment| travel_to(moment, with_usec: true) { policy(requester, request).escalate? } }
+
+      expect(allowed).to eq([ false, true, true ])
     end
   end
 

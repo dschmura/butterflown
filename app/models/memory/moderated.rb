@@ -15,10 +15,11 @@ class Memory
       author
     end
 
-    # The open flags on it or its resources, and the open removal requests to the admins about its resources.
+    # The open flags and admin-route requests about it or its author's own resources, the items a reveal may go through.
     def open_moderation_items
-      Flag.open.where(flaggable: self).or(Flag.open.where(flaggable_type: "MemoryResource", flaggable_id: resources.select(:id))).to_a +
-        RemovalRequest.open.where(recipients: "admins", memory_resource_id: resources.select(:id)).to_a
+      own = resources.where(contributor_id: author_id).select(:id)
+      Flag.open.where(flaggable: self).or(Flag.open.where(flaggable_type: "MemoryResource", flaggable_id: own)).to_a +
+        RemovalRequest.open.where(recipients: "admins", memory_resource_id: own).to_a
     end
   end
 end
