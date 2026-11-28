@@ -28,7 +28,7 @@ RSpec.describe Comment, type: :model, community_members: true do
     end
 
     it "doesn't go on a photo, or on anything that isn't a memory or reflection" do
-      photo = build(:memory_resource, memory: memory, contributor: commenter, kind: "photo")
+      photo = build(:memory_resource, memory: memory, contributor: commenter, kind: "photo", alt_text: "A stage")
       photo.photo.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "a.png", content_type: "image/png")
       photo.save!
 

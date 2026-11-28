@@ -6,6 +6,7 @@ class MemoryResource < ApplicationRecord
   include Visibility
   include Taggable
   include Reflection
+  include Photo
 
   belongs_to :memory, inverse_of: :resources
   belongs_to :contributor, class_name: "User"

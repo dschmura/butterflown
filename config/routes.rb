@@ -43,6 +43,9 @@ Rails.application.routes.draw do
 
   resource :email_verification_resend, only: [ :create ]
 
+  # Memory photos are served only here, through visibility; see MemoryPhotosController.
+  resources :memory_photos, only: :show
+
   resource :magic_link, only: [ :create ]
   resource :password_reset, only: [ :create ] if passwords
   # GET only renders a confirmation; the session is a nested resource whose

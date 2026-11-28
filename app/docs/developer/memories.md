@@ -40,6 +40,15 @@ The audience values avoid `private`, which would collide with Ruby's `Module#pri
 
 The words are personal, so `body` is encrypted at rest.
 
+## Photos
+
+A photo is a resource with an image, kept on Active Storage's local disk service (the storage decision: cloud storage comes later).
+
+- **Alt text** is required and separate from the caption: the caption (`body`) says something about the photo, the alt text (`alt_text`) describes what is in it for someone who can't see it. Both are encrypted.
+- **Date taken and place** (`taken_on`, `place`) are encrypted, filled in by whoever adds the photo, and shown to anyone else only if they choose (`share_details`, off by default): `details_shown_to?(viewer)`. Reading them from the file's own metadata is not built, since that decodes the upload.
+- **The stored file is cleaned before it is served.** On upload, `PhotoCleaningJob` runs `clean_photo!`, which replaces the file with a copy stripped of its metadata, the location a phone embeds with it. The copy is made by Active Storage's configured variant processor, so with the [Hot Cell](hot-cell) on it decodes in the sandbox, never in the app. Until then `ready_to_serve?` is false.
+- **Served only through visibility.** `MemoryPhotosController#show` (`memory_photo_path(resource)`) asks `MemoryResource.visible_to(Current.user)` on every request, so a hide, a block, a hide-for-me or a withdrawal takes effect at once; anything else, an uncleaned photo or something that isn't a photo answers not found, the same as one that doesn't exist. The app's `no-store` keeps caches from holding it. Active Storage's stock blob and representation URLs check nothing, so `spec/code_smells/memory_photos_are_served_through_visibility_spec.rb` forbids building them for a photo.
+
 ## Reflections
 
 A reflection is someone else's written reflection on a memory (`MemoryResource#reflection?`): a branch that stands on its own, with its own [comments](comments), tags and mentions, credited to its writer. The author's own resources are part of the memory, not reflections.

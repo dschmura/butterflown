@@ -10,7 +10,7 @@ RSpec.describe MemoryResource, type: :model do
   end
 
   it "needs an image when it is a photo" do
-    resource = build(:memory_resource, memory: memory, kind: "photo", body: nil)
+    resource = build(:memory_resource, memory: memory, kind: "photo", body: nil, alt_text: "A stage")
 
     expect(resource.tap(&:validate).errors).to be_added(:photo, :blank)
   end
@@ -22,7 +22,7 @@ RSpec.describe MemoryResource, type: :model do
   end
 
   it "refuses a photo that isn't an image" do
-    resource = build(:memory_resource, memory: memory, kind: "photo", body: nil)
+    resource = build(:memory_resource, memory: memory, kind: "photo", body: nil, alt_text: "A stage")
     resource.photo.attach(io: StringIO.new("%PDF-1.4"), filename: "notes.pdf", content_type: "application/pdf")
 
     expect(resource.tap(&:validate).errors.of_kind?(:photo, :content_type_invalid)).to be true

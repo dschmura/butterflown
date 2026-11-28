@@ -22,6 +22,7 @@ FactoryBot.define do
 
     trait :photo do
       kind { "photo" }
+      alt_text { "The cast on stage, bowing" }
       after(:build) do |resource|
         resource.photo.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "photo.png", content_type: "image/png")
       end
