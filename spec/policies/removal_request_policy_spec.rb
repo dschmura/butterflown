@@ -36,6 +36,12 @@ RSpec.describe RemovalRequestPolicy do
       expect(policy(requester, request).create?).to be(false)
     end
 
+    it "refuses, without raising, a resource that doesn't exist" do
+      record = RemovalRequest.new(memory_resource_id: 0, requester: requester, recipients: "admins", reason: "x")
+
+      expect(described_class.new(requester, record).create?).to be(false)
+    end
+
     it "refuses asking in someone else's name" do
       request = RemovalRequest.new(memory_resource: resource, requester: onlooker, recipients: "both", reason: "x")
 
@@ -48,6 +54,13 @@ RSpec.describe RemovalRequestPolicy do
       request = ask(to: "author")
 
       expect([ author, admin, onlooker ].map { |user| policy(user, request).decide? }).to eq([ true, false, false ])
+    end
+
+    it "still lets the author answer once the resource is gone" do
+      request = ask(to: "author")
+      resource.memory.destroy!
+
+      expect(policy(author, request.reload).decide?).to be(true)
     end
 
     it "leaves a request that reaches the admins to the admins" do

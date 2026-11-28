@@ -33,6 +33,13 @@ RSpec.describe Membership, type: :model do
       expect(entry.metadata).to eq("count" => 2, "cleared_by" => admin.id)
     end
 
+    it "rolls the clearing back when its audit row can't be written" do
+      allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
+
+      expect { membership.clear_memories_for_cause!(by: admin) }.to raise_error(ActiveRecord::ActiveRecordError)
+      expect(Memory.kept.where(id: [ named, anonymous ]).count).to eq(2)
+    end
+
     it "leaves their memories in another community alone" do
       elsewhere = create(:workspace)
       create(:membership, workspace: elsewhere, user: person)

@@ -125,4 +125,102 @@ RSpec.describe Flag, type: :model do
       expect { record.resolve!("acted", by: admin) }.to raise_error(Flag::AlreadyResolved)
     end
   end
+
+  describe "what it can be about" do
+    it "takes its community from what it flags, whatever it was given" do
+      expect(Flag.create!(flaggable: memory, flagger: flagger, reason: "x", workspace: create(:workspace)).workspace).to eq(community)
+    end
+
+    it "takes only a memory or a resource, and says so without raising" do
+      record = Flag.new(flaggable_type: "User", flaggable_id: onlooker.id, flagger: flagger, reason: "x")
+
+      expect(record).not_to be_valid
+      expect(record.errors.details[:flaggable]).to eq([ { error: :not_visible } ])
+    end
+
+    it "answers a memory that doesn't exist exactly as one they can't see, so ids can't be probed" do
+      unseen = create(:memory, workspace: community, author: author, visibility: "only_me")
+      errors = [ unseen.id, Memory.maximum(:id) + 1 ].map do |id|
+        Flag.new(flaggable_type: "Memory", flaggable_id: id, flagger: flagger, reason: "x").tap(&:validate).errors.details[:flaggable]
+      end
+
+      expect(errors).to all(eq([ { error: :not_visible } ]))
+    end
+  end
+
+  describe "when what it flagged is gone" do
+    it "stays, still knowing whose it was and whether it was anonymous" do
+      record = flag
+      memory.destroy!
+
+      expect(record.reload).to have_attributes(flaggable: nil, flagged_author: author, anonymous: false)
+    end
+
+    it "can still be resolved" do
+      record = flag
+      memory.destroy!
+
+      expect { record.reload.resolve!("dismissed", by: admin) }.to change { record.reload.open? }.to(false)
+    end
+  end
+
+  describe "hiding, once resolved" do
+    it "refuses an urgent hide once resolved, even from a copy read before" do
+      record = flag
+      stale = Flag.find(record.id)
+      record.resolve!("dismissed", by: admin)
+
+      expect { stale.hide_now!(by: admin) }.to raise_error(Flag::AlreadyResolved)
+      expect(MemoryResource.visible_to(onlooker)).to match_array(memory.resources)
+    end
+
+    it "keeps a resource hidden while another open flag still hides it" do
+      first = flag.tap { |f| f.hide_now!(by: admin) }
+      flag(by: onlooker).hide_now!(by: admin)
+
+      first.resolve!("dismissed", by: admin)
+
+      expect(MemoryResource.visible_to(create(:membership, workspace: community).user)).to be_empty
+    end
+
+    it "brings it back once no flag that hid it is still open, and none was acted on" do
+      first = flag.tap { |f| f.hide_now!(by: admin) }
+      second = flag(by: onlooker).tap { |f| f.hide_now!(by: admin) }
+
+      [ first, second ].each { |record| record.resolve!("dismissed", by: admin) }
+
+      expect(memory.resources.map(&:reload)).to all(have_attributes(hidden?: false))
+    end
+
+    it "keeps it hidden for good once a flag that hid it was acted on" do
+      flag.tap { |f| f.hide_now!(by: admin) }.resolve!("acted", by: admin)
+      second = flag(by: onlooker).tap { |f| f.hide_now!(by: admin) }
+
+      second.resolve!("dismissed", by: admin)
+
+      expect(memory.resources.map(&:reload)).to all(have_attributes(hidden?: true))
+    end
+
+    it "rolls an urgent hide back when its audit row can't be written" do
+      record = flag
+      allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
+
+      expect { record.hide_now!(by: admin) }.to raise_error(ActiveRecord::ActiveRecordError)
+      expect(memory.resources.map(&:reload)).to all(have_attributes(hidden?: false))
+    end
+  end
+
+  describe "a resource added after a whole memory was hidden" do
+    it "isn't held back by a hide that never covered it" do
+      record = flag.tap { |f| f.hide_now!(by: admin) }
+      later = travel(1.minute) { create(:memory_resource, memory: memory, contributor: onlooker) }
+      request = RemovalRequest.create!(memory_resource: later, requester: create(:membership, workspace: community).user,
+        recipients: "admins", reason: "x").tap { |r| r.hide_now!(by: admin) }
+
+      request.decide!("kept", by: admin)
+
+      expect([ later.reload.hidden?, Flag.hiding(later).exists?, Flag.hiding(memory.resources.first).exists? ]).to eq([ false, false, true ])
+      expect(record).to be_open
+    end
+  end
 end

@@ -192,4 +192,112 @@ RSpec.describe RemovalRequest, type: :model do
       expect(answered).not_to be_open
     end
   end
+
+  describe "what it can be about" do
+    it "takes its community from the resource, whatever it was given" do
+      request = RemovalRequest.create!(memory_resource: resource, requester: requester, recipients: "admins",
+        reason: "x", workspace: create(:workspace))
+
+      expect(request.workspace).to eq(community)
+    end
+
+    it "answers a resource that doesn't exist exactly as one they can't see, so ids can't be probed" do
+      unseen = create(:memory, workspace: community, author: author, visibility: "only_me").resources.first
+      errors = [ unseen.id, MemoryResource.maximum(:id) + 1 ].map do |id|
+        RemovalRequest.new(memory_resource_id: id, requester: requester, recipients: "admins", reason: "x")
+          .tap(&:validate).errors.details[:memory_resource]
+      end
+
+      expect(errors).to all(eq([ { error: :not_visible } ]))
+    end
+  end
+
+  describe "hiding, once decided" do
+    it "refuses an urgent hide once the request is answered, even from a copy read before" do
+      request = ask(to: "admins")
+      stale = RemovalRequest.find(request.id)
+      request.decide!("kept", by: admin)
+
+      expect { stale.hide_now!(by: admin) }.to raise_error(RemovalRequest::AlreadyDecided)
+      expect(resource.reload).not_to be_hidden
+    end
+
+    it "refuses a relay once the request is answered" do
+      request = ask(to: "admins")
+      stale = RemovalRequest.find(request.id)
+      request.decide!("kept", by: admin)
+
+      expect { stale.relay!(by: admin) }.to raise_error(RemovalRequest::AlreadyDecided)
+    end
+
+    it "keeps a resource hidden while another open request still hides it" do
+      first = ask(to: "admins")
+      second = RemovalRequest.create!(memory_resource: resource, requester: onlooker, recipients: "admins", reason: "x")
+      [ first, second ].each { |request| request.hide_now!(by: admin) }
+
+      first.decide!("kept", by: admin)
+      expect(resource.reload).to be_hidden
+
+      second.decide!("kept", by: admin)
+      expect(resource.reload).not_to be_hidden
+    end
+
+    it "keeps a resource hidden while an open flag still hides it" do
+      request = ask(to: "admins")
+      flag = Flag.create!(flaggable: resource, flagger: onlooker, reason: "x")
+      [ request, flag ].each { |item| item.hide_now!(by: admin) }
+
+      request.decide!("kept", by: admin)
+
+      expect(resource.reload).to be_hidden
+    end
+  end
+
+  describe "bringing back" do
+    it "isn't held back by an open flag that never hid it" do
+      request = ask(to: "admins")
+      Flag.create!(flaggable: resource, flagger: onlooker, reason: "x")
+      request.hide_now!(by: admin)
+
+      request.decide!("kept", by: admin)
+
+      expect(resource.reload).not_to be_hidden
+    end
+  end
+
+  describe "the audit row" do
+    it "rolls the decision back when its audit row can't be written" do
+      request = ask(to: "admins")
+      allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
+
+      expect { request.decide!("removed", by: admin) }.to raise_error(ActiveRecord::ActiveRecordError)
+      expect(request.reload).to be_open
+      expect(resource.reload).not_to be_hidden
+    end
+
+    it "rolls an urgent hide back when its audit row can't be written" do
+      request = ask(to: "admins")
+      allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
+
+      expect { request.hide_now!(by: admin) }.to raise_error(ActiveRecord::ActiveRecordError)
+      expect(resource.reload).not_to be_hidden
+    end
+  end
+
+  describe "when its resource is gone" do
+    it "stays, still knowing whose resource it was and whether anonymously" do
+      request = ask(to: "admins").tap { |r| r.decide!("removed", by: admin) }
+
+      memory.destroy!
+
+      expect(request.reload).to have_attributes(memory_resource: nil, resource_author: author, anonymous: false, outcome: "removed")
+    end
+
+    it "can still be answered" do
+      request = ask(to: "admins")
+      memory.destroy!
+
+      expect { request.reload.decide!("kept", by: admin) }.to change { request.reload.open? }.to(false)
+    end
+  end
 end

@@ -17,6 +17,13 @@ RSpec.describe FlagPolicy do
     expect(policy(author, Flag.new(flaggable: memory, flagger: author, reason: "x")).create?).to be(false)
   end
 
+  it "refuses, without raising, something that is neither a memory nor a resource, or doesn't exist" do
+    [ Flag.new(flaggable_type: "User", flaggable_id: author.id, flagger: flagger, reason: "x"),
+      Flag.new(flaggable_type: "Memory", flaggable_id: 0, flagger: flagger, reason: "x") ].each do |record|
+      expect(policy(flagger, record).create?).to be(false)
+    end
+  end
+
   it "refuses an item from another community than the one at hand" do
     elsewhere = create(:workspace)
     create(:membership, workspace: elsewhere, user: flagger)

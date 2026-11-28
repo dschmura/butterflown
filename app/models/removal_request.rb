@@ -2,7 +2,7 @@
 # the author or the admins answer. See /docs/developer/moderation.
 class RemovalRequest < ApplicationRecord
   include Tenanted
-  include Trackable
+  include Moderation::Audited
 
   RECIPIENTS = %w[author admins both].freeze
   OUTCOMES = %w[removed changed kept].freeze
@@ -10,7 +10,10 @@ class RemovalRequest < ApplicationRecord
 
   class AlreadyDecided < StandardError; end
 
-  belongs_to :memory_resource
+  # Optional so a missing resource fails as one they can't see, and so the request outlives its
+  # resource, keeping whose it was and whether anonymously, like a flag.
+  belongs_to :memory_resource, optional: true
+  belongs_to :resource_author, class_name: "User", optional: true
   belongs_to :requester, class_name: "User"
   belongs_to :decided_by, class_name: "User", optional: true
 
@@ -35,52 +38,62 @@ class RemovalRequest < ApplicationRecord
   # A request about an anonymous memory reaches its author only through an admin.
   def reaches_author? = to_author? || to_both? || relayed_at.present?
 
-  def anonymous_author? = memory_resource.credit.anonymous?
+  def anonymous_author? = anonymous?
+
+  def involved = [ requester, resource_author ]
 
   def handlers
-    answered_by_admins? ? Moderation.admins_for(workspace, involving: [ requester, memory_resource.contributor ]) : []
+    answered_by_admins? ? Moderation.admins_for(workspace, involving: involved) : []
   end
 
   def handled_by?(user) = user.present? && handlers.include?(user)
 
   # Who sees "removal requested" on the resource while it is open.
   def shown_to?(user)
-    (user&.id == memory_resource.contributor_id && reaches_author?) || handled_by?(user)
+    (user&.id == resource_author_id && reaches_author?) || handled_by?(user)
   end
 
   def decide!(outcome, by:)
-    transaction do
-      lock!
-      raise AlreadyDecided unless open?
-
+    while_open do
       update!(outcome: outcome, decided_by: by, decided_at: Time.current)
-      outcome_removed? ? memory_resource.hide! : memory_resource.bring_back!
-      create_activity("removal_request.decided", { "outcome" => outcome, "decided_by" => by.id })
+      outcome_removed? ? memory_resource&.hide! : memory_resource&.bring_back!
+      audit!("removal_request.decided", by: by, metadata: { "outcome" => outcome, "decided_by" => by.id })
     end
   end
 
   def hide_now!(by:)
-    memory_resource.hide!
-    create_activity("removal_request.hidden", { "hidden_by" => by.id })
+    while_open do
+      update!(hid_at: hid_at || Time.current)
+      memory_resource&.hide!
+      audit!("removal_request.hidden", by: by, metadata: { "hidden_by" => by.id })
+    end
   end
 
   def relay!(by:)
-    update!(relayed_at: Time.current)
-    create_activity("removal_request.relayed", { "relayed_by" => by.id })
+    while_open do
+      update!(relayed_at: Time.current)
+      audit!("removal_request.relayed", by: by, metadata: { "relayed_by" => by.id })
+    end
   end
 
   private
 
-  # Decisions, urgent hides and relays are logged; the request itself is the record of asking.
-  def track_creation = nil
-  def track_update = nil
+  # Under the row lock, so a decision landing first is seen, and the audit row rolls back with the act.
+  def while_open
+    transaction do
+      lock!
+      raise AlreadyDecided unless open?
 
-  def activity_visibility(_action) = "admin"
-
-  def activity_workspace = workspace
+      yield
+    end
+  end
 
   def take_from_the_resource
-    self.workspace ||= memory_resource&.memory&.workspace
+    return unless memory_resource
+
+    self.workspace = memory_resource.memory.workspace
+    self.resource_author = memory_resource.contributor
+    self.anonymous = memory_resource.credit.anonymous?
   end
 
   def send_anonymous_through_admins
@@ -92,9 +105,10 @@ class RemovalRequest < ApplicationRecord
   end
 
   def requester_sees_it
-    return if requester.nil? || memory_resource.nil?
+    return if requester.nil?
+    return if memory_resource && MemoryResource.visible_to(requester).exists?(memory_resource.id)
 
-    errors.add(:memory_resource, :not_visible) unless MemoryResource.visible_to(requester).exists?(memory_resource.id)
+    errors.add(:memory_resource, :not_visible)
   end
 
   def not_their_own

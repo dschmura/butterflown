@@ -36,4 +36,35 @@ RSpec.describe AuthorReveal, type: :model do
 
     expect { named.reveal_author_to!(admin, reason: "x") }.to raise_error(ActiveRecord::RecordInvalid)
   end
+
+  it "takes its community from the memory, whatever it was given" do
+    reveal = AuthorReveal.create!(memory: anonymous, revealed_by: admin, reason: "x", workspace: create(:workspace))
+
+    expect(reveal.workspace).to eq(community)
+  end
+
+  it "is made only by an admin of that community who is still here" do
+    elsewhere = create(:membership, :admin, workspace: create(:workspace)).user
+    gone = create(:membership, :admin, workspace: community).tap(&:leave!).user
+
+    [ author, elsewhere, gone ].each do |who|
+      expect(AuthorReveal.new(memory: anonymous, revealed_by: who, reason: "x", workspace: community)).not_to be_valid
+    end
+    expect(AuthorReveal.new(memory: anonymous, revealed_by: admin, reason: "x", workspace: community)).to be_valid
+  end
+
+  it "says nothing about the author unless its audit row was written" do
+    allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
+
+    expect { anonymous.reveal_author_to!(admin, reason: "Threats in the text") }.to raise_error(ActiveRecord::ActiveRecordError)
+    expect(AuthorReveal.count).to eq(0)
+  end
+
+  it "outlives the memory it revealed" do
+    anonymous.reveal_author_to!(admin, reason: "Threats in the text")
+
+    anonymous.destroy!
+
+    expect(AuthorReveal.sole).to have_attributes(memory_id: nil, revealed_by: admin)
+  end
 end

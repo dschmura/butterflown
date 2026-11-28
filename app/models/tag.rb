@@ -20,7 +20,8 @@ class Tag < ApplicationRecord
   validate :tagged_user_is_a_member
   validate :no_block_between_them, on: :create
 
-  scope :visible_to, ->(user) { joins(:memory_resource).where(memory_resources: { memory_id: Memory.visible_to(user) }) }
+  # Through the resource, so a tag on one moderation hid or the viewer asked away stays out of sight.
+  scope :visible_to, ->(user) { where(memory_resource_id: MemoryResource.visible_to(user)) }
 
   def self.lapse_overdue(now: Time.current)
     pending.where(expires_at: ..now).update_all(state: "unnamed", state_changed_at: now, updated_at: now)

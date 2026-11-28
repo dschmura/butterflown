@@ -197,4 +197,18 @@ RSpec.describe Tag, type: :model do
 
     expect { resource.tag(person: person, by: author) }.not_to change(ActivityLog, :count)
   end
+
+  describe ".visible_to" do
+    it "leaves out tags on a resource the viewer asked to have removed, or that an admin hid" do
+      viewer = member
+      tag = resource.tag(person: member, by: author)
+      RemovalRequest.create!(memory_resource: resource, requester: viewer, recipients: "admins", reason: "x")
+
+      expect(Tag.visible_to(viewer)).not_to include(tag)
+
+      onlooker = member
+      resource.hide!
+      expect(Tag.visible_to(onlooker)).not_to include(tag)
+    end
+  end
 end

@@ -51,7 +51,9 @@ class Membership
       transaction do
         cleared = Memory.kept.where(workspace: workspace, author: user)
         count = cleared.update_all(discarded_at: Time.current, updated_at: Time.current)
-        create_activity("membership.memories_cleared", { "count" => count, "cleared_by" => by.id })
+        # Written directly: create_activity swallows a failure, and a clearing must not go unrecorded.
+        ActivityLog.create!(actor: by, action: "membership.memories_cleared", trackable: self, workspace: workspace,
+          visibility: "admin", metadata: { "count" => count, "cleared_by" => by.id })
       end
     end
 

@@ -93,6 +93,9 @@ RSpec.describe "Code smell: every dynamic i18n key has a value" do
     # literal ActivityLog.create! — neither guard below can see them any
     # other way.
     actions += %w[workspace.suspended workspace.unsuspended]
+    # Moderation::Audited#audit! forwards its caller's action like create_activity does; these are its callers'.
+    actions += %w[removal_request.decided removal_request.hidden removal_request.relayed flag.hidden flag.resolved
+                  block_report.resolved author_reveal.created]
 
     # No trailing `\(` — a paren-less call (gap: no parens) must still be
     # found so it can be reported, not silently missed. `(?=[\s(]|\z)`
@@ -105,7 +108,7 @@ RSpec.describe "Code smell: every dynamic i18n key has a value" do
     # caller's action rather than hardcoding one — already enumerated above
     # from the model descendants loop, so declared safe by exact value here
     # instead of silently allowed.
-    declared_dynamic = { "app/models/concerns/trackable.rb" => [ "action" ] }.freeze
+    declared_dynamic = { "app/models/concerns/trackable.rb" => [ "action" ], "app/models/moderation/audited.rb" => [ "action" ] }.freeze
 
     unresolved = []
 

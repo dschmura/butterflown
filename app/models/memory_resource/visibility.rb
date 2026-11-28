@@ -14,8 +14,9 @@ class MemoryResource < ApplicationRecord
     SQL
 
     included do
-      has_many :removal_requests, dependent: :delete_all
-      has_many :flags, as: :flaggable, dependent: :delete_all
+      # Nullified, not deleted: what was asked and answered stays on the admins' record.
+      has_many :removal_requests, dependent: :nullify
+      has_many :flags, as: :flaggable, dependent: :nullify
 
       scope :visible_to, ->(user) {
         next none if user.nil?
@@ -28,15 +29,22 @@ class MemoryResource < ApplicationRecord
 
     def hide! = update!(hidden_at: hidden_at || Time.current)
 
-    # Back in sight, unless a removal request on it was answered "removed".
+    # Back in sight only when nothing still hides it: a "removed" answer, a flag acted on, or an
+    # open request or flag whose urgent hide is still in force.
     def bring_back!
-      update!(hidden_at: nil) unless removal_requests.outcome_removed.exists?
+      update!(hidden_at: nil) unless still_hidden_by_moderation?
     end
 
     def hidden? = hidden_at.present?
 
     def removal_requested_for?(user)
       removal_requests.open.any? { |request| request.shown_to?(user) }
+    end
+
+    private
+
+    def still_hidden_by_moderation?
+      removal_requests.outcome_removed.exists? || removal_requests.open.where.not(hid_at: nil).exists? || Flag.hiding(self).exists?
     end
   end
 end

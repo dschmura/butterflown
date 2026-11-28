@@ -59,4 +59,36 @@ RSpec.describe BlockReport, type: :model do
   it "keeps the block silent until reported: no activity row for blocking" do
     expect(ActivityLog.where(action: [ "block.created", "block_report.created" ])).to be_empty
   end
+
+  it "needs a block from the reporter to the person reported, in that community" do
+    stranger = create(:membership, workspace: community).user
+
+    [ [ blocked, blocker ], [ blocker, stranger ] ].each do |reporter, reported|
+      expect(BlockReport.new(workspace: community, reporter: reporter, reported: reported, reason: "other")).not_to be_valid
+    end
+  end
+
+  it "accepts a block made in every community they share" do
+    Block.delete_all
+    Block.create!(workspace: create(:workspace).tap { |w| [ blocker, blocked ].each { |u| create(:membership, workspace: w, user: u) } },
+      blocker: blocker, blocked: blocked, everywhere: true)
+
+    expect(BlockReport.new(workspace: community, reporter: blocker, reported: blocked, reason: "other")).to be_valid
+  end
+
+  it "needs both of them to be members of that community still" do
+    Block.delete_all
+    elsewhere = create(:workspace)
+    [ blocker, blocked ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+    Block.create!(workspace: elsewhere, blocker: blocker, blocked: blocked, everywhere: true)
+
+    [ blocker, blocked ].each do |gone|
+      membership = community.memberships.find_by(user: gone).tap(&:leave!)
+
+      expect(BlockReport.new(workspace: community, reporter: blocker, reported: blocked, reason: "other")).not_to be_valid
+
+      membership.reactivate!(self_join: true)
+    end
+    expect(BlockReport.new(workspace: community, reporter: blocker, reported: blocked, reason: "other")).to be_valid
+  end
 end

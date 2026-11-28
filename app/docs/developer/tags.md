@@ -46,6 +46,6 @@ A member the author tagged sees the memory, through a fourth grant in `Memory.vi
 
 Only the author's tags grant sight. Anyone else can only tag people who can already see the memory, so their tags add nothing; and if they granted sight, a tag made while a memory was shared with the community would hold it open after the author narrowed it. This is the narrower of two readings of the spec, logged as an open question.
 
-Reads of tags go through `Tag.visible_to(user)`, which keeps tags on memories the viewer can't see out of lists such as My tags; the read guard covers `Tag` and `tags` too. It filters by memory, not by state, so pending and unnamed tags come back with their rows: anything that shows a name asks `name_shown?`.
+Reads of tags go through `Tag.visible_to(user)`, which keeps tags on resources the viewer can't see out of lists such as My tags: tags on memories they can't see, and on resources moderation hid or they asked to have removed ([Moderation](moderation)). The read guard covers `Tag` and `tags` too. It filters by resource, not by state, so pending and unnamed tags come back with their rows: anything that shows a name asks `name_shown?`.
 
 Not built yet: the record that stops anyone but the author re-tagging a person the author removed, the change history, and notices and digests.
