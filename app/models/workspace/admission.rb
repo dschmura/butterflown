@@ -46,6 +46,8 @@ class Workspace < ApplicationRecord
         lock!
         raise NotAdmittableError unless admittable?
         existing = memberships.find_by(user: user)
+        # Someone removed for cause comes back only through an admin's reactivate. See /docs/developer/leaving.
+        raise NotAdmittableError if existing&.departure_removed_for_cause?
         membership =
           if existing&.discarded?
             existing.reactivate!(granted_by: granted_by, self_join: self_join)

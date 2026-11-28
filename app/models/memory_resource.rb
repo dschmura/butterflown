@@ -18,6 +18,7 @@ class MemoryResource < ApplicationRecord
   validates :photo, content_type: ApplicationRecord::IMAGE_CONTENT_TYPES, size: { less_than: 20.megabytes }
   validates :content_warning, length: { maximum: 60 }
   validate :photo_attached_to_a_photo
+  validate :memory_open_to_additions, on: :create
 
   def perspective?
     contributor_id != memory.author_id
@@ -35,5 +36,10 @@ class MemoryResource < ApplicationRecord
     elsif photo.attached?
       errors.add(:photo, :only_on_a_photo)
     end
+  end
+
+  # While moderation has the whole memory hidden, nothing is added to it. See /docs/developer/moderation.
+  def memory_open_to_additions
+    errors.add(:memory, :hidden_by_moderation) if memory&.persisted? && Flag.holding(memory).exists?
   end
 end

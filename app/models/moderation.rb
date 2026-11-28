@@ -1,5 +1,5 @@
-# Who handles a removal request or flag. An admin with a block either way with anyone involved
-# hears of it only when no other admin is clear. See /docs/developer/moderation.
+# Who handles a removal request or flag: admins clear of blocks with anyone involved, else blocked
+# admins, else, with every admin part of it, the operators. See /docs/developer/moderation.
 module Moderation
   def self.admins_for(workspace, involving:)
     involved_ids = involving.compact.map(&:id)
@@ -9,8 +9,15 @@ module Moderation
     clear.presence || admins
   end
 
+  # Who acts on an item: its admins, or the operators when every admin there is part of it.
+  def self.handlers(workspace, involving:)
+    admins_for(workspace, involving: involving).presence || operators
+  end
+
+  def self.operators = User.where(id: Operatorship.kept.select(:user_id)).to_a
+
   # Every read of a moderation item, its history and its log asks this, so none routes differently.
-  def self.routed_to?(admin, workspace, involving:) = admins_for(workspace, involving: involving).include?(admin)
+  def self.routed_to?(user, workspace, involving:) = handlers(workspace, involving: involving).include?(user)
 
   SIGNAL_AT = 3
 

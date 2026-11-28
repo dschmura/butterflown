@@ -4,7 +4,7 @@ class Flag < ApplicationRecord
   include Tenanted
   include Moderation::Handled
 
-  OUTCOMES = %w[acted dismissed].freeze
+  OUTCOMES = %w[removed changed kept].freeze
   FLAGGABLE_TYPES = %w[Memory MemoryResource].freeze
 
   # Optional: a flag outlives what it flagged, keeping whose it was and whether anonymously.
@@ -22,16 +22,31 @@ class Flag < ApplicationRecord
   validates :flagger_id, uniqueness: { scope: [ :flaggable_type, :flaggable_id ] }, on: :create
   validate :flagger_sees_it, :not_their_own, on: :create
 
-  # Open flags, or ones acted on, that hid this resource or its whole memory. A memory's hide covered
+  # Open flags, or ones answered removed, that hid this resource or its whole memory. A memory's hide covered
   # only the resources it had then, so one added later isn't held back by it.
   scope :hiding, ->(resource) {
     where(flaggable_type: "MemoryResource", flaggable_id: resource.id)
       .or(where(flaggable_type: "Memory", flaggable_id: resource.memory_id, hid_at: resource.created_at..))
       .where.not(hid_at: nil)
-      .where("flags.resolved_at IS NULL OR flags.outcome = 'acted'")
+      .where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
+  }
+
+  # Hides of the whole memory that still stand: open, or answered removed. Nothing is added to it meanwhile.
+  scope :holding, ->(memory) {
+    where(flaggable: memory).where.not(hid_at: nil).where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
   }
 
   def involved = [ flagger, flagged_author ]
+
+  def raised_by = flagger
+
+  # What an admin comes across themselves: hidden at once, and flagged in their name so another
+  # admin decides. FlagPolicy#hide_directly? decides who may.
+  def self.hide_directly!(flaggable, by:, reason:)
+    transaction do
+      create!(flaggable: flaggable, flagger: by, reason: reason).tap { |flag| flag.hide_now!(by: by) }
+    end
+  end
 
   # Checked before the type is trusted, so an unknown type never reaches constantize.
   def flaggable_known? = FLAGGABLE_TYPES.include?(flaggable_type) && flaggable.present?
@@ -51,10 +66,16 @@ class Flag < ApplicationRecord
     end
   end
 
-  # Dismissing brings back what an urgent hide took away, unless something else still hides it.
+  # Removed takes it out of sight for good; changed or kept brings back what an urgent hide took,
+  # unless something else still hides it.
   def resolve!(outcome, by:)
     close!(by: by, outcome: outcome) do
-      flagged_resources.each(&:bring_back!) if outcome_dismissed?
+      if outcome_removed?
+        update!(hid_at: hid_at || Time.current)
+        flagged_resources.each(&:hide!)
+      else
+        flagged_resources.each(&:bring_back!)
+      end
     end
   end
 

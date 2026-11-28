@@ -6,26 +6,31 @@ class MemoryResource < ApplicationRecord
 
     NOT_HIDDEN = "memory_resources.hidden_at IS NULL OR memory_resources.contributor_id = :viewer".freeze
 
-    # Asking for removal takes it out of the requester's sight for good, whatever the answer.
-    NOT_ASKED_AWAY = <<~SQL.squish
-      NOT EXISTS (SELECT 1 FROM removal_requests
-                  WHERE removal_requests.memory_resource_id = memory_resources.id
-                    AND removal_requests.requester_id = :viewer)
+    # "Hide for me", on its own or ticked on a removal request, until they take it off.
+    NOT_HIDDEN_FOR_ME = <<~SQL.squish
+      NOT EXISTS (SELECT 1 FROM personal_hides
+                  WHERE personal_hides.memory_resource_id = memory_resources.id
+                    AND personal_hides.user_id = :viewer)
     SQL
 
     included do
       # Nullified, not deleted: what was asked and answered stays on the admins' record.
       has_many :removal_requests, dependent: :nullify
       has_many :flags, as: :flaggable, dependent: :nullify
+      has_many :personal_hides, dependent: :delete_all
 
-      scope :visible_to, ->(user) {
+      # counting_hidden_for_me: what they hid for themselves still counts, to ask about it or take the hide off.
+      scope :visible_to, ->(user, counting_hidden_for_me: false) {
         next none if user.nil?
 
-        where(memory_id: Memory.visible_to(user))
-          .where(NOT_HIDDEN, viewer: user.id)
-          .where(NOT_ASKED_AWAY, viewer: user.id)
+        within_reach = where(memory_id: Memory.visible_to(user)).where(NOT_HIDDEN, viewer: user.id)
+        counting_hidden_for_me ? within_reach : within_reach.where(NOT_HIDDEN_FOR_ME, viewer: user.id)
       }
     end
+
+    def hide_for!(user) = personal_hides.find_or_create_by!(user: user)
+
+    def show_again_to!(user) = personal_hides.where(user: user).delete_all
 
     def hide! = update!(hidden_at: hidden_at || Time.current)
 

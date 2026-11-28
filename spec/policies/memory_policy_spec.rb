@@ -115,4 +115,42 @@ RSpec.describe MemoryPolicy do
       expect(policy(author, memory)).to have_attributes(update?: false, destroy?: false)
     end
   end
+
+  describe "#reveal_author?" do
+    let(:workspace) { create(:workspace, anonymous_posting: true).tap { |w| Current.workspace = w } }
+    let(:author) { member }
+    let(:flagger) { member }
+    let(:anonymous) { create(:memory, workspace: workspace, author: author, visibility: "community", anonymous: true) }
+
+    it "lets an admin reveal only while an open flag or request on the memory reaches them" do
+      admin = member(:admin)
+      expect(policy(admin, anonymous).reveal_author?).to be(false)
+
+      flag = Flag.create!(flaggable: anonymous, flagger: flagger, reason: "x")
+      expect(policy(admin, anonymous).reveal_author?).to be(true)
+
+      flag.resolve!("kept", by: admin)
+      expect(policy(admin, anonymous).reveal_author?).to be(false)
+    end
+
+    it "refuses an admin the item is routed away from, and the admin who wrote it" do
+      blocked = member(:admin)
+      clear = member(:admin)
+      Block.create!(workspace: workspace, blocker: author, blocked: blocked)
+      Flag.create!(flaggable: anonymous, flagger: flagger, reason: "x")
+      theirs = create(:memory, workspace: workspace, author: clear, visibility: "community", anonymous: true)
+      Flag.create!(flaggable: theirs, flagger: flagger, reason: "x")
+
+      expect([ policy(blocked, anonymous), policy(clear, anonymous), policy(clear, theirs) ].map(&:reveal_author?))
+        .to eq([ false, true, false ])
+    end
+
+    it "refuses a member, and a memory with its author's name on it" do
+      named = create(:memory, workspace: workspace, author: author, visibility: "community")
+      Flag.create!(flaggable: named, flagger: flagger, reason: "x")
+      Flag.create!(flaggable: anonymous, flagger: flagger, reason: "x")
+
+      expect([ policy(member, anonymous), policy(member(:admin), named) ].map(&:reveal_author?)).to eq([ false, false ])
+    end
+  end
 end

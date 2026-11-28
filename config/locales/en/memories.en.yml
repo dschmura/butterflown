@@ -68,13 +68,19 @@ en:
           attributes:
             base:
               removal_reason_required: "Give a reason for removing someone for cause"
-              removed_for_cause: "Someone removed for cause can come back only by an admin's invitation"
+              removed_for_cause: "Someone removed for cause can come back only when an admin reactivates them"
         memory_access:
           attributes:
             user:
               not_a_member: "must be a member of this community"
+        personal_hide:
+          attributes:
+            memory_resource:
+              not_visible: "isn't one you can see"
         memory_resource:
           attributes:
+            memory:
+              hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
             photo:
               only_on_a_photo: "belongs on a photo, not a written reflection"
         removal_request:
@@ -88,6 +94,8 @@ en:
               not_anonymous: "has its author's name on it already"
             revealed_by:
               not_an_admin: "isn't an admin of this community"
+            moderation_item:
+              no_open_item: "must be an open flag or removal request about this memory that reaches you"
         block_report:
           attributes:
             base:

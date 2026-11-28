@@ -91,28 +91,34 @@ RSpec.describe Membership, type: :model do
   describe "coming back" do
     before { remove_for_cause }
 
-    it "refuses a self-join through an open link" do
-      expect { community.admit(person, role: Role.system_default!("member"), self_join: true) }
-        .to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
+    it "refuses every way in through admission, an admin's invitation or magic link included, as it would a stranger" do
+      [ { self_join: true }, { granted_by: onlooker, on_existing: :adopt }, { granted_by: admin } ].each do |provenance|
+        expect { community.admit(person, role: Role.system_default!("member"), **provenance) }
+          .to raise_error(Workspace::NotAdmittableError), provenance.keys.inspect
+      end
       expect(membership.reload).to have_attributes(discarded?: true, departure: "removed_for_cause")
     end
 
-    it "refuses an invitation from someone here who isn't an admin, such as a project editor" do
-      expect { community.admit(person, role: Role.system_default!("member"), granted_by: onlooker, on_existing: :adopt) }
-        .to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
-    end
-
-    it "refuses an invitation from an admin of another community" do
-      outsider = create(:membership, :admin, workspace: create(:workspace)).user
-
-      expect { community.admit(person, role: Role.system_default!("member"), granted_by: outsider) }
-        .to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
-    end
-
-    it "lets an admin's invitation bring them back, clearing the cause" do
-      community.admit(person, role: Role.system_default!("member"), granted_by: admin)
+    it "lets an admin reactivate them from the members screen, clearing the cause" do
+      membership.reload.reactivate!(granted_by: admin)
 
       expect(membership.reload).to have_attributes(kept?: true, departure: nil)
+    end
+
+    it "refuses a reactivation by anyone who isn't an admin here" do
+      outsider = create(:membership, :admin, workspace: create(:workspace)).user
+
+      [ onlooker, outsider ].each do |granter|
+        expect { membership.reload.reactivate!(granted_by: granter) }.to raise_error(ActiveRecord::RecordInvalid, /removed for cause/i)
+      end
+    end
+
+    it "leaves admission alone for someone who simply left" do
+      someone = create(:membership, workspace: community).tap(&:leave!)
+
+      community.admit(someone.user, role: Role.system_default!("member"), self_join: true)
+
+      expect(someone.reload.kept?).to be(true)
     end
   end
 
@@ -141,7 +147,7 @@ RSpec.describe Membership, type: :model do
 
     it "shows them again once an admin brings the person back" do
       remove_for_cause
-      community.admit(person, role: Role.system_default!("member"), granted_by: admin)
+      membership.reload.reactivate!(granted_by: admin)
 
       expect(Memory.visible_to(onlooker)).to contain_exactly(shared, anonymous, named, someone_elses)
     end

@@ -10,9 +10,15 @@ class Memory
     end
 
     # Returns the author only once the reveal and its audit row are written; MemoryPolicy#reveal_author? decides who may ask.
-    def reveal_author_to!(admin, reason:)
-      author_reveals.create!(revealed_by: admin, reason: reason)
+    def reveal_author_to!(admin, reason:, through:)
+      author_reveals.create!(revealed_by: admin, reason: reason, moderation_item: through)
       author
+    end
+
+    # The open flags on it or its resources, and the open removal requests to the admins about its resources.
+    def open_moderation_items
+      Flag.open.where(flaggable: self).or(Flag.open.where(flaggable_type: "MemoryResource", flaggable_id: resources.select(:id))).to_a +
+        RemovalRequest.open.where(recipients: "admins", memory_resource_id: resources.select(:id)).to_a
     end
   end
 end

@@ -13,7 +13,7 @@ RSpec.describe Moderation::Log do
   it "holds what admins did about moderation items here, newest first" do
     flag = Flag.create!(flaggable: memory, flagger: member, reason: "x")
     flag.hide_now!(by: rowan)
-    travel(1.minute) { flag.resolve!("acted", by: rowan) }
+    travel(1.minute) { flag.resolve!("removed", by: rowan) }
 
     expect(entries_for(sage).map(&:action)).to eq(%w[flag.resolved flag.hidden])
   end
@@ -21,7 +21,7 @@ RSpec.describe Moderation::Log do
   it "routes each row like its item: never to an admin the queue sends it past" do
     [ rowan, sage ]
     Block.create!(workspace: community, blocker: member, blocked: rowan)
-    Flag.create!(flaggable: memory, flagger: member, reason: "x").resolve!("dismissed", by: sage)
+    Flag.create!(flaggable: memory, flagger: member, reason: "x").resolve!("kept", by: sage)
 
     expect([ entries_for(rowan), entries_for(sage) ].map(&:size)).to eq([ 0, 1 ])
   end
@@ -29,7 +29,7 @@ RSpec.describe Moderation::Log do
   it "never shows an admin the reveal of their own anonymous memory" do
     writer = create(:membership, :admin, workspace: community).user
     anonymous = create(:memory, workspace: community, author: writer, visibility: "community", anonymous: true)
-    anonymous.reveal_author_to!(sage, reason: "x")
+    anonymous.reveal_author_to!(sage, reason: "x", through: Flag.create!(flaggable: anonymous, flagger: member, reason: "x"))
 
     expect([ entries_for(writer), entries_for(rowan) ].map(&:size)).to eq([ 0, 1 ])
   end
@@ -39,7 +39,7 @@ RSpec.describe Moderation::Log do
     [ member, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
     there = create(:membership, :admin, workspace: elsewhere).user
     Flag.create!(flaggable: create(:memory, workspace: elsewhere, author: author, visibility: "community"), flagger: member, reason: "x")
-      .resolve!("dismissed", by: there)
+      .resolve!("kept", by: there)
 
     expect(entries_for(rowan)).to be_empty
   end

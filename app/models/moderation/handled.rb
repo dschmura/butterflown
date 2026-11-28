@@ -16,9 +16,13 @@ module Moderation
 
     def open? = resolved_at.nil?
 
-    def handlers = Moderation.admins_for(workspace, involving: involved)
+    def handlers = Moderation.handlers(workspace, involving: involved)
 
     def handled_by?(user) = user.present? && handlers.include?(user)
+
+    # Who raised it is for those who act on it, and the one who raised it; an admin it is about,
+    # who sees it but can't act, isn't told.
+    def raised_by_shown_to?(user) = user.present? && (user == raised_by || handled_by?(user))
 
     private
 

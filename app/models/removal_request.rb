@@ -1,14 +1,18 @@
-# A member asking for a resource to be removed or changed. The requester stops seeing it at once;
-# the author or the admins answer. See /docs/developer/moderation.
+# A member asking the author, or the admins, for a resource to be removed or changed. The requester
+# hides it from themselves unless they untick that. See /docs/developer/moderation.
 class RemovalRequest < ApplicationRecord
   include Tenanted
   include Moderation::Audited
 
-  RECIPIENTS = %w[author admins both].freeze
+  RECIPIENTS = %w[author admins].freeze
   OUTCOMES = %w[removed changed kept].freeze
   ANSWER_WITHIN = 3.days
 
   class AlreadyDecided < StandardError; end
+  class NotEscalatable < StandardError; end
+
+  # The form's "also hide it from me while this is decided", ticked unless they untick it.
+  attribute :hide_from_me, :boolean, default: true
 
   # Optional so a missing resource fails as one they can't see, and so the request outlives its
   # resource, keeping whose it was and whether anonymously, like a flag.
@@ -25,7 +29,10 @@ class RemovalRequest < ApplicationRecord
   before_validation :take_from_the_resource, :send_anonymous_through_admins, :start_the_clock, on: :create
 
   validates :reason, presence: true
+  validates :requester_id, uniqueness: { scope: :memory_resource_id }, on: :create
   validate :requester_sees_it, :not_their_own, on: :create
+
+  after_create :hide_it_from_the_requester
 
   scope :open, -> { where(decided_at: nil) }
   scope :overdue, ->(now: Time.current) { open.where(due_at: ..now) }
@@ -33,17 +40,38 @@ class RemovalRequest < ApplicationRecord
 
   def open? = decided_at.nil?
 
-  def answered_by_admins? = to_admins? || to_both?
+  def answered_by_admins? = to_admins?
 
-  # A request about an anonymous memory reaches its author only through an admin.
-  def reaches_author? = to_author? || to_both? || relayed_at.present?
+  # The author sees "removal requested" on either route; on an anonymous memory, only once an admin relays it.
+  def reaches_author? = !anonymous? || relayed_at.present?
 
   def anonymous_author? = anonymous?
 
   def involved = [ requester, resource_author ]
 
+  def raised_by = requester
+
+  def raised_by_shown_to?(user) = user.present? && (user == requester || handled_by?(user))
+
+  # An author's "kept", or their silence past the 3 days, lets the requester take it to the admins, once:
+  # after that it is the admins' request.
+  def escalatable?(now: Time.current)
+    to_author? && (outcome_kept? || (open? && due_at <= now))
+  end
+
+  def escalate!(by:)
+    transaction do
+      lock!
+      raise NotEscalatable unless by == requester && escalatable?
+
+      update!(recipients: "admins", escalated_at: Time.current, due_at: ANSWER_WITHIN.from_now,
+        outcome: nil, decided_by: nil, decided_at: nil)
+      audit!("removal_request.escalated", by: by, metadata: {})
+    end
+  end
+
   def handlers
-    answered_by_admins? ? Moderation.admins_for(workspace, involving: involved) : []
+    answered_by_admins? ? Moderation.handlers(workspace, involving: involved) : []
   end
 
   def handled_by?(user) = user.present? && handlers.include?(user)
@@ -88,6 +116,10 @@ class RemovalRequest < ApplicationRecord
     end
   end
 
+  def hide_it_from_the_requester
+    PersonalHide.find_or_create_by!(user: requester, memory_resource: memory_resource) if hide_from_me
+  end
+
   def take_from_the_resource
     return unless memory_resource
 
@@ -106,7 +138,7 @@ class RemovalRequest < ApplicationRecord
 
   def requester_sees_it
     return if requester.nil?
-    return if memory_resource && MemoryResource.visible_to(requester).exists?(memory_resource.id)
+    return if memory_resource && MemoryResource.visible_to(requester, counting_hidden_for_me: true).exists?(memory_resource.id)
 
     errors.add(:memory_resource, :not_visible)
   end

@@ -236,12 +236,14 @@ RSpec.describe User, type: :model do
       create(:client_access, user: person)
       expect(person.client_accesses.count).to eq(1)
       named_on = memory_of(neighbour, community, "specific_people").tap { |memory| memory.accesses.create!(user: person) }
+      memory_of(neighbour, community, "community").resources.first.hide_for!(person)
 
       delete_after_the_hold
 
       expect(operatorship.reload.discarded?).to be(true)
       expect(person.client_accesses.count).to eq(0)
       expect(named_on.accesses.where(user: person)).to be_empty
+      expect(PersonalHide.where(user: person)).to be_empty
     end
 
     it "takes their name off their personal workspace when they asked" do

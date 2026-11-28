@@ -84,27 +84,27 @@ RSpec.describe Flag, type: :model do
       record = flag
 
       freeze_time do
-        record.resolve!("acted", by: admin)
+        record.resolve!("removed", by: admin)
 
-        expect(record.reload).to have_attributes(outcome: "acted", resolved_by: admin, resolved_at: Time.current, open?: false)
+        expect(record.reload).to have_attributes(outcome: "removed", resolved_by: admin, resolved_at: Time.current, open?: false)
       end
       entry = ActivityLog.find_by!(action: "flag.resolved")
       expect(entry).to have_attributes(visibility: "admin")
       expect(entry.metadata.to_s).not_to include("child")
     end
 
-    it "brings back what it hid when dismissed" do
+    it "brings back what it hid when kept" do
       record = flag.tap { |f| f.hide_now!(by: admin) }
 
-      record.resolve!("dismissed", by: admin)
+      record.resolve!("kept", by: admin)
 
       expect(MemoryResource.visible_to(onlooker)).to match_array(memory.resources)
     end
 
-    it "keeps it hidden when acted on" do
+    it "keeps it hidden when removed" do
       record = flag.tap { |f| f.hide_now!(by: admin) }
 
-      record.resolve!("acted", by: admin)
+      record.resolve!("removed", by: admin)
 
       expect(MemoryResource.visible_to(onlooker)).to be_empty
     end
@@ -114,15 +114,64 @@ RSpec.describe Flag, type: :model do
       record = flag(resource)
       RemovalRequest.create!(memory_resource: resource, requester: onlooker, recipients: "admins", reason: "x").decide!("removed", by: admin)
 
-      record.resolve!("dismissed", by: admin)
+      record.resolve!("kept", by: admin)
 
       expect(resource.reload).to be_hidden
     end
 
     it "resolves only once" do
-      record = flag.tap { |f| f.resolve!("dismissed", by: admin) }
+      record = flag.tap { |f| f.resolve!("kept", by: admin) }
 
-      expect { record.resolve!("acted", by: admin) }.to raise_error(Flag::AlreadyResolved)
+      expect { record.resolve!("removed", by: admin) }.to raise_error(Flag::AlreadyResolved)
+    end
+
+    it "brings back what it hid when changed, as when kept" do
+      record = flag.tap { |f| f.hide_now!(by: admin) }
+
+      record.resolve!("changed", by: admin)
+
+      expect(MemoryResource.visible_to(onlooker)).to match_array(memory.resources)
+    end
+
+    it "takes it out of sight when removed, even with no urgent hide before" do
+      flag.resolve!("removed", by: admin)
+
+      expect(MemoryResource.visible_to(onlooker)).to be_empty
+      expect(MemoryResource.visible_to(author)).to match_array(memory.resources)
+    end
+
+    it "closes only as removed, changed or kept, like a removal request" do
+      expect { flag.resolve!("acted", by: admin) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+  end
+
+  describe ".hide_directly!" do
+    it "lets an admin hide what they came across themselves, by flagging it in their own name" do
+      record = Flag.hide_directly!(memory, by: admin, reason: "Shows a home address")
+
+      expect(record).to have_attributes(flagger: admin, open?: true, hid_at: be_present)
+      expect(MemoryResource.visible_to(onlooker)).to be_empty
+      expect(ActivityLog.where(trackable: record, action: "flag.hidden")).to exist
+    end
+
+    it "leaves the decision to another admin, since the one who hid it raised it" do
+      sage = create(:membership, :admin, workspace: community).user
+      record = Flag.hide_directly!(memory, by: admin, reason: "Shows a home address")
+
+      expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
+    end
+
+    it "needs a reason, and changes nothing without one" do
+      expect { Flag.hide_directly!(memory, by: admin, reason: "") }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(MemoryResource.visible_to(onlooker)).to match_array(memory.resources)
+    end
+
+    it "leaves no flag behind when the hide's audit row can't be written" do
+      [ memory, admin, onlooker ]
+      allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
+
+      expect { Flag.hide_directly!(memory, by: admin, reason: "Shows a home address") }.to raise_error(ActiveRecord::ActiveRecordError)
+      expect(Flag.count).to eq(0)
     end
   end
 
@@ -160,7 +209,7 @@ RSpec.describe Flag, type: :model do
       record = flag
       memory.destroy!
 
-      expect { record.reload.resolve!("dismissed", by: admin) }.to change { record.reload.open? }.to(false)
+      expect { record.reload.resolve!("kept", by: admin) }.to change { record.reload.open? }.to(false)
     end
   end
 
@@ -168,7 +217,7 @@ RSpec.describe Flag, type: :model do
     it "refuses an urgent hide once resolved, even from a copy read before" do
       record = flag
       stale = Flag.find(record.id)
-      record.resolve!("dismissed", by: admin)
+      record.resolve!("kept", by: admin)
 
       expect { stale.hide_now!(by: admin) }.to raise_error(Flag::AlreadyResolved)
       expect(MemoryResource.visible_to(onlooker)).to match_array(memory.resources)
@@ -178,25 +227,25 @@ RSpec.describe Flag, type: :model do
       first = flag.tap { |f| f.hide_now!(by: admin) }
       flag(by: onlooker).hide_now!(by: admin)
 
-      first.resolve!("dismissed", by: admin)
+      first.resolve!("kept", by: admin)
 
       expect(MemoryResource.visible_to(create(:membership, workspace: community).user)).to be_empty
     end
 
-    it "brings it back once no flag that hid it is still open, and none was acted on" do
+    it "brings it back once no flag that hid it is still open, and none was answered removed" do
       first = flag.tap { |f| f.hide_now!(by: admin) }
       second = flag(by: onlooker).tap { |f| f.hide_now!(by: admin) }
 
-      [ first, second ].each { |record| record.resolve!("dismissed", by: admin) }
+      [ first, second ].each { |record| record.resolve!("kept", by: admin) }
 
       expect(memory.resources.map(&:reload)).to all(have_attributes(hidden?: false))
     end
 
-    it "keeps it hidden for good once a flag that hid it was acted on" do
-      flag.tap { |f| f.hide_now!(by: admin) }.resolve!("acted", by: admin)
+    it "keeps it hidden for good once a flag that hid it was answered removed" do
+      flag.tap { |f| f.hide_now!(by: admin) }.resolve!("removed", by: admin)
       second = flag(by: onlooker).tap { |f| f.hide_now!(by: admin) }
 
-      second.resolve!("dismissed", by: admin)
+      second.resolve!("kept", by: admin)
 
       expect(memory.resources.map(&:reload)).to all(have_attributes(hidden?: true))
     end
@@ -210,17 +259,33 @@ RSpec.describe Flag, type: :model do
     end
   end
 
-  describe "a resource added after a whole memory was hidden" do
-    it "isn't held back by a hide that never covered it" do
-      record = flag.tap { |f| f.hide_now!(by: admin) }
-      later = travel(1.minute) { create(:memory_resource, memory: memory, contributor: onlooker) }
-      request = RemovalRequest.create!(memory_resource: later, requester: create(:membership, workspace: community).user,
-        recipients: "admins", reason: "x").tap { |r| r.hide_now!(by: admin) }
+  describe "while a whole memory is hidden" do
+    def add_to(target) = build(:memory_resource, memory: target, contributor: onlooker)
 
-      request.decide!("kept", by: admin)
+    it "takes nothing new, no resource and no reflection, while the hide stands" do
+      flag.hide_now!(by: admin)
 
-      expect([ later.reload.hidden?, Flag.hiding(later).exists?, Flag.hiding(memory.resources.first).exists? ]).to eq([ false, false, true ])
-      expect(record).to be_open
+      expect(add_to(memory.reload)).not_to be_valid
+      expect { add_to(memory).save! }.to raise_error(ActiveRecord::RecordInvalid, /hidden/i)
+    end
+
+    it "still takes nothing once the flag is answered removed" do
+      flag.tap { |f| f.hide_now!(by: admin) }.resolve!("removed", by: admin)
+
+      expect(add_to(memory.reload)).not_to be_valid
+    end
+
+    it "takes new resources again once the flag is answered changed or kept" do
+      flag.tap { |f| f.hide_now!(by: admin) }.resolve!("kept", by: admin)
+
+      expect(add_to(memory.reload)).to be_valid
+    end
+
+    it "isn't held by an open flag that never hid it, or by a hide on one resource" do
+      flag
+      flag(memory.resources.first, by: create(:membership, workspace: community).user).hide_now!(by: admin)
+
+      expect(add_to(memory.reload)).to be_valid
     end
   end
 end

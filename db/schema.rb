@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_172826) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -94,7 +94,12 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
     t.text "reason", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "moderation_item_type"
+    t.integer "moderation_item_id"
+    t.integer "revealed_author_id"
     t.index ["memory_id"], name: "index_author_reveals_on_memory_id"
+    t.index ["moderation_item_type", "moderation_item_id"], name: "index_author_reveals_on_moderation_item"
+    t.index ["revealed_author_id"], name: "index_author_reveals_on_revealed_author_id"
     t.index ["revealed_by_id"], name: "index_author_reveals_on_revealed_by_id"
     t.index ["workspace_id"], name: "index_author_reveals_on_workspace_id"
   end
@@ -169,7 +174,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
     t.index ["workspace_id"], name: "index_flags_open", where: "resolved_at IS NULL"
     t.check_constraint "(outcome IS NULL) = (resolved_at IS NULL)", name: "flags_resolved_with_outcome"
     t.check_constraint "flaggable_type IN ('Memory','MemoryResource')", name: "flags_flaggable_type_valid"
-    t.check_constraint "outcome IS NULL OR outcome IN ('acted','dismissed')", name: "flags_outcome_valid"
+    t.check_constraint "outcome IS NULL OR outcome IN ('removed','changed','kept')", name: "flags_outcome_valid"
   end
 
   create_table "invitation_blocks", force: :cascade do |t|
@@ -329,6 +334,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
     t.index ["user_id"], name: "index_operatorships_on_user_id_where_kept", unique: true, where: "discarded_at IS NULL"
   end
 
+  create_table "personal_hides", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "memory_resource_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["memory_resource_id"], name: "index_personal_hides_on_memory_resource_id"
+    t.index ["user_id", "memory_resource_id"], name: "index_personal_hides_on_user_id_and_memory_resource_id", unique: true
+    t.index ["user_id"], name: "index_personal_hides_on_user_id"
+  end
+
   create_table "project_memberships", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "user_id", null: false
@@ -386,6 +401,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
     t.datetime "hid_at"
     t.integer "resource_author_id"
     t.boolean "anonymous", default: false, null: false
+    t.datetime "escalated_at"
     t.index ["decided_by_id"], name: "index_removal_requests_on_decided_by_id"
     t.index ["memory_resource_id", "requester_id"], name: "index_removal_requests_on_memory_resource_id_and_requester_id", unique: true
     t.index ["memory_resource_id"], name: "index_removal_requests_on_memory_resource_id"
@@ -395,7 +411,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
     t.index ["workspace_id"], name: "index_removal_requests_on_workspace_id"
     t.check_constraint "(outcome IS NULL) = (decided_at IS NULL)", name: "removal_requests_decided_with_outcome"
     t.check_constraint "outcome IS NULL OR outcome IN ('removed','changed','kept')", name: "removal_requests_outcome_valid"
-    t.check_constraint "recipients IN ('author','admins','both')", name: "removal_requests_recipients_valid"
+    t.check_constraint "recipients IN ('author','admins')", name: "removal_requests_recipients_valid"
   end
 
   create_table "resources", force: :cascade do |t|
@@ -576,6 +592,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
   add_foreign_key "activity_logs", "workspaces"
   add_foreign_key "authentications", "users"
   add_foreign_key "author_reveals", "memories", on_delete: :nullify
+  add_foreign_key "author_reveals", "users", column: "revealed_author_id", on_delete: :restrict
   add_foreign_key "author_reveals", "users", column: "revealed_by_id", on_delete: :restrict
   add_foreign_key "author_reveals", "workspaces", on_delete: :cascade
   add_foreign_key "block_reports", "users", column: "reported_id", on_delete: :restrict
@@ -607,6 +624,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
   add_foreign_key "noticed_notifications", "noticed_events", column: "event_id", on_delete: :cascade
   add_foreign_key "operatorships", "users"
   add_foreign_key "operatorships", "users", column: "granted_by_id"
+  add_foreign_key "personal_hides", "memory_resources", on_delete: :cascade
+  add_foreign_key "personal_hides", "users", on_delete: :cascade
   add_foreign_key "project_memberships", "projects"
   add_foreign_key "project_memberships", "users"
   add_foreign_key "projects", "users", column: "created_by_id"

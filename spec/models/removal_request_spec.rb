@@ -9,8 +9,8 @@ RSpec.describe RemovalRequest, type: :model do
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
   let(:resource) { memory.resources.first }
 
-  def ask(to: "both", about: resource, by: requester, reason: "It shows my house number")
-    RemovalRequest.create!(memory_resource: about, requester: by, recipients: to, reason: reason)
+  def ask(to: "admins", about: resource, by: requester, reason: "It shows my house number", hide_from_me: true)
+    RemovalRequest.create!(memory_resource: about, requester: by, recipients: to, reason: reason, hide_from_me: hide_from_me)
   end
 
   describe "asking" do
@@ -34,10 +34,10 @@ RSpec.describe RemovalRequest, type: :model do
       expect { ask(by: author) }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
-    it "is one request per person per resource, since asking takes it out of their sight" do
-      ask
+    it "is one request per person per resource" do
+      ask(hide_from_me: false)
 
-      expect { ask(to: "admins") }.to raise_error(ActiveRecord::RecordInvalid, /can see/)
+      expect { ask(to: "author") }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
     it "sends a request about an anonymous memory through the admins, whoever the requester picked" do
@@ -78,8 +78,8 @@ RSpec.describe RemovalRequest, type: :model do
   end
 
   describe "who sees \"removal requested\"" do
-    it "shows it to the author and the admins, and to nobody else" do
-      ask
+    it "shows a request to the admins to the admins and the author, and to nobody else" do
+      ask(to: "admins")
 
       expect([ author, admin, onlooker ].map { |viewer| resource.removal_requested_for?(viewer) }).to eq([ true, true, false ])
     end
@@ -88,12 +88,6 @@ RSpec.describe RemovalRequest, type: :model do
       ask(to: "author")
 
       expect([ author, admin ].map { |viewer| resource.removal_requested_for?(viewer) }).to eq([ true, false ])
-    end
-
-    it "shows a request to the admins only to the admins" do
-      ask(to: "admins")
-
-      expect([ author, admin ].map { |viewer| resource.removal_requested_for?(viewer) }).to eq([ false, true ])
     end
 
     it "stops showing it once answered" do
@@ -110,6 +104,81 @@ RSpec.describe RemovalRequest, type: :model do
       request.relay!(by: admin)
 
       expect(anonymous.removal_requested_for?(author)).to be(true)
+    end
+  end
+
+  describe "the two routes" do
+    it "takes only the author or the admins" do
+      expect { ask(to: "both") }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+  end
+
+  describe "taking it to the admins" do
+    it "lets the requester take it on once the author answers kept" do
+      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+
+      freeze_time do
+        request.escalate!(by: requester)
+
+        expect(request.reload).to have_attributes(recipients: "admins", open?: true, outcome: nil, decided_by: nil,
+          escalated_at: Time.current, due_at: 3.days.from_now)
+      end
+      expect(request.handled_by?(admin)).to be(true)
+    end
+
+    it "lets the requester take it on once the author has been silent for 3 days" do
+      request = ask(to: "author")
+
+      travel(3.days + 1.minute) { request.escalate!(by: requester) }
+
+      expect(request.reload).to have_attributes(recipients: "admins", open?: true)
+    end
+
+    it "waits out the 3 days, and doesn't reopen a removed or changed answer" do
+      waiting = ask(to: "author")
+      removed = ask(to: "author", by: onlooker).tap { |r| r.decide!("removed", by: author) }
+
+      expect(waiting.escalatable?).to be(false)
+      travel(4.days) { expect(removed.escalatable?).to be(false) }
+      expect { waiting.escalate!(by: requester) }.to raise_error(RemovalRequest::NotEscalatable)
+    end
+
+    it "is the requester's step alone" do
+      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+
+      expect { request.escalate!(by: author) }.to raise_error(RemovalRequest::NotEscalatable)
+    end
+
+    it "happens once, and is logged where only admins read it" do
+      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+      request.escalate!(by: requester)
+
+      expect(request.escalatable?).to be(false)
+      expect(ActivityLog.where(trackable: request, action: "removal_request.escalated")).to exist
+    end
+  end
+
+  describe "the requester's own hide" do
+    it "is on unless they untick it" do
+      ask(to: "admins")
+      followed = ask(to: "admins", by: onlooker, hide_from_me: false)
+
+      expect(MemoryResource.visible_to(requester)).not_to include(resource)
+      expect(MemoryResource.visible_to(onlooker)).to include(followed.memory_resource)
+    end
+
+    it "lasts past a kept answer, until they take it off" do
+      ask(to: "admins").decide!("kept", by: admin)
+
+      resource.show_again_to!(requester)
+
+      expect(MemoryResource.visible_to(requester)).to include(resource)
+    end
+
+    it "lets someone who already hid it for themselves still ask" do
+      resource.hide_for!(requester)
+
+      expect { ask(to: "admins") }.not_to raise_error
     end
   end
 
