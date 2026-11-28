@@ -34,6 +34,7 @@ If the only admin is part of it, nobody handles it.
 - **Outcomes:** `removed`, `changed` or `kept`, through `decide!(outcome, by:)`, once. Removed hides the resource. Kept or changed brings it back only if nothing else still hides it (see [Hiding](#hiding)).
 - **Urgent hide:** an admin handling the request can hide the resource at once with `hide_now!(by:)`, while the request is open. It stamps `hid_at` on the request.
 - **Answered once, under the row lock:** `decide!`, `hide_now!` and `relay!` lock the request and re-check that it is still open, so an urgent hide arriving after the answer is refused rather than hiding the resource with nothing left to bring it back.
+- **It outlives its resource.** The request keeps who posted the resource (`resource_author`) and whether anonymously (`anonymous`). When the resource is deleted, the request stays with `memory_resource` empty, still on the member's record, in the moderation log, and answerable.
 - **What it can be about:** its community is always taken from the resource. A resource that doesn't exist fails with the same error as one the requester can't see, so ids can't be probed.
 - **What the requester sees:** their own requests and outcomes, `RemovalRequest.made_by(user)`.
 
@@ -46,6 +47,8 @@ Several items can hide one resource, so `MemoryResource#bring_back!` clears `hid
 - a removal request on it answered `removed`;
 - a flag on it or its memory that hid it and was answered `acted`;
 - a removal request or flag that hid it and is still open.
+
+A hide on a whole memory covers the resources it had then (`Flag.hiding` compares the flag's `hid_at` with the resource's `created_at`). A reflection added later is neither hidden by it nor held back by it.
 
 So dismissing one flag, or answering one request `kept`, never brings back a resource another open item hid.
 
@@ -62,7 +65,7 @@ So dismissing one flag, or answering one request `kept`, never brings back a res
 
 ## Block reports
 
-After blocking, the blocker may tell the admins: `Block#report!(reason:, note:)`. The reason is one of harassment, unwanted contact, something they posted, or other; the note is optional and encrypted. Without a report no reason is stored and admins never learn who blocked whom. A report needs a block from the reporter to the person reported, in this community or everywhere, and outlives the block, since the admins were told. A handling admin closes it with `resolve!(by:)`.
+After blocking, the blocker may tell the admins: `Block#report!(reason:, note:)`. The reason is one of harassment, unwanted contact, something they posted, or other; the note is optional and encrypted. Without a report no reason is stored and admins never learn who blocked whom. A report needs a block from the reporter to the person reported, in this community or everywhere, while both are still members of this community, and outlives the block, since the admins were told. A handling admin closes it with `resolve!(by:)`.
 
 ## The moderation queue
 

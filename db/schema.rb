@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_162435) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_28_165231) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -372,7 +372,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_162435) do
 
   create_table "removal_requests", force: :cascade do |t|
     t.integer "workspace_id", null: false
-    t.integer "memory_resource_id", null: false
+    t.integer "memory_resource_id"
     t.integer "requester_id", null: false
     t.string "recipients", null: false
     t.text "reason", null: false
@@ -384,10 +384,13 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_162435) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "hid_at"
+    t.integer "resource_author_id"
+    t.boolean "anonymous", default: false, null: false
     t.index ["decided_by_id"], name: "index_removal_requests_on_decided_by_id"
     t.index ["memory_resource_id", "requester_id"], name: "index_removal_requests_on_memory_resource_id_and_requester_id", unique: true
     t.index ["memory_resource_id"], name: "index_removal_requests_on_memory_resource_id"
     t.index ["requester_id"], name: "index_removal_requests_on_requester_id"
+    t.index ["resource_author_id"], name: "index_removal_requests_on_resource_author_id"
     t.index ["workspace_id", "due_at"], name: "index_removal_requests_open_by_due", where: "decided_at IS NULL"
     t.index ["workspace_id"], name: "index_removal_requests_on_workspace_id"
     t.check_constraint "(outcome IS NULL) = (decided_at IS NULL)", name: "removal_requests_decided_with_outcome"
@@ -609,9 +612,10 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_162435) do
   add_foreign_key "projects", "users", column: "created_by_id"
   add_foreign_key "projects", "workspaces"
   add_foreign_key "reauthentication_challenges", "users"
-  add_foreign_key "removal_requests", "memory_resources", on_delete: :cascade
+  add_foreign_key "removal_requests", "memory_resources", on_delete: :nullify
   add_foreign_key "removal_requests", "users", column: "decided_by_id", on_delete: :restrict
   add_foreign_key "removal_requests", "users", column: "requester_id", on_delete: :restrict
+  add_foreign_key "removal_requests", "users", column: "resource_author_id", on_delete: :restrict
   add_foreign_key "removal_requests", "workspaces", on_delete: :cascade
   add_foreign_key "resources", "projects"
   add_foreign_key "resources", "users", column: "created_by_id"

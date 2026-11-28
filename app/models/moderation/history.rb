@@ -10,11 +10,11 @@ module Moderation
       @viewer = viewer
     end
 
-    # Read from what the flag kept, so a flag stays on the record after what it flagged is gone.
+    # Read from what each item kept, so it stays on the record after what it was about is gone.
     def flags_against = routed(Flag.where(workspace: @workspace, flagged_author: @person, anonymous: false))
 
     def upheld_requests
-      routed(RemovalRequest.where(workspace: @workspace, memory_resource_id: named_resources, outcome: UPHELD))
+      routed(RemovalRequest.where(workspace: @workspace, resource_author: @person, anonymous: false, outcome: UPHELD))
     end
 
     def block_reports = routed(BlockReport.where(workspace: @workspace, reported: @person))
@@ -26,11 +26,5 @@ module Moderation
     private
 
     def routed(items) = items.select { |item| Moderation.routed_to?(@viewer, @workspace, involving: item.involved) }
-
-    # Their own resources on anonymous memories are anonymous; their perspectives on others' are not.
-    def named_resources
-      MemoryResource.joins(:memory).where(contributor: @person, memories: { workspace_id: @workspace.id })
-        .where("memories.anonymous = FALSE OR memories.author_id <> memory_resources.contributor_id").select(:id)
-    end
   end
 end

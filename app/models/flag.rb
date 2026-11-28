@@ -22,10 +22,11 @@ class Flag < ApplicationRecord
   validates :flagger_id, uniqueness: { scope: [ :flaggable_type, :flaggable_id ] }, on: :create
   validate :flagger_sees_it, :not_their_own, on: :create
 
-  # Open flags, or ones acted on, that hid this resource or its whole memory.
+  # Open flags, or ones acted on, that hid this resource or its whole memory. A memory's hide covered
+  # only the resources it had then, so one added later isn't held back by it.
   scope :hiding, ->(resource) {
     where(flaggable_type: "MemoryResource", flaggable_id: resource.id)
-      .or(where(flaggable_type: "Memory", flaggable_id: resource.memory_id))
+      .or(where(flaggable_type: "Memory", flaggable_id: resource.memory_id, hid_at: resource.created_at..))
       .where.not(hid_at: nil)
       .where("flags.resolved_at IS NULL OR flags.outcome = 'acted'")
   }

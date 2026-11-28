@@ -98,4 +98,24 @@ RSpec.describe Moderation::History do
       expect(history.flags_against).to contain_exactly(flag)
     end
   end
+
+  describe "after the resource is gone" do
+    it "still counts a request upheld against it" do
+      memory = memory_of(person)
+      upheld = RemovalRequest.create!(memory_resource: memory.resources.first, requester: member, recipients: "admins", reason: "x")
+        .tap { |r| r.decide!("removed", by: admin) }
+      memory.destroy!
+
+      expect(history.upheld_requests).to contain_exactly(upheld)
+    end
+
+    it "still leaves out one upheld against something they posted anonymously" do
+      memory = memory_of(person, anonymous: true)
+      RemovalRequest.create!(memory_resource: memory.resources.first, requester: member, recipients: "admins", reason: "x")
+        .tap { |r| r.decide!("removed", by: admin) }
+      memory.destroy!
+
+      expect(history.upheld_requests).to be_empty
+    end
+  end
 end

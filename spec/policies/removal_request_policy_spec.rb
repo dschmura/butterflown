@@ -56,6 +56,13 @@ RSpec.describe RemovalRequestPolicy do
       expect([ author, admin, onlooker ].map { |user| policy(user, request).decide? }).to eq([ true, false, false ])
     end
 
+    it "still lets the author answer once the resource is gone" do
+      request = ask(to: "author")
+      resource.memory.destroy!
+
+      expect(policy(author, request.reload).decide?).to be(true)
+    end
+
     it "leaves a request that reaches the admins to the admins" do
       %w[admins both].each do |to|
         request = ask(to: to)

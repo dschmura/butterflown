@@ -10,7 +10,7 @@ class RemovalRequestPolicy < ApplicationPolicy
   def decide?
     return false unless membership.present? && record.open?
 
-    record.answered_by_admins? ? record.handled_by?(user) : record.memory_resource.contributor_id == user.id
+    record.answered_by_admins? ? record.handled_by?(user) : record.resource_author_id == user.id
   end
 
   def hide_now?

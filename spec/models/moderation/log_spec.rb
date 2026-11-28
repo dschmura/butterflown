@@ -43,4 +43,12 @@ RSpec.describe Moderation::Log do
 
     expect(entries_for(rowan)).to be_empty
   end
+
+  it "keeps what was decided about a removal request after its resource is gone" do
+    request = RemovalRequest.create!(memory_resource: memory.resources.first, requester: member, recipients: "admins", reason: "x")
+    request.decide!("removed", by: rowan)
+    memory.destroy!
+
+    expect(entries_for(sage).map(&:action)).to eq(%w[removal_request.decided])
+  end
 end

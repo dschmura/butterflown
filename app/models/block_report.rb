@@ -21,8 +21,10 @@ class BlockReport < ApplicationRecord
 
   private
 
+  # An everywhere block made elsewhere counts only while both are still members here.
   def a_block_behind_it
     blocks = Block.where(blocker: reporter, blocked: reported).merge(Block.where(workspace: workspace).or(Block.where(everywhere: true)))
-    errors.add(:base, :no_block) unless blocks.exists?
+    both_here = workspace && workspace.memberships.kept.where(user: [ reporter, reported ].compact).count == 2
+    errors.add(:base, :no_block) unless both_here && blocks.exists?
   end
 end

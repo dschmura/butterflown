@@ -209,4 +209,18 @@ RSpec.describe Flag, type: :model do
       expect(memory.resources.map(&:reload)).to all(have_attributes(hidden?: false))
     end
   end
+
+  describe "a resource added after a whole memory was hidden" do
+    it "isn't held back by a hide that never covered it" do
+      record = flag.tap { |f| f.hide_now!(by: admin) }
+      later = travel(1.minute) { create(:memory_resource, memory: memory, contributor: onlooker) }
+      request = RemovalRequest.create!(memory_resource: later, requester: create(:membership, workspace: community).user,
+        recipients: "admins", reason: "x").tap { |r| r.hide_now!(by: admin) }
+
+      request.decide!("kept", by: admin)
+
+      expect([ later.reload.hidden?, Flag.hiding(later).exists?, Flag.hiding(memory.resources.first).exists? ]).to eq([ false, false, true ])
+      expect(record).to be_open
+    end
+  end
 end

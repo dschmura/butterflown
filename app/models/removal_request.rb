@@ -10,8 +10,10 @@ class RemovalRequest < ApplicationRecord
 
   class AlreadyDecided < StandardError; end
 
-  # Optional so a missing resource fails as one they can't see, and ids can't be probed.
+  # Optional so a missing resource fails as one they can't see, and so the request outlives its
+  # resource, keeping whose it was and whether anonymously, like a flag.
   belongs_to :memory_resource, optional: true
+  belongs_to :resource_author, class_name: "User", optional: true
   belongs_to :requester, class_name: "User"
   belongs_to :decided_by, class_name: "User", optional: true
 
@@ -36,9 +38,9 @@ class RemovalRequest < ApplicationRecord
   # A request about an anonymous memory reaches its author only through an admin.
   def reaches_author? = to_author? || to_both? || relayed_at.present?
 
-  def anonymous_author? = memory_resource.credit.anonymous?
+  def anonymous_author? = anonymous?
 
-  def involved = [ requester, memory_resource&.contributor ]
+  def involved = [ requester, resource_author ]
 
   def handlers
     answered_by_admins? ? Moderation.admins_for(workspace, involving: involved) : []
@@ -48,13 +50,13 @@ class RemovalRequest < ApplicationRecord
 
   # Who sees "removal requested" on the resource while it is open.
   def shown_to?(user)
-    (user&.id == memory_resource.contributor_id && reaches_author?) || handled_by?(user)
+    (user&.id == resource_author_id && reaches_author?) || handled_by?(user)
   end
 
   def decide!(outcome, by:)
     while_open do
       update!(outcome: outcome, decided_by: by, decided_at: Time.current)
-      outcome_removed? ? memory_resource.hide! : memory_resource.bring_back!
+      outcome_removed? ? memory_resource&.hide! : memory_resource&.bring_back!
       audit!("removal_request.decided", by: by, metadata: { "outcome" => outcome, "decided_by" => by.id })
     end
   end
@@ -62,7 +64,7 @@ class RemovalRequest < ApplicationRecord
   def hide_now!(by:)
     while_open do
       update!(hid_at: hid_at || Time.current)
-      memory_resource.hide!
+      memory_resource&.hide!
       audit!("removal_request.hidden", by: by, metadata: { "hidden_by" => by.id })
     end
   end
@@ -87,7 +89,11 @@ class RemovalRequest < ApplicationRecord
   end
 
   def take_from_the_resource
-    self.workspace = memory_resource.memory.workspace if memory_resource
+    return unless memory_resource
+
+    self.workspace = memory_resource.memory.workspace
+    self.resource_author = memory_resource.contributor
+    self.anonymous = memory_resource.credit.anonymous?
   end
 
   def send_anonymous_through_admins

@@ -75,4 +75,20 @@ RSpec.describe BlockReport, type: :model do
 
     expect(BlockReport.new(workspace: community, reporter: blocker, reported: blocked, reason: "other")).to be_valid
   end
+
+  it "needs both of them to be members of that community still" do
+    Block.delete_all
+    elsewhere = create(:workspace)
+    [ blocker, blocked ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+    Block.create!(workspace: elsewhere, blocker: blocker, blocked: blocked, everywhere: true)
+
+    [ blocker, blocked ].each do |gone|
+      membership = community.memberships.find_by(user: gone).tap(&:leave!)
+
+      expect(BlockReport.new(workspace: community, reporter: blocker, reported: blocked, reason: "other")).not_to be_valid
+
+      membership.reactivate!(self_join: true)
+    end
+    expect(BlockReport.new(workspace: community, reporter: blocker, reported: blocked, reason: "other")).to be_valid
+  end
 end

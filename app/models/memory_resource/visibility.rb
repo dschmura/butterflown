@@ -14,7 +14,8 @@ class MemoryResource < ApplicationRecord
     SQL
 
     included do
-      has_many :removal_requests, dependent: :delete_all
+      # Nullified, not deleted: what was asked and answered stays on the admins' record.
+      has_many :removal_requests, dependent: :nullify
       has_many :flags, as: :flaggable, dependent: :nullify
 
       scope :visible_to, ->(user) {

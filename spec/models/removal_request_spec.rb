@@ -283,4 +283,21 @@ RSpec.describe RemovalRequest, type: :model do
       expect(resource.reload).not_to be_hidden
     end
   end
+
+  describe "when its resource is gone" do
+    it "stays, still knowing whose resource it was and whether anonymously" do
+      request = ask(to: "admins").tap { |r| r.decide!("removed", by: admin) }
+
+      memory.destroy!
+
+      expect(request.reload).to have_attributes(memory_resource: nil, resource_author: author, anonymous: false, outcome: "removed")
+    end
+
+    it "can still be answered" do
+      request = ask(to: "admins")
+      memory.destroy!
+
+      expect { request.reload.decide!("kept", by: admin) }.to change { request.reload.open? }.to(false)
+    end
+  end
 end
