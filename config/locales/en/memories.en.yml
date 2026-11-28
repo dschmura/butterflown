@@ -82,6 +82,8 @@ en:
           attributes:
             commentable:
               not_commentable: "must be a memory, or someone's reflection on it"
+            memory:
+              hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added under it"
         personal_hide:
           attributes:
             memory_resource:

@@ -41,7 +41,21 @@ class MemoryResource < ApplicationRecord
       has_many :comments, as: :commentable, dependent: :destroy
     end
 
+    # A former member's own reflections on others' memories, to download for 90 days, as their memories are.
+    # Only a membership that has ended has a discarded_at to compare.
+    ON_EXIT_PAGE = <<~SQL.squish
+      EXISTS (SELECT 1 FROM memberships JOIN memories ON memories.id = memory_resources.memory_id
+              WHERE memberships.workspace_id = memories.workspace_id
+                AND memberships.user_id = :writer
+                AND memberships.discarded_at > :cutoff
+                AND #{Memory::Visibility::OPEN_COMMUNITY})
+    SQL
+
     class_methods do
+      def on_exit_page_of(user, now: Time.current)
+        where(contributor_id: user.id).where(REFLECTIONS).where(ON_EXIT_PAGE, writer: user.id, cutoff: now - Memory::LeftBehind::HELD_FOR)
+      end
+
       # The reflections the viewer can see, with every tag asked for and a named mention of the person on each.
       def reflections_for(viewer, tags: [], mentioning: nil)
         found = visible_to(viewer).where(REFLECTIONS)

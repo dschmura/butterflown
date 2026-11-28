@@ -16,6 +16,7 @@ class Comment < ApplicationRecord
 
   validates :body, presence: true, length: { maximum: 2000 }
   validate :on_a_memory_or_reflection
+  validate :memory_open_to_additions, on: :create
 
   NOT_HIDDEN = "comments.hidden_at IS NULL OR comments.author_id = :viewer".freeze
 
@@ -48,8 +49,11 @@ class Comment < ApplicationRecord
       .where(AUTHOR_NOT_REMOVED_FOR_CAUSE)
   }
 
-  # Shown, but collapsed, for someone who blocked its writer.
+  # Shown, but collapsed, for someone who blocked its writer. Never for an anonymous memory's own author,
+  # whose comment collapsing for the person who blocked them would say who wrote it.
   def collapsed_for?(viewer)
+    return false if credit.anonymous?
+
     viewer.present? && Block.where(blocker: viewer, blocked_id: author_id)
       .merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).exists?
   end
@@ -59,8 +63,8 @@ class Comment < ApplicationRecord
     Memory::Credit.of(author, community: memory.workspace, anonymous: memory.anonymous? && author_id == memory.author_id)
   end
 
-  # The memory it is under, before it is saved too.
-  def target_memory = memory || (on_reflection? ? commentable.memory : (commentable if commentable.is_a?(Memory)))
+  # The memory it is under, taken from what it is on, never from an assigned memory_id.
+  def target_memory = on_reflection? ? commentable.memory : (commentable if commentable.is_a?(Memory))
 
   def on_reflection? = commentable.is_a?(MemoryResource)
 
@@ -76,6 +80,11 @@ class Comment < ApplicationRecord
 
   def take_the_memory
     self.memory = commentable.is_a?(Memory) ? commentable : commentable.memory if COMMENTABLE_TYPES.include?(commentable_type) && commentable
+  end
+
+  # While moderation has the whole memory hidden, nothing is added under it.
+  def memory_open_to_additions
+    errors.add(:memory, :hidden_by_moderation) if target_memory&.persisted? && Flag.holding(target_memory).exists?
   end
 
   def on_a_memory_or_reflection

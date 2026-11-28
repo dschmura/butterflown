@@ -7,23 +7,30 @@ RSpec.describe CommentPolicy, :community_members do
 
   after { Current.workspace = nil }
 
-  def comment(by, on: shared) = Comment.new(commentable: on, author: by, body: "Cool memory")
-
-  def allowed?(user, record) = described_class.new(user, record).create?
+  def comment(by, on: shared, **attrs) = Comment.new(commentable: on, author: by, body: "Cool memory", **attrs)
 
   describe "#create?" do
-    it "lets anyone who can see it comment, by default, on the memory or a reflection" do
-      viewer = community_member
+    it "lets contributors and participants who can see it comment, by default, on the memory or a reflection" do
       reflection = create(:memory_resource, memory: shared, contributor: community_member)
 
-      expect([ allowed?(viewer, comment(viewer)), allowed?(viewer, comment(viewer, on: reflection)) ]).to all(be(true))
+      [ community_member, community_member(preset: "participant"), community_member(:admin) ].each do |user|
+        expect([ allowed?(user, comment(user)), allowed?(user, comment(user, on: reflection)) ]).to all(be(true)), user.memberships.first.preset
+      end
     end
 
-    it "lets only the author comment when the author limits comments" do
+    it "refuses someone the memory's author blocked, who can't see it" do
+      blocked = community_member
+      Block.create!(workspace: community, blocker: author, blocked: blocked)
+
+      expect(allowed?(blocked, comment(blocked))).to be(false)
+    end
+
+    it "lets only the author comment when the author limits comments, and anyone who can see it otherwise" do
       limited = create(:memory, workspace: community, author: author, visibility: "community", comment_rule: "author")
       viewer = community_member
 
       expect([ allowed?(viewer, comment(viewer, on: limited)), allowed?(author, comment(author, on: limited)) ]).to eq([ false, true ])
+      expect(allowed?(viewer, comment(viewer))).to be(true)
     end
 
     it "refuses a reader, a guest, someone who can't see it, and commenting in someone else's name" do
@@ -47,13 +54,21 @@ RSpec.describe CommentPolicy, :community_members do
       expect(allowed?(viewer, comment(viewer))).to be(true)
     end
 
-    it "refuses a memory from another community than the one at hand" do
+    it "refuses while moderation has the whole memory hidden" do
+      viewer = community_member
+      Flag.create!(flaggable: shared, flagger: community_member, reason: "x").hide_now!(by: community_member(:admin))
+
+      expect(allowed?(viewer, comment(viewer))).to be(false)
+    end
+
+    it "refuses a memory from another community than the one at hand, whatever memory it was handed" do
       viewer = community_member
       elsewhere = create(:workspace)
       create(:membership, workspace: elsewhere, user: viewer)
       theirs = create(:memory, workspace: elsewhere, visibility: "community")
 
       expect(allowed?(viewer, comment(viewer, on: theirs))).to be(false)
+      expect(allowed?(viewer, comment(viewer, on: theirs, memory: shared))).to be(false)
     end
   end
 

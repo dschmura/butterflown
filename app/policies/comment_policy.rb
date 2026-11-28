@@ -5,6 +5,7 @@ class CommentPolicy < ApplicationPolicy
     return false unless user && record.author_id == user.id && in_the_memorys_community?
     return false unless membership&.may_comment? && visible?
     return false if memory.comment_rule == "author" && !authored?
+    return false if Flag.holding(memory).exists?
 
     !blocked_by_the_writer?
   end

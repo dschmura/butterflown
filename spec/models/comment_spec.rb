@@ -1,15 +1,21 @@
 require "rails_helper"
 
 RSpec.describe Comment, type: :model, community_members: true do
-  let(:community) { create(:workspace, max_members: 30, anonymous_posting: true) }
+  let(:community) { create(:workspace, max_members: 30) }
   let(:author) { community_member }
   let(:commenter) { community_member }
   let(:viewer) { community_member }
+  let(:admin) { community_member(:admin) }
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
   let(:reflection) { create(:memory_resource, memory: memory, contributor: commenter) }
 
   def comment(on: memory, by: commenter, body: "Oh wow, I didn't know that.")
     Comment.create!(commentable: on, author: by, body: body)
+  end
+
+  # A comment on another memory, which every example below expects the viewer to keep seeing.
+  def control
+    @control ||= comment(on: create(:memory, workspace: community, author: community_member, visibility: "community"), by: community_member)
   end
 
   describe "what it goes on" do
@@ -30,13 +36,28 @@ RSpec.describe Comment, type: :model, community_members: true do
       expect(Comment.new(commentable: author, author: commenter, body: "x")).not_to be_valid
     end
 
+    it "takes its memory from what it is on, whatever memory it was given" do
+      other = create(:memory, workspace: community, author: author, visibility: "community")
+
+      expect(Comment.create!(commentable: reflection, author: viewer, body: "x", memory: other).memory).to eq(memory)
+    end
+
     it "needs words, up to 2,000 characters, kept encrypted at rest" do
       expect { comment(body: " ") }.to raise_error(ActiveRecord::RecordInvalid)
       expect { comment(body: "x" * 2001) }.to raise_error(ActiveRecord::RecordInvalid)
 
       record = comment(body: "Do you remember Coach Ellery?")
-      raw = Comment.connection.select_value("SELECT body FROM comments WHERE id = #{record.id}")
+      raw = Comment.connection.select_value(Comment.sanitize_sql([ "SELECT body FROM comments WHERE id = ?", record.id ]))
       expect(raw).not_to include("Ellery")
+    end
+
+    it "is refused while moderation has the whole memory hidden, and taken again once it doesn't" do
+      flag = Flag.create!(flaggable: memory, flagger: viewer, reason: "x").tap { |record| record.hide_now!(by: admin) }
+
+      expect { comment }.to raise_error(ActiveRecord::RecordInvalid, /hidden/i)
+
+      flag.resolve!("kept", by: admin)
+      expect(comment).to be_persisted
     end
   end
 
@@ -50,78 +71,130 @@ RSpec.describe Comment, type: :model, community_members: true do
 
     it "hides comments with their memory when it is withdrawn, and brings them back when it is shared again" do
       record = comment
+      control
       memory.update!(visibility: "only_me")
-      expect(Comment.visible_to(viewer)).to be_empty
-      expect(Comment.visible_to(commenter)).to be_empty
+      expect(Comment.visible_to(viewer)).to contain_exactly(control)
+      expect(Comment.visible_to(commenter)).to contain_exactly(control)
 
       memory.update!(visibility: "community")
-      expect(Comment.visible_to(viewer)).to contain_exactly(record)
+      expect(Comment.visible_to(viewer)).to contain_exactly(record, control)
     end
 
-    it "keeps a comment on a reflection with the memory too, even from the reflection's writer once it is withdrawn" do
-      record = comment(on: reflection, by: viewer)
+    it "keeps a comment on a reflection with the memory, even from the reflection's writer once it is withdrawn" do
+      comment(on: reflection, by: viewer)
+      control
       memory.update!(visibility: "only_me")
 
-      expect(Comment.visible_to(commenter)).not_to include(record)
+      expect(Comment.visible_to(commenter)).to contain_exactly(control)
     end
 
-    it "hides a comment on a reflection the viewer can't see, even on a memory they can" do
-      record = comment(on: reflection, by: author)
-      reflection.hide_for!(viewer)
+    it "hides every comment under a memory whose author blocked the viewer" do
+      comment
+      control
+      Block.create!(workspace: community, blocker: author, blocked: viewer)
 
-      expect(Comment.visible_to(viewer)).not_to include(record)
-      expect(Comment.visible_to(author)).to include(record)
+      expect(Comment.visible_to(viewer)).to contain_exactly(control)
     end
 
-    it "keeps a comment hidden while another flag still hides it" do
-      record = comment
-      admin = community_member(:admin)
-      first = Flag.create!(flaggable: record, flagger: viewer, reason: "x")
-      second = Flag.create!(flaggable: record, flagger: author, reason: "x")
-      [ first, second ].each { |flag| flag.hide_now!(by: admin) }
+    it "hides comments on a reflection the viewer hid for themselves, asked away, or moderation hid" do
+      hidden_for_me = create(:memory_resource, memory: memory, contributor: community_member)
+      asked_away = create(:memory_resource, memory: memory, contributor: community_member)
+      moderated = create(:memory_resource, memory: memory, contributor: community_member)
+      [ hidden_for_me, asked_away, moderated ].each { |resource| comment(on: resource, by: author) }
+      on_memory = comment
+      control
+      hidden_for_me.hide_for!(viewer)
+      RemovalRequest.create!(memory_resource: asked_away, requester: viewer, recipients: "admins", reason: "x")
+      moderated.hide!
 
-      first.resolve!("kept", by: admin)
+      expect(Comment.visible_to(viewer)).to contain_exactly(on_memory, control)
+    end
 
-      expect(record.reload).to be_hidden
+    it "hides every comment in a suspended community" do
+      comment
+      elsewhere = create(:workspace, max_members: 20)
+      create(:membership, workspace: elsewhere, user: viewer)
+      kept = Comment.create!(commentable: create(:memory, workspace: elsewhere, author: viewer, visibility: "community"), author: viewer, body: "x")
+      community.update_column(:suspended_at, Time.current)
+
+      expect(Comment.visible_to(viewer)).to contain_exactly(kept)
     end
 
     it "hides someone's comments from a person they blocked, and collapses them for a person who blocked them" do
       record = comment
+      control
       Block.create!(workspace: community, blocker: commenter, blocked: viewer)
-      expect(Comment.visible_to(viewer)).to be_empty
+      expect(Comment.visible_to(viewer)).to contain_exactly(control)
 
       Block.delete_all
       Block.create!(workspace: community, blocker: viewer, blocked: commenter)
-      expect(Comment.visible_to(viewer)).to contain_exactly(record)
+      expect(Comment.visible_to(viewer)).to contain_exactly(record, control)
       expect([ record.collapsed_for?(viewer), record.collapsed_for?(author) ]).to eq([ true, false ])
     end
 
-    it "hides the comments of someone removed for cause, unless they are credited anonymously" do
-      anonymous = create(:memory, workspace: community, author: commenter, visibility: "community", anonymous: true)
-      named = comment
-      unnamed = comment(on: anonymous)
-      admin = community_member(:admin)
-      community.memberships.find_by!(user: commenter).remove_for_cause!(by: admin, reason: "Threats")
-
-      expect(Comment.visible_to(viewer)).to contain_exactly(unnamed)
-      expect(Comment.visible_to(viewer)).not_to include(named)
-    end
-
-    it "keeps a comment moderation hid out of sight, except its author's" do
+    it "keeps a comment moderation hid out of sight, except its writer's" do
       record = comment
+      control
       record.hide!
 
-      expect(Comment.visible_to(viewer)).to be_empty
-      expect(Comment.visible_to(commenter)).to contain_exactly(record)
+      expect(Comment.visible_to(viewer)).to contain_exactly(control)
+      expect(Comment.visible_to(commenter)).to contain_exactly(record, control)
     end
   end
 
-  describe "#credit" do
-    it "credits the anonymous memory's own author anonymously on it, and everyone else by name" do
-      anonymous = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true)
+  describe "on an anonymous memory" do
+    let(:community) { create(:workspace, max_members: 30, anonymous_posting: true) }
+    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
+
+    it "credits the memory's own author anonymously, on the memory or a reflection on it, and everyone else by name" do
+      under_reflection = create(:memory_resource, memory: anonymous, contributor: commenter)
 
       expect(comment(on: anonymous, by: author).credit).to have_attributes(name: nil, anonymous?: true)
+      expect(comment(on: under_reflection, by: author).credit).to have_attributes(name: nil, anonymous?: true)
       expect(comment(on: anonymous, by: commenter).credit.name).to eq(commenter.full_name)
+    end
+
+    it "never collapses the author's comment for someone who blocked them, which would say who wrote it" do
+      by_author = comment(on: anonymous, by: author)
+      Block.create!(workspace: community, blocker: viewer, blocked: author)
+
+      expect(by_author.collapsed_for?(viewer)).to be(false)
+      expect(Comment.visible_to(viewer)).to contain_exactly(by_author)
+    end
+
+    it "keeps the author's comments in sight when they are removed for cause, and hides their named ones" do
+      unnamed = comment(on: anonymous, by: author)
+      named = comment(on: create(:memory, workspace: community, author: viewer, visibility: "community"), by: author)
+      community.memberships.find_by!(user: author).remove_for_cause!(by: admin, reason: "Threats")
+
+      expect(Comment.visible_to(viewer)).to contain_exactly(unnamed)
+      expect(named).to be_persisted
+    end
+  end
+
+  describe "when its writer goes" do
+    it "stays, credited by name to a former member when they leave" do
+      record = comment
+      community.memberships.find_by!(user: commenter).leave!
+
+      expect(Comment.visible_to(viewer)).to contain_exactly(record)
+      expect(record.reload.credit).to have_attributes(name: commenter.full_name, former_member?: true)
+    end
+
+    it "stays without their name when they leave and remove it" do
+      record = comment
+      community.memberships.find_by!(user: commenter).leave!(remove_name: true)
+
+      expect(record.reload.credit).to have_attributes(name: nil, former_member?: true)
+    end
+
+    it "stays with the tombstone's credit when they delete their account" do
+      record = comment
+      commenter.request_deletion!(remove_name: true)
+      commenter.complete_deletion!(now: 31.days.from_now)
+
+      expect(Comment.visible_to(viewer)).to contain_exactly(record)
+      expect(record.reload.credit).to have_attributes(name: nil, former_member?: true)
     end
   end
 

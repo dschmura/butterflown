@@ -10,7 +10,7 @@ A comment is a lightweight acknowledgement: "Oh wow, I didn't know that", "Cool 
 
 ## What a comment goes on
 
-`Comment` sits under a memory, or under a reflection on it: someone else's written reflection (`MemoryResource#reflection?`). It doesn't go on the author's own resource, which is part of the memory itself, or on a photo. The body is up to 2,000 characters, encrypted at rest. Every comment keeps its `memory_id`, so it goes with its memory, and a comment on a reflection goes with that reflection too.
+`Comment` sits under a memory, or under a reflection on it: someone else's written reflection (`MemoryResource#reflection?`). It doesn't go on the author's own resource, which is part of the memory itself, or on a photo. The body is up to 2,000 characters, encrypted at rest. Every comment keeps its `memory_id`, taken from what it is on and never from an assigned one, so it goes with its memory, and a comment on a reflection goes with that reflection too. While moderation has the whole memory hidden, nothing can be added under it, comments included (the model refuses it, and so does the policy).
 
 ## Who may comment, change and take one down
 
@@ -27,11 +27,11 @@ Changing and taking down need a current member of the memory's community (a memb
 `Comment.visible_to(user)` is the one read. Anyone who can see a memory sees its comments, readers and guests included; their presets only stop them writing one.
 
 - **Only with its memory.** A comment is seen only while its memory is, so withdrawing the memory hides its comments from everyone, commenters included, and sharing it again brings them back. A comment on a reflection also needs the reflection in sight, and still the memory: a reflection's writer who keeps their reflection after a withdrawal doesn't keep the comments under it.
-- **Blocks.** Someone's comments are hidden from a person they blocked ("B can't see A's discussion"). For a person who blocked the writer, the comments are shown but collapsed: `collapsed_for?(viewer)`.
+- **Blocks.** Someone's comments are hidden from a person they blocked ("B can't see A's discussion"). For a person who blocked the writer, the comments are shown but collapsed: `collapsed_for?(viewer)`. Never on an anonymous memory's own author's comments: collapsing those for the person who blocked them would say who wrote them, so they read like anyone's.
 - **Removal for cause.** The comments of someone an admin removed for cause ([Leaving](leaving#removal-for-cause)) are hidden, like their memories, unless they are credited anonymously.
 - **Moderation.** A comment hidden by a flag is out of everyone's sight but its writer's.
 
-`Comment#credit` credits an anonymous memory's own author anonymously on it, and everyone else by name.
+`Comment#credit` credits an anonymous memory's own author anonymously, on the memory or under a reflection on it, and everyone else by name, through `Memory::Credit` like resources: a writer who left reads as a former member, without their name if they removed it, and a deleted account keeps its tombstone's credit. Comments are shared content, so they stay when their writer goes.
 
 ## Flags
 

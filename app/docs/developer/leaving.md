@@ -45,7 +45,7 @@ An anonymous credit never carries the former-member label, since that label woul
 
 ## The exit page
 
-`Memory.on_exit_page_of(user)` is a former member's own memories, of any audience, for 90 days after they left or were removed: memories they haven't already deleted, in a community that still exists. `MemoryPolicy#destroy?` lets them delete these, and nothing else.
+`Memory.on_exit_page_of(user)` is a former member's own memories, of any audience, for 90 days after they left or were removed: memories they haven't already deleted, in a community that still exists. `MemoryPolicy#destroy?` lets them delete these, and nothing else. Their own reflections on others' memories have their exit page too, `MemoryResource.on_exit_page_of(user)`, for the same 90 days. Their comments stay where they were, credited as a former member's ([Comments](comments)).
 
 It is the one read besides `visible_to` that the memory read guard allows.
 

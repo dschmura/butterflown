@@ -24,6 +24,16 @@ class MemoryResource < ApplicationRecord
                     AND #{Memory::Visibility::VIEWER_IS_A_MEMBER})
     SQL
 
+    # Someone removed for cause: their reflections on others' memories are hidden, like their memories.
+    # Their own resources on their memories follow the memory's rule, anonymous ones included.
+    CONTRIBUTOR_NOT_REMOVED_FOR_CAUSE = <<~SQL.squish
+      NOT EXISTS (SELECT 1 FROM memberships JOIN memories ON memories.id = memory_resources.memory_id
+                  WHERE memberships.workspace_id = memories.workspace_id
+                    AND memberships.user_id = memory_resources.contributor_id
+                    AND memberships.user_id <> memories.author_id
+                    AND memberships.departure = 'removed_for_cause')
+    SQL
+
     included do
       # Nullified, not deleted: what was asked and answered stays on the admins' record.
       has_many :removal_requests, dependent: :nullify
@@ -36,6 +46,7 @@ class MemoryResource < ApplicationRecord
 
         within_reach = where(memory_id: Memory.visible_to(user)).or(where(OWN_REFLECTION, viewer: user.id))
           .where(NOT_HIDDEN, viewer: user.id)
+          .where(CONTRIBUTOR_NOT_REMOVED_FOR_CAUSE)
         counting_hidden_for_me ? within_reach : within_reach.where(NOT_HIDDEN_FOR_ME, viewer: user.id)
       }
     end

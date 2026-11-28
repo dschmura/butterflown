@@ -44,8 +44,12 @@ The words are personal, so `body` is encrypted at rest.
 
 A reflection is someone else's written reflection on a memory (`MemoryResource#reflection?`): a branch that stands on its own, with its own [comments](comments), tags and mentions, credited to its writer. The author's own resources are part of the memory, not reflections.
 
+`Memory#add_reflection(by:, body:)` adds one, returned persisted or with its errors. `ReflectionPolicy#create?` allows anyone who can see the memory and whose preset allows reflecting (`may_reflect?`), in its own community, in their own name, unless the author keeps reflections to themselves (`reflect_rule: "author"`). The author doesn't reflect on their own memory; their words are part of it.
+
 - **Found on its own.** `MemoryResource.reflections_for(viewer, tags: [], mentioning: nil)` finds reflections as items of their own, by tag and by person on the reflection itself, always inside `MemoryResource.visible_to(viewer)`, so never wider than the memory each is on.
 - **When the author withdraws or deletes the memory,** or blocks its writer, the writer keeps their own reflection, but not the original: `MemoryResource.visible_to` keeps a writer's own written reflection (their words, not a photo they added) while they are a member of an open community, as the spec treats deletion like a withdrawal for reflections (until the deleted memory is purged), and `original_withdrawn_for?(writer)` is true for "the original memory was withdrawn by its author". The memory's other resources, and the comments under the reflection, stay with the memory. Sharing it again brings the reflection back for everyone.
+- **Reaching the original.** `original_for(viewer)` is the memory a reflection is on, only when the viewer can see it, and nil otherwise. Views reach the original through it alone, never `memory` directly, which would hand a writer the withdrawn original. That rule also leaves moderation as it is: a writer sees their reflection when moderation hides it, as anyone sees what they wrote.
+- **When the writer is removed for cause,** their reflections on others' memories are hidden from everyone else, like their memories. `MemoryResource.on_exit_page_of(writer)` holds a former member's own reflections on others' memories for 90 days, as their memories are, whether they left or were removed.
 
 Not yet built: republishing a reflection as its writer's own memory, which is what keeps it past the purge of a deleted original.
 
