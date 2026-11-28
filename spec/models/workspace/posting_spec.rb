@@ -6,7 +6,7 @@ RSpec.describe Workspace, "#post_memory", type: :model do
   let(:reflection) { { kind: "written_reflection", body: "The lake froze the winter I arrived." } }
 
   def photo
-    { kind: "photo", photo: fixture_file_upload("avatar.png", "image/png") }
+    { kind: "photo", photo: fixture_file_upload("avatar.png", "image/png"), alt_text: "The cast on stage" }
   end
 
   it "saves a memory and its resources together, credited to the author" do

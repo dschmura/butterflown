@@ -25,6 +25,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/tagging.rb" => "checks a tagging's memory and author; its visible_to reads through Memory.visible_to",
     "app/models/comment.rb" => "reads its own memory to credit and place it; its visible_to reads through Memory.visible_to",
     "app/models/memory_resource/reflection.rb" => "reflections_for reads through MemoryResource.visible_to and adds only filters",
+    "app/models/memory_resource/photo.rb" => "only opens the MemoryResource namespace; cleans a photo's upload",
+    "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
     "app/models/user/account_deletion.rb" => "deletes the departing author's own private memories; never shows",

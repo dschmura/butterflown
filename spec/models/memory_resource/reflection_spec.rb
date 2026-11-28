@@ -53,7 +53,7 @@ RSpec.describe MemoryResource, "as a reflection", type: :model, community_member
   end
 
   it "keeps the writer's words, not a photo they added" do
-    photo = build(:memory_resource, memory: memory, contributor: writer, kind: "photo")
+    photo = build(:memory_resource, memory: memory, contributor: writer, kind: "photo", alt_text: "A stage")
     photo.photo.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "a.png", content_type: "image/png")
     photo.save!
     memory.update!(visibility: "only_me")
