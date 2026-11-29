@@ -8,6 +8,11 @@ class ReflectionPolicy < ApplicationPolicy
     membership&.may_reflect? && Memory.visible_to(user).exists?(memory.id)
   end
 
+  # The writer keeping their reflection as their own memory, once its original was deleted or withdrawn.
+  def keep_as_memory?
+    in_the_memorys_community? && membership&.may_post_memories? && memory.workspace.accepts_new_memories? && record.keepable_by?(user)
+  end
+
   private
 
   def memory = record.memory
