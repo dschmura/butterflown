@@ -117,8 +117,10 @@ so set a password in that first window if outbound mail isn't wired up yet.
   [Suspension keeps memberships](#suspension-keeps-memberships) below.
   A deleted account (a tombstone, see [Leaving](leaving)) is labelled Deleted, never Suspended, though it
   can't sign in either; its page says when, and offers neither suspend nor reinstate, which the policy
-  refuses too. An account waiting out its 30-day hold is labelled Deletion pending, and its page says when
-  it was asked and when it completes unless they sign in first.
+  refuses too, and no unlock either. An account waiting out its 30-day hold is labelled Deletion pending,
+  and its page says when it was asked and when it completes unless they sign in first. Suspending it during
+  the hold is allowed: a suspended person can't sign in, so they can't cancel, and the sweep still completes
+  the deletion at day 30. Reinstating them lets them sign in, which cancels it.
 - **Activity** (`/operations/activity_logs`) — every workspace's activity as a
   ledger: newest first, the last 30 days by default, filterable by one search
   box, workspace or the instance level, kind, and date range; sortable by

@@ -3,9 +3,10 @@ module Operations
     def create?  = false
     def update?  = false
     def destroy? = false
-    def unlock?  = operator?
-    # Never an operator (revoke first; `rails users:suspend` is the break-glass path, /docs/developer/security),
-    # nor a deleted account, a tombstone with nothing to suspend or bring back.
+    # A deleted account is a tombstone, with nothing to unlock, suspend or bring back.
+    def unlock?  = operator? && !record.deleted?
+    # Never an operator: revoke first, so the last-operator arithmetic never runs here. `rails users:suspend`
+    # is the break-glass path (/docs/developer/security).
     def suspend?   = operator? && !record.operator? && !record.deleted?
     def unsuspend? = operator? && !record.deleted?
   end

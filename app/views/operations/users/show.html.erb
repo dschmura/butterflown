@@ -57,9 +57,10 @@
     (btn-secondary, btn-danger). Lockout first — the transient state an
     operator is most often here for — and the destructive control last. %>
 <% reinstatable = suspended_by_operator && policy([ :operations, @user ]).unsuspend? %>
-<% if @user.locked? || reinstatable || suspendable %>
+<% unlockable = @user.locked? && policy([ :operations, @user ]).unlock? %>
+<% if unlockable || reinstatable || suspendable %>
   <div class="mt-4 flex flex-wrap items-center gap-3">
-    <% if @user.locked? %>
+    <% if unlockable %>
       <%= button_to t("operations.users.show.clear_lockout"), operations_user_lock_path(@user),
             method: :delete, class: "btn-secondary" %>
     <% end %>
