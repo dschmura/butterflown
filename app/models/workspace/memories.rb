@@ -7,13 +7,11 @@ class Workspace < ApplicationRecord
       has_many :memories, dependent: :destroy
     end
 
-    # Who an author may share a memory with by name: current members, less themselves and anyone blocked
-    # either way, here or everywhere.
+    # Who an author may share a memory with by name: current members, less themselves and anyone they blocked.
+    # Someone who blocked them stays listed, as on the member list, so the list never tells. /docs/developer/screens
     def people_to_name(by:)
-      near = Block.where(workspace: self).or(Block.where(everywhere: true))
-      User.where(id: memberships.kept.select(:user_id)).where.not(id: by.id)
-        .where.not(id: near.where(blocker_id: by.id).select(:blocked_id))
-        .where.not(id: near.where(blocked_id: by.id).select(:blocker_id))
+      theirs = Block.where(blocker_id: by.id).merge(Block.where(workspace: self).or(Block.where(everywhere: true)))
+      User.where(id: memberships.kept.select(:user_id)).where.not(id: by.id).where.not(id: theirs.select(:blocked_id))
     end
 
     # An unsaved memory by this author, here: what the form starts from and what the policy is asked about.

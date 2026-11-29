@@ -13,6 +13,20 @@ RSpec.describe "personal-data parameters are filtered" do
     expect(output).to include('first_name: [FILTERED]', 'last_name: [FILTERED]')
   end
 
+  it "filters what a member writes into a memory, however deep the form nests it" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    posted = { "memory" => { "visibility" => "only_me", "content_warning" => "Grief", "person_ids" => [ "7" ],
+      "own_resources_attributes" => { "0" => { "kind" => "written_reflection", "body" => "The night it happened." },
+                                       "1" => { "alt_text" => "Ana at the door", "taken_on" => "1998", "place" => "Birch House" } } } }
+
+    memory = filter.filter(posted)["memory"]
+
+    expect(memory.slice("content_warning", "person_ids").values).to all(eq("[FILTERED]"))
+    expect(memory["own_resources_attributes"]["0"]).to eq("kind" => "written_reflection", "body" => "[FILTERED]")
+    expect(memory["own_resources_attributes"]["1"].values).to all(eq("[FILTERED]"))
+    expect(memory["visibility"]).to eq("only_me")
+  end
+
   it "filters what an author or reporter writes to the admins" do
     expect(RemovalRequest.new(author_note: "My own front door").inspect).to include("author_note: [FILTERED]")
     expect(ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter("note" => "Followed me home"))

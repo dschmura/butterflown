@@ -14,17 +14,26 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
 
   def latest = Memory.unscoped.order(:id).last
 
+  def posted(community, author, body: "First words.", **attrs)
+    community.post_memory(author: author, resources: [ { kind: "written_reflection", body: body } ], **attrs).tap(&:save!)
+  end
+
+  def refused(status: :found)
+    expect(response).to have_http_status(status)
+    expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+  end
+
   describe "the form" do
-    it "starts private, and says so" do
+    it "starts private, and says so in the first choice" do
       community = lakeside
       sign_in(member_in(community))
 
       get new_workspace_memory_path(community)
 
       expect(response).to have_http_status(:ok)
-      expect(page.at_css("input[name='memory[visibility]'][value='only_me']")["checked"]).to be_present
-      expect(page.text).to include(I18n.t("workspaces.memories.form.visibility.only_me_hint"))
-      expect(page.text).to include(I18n.t("workspaces.memories.form.private_by_default"))
+      only_me = page.at_css("input[name='memory[visibility]'][value='only_me']")
+      expect(only_me["checked"]).to be_present
+      expect(page.at_css("##{only_me['aria-describedby']}").text).to eq(I18n.t("workspaces.memories.form.visibility.only_me_hint"))
     end
 
     it "offers posting anonymously only where the community allows it, with what it means" do
@@ -36,36 +45,52 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
 
       get new_workspace_memory_path(allowing)
       expect(page.at_css("input[name='memory[anonymous]'][type='checkbox']")).to be_present
-      expect(page.text).to include(I18n.t("workspaces.memories.form.anonymous_hint"))
+      expect(page.text).to include(I18n.t("workspaces.memories.form.anonymous_hint"), I18n.t("workspaces.memories.form.anonymous_promise"))
       get new_workspace_memory_path(closed)
 
       expect(page.at_css("input[name='memory[anonymous]']")).to be_nil
     end
 
-    it "offers to share only with members the author may name, never saying who is blocked" do
+    it "offers to share with every current member but the author and anyone they blocked, as the member list shows them" do
       community = lakeside
       author = member_in(community)
-      friend = member_in(community, user: create(:user, first_name: "Odalys", last_name: "Brightwater"))
+      friend = member_in(community)
+      blocks_the_author = member_in(community)
       blocked = member_in(community, user: create(:user, first_name: "Zephyrine", last_name: "Quillfeather"))
-      Block.create!(workspace: community, blocker: blocked, blocked: author)
+      Block.create!(workspace: community, blocker: blocks_the_author, blocked: author)
+      Block.create!(workspace: community, blocker: author, blocked: blocked)
       sign_in(author)
 
       get new_workspace_memory_path(community)
 
       people = page.css("input[name='memory[person_ids][]'][type='checkbox']").map { |box| box["value"].to_i }
-      expect(people).to contain_exactly(friend.id)
+      expect(people).to contain_exactly(friend.id, blocks_the_author.id)
       expect(response.body).not_to include("Zephyrine")
-      expect(page.text).not_to match(/block/i)
     end
 
-    it "isn't offered to someone whose preset can't post" do
+    it "tells apart people with the same name by role and the year they joined" do
       community = lakeside
-      sign_in(member_in(community, preset: "reader"))
+      author = member_in(community)
+      twins = Array.new(2) { member_in(community, user: create(:user, first_name: "Sam", last_name: "Lee")) }
+      sign_in(author)
 
       get new_workspace_memory_path(community)
 
-      expect(response).to redirect_to(workspace_path(community))
-      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      labels = page.css("input[name='memory[person_ids][]'][type='checkbox']").map { |box| box.parent.text.squish }
+      year = twins.first.memberships.first.created_at.year
+      expect(labels.grep(/Sam Lee/)).to all(eq("Sam Lee (Member, joined #{year})"))
+    end
+
+    it "isn't offered to anyone whose preset can't post" do
+      community = lakeside
+      [ member_in(community, preset: "reader"), member_in(community, preset: "participant"), member_in(community, :viewer) ].each do |person|
+        sign_in(person)
+
+        get new_workspace_memory_path(community)
+
+        expect(response).to redirect_to(workspace_path(community))
+        refused
+      end
     end
   end
 
@@ -84,6 +109,19 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(flash[:notice]).to eq(I18n.t("workspaces.memories.create.saved_private"))
     end
 
+    it "keeps what the author wrote out of the log" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      post workspace_memories_path(community), params: form(words: "Something private.", content_warning: "Grief",
+        photo: { photo: upload, alt_text: "Ana at the door", taken_on: "1998", place: "Birch House" })
+
+      logged = request.filtered_parameters["memory"]
+      expect(logged["content_warning"]).to eq("[FILTERED]")
+      expect(logged["own_resources_attributes"]["0"]["body"]).to eq("[FILTERED]")
+      expect(logged["own_resources_attributes"]["1"].slice("alt_text", "taken_on", "place").values).to all(eq("[FILTERED]"))
+    end
+
     it "saves a photo cleaned, with its alt text, caption, and details private unless shared" do
       community = lakeside
       sign_in(member_in(community))
@@ -97,20 +135,94 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(flash[:notice]).to eq(I18n.t("workspaces.memories.create.saved"))
     end
 
-    it "keeps what was typed and says plainly why a photo was refused" do
+    def refused_photo(reason)
+      case reason
+      when "over 100 megapixels" then [ png_declaring(10_000, 10_001), "image/png", "huge.png", :too_large ]
+      when "not a picture" then [ "<html>not a photo</html>", "text/html", "page.html", :not_cleaned ]
+      else [ "\xFF\xD8 broken".b, "image/jpeg", "broken.jpg", :not_cleaned ]
+      end
+    end
+
+    [ "over 100 megapixels", "not a picture", "unreadable" ].each do |reason|
+      it "keeps what was typed, stores nothing, and names the photo when it's #{reason}" do
+        community = lakeside
+        sign_in(member_in(community))
+        bytes, type, name, error = refused_photo(reason)
+
+        expect {
+          post workspace_memories_path(community), params: form(words: "Keep these words.", content_warning: "Grief",
+            photo: { photo: upload(bytes, type: type, name: name), alt_text: "A photo" })
+        }.not_to change(ActiveStorage::Blob, :count)
+
+        message = I18n.t("activerecord.errors.models.memory_resource.attributes.photo.#{error}")
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(Memory.count).to eq(0)
+        expect(page.at_css("textarea[name*='[body]']").text).to include("Keep these words.")
+        expect(page.at_css("input[value='A photo']")).to be_present
+        expect(page.at_css("input[name='memory[content_warning]']")["value"]).to eq("Grief")
+        file = page.at_css("input[type='file']")
+        expect(file["aria-invalid"]).to eq("true")
+        expect(page.at_css("##{file['id']}-error").text).to eq(message)
+        expect(page.at_css("[data-slot='error-summary'] a[href='##{file['id']}']").text)
+          .to eq(I18n.t("workspaces.memories.form.photo_error", number: 1, message: message))
+      end
+    end
+
+    it "keeps what was typed and stores nothing when a photo is over 20 MB" do
       community = lakeside
       sign_in(member_in(community))
+      big = upload("\xFF\xD8".b + ("x" * 21.megabytes), name: "big.jpg")
 
       expect {
-        post workspace_memories_path(community), params: form(words: "Keep these words.",
-          photo: { photo: upload(png_declaring(10_000, 10_001), type: "image/png", name: "huge.png"), alt_text: "A huge photo" })
-      }.not_to change(Memory, :count)
+        post workspace_memories_path(community), params: form(words: "Keep these words.", photo: { photo: big, alt_text: "A big photo" })
+      }.not_to change(ActiveStorage::Blob, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(page.at_css("textarea[name*='[body]']").text).to include("Keep these words.")
-      expect(page.at_css("input[value='A huge photo']")).to be_present
-      expect(page.text).to include("100 megapixels")
-      expect(page.text).to include(I18n.t("workspaces.memories.form.choose_photo_again"))
+      expect(page.text).to include("The photo is over 20 MB")
+    end
+
+    it "saves several photos at once, or none of them, naming each one that was refused" do
+      community = lakeside
+      sign_in(member_in(community))
+      photos = lambda do |third|
+        { "1" => { kind: "photo", photo: upload, alt_text: "The dock" },
+          "2" => { kind: "photo", photo: upload(name: "boat.jpg"), alt_text: "The boat" },
+          "3" => { kind: "photo", photo: third, alt_text: "The lake" } }
+      end
+      params = ->(third) { { memory: { visibility: "community", person_ids: [ "" ], own_resources_attributes: photos.call(third) } } }
+
+      expect {
+        post workspace_memories_path(community), params: params.call(upload(png_declaring(10_000, 10_001), type: "image/png", name: "huge.png"))
+      }.not_to change(ActiveStorage::Blob, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+      summary = page.css("[data-slot='error-summary'] a").map(&:text)
+      expect(summary).to eq([ I18n.t("workspaces.memories.form.photo_error", number: 3,
+        message: I18n.t("activerecord.errors.models.memory_resource.attributes.photo.too_large")) ])
+      expect(page.css("[data-memory-form-target='photos'] input[name$='[alt_text]']").map { |input| input["value"] }).to eq([ "The dock", "The boat", "The lake" ])
+      post workspace_memories_path(community), params: params.call(upload(name: "lake.jpg"))
+
+      expect(latest.own_parts.map(&:alt_text)).to eq([ "The dock", "The boat", "The lake" ])
+      expect(latest.own_parts).to all(be_ready_to_serve)
+    end
+
+    it "takes who may comment and who may reflect, and they hold" do
+      community = lakeside
+      author = member_in(community)
+      other = member_in(community)
+      sign_in(author)
+
+      post workspace_memories_path(community), params: form(words: "Just for reading.", visibility: "community",
+        comment_rule: "author", reflect_rule: "author")
+
+      memory = latest
+      expect(memory).to have_attributes(comment_rule: "author", reflect_rule: "author")
+      Current.workspace = community
+      expect(CommentPolicy.new(other, Comment.new(commentable: memory, author: other)).create?).to be(false)
+      expect(ReflectionPolicy.new(other, MemoryResource.new(memory: memory, contributor: other, kind: "written_reflection")).create?).to be(false)
+      expect(CommentPolicy.new(author, Comment.new(commentable: memory, author: author)).create?).to be(true)
+    ensure
+      Current.workspace = nil
     end
 
     it "folds words and photo once under the one warning the author gave" do
@@ -127,14 +239,16 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(folds.first.at_css("img[alt='The empty chair']")).to be_present
     end
 
-    it "asks for a description of a photo" do
+    it "asks for a description of a photo, linked to its field" do
       community = lakeside
       sign_in(member_in(community))
 
       post workspace_memories_path(community), params: form(photo: { photo: upload })
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(page.text).to include("The photo's description can't be blank")
+      link = page.at_css("[data-slot='error-summary'] a[href='#memory_own_resources_attributes_1_alt_text']")
+      expect(link.text).to eq(I18n.t("workspaces.memories.form.photo_error", number: 1, message: "The photo's description can't be blank"))
+      expect(page.at_css("#memory_own_resources_attributes_1_alt_text")).to be_present
     end
 
     it "asks for something to save" do
@@ -147,7 +261,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(page.text).to include(I18n.t("activerecord.errors.models.memory.attributes.base.needs_a_resource"))
     end
 
-    it "shares with the people chosen, and refuses someone blocked with the words for a non-member" do
+    it "shares with the people chosen, and refuses someone the author blocked" do
       community = lakeside
       author = member_in(community)
       friend = member_in(community)
@@ -157,7 +271,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
 
       post workspace_memories_path(community), params: form(words: "For two.", visibility: "specific_people", person_ids: [ friend.id, blocked.id ])
       expect(response).to have_http_status(:unprocessable_content)
-      expect(page.text).to include(I18n.t("activerecord.errors.models.memory_access.attributes.user.not_a_member"))
+      expect(page.text).to include(I18n.t("activerecord.errors.models.memory_access.attributes.user.blocked_by_you"))
       post workspace_memories_path(community), params: form(words: "For two.", visibility: "specific_people", person_ids: [ friend.id ])
 
       expect(latest.person_ids).to eq([ friend.id ])
@@ -169,9 +283,12 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       sign_in(author)
 
       post workspace_memories_path(community), params: form(words: "Trying things.", author_id: member_in(community).id,
-        anonymous: "1", hidden_at: Time.current, discarded_at: Time.current, workspace_id: lakeside.id)
+        anonymous: "1", hidden_at: Time.current, discarded_at: Time.current, workspace_id: lakeside.id, kept_as_memory_id: 1,
+        own_resources_attributes: { "0" => { kind: "written_reflection", body: "Trying things.", hidden_at: Time.current,
+                                             kept_as_memory_id: 1, contributor_id: member_in(community).id } })
 
       expect(latest).to have_attributes(author: author, anonymous: false, discarded_at: nil, workspace: community)
+      expect(latest.own_parts.sole).to have_attributes(hidden_at: nil, kept_as_memory_id: nil, contributor: author)
     end
 
     it "posts anonymously where the community allows it" do
@@ -183,19 +300,34 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(latest.anonymous).to be(true)
     end
 
-    it "refuses someone whose preset can't post" do
+    it "refuses anyone whose preset can't post" do
       community = lakeside
-      sign_in(member_in(community, preset: "reader"))
+      [ member_in(community, preset: "reader"), member_in(community, preset: "participant"), member_in(community, :viewer) ].each do |person|
+        sign_in(person)
 
-      expect { post workspace_memories_path(community), params: form(words: "No.") }.not_to change(Memory, :count)
+        expect { post workspace_memories_path(community), params: form(words: "No.") }.not_to change(Memory, :count)
+        refused
+      end
+    end
+
+    it "refuses everyone in an archived community, and keeps everyone out of a suspended one" do
+      archived = lakeside
+      suspended = lakeside
+      owner = member_in(archived, :owner)
+      create(:membership, :owner, workspace: suspended, user: owner)
+      archived.update_columns(archived_at: Time.current)
+      suspended.update_columns(suspended_at: Time.current)
+      sign_in(owner)
+
+      expect { post workspace_memories_path(archived), params: form(words: "No.") }.not_to change(Memory, :count)
+      refused
+      expect { post workspace_memories_path(suspended), params: form(words: "No.") }.not_to change(Memory, :count)
+      expect(response).to redirect_to(workspaces_path)
+      expect(flash[:alert]).to eq(I18n.t("workspaces.locked_notice"))
     end
   end
 
   describe "changing it" do
-    def posted(community, author, **attrs)
-      community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "First words." } ], **attrs).tap(&:save!)
-    end
-
     it "lets its author change the words, share it, and add a photo" do
       community = lakeside
       author = member_in(community)
@@ -215,6 +347,33 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(memory.own_parts.map { |part| part.body || part.alt_text }).to eq([ "Better words.", "The pier" ])
     end
 
+    it "removes one of two parts" do
+      community = lakeside
+      author = member_in(community)
+      memory = posted(community, author)
+      photo = photo_on(memory, by: author)
+      sign_in(author)
+
+      patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "1" => { id: photo.id, _destroy: "1" } } } }
+
+      expect(response).to redirect_to(workspace_memory_path(community, memory))
+      expect(memory.reload.own_parts.map(&:kind)).to eq([ "written_reflection" ])
+    end
+
+    it "never changes a part's kind once it is saved" do
+      community = lakeside
+      author = member_in(community)
+      memory = posted(community, author)
+      words = memory.own_parts.first
+      sign_in(author)
+
+      patch workspace_memory_path(community, memory),
+        params: { memory: { own_resources_attributes: { "0" => { id: words.id, kind: "photo", body: "Still words." } } } }
+
+      expect(response).to redirect_to(workspace_memory_path(community, memory))
+      expect(words.reload).to have_attributes(kind: "written_reflection", body: "Still words.")
+    end
+
     it "offers its author, and only its author, the way to change it from its page" do
       community = lakeside
       author = member_in(community)
@@ -230,31 +389,113 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(page.at_css(change)).to be_nil
     end
 
-    it "never reaches someone else's reflection on it" do
+    it "never reaches someone else's reflection on it, to change it or remove it" do
       community = lakeside
       author = member_in(community)
       memory = posted(community, author, visibility: "community")
       reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
       sign_in(author)
 
-      patch workspace_memory_path(community, memory), params: { memory: {
-        own_resources_attributes: { "0" => { id: reflection.id, body: "Rewritten." } } } }
+      patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "0" => { id: reflection.id, body: "Rewritten." } } } }
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
+      patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "0" => { id: reflection.id, _destroy: "1" } } } }
 
+      expect(response).to redirect_to(root_path)
       expect(reflection.reload.body).to eq("Theirs.")
     end
 
-    it "is the author's alone to change or delete" do
+    %i[admin plain].each do |kind|
+      describe "for someone else, a #{kind == :admin ? "community admin" : "member"}" do
+        def other(community, kind) = kind == :admin ? member_in(community, :admin) : member_in(community)
+
+        it "refuses the form" do
+          community = lakeside
+          memory = posted(community, member_in(community), visibility: "community")
+          sign_in(other(community, kind))
+
+          get edit_workspace_memory_path(community, memory)
+
+          expect(response).to redirect_to(workspace_path(community))
+          refused
+        end
+
+        it "refuses a change" do
+          community = lakeside
+          memory = posted(community, member_in(community), visibility: "community")
+          sign_in(other(community, kind))
+
+          patch workspace_memory_path(community, memory), params: { memory: { visibility: "only_me" } }
+
+          refused
+          expect(memory.reload.visibility).to eq("community")
+        end
+
+        it "refuses a delete" do
+          community = lakeside
+          memory = posted(community, member_in(community), visibility: "community")
+          sign_in(other(community, kind))
+
+          delete workspace_memory_path(community, memory)
+
+          refused
+          expect(memory.reload.discarded_at).to be_nil
+        end
+      end
+    end
+
+    it "lets the author change their own words and audience, and delete it, after their preset stops posting" do
       community = lakeside
       author = member_in(community)
       memory = posted(community, author, visibility: "community")
-      sign_in(member_in(community, :admin))
+      words = memory.own_parts.first
+      community.memberships.find_by!(user: author).update!(preset: "reader")
+      sign_in(author)
 
-      get edit_workspace_memory_path(community, memory)
-      expect(response).to have_http_status(:found)
-      patch workspace_memory_path(community, memory), params: { memory: { visibility: "only_me" } }
+      patch workspace_memory_path(community, memory), params: { memory: { visibility: "only_me",
+        own_resources_attributes: { "0" => { id: words.id, body: "Still mine." } } } }
+      expect(memory.reload).to have_attributes(visibility: "only_me")
+      expect(words.reload.body).to eq("Still mine.")
+      patch workspace_memory_path(community, memory), params: { memory: {
+        own_resources_attributes: { "1" => { kind: "written_reflection", body: "A new part." } } } }
+      refused
+      expect(memory.own_parts.size).to eq(1)
       delete workspace_memory_path(community, memory)
 
+      expect(memory.reload).to be_discarded
+    end
+
+    it "keeps an archived community's memories as they are, for their author too" do
+      community = lakeside
+      author = member_in(community)
+      memory = posted(community, author, visibility: "community")
+      community.update_columns(archived_at: Time.current)
+      sign_in(author)
+
+      patch workspace_memory_path(community, memory), params: { memory: { visibility: "only_me" } }
+      refused
+      delete workspace_memory_path(community, memory)
+
+      refused
       expect(memory.reload).to have_attributes(visibility: "community", discarded_at: nil)
+    end
+
+    it "can't be changed while moderation holds it, says why, and can still be deleted" do
+      community = lakeside
+      author = member_in(community)
+      memory = posted(community, author, visibility: "community")
+      Flag.hide_directly!(memory, by: member_in(community, :admin), reason: "harassment")
+      sign_in(author)
+
+      get edit_workspace_memory_path(community, memory)
+      expect(response).to redirect_to(workspace_memory_path(community, memory))
+      expect(flash[:alert]).to eq(I18n.t("workspaces.memories.held"))
+      patch workspace_memory_path(community, memory), params: { memory: { visibility: "only_me" } }
+      expect(flash[:alert]).to eq(I18n.t("workspaces.memories.held"))
+      expect(memory.reload.visibility).to eq("community")
+      delete workspace_memory_path(community, memory)
+
+      expect(memory.reload).to be_discarded
     end
 
     it "deletes on the author's word: gone from the feed now, purged after 90 days" do
@@ -263,8 +504,6 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       memory = posted(community, author, visibility: "community")
       sign_in(author)
 
-      get edit_workspace_memory_path(community, memory)
-      expect(page.text).to include(I18n.t("workspaces.memories.edit.delete_warning"))
       delete workspace_memory_path(community, memory)
 
       expect(response).to redirect_to(workspace_path(community))

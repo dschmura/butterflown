@@ -41,7 +41,7 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
 
       it "signs in the user" do
         get "/auth/google_oauth2/callback"
-        expect(response).to redirect_to(root_path)
+        expect(response).to redirect_to(home_path)
       end
 
       it "leaves exactly one welcome notification on the new account" do
@@ -913,7 +913,7 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
 
       auth = Authentication.find_by(provider: "google", uid: "verified-google-uid")
       expect(auth.verified_at).to be_present
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
     end
   end
 
@@ -992,7 +992,7 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
         park_invitation(create(:workspace), "newoauth@example.com")
 
         get "/auth/google_oauth2/callback"
-        expect(response).to redirect_to(root_path)
+        expect(response).to redirect_to(home_path)
       end
     end
 

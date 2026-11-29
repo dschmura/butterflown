@@ -50,9 +50,12 @@ en:
         taken_on: "When"
       memory/resources: *memory_parts
       memory_resource:
+        alt_text: "The photo's description"
         body: "Words"
         photo: "Photo"
         content_warning: "Content warning"
+        place: "Where"
+        taken_on: "When"
     errors:
       models:
         memory:
@@ -65,6 +68,7 @@ en:
             base:
               community_read_only: "This community is read-only, so new memories can't be added"
               needs_a_resource: "A memory needs some words or a photo"
+              too_many_photos: "Add up to %{count} photos at a time; save, then add the rest."
             person_ids:
               blank: "needs at least one person: choose who to share it with"
         block:
@@ -89,7 +93,9 @@ en:
         memory_access:
           attributes:
             user:
-              not_a_member: "must be a member of this community"
+              blocked_by_you: "One of the people you chose is someone you blocked."
+              not_a_member: "One of the people you chose isn’t a member of this community."
+              the_author: "You don’t need to choose yourself: your memory is always yours."
         comment:
           attributes:
             commentable:
@@ -110,9 +116,13 @@ en:
             memory:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
             photo:
-              only_on_a_photo: "belongs on a photo, not a written reflection"
-              not_cleaned: "couldn't be cleaned of its embedded details, so it wasn't kept; try a JPEG, PNG, WebP or HEIC photo"
-              too_large: "is over 100 megapixels, so it wasn't kept; try a smaller copy of it"
+              # A photo's refusal names the photo itself, on the field and in the summary alike.
+              format: "%{message}"
+              content_type_invalid: "The photo isn’t a kind of picture that can be kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
+              file_size_not_less_than: "The photo is over 20 MB, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
+              only_on_a_photo: "A photo belongs on a photo part, not on written words."
+              not_cleaned: "The photo couldn’t be cleaned of its hidden details, so it wasn’t kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
+              too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
             photo_original:
               not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
               must_be_uploaded: "must be uploaded with the memory"

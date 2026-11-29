@@ -28,6 +28,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory_resource/photo.rb" => "only opens the MemoryResource namespace; cleans a photo's upload",
     "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
+    "app/views/workspaces/memories/_new_photo.html.erb" => "one new photo's fields on the author's own form",
     "app/views/workspaces/memories/_form.html.erb" => "the author's own form: their own parts, after MemoryPolicy#create? or #update?",
     "app/models/memory/composing.rb" => "the author's own resources and named people, for their form; MemoryPolicy#update? guards it",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
@@ -52,6 +53,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
   # only opens a namespace is never a read.
   allowed_methods = {
+    "app/helpers/memories_helper.rb" => {
+      memory_form_errors: "reads the errors on the people the author named, on their own form"
+    },
     "app/controllers/health_controller.rb" => {
       unreadable_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"
     },

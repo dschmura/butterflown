@@ -64,7 +64,7 @@ RSpec.describe "Passwordless-first auth", type: :system do
       fill_in I18n.t("sessions.passwords.new.password_label"), with: "SecureP@ssw0rd123!"
       click_button I18n.t("sessions.passwords.new.submit")
 
-      expect(page).to have_current_path(root_path)
+      expect(page).to have_current_path(home_path)
     end
 
     it "keeps the address after a wrong password and puts focus on the error summary" do

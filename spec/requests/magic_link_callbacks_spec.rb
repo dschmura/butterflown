@@ -171,7 +171,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
         post magic_link_callback_path(token: token), params: {
           user: { first_name: "Jane", last_name: "Doe" }
         }
-        expect(response).to redirect_to(root_path)
+        expect(response).to redirect_to(home_path)
       end
 
       it "leaves exactly one welcome notification on the new account" do

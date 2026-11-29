@@ -5,6 +5,11 @@
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
   </header>
 
+  <% if @drafts.empty? && @shared.empty? && @pagy.page == 1 %>
+    <div class="mt-12">
+      <%= render "shared/empty_state", message: t(".nothing_yet"), action_text: t(".go_share"), action_url: workspaces_path %>
+    </div>
+  <% else %>
   <% [ [ :drafts, @drafts, t(".drafts.heading"), t(".drafts.lede"), t(".drafts.empty")],
        [ :shared, @shared, t(".shared.heading"), t(".shared.lede"), t(".shared.empty") ] ].each do |section, groups, heading, lede, empty| %>
     <section class="mt-12" aria-labelledby="home-<%= section %>-heading" data-home-section="<%= section %>">
@@ -35,5 +40,7 @@
         <% end %>
       <% end %>
     </section>
+  <% end %>
+  <div class="mt-10"><%= render "shared/pagination", pagy: @pagy %></div>
   <% end %>
 </div>

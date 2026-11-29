@@ -37,7 +37,7 @@ class Memory
       end
     end
 
-    def author_of(memory_id) = @page.find { |memory| memory.id == memory_id }.author_id
+    def author_of(memory_id) = (@authors ||= @page.to_h { |memory| [ memory.id, memory.author_id ] }).fetch(memory_id)
 
     def reflection_counts
       @reflection_counts ||= MemoryResource.reflections_for(@viewer).where(memory_id: ids).group(:memory_id).count

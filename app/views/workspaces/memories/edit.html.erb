@@ -14,9 +14,9 @@
 
   <section class="mt-16 border-t border-border pt-8" aria-labelledby="memory-delete-heading">
     <h2 id="memory-delete-heading" class="font-serif text-2xl text-text-heading"><%= t(".delete_heading") %></h2>
-    <p class="mt-2 max-w-prose text-text-body"><%= t(".delete_warning") %></p>
+    <p class="mt-2 max-w-prose text-text-body"><%= t(".delete_lede") %></p>
     <div class="mt-4" data-controller="modal">
-      <button type="button" class="btn-secondary btn-touch-target" data-action="click->modal#open"><%= t(".delete") %></button>
+      <button type="button" class="btn-outline-danger btn-touch-target" data-action="click->modal#open"><%= t(".delete") %></button>
       <%= render "shared/confirm_dialog",
             title: t(".delete_title"),
             message: t(".delete_warning"),

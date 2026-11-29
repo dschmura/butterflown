@@ -17,12 +17,18 @@ class MemoryPolicy < ApplicationPolicy
     membership.present? && membership.may_post_memories? && record.workspace.accepts_new_memories?
   end
 
+  # The author's own words and audience, whatever their preset now; a read-only community changes for no one.
   def update?
-    authored_by_current_member?
+    authored_by_current_member? && record.workspace.accepts_new_memories?
+  end
+
+  # Adding a part is posting, so it asks what creating does.
+  def add_parts?
+    update? && membership.may_post_memories?
   end
 
   def destroy?
-    authored_by_current_member? || deletable_from_exit_page? || clearing_a_removal_for_cause?
+    (authored_by_current_member? && record.workspace.accepts_new_memories?) || deletable_from_exit_page? || clearing_a_removal_for_cause?
   end
 
   # Only through an open flag or request about it that reaches them, an admin or an operator it fell to;

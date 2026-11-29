@@ -107,13 +107,13 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
 
     it "refuses a generic file that isn't an image, whatever its name" do
       expect { photo_on(memory, by: author, bytes: "<html><body>hi</body></html>", filename: "IMG_0042.HEIC", content_type: "application/octet-stream") }
-        .to raise_error(ActiveRecord::RecordInvalid, /Photo/)
+        .to raise_error(ActiveRecord::RecordInvalid, /The photo isn’t a kind of picture/)
       expect(ActiveStorage::Blob.count).to eq(0)
     end
 
     it "refuses a file labelled as an image that isn't one" do
       expect { photo_on(memory, by: author, bytes: "<svg xmlns='http://www.w3.org/2000/svg'/>", filename: "x.png", content_type: "image/png") }
-        .to raise_error(ActiveRecord::RecordInvalid, /Photo/)
+        .to raise_error(ActiveRecord::RecordInvalid, /The photo isn’t a kind of picture/)
       expect(ActiveStorage::Blob.count).to eq(0)
     end
 
@@ -129,7 +129,7 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
     it "refuses a real photo labelled as something other than an image, whatever it holds" do
       [ [ jpeg_with_location, "a.jpg" ], [ heic_with_location, "IMG_0042.HEIC" ] ].each do |bytes, filename|
         expect { photo_on(memory, by: author, bytes: bytes, filename: filename, content_type: "text/html") }
-          .to raise_error(ActiveRecord::RecordInvalid, /couldn't be cleaned/i), filename
+          .to raise_error(ActiveRecord::RecordInvalid, /The photo couldn’t be cleaned/), filename
       end
       expect(ActiveStorage::Blob.count).to eq(0)
     end
@@ -248,7 +248,7 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
     it "is refused when cleaning leaves any metadata behind" do
       allow(MemoryResource::Photo::Cleaning).to receive(:metadata_free?).and_return(false)
 
-      expect { photo_on(memory, by: author) }.to raise_error(ActiveRecord::RecordInvalid, /couldn't be cleaned/i)
+      expect { photo_on(memory, by: author) }.to raise_error(ActiveRecord::RecordInvalid, /The photo couldn’t be cleaned/)
       expect(ActiveStorage::Blob.count).to eq(0)
     end
 

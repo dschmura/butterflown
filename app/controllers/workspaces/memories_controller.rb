@@ -37,10 +37,14 @@ module Workspaces
 
     def edit
       authorize @memory
+      refuse_while_held
     end
 
     def update
       authorize @memory
+      authorize @memory, :add_parts? if adding_parts?
+      return if refuse_while_held
+
       if @memory.update(**memory_attributes, own_resources_attributes: resource_params)
         redirect_to workspace_memory_path(@workspace, @memory), notice: t(".saved")
       else
@@ -69,14 +73,25 @@ module Workspaces
 
     # Never the author, the community, or anything moderation or deletion sets; anonymous only where allowed.
     def memory_attributes
-      permitted = memory_params.permit(:visibility, :visible_to_guests, :anonymous, :content_warning, person_ids: [])
+      permitted = memory_params.permit(:visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule, person_ids: [])
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
       permitted.to_h.symbolize_keys
     end
 
+    # A part's kind is chosen once, when it is added; an existing part keeps its own.
     def resource_params
-      memory_params.permit(own_resources_attributes: %i[id kind body photo alt_text taken_on place share_details _destroy])
-        .fetch(:own_resources_attributes, {}).to_h
+      (memory_params.permit(own_resources_attributes: %i[id kind body photo alt_text taken_on place share_details _destroy])[:own_resources_attributes] || {}).to_h
+        .transform_values { |attrs| attrs["id"].present? ? attrs.except("kind") : attrs }
+    end
+
+    def adding_parts? = resource_params.values.any? { |attrs| attrs["id"].blank? && !Memory::Composing::UNTOUCHED.call(attrs) }
+
+    # Moderation holds it: the author can't change it now, though they may still delete it.
+    def refuse_while_held
+      return false unless @memory.held_by_moderation?
+
+      redirect_to workspace_memory_path(@workspace, @memory), alert: t("workspaces.memories.held")
+      true
     end
 
     # A new memory's parts: the slots the author filled in, without ids or deletions.

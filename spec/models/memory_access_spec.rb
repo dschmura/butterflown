@@ -18,6 +18,15 @@ RSpec.describe MemoryAccess, type: :model do
     end
   end
 
+  it "tells the author only that someone isn't a member, even someone they blocked" do
+    membership = create(:membership, workspace: memory.workspace)
+    leaver = membership.user
+    Block.create!(workspace: memory.workspace, blocker: memory.author, blocked: leaver)
+    membership.update_columns(discarded_at: Time.current)
+
+    expect(MemoryAccess.new(memory: memory, user: leaver).tap(&:validate).errors.details[:user]).to eq([ { error: :not_a_member } ])
+  end
+
   it "names a person once per memory, in the database too" do
     person = create(:membership, workspace: memory.workspace).user
     MemoryAccess.create!(memory: memory, user: person)

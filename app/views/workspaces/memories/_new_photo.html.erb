@@ -1,0 +1,18 @@
+<%# locals: (f:, photo:, index:, number:, removable:) -%>
+<%= f.fields_for :own_resources, photo, child_index: index do |p| %>
+  <fieldset class="space-y-4 rounded-lg border border-border bg-surface-raised p-4 sm:p-6" data-memory-new-photo>
+    <legend class="px-1 text-base font-medium text-text-heading"><%= t("workspaces.memories.form.photo_number", number: number) %></legend>
+    <%= p.hidden_field :kind %>
+    <%= p.file_field :photo, label: t("workspaces.memories.form.add_photo"), help: t("workspaces.memories.form.photo_hint"),
+          accept: "image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif",
+          data: { action: "change->memory-form#photoChosen" } %>
+    <%= p.text_field :alt_text, label: t("workspaces.memories.form.alt_label"), help: t("workspaces.memories.form.alt_hint") %>
+    <%= render "workspaces/memories/photo_details", p: p,
+          open: [ photo.body, photo.taken_on, photo.place ].any?(&:present?) || photo.share_details || (photo.errors.attribute_names & %i[body taken_on place]).any? %>
+    <% if removable %>
+      <button type="button" class="btn-text btn-touch-target text-sm focus-ring" data-action="memory-form#removePhoto">
+        <%= t("workspaces.memories.form.remove_new_photo", number: number) %>
+      </button>
+    <% end %>
+  </fieldset>
+<% end %>
