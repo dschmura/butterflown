@@ -1,7 +1,7 @@
 ---
 title: Memories
 description: How a memory and its resources are stored and posted — the one posting verb, what a new memory defaults to, and the rules the models enforce
-keywords: memory memories resource resources reflection photo perspective anonymous post visibility only_me specific_people community comment reflect tag rule content warning encrypted
+keywords: keep reflection as my own memory republish memory memories resource resources reflection photo perspective anonymous post visibility only_me specific_people community comment reflect tag rule content warning encrypted
 ---
 
 # Memories
@@ -64,7 +64,18 @@ A reflection is someone else's written reflection on a memory (`MemoryResource#r
 - **Reaching the original.** `original_for(viewer)` is the memory a reflection is on, only when the viewer can see it, and nil otherwise. Views reach the original through it alone, never `memory` directly, which would hand a writer the withdrawn original. That rule also leaves moderation as it is: a writer sees their reflection when moderation hides it, as anyone sees what they wrote.
 - **When the writer is removed for cause,** their reflections on others' memories are hidden from everyone else, like their memories. `MemoryResource.on_exit_page_of(writer)` holds a former member's own reflections on others' memories for 90 days, as their memories are, whether they left or were removed.
 
-Not yet built: republishing a reflection as its writer's own memory, which is what keeps it past the purge of a deleted original.
+### Keeping a reflection as your own memory
+
+A reflection is a memory attached to another memory, so when the original goes, its writer can keep theirs as a memory of their own. `MemoryResource#keep_as_memory!(visibility: "only_me")` posts a new memory through `Workspace#post_memory`: its author is the writer, in the same community, credited by name, with their words and the photos they added to the original. Each photo is re-uploaded so it is cleaned like any new one (re-encoded without its embedded location, see [Photos](#photos)), and keeps its alt text, date, place and sharing choice. Nothing of the original author's comes along: no text, photos, mentions, tags or comments. The visibility is theirs to choose, and defaults to only them.
+
+`keepable_by?(writer)` decides when it is offered, and `keep_as_memory!` asks it again under the reflection's row lock, so no caller that skips `ReflectionPolicy#keep_as_memory?` gets around it:
+
+- **Once the original is out of their sight, whatever the reason** (`original_withdrawn_for?`): the author deleted it (`discard!`), withdrew it from them (narrowed its visibility so they are no longer in its audience), blocked them, or was removed for cause, which hides their named memories. Also when the writer blocked the author, here or everywhere. The offer looks the same whatever the reason, so its presence never tells the writer why the original went. An anonymous original stays in sight after a removal for cause, so nothing is offered then. Not while they can still see it.
+- **Never while moderation holds the original** (`held_by_moderation?`): a hide of the author's own words on it, which a hide of the whole memory also makes, whatever else took it from them. Once the admins answer kept or changed, it is offered again.
+- **Only their own written reflection,** while they still see it: a member of an open community that takes new memories, with a preset that may post them, and not hidden by moderation.
+- **Once.** The reflection records the memory it became (`kept_as_memory`). If they delete that memory, whether the app's delete (`discard!`) or for good, it is offered again.
+
+The reflection itself stays with the original and goes when the original is destroyed. Purging deleted memories after 90 days isn't built yet; until it is, the offer lasts as long as the deleted original exists.
 
 Not yet built from the spec's data model: video, audio and document resources; the image fingerprint behind duplicate detection; a memory's date or era, place and topics.
 

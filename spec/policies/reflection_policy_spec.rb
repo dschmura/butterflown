@@ -47,4 +47,44 @@ RSpec.describe ReflectionPolicy, :community_members do
 
     expect([ allowed?(viewer, reflection(viewer, on: hidden)), allowed?(viewer, reflection(viewer, on: theirs)) ]).to all(be(false))
   end
+
+  describe "#keep_as_memory?" do
+    let(:writer) { community_member }
+    let(:kept) { shared.add_reflection(by: writer, body: "I was in the pit band") }
+
+    it "lets the writer keep it once the original is deleted, from inside its community" do
+      kept
+      shared.discard!
+
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(true)
+      expect(described_class.new(author, kept).keep_as_memory?).to be(false)
+    end
+
+    it "refuses in a community archived or suspended since" do
+      kept
+      shared.discard!
+      community.archive!
+
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
+    end
+
+    it "refuses a writer who has left the community" do
+      kept
+      shared.discard!
+      community.memberships.find_by!(user: writer).leave!
+
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
+    end
+
+    it "refuses a writer whose role can't post memories, or who is acting from another community" do
+      kept
+      shared.discard!
+      community.memberships.find_by!(user: writer).update!(preset: "reader")
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
+
+      community.memberships.find_by!(user: writer).update!(preset: "contributor")
+      Current.workspace = create(:membership, workspace: create(:workspace), user: writer).workspace
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
+    end
+  end
 end

@@ -1,0 +1,256 @@
+require "rails_helper"
+
+RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, community_members: true do
+  include PhotoHelpers
+
+  let(:community) { create(:workspace, max_members: 30) }
+  let(:author) { community_member }
+  let(:writer) { community_member }
+  let(:viewer) { community_member }
+  let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
+  let!(:reflection) { memory.add_reflection(by: writer, body: "I was in the pit band that night") }
+
+  def keep(visibility: "only_me") = reflection.keep_as_memory!(visibility: visibility)
+
+  describe "when the original is deleted" do
+    before { memory.discard! }
+
+    it "is offered to its writer alone" do
+      expect([ writer, author, viewer ].map { |user| reflection.keepable_by?(user) }).to eq([ true, false, false ])
+    end
+
+    it "becomes a new memory of theirs, in the same community, credited to them, only them by default" do
+      kept = keep
+
+      expect(kept).to have_attributes(persisted?: true, author: writer, workspace: community, visibility: "only_me", anonymous: false)
+      expect(kept.resources.map { |resource| [ resource.kind, resource.body, resource.contributor ] })
+        .to eq([ [ "written_reflection", "I was in the pit band that night", writer ] ])
+      expect(Memory.visible_to(writer)).to eq([ kept ])
+      expect(Memory.visible_to(viewer)).to be_empty
+    end
+
+    it "shares it as they choose" do
+      expect(keep(visibility: "community")).to have_attributes(visibility: "community")
+      expect(Memory.visible_to(viewer).map(&:author)).to eq([ writer ])
+    end
+
+    it "brings along the photos they added, cleaned again, with their own details, and nobody else's" do
+      theirs = photo_on(memory, by: writer, alt_text: "The pit from the stage", taken_on: "May 1998", place: "The old gym", share_details: true)
+      photo_on(memory, by: author, alt_text: "The author's own")
+      photo_on(memory, by: viewer, alt_text: "Someone else's")
+
+      photos = keep.resources.select(&:kind_photo?)
+
+      expect(photos.map { |photo| [ photo.alt_text, photo.taken_on, photo.place, photo.share_details, photo.contributor ] })
+        .to eq([ [ "The pit from the stage", "May 1998", "The old gym", true, writer ] ])
+      expect(photos.sole).to have_attributes(photo_cleaned_at: be_present)
+      expect(photos.sole.photo.blob).not_to eq(theirs.photo.blob)
+      expect(embedded_location?(photos.sole.photo.download)).to be(false)
+    end
+
+    it "leaves behind the original's text, mentions, tags and comments" do
+      mentioned = community_member
+      reflection.mention(by: writer, person: mentioned)
+      Comment.create!(commentable: reflection, author: viewer, body: "Nice")
+      Tagging.create!(taggable: reflection, tag: Tag.for("Band", community: community), added_by: writer)
+
+      kept = keep
+
+      expect(kept.resources.flat_map(&:mentions)).to be_empty
+      expect([ Comment.where(memory: kept), Tagging.where(taggable: [ kept, *kept.resources ]) ]).to all(be_empty)
+      expect(kept.resources.map(&:body)).to contain_exactly("I was in the pit band that night")
+    end
+
+    it "is kept once: the reflection then points at the memory it became, and isn't offered again" do
+      kept = keep
+
+      expect(reflection.reload.kept_as_memory).to eq(kept)
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
+
+    it "is offered again if they delete the memory it became, as the app deletes, or for good" do
+      keep.discard!
+      expect(reflection.reload.keepable_by?(writer)).to be(true)
+
+      again = keep
+      again.destroy!
+      expect(reflection.reload.kept_as_memory_id).to be_nil
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "refuses a writer whose preset can't post memories, even when no policy was asked" do
+      community.memberships.find_by!(user: writer).update!(preset: "reader")
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
+
+    it "refuses, cleanly, in a community that takes no new memories" do
+      community.archive!
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
+
+    it "refuses when the original comes back between the offer and the keep, and makes nothing" do
+      offered = reflection.keepable_by?(writer)
+      memory.undiscard!
+
+      expect(offered).to be(true)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+      expect(reflection.reload.kept_as_memory_id).to be_nil
+    end
+
+    it "refuses a visibility that isn't one, and makes nothing" do
+      expect { expect { keep(visibility: "everyone") }.to raise_error(ActiveRecord::RecordInvalid, /Visibility/) }.not_to change(Memory, :count)
+      expect(reflection.reload.kept_as_memory_id).to be_nil
+    end
+
+    it "leaves out a photo of theirs that moderation hid" do
+      photo_on(memory, by: writer, alt_text: "Shown").then { nil }
+      photo_on(memory, by: writer, alt_text: "Hidden").hide!
+
+      expect(keep.resources.select(&:kind_photo?).map(&:alt_text)).to eq([ "Shown" ])
+    end
+
+    it "keeps the memory it became when the original is destroyed, with the reflection" do
+      kept = keep
+      memory.destroy!
+
+      expect(MemoryResource.exists?(reflection.id)).to be(false)
+      expect(Memory.find(kept.id).resources.map(&:body)).to eq([ "I was in the pit band that night" ])
+    end
+  end
+
+  it "is offered when the author withdraws the memory from them, to them alone" do
+    memory.update!(visibility: "only_me")
+
+    expect([ writer, author, viewer ].map { |user| reflection.keepable_by?(user) }).to eq([ true, false, false ])
+  end
+
+  it "isn't offered while they can still see the original" do
+    expect(reflection.keepable_by?(writer)).to be(false)
+    expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+  end
+
+  # Question 74: offered whatever took the original from them, and it looks the same whatever the reason.
+  describe "when a block or a removal for cause takes the original from them" do
+    it "is offered when the author blocked the writer, which hides the original" do
+      Block.create!(workspace: community, blocker: author, blocked: writer)
+
+      expect(reflection.original_withdrawn_for?(writer)).to be(true)
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "is offered when the author's block is an everywhere block" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: author, blocked: writer, everywhere: true)
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "is offered when the writer blocked the author" do
+      Block.create!(workspace: community, blocker: writer, blocked: author)
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "isn't offered for a block between other people" do
+      Block.create!(workspace: community, blocker: viewer, blocked: writer)
+      Block.create!(workspace: community, blocker: writer, blocked: viewer)
+      Block.create!(workspace: community, blocker: author, blocked: viewer)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "isn't offered for the writer's block in another community" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: writer, blocked: author)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "is offered when the writer's block, made in another community, is an everywhere block" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: writer, blocked: author, everywhere: true)
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "is offered when the author was removed for cause, which hides their named original" do
+      community.memberships.find_by!(user: author).remove_for_cause!(by: community_member(:admin), reason: "Harassment")
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+      expect { keep }.to change(Memory, :count).by(1)
+    end
+
+    it "keeps the same offer whatever the reason, so it never says why the original went" do
+      reasons = {
+        deleted: -> { memory.discard! },
+        withdrawn: -> { memory.update!(visibility: "only_me") },
+        blocked: -> { Block.create!(workspace: community, blocker: author, blocked: writer) },
+        removed_for_cause: -> { community.memberships.find_by!(user: author).remove_for_cause!(by: community_member(:admin), reason: "x") }
+      }
+      offers = reasons.transform_values do |reason|
+        reason.call
+        offer = [ reflection.reload.keepable_by?(writer), ReflectionPolicy.new(writer, reflection).tap { Current.workspace = community }.keep_as_memory? ]
+        Memory.find(memory.id).update_columns(discarded_at: nil, visibility: "community")
+        Block.delete_all
+        community.memberships.find_by!(user: author).update_columns(departure: nil, discarded_at: nil)
+        offer
+      end
+
+      expect(offers.values.uniq).to eq([ [ true, true ] ])
+    end
+  end
+
+  describe "when moderation hid something" do
+    it "isn't offered while moderation holds the whole original, whatever else took it" do
+      Flag.hide_directly!(memory, by: community_member(:admin), reason: "Shows an address")
+      memory.discard!
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
+
+    it "isn't offered when moderation hid the original's own words" do
+      memory.resources.first.hide!
+      Block.create!(workspace: community, blocker: author, blocked: writer)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "is offered again once the admins answer the hold kept" do
+      flag = Flag.hide_directly!(memory, by: community_member(:admin), reason: "x")
+      memory.discard!
+      flag.resolve!("kept", by: community_member(:admin))
+
+      expect(reflection.reload.keepable_by?(writer)).to be(true)
+    end
+  end
+
+  it "isn't offered for a reflection moderation hid" do
+    memory.discard!
+    reflection.hide!
+
+    expect(reflection.keepable_by?(writer)).to be(false)
+  end
+
+  it "isn't offered for a photo, or the author's own resource" do
+    memory.discard!
+    photo = photo_on(memory, by: writer)
+
+    expect([ photo.keepable_by?(writer), memory.resources.first.keepable_by?(author) ]).to eq([ false, false ])
+  end
+
+  it "isn't offered once they have left the community" do
+    memory.discard!
+    community.memberships.find_by!(user: writer).leave!
+
+    expect(reflection.keepable_by?(writer)).to be(false)
+  end
+end

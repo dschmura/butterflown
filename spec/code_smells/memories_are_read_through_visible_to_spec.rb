@@ -37,6 +37,15 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/workspace/memories.rb" => "declares the association and builds new memories"
   }
 
+  # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
+  # only opens a namespace is never a read.
+  allowed_methods = {
+    "app/models/memory_resource/keeping.rb" => {
+      photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
+      held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them"
+    }
+  }
+
   ruby_of = lambda do |file, source|
     file.end_with?(".erb") ? ActionView::Template::Handlers::ERB::Erubi.new(source).src : source
   end
@@ -58,7 +67,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
         if mention
           parent = ancestors.last
           gated = (parent.is_a?(Prism::CallNode) && readers.include?(parent.name) && parent.receiver.equal?(node)) ||
-            ancestors.any? { |a| a.is_a?(Prism::CallNode) && a.name == :policy_scope && a.receiver.nil? }
+            ancestors.any? { |a| a.is_a?(Prism::CallNode) && a.name == :policy_scope && a.receiver.nil? } ||
+            ((parent.is_a?(Prism::ClassNode) || parent.is_a?(Prism::ModuleNode)) && parent.constant_path.equal?(node)) ||
+            ancestors.any? { |a| a.is_a?(Prism::DefNode) && allowed_methods.fetch(file, {}).key?(a.name) }
           found << "#{file}:#{node.location.start_line}" unless gated
         end
         node.compact_child_nodes.each { |child| visit.call(child, ancestors + [ node ]) }
@@ -107,6 +118,27 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     caught = offenders.call(files).map { |offender| offender.split(":").first }.uniq
 
     expect(caught).to match_array(files.keys)
+  end
+
+  it "allows a file's listed method, and only that method" do
+    file = allowed_methods.keys.first
+    method = allowed_methods.fetch(file).keys.first
+    source = <<~RUBY
+      class MemoryResource < ApplicationRecord
+        def #{method} = memory.resources.where(kind: "photo")
+        def elsewhere = memory.resources.first
+      end
+    RUBY
+
+    expect(offenders.call(file => source)).to eq([ "#{file}:3" ])
+  end
+
+  it "keeps every allowed method in its file" do
+    missing = allowed_methods.flat_map do |file, methods|
+      methods.keys.reject { |method| Rails.root.join(file).read.match?(/def #{method}\b/) }.map { |method| "#{file}##{method}" }
+    end
+
+    expect(missing).to be_empty
   end
 
   it "lets the sanctioned reads through" do
