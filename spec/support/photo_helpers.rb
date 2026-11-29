@@ -7,8 +7,9 @@ module PhotoHelpers
 
   def png_with_location = with_location(Vips::Image.black(16, 16, bands: 3)).pngsave_buffer
 
-  # An iPhone's own format: HEVC in a HEIF container, as a phone saves it with its location.
-  def heic_with_location = with_location(Vips::Image.black(16, 16, bands: 3)).heifsave_buffer(compression: :hevc)
+  # An iPhone's own format, HEVC in a HEIF container, carrying the same synthetic location. A file, since
+  # libvips builds in CI decode HEVC but can't encode it.
+  def heic_with_location = Rails.root.join("spec/fixtures/files/heic_with_location.heic").binread
 
   def embedded_location?(bytes) = Vips::Image.new_from_buffer(bytes, "").get_fields.any? { |field| field.include?("GPS") }
 
