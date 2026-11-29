@@ -24,6 +24,11 @@ class RemovalRequestPolicy < ApplicationPolicy
     membership.present? && record.requester_id == user.id && record.escalatable?
   end
 
+  # What the author said before it reached the admins is for the admins handling it.
+  def see_author_history?
+    record.answered_by_admins? && record.handled_by?(user)
+  end
+
   def relay?
     hide_now? && record.anonymous_author? && record.relayed_at.nil?
   end

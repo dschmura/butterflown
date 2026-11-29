@@ -35,6 +35,15 @@ module Moderation
       end
     end
 
+    # Direct hides a community's only admin decided themselves, open or answered, for as long as reveals show.
+    def only_admin_hides
+      return [] unless operator?
+
+      Flag.where(hidden_directly: true, created_at: Queue::REVEALS_SHOWN_FOR.ago..).order(created_at: :desc).select do |flag|
+        flag.resolved_by_id == flag.flagger_id || (flag.open? && flag.decided_by_its_only_admin?)
+      end
+    end
+
     # Every intervention, reason and all, except in a community the operator belongs to; the admins'
     # log shows them without the reason.
     def interventions

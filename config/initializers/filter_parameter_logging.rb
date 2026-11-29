@@ -6,5 +6,7 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # Personal data beyond the Rails default: names on the profile and signup forms.
-  :first_name, :last_name
+  :first_name, :last_name,
+  # Free text an author or reporter writes to the admins: a removal request's author note, a block report's note.
+  :note
 ]

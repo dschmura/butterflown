@@ -60,6 +60,27 @@ RSpec.describe AuthorReveal, type: :model do
     expect(reveal(by: sage)).to eq(author)
   end
 
+  describe "an only admin's own direct hide" do
+    before { Operatorship.grant!(user: create(:user)) }
+
+    it "is theirs to decide, but never an item to reveal through" do
+      own_hide = Flag.hide_directly!(anonymous, by: admin, reason: "Threats in the text")
+
+      expect([ own_hide.open?, own_hide.handled_by?(admin) ]).to eq([ true, true ])
+      expect { reveal(through: own_hide) }.to raise_error(ActiveRecord::RecordInvalid) { |error|
+        expect(error.record.errors.details[:moderation_item]).to eq([ { error: :raised_it } ])
+      }
+      expect(AuthorReveal.count).to eq(0)
+    end
+
+    it "leaves a flag someone else raised on the same memory open to a reveal" do
+      Flag.hide_directly!(anonymous, by: admin, reason: "Threats in the text")
+
+      expect(flag.handled_by?(admin)).to be(true)
+      expect(reveal(through: flag)).to eq(author)
+    end
+  end
+
   it "is never for the admin who wrote it" do
     create(:membership, :admin, workspace: community)
     theirs = create(:memory, workspace: community, author: admin, visibility: "community", anonymous: true)

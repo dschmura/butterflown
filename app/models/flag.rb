@@ -43,15 +43,23 @@ class Flag < ApplicationRecord
     where(flaggable: memory).where.not(hid_at: nil).where("flags.resolved_at IS NULL OR flags.outcome = 'removed'")
   }
 
-  def involved = [ flagger, flagged_author, hidden_author ]
+  # A community's only admin decides their own direct hide, so it isn't about them; still about whoever it hid.
+  def involved = [ (flagger unless decided_by_its_only_admin?), flagged_author, hidden_author ]
+
+  # An only admin's own direct hide: theirs to decide, logged, and shown to the operators. Not when it hid a
+  # reflection on their own anonymous memory, which they stay out of like any admin.
+  def decided_by_its_only_admin?
+    hidden_directly? && hidden_author_id != flagger_id &&
+      workspace.memberships.kept.includes(:role).select(&:admin?).map(&:user_id) == [ flagger_id ]
+  end
 
   def raised_by = flagger
 
   # What an admin comes across themselves: hidden at once, and flagged in their name so another
-  # admin decides. FlagPolicy#hide_directly? decides who may.
+  # admin decides, or they do when they are its only admin. FlagPolicy#hide_directly? decides who may.
   def self.hide_directly!(flaggable, by:, reason:)
     transaction do
-      create!(flaggable: flaggable, flagger: by, reason: reason).tap { |flag| flag.hide_now!(by: by) }
+      create!(flaggable: flaggable, flagger: by, reason: reason, hidden_directly: true).tap { |flag| flag.hide_now!(by: by) }
     end
   end
 
@@ -67,10 +75,13 @@ class Flag < ApplicationRecord
     end
   end
 
+  # Re-checks under the lock who handles it, since an only admin's own direct hide moves when a second admin
+  # arrives. The direct hide's own first hide, as it is filed, is its flagger's.
   def hide_now!(by:)
     transaction do
       lock!
       raise AlreadyResolved unless open?
+      raise NotTheirsToHandle unless handled_by?(by) || (hidden_directly? && hid_at.nil? && by == flagger)
 
       update!(hid_at: hid_at || Time.current)
       flagged_items.each(&:hide!)

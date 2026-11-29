@@ -12,4 +12,10 @@ RSpec.describe "personal-data parameters are filtered" do
 
     expect(output).to include('first_name: [FILTERED]', 'last_name: [FILTERED]')
   end
+
+  it "filters what an author or reporter writes to the admins" do
+    expect(RemovalRequest.new(author_note: "My own front door").inspect).to include("author_note: [FILTERED]")
+    expect(ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter("note" => "Followed me home"))
+      .to eq("note" => "[FILTERED]")
+  end
 end

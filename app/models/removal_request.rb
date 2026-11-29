@@ -8,6 +8,9 @@ class RemovalRequest < ApplicationRecord
   OUTCOMES = %w[removed changed kept].freeze
   ANSWER_WITHIN = 3.days
 
+  # What the author said before the admins had it, read by the admins as its history.
+  AuthorHistory = Data.define(:asked_at, :answer, :answered_at, :note)
+
   class AlreadyDecided < StandardError; end
   class NotEscalatable < StandardError; end
   class NotTheirsToAnswer < StandardError; end
@@ -24,7 +27,7 @@ class RemovalRequest < ApplicationRecord
   belongs_to :requester, class_name: "User"
   belongs_to :decided_by, class_name: "User", optional: true
 
-  encrypts :reason
+  encrypts :reason, :author_note
 
   enum :recipients, RECIPIENTS.index_by(&:itself), prefix: :to, validate: true
   enum :outcome, OUTCOMES.index_by(&:itself), prefix: true, validate: { allow_nil: true }
@@ -32,6 +35,7 @@ class RemovalRequest < ApplicationRecord
   before_validation :take_from_the_resource, :send_anonymous_through_admins, :start_the_clock, on: :create
 
   validates :reason, presence: true
+  validates :author_note, length: { maximum: 1000 }
   validates :requester_id, uniqueness: { scope: :memory_resource_id }, on: :create
   validate :requester_sees_it, :not_their_own, on: :create
 
@@ -84,6 +88,13 @@ class RemovalRequest < ApplicationRecord
     end
   end
 
+  # Only for a request the author was asked first: their "kept", its date and their note, or their silence.
+  def author_history
+    return unless escalated_at
+
+    AuthorHistory.new(asked_at: created_at, answer: author_kept_at ? "kept" : "no answer", answered_at: author_kept_at, note: author_note)
+  end
+
   def handlers
     answered_by_admins? ? Moderation.handlers(workspace, involving: involved) : []
   end
@@ -95,9 +106,11 @@ class RemovalRequest < ApplicationRecord
     (user&.id == resource_author_id && reaches_author?) || handled_by?(user)
   end
 
-  def decide!(outcome, by:)
+  # The author may add a note to their "kept", which goes with the request if it is taken to the admins.
+  def decide!(outcome, by:, note: nil)
     while_open(answered_by: by) do
       update!(outcome: outcome, decided_by: by, decided_at: Time.current)
+      update!(author_kept_at: decided_at, author_note: note.presence) if to_author? && outcome_kept?
       outcome_removed? ? memory_resource&.hide! : memory_resource&.bring_back!
       audit!("removal_request.decided", by: by, metadata: { "outcome" => outcome, "decided_by" => by.id })
     end

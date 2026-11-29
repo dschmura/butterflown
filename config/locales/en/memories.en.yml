@@ -109,6 +109,7 @@ en:
               not_an_admin: "isn't an admin of this community"
             moderation_item:
               no_open_item: "must be an open flag or removal request about this memory that reaches you"
+              raised_it: "can't be one you raised yourself"
         block_report:
           attributes:
             base:

@@ -53,6 +53,8 @@ class AuthorReveal < ApplicationRecord
 
   def through_an_open_item_that_reaches_them
     item = moderation_item if ITEM_TYPES.include?(moderation_item_type)
+    # An only admin decides their own direct hide, but never reveals through it, or any item they raised.
+    return errors.add(:moderation_item, :raised_it) if item && item.raised_by == revealed_by
     return if item&.open? && memory && item_about_the_memory?(item) && item.handled_by?(revealed_by)
 
     errors.add(:moderation_item, :no_open_item)
