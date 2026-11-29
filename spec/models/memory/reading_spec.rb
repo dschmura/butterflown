@@ -1,9 +1,6 @@
 require "rails_helper"
 
 RSpec.describe Memory::Reading, community_members: true do
-  def lakeside = create(:workspace, name: "Lakeside School", max_members: 20)
-
-
   def shared_memory(author, community)
     create(:memory, workspace: community, author: author, visibility: "community",
       resources: [ MemoryResource.new(kind: "written_reflection", body: "The author's words.", contributor: author) ])
@@ -73,6 +70,23 @@ RSpec.describe Memory::Reading, community_members: true do
 
     names = described_class.new(memory, viewer: member_in(community)).named_on(resource)
 
-    expect(names).to contain_exactly(named.full_name, "Mr. Hale")
+    expect(names.map(&:name)).to contain_exactly(named.full_name, "Mr. Hale")
+  end
+
+  it "credits a named person as the community does: one who left and removed their name is a former member" do
+    community = lakeside
+    author = member_in(community)
+    stayed = member_in(community)
+    left = member_in(community)
+    memory = shared_memory(author, community)
+    resource = memory.resources.first
+    resource.mention(by: author, person: stayed).approve!
+    resource.mention(by: author, person: left).approve!
+    community.memberships.find_by!(user: left).leave!(remove_name: true)
+
+    names = described_class.new(memory, viewer: author).named_on(resource)
+
+    expect(names).to contain_exactly(Memory::Credit.new(name: stayed.full_name, former_member: false),
+      Memory::Credit.new(name: nil, former_member: true))
   end
 end

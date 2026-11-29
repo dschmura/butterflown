@@ -1,9 +1,6 @@
 require "rails_helper"
 
 RSpec.describe Memory::Feed, :photos, community_members: true do
-  def lakeside = create(:workspace, max_members: 20)
-
-
   def shared_memory(author, community, *resources)
     create(:memory, workspace: community, author: author, visibility: "community",
       resources: resources.presence || [ MemoryResource.new(kind: "written_reflection", body: "Words.", contributor: author) ])

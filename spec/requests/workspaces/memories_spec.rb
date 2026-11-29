@@ -1,13 +1,14 @@
 require "rails_helper"
 
 RSpec.describe "Community memories", :photos, type: :request, community_members: true do
-  def lakeside = create(:workspace, name: "Lakeside School", max_members: 20, anonymous_posting: true)
-
-
   def memory_by(author, community:, body:, visibility: "community", **attrs)
     create(:memory, workspace: community, author: author, visibility: visibility,
       resources: [ MemoryResource.new(kind: "written_reflection", body: body, contributor: author) ], **attrs)
   end
+
+  def cards = Nokogiri::HTML(response.body).css("[data-memory-card]").map { |card| card["data-memory-card"].to_i }
+
+  def page_text = Nokogiri::HTML(response.body).text
 
   describe "the feed" do
     it "shows what the viewer can see, newest first, and nothing else" do
@@ -25,8 +26,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       get workspace_memories_path(community)
 
       expect(response).to have_http_status(:ok)
-      shown = Nokogiri::HTML(response.body).css("[data-memory-card]").map { |card| card["data-memory-card"].to_i }
-      expect(shown).to eq([ newer.id, older.id ])
+      expect(cards).to eq([ newer.id, older.id ])
       expect(response.body).not_to include("A draft nobody else sees.")
       expect(response.body).not_to include("Somewhere else entirely.")
     end
@@ -42,12 +42,24 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(response.body).to include("Only I can read this yet.")
     end
 
-    it "leaves out what the viewer hid for themselves, and whoever they blocked" do
+    it "leaves out what the viewer hid for themselves" do
+      community = lakeside
+      viewer = member_in(community)
+      memory_by(member_in(community), community: community, body: "Hidden for the viewer.").hide_for!(viewer)
+      memory_by(member_in(community), community: community, body: "Still in the feed.")
+      sign_in(viewer)
+
+      get workspace_memories_path(community)
+
+      expect(response.body).to include("Still in the feed.")
+      expect(response.body).not_to include("Hidden for the viewer.")
+    end
+
+    it "leaves out whoever the viewer blocked" do
       community = lakeside
       viewer = member_in(community)
       blocked = member_in(community)
       memory_by(blocked, community: community, body: "Written by someone they blocked.")
-      memory_by(member_in(community), community: community, body: "Hidden for the viewer.").hide_for!(viewer)
       memory_by(member_in(community), community: community, body: "Still in the feed.")
       Block.create!(workspace: community, blocker: viewer, blocked: blocked)
       sign_in(viewer)
@@ -56,7 +68,6 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
 
       expect(response.body).to include("Still in the feed.")
       expect(response.body).not_to include("Written by someone they blocked.")
-      expect(response.body).not_to include("Hidden for the viewer.")
     end
 
     it "keeps an anonymous memory in the blocker's feed, so the block can't point at its author" do
@@ -71,6 +82,89 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
 
       expect(response.body).to include("Posted without a name.")
       expect(response.body).not_to include(author.full_name)
+    end
+
+    it "reads its counts as a phrase, and leaves out what is zero" do
+      community = lakeside
+      author = member_in(community)
+      quiet = memory_by(author, community: community, body: "Nobody has answered this one.")
+      busy = memory_by(author, community: community, body: "This one has answers.")
+      busy.add_reflection(by: member_in(community), body: "I was there too.")
+      2.times { Comment.create!(commentable: busy, author: member_in(community), body: "Yes.") }
+      sign_in(member_in(community))
+
+      get workspace_memories_path(community)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("[data-memory-card='#{busy.id}'] [data-memory-counts]").text)
+        .to eq([ I18n.t("workspaces.memories.counts.reflections", count: 1), I18n.t("workspaces.memories.counts.comments", count: 2) ].join(", "))
+      expect(page.at_css("[data-memory-card='#{quiet.id}'] [data-memory-counts]")).to be_nil
+    end
+
+    it "names its link by what it shows first, then who and when, and any content warning" do
+      community = lakeside
+      author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+      memory = create(:memory, workspace: community, author: author, visibility: "community",
+        resources: [ MemoryResource.new(kind: "written_reflection", body: "Hard words.", content_warning: "Grief", contributor: author) ])
+      sign_in(member_in(community))
+
+      get workspace_memories_path(community)
+
+      link = Nokogiri::HTML(response.body).at_css("[data-memory-card='#{memory.id}'] a[href='#{workspace_memory_path(community, memory)}']")
+      date = I18n.l(memory.created_at.to_date, format: :long)
+      expect(link.text.squish).to eq("#{I18n.t("workspaces.memories.read")} from Ana Ruiz, #{date}, content warning: Grief")
+      expect(link.text.squish).to start_with(link.children.find(&:text?).text.squish)
+      expect(link["aria-label"]).to be_nil
+    end
+
+    it "shows twenty to a page, and the rest on the next" do
+      community = lakeside
+      author = member_in(community)
+      memories = Array.new(21) { |n| memory_by(author, community: community, body: "Memory #{n}.") }
+      sign_in(member_in(community))
+
+      get workspace_memories_path(community)
+      first_page = cards
+      get workspace_memories_path(community, page: 2)
+
+      expect(first_page.size).to eq(20)
+      expect(cards).to eq([ memories.first.id ])
+    end
+
+    it "offers no second page when twenty fit on one" do
+      community = lakeside
+      author = member_in(community)
+      20.times { |n| memory_by(author, community: community, body: "Memory #{n}.") }
+      sign_in(member_in(community))
+
+      get workspace_memories_path(community)
+
+      expect(cards.size).to eq(20)
+      expect(response.body).not_to include(workspace_memories_path(community, page: 2))
+    end
+
+    it "asks the database the same number of questions for two memories as for ten" do
+      community = lakeside
+      author = member_in(community)
+      viewer = member_in(community)
+      sign_in(viewer)
+      fill = lambda do |count|
+        Array.new(count) do |n|
+          memory_by(author, community: community, body: "Memory #{n}.").tap do |memory|
+            photo_on(memory, by: author)
+            Comment.create!(commentable: memory.add_reflection(by: member_in(community), body: "Me too."),
+              author: viewer, body: "Yes.")
+          end
+        end
+      end
+
+      fill.call(2)
+      few = count_queries_touching(:memory_resources) { get workspace_memories_path(community) }
+      fill.call(8)
+      many = count_queries_touching(:memory_resources) { get workspace_memories_path(community) }
+
+      expect(cards.size).to eq(10)
+      expect(many).to eq(few)
     end
 
     it "says so when there is nothing to see yet" do
@@ -116,16 +210,71 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(page.at_css("[data-memory-comments]").text).not_to include("The fog was the best part.")
     end
 
-    it "credits an anonymous memory to a community member, never by name" do
+    it "leaves out a reflection and a comment moderation hid, and keeps the rest" do
       community = lakeside
       author = member_in(community)
-      memory = memory_by(author, community: community, body: "I never told anyone.", anonymous: true)
+      memory = memory_by(author, community: community, body: "The boathouse.")
+      memory.add_reflection(by: member_in(community), body: "A reflection that stays.")
+      memory.add_reflection(by: member_in(community), body: "A reflection moderation hid.").hide!
+      Comment.create!(commentable: memory, author: member_in(community), body: "A comment that stays.")
+      Comment.create!(commentable: memory, author: member_in(community), body: "A comment moderation hid.").hide!
       sign_in(member_in(community))
 
       get workspace_memory_path(community, memory)
 
-      expect(response.body).to include(I18n.t("memories.credit.anonymous"))
-      expect(response.body).not_to include(author.full_name)
+      expect(page_text).to include("A reflection that stays.", "A comment that stays.")
+      expect(page_text).not_to include("A reflection moderation hid.")
+      expect(page_text).not_to include("A comment moderation hid.")
+    end
+
+    it "answers as if it didn't exist once its named author is removed for cause" do
+      community = lakeside
+      author = member_in(community)
+      memory = memory_by(author, community: community, body: "Before the removal.")
+      viewer = member_in(community)
+      sign_in(viewer)
+      get workspace_memory_path(community, memory)
+      expect(response).to have_http_status(:ok)
+
+      community.memberships.find_by!(user: author).remove_for_cause!(by: member_in(community, :admin), reason: "Harassment")
+      get workspace_memory_path(community, memory)
+
+      expect_not_found
+    end
+
+    it "answers as if it didn't exist once its author blocks the viewer" do
+      community = lakeside
+      author = member_in(community)
+      memory = memory_by(author, community: community, body: "Before the block.")
+      viewer = member_in(community)
+      sign_in(viewer)
+      get workspace_memory_path(community, memory)
+      expect(response).to have_http_status(:ok)
+
+      Block.create!(workspace: community, blocker: author, blocked: viewer)
+      get workspace_memory_path(community, memory)
+
+      expect_not_found
+    end
+
+    it "credits an anonymous memory to a community member, and shows nothing that points at its author" do
+      community = lakeside
+      author = member_in(community, user: create(:user, first_name: "Zephyrine", last_name: "Quillfeather"))
+      named = member_in(community, user: create(:user, first_name: "Odalys", last_name: "Brightwater"))
+      anonymous = memory_by(author, community: community, body: "I never told anyone.", anonymous: true)
+      signed = memory_by(named, community: community, body: "I told everyone.")
+      sign_in(member_in(community))
+
+      get workspace_memory_path(community, signed)
+      expect(response.body).to include("Odalys Brightwater")
+      get workspace_memory_path(community, anonymous)
+
+      expect(page_text).to include(I18n.t("memories.credit.anonymous"))
+      expect(response.body).not_to include("Zephyrine", "Quillfeather", author.email_address)
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("a").map { |link| link["href"].to_s }.grep(%r{/users/})).to be_empty
+      expect(page.css("[data-user-id='#{author.id}'], [data-avatar], img[alt*='Zephyrine']")).to be_empty
+      expect(page_text).not_to match(/\bZQ\b/)
     end
 
     it "credits someone who left as a former member, and by no name once they removed it" do
@@ -156,35 +305,43 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(response.body).not_to include("/rails/active_storage/")
     end
 
-    it "shows a photo's date and place only when its contributor shared them" do
+    it "shows a photo's date and place only when its contributor shared them, and never in an attribute" do
       community = lakeside
       author = member_in(community)
       memory = memory_by(author, community: community, body: "Graduation.")
-      photo_on(memory, by: author, taken_on: "June 1998", place: "The north field")
+      photo_on(memory, by: author, alt_text: "The field at noon", taken_on: "June 1998", place: "The north field")
       photo_on(memory, by: author, alt_text: "The stage, empty", taken_on: "May 1999", place: "The chapel", share_details: true)
       sign_in(member_in(community))
 
       get workspace_memory_path(community, memory)
 
-      expect(response.body).to include("May 1999", "The chapel")
+      expect(page_text).to include("May 1999", "The chapel")
       expect(response.body).not_to include("June 1998")
       expect(response.body).not_to include("The north field")
+      attributes = Nokogiri::HTML(response.body).css("img").flat_map { |image| [ image["alt"], image["title"] ] }.compact
+      expect(attributes).to include("The field at noon", "The stage, empty")
+      expect(attributes.join(" ")).not_to match(/1998|1999|north field|chapel/)
     end
 
-    it "names a person mentioned on it once they approved" do
+    it "names a person mentioned on it once they approved, as the community credits them" do
       community = lakeside
       author = member_in(community)
       named = member_in(community)
       waiting = member_in(community)
+      gone = member_in(community)
       memory = memory_by(author, community: community, body: "The three of us on the porch.")
       memory.resources.first.mention(by: author, person: named).approve!
       memory.resources.first.mention(by: author, person: waiting)
+      memory.resources.first.mention(by: author, person: gone).approve!
+      community.memberships.find_by!(user: gone).leave!(remove_name: true)
       sign_in(member_in(community))
 
       get workspace_memory_path(community, memory)
 
-      expect(response.body).to include(named.full_name)
+      expect(page_text).to include(I18n.t("workspaces.memories.with",
+        names: [ named.full_name, I18n.t("memories.credit.former_member") ].to_sentence))
       expect(response.body).not_to include(waiting.full_name)
+      expect(response.body).not_to include(gone.full_name)
     end
 
     it "keeps a content warning's resource folded until the reader opens it" do
@@ -202,26 +359,54 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(warning.at_css("summary").text).to include("Abuse")
     end
 
-    # The answer for a memory that doesn't exist, so a refusal can't say one is there.
-    def expect_not_found
-      expect(response).to redirect_to(root_path)
-      expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
-      expect(response.body).not_to include("Private.", "Over there.")
+    it "asks the database the same number of questions for two reflections as for ten" do
+      community = lakeside
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = memory_by(author, community: community, body: "The boathouse.")
+      photo_on(memory, by: author)
+      sign_in(viewer)
+      reflect = lambda do |count|
+        count.times do
+          reflection = memory.add_reflection(by: member_in(community), body: "Me too.")
+          Comment.create!(commentable: reflection, author: viewer, body: "Yes.")
+          Comment.create!(commentable: memory, author: reflection.contributor, body: "Thank you.")
+        end
+      end
+
+      reflect.call(2)
+      few = count_queries_touching(:memberships) { get workspace_memory_path(community, memory) }
+      reflect.call(8)
+      many = count_queries_touching(:memberships) { get workspace_memory_path(community, memory) }
+
+      expect(Nokogiri::HTML(response.body).css("[data-reflection]").size).to eq(10)
+      expect(many).to eq(few)
     end
 
-    it "answers as if it didn't exist, for someone it isn't shared with" do
-      community = lakeside
-      memory = memory_by(member_in(community), community: community, body: "Private.", visibility: "only_me")
-      viewer = member_in(community)
-      sign_in(viewer)
+    # The answer for a memory that doesn't exist, so a refusal can't say one is there.
+    def expect_not_found
+      expect(response).to have_http_status(:found)
+      expect(response.location).to eq(root_url)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
+    end
 
+    it "opens a private memory for its author, and answers anyone else as if it didn't exist" do
+      community = lakeside
+      author = member_in(community)
+      memory = memory_by(author, community: community, body: "Private.", visibility: "only_me")
+      sign_in(author)
+      get workspace_memory_path(community, memory)
+      expect(response).to have_http_status(:ok)
+      expect(page_text).to include("Private.")
+
+      sign_in(member_in(community))
       get workspace_memory_path(community, memory.id + 1000)
       expect_not_found
       get workspace_memory_path(community, memory)
       expect_not_found
     end
 
-    it "answers as if it didn't exist, through another community's address" do
+    it "opens through its own community's address, and answers through another's as if it didn't exist" do
       community = lakeside
       elsewhere = lakeside
       viewer = member_in(community)
@@ -229,6 +414,8 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       memory = memory_by(member_in(elsewhere), community: elsewhere, body: "Over there.")
       sign_in(viewer)
 
+      get workspace_memory_path(elsewhere, memory)
+      expect(response).to have_http_status(:ok)
       get workspace_memory_path(community, memory)
 
       expect_not_found

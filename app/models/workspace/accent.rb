@@ -6,10 +6,11 @@ class Workspace < ApplicationRecord
     LIGHT_CHROMA = 0.15
     DARK_CHROMA = 0.10
 
-    # The resolved stone family _brand.css maps the neutral tokens to: keep in step with it.
-    STONE = {
-      50 => [ 0.985, 0.001, 106.423 ], 800 => [ 0.268, 0.007, 34.298 ], 900 => [ 0.216, 0.006, 56.043 ]
-    }.freeze
+    # The page and card surfaces, as _brand.css resolves them in each theme, and the dark on-interactive text.
+    PAPER = [ 0.977, 0.007, 80.7 ].freeze
+    DARK_PAGE = [ 0.229, 0.007, 67.4 ].freeze
+    DARK_CARD = [ 0.276, 0.009, 67.4 ].freeze
+    STONE_900 = [ 0.216, 0.006, 56.043 ].freeze
     WHITE = [ 1.0, 0.0, 0.0 ].freeze
     BLACK = [ 0.0, 0.0, 0.0 ].freeze
 
@@ -26,12 +27,12 @@ class Workspace < ApplicationRecord
 
     # As text on the page and on a card, as the fill under white text, and on its own subtle tint.
     def light_contrasts(color)
-      [ STONE[50], WHITE, mix(color, WHITE, 0.10) ].map { |ground| self.class.contrast(color, ground) }
+      [ PAPER, WHITE, mix(color, WHITE, 0.10) ].map { |ground| self.class.contrast(color, ground) }
     end
 
     # As text on the page and on a card, as the fill under stone-900 text, and on its own subtle tint.
     def dark_contrasts(color)
-      [ STONE[900], STONE[800], mix(color, BLACK, 0.15) ].map { |ground| self.class.contrast(color, ground) }
+      [ DARK_PAGE, DARK_CARD, STONE_900, mix(color, BLACK, 0.15) ].map { |ground| self.class.contrast(color, ground) }
     end
 
     def self.contrast(one, other)

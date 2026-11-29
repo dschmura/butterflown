@@ -39,8 +39,15 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/workspace/memories.rb" => "declares the association and builds new memories"
   }
 
+  # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
+  named_inside = {
+    Credit: "a name for a person; reads one membership",
+    Feed: "builds feed cards from memories already read through visible_to",
+    Reading: "reads one memory's resources, comments and mentions through visible_to"
+  }
+
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
-  # only opens a namespace is never a read, and neither is naming a constant inside it (Memory::Credit).
+  # only opens a namespace is never a read.
   allowed_methods = {
     "app/models/memory_resource/keeping.rb" => {
       photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
@@ -71,7 +78,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
           gated = (parent.is_a?(Prism::CallNode) && readers.include?(parent.name) && parent.receiver.equal?(node)) ||
             ancestors.any? { |a| a.is_a?(Prism::CallNode) && a.name == :policy_scope && a.receiver.nil? } ||
             ((parent.is_a?(Prism::ClassNode) || parent.is_a?(Prism::ModuleNode)) && parent.constant_path.equal?(node)) ||
-            (parent.is_a?(Prism::ConstantPathNode) && parent.parent.equal?(node)) ||
+            (parent.is_a?(Prism::ConstantPathNode) && parent.parent.equal?(node) && node.name == :Memory &&
+              named_inside.key?(parent.name)) ||
             ancestors.any? { |a| a.is_a?(Prism::DefNode) && allowed_methods.fetch(file, {}).key?(a.name) }
           found << "#{file}:#{node.location.start_line}" unless gated
         end
@@ -113,7 +121,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "resource.mentions.pending",
       "memory.resources.each { |resource| resource }",
       "@memory.resources.first",
-      "workspace.memories.first.resources"
+      "workspace.memories.first.resources",
+      "Memory::Visibility",
+      "Memory::LeftBehind.purge"
     ]
     files = planted.each_with_index.to_h { |line, i| [ "app/models/x#{i}.rb", "#{line}\n" ] }
     files["app/views/x/index.html.erb"] = "<% @workspace.memories.each do |memory| %><% end %>\n"
@@ -165,6 +175,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     }
 
     expect(offenders.call(sanctioned)).to be_empty
+  end
+
+  it "names only constants that exist under Memory" do
+    expect(named_inside.keys.reject { |name| Memory.const_defined?(name, false) }).to be_empty
   end
 
   it "lists only files that exist" do

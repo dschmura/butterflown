@@ -1,7 +1,7 @@
 <% memory = @reading.memory %>
 <% credit = credit_label(memory.credit) %>
 <% content_for(:title) { t(".title", credit: credit, community: @workspace.name) } %>
-<div class="max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
           { label: t(".back"), href: workspace_memories_path(@workspace) },

@@ -25,6 +25,26 @@ RSpec.describe Workspace::Accent do
     expect(failures).to eq([])
   end
 
+  it "measures against the surfaces _brand.css actually paints" do
+    brand = Rails.root.join("app/assets/tailwind/tokens/_brand.css").read
+    literal = ->(oklch) { "oklch(#{oklch.join(" ")})" }
+
+    expect(brand).to include("--neutral-50:  #{literal.(described_class::PAPER)}")
+    expect(brand).to include("--color-surface:         #{literal.(described_class::DARK_PAGE)}")
+    expect(brand).to include("--color-surface-raised:  #{literal.(described_class::DARK_CARD)}")
+  end
+
+  it "keeps the focus ring, which is the accent, at 3:1 or more on every surface in both themes" do
+    rings = (0...360).flat_map do |hue|
+      accent = described_class.new(hue)
+      [ [ accent.light, [ described_class::PAPER, described_class::WHITE ] ],
+        [ accent.dark, [ described_class::DARK_PAGE, described_class::DARK_CARD ] ] ]
+        .flat_map { |ring, grounds| grounds.map { |ground| described_class.contrast(ring, ground) } }
+    end
+
+    expect(rings.min).to be >= 3
+  end
+
   it "darkens the hues a fixed lightness would leave under AAA" do
     fixed = described_class.allocate.light_contrasts([ 0.40, 0.15, 160 ]).min
     accent = described_class.new(160)

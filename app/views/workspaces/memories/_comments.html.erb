@@ -8,15 +8,14 @@
             <summary class="flex min-h-input cursor-pointer items-center text-sm text-text-body focus-ring">
               <%= t("workspaces.memories.collapsed_comment") %>
             </summary>
-            <p class="mt-1 max-w-prose text-text-heading"><%= comment.body %></p>
+            <p class="mt-1 max-w-prose font-serif text-base text-text-heading"><%= comment.body %></p>
           </details>
         <% else %>
-          <p class="text-sm text-text-body">
+          <p class="flex flex-col text-sm text-text-body sm:flex-row sm:items-baseline sm:gap-x-2">
             <span class="font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
-            <span aria-hidden="true">·</span>
             <%= posted_on(comment) %>
           </p>
-          <p class="mt-1 max-w-prose text-text-heading"><%= comment.body %></p>
+          <p class="mt-1 max-w-prose font-serif text-base text-text-heading"><%= comment.body %></p>
         <% end %>
       </li>
     <% end %>

@@ -16,7 +16,9 @@ The pages members use to read their community's memories. Posting, reflecting an
 - `Memory::Feed` builds each card from one page of memories: the author's own first written words and first photo the viewer may see, and how many reflections and comments the viewer may see. Every count reads through `MemoryResource.reflections_for` and `Comment.visible_to`, so a number never counts something hidden from the reader.
 - A resource with a content warning shows only its label in the feed. The words and photo wait for the memory's page.
 - A card says "Only you" or "Specific people" when the memory isn't shared with the whole community, so an author can tell a draft at a glance.
-- A short question sits above the feed until posting arrives. The questions are a list under `workspaces.memories.prompt.questions` in `config/locales/en/memory_screens.en.yml`; the page picks one by the day of the year, so it changes daily with no job or table behind it.
+- A card shows its counts only when there is something to count, read as a phrase ("1 reflection, 2 comments").
+- Its "Read the memory" link carries the rest of its name for a screen reader, after the visible words: who it's from, the date, and any content warning.
+- A thin rule in the community's accent tops each card, so each community's feed looks its own.
 
 ## A memory's page
 
@@ -44,13 +46,13 @@ Every name on these pages comes from a model's `credit` (`Memory::Credit`), show
 
 The direction is quiet, warm and archival, so photos and words carry the page.
 
-- **Warm neutrals.** `_brand.css` maps the neutral tokens to Tailwind's stone family. Every surface, border and body text colour follows, in both themes.
+- **Warm neutrals.** `_brand.css` maps the neutral tokens to Tailwind's stone family, sets the light page to a warm paper, and puts the dark page and its cards a step apart so a card lifts off the page. Every surface, border and body text colour follows, in both themes.
 - **Memory text in a serif.** Memory words, reflections and page headings use `font-serif`, the system serif stack; interface text stays sans-serif. No web font is loaded.
 - **A community's accent.** Each community has a hue, `primary_color` (0–360), picked on its profile. `Workspace::Accent` turns it into the two OKLCH shades the branded layout cascade reads, `--ws-primary-light` and `--ws-primary-dark`:
   - It searches for the lightest shade in the light theme, and the darkest in the dark theme, that still reads at 7.2:1 (AAA's 7:1, with room for renderers) as text on the page, on a card, on its own subtle tint, and as a fill under the text it carries.
   - It lowers chroma until the shade is in sRGB, so what renders is what was measured, never a browser's gamut mapping.
   - Hues differ in perceived lightness, which is why a fixed lightness failed AAA for greens and yellow-greens. `spec/models/workspace/accent_spec.rb` checks every hue, in both themes.
-  - Its stone values must stay in step with `_brand.css`: change the neutral family there and change `Workspace::Accent::STONE` with it.
+  - It measures against the surfaces `_brand.css` paints (`Workspace::Accent::PAPER`, `DARK_PAGE`, `DARK_CARD`); a spec fails if the two drift apart. The focus ring is the accent itself, so it clears 3:1 wherever the text clears 7:1.
 
 A setting screen for the hue comes with community settings.
 
