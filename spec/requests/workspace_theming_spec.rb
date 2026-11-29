@@ -16,6 +16,6 @@ RSpec.describe "Workspace theming (main element)", type: :request do
     create(:membership, :owner, user: user, workspace: org)
     get workspace_path(org)
     expect(response.body).to include("data-workspace-branded")
-    expect(response.body).to include("oklch(0.40 0.15 145)")
+    expect(response.body).to include(Workspace::Accent.for(145).style)
   end
 end

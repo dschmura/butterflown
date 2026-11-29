@@ -75,3 +75,10 @@ end
 # Fork seam: add your app's domain seeds BELOW this line. Upstream owns
 # everything above it; keeping your additions below the marker keeps
 # `git merge upstream/main` conflicts away. See /docs/developer/forking.
+
+# A made-up community to look around in, for development only, beside the others; a shared setup has one
+# community, its own. See /docs/developer/screens.
+if Rails.env.development? && !TenancyConfig.shared?
+  load Rails.root.join("db/seeds/lakeside.rb")
+  LakesideSeeds.plant!
+end

@@ -1,0 +1,26 @@
+<%# locals: (comments:, viewer:, empty:) -%>
+<% if comments.any? %>
+  <ol role="list" class="mt-4 space-y-5">
+    <% comments.each do |comment| %>
+      <li>
+        <% if comment.collapsed_for?(viewer) %>
+          <details>
+            <summary class="flex min-h-input cursor-pointer items-center text-sm text-text-body focus-ring">
+              <%= t("workspaces.memories.collapsed_comment") %>
+            </summary>
+            <p class="mt-1 max-w-prose text-text-heading"><%= comment.body %></p>
+          </details>
+        <% else %>
+          <p class="text-sm text-text-body">
+            <span class="font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
+            <span aria-hidden="true">·</span>
+            <%= posted_on(comment) %>
+          </p>
+          <p class="mt-1 max-w-prose text-text-heading"><%= comment.body %></p>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+<% else %>
+  <p class="mt-3 text-sm text-text-body"><%= empty %></p>
+<% end %>

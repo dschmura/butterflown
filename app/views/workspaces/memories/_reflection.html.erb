@@ -1,0 +1,18 @@
+<%# locals: (reflection:, named:, viewer:) -%>
+<% resource = reflection.resource %>
+<article class="rounded-lg border border-border bg-surface-raised p-6" data-reflection="<%= resource.id %>"
+         aria-labelledby="reflection-<%= resource.id %>">
+  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-text-body">
+    <h3 id="reflection-<%= resource.id %>" class="font-medium text-text-heading"><%= credit_label(resource.credit) %></h3>
+    <span aria-hidden="true">·</span>
+    <%= posted_on(resource) %>
+  </div>
+  <div class="mt-4">
+    <%= render "workspaces/memories/resource", resource: resource, named: named, viewer: viewer %>
+  </div>
+  <div class="mt-6 border-t border-border pt-4">
+    <h4 class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.reflection_comments") %></h4>
+    <%= render "workspaces/memories/comments", comments: reflection.comments, viewer: viewer,
+          empty: t("workspaces.memories.no_reflection_comments") %>
+  </div>
+</article>

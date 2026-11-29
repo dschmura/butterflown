@@ -1,0 +1,47 @@
+<% memory = @reading.memory %>
+<% credit = credit_label(memory.credit) %>
+<% content_for(:title) { t(".title", credit: credit, community: @workspace.name) } %>
+<div class="max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t(".back"), href: workspace_memories_path(@workspace) },
+          { label: t(".heading", credit: credit) }
+        ] %>
+  </div>
+
+  <article aria-labelledby="memory-heading">
+    <header class="mt-6">
+      <h1 id="memory-heading" class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", credit: credit) %></h1>
+      <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-body">
+        <%= posted_on(memory) %>
+        <%= render "workspaces/memories/audience", memory: memory %>
+      </p>
+    </header>
+
+    <div class="mt-8 space-y-10" data-memory-body>
+      <% @reading.own_resources.each do |resource| %>
+        <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user %>
+      <% end %>
+    </div>
+  </article>
+
+  <section class="mt-16" aria-labelledby="reflections-heading">
+    <h2 id="reflections-heading" class="font-serif text-2xl text-text-heading"><%= t(".reflections") %></h2>
+    <p class="mt-2 max-w-prose text-sm text-text-body"><%= t(".reflections_lede") %></p>
+    <% reflections = @reading.reflections %>
+    <% if reflections.any? %>
+      <ol role="list" class="mt-6 space-y-8">
+        <% reflections.each do |reflection| %>
+          <li><%= render "workspaces/memories/reflection", reflection: reflection, named: @reading.named_on(reflection.resource), viewer: Current.user %></li>
+        <% end %>
+      </ol>
+    <% else %>
+      <p class="mt-6 text-text-body"><%= t(".no_reflections") %></p>
+    <% end %>
+  </section>
+
+  <section class="mt-16" aria-labelledby="comments-heading" data-memory-comments>
+    <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
+    <%= render "workspaces/memories/comments", comments: @reading.comments, viewer: Current.user, empty: t(".no_comments") %>
+  </section>
+</div>

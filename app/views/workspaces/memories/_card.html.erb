@@ -1,0 +1,41 @@
+<%# locals: (entry:, workspace:) -%>
+<% memory = entry.memory %>
+<% credit = credit_label(memory.credit) %>
+<article class="rounded-lg border border-border bg-surface-raised" data-memory-card="<%= memory.id %>"
+         aria-labelledby="memory-card-<%= memory.id %>">
+  <div class="p-6">
+    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-text-body">
+      <h3 id="memory-card-<%= memory.id %>" class="font-medium text-text-heading"><%= credit %></h3>
+      <span aria-hidden="true">·</span>
+      <%= posted_on(memory) %>
+      <%= render "workspaces/memories/audience", memory: memory %>
+    </div>
+
+    <% if entry.warning %>
+      <p class="mt-4 rounded-md bg-surface-sunken px-4 py-3 text-sm text-text-body" data-content-warning>
+        <%= t("workspaces.memories.content_warning", label: entry.warning) %>
+      </p>
+    <% else %>
+      <% if entry.words %>
+        <p class="mt-4 max-w-prose font-serif text-lg leading-relaxed text-text-heading">
+          <%= truncate(entry.words.body, length: 320, separator: " ") %>
+        </p>
+      <% end %>
+      <% if entry.photo %>
+        <%= image_tag memory_photo_path(entry.photo), alt: entry.photo.alt_text, loading: "lazy",
+              class: "mt-5 max-h-96 w-full rounded-md bg-surface-sunken object-cover" %>
+      <% end %>
+    <% end %>
+  </div>
+
+  <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-3 text-sm">
+    <p class="text-text-body">
+      <%= t("workspaces.memories.counts.reflections", count: entry.reflection_count) %>
+      <span aria-hidden="true">·</span>
+      <%= t("workspaces.memories.counts.comments", count: entry.comment_count) %>
+    </p>
+    <%= link_to t("workspaces.memories.read"), workspace_memory_path(workspace, memory),
+          "aria-label": t("workspaces.memories.read_label", credit: credit, date: l(memory.created_at.to_date, format: :long)),
+          class: "inline-flex min-h-input items-center rounded-md px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+  </div>
+</article>

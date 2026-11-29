@@ -129,6 +129,7 @@ Rails.application.routes.draw do
       get  "joins/:token", to: "joins#show",   as: :join
       post "joins/:token", to: "joins#create"
       resource :settings, only: [ :edit, :update ]
+      resources :memories, only: [ :index, :show ]
       resources :projects, param: :slug do
         scope module: :projects do
           resource :archival, only: [ :create, :destroy ]

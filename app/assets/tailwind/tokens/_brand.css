@@ -20,3 +20,19 @@
    there is real. Run the suite before shipping a rebrand.
    See /docs/developer/forking.
    ========================================================================== */
+
+/* Butterflown: quiet, warm and archival, so photos and words carry the page. Workspace::Accent keeps its
+   stone values in step with these. /docs/developer/screens */
+:root {
+  --neutral-50:  var(--color-stone-50);
+  --neutral-100: var(--color-stone-100);
+  --neutral-200: var(--color-stone-200);
+  --neutral-300: var(--color-stone-300);
+  --neutral-400: var(--color-stone-400);
+  --neutral-500: var(--color-stone-500);
+  --neutral-600: var(--color-stone-600);
+  --neutral-700: var(--color-stone-700);
+  --neutral-800: var(--color-stone-800);
+  --neutral-900: var(--color-stone-900);
+  --neutral-950: var(--color-stone-950);
+}

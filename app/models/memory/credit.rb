@@ -5,7 +5,7 @@ class Memory
     def self.of(person, community:, anonymous: false)
       return new(name: nil, former_member: false) if anonymous
 
-      membership = community.memberships.find_by(user: person)
+      membership = community.memberships.loaded? ? community.memberships.find { it.user_id == person.id } : community.memberships.find_by(user: person)
       return new(name: person.full_name, former_member: false) if membership&.kept?
 
       new(name: (person.full_name unless membership&.name_removed?), former_member: true)

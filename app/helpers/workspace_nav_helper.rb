@@ -32,6 +32,8 @@ module WorkspaceNavHelper
   def workspace_shell_nav_items
     workspace = Current.workspace
     items = [
+      { label: t("workspaces.sidebar.memories"), href: workspace_memories_path(workspace),
+        icon: :camera, active: current_page?(workspace_memories_path(workspace)) },
       { label: t("workspaces.sidebar.overview"), href: workspace_path(workspace),
         icon: :home, active: current_page?(workspace_path(workspace)) },
       { label: t("workspaces.sidebar.projects"), href: workspace_projects_path(workspace),

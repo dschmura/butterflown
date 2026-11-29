@@ -1,0 +1,53 @@
+en:
+  memories:
+    credit:
+      anonymous: "A community member"
+      former_member: "A former member"
+      former_member_named: "%{name} (former member)"
+  workspaces:
+    memories:
+      audience:
+        only_me: "Only you"
+        specific_people: "Specific people"
+      collapsed_comment: "A comment from someone you blocked. Show it"
+      content_warning: "Content warning: %{label}. Open the memory to read it."
+      content_warning_open: "Content warning: %{label}. Show it"
+      counts:
+        comments:
+          one: "1 comment"
+          other: "%{count} comments"
+          zero: "No comments"
+        reflections:
+          one: "1 reflection"
+          other: "%{count} reflections"
+          zero: "No reflections"
+      no_reflection_comments: "No comments on this reflection yet."
+      prompt:
+        heading: "Something to remember"
+        questions:
+          - "Who was the first person who made you feel at home there?"
+          - "What did a quiet evening sound like?"
+          - "Which room do you remember best, and why?"
+          - "What did someone say to you that you still carry?"
+          - "What did the place smell like after rain?"
+          - "Who taught you something you didn’t expect to learn?"
+          - "What was a small tradition only your group kept?"
+        soon: "Sharing your own memories arrives soon. For now, read what others have shared."
+      read: "Read the memory"
+      read_label: "Read the memory from %{credit}, %{date}"
+      reflection_comments: "Comments on this reflection"
+      with: "With %{names}"
+      index:
+        empty: "Nothing has been shared here yet. When someone shares a memory, it will appear here."
+        heading: "Memories"
+        lede: "Memories shared by the people who were there, newest first. You only ever see what someone chose to share with you."
+        title: "Memories – %{community}"
+      show:
+        back: "Memories"
+        comments: "Comments"
+        heading: "A memory from %{credit}"
+        no_comments: "No comments yet."
+        no_reflections: "No one has reflected on this memory yet."
+        reflections: "Reflections"
+        reflections_lede: "Other people’s own memories of the same moment. Each stands beside the memory, not over it."
+        title: "A memory from %{credit} – %{community}"

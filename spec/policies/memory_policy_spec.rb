@@ -13,6 +13,20 @@ RSpec.describe MemoryPolicy do
     described_class.new(user, memory)
   end
 
+  describe "#index?" do
+    it "lets every current member, guests and readers included, open the community's memories" do
+      [ member(preset: "reader"), member(:viewer), member(:admin) ].each do |user|
+        expect(described_class.new(user, Memory).index?).to be true
+      end
+    end
+
+    it "refuses someone who left and a stranger" do
+      [ member(:deactivated), create(:user) ].each do |user|
+        expect(described_class.new(user, Memory).index?).to be false
+      end
+    end
+  end
+
   describe "#create?" do
     it "lets contributors, admins and the owner post" do
       [ member(preset: "contributor"), member(:admin), member(:owner) ].each do |user|
