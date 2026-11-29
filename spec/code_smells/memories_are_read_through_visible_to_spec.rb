@@ -42,6 +42,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
   # only opens a namespace is never a read.
   allowed_methods = {
+    "app/controllers/health_controller.rb" => {
+      unreadable_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"
+    },
     "lib/deploy_check.rb" => {
       initialize: "defaults to counting photo originals by their key's fingerprint; never reads one"
     },
@@ -146,7 +149,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
 
   it "keeps every allowed method in its file" do
     missing = allowed_methods.flat_map do |file, methods|
-      methods.keys.reject { |method| Rails.root.join(file).read.match?(/def #{method}\b/) }.map { |method| "#{file}##{method}" }
+      methods.keys.reject { |method| Rails.root.join(file).read.match?(/def (self\.)?#{Regexp.escape(method.to_s)}(?![\w?!])/) }.map { |method| "#{file}##{method}" }
     end
 
     expect(missing).to be_empty
