@@ -7,6 +7,9 @@ module PhotoHelpers
 
   def png_with_location = with_location(Vips::Image.black(16, 16, bands: 3)).pngsave_buffer
 
+  # An iPhone's own format: HEVC in a HEIF container, as a phone saves it with its location.
+  def heic_with_location = with_location(Vips::Image.black(16, 16, bands: 3)).heifsave_buffer(compression: :hevc)
+
   def embedded_location?(bytes) = Vips::Image.new_from_buffer(bytes, "").get_fields.any? { |field| field.include?("GPS") }
 
   def photo_on(memory, by:, alt_text: "The cast on stage, bowing", bytes: jpeg_with_location, filename: "stage.jpg", content_type: "image/jpeg", **attrs)

@@ -7,7 +7,7 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
 
   it "starts from fixtures that really do carry a location" do
-    expect([ embedded_location?(jpeg_with_location), embedded_location?(png_with_location) ]).to eq([ true, true ])
+    expect([ jpeg_with_location, png_with_location, heic_with_location ].map { |bytes| embedded_location?(bytes) }).to eq([ true, true, true ])
   end
 
   describe "what it carries" do
@@ -58,6 +58,52 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       expect(photo.photo.blob).to have_attributes(content_type: "image/jpeg", filename: ActiveStorage::Filename.new("stage.jpg"))
       expect(photo.photo.download.byteslice(0, 2).bytes).to eq([ 0xFF, 0xD8 ])
       expect(embedded_location?(photo.photo.download)).to be(false)
+    end
+
+    it "takes an iPhone's HEIC photo, stored as a JPEG without its location" do
+      photo = photo_on(memory, by: author, bytes: heic_with_location, filename: "IMG_0042.HEIC", content_type: "image/heic")
+
+      expect(photo.photo.blob).to have_attributes(content_type: "image/jpeg", filename: ActiveStorage::Filename.new("IMG_0042.jpg"))
+      expect(photo.photo.download.byteslice(0, 2).bytes).to eq([ 0xFF, 0xD8 ])
+      expect(embedded_location?(photo.photo.download)).to be(false)
+      expect(ActiveStorage::Blob.count).to eq(1)
+    end
+
+    it "takes the HEIC and HEIF files a phone or camera exports, labelled either way, as JPEGs" do
+      fixtures = Rails.root.join("spec/fixtures/files/hotcell")
+      photos = [ [ "sample.heic", "image/heic" ], [ "sample.heif", "image/heif" ] ].map do |name, type|
+        photo_on(memory, by: author, bytes: fixtures.join(name).binread, filename: name, content_type: type)
+      end
+
+      expect(photos.map { |photo| photo.photo.blob.content_type }).to eq(%w[image/jpeg image/jpeg])
+      expect(photos).to all(be_ready_to_serve)
+    end
+
+    it "takes a HEIC a browser sent as a generic file, or with no label, going by what the file is" do
+      photos = [ "application/octet-stream", "" ].map do |label|
+        photo_on(memory, by: author, bytes: heic_with_location, filename: "IMG_0042.HEIC", content_type: label)
+      end
+
+      expect(photos.map { |photo| photo.photo.blob.content_type }).to eq(%w[image/jpeg image/jpeg])
+      expect(photos.map { |photo| embedded_location?(photo.photo.download) }).to eq([ false, false ])
+    end
+
+    it "takes a generic file that is an image, whatever its name" do
+      photo = photo_on(memory, by: author, bytes: jpeg_with_location, filename: "upload", content_type: "application/octet-stream")
+
+      expect(photo.photo.blob.content_type).to eq("image/jpeg")
+    end
+
+    it "refuses a generic file that isn't an image, whatever its name" do
+      expect { photo_on(memory, by: author, bytes: "<html><body>hi</body></html>", filename: "IMG_0042.HEIC", content_type: "application/octet-stream") }
+        .to raise_error(ActiveRecord::RecordInvalid, /Photo/)
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it "refuses a file labelled as an image that isn't one" do
+      expect { photo_on(memory, by: author, bytes: "<svg xmlns='http://www.w3.org/2000/svg'/>", filename: "x.png", content_type: "image/png") }
+        .to raise_error(ActiveRecord::RecordInvalid, /Photo/)
+      expect(ActiveStorage::Blob.count).to eq(0)
     end
 
     it "is refused, and nothing stored, when it isn't an image it can clean" do
