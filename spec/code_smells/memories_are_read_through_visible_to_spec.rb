@@ -42,6 +42,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
   # only opens a namespace is never a read.
   allowed_methods = {
+    "app/controllers/memory_photos/originals_controller.rb" => {
+      show: "finds only the signed-in contributor's own photo, to give them its original; never anyone else's"
+    },
     "app/models/memory_resource/keeping.rb" => {
       photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
       held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them"

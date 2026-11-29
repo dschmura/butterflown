@@ -44,10 +44,12 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
   end
 
   describe "the stored file" do
-    it "is cleaned before it is ever stored: the only blob written carries no location" do
+    it "is cleaned before it is ever stored: no blob written carries its location in the clear" do
       photo = photo_on(memory, by: author)
 
-      expect(ActiveStorage::Blob.count).to eq(1)
+      # The cleaned photo and the encrypted original: neither carries the location in the clear.
+      expect(ActiveStorage::Blob.pluck(:content_type)).to contain_exactly("image/jpeg", "application/octet-stream")
+      expect(ActiveStorage::Blob.all.map { |blob| blob.download.include?("GPS") }).to eq([ false, false ])
       expect(embedded_location?(photo.photo.download)).to be(false)
       expect(photo).to be_ready_to_serve
     end
@@ -66,7 +68,9 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       expect(photo.photo.blob).to have_attributes(content_type: "image/jpeg", filename: ActiveStorage::Filename.new("IMG_0042.jpg"))
       expect(photo.photo.download.byteslice(0, 2).bytes).to eq([ 0xFF, 0xD8 ])
       expect(embedded_location?(photo.photo.download)).to be(false)
-      expect(ActiveStorage::Blob.count).to eq(1)
+      # The cleaned photo and the encrypted original: neither carries the location in the clear.
+      expect(ActiveStorage::Blob.pluck(:content_type)).to contain_exactly("image/jpeg", "application/octet-stream")
+      expect(ActiveStorage::Blob.all.map { |blob| blob.download.include?("GPS") }).to eq([ false, false ])
     end
 
     it "stores the sample HEIC and HEIF files, labelled image/heic and image/heif, as JPEGs ready to serve" do

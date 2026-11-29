@@ -101,6 +101,8 @@ en:
               only_on_a_photo: "belongs on a photo, not a written reflection"
               not_cleaned: "couldn't be cleaned of its embedded details, so it wasn't kept; try a JPEG, PNG, WebP or HEIC photo"
               too_large: "is over 100 megapixels, so it wasn't kept; try a smaller copy of it"
+            photo_original:
+              not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
               must_be_uploaded: "must be uploaded with the memory"
         removal_request:
           attributes:
