@@ -108,6 +108,12 @@ production:
     # Purges private memories 90 days after their author left or was removed.
     schedule: every day at 2:45am
 
+  deleted_memories_sweep:
+    class: DeletedMemoriesSweepJob
+    queue: low
+    # Purges memories 90 days after their author deleted them, with their photos' files.
+    schedule: every day at 2:50am
+
   notification_cleanup:
     class: NotificationCleanupJob
     queue: low
