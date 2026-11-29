@@ -102,6 +102,17 @@ class Flag < ApplicationRecord
     end
   end
 
+  # The flagged content purged: settled as removed, by nobody, since a deletion settles a flag.
+  def settle_by_removal!
+    transaction do
+      lock!
+      next unless open?
+
+      update!(outcome: "removed", resolved_at: Time.current, resolved_by: nil)
+      audit!("flag.resolved", by: nil, metadata: { "outcome" => "removed", "settled_by" => "purge" })
+    end
+  end
+
   private
 
   # What a hide takes out of sight: every resource of a flagged memory, or the one resource or comment flagged.

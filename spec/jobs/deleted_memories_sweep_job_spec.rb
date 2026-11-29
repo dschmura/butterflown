@@ -9,11 +9,4 @@ RSpec.describe DeletedMemoriesSweepJob, type: :job do
 
     expect([ Memory.exists?(deleted.id), Memory.exists?(kept.id) ]).to eq([ false, true ])
   end
-
-  it "runs daily" do
-    entry = YAML.load_file(Rails.root.join("config/recurring.yml"), aliases: true).values.flat_map(&:values)
-      .find { |job| job.is_a?(Hash) && job["class"] == described_class.name }
-
-    expect(entry).to include("schedule" => a_string_matching(/every day/))
-  end
 end

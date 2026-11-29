@@ -85,9 +85,13 @@ Not yet built from the spec's data model: video, audio and document resources; t
 
 ## When a memory is deleted
 
-Deleting a memory (`discard!`, the author's delete) takes it out of everyone's sight at once (a reflection's writer still sees their own reflection until the purge, see [Reflections](#reflections)), and `Memory.purge_deleted(now:)` destroys it 90 days later (`Memory::Purging`, `DELETED_KEPT_FOR`). `DeletedMemoriesSweepJob` runs it daily (`config/recurring.yml`). Each memory is asked again inside its own transaction, so one its author brought back (`undiscard!`) in the meantime stays.
+Deleting a memory (`discard!`, the author's delete) takes it out of everyone's sight at once (a reflection's writer still sees their own reflection until the purge, see [Reflections](#reflections)), and `Memory.purge_deleted(now:)` destroys it 90 days later (`Memory::Purging`, `DELETED_KEPT_FOR`). `DeletedMemoriesSweepJob` runs it daily (`config/recurring.yml`). Each memory is asked again inside its own transaction (`purge_if_still_deleted`), so one its author brought back (`undiscard!`) in the meantime stays, and one that can't be purged is reported (`Rails.error.report`) while the sweep goes on.
+
+Only the author's delete may discard a memory: the purge counts 90 days from `discarded_at`, so nothing else (moderation, a removal, an admin) may set it. Deleting an already-deleted memory keeps its date, so the 90 days never start over.
 
 Destroying it takes everything under it: its resources and reflections, the comments under it and under each reflection, mentions, taggings, the names it was shared with, and personal hides of it or of anything on it. Each photo's file is removed from storage too (Active Storage purges the blob after the destroy). A memory a writer already [kept](#keeping-a-reflection-as-your-own-memory) from one of its reflections stays: it is a memory of its own, and only its link from the purged reflection goes.
+
+Anything still open about it is settled first, in the same transaction: an open flag on the memory, one of its resources or one of its comments, and an open removal request on one of its resources, each closes as `removed` by nobody (`settle_by_removal!`), logged like any answer, since a deletion settles a flag. None is left open, and the escalation job never takes one to the admins.
 
 Moderation keeps its record without the content: flags (on the memory, a resource or a comment) and removal requests keep their reason, whose it was and what was decided, with their link emptied; [author reveals](moderation#admin-tools) keep who was revealed; the moderation log's rows stay. Private memories a departed author left behind have their own purge ([Leaving](leaving)).
 
