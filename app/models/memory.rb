@@ -5,6 +5,7 @@ class Memory < ApplicationRecord
   include Discardable
   include Visibility
   include LeftBehind
+  include Purging
   include Moderated
   include Taggable
   include Browsing

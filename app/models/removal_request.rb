@@ -131,6 +131,17 @@ class RemovalRequest < ApplicationRecord
     end
   end
 
+  # The resource purged: settled as removed, by nobody, so the clock never takes it to the admins.
+  def settle_by_removal!
+    transaction do
+      lock!
+      next unless open?
+
+      update!(outcome: "removed", decided_at: Time.current, decided_by: nil)
+      audit!("removal_request.decided", by: nil, metadata: { "outcome" => "removed", "settled_by" => "purge" })
+    end
+  end
+
   private
 
   # Under the row lock, so an answer or escalation landing first is seen, and the audit row rolls back

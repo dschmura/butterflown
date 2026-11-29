@@ -29,6 +29,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
+    "app/models/memory/purging.rb" => "defines the purge of memories their author deleted; never shows",
+    "app/jobs/deleted_memories_sweep_job.rb" => "calls the purge of memories their author deleted; never shows",
     "app/models/user/account_deletion.rb" => "deletes the departing author's own private memories; never shows",
     "app/jobs/left_behind_memories_sweep_job.rb" => "calls the purge of private memories left behind; never shows",
     "app/jobs/mention_lapse_sweep_job.rb" => "turns overdue pending mentions unnamed; never shows",

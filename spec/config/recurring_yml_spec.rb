@@ -20,6 +20,13 @@ RSpec.describe "config/recurring.yml", type: :config do
     expect(entry["schedule"]).to match(/every 12 hours/i)
   end
 
+  it "purges memories their author deleted daily, on a schedule Solid Queue can read" do
+    entry = production.fetch("deleted_memories_sweep")
+    expect(entry).to include("class" => "DeletedMemoriesSweepJob", "queue" => "low")
+    expect(Fugit.parse(entry["schedule"])).to be_a(Fugit::Cron)
+    expect(entry["schedule"]).to match(/every day/i)
+  end
+
   it "backs up every day by default, on a schedule Solid Queue can read" do
     entry = production.fetch("database_backup")
     expect(entry["class"]).to eq("DatabaseBackupJob")
