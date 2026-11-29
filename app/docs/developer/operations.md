@@ -1,7 +1,7 @@
 ---
 title: Instance operations
 description: Who an operator is, how the first one comes to exist, what the operations area can and cannot do, and the security posture around it
-keywords: operator operations admin instance bootstrap invite-only suspend lock workspace activity owner
+keywords: operator operations admin instance bootstrap invite-only suspend lock deleted deletion pending tombstone workspace activity owner
 ---
 
 # Instance operations
@@ -115,6 +115,10 @@ so set a password in that first window if outbound mail isn't wired up yet.
   page. An operator can't be suspended from here — revoke their operator
   access first; `rails users:suspend` is the unguarded break-glass path. See
   [Suspension keeps memberships](#suspension-keeps-memberships) below.
+  A deleted account (a tombstone, see [Leaving](leaving)) is labelled Deleted, never Suspended, though it
+  can't sign in either; its page says when, and offers neither suspend nor reinstate, which the policy
+  refuses too. An account waiting out its 30-day hold is labelled Deletion pending, and its page says when
+  it was asked and when it completes unless they sign in first.
 - **Activity** (`/operations/activity_logs`) — every workspace's activity as a
   ledger: newest first, the last 30 days by default, filterable by one search
   box, workspace or the instance level, kind, and date range; sortable by

@@ -139,6 +139,83 @@ RSpec.describe "Operations users", type: :request do
     end
   end
 
+  describe "a deleted account, or one waiting to be" do
+    def deleted_target
+      create_target.tap do |user|
+        user.request_deletion!
+        user.complete_deletion!(now: User::DELETION_HELD_FOR.from_now + 1.minute)
+      end
+    end
+
+    def badges_in(html) = html.all("span[data-variant='soft']").map(&:text).map(&:strip)
+
+    before { sign_in(create(:user, :operator)) }
+
+    it "labels a deleted account Deleted in the list, not Suspended" do
+      deleted = deleted_target
+      get operations_users_path
+
+      row = Capybara.string(response.body).all("[data-testid='operations-user-row']")
+        .find { |candidate| candidate.has_link?(href: operations_user_path(deleted)) }
+      expect(badges_in(row)).to eq([ I18n.t("operations.users.show.deleted") ])
+    end
+
+    it "labels an account with its deletion pending, in the list and on its page" do
+      pending = create_target.tap(&:request_deletion!)
+
+      get operations_users_path(q: pending.email_address)
+      row = Capybara.string(response.body).find("[data-testid='operations-user-row']")
+      expect(badges_in(row)).to eq([ I18n.t("operations.users.show.deletion_pending") ])
+
+      get operations_user_path(pending)
+      html = Capybara.string(response.body)
+      expect(badges_in(html)).to include(I18n.t("operations.users.show.deletion_pending"))
+      expect(html).to have_text(I18n.t("operations.users.show.deletion_pending_since",
+        requested: I18n.l(pending.deletion_requested_at.to_date, format: :long),
+        completes: I18n.l((pending.deletion_requested_at + User::DELETION_HELD_FOR).to_date, format: :long)))
+    end
+
+    it "shows a deleted account's page with its label and when, and no suspend or reinstate control" do
+      deleted = deleted_target
+
+      get operations_user_path(deleted)
+
+      expect(response).to have_http_status(:ok)
+      html = Capybara.string(response.body)
+      expect(badges_in(html)).to include(I18n.t("operations.users.show.deleted"))
+      expect(badges_in(html)).not_to include(I18n.t("operations.users.show.suspended"))
+      expect(html).to have_text(I18n.t("operations.users.show.deleted_on", date: I18n.l(deleted.reload.deleted_at.to_date, format: :long)))
+      expect(html).to have_no_css("form[action='#{operations_user_suspension_path(deleted)}']")
+    end
+
+    it "refuses to suspend a deleted account" do
+      deleted = deleted_target
+
+      post operations_user_suspension_path(deleted)
+
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      expect(deleted.reload.suspended_at).to be_nil
+    end
+
+    it "refuses to reinstate a deleted account" do
+      deleted = deleted_target
+
+      delete operations_user_suspension_path(deleted)
+
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      expect(flash[:notice]).not_to eq(I18n.t("operations.users.suspensions.destroy.success"))
+    end
+
+    it "still labels an operator's suspension Suspended" do
+      suspended = create_target.tap { |user| user.suspend!(by: create(:user, :operator)) }
+
+      get operations_users_path(q: suspended.email_address)
+
+      row = Capybara.string(response.body).find("[data-testid='operations-user-row']")
+      expect(badges_in(row)).to eq([ I18n.t("operations.users.show.suspended") ])
+    end
+  end
+
   describe "GET /operations/users/:id" do
     it "shows memberships with roles, no badges, no lockout line, and a Suspend form for a plain user" do
       target = create_target

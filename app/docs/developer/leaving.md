@@ -93,7 +93,7 @@ Signing in during the hold cancels it (`Authenticatable#start_new_session_for`, 
    - The password goes. The name stays for the credit unless they removed it, in which case their personal workspace's name goes too.
    - `deleted_at` is stamped.
 
-A deleted account also answers `suspended?` true. The template's sign-in and session guards ask exactly that, so a sign-in already under way when the account is deleted can't land.
+A deleted account also answers `suspended?` true. The template's sign-in and session guards ask exactly that, so a sign-in already under way when the account is deleted can't land. The operator screens tell the two apart: a tombstone is labelled Deleted, and an account in its hold Deletion pending ([Operations](operations)).
 
 If an admin made them a community's only owner during the hold, completing raises `Membership::LastOwner`; the sweep reports it and leaves the account pending for the next run. Their personal workspace stays with the tombstone, unreachable.
 
