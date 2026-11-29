@@ -1,10 +1,16 @@
 <%# locals: (user:) -%>
-<%# One home for a user's states, on the index and the show page (#1135). -%>
+<%# One home for a user's states, on the index and the show page (#1135). A deleted account is a tombstone,
+    not a suspension, though it can't sign in either. -%>
 <% if user.operator? %>
   <%= ui :badge, t("operations.users.show.operator"), variant: :soft, tone: :info %>
 <% end %>
-<% if user.suspended? %>
+<% if user.deleted? %>
+  <%= ui :badge, t("operations.users.show.deleted"), variant: :soft, tone: :neutral %>
+<% elsif user.suspended? %>
   <%= ui :badge, t("operations.users.show.suspended"), variant: :soft, tone: :warning %>
+<% end %>
+<% if user.deletion_pending? %>
+  <%= ui :badge, t("operations.users.show.deletion_pending"), variant: :soft, tone: :warning %>
 <% end %>
 <% if user.locked? %>
   <%= ui :badge, t("operations.users.show.locked_out"), variant: :soft, tone: :warning %>

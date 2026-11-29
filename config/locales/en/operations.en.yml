@@ -67,6 +67,10 @@ en:
       show:
         operator: "Operator"
         suspended: "Suspended"
+        deleted: "Deleted"
+        deletion_pending: "Deletion pending"
+        deleted_on: "Deleted their account on %{date}."
+        deletion_pending_since: "Asked to delete their account on %{requested}. It is deleted on %{completes} unless they sign in first."
         locked_out: "Sign-in blocked"
         # _html: %{time} carries a <time> element.
         suspended_since_html: "Suspended since %{time}."

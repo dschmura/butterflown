@@ -129,6 +129,15 @@ RSpec.describe User, type: :model do
   end
 
   describe "#complete_deletion!" do
+    it "still completes for an account an operator suspended during the hold" do
+      person.request_deletion!
+      person.suspend!(by: create(:user, :operator))
+
+      person.complete_deletion!(now: User::DELETION_HELD_FOR.from_now + 1.minute)
+
+      expect(person.reload).to have_attributes(deleted?: true, suspended_at: be_present)
+    end
+
     it "does nothing before the 30 days are up" do
       person.request_deletion!
 
