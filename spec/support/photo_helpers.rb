@@ -20,6 +20,14 @@ module PhotoHelpers
     resource
   end
 
+  # A few dozen bytes that declare a width and height in their header and hold almost no pixels, for the
+  # pixel limit: built byte by byte, so no libvips is needed to make one.
+  def png_declaring(width, height)
+    chunk = ->(type, data) { [ data.bytesize ].pack("N") + type + data + [ Zlib.crc32(type + data) ].pack("N") }
+    "\x89PNG\r\n\x1A\n".b + chunk.("IHDR", [ width, height, 8, 0, 0, 0, 0 ].pack("NNCCCCC")) +
+      chunk.("IDAT", Zlib::Deflate.deflate("\x00")) + chunk.("IEND", "")
+  end
+
   private
 
   def with_location(image)

@@ -29,13 +29,21 @@ class MemoryResource < ApplicationRecord
       return if change.nil? || @cleaned_upload.equal?(change.attachable)
 
       upload = Cleaning.upload_of(change.attachable)
-      cleaned = upload && Cleaning.clean(upload)
-      @photo_refusal = upload ? (:not_cleaned unless cleaned) : :must_be_uploaded
+      cleaned = clean_or_refuse(upload)
+      @photo_refusal ||= upload ? (:not_cleaned unless cleaned) : :must_be_uploaded
       return if @photo_refusal
 
       @cleaned_upload = { io: StringIO.new(cleaned), filename: Cleaning.jpeg_name(upload[:filename]), content_type: "image/jpeg" }
       self.photo = @cleaned_upload
       self.photo_cleaned_at = Time.current
+    end
+
+    def clean_or_refuse(upload)
+      @photo_refusal = nil
+      upload && Cleaning.clean(upload)
+    rescue Cleaning::TooLarge
+      @photo_refusal = :too_large
+      nil
     end
 
     def photo_cleaned

@@ -130,6 +130,57 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       expect(ActiveStorage::Blob.count).to eq(0)
     end
 
+    describe "the pixel limit" do
+      let(:limit) { MemoryResource::Photo::Cleaning::MAX_PIXELS }
+
+      def refusal_for(width, height)
+        photo_on(memory, by: author, bytes: png_declaring(width, height), filename: "huge.png", content_type: "image/png")
+        nil
+      rescue ActiveRecord::RecordInvalid => error
+        error.record.errors.details[:photo]
+      end
+
+      it "is 100 megapixels" do
+        expect(limit).to eq(100_000_000)
+      end
+
+      it "refuses a photo whose header declares more pixels than the limit, before decoding it, with its own message" do
+        expect(Vips::Image).not_to receive(:thumbnail)
+        expect(ActiveStorage.variant_transformer).not_to receive(:new)
+
+        expect(refusal_for(10_000, 10_001)).to eq([ { error: :too_large } ])
+        expect(ActiveStorage::Blob.count).to eq(0)
+        expect(I18n.t("activerecord.errors.models.memory_resource.attributes.photo.too_large")).to include("100 megapixels")
+      end
+
+      it "takes one exactly at the limit, on to cleaning" do
+        # Its 100 MP decode stood in for by a small clean JPEG, which the check that follows reads like any.
+        small = Vips::Image.black(4, 4, bands: 3).jpegsave_buffer(strip: true)
+        stand_in = Class.new { define_method(:transform) { |*, **, &block| block.call(StringIO.new(small)) } }.new
+        allow(ActiveStorage.variant_transformer).to receive(:new).and_return(stand_in)
+
+        expect(refusal_for(10_000, 10_000)).to be_nil
+        expect(MemoryResource.last.photo.blob.content_type).to eq("image/jpeg")
+      end
+
+      it "reads only the header: the declared size counts, not the bytes" do
+        expect(png_declaring(10_000, 10_001).bytesize).to be < 100
+        expect(MemoryResource::Photo::Cleaning.pixels_in(StringIO.new(png_declaring(10_000, 10_001)), filename: "huge.png")).to eq(100_010_000)
+      end
+
+      it "asks the Hot Cell for the header when it is on, and never reads it in the app" do
+        cell = ActiveStorage::HotCell::Client::Operations::Analyzers::Image::Vips
+        allow(ActiveStorage).to receive(:variant_transformer).and_return(ActiveStorage::HotCell::Client::Transformers::Image::Vips)
+        allow(cell).to receive(:perform_in_hotcell).and_return({ width: 20_000, height: 20_000, pages: 1 })
+        # Active Storage's own analyzer, which the app's config sends to the cell too when it is on, isn't this.
+        allow(Vips::Image).to receive(:new_from_file).and_call_original
+        expect(Vips::Image).not_to receive(:new_from_file).with(a_string_matching(%r{/upload}), anything)
+
+        expect(refusal_for(16, 16)).to eq([ { error: :too_large } ])
+        expect(cell).to have_received(:perform_in_hotcell).with([ an_instance_of(File) ], [], {})
+      end
+    end
+
     it "is refused when cleaning leaves any metadata behind" do
       allow(MemoryResource::Photo::Cleaning).to receive(:metadata_free?).and_return(false)
 

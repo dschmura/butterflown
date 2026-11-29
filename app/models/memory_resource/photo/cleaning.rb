@@ -10,6 +10,11 @@ class MemoryResource < ApplicationRecord
       METADATA_SEGMENTS = [ 0xE1, 0xED ].freeze
       START_OF_SCAN = 0xDA
       GENERIC_LABELS = [ "", "application/octet-stream" ].freeze
+      # Width times height, read from the header before anything decodes it. A 48 MP phone photo fits twice over.
+      MAX_PIXELS = 100_000_000
+      HOT_CELL_TRANSFORMER = "ActiveStorage::HotCell::Client::Transformers::Image::Vips"
+
+      class TooLarge < StandardError; end
 
       module_function
 
@@ -24,18 +29,45 @@ class MemoryResource < ApplicationRecord
       end
 
       # The cleaned JPEG's bytes, or nil when it isn't an image it may decode, or anything is left behind.
+      # Raises TooLarge, before any decode, for one over MAX_PIXELS.
       def clean(upload)
         return unless image_label?(upload[:content_type]) && ApplicationRecord::IMAGE_CONTENT_TYPES.include?(sniffed_type(upload))
         return unless STRIPPING_TRANSFORMERS.include?(ActiveStorage.variant_transformer&.name)
 
         cleaned = Tempfile.create([ "upload", File.extname(upload[:filename]) ], binmode: true) do |source|
           IO.copy_stream(upload[:io], source)
+          source.flush
+          raise TooLarge if pixels_at(source.path) > MAX_PIXELS
+
           source.rewind
           ActiveStorage.variant_transformer.new(saver: { strip: true }).transform(source, format: "jpg") { |output| output.read }
         end
         cleaned if metadata_free?(cleaned)
       rescue *FAILURES.filter_map(&:safe_constantize)
         nil
+      end
+
+      # The pixels an image's header declares, without decoding it.
+      def pixels_in(io, filename:)
+        Tempfile.create([ "header", File.extname(filename) ], binmode: true) do |file|
+          IO.copy_stream(io, file)
+          file.flush
+          pixels_at(file.path)
+        end
+      end
+
+      # In the Hot Cell when it is on, whose image analyzer reads only the header; here otherwise, where a vips
+      # load is lazy and reads only the header too.
+      def pixels_at(path)
+        if ActiveStorage.variant_transformer&.name == HOT_CELL_TRANSFORMER
+          measured = File.open(path, "rb") do |file|
+            ActiveStorage::HotCell::Client::Operations::Analyzers::Image::Vips.perform_in_hotcell([ file ], [], {})
+          end
+          measured.fetch(:width) * measured.fetch(:height)
+        else
+          image = Vips::Image.new_from_file(path, access: :sequential)
+          image.width * image.height
+        end
       end
 
       # Reads the JPEG's segment headers, never its pixels, so checking decodes nothing.
