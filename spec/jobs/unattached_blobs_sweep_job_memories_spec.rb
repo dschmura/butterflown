@@ -6,43 +6,53 @@ RSpec.describe UnattachedBlobsSweepJob, "with this app's attachments", community
   include PhotoHelpers
 
   let(:community) { create(:workspace, max_members: 10) }
+  let(:grace) { described_class::GRACE_PERIOD }
 
   def orphan(filename) = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("data"), filename: filename, content_type: "image/png")
 
   def sweep = perform_enqueued_jobs { described_class.perform_now }
 
-  it "purges an old blob nothing is attached to, its file included" do
-    old = travel_to(3.days.ago) { orphan("old.png") }
-
-    sweep
-
-    expect(ActiveStorage::Blob.exists?(old.id)).to be(false)
-    expect(old.service.exist?(old.key)).to be(false)
+  it "has a grace of 2 days" do
+    expect(grace).to eq(2.days)
   end
 
-  it "leaves an unattached blob younger than its grace period, as a direct upload in flight is" do
-    fresh = travel_to(1.day.ago) { orphan("in-flight.png") }
+  it "purges an unattached blob exactly at the end of its grace, its file included, and not a second sooner" do
+    now = Time.current.change(usec: 0)
+    due = travel_to(now - grace) { orphan("due.png") }
+    not_yet = travel_to(now - grace + 1.second) { orphan("not-yet.png") }
 
-    sweep
+    travel_to(now) { sweep }
 
-    expect(ActiveStorage::Blob.exists?(fresh.id)).to be(true)
+    expect([ ActiveStorage::Blob.exists?(due.id), due.service.exist?(due.key) ]).to eq([ false, false ])
+    expect(ActiveStorage::Blob.exists?(not_yet.id)).to be(true)
   end
 
-  it "never touches an old blob attached anywhere: a memory photo, an avatar, a logo or rich text" do
-    attached = travel_to(3.days.ago) do
-      author = community_member
-      photo = photo_on(create(:memory, workspace: community, author: author, visibility: "community"), by: author).photo.blob
-      avatar = create(:user, :with_avatar).avatar.blob
+  {
+    "a memory photo" => lambda { |community|
+      author = FactoryBot.create(:membership, workspace: community).user
+      memory = FactoryBot.create(:memory, workspace: community, author: author, visibility: "community")
+      MemoryResource.new(memory: memory, contributor: author, kind: "photo", alt_text: "x")
+        .tap { |photo| photo.photo.attach(io: StringIO.new(Vips::Image.black(8, 8, bands: 3).jpegsave_buffer), filename: "p.jpg", content_type: "image/jpeg") }
+        .tap(&:save!).photo.blob
+    },
+    "an avatar" => ->(_community) { FactoryBot.create(:user, :with_avatar).avatar.blob },
+    "a logo" => lambda { |community|
       community.logo.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "logo.png", content_type: "image/png")
-      embedded = orphan("embedded.png")
+      community.logo.blob
+    },
+    "rich text" => lambda { |community|
+      embedded = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("data"), filename: "embedded.png", content_type: "image/png")
       ActionText::RichText.create!(record: community, name: "notes", body: ActionText::Content.new("").append_attachables(embedded))
-      [ photo, avatar, community.logo.blob, embedded ]
+      embedded
+    }
+  }.each do |kind, attach|
+    it "never touches an old blob attached as #{kind}, row or file" do
+      blob = travel_to((grace + 1.day).ago) { attach.call(community) }
+      expect(blob.attachments).to exist
+
+      sweep
+
+      expect([ ActiveStorage::Blob.exists?(blob.id), blob.service.exist?(blob.key) ]).to eq([ true, true ])
     end
-    expect(attached.map { |blob| blob.attachments.exists? }).to all(be(true))
-
-    sweep
-
-    expect(attached.map { |blob| ActiveStorage::Blob.exists?(blob.id) }).to eq([ true, true, true, true ])
-    expect(attached.map { |blob| blob.service.exist?(blob.key) }).to all(be(true))
   end
 end

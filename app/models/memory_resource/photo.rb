@@ -5,6 +5,8 @@ class MemoryResource < ApplicationRecord
     extend ActiveSupport::Concern
 
     DETAILS = %i[alt_text taken_on place].freeze
+    # Checked on the upload's declared size before anything copies or reads it, and on the stored file.
+    MAX_BYTES = 20.megabytes
 
     included do
       encrypts :alt_text, :taken_on, :place
@@ -29,6 +31,9 @@ class MemoryResource < ApplicationRecord
       return if change.nil? || @cleaned_upload.equal?(change.attachable)
 
       upload = Cleaning.upload_of(change.attachable)
+      # Not copied, sniffed or measured: the size validation refuses it by its declared size, with its own message.
+      return @photo_refusal = nil if over_the_size_limit?(upload)
+
       cleaned = clean_or_refuse(upload)
       @photo_refusal ||= upload ? (:not_cleaned unless cleaned) : :must_be_uploaded
       return if @photo_refusal
@@ -45,6 +50,8 @@ class MemoryResource < ApplicationRecord
       @photo_refusal = :too_large
       nil
     end
+
+    def over_the_size_limit?(upload) = upload.present? && upload[:io].respond_to?(:size) && upload[:io].size >= MAX_BYTES
 
     def photo_cleaned
       errors.add(:photo, @photo_refusal) if @photo_refusal

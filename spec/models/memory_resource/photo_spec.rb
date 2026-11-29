@@ -132,12 +132,18 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
 
     describe "the pixel limit" do
       let(:limit) { MemoryResource::Photo::Cleaning::MAX_PIXELS }
+      let(:cell) { ActiveStorage::HotCell::Client::Operations::Analyzers::Image::Vips }
 
-      def refusal_for(width, height)
-        photo_on(memory, by: author, bytes: png_declaring(width, height), filename: "huge.png", content_type: "image/png")
+      def refused(bytes, filename: "photo.png", content_type: "image/png")
+        photo_on(memory, by: author, bytes: bytes, filename: filename, content_type: content_type)
         nil
       rescue ActiveRecord::RecordInvalid => error
-        error.record.errors.details[:photo]
+        error.record
+      end
+
+      def with_the_cell_on(answer)
+        allow(ActiveStorage).to receive(:variant_transformer).and_return(ActiveStorage::HotCell::Client::Transformers::Image::Vips)
+        allow(cell).to receive(:perform_in_hotcell) { answer.respond_to?(:call) ? answer.call : answer }
       end
 
       it "is 100 megapixels" do
@@ -145,39 +151,93 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       end
 
       it "refuses a photo whose header declares more pixels than the limit, before decoding it, with its own message" do
-        expect(Vips::Image).not_to receive(:thumbnail)
         expect(ActiveStorage.variant_transformer).not_to receive(:new)
 
-        expect(refusal_for(10_000, 10_001)).to eq([ { error: :too_large } ])
+        record = refused(png_declaring(10_000, 10_001))
+
+        expect(record.errors.details[:photo]).to eq([ { error: :too_large } ])
+        expect(record.errors.full_messages).to include(a_string_including("100 megapixels"))
         expect(ActiveStorage::Blob.count).to eq(0)
-        expect(I18n.t("activerecord.errors.models.memory_resource.attributes.photo.too_large")).to include("100 megapixels")
       end
 
-      it "takes one exactly at the limit, on to cleaning" do
-        # Its 100 MP decode stood in for by a small clean JPEG, which the check that follows reads like any.
-        small = Vips::Image.black(4, 4, bands: 3).jpegsave_buffer(strip: true)
-        stand_in = Class.new { define_method(:transform) { |*, **, &block| block.call(StringIO.new(small)) } }.new
-        allow(ActiveStorage.variant_transformer).to receive(:new).and_return(stand_in)
+      it "reads only the header: a file of a few dozen bytes counts at the size it declares" do
+        bytes = png_declaring(10_000, 10_001)
 
-        expect(refusal_for(10_000, 10_000)).to be_nil
-        expect(MemoryResource.last.photo.blob.content_type).to eq("image/jpeg")
+        expect(bytes.bytesize).to be < 100
+        expect(refused(bytes).errors.details[:photo]).to eq([ { error: :too_large } ])
       end
 
-      it "reads only the header: the declared size counts, not the bytes" do
-        expect(png_declaring(10_000, 10_001).bytesize).to be < 100
-        expect(MemoryResource::Photo::Cleaning.pixels_in(StringIO.new(png_declaring(10_000, 10_001)), filename: "huge.png")).to eq(100_010_000)
+      context "with the limit at 256 pixels, so real images are cleaned on either side of it" do
+        before { stub_const("MemoryResource::Photo::Cleaning::MAX_PIXELS", 16 * 16) }
+
+        it "cleans and keeps one exactly at the limit" do
+          expect(refused(jpeg_with_location, filename: "at.jpg", content_type: "image/jpeg")).to be_nil
+          expect(embedded_location?(MemoryResource.last.photo.download)).to be(false)
+        end
+
+        it "refuses one a pixel row over it" do
+          over = Vips::Image.black(16, 17, bands: 3).jpegsave_buffer
+
+          expect(refused(over, filename: "over.jpg", content_type: "image/jpeg").errors.details[:photo]).to eq([ { error: :too_large } ])
+        end
       end
 
-      it "asks the Hot Cell for the header when it is on, and never reads it in the app" do
-        cell = ActiveStorage::HotCell::Client::Operations::Analyzers::Image::Vips
-        allow(ActiveStorage).to receive(:variant_transformer).and_return(ActiveStorage::HotCell::Client::Transformers::Image::Vips)
-        allow(cell).to receive(:perform_in_hotcell).and_return({ width: 20_000, height: 20_000, pages: 1 })
-        # Active Storage's own analyzer, which the app's config sends to the cell too when it is on, isn't this.
+      it "asks the Hot Cell for the header when it is on, which is then the only reader of that file" do
+        read_in_the_cell = nil
+        with_the_cell_on(-> { { width: 20_000, height: 20_000, pages: 1 } })
+        allow(cell).to receive(:perform_in_hotcell) do |inputs, *|
+          read_in_the_cell = inputs.first.path
+          { width: 20_000, height: 20_000, pages: 1 }
+        end
         allow(Vips::Image).to receive(:new_from_file).and_call_original
-        expect(Vips::Image).not_to receive(:new_from_file).with(a_string_matching(%r{/upload}), anything)
 
-        expect(refusal_for(16, 16)).to eq([ { error: :too_large } ])
-        expect(cell).to have_received(:perform_in_hotcell).with([ an_instance_of(File) ], [], {})
+        expect(refused(png_declaring(16, 16)).errors.details[:photo]).to eq([ { error: :too_large } ])
+        expect(read_in_the_cell).to be_present
+        expect(Vips::Image).not_to have_received(:new_from_file).with(read_in_the_cell, anything)
+      end
+
+      {
+        "no width" => { height: 16 }, "a nil width" => { width: nil, height: 16 }, "a zero height" => { width: 16, height: 0 },
+        "a negative width" => { width: -16, height: 16 }, "a width that isn't a number" => { width: "wide", height: 16 }, "no answer at all" => nil
+      }.each do |what, answer|
+        it "refuses, as not cleaned, a cell's answer with #{what}" do
+          with_the_cell_on(answer)
+
+          expect(refused(png_declaring(16, 16)).errors.details[:photo]).to eq([ { error: :not_cleaned } ])
+          expect(ActiveStorage::Blob.count).to eq(0)
+        end
+      end
+
+      [ HotCell::PermanentFailure, HotCell::TransientFailure ].each do |failure|
+        it "refuses, as not cleaned, when the cell answers #{failure.name.demodulize}" do
+          with_the_cell_on(-> { raise failure, "cell" })
+
+          expect(refused(png_declaring(16, 16)).errors.details[:photo]).to eq([ { error: :not_cleaned } ])
+          expect(ActiveStorage::Blob.count).to eq(0)
+        end
+      end
+
+      it "refuses, as not cleaned, a header the app reads as zero pixels wide" do
+        allow(Vips::Image).to receive(:new_from_file).and_wrap_original do |original, path, **options|
+          path.include?("upload") ? instance_double(Vips::Image, width: 0, height: 16) : original.call(path, **options)
+        end
+
+        expect(refused(png_declaring(16, 16)).errors.details[:photo]).to eq([ { error: :not_cleaned } ])
+      end
+    end
+
+    describe "the upload's size" do
+      it "refuses one over 20 MB by its declared size, before copying, sniffing or measuring it, with the size message" do
+        big = StringIO.new(jpeg_with_location)
+        big.define_singleton_method(:size) { 21.megabytes }
+        expect(MemoryResource::Photo::Cleaning).not_to receive(:clean)
+
+        resource = MemoryResource.new(memory: memory, contributor: author, kind: "photo", alt_text: "Too big")
+        resource.photo.attach(io: big, filename: "big.jpg", content_type: "image/jpeg")
+
+        expect(resource).not_to be_valid
+        expect(resource.errors.details[:photo]).to contain_exactly(a_hash_including(error: :file_size_not_less_than))
+        expect(resource.errors.full_messages).to include(a_string_including("20 MB"))
       end
     end
 

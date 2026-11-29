@@ -24,6 +24,8 @@ module PhotoHelpers
   # pixel limit: built byte by byte, so no libvips is needed to make one.
   def png_declaring(width, height)
     chunk = ->(type, data) { [ data.bytesize ].pack("N") + type + data + [ Zlib.crc32(type + data) ].pack("N") }
+    # IHDR: width, height, 8-bit grayscale, standard compression, filter and no interlace. The IDAT holds one
+    # filter byte, enough for libvips to load the header; it never needs the rows the header promises.
     "\x89PNG\r\n\x1A\n".b + chunk.("IHDR", [ width, height, 8, 0, 0, 0, 0 ].pack("NNCCCCC")) +
       chunk.("IDAT", Zlib::Deflate.deflate("\x00")) + chunk.("IEND", "")
   end

@@ -19,7 +19,7 @@ class MemoryResource < ApplicationRecord
   enum :kind, KINDS.index_by(&:itself), prefix: true, validate: true
 
   validates :body, presence: true, if: :kind_written_reflection?
-  validates :photo, content_type: ApplicationRecord::IMAGE_CONTENT_TYPES, size: { less_than: 20.megabytes }
+  validates :photo, content_type: ApplicationRecord::IMAGE_CONTENT_TYPES, size: { less_than: MemoryResource::Photo::MAX_BYTES }
   validates :content_warning, length: { maximum: 60 }
   validate :photo_attached_to_a_photo
   validate :memory_open_to_additions, on: :create
