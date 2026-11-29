@@ -75,21 +75,37 @@ class Memory < ApplicationRecord
                     AND memberships.departure = 'removed_for_cause')
     SQL
 
+    # "Hide for me" on the whole memory, until they take it off. Covers what is added under it later too.
+    HIDDEN_FOR_ME = <<~SQL.squish
+      EXISTS (SELECT 1 FROM personal_hides
+              WHERE personal_hides.memory_id = memories.id
+                AND personal_hides.user_id = :viewer)
+    SQL
+
     # Any one grant is enough.
     GRANTS = [ AUTHORED, NAMED, MENTIONED, REACHED_THROUGH_COMMUNITY ].map { |grant| "(#{grant})" }.join(" OR ").freeze
 
     included do
       has_many :accesses, class_name: "MemoryAccess", dependent: :delete_all
+      has_many :personal_hides, dependent: :delete_all
 
-      scope :visible_to, ->(user) {
+      # counting_hidden_for_me: what they hid for themselves still counts, to take the hide off, or when
+      # someone else's step asks whether they could see it, which must not tell that they hid it.
+      scope :visible_to, ->(user, counting_hidden_for_me: false) {
         next none if user.nil?
 
-        kept
+        found = kept
           .where(OPEN_COMMUNITY)
           .where(VIEWER_IS_A_MEMBER, viewer: user.id)
           .where(NOT_BLOCKED_BY_AUTHOR, viewer: user.id)
           .where(AUTHOR_NOT_REMOVED_FOR_CAUSE)
           .where(GRANTS, viewer: user.id, guest: Membership::Preset::GUEST_ROLE_SLUG)
+        counting_hidden_for_me ? found : found.where.not(HIDDEN_FOR_ME, viewer: user.id)
+      }
+
+      # What they hid for themselves, for them to take off.
+      scope :hidden_for, ->(user) {
+        user ? visible_to(user, counting_hidden_for_me: true).where(HIDDEN_FOR_ME, viewer: user.id) : none
       }
 
       # For the blocker's feed only; elsewhere the blocked person's content is collapsed, not hidden.
@@ -97,5 +113,10 @@ class Memory < ApplicationRecord
         user ? where(AUTHOR_NOT_BLOCKED_BY_VIEWER, viewer: user.id) : all
       }
     end
+
+    def hide_for!(user) = personal_hides.find_or_create_by!(user: user)
+
+    # Takes off only the whole-memory hide; a resource they hid on its own stays hidden.
+    def show_again_to!(user) = personal_hides.where(user: user).delete_all
   end
 end

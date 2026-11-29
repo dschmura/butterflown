@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_29_131800) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_29_140502) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -397,12 +397,16 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_29_131800) do
 
   create_table "personal_hides", force: :cascade do |t|
     t.integer "user_id", null: false
-    t.integer "memory_resource_id", null: false
+    t.integer "memory_resource_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "memory_id"
+    t.index ["memory_id"], name: "index_personal_hides_on_memory_id"
     t.index ["memory_resource_id"], name: "index_personal_hides_on_memory_resource_id"
+    t.index ["user_id", "memory_id"], name: "index_personal_hides_on_user_id_and_memory_id", unique: true, where: "memory_id IS NOT NULL"
     t.index ["user_id", "memory_resource_id"], name: "index_personal_hides_on_user_id_and_memory_resource_id", unique: true
     t.index ["user_id"], name: "index_personal_hides_on_user_id"
+    t.check_constraint "(memory_id IS NULL) <> (memory_resource_id IS NULL)", name: "personal_hides_one_target"
   end
 
   create_table "project_memberships", force: :cascade do |t|
@@ -704,6 +708,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_29_131800) do
   add_foreign_key "operator_interventions", "workspaces", on_delete: :cascade
   add_foreign_key "operatorships", "users"
   add_foreign_key "operatorships", "users", column: "granted_by_id"
+  add_foreign_key "personal_hides", "memories", on_delete: :cascade
   add_foreign_key "personal_hides", "memory_resources", on_delete: :cascade
   add_foreign_key "personal_hides", "users", on_delete: :cascade
   add_foreign_key "project_memberships", "projects"
