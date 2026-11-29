@@ -44,7 +44,9 @@ Rails.application.routes.draw do
   resource :email_verification_resend, only: [ :create ]
 
   # Memory photos are served only here, through visibility; see MemoryPhotosController.
-  resources :memory_photos, only: :show
+  resources :memory_photos, only: :show do
+    resource :original, only: :show, module: :memory_photos
+  end
 
   resource :magic_link, only: [ :create ]
   resource :password_reset, only: [ :create ] if passwords

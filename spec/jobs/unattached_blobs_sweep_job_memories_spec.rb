@@ -35,6 +35,13 @@ RSpec.describe UnattachedBlobsSweepJob, "with this app's attachments", community
         .tap { |photo| photo.photo.attach(io: StringIO.new(Vips::Image.black(8, 8, bands: 3).jpegsave_buffer), filename: "p.jpg", content_type: "image/jpeg") }
         .tap(&:save!).photo.blob
     },
+    "a memory photo's encrypted original" => lambda { |community|
+      author = FactoryBot.create(:membership, workspace: community).user
+      memory = FactoryBot.create(:memory, workspace: community, author: author, visibility: "community")
+      MemoryResource.new(memory: memory, contributor: author, kind: "photo", alt_text: "x")
+        .tap { |photo| photo.photo.attach(io: StringIO.new(Vips::Image.black(8, 8, bands: 3).jpegsave_buffer), filename: "p.jpg", content_type: "image/jpeg") }
+        .tap(&:save!).photo_original.blob
+    },
     "an avatar" => ->(_community) { FactoryBot.create(:user, :with_avatar).avatar.blob },
     "a logo" => lambda { |community|
       community.logo.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "logo.png", content_type: "image/png")

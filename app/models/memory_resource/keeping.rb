@@ -59,7 +59,17 @@ class MemoryResource < ApplicationRecord
         next unless photo.photo.attached?
 
         { kind: "photo", alt_text: photo.alt_text, taken_on: photo.taken_on, place: photo.place, share_details: photo.share_details,
-          photo: { io: StringIO.new(photo.photo.download), filename: photo.photo.filename.to_s, content_type: photo.photo.content_type } }
+          photo: upload_of_photo(photo) }
+      end
+    end
+
+    # From its original when it has one, so the copy is cleaned from it and keeps it, newly encrypted.
+    def upload_of_photo(photo)
+      if photo.photo_original.attached?
+        { io: StringIO.new(photo.original_bytes), filename: "#{photo.photo.filename.base}.#{Photo::Original::EXTENSIONS.fetch(photo.original_content_type, 'bin')}",
+          content_type: photo.original_content_type }
+      else
+        { io: StringIO.new(photo.photo.download), filename: photo.photo.filename.to_s, content_type: photo.photo.content_type }
       end
     end
   end

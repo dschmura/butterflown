@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_29_145344) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_29_190955) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -314,9 +314,12 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_29_145344) do
     t.boolean "share_details", default: false, null: false
     t.datetime "photo_cleaned_at"
     t.integer "kept_as_memory_id"
+    t.string "original_content_type"
+    t.string "original_key_fingerprint"
     t.index ["contributor_id"], name: "index_memory_resources_on_contributor_id"
     t.index ["kept_as_memory_id"], name: "index_memory_resources_on_kept_as_memory_id"
     t.index ["memory_id"], name: "index_memory_resources_on_memory_id"
+    t.index ["original_key_fingerprint"], name: "index_memory_resources_on_original_key_fingerprint"
     t.check_constraint "kind IN ('written_reflection','photo')", name: "memory_resources_kind_valid"
   end
 

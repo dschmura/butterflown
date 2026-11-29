@@ -6,7 +6,7 @@ RSpec.describe "Code smell: memory photos are served through visibility" do
   # Any stock blob or representation helper, and any signed id: none is needed for a memory photo.
   stock_helper = /\b(rails_(blob|representation|storage_proxy|storage_redirect|service_blob\w*|blob_representation\w*)_(path|url)|signed_id)\b/
   # A generic URL or image helper whose call, across lines, reaches a photo or a memory resource.
-  generic_helper = /\b(url_for|image_tag|polymorphic_url|polymorphic_path)\b\s*\(?[^()]*?\b(photo|memory_resource|resource\.photo)\b/m
+  generic_helper = /\b(url_for|image_tag|polymorphic_url|polymorphic_path)\b\s*\(?[^()]*?\b(photo|photo_original|memory_resource|resource\.photo)\b/m
 
   # The template's direct uploads hand a fresh blob's signed id back to the browser; nothing of a memory's.
   allowed = { "app/controllers/direct_uploads_controller.rb" => "the template's direct-upload endpoint" }
@@ -32,5 +32,7 @@ RSpec.describe "Code smell: memory photos are served through visibility" do
 
     expect(offending.call(planted)).to eq([ 1, 4, 5 ])
     expect(offending.call("<%= image_tag memory_photo_path(resource) %>")).to be_empty
+    expect(offending.call("<%= url_for(resource.photo_original) %>")).to eq([ 1 ])
+    expect(offending.call("<%= link_to 'Original', memory_photo_original_path(resource) %>")).to be_empty
   end
 end
