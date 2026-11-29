@@ -34,7 +34,7 @@ en:
       aria_label: "%{Workspace} navigation"
       section_label: "%{Workspace}"
       strip_heading: "%{Workspace}"
-      overview: "Overview"
+      memories: "Memories"
       projects: "%{Projects}"
       settings: "Settings"
     plans:

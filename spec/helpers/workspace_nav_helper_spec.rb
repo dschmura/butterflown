@@ -127,6 +127,19 @@ RSpec.describe WorkspaceNavHelper, type: :helper do
       expect(personal_labels).to include(I18n.t("workspaces.sidebar.settings"))
     end
 
+    it "leads with the community's memories, marked when they are the page" do
+      ws = create(:workspace, personal: false)
+      viewer = create(:user)
+      ws.memberships.create!(user: viewer, role: owner_role)
+      allow(Current).to receive(:workspace).and_return(ws)
+      allow(Current).to receive(:user).and_return(viewer)
+      allow(helper).to receive(:current_page?) { |path| path == workspace_path(ws) }
+
+      first = helper.workspace_shell_nav_items.first
+
+      expect(first).to include(label: I18n.t("workspaces.sidebar.memories"), href: workspace_path(ws), active: true)
+    end
+
     it "includes Settings (active: false) for an org workspace (3 items)" do
       ws = create(:workspace, personal: false)
       viewer = create(:user)

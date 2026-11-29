@@ -314,7 +314,7 @@ RSpec.describe "Operations workspaces", type: :request do
       post operations_workspace_suspension_path(workspace)
       workspace.unsuspend!
       sign_in(owner)
-      get workspace_path(workspace)
+      get workspace_overview_path(workspace)
       # A plain have_text substring check for "locked" is satisfied by the
       # "UNlocked" row too, since the unsuspend above is what lets this page
       # load at all; the negative lookbehind is what tells the two apart.

@@ -106,7 +106,11 @@ Rails.application.routes.draw do
     resource :notification_readings, only: :create
   end
 
-  resources :workspaces, param: :slug do
+  # A community's home is its memories: workspace_path opens the feed, not the template's Overview. /docs/developer/screens
+  get "workspaces/:slug", to: "workspaces/memories#index", constraints: { slug: /(?!new\z)[^\/]+/ }
+  # The template's Overview (its activity feed) stays reachable by address, out of the sidebar.
+  get "workspaces/:slug/overview", to: "workspaces#show", as: :workspace_overview
+  resources :workspaces, param: :slug, except: :show do
     scope module: :workspaces do
       # Archived is a state, so it is a singular resource: POST archives, DELETE restores (#1007).
       resource :archival, only: [ :create, :destroy ]
@@ -131,6 +135,7 @@ Rails.application.routes.draw do
       get  "joins/:token", to: "joins#show",   as: :join
       post "joins/:token", to: "joins#create"
       resource :settings, only: [ :edit, :update ]
+      resources :memories, only: :show
       resources :projects, param: :slug do
         scope module: :projects do
           resource :archival, only: [ :create, :destroy ]

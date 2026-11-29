@@ -5,6 +5,10 @@ class MemoryPolicy < ApplicationPolicy
     end
   end
 
+  def index?
+    membership.present?
+  end
+
   def show?
     record_in_current_workspace? && Memory.visible_to(user).exists?(record.id)
   end

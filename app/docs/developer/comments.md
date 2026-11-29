@@ -27,7 +27,7 @@ Changing and taking down need a current member of the memory's community (a memb
 `Comment.visible_to(user)` is the one read. Anyone who can see a memory sees its comments, readers and guests included; their presets only stop them writing one.
 
 - **Only with its memory.** A comment is seen only while its memory is, so withdrawing the memory hides its comments from everyone, commenters included, and sharing it again brings them back. A comment on a reflection also needs the reflection in sight, and still the memory: a reflection's writer who keeps their reflection after a withdrawal doesn't keep the comments under it.
-- **Blocks.** Someone's comments are hidden from a person they blocked ("B can't see A's discussion"). For a person who blocked the writer, the comments are shown but collapsed: `collapsed_for?(viewer)`. Never on an anonymous memory's own author's comments: collapsing those for the person who blocked them would say who wrote them, so they read like anyone's.
+- **Blocks.** Someone's comments are hidden from a person they blocked ("B can't see A's discussion"). For a person who blocked the writer, the comments are shown but collapsed: `collapsed_for?(viewer)`, which the memory page reads through `Memory::Reading#folded?` with the same rule (see [screens](/docs/developer/screens)). Never on an anonymous memory's own author's comments: collapsing those for the person who blocked them would say who wrote them, so they read like anyone's.
 - **Removal for cause.** The comments of someone an admin removed for cause ([Leaving](leaving#removal-for-cause)) are hidden, like their memories, unless they are credited anonymously.
 - **Moderation.** A comment hidden by a flag is out of everyone's sight but its writer's.
 

@@ -6,8 +6,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   constants = %i[Memory MemoryResource MemoryAccess Mention]
   calls = %i[memories accesses mentions]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
-  # The exit page is the other door, a removed member's own memories; hidden_for reads through visible_to.
-  readers = %i[visible_to on_exit_page_of hidden_for]
+  # The exit page is the other door; hidden_for and reflections_for read through visible_to.
+  readers = %i[visible_to on_exit_page_of hidden_for reflections_for]
 
   # Files that define the rule, or only build new memories. Reviewed; add with a reason.
   allowed = {
@@ -37,6 +37,13 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/membership/departure.rb" => "unnames pending mentions when someone goes; writes, never shows",
     "app/models/mention.rb" => "defines the model and Mention.visible_to",
     "app/models/workspace/memories.rb" => "declares the association and builds new memories"
+  }
+
+  # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
+  named_inside = {
+    Credit: "a name for a person; reads one membership",
+    Feed: "builds feed cards from memories already read through visible_to",
+    Reading: "reads one memory's resources, comments and mentions through visible_to"
   }
 
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
@@ -83,6 +90,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
           gated = (parent.is_a?(Prism::CallNode) && readers.include?(parent.name) && parent.receiver.equal?(node)) ||
             ancestors.any? { |a| a.is_a?(Prism::CallNode) && a.name == :policy_scope && a.receiver.nil? } ||
             ((parent.is_a?(Prism::ClassNode) || parent.is_a?(Prism::ModuleNode)) && parent.constant_path.equal?(node)) ||
+            (parent.is_a?(Prism::ConstantPathNode) && parent.parent.equal?(node) && node.name == :Memory &&
+              named_inside.key?(parent.name)) ||
             ancestors.any? { |a| a.is_a?(Prism::DefNode) && allowed_methods.fetch(file, {}).key?(a.name) }
           found << "#{file}:#{node.location.start_line}" unless gated
         end
@@ -124,7 +133,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "resource.mentions.pending",
       "memory.resources.each { |resource| resource }",
       "@memory.resources.first",
-      "workspace.memories.first.resources"
+      "workspace.memories.first.resources",
+      "Memory::Visibility",
+      "Memory::LeftBehind.purge"
     ]
     files = planted.each_with_index.to_h { |line, i| [ "app/models/x#{i}.rb", "#{line}\n" ] }
     files["app/views/x/index.html.erb"] = "<% @workspace.memories.each do |memory| %><% end %>\n"
@@ -177,6 +188,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
         Memory.on_exit_page_of(user).exists?(id)
         MemoryResource.visible_to(user).exists?(id)
         memory.resources.visible_to(user)
+        MemoryResource.reflections_for(user).where(memory_id: ids)
+        Memory::Feed.new(page, viewer: user)
+        Memory::Credit.of(person, community: community)
         @project.resources.kept.positioned
         @workspace.memories
           .visible_to(Current.user)
@@ -185,6 +199,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     }
 
     expect(offenders.call(sanctioned)).to be_empty
+  end
+
+  it "names only constants that exist under Memory" do
+    expect(named_inside.keys.reject { |name| Memory.const_defined?(name, false) }).to be_empty
   end
 
   it "lists only files that exist" do

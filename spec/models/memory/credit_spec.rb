@@ -11,6 +11,23 @@ RSpec.describe Memory::Credit, type: :model do
     expect(memory.credit).to have_attributes(name: "Wren Hollis", former_member?: false, anonymous?: false)
   end
 
+  it "reads a community's memberships already loaded, with the same answers, and no query per person" do
+    stayed = create(:membership, workspace: community).user
+    gone = create(:membership, workspace: community).user
+    community.memberships.find_by!(user: gone).leave!(remove_name: true)
+    loaded = Workspace.includes(:memberships).find(community.id)
+
+    queries = []
+    counting = ->(*, payload) { queries << payload[:sql] unless payload[:name] == "SCHEMA" }
+    credits = ActiveSupport::Notifications.subscribed(counting, "sql.active_record") do
+      [ described_class.of(stayed, community: loaded), described_class.of(gone, community: loaded) ]
+    end
+
+    expect(queries).to be_empty
+    expect(credits).to eq([ described_class.of(stayed, community: community), described_class.of(gone, community: community) ])
+    expect(credits.last).to have_attributes(name: nil, former_member?: true)
+  end
+
   it "names someone who left, as a former member" do
     memory
     author_membership.leave!

@@ -164,6 +164,8 @@ search:
     - app/components/ui
 
 ignore_unused:
+  # Butterflown's sidebar has no Projects item; the template's vocabulary spec still reads the key.
+  - 'workspaces.sidebar.projects'
   # Consumed by the UI primitives under app/components/ui — that path is
   # excluded from the scanner ON PURPOSE (every t() there carries an inline
   # default; an app-level key IS the override), and the Lookbook preview

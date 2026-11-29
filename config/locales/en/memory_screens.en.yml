@@ -1,0 +1,42 @@
+en:
+  memories:
+    credit:
+      anonymous: "A community member"
+      former_member: "A former member"
+      former_member_named: "%{name} (former member)"
+  workspaces:
+    memories:
+      audience:
+        only_me: "Only you"
+        specific_people: "Specific people"
+      blocked_fold: "Hidden because you blocked this person"
+      blocked_fold_show: "Show"
+      content_warning: "Content warning: %{label}. Open the memory to read it."
+      content_warning_open: "Content warning: %{label}. Show it"
+      counts:
+        comments:
+          one: "1 comment"
+          other: "%{count} comments"
+        reflections:
+          one: "1 reflection"
+          other: "%{count} reflections"
+      no_reflection_comments: "No comments on this reflection yet."
+      read: "Read the memory"
+      read_context: " from %{credit}, %{date}"
+      read_warning: ", content warning: %{label}"
+      reflection_comments: "Comments on this reflection"
+      with: "With %{names}"
+      index:
+        empty: "Nothing has been shared here yet. When someone shares a memory, it will appear here."
+        heading: "Memories"
+        lede: "Memories shared by the people who were there, newest first. You only ever see what someone chose to share with you."
+        title: "Memories – %{community}"
+      show:
+        back: "Memories"
+        comments: "Comments"
+        heading: "A memory from %{credit}"
+        no_comments: "No comments yet."
+        no_reflections: "No one has reflected on this memory yet."
+        reflections: "Reflections"
+        reflections_lede: "Other people’s own memories of the same moment. Each stands beside the memory, not over it."
+        title: "A memory from %{credit} – %{community}"
