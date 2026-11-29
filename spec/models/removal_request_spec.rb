@@ -188,6 +188,45 @@ RSpec.describe RemovalRequest, type: :model do
       expect { request.escalate!(by: author) }.to raise_error(RemovalRequest::NotEscalatable)
     end
 
+    it "keeps the author's kept, its date and their note, for the admins to read as its history" do
+      request = ask(to: "author")
+      asked_at = request.created_at
+      kept_at = travel(1.day) { request.decide!("kept", by: author, note: "It's my own front door, not theirs").then { Time.current } }
+
+      travel(2.days) { request.escalate!(by: requester) }
+
+      expect(request.reload.author_history).to have_attributes(asked_at: asked_at, answer: "kept",
+        answered_at: be_within(1.second).of(kept_at), note: "It's my own front door, not theirs")
+    end
+
+    it "shows the author's silence when the 3 days ran out, with no answer and no note" do
+      request = ask(to: "author")
+
+      travel(3.days + 1.minute) { RemovalRequest.find(request.id).escalate_overdue! }
+
+      expect(request.reload.author_history).to have_attributes(asked_at: request.created_at, answer: "no answer",
+        answered_at: nil, note: nil)
+    end
+
+    it "has no author history when it went straight to the admins" do
+      expect(ask.author_history).to be_nil
+    end
+
+    it "keeps the author's note encrypted at rest" do
+      request = ask(to: "author").tap { |r| r.decide!("kept", by: author, note: "My own front door") }
+
+      raw = RemovalRequest.connection.select_value("SELECT author_note FROM removal_requests WHERE id = #{request.id}")
+      expect(raw).not_to include("front door")
+    end
+
+    it "takes a note only with the author's kept" do
+      removed = ask(to: "author").tap { |r| r.decide!("removed", by: author, note: "Fine, gone") }
+      other = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+      by_admins = ask(about: other, by: onlooker).tap { |r| r.decide!("kept", by: admin, note: "Nothing wrong") }
+
+      expect([ removed, by_admins ].map { |request| request.reload.author_note }).to eq([ nil, nil ])
+    end
+
     it "happens once, and is logged where only admins read it" do
       request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
       request.escalate!(by: requester)

@@ -14,9 +14,9 @@ class CommentPolicy < ApplicationPolicy
     acting_here? && record.author_id == user.id
   end
 
-  # Its writer, or the memory's author, who keeps their own space.
+  # Its writer, the memory's author, or the writer of the reflection it is under: each keeps their own space.
   def destroy?
-    acting_here? && (record.author_id == user.id || authored?)
+    acting_here? && (record.author_id == user.id || authored? || writes_the_reflection?)
   end
 
   private
@@ -28,6 +28,8 @@ class CommentPolicy < ApplicationPolicy
   end
 
   def authored? = memory&.author_id == user&.id
+
+  def writes_the_reflection? = record.on_reflection? && record.commentable.contributor_id == user.id
 
   # "B can't comment on A's": a reflection's writer blocking them closes it to them, as a memory's author does.
   def blocked_by_the_writer?

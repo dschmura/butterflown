@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_28_212317) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_29_131800) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -182,6 +182,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_212317) do
     t.integer "flagged_author_id"
     t.boolean "anonymous", default: false, null: false
     t.integer "hidden_author_id"
+    t.boolean "hidden_directly", default: false, null: false
     t.index ["flaggable_type", "flaggable_id", "flagger_id"], name: "index_flags_one_per_flagger", unique: true
     t.index ["flaggable_type", "flaggable_id"], name: "index_flags_on_flaggable"
     t.index ["flagged_author_id"], name: "index_flags_on_flagged_author_id"
@@ -463,6 +464,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_28_212317) do
     t.boolean "anonymous", default: false, null: false
     t.datetime "escalated_at"
     t.integer "hidden_author_id"
+    t.datetime "author_kept_at"
+    t.text "author_note"
     t.index ["decided_by_id"], name: "index_removal_requests_on_decided_by_id"
     t.index ["hidden_author_id"], name: "index_removal_requests_on_hidden_author_id"
     t.index ["memory_resource_id", "requester_id"], name: "index_removal_requests_on_memory_resource_id_and_requester_id", unique: true

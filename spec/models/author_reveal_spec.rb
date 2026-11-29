@@ -60,6 +60,15 @@ RSpec.describe AuthorReveal, type: :model do
     expect(reveal(by: sage)).to eq(author)
   end
 
+  it "never goes through an only admin's own direct hide, which is theirs to decide but not to reveal through" do
+    Operatorship.grant!(user: create(:user))
+    own_hide = Flag.hide_directly!(anonymous, by: admin, reason: "Threats in the text")
+
+    expect(own_hide.handled_by?(admin)).to be(true)
+    expect { reveal(through: own_hide) }.to raise_error(ActiveRecord::RecordInvalid)
+    expect(AuthorReveal.count).to eq(0)
+  end
+
   it "is never for the admin who wrote it" do
     create(:membership, :admin, workspace: community)
     theirs = create(:memory, workspace: community, author: admin, visibility: "community", anonymous: true)

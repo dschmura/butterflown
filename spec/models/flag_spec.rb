@@ -217,6 +217,57 @@ RSpec.describe Flag, type: :model, community_members: true do
       expect([ admin, sage ].map { |user| record.handled_by?(user) }).to eq([ false, true ])
     end
 
+    it "marks the flag as a direct hide, which a member's own flag never is" do
+      expect([ Flag.hide_directly!(memory, by: admin, reason: "x"), flag(by: onlooker) ].map(&:hidden_directly?)).to eq([ true, false ])
+    end
+
+    context "in a community with one admin" do
+      let(:operator) { create(:user).tap { |user| Operatorship.grant!(user: user) } }
+
+      it "leaves the decision to that admin, not the operators, who see it in their log" do
+        operator
+        record = Flag.hide_directly!(memory, by: admin, reason: "Shows a home address")
+
+        expect(record.handlers).to eq([ admin ])
+        expect(Moderation::Queue.new(community, admin)).to have_attributes(flags: [ record ])
+        expect(Moderation::OperatorQueue.new(operator)).to have_attributes(flags: [], only_admin_hides: [ record ])
+      end
+
+      it "lets them answer it, and keeps the answer in their log and the operators'" do
+        record = Flag.hide_directly!(memory, by: admin, reason: "Shows a home address")
+        record.resolve!("removed", by: admin)
+
+        expect(Moderation::Log.new(community, admin).entries.map(&:action)).to eq(%w[flag.resolved flag.hidden])
+        expect(Moderation::OperatorQueue.new(operator).only_admin_hides).to eq([ record ])
+        expect(Moderation::OperatorQueue.new(admin).only_admin_hides).to be_empty
+      end
+
+      it "goes to the new admin once there are two, as any direct hide does" do
+        record = Flag.hide_directly!(memory, by: admin, reason: "Shows a home address")
+        sage = community_member(:admin)
+
+        expect(record.handlers).to eq([ sage ])
+        expect(Moderation::OperatorQueue.new(operator).only_admin_hides).to be_empty
+      end
+
+      it "is only for their own direct hide: a flag they raised as anyone else would still goes to the operators" do
+        operator
+        raised = flag(by: admin)
+
+        expect(raised.handlers).to eq([ operator ])
+      end
+
+      it "doesn't cover a hide of a reflection on their own anonymous memory, which is still theirs to stay out of" do
+        operator
+        own = create(:memory, workspace: community, author: admin, visibility: "community", anonymous: true)
+        reflection = create(:memory_resource, memory: own, contributor: author)
+        record = Flag.hide_directly!(reflection, by: admin, reason: "x")
+
+        expect(record.handlers).to eq([ operator ])
+        expect(Moderation::OperatorQueue.new(operator)).to have_attributes(flags: [ record ], only_admin_hides: [])
+      end
+    end
+
     it "needs a reason, and changes nothing without one" do
       expect { Flag.hide_directly!(memory, by: admin, reason: "") }.to raise_error(ActiveRecord::RecordInvalid)
       expect(MemoryResource.visible_to(onlooker)).to match_array(memory.resources)

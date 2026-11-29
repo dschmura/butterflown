@@ -122,6 +122,17 @@ RSpec.describe RemovalRequestPolicy do
     end
   end
 
+  describe "#see_author_history?" do
+    it "lets the admins handling it read what the author said, once it reached them, and nobody else" do
+      request = ask(to: "author").tap { |r| r.decide!("kept", by: author, note: "Mine to keep") }
+      expect(policy(admin, request).see_author_history?).to be(false)
+
+      request.escalate!(by: requester)
+
+      expect([ admin, requester, author, onlooker ].map { |user| policy(user, request).see_author_history? }).to eq([ true, false, false, false ])
+    end
+  end
+
   describe "an operator" do
     let(:operator) { create(:user).tap { |user| Operatorship.grant!(user: user) } }
 

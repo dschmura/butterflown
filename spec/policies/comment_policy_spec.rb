@@ -83,6 +83,17 @@ RSpec.describe CommentPolicy, :community_members do
       expect([ commenter, author, someone ].map { |user| described_class.new(user, record).destroy? }).to eq([ true, true, false ])
     end
 
+    it "also lets a reflection's writer take down a comment under their reflection, and only under theirs" do
+      writer = community_member
+      reflection = create(:memory_resource, memory: shared, contributor: writer)
+      under_theirs = Comment.create!(commentable: reflection, author: commenter, body: "Not how it went")
+      other_reflection = create(:memory_resource, memory: shared, contributor: community_member)
+      under_another = Comment.create!(commentable: other_reflection, author: commenter, body: "Nice")
+
+      expect([ under_theirs, under_another, record ].map { |comment| described_class.new(writer, comment).destroy? }).to eq([ true, false, false ])
+      expect(described_class.new(writer, under_theirs).update?).to be(false)
+    end
+
     it "refuses both from outside the community, or once they have left it" do
       record
       Current.workspace = create(:membership, workspace: create(:workspace), user: commenter).workspace

@@ -18,7 +18,7 @@ A comment is a lightweight acknowledgement: "Oh wow, I didn't know that", "Cool 
 
 - **Comment:** anyone who can see what they are commenting on, whose preset allows it (`may_comment?`: readers and guests can't), in the memory's own community, in their own name. When the author limits comments (`comment_rule: "author"`), only the author. A reflection's writer who blocked someone closes their reflection to that person's comments, as a memory's author does by blocking.
 - **Change it:** only its writer.
-- **Take it down:** its writer, or the memory's author, who keeps their own space.
+- **Take it down:** its writer, the memory's author, or, under a reflection, that reflection's writer: each keeps their own space. A reflection's writer takes down only comments under their own reflection, and changes none.
 
 Changing and taking down need a current member of the memory's community (a membership that is kept: not left or removed), acting from inside it.
 
