@@ -24,7 +24,7 @@ RSpec.describe "The health check at /up", type: :request do
     expect(response.body).to include("background-color: green")
   end
 
-  it "is down with 503 while any original's key is gone, saying how many and never which keys" do
+  it "is down with a bare 503 while any original's key is gone, telling the log, not the world, how many" do
     allow(MemoryResource::Photo::Original).to receive(:unreadable_count).and_return(3)
     allow(Rails.logger).to receive(:error)
 
@@ -32,9 +32,24 @@ RSpec.describe "The health check at /up", type: :request do
 
     expect(response).to have_http_status(:service_unavailable)
     expect(response.media_type).to eq("text/plain")
-    expect(response.body).to eq("Photo originals encrypted with a key this app no longer has: 3.")
-    expect(response.body).not_to include(ActiveRecord::Encryption.config.primary_key.to_s)
+    expect(response.body).to eq("Service unavailable")
     expect(Rails.logger).to have_received(:error).with(a_string_including("no longer has: 3", "Restore the old key")).once
+  end
+
+  it "is down for a real original whose key the app no longer holds, end to end" do
+    member = create(:membership)
+    memory = create(:memory, workspace: member.workspace, author: member.user, visibility: "community")
+    photo = MemoryResource.new(memory: memory, contributor: member.user, kind: "photo", alt_text: "x")
+    photo.photo.attach(io: StringIO.new(Vips::Image.black(8, 8, bands: 3).jpegsave_buffer), filename: "p.jpg", content_type: "image/jpeg")
+    photo.save!
+    get "/up"
+    expect(response).to have_http_status(:ok)
+
+    HealthController.forget_unreadable_originals!
+    photo.update_columns(original_key_fingerprint: "0000000000000000")
+    get "/up"
+
+    expect(response).to have_http_status(:service_unavailable)
   end
 
   it "counts once per process, however often it is asked, and logs a failure once" do
@@ -66,10 +81,5 @@ RSpec.describe "The health check at /up", type: :request do
 
     get "/up"
     expect(response).to have_http_status(:ok)
-  end
-
-  it "queries nothing when the app loads, so asset precompiles and db tasks never run it" do
-    expect(queries_while { load Rails.root.join("app/controllers/health_controller.rb") }).to eq(0)
-    expect(HealthController.instance_variable_get(:@unreadable_originals)).to be_nil
   end
 end

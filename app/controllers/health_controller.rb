@@ -5,10 +5,9 @@ class HealthController < Rails::HealthController
     count = self.class.unreadable_originals
     return super unless count.positive?
 
-    render plain: format(UNREADABLE, count: count), status: :service_unavailable
+    # /up is public: what is wrong goes to the log, which Kamal prints when a deploy's health check fails.
+    render plain: "Service unavailable", status: :service_unavailable
   end
-
-  UNREADABLE = "Photo originals encrypted with a key this app no longer has: %<count>d."
 
   # Keys only change with a restart, and new originals always use a held key, so one answer serves the process.
   # A database error isn't kept: it fails /up as Rails would, and the next check asks again.

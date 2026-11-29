@@ -1129,7 +1129,7 @@ Set `RAILS_HOST` under `env.clear` in `config/deploy.yml` (Kamal) or as a plain 
 
 ## Health check
 
-Kamal hits `/up` on the container to determine if a new version is healthy enough to receive traffic: kamal-proxy asks about once a second until it answers 200 or the deploy times out, then stops asking. Rails 8 ships this endpoint by default (`Rails::HealthController#show`); this app routes it to `HealthController`, Rails' own check that is also down while a photo original's key is missing ([Memories](memories#the-original-encrypted)). The SSL exclusion above keeps it reachable over plain HTTP inside the container's network namespace.
+Kamal hits `/up` on the container to determine if a new version is healthy enough to receive traffic: kamal-proxy asks about once a second until it answers 200 or the deploy times out, then stops asking (as Kamal 2.12's proxy configuration docs describe it). When the first container of the primary role fails, Kamal prints that container's log in the deploy output; `kamal app logs` shows it again. Rails 8 ships this endpoint by default (`Rails::HealthController#show`); this app routes it to `HealthController`, Rails' own check that is also down while a photo original's key is missing ([Memories](memories#the-original-encrypted)). Unlike Rails' stock check, it reads the database once per process, so a database outage during a deploy blocks that deploy, while processes already running are unaffected. The SSL exclusion above keeps it reachable over plain HTTP inside the container's network namespace.
 
 If you customize the health check path, update both:
 
