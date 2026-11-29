@@ -6,7 +6,7 @@ keywords: screens feed memory page reading Memory::Feed Memory::Reading credit a
 
 # Screens
 
-The pages members use to read their community's memories. Posting, reflecting and every other action arrive in later slices; these pages only read.
+The pages members use to read and share their community's memories, and My Butterflown, their home outside any community. Reflecting, commenting and the other actions arrive in later slices.
 
 ## The feed
 
@@ -50,6 +50,26 @@ Inside a community the footer is one quiet line: Privacy, Contact and the copyri
 ### Credits
 
 Every name on these pages comes from a model's `credit` (`Memory::Credit`), shown by `credit_label`: a name, "Name (former member)", "A former member" when they removed their name, or "A community member" for an anonymous memory. A page reads every credit from the community's memberships loaded once, so naming twenty people costs one query, not twenty.
+
+## Sharing a memory
+
+Someone whose preset may post (`MemoryPolicy#create?`) sees a question above the feed, from the list under `workspaces.memories.prompt.questions`, chosen by the day of the year, with a "Share a memory" button. It leads to the form at `/workspaces/:slug/memories/new`; the author changes or deletes a memory from `/workspaces/:slug/memories/:id/edit`, linked from its page.
+
+The form writes through the models, never around them:
+
+- **A new memory** goes through `Workspace#post_memory`, credited to the signed-in author. **A change** goes through `Memory#update`, after `MemoryPolicy#update?`, which only the author passes.
+- **The author's own parts only.** `Memory::Composing` adds `own_resources`, the author's resources alone, and the form's nested attributes go through it. A part is one of the author's resources: their words, or one photo. An id belonging to someone else's resource, such as their [reflection](/docs/developer/memories#reflections) on the memory, is not found, so the form can never reach it. A memory keeps at least one of the author's parts: removing the last is refused (`needs_a_resource`).
+- **Strong parameters** take the visibility, the guests choice, the content warning, the people named, and each part's words or photo fields. They never take the author, the community, anything moderation or deletion sets, or `kept_as_memory_id`. In a community that doesn't allow anonymous posting, `anonymous` is dropped from the parameters, and the model would refuse it even if it got through.
+- **Private by default.** A new memory starts "Only me", and the form says so. Each choice of audience explains itself in a sentence.
+- **Specific people.** The checklist is `Workspace#people_to_name(by:)`: the community's current members, less the author and anyone blocked either way, here or everywhere. Someone blocked simply isn't listed, and naming them anyway (a crafted request) fails with the same words as for someone who isn't a member (`MemoryAccess`). Choosing "Specific people" with nobody ticked asks for someone. Withdrawing from people is changing who can see it.
+- **Anonymous**, offered only where the community allows it, explains itself in the code of conduct's words: an admin can find out who posted it only while a flag or a removal request about it is open, with a reason, logged where the other admins can see it.
+- **Photos.** Alt text is required, with an example. The caption is optional. When and where are optional and stay private unless "Show when and where with the photo" is ticked. A photo is cleaned on the server like any upload, so a refusal (over 20 MB, over 100 megapixels, or one that can't be cleaned) comes back inline in plain words, with everything else the author typed kept; only the file must be chosen again, since a browser never refills a file field.
+- **One content warning** over everything of the author's (`Memory#content_warning=`), previewed as the feed shows it while it's typed. On the memory's page, parts that share one warning fold together behind it.
+- **Deleting** asks first, in plain words: it leaves everyone's view at once, and is gone for good after 90 days, the purge in [memories](/docs/developer/memories). It calls `discard!`, which starts that clock.
+
+## My Butterflown
+
+`/home` is the signed-in home outside any community: the person's drafts (their "Only me" memories) and what they've shared, grouped by community, read through `Memory.visible_to`, so a community they've left drops out. The feed links to it. The sections for mentions, removal requests and activity arrive with their slices.
 
 ## Colour and type
 

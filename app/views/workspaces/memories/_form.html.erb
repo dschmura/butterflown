@@ -1,0 +1,91 @@
+<%# locals: (memory:, workspace:, people:) -%>
+<% parts = memory.own_parts %>
+<% words = parts.find(&:kind_written_reflection?) || memory.new_part("written_reflection") %>
+<% photos = parts.select { |part| part.kind_photo? && part.persisted? } %>
+<% new_photo = parts.find { |part| part.kind_photo? && part.new_record? } || memory.new_part("photo") %>
+<% audiences = %w[only_me specific_people community].map do |value|
+     Struct.new(:value, :text, :hint).new(value, t("workspaces.memories.form.visibility.#{value}"), t("workspaces.memories.form.visibility.#{value}_hint"))
+   end %>
+<%= form_with model: memory, url: memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_memories_path(workspace),
+      scope: :memory, multipart: true, class: "space-y-12", data: { controller: "memory-form" } do |f| %>
+  <%= f.error_summary %>
+
+  <section aria-labelledby="memory-words-heading" class="space-y-4">
+    <h2 id="memory-words-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.words_heading") %></h2>
+    <%= f.fields_for :own_resources, words, child_index: 0 do |w| %>
+      <%= w.hidden_field :id if words.persisted? %>
+      <%= w.hidden_field :kind %>
+      <%= w.text_area :body, label: t("workspaces.memories.form.words_label"), help: t("workspaces.memories.form.words_hint"),
+            rows: 10, class: "font-serif text-lg leading-relaxed" %>
+    <% end %>
+  </section>
+
+  <section aria-labelledby="memory-photos-heading" class="space-y-6">
+    <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
+    <% photos.each_with_index do |photo, index| %>
+      <%= f.fields_for :own_resources, photo, child_index: index + 1 do |p| %>
+        <div class="space-y-4 rounded-lg border border-border bg-surface-raised p-4 sm:p-6" data-memory-photo="<%= photo.id %>">
+          <%= p.hidden_field :id %>
+          <% if photo.ready_to_serve? %>
+            <%= image_tag memory_photo_path(photo), alt: photo.alt_text, class: "max-h-56 rounded-md" %>
+          <% end %>
+          <%= render "workspaces/memories/photo_fields", p: p %>
+          <%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %>
+        </div>
+      <% end %>
+    <% end %>
+    <%= f.fields_for :own_resources, new_photo, child_index: photos.size + 1 do |p| %>
+      <div class="space-y-4 rounded-lg border border-border bg-surface-raised p-4 sm:p-6" data-memory-new-photo>
+        <%= p.hidden_field :kind %>
+        <% if new_photo.errors.any? %>
+          <p class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.form.choose_photo_again") %></p>
+        <% end %>
+        <%= p.file_field :photo, label: photos.any? ? t("workspaces.memories.form.add_another_photo") : t("workspaces.memories.form.add_photo"),
+              help: t("workspaces.memories.form.photo_hint"), accept: "image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif" %>
+        <%= render "workspaces/memories/photo_fields", p: p %>
+      </div>
+    <% end %>
+  </section>
+
+  <section aria-labelledby="memory-warning-heading" class="space-y-4">
+    <h2 id="memory-warning-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.warning_heading") %></h2>
+    <%= f.text_field :content_warning, label: t("workspaces.memories.form.warning_label"), help: t("workspaces.memories.form.warning_hint"),
+          maxlength: 60, data: { memory_form_target: "warning", action: "input->memory-form#preview" } %>
+    <div class="space-y-2">
+      <p class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.form.warning_preview") %></p>
+      <p class="rounded-md bg-surface-sunken px-4 py-3 text-sm text-text-body" aria-live="polite"
+         data-memory-form-target="preview" data-template="<%= t("workspaces.memories.content_warning", label: "%{label}") %>"
+         data-empty="<%= t("workspaces.memories.form.warning_preview_empty") %>">
+        <%= memory.content_warning ? t("workspaces.memories.content_warning", label: memory.content_warning) : t("workspaces.memories.form.warning_preview_empty") %>
+      </p>
+    </div>
+  </section>
+
+  <section aria-labelledby="memory-audience-heading" class="space-y-4">
+    <h2 id="memory-audience-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.audience_heading") %></h2>
+    <p class="text-text-body" data-private-by-default><%= t("workspaces.memories.form.private_by_default") %></p>
+    <%= f.collection_radio_buttons :visibility, audiences, :value, :text, label: t("workspaces.memories.form.visibility.legend"),
+          description_method: :hint %>
+    <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
+    <% if people.any? %>
+      <%= f.collection_checkboxes :person_ids, people, :id, :full_name, include_hidden: false,
+            label: t("workspaces.memories.form.people_legend"), help: t("workspaces.memories.form.people_hint") %>
+    <% else %>
+      <p class="text-sm text-text-body"><%= t("workspaces.memories.form.no_people") %></p>
+    <% end %>
+    <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label"), help: t("workspaces.memories.form.guests_hint") %>
+  </section>
+
+  <% if workspace.anonymous_posting? %>
+    <section aria-labelledby="memory-anonymous-heading" class="space-y-4">
+      <h2 id="memory-anonymous-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.anonymous_heading") %></h2>
+      <%= f.checkbox :anonymous, label: t("workspaces.memories.form.anonymous_label"), help: t("workspaces.memories.form.anonymous_hint") %>
+    </section>
+  <% end %>
+
+  <div class="flex flex-wrap items-center gap-4">
+    <%= f.submit t("workspaces.memories.form.save") %>
+    <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
+          class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+  </div>
+<% end %>

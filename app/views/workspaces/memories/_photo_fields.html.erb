@@ -1,0 +1,8 @@
+<%# locals: (p:) -%>
+<%= p.text_field :alt_text, label: t("workspaces.memories.form.alt_label"), help: t("workspaces.memories.form.alt_hint") %>
+<%= p.text_field :body, label: t("workspaces.memories.form.caption_label"), help: t("workspaces.memories.form.caption_hint") %>
+<div class="grid gap-4 sm:grid-cols-2">
+  <%= p.text_field :taken_on, label: t("workspaces.memories.form.taken_on_label"), help: t("workspaces.memories.form.taken_on_hint") %>
+  <%= p.text_field :place, label: t("workspaces.memories.form.place_label") %>
+</div>
+<%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %>

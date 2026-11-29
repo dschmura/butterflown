@@ -15,7 +15,7 @@ RSpec.describe Memory::Reading, community_members: true do
 
     reading = described_class.new(memory, viewer: member_in(community))
 
-    expect(reading.own_resources.map(&:body)).to eq([ "The author's words." ])
+    expect(reading.author_parts.map(&:body)).to eq([ "The author's words." ])
     expect(reading.reflections.map(&:resource)).to eq([ seen ])
     expect(reading.reflections.map { |reflection| reflection.resource.credit.name }).to eq([ seen.contributor.full_name ])
   end

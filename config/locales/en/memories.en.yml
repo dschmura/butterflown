@@ -39,6 +39,16 @@ en:
       memory:
         anonymous: "Post anonymously"
         author: "Author"
+        person_ids: "The people you share it with"
+        visibility: "Who can see it"
+      memory/own_resources: &memory_parts
+        alt_text: "The photo's description"
+        body: "Your words"
+        content_warning: "The content warning"
+        photo: "The photo"
+        place: "Where"
+        taken_on: "When"
+      memory/resources: *memory_parts
       memory_resource:
         body: "Words"
         photo: "Photo"
@@ -54,7 +64,9 @@ en:
               has_mentions: "can't be chosen once people are mentioned in this memory"
             base:
               community_read_only: "This community is read-only, so new memories can't be added"
-              needs_a_resource: "A memory needs at least one photo or reflection"
+              needs_a_resource: "A memory needs some words or a photo"
+            person_ids:
+              blank: "needs at least one person: choose who to share it with"
         block:
           attributes:
             blocked:

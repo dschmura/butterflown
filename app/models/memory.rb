@@ -9,6 +9,7 @@ class Memory < ApplicationRecord
   include Moderated
   include Taggable
   include Browsing
+  include Composing
 
   # Every comment under the memory or under a reflection on it; the reflections' own go first, with them.
   has_many :comments, dependent: :destroy
@@ -22,7 +23,7 @@ class Memory < ApplicationRecord
   RULES = %w[viewers author].freeze
 
   belongs_to :author, class_name: "User"
-  has_many :resources, -> { order(:id) }, class_name: "MemoryResource", inverse_of: :memory, dependent: :destroy
+  has_many :resources, -> { order(:id) }, class_name: "MemoryResource", inverse_of: :memory, dependent: :destroy, autosave: true
 
   enum :visibility, AUDIENCES.index_by(&:itself), instance_methods: false, scopes: false, validate: true
   enum :comment_rule, RULES.index_by(&:itself), instance_methods: false, scopes: false, validate: true

@@ -8,3 +8,6 @@
 # and its name to PAGES.
 root to: "pages#show", defaults: { id: "home" }
 resources :pages, only: :show, path: "", constraints: { id: /about|privacy|contact/ }
+
+# My Butterflown: the signed-in home outside any community. /docs/developer/screens
+resource :home, only: :show

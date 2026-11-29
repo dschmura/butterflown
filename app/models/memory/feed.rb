@@ -18,7 +18,7 @@ class Memory
     private
 
     def entry_for(memory)
-      own = own_resources.fetch(memory.id, [])
+      own = author_parts.fetch(memory.id, [])
       shown = [ own.find(&:kind_written_reflection?), own.find(&:ready_to_serve?) ]
       Entry.new(memory: memory, words: shown.first, photo: shown.last,
         warning: shown.compact.filter_map(&:content_warning).first,
@@ -27,8 +27,8 @@ class Memory
 
     def ids = @page.map(&:id)
 
-    def own_resources
-      @own_resources ||= begin
+    def author_parts
+      @author_parts ||= begin
         found = MemoryResource.visible_to(@viewer).where(memory_id: ids).order(:id).to_a
           .select { |resource| resource.contributor_id == author_of(resource.memory_id) }
         photos = found.select(&:kind_photo?)
