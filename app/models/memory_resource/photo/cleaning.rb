@@ -58,7 +58,8 @@ class MemoryResource < ApplicationRecord
       # An image's label, or none to speak of: a desktop browser sends an iPhone's HEIC as a generic file.
       def image_label?(type) = ApplicationRecord::IMAGE_CONTENT_TYPES.include?(type) || GENERIC_LABELS.include?(type)
 
-      # What the bytes are, whatever they were labelled. Marcel leaves the stream where it found it.
+      # What the bytes are, whatever they were labelled: a prefilter only, since junk named .heic sniffs by its
+      # extension; decoding is the real gate. Marcel leaves the stream where it found it.
       def sniffed_type(upload) = Marcel::MimeType.for(upload[:io], name: upload[:filename])
 
       def jpeg_name(filename) = "#{File.basename(filename.presence || 'photo', '.*')}.jpg"

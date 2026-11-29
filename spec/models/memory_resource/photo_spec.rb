@@ -69,7 +69,7 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       expect(ActiveStorage::Blob.count).to eq(1)
     end
 
-    it "takes the HEIC and HEIF files a phone or camera exports, labelled either way, as JPEGs" do
+    it "stores the sample HEIC and HEIF files, labelled image/heic and image/heif, as JPEGs ready to serve" do
       fixtures = Rails.root.join("spec/fixtures/files/hotcell")
       photos = [ [ "sample.heic", "image/heic" ], [ "sample.heif", "image/heif" ] ].map do |name, type|
         photo_on(memory, by: author, bytes: fixtures.join(name).binread, filename: name, content_type: type)
@@ -86,6 +86,13 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
 
       expect(photos.map { |photo| photo.photo.blob.content_type }).to eq(%w[image/jpeg image/jpeg])
       expect(photos.map { |photo| embedded_location?(photo.photo.download) }).to eq([ false, false ])
+    end
+
+    it "takes an image mislabelled as another image type, stored as a JPEG without its location" do
+      photo = photo_on(memory, by: author, bytes: png_with_location, filename: "IMG_0042.HEIC", content_type: "image/heic")
+
+      expect(photo.photo.blob).to have_attributes(content_type: "image/jpeg", filename: ActiveStorage::Filename.new("IMG_0042.jpg"))
+      expect(embedded_location?(photo.photo.download)).to be(false)
     end
 
     it "takes a generic file that is an image, whatever its name" do
@@ -108,10 +115,17 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
 
     it "is refused, and nothing stored, when it isn't an image it can clean" do
       [ [ "<svg xmlns='http://www.w3.org/2000/svg'/>", "a.svg", "image/svg+xml" ],
-        [ "<html><body>not a photo</body></html>", "a.jpg", "image/jpeg" ],
-        [ jpeg_with_location, "a.jpg", "text/html" ] ].each do |bytes, filename, content_type|
+        [ "<html><body>not a photo</body></html>", "a.jpg", "image/jpeg" ] ].each do |bytes, filename, content_type|
         expect { photo_on(memory, by: author, bytes: bytes, filename: filename, content_type: content_type) }
           .to raise_error(ActiveRecord::RecordInvalid), filename
+      end
+      expect(ActiveStorage::Blob.count).to eq(0)
+    end
+
+    it "refuses a real photo labelled as something other than an image, whatever it holds" do
+      [ [ jpeg_with_location, "a.jpg" ], [ heic_with_location, "IMG_0042.HEIC" ] ].each do |bytes, filename|
+        expect { photo_on(memory, by: author, bytes: bytes, filename: filename, content_type: "text/html") }
+          .to raise_error(ActiveRecord::RecordInvalid, /couldn't be cleaned/i), filename
       end
       expect(ActiveStorage::Blob.count).to eq(0)
     end
