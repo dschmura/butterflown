@@ -134,26 +134,103 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
     expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
   end
 
-  it "isn't offered when the original is out of sight only because its author blocked them" do
-    Block.create!(workspace: community, blocker: author, blocked: writer)
+  # Question 74: offered whatever took the original from them, and it looks the same whatever the reason.
+  describe "when a block or a removal for cause takes the original from them" do
+    it "is offered when the author blocked the writer, which hides the original" do
+      Block.create!(workspace: community, blocker: author, blocked: writer)
 
-    expect(reflection.keepable_by?(writer)).to be(false)
+      expect(reflection.original_withdrawn_for?(writer)).to be(true)
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "is offered when the author's block is an everywhere block" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: author, blocked: writer, everywhere: true)
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "is offered when the writer blocked the author" do
+      Block.create!(workspace: community, blocker: writer, blocked: author)
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "isn't offered for a block between other people" do
+      Block.create!(workspace: community, blocker: viewer, blocked: writer)
+      Block.create!(workspace: community, blocker: writer, blocked: viewer)
+      Block.create!(workspace: community, blocker: author, blocked: viewer)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "isn't offered for the writer's block in another community" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: writer, blocked: author)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "is offered when the writer's block, made in another community, is an everywhere block" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: writer, blocked: author, everywhere: true)
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+
+    it "is offered when the author was removed for cause, which hides their named original" do
+      community.memberships.find_by!(user: author).remove_for_cause!(by: community_member(:admin), reason: "Harassment")
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+      expect { keep }.to change(Memory, :count).by(1)
+    end
+
+    it "keeps the same offer whatever the reason, so it never says why the original went" do
+      reasons = {
+        deleted: -> { memory.discard! },
+        withdrawn: -> { memory.update!(visibility: "only_me") },
+        blocked: -> { Block.create!(workspace: community, blocker: author, blocked: writer) },
+        removed_for_cause: -> { community.memberships.find_by!(user: author).remove_for_cause!(by: community_member(:admin), reason: "x") }
+      }
+      offers = reasons.transform_values do |reason|
+        reason.call
+        offer = [ reflection.reload.keepable_by?(writer), ReflectionPolicy.new(writer, reflection).tap { Current.workspace = community }.keep_as_memory? ]
+        Memory.find(memory.id).update_columns(discarded_at: nil, visibility: "community")
+        Block.delete_all
+        community.memberships.find_by!(user: author).update_columns(departure: nil, discarded_at: nil)
+        offer
+      end
+
+      expect(offers.values.uniq).to eq([ [ true, true ] ])
+    end
   end
 
-  it "is still offered when the writer blocked the author, or someone else blocked the writer, and the author withdrew it" do
-    Block.create!(workspace: community, blocker: writer, blocked: author)
-    Block.create!(workspace: community, blocker: viewer, blocked: writer)
-    memory.update!(visibility: "only_me")
+  describe "when moderation hid something" do
+    it "isn't offered while moderation holds the whole original, whatever else took it" do
+      Flag.hide_directly!(memory, by: community_member(:admin), reason: "Shows an address")
+      memory.discard!
 
-    expect(reflection.keepable_by?(writer)).to be(true)
-  end
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
 
-  it "isn't offered when its author was removed for cause, unless the author had deleted it" do
-    community.memberships.find_by!(user: author).remove_for_cause!(by: community_member(:admin), reason: "Harassment")
+    it "isn't offered when moderation hid the original's own words" do
+      memory.resources.first.hide!
+      Block.create!(workspace: community, blocker: author, blocked: writer)
 
-    expect(reflection.keepable_by?(writer)).to be(false)
-    memory.discard!
-    expect(reflection.keepable_by?(writer)).to be(true)
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "is offered again once the admins answer the hold kept" do
+      flag = Flag.hide_directly!(memory, by: community_member(:admin), reason: "x")
+      memory.discard!
+      flag.resolve!("kept", by: community_member(:admin))
+
+      expect(reflection.reload.keepable_by?(writer)).to be(true)
+    end
   end
 
   it "isn't offered for a reflection moderation hid" do

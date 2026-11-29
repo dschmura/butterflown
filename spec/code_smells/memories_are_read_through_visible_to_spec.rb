@@ -41,7 +41,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # only opens a namespace is never a read.
   allowed_methods = {
     "app/models/memory_resource/keeping.rb" => {
-      photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it"
+      photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
+      held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them"
     }
   }
 

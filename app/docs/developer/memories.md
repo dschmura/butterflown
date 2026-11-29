@@ -70,7 +70,8 @@ A reflection is a memory attached to another memory, so when the original goes, 
 
 `keepable_by?(writer)` decides when it is offered, and `keep_as_memory!` asks it again under the reflection's row lock, so no caller that skips `ReflectionPolicy#keep_as_memory?` gets around it:
 
-- **Only when the author deleted the original (`discard!`), or withdrew it from them (narrowed its visibility so they are no longer in its audience).** Not while they can still see it, and not when it is out of their sight only because its author blocked them or was removed for cause (unless the author had deleted it).
+- **Once the original is out of their sight, whatever the reason** (`original_withdrawn_for?`): the author deleted it (`discard!`), withdrew it from them (narrowed its visibility so they are no longer in its audience), blocked them, or was removed for cause, which hides their named memories. Also when the writer blocked the author, here or everywhere. The offer looks the same whatever the reason, so its presence never tells the writer why the original went. An anonymous original stays in sight after a removal for cause, so nothing is offered then. Not while they can still see it.
+- **Never while moderation holds the original** (`held_by_moderation?`): a hide of the author's own words on it, which a hide of the whole memory also makes, whatever else took it from them. Once the admins answer kept or changed, it is offered again.
 - **Only their own written reflection,** while they still see it: a member of an open community that takes new memories, with a preset that may post them, and not hidden by moderation.
 - **Once.** The reflection records the memory it became (`kept_as_memory`). If they delete that memory, whether the app's delete (`discard!`) or for good, it is offered again.
 

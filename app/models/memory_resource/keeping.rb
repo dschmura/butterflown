@@ -10,12 +10,12 @@ class MemoryResource < ApplicationRecord
       belongs_to :kept_as_memory, class_name: "Memory", optional: true
     end
 
-    # Out of their sight because its author deleted it or took it back, not because a block or a removal
-    # for cause hides it; while they still see the reflection, may post memories there, and only once.
+    # Once the original is out of their sight, or they blocked its author, whatever the reason, so the offer
+    # never says why; not while moderation holds it. While they see the reflection, may post there, and once.
     def keepable_by?(user)
       reflection? && user.present? && contributor_id == user.id && not_kept_yet? && hidden_at.nil? &&
-        may_post_there?(user) && MemoryResource.visible_to(user).exists?(id) &&
-        (memory.discarded? || withdrawn_by_its_author_from?(user))
+        may_post_there?(user) && MemoryResource.visible_to(user).exists?(id) && !held_by_moderation? &&
+        (original_withdrawn_for?(user) || blocked_the_author?(user))
     end
 
     # Returns the new memory; the reflection stays with the original until that is gone.
@@ -42,18 +42,13 @@ class MemoryResource < ApplicationRecord
       memory.workspace.memberships.kept.find_by(user: user)&.may_post_memories? == true
     end
 
-    def withdrawn_by_its_author_from?(user)
-      original_withdrawn_for?(user) && !blocked_by_the_author?(user) && !author_removed_for_cause?
-    end
-
-    def blocked_by_the_author?(user)
-      Block.where(blocker_id: memory.author_id, blocked: user)
+    def blocked_the_author?(user)
+      Block.where(blocker: user, blocked_id: memory.author_id)
         .merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).exists?
     end
 
-    def author_removed_for_cause?
-      memory.workspace.memberships.exists?(user_id: memory.author_id, departure: "removed_for_cause")
-    end
+    # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.
+    def held_by_moderation? = memory.resources.where(contributor_id: memory.author_id).where.not(hidden_at: nil).exists?
 
     def written_part = { kind: "written_reflection", body: body }
 
