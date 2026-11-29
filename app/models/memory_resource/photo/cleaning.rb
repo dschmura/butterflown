@@ -9,6 +9,7 @@ class MemoryResource < ApplicationRecord
       # APP1 holds EXIF and XMP, APP13 holds IPTC: none may survive cleaning.
       METADATA_SEGMENTS = [ 0xE1, 0xED ].freeze
       START_OF_SCAN = 0xDA
+      GENERIC_LABELS = [ "", "application/octet-stream" ].freeze
 
       module_function
 
@@ -24,7 +25,7 @@ class MemoryResource < ApplicationRecord
 
       # The cleaned JPEG's bytes, or nil when it isn't an image it may decode, or anything is left behind.
       def clean(upload)
-        return unless ApplicationRecord::IMAGE_CONTENT_TYPES.include?(upload[:content_type])
+        return unless image_label?(upload[:content_type]) && ApplicationRecord::IMAGE_CONTENT_TYPES.include?(sniffed_type(upload))
         return unless STRIPPING_TRANSFORMERS.include?(ActiveStorage.variant_transformer&.name)
 
         cleaned = Tempfile.create([ "upload", File.extname(upload[:filename]) ], binmode: true) do |source|
@@ -53,6 +54,13 @@ class MemoryResource < ApplicationRecord
         end
         false
       end
+
+      # An image's label, or none to speak of: a desktop browser sends an iPhone's HEIC as a generic file.
+      def image_label?(type) = ApplicationRecord::IMAGE_CONTENT_TYPES.include?(type) || GENERIC_LABELS.include?(type)
+
+      # What the bytes are, whatever they were labelled: a prefilter only, since junk named .heic sniffs by its
+      # extension; decoding is the real gate. Marcel leaves the stream where it found it.
+      def sniffed_type(upload) = Marcel::MimeType.for(upload[:io], name: upload[:filename])
 
       def jpeg_name(filename) = "#{File.basename(filename.presence || 'photo', '.*')}.jpg"
     end
