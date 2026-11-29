@@ -1,5 +1,5 @@
-# A photo's original upload, decrypted for its contributor and nobody else: not the memory's author, an admin
-# or an operator. Anyone else, or a file that won't decrypt, gets not found. See /docs/developer/memories.
+# A photo's original, decrypted for its contributor alone; anyone else, a photo moderation hid, or a file that
+# won't decrypt gets not found. See /docs/developer/memories.
 module MemoryPhotos
   class OriginalsController < ApplicationController
     # It sets no-store for HTML only; an original sets its own headers.
@@ -7,7 +7,7 @@ module MemoryPhotos
 
     def show
       photo = MemoryResource.where(contributor: Current.user, kind: "photo").find_by(id: params[:memory_photo_id])
-      return head :not_found unless photo&.photo_original&.attached?
+      return head :not_found unless photo&.photo_original&.attached? && !photo.hidden?
 
       bytes = photo.original_bytes
       response.headers["Cache-Control"] = "private, no-store"

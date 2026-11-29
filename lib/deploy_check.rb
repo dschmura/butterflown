@@ -9,14 +9,20 @@ class DeployCheck
   HOME_LABELS = { "env" => "deploy.yml env", "credentials" => "credentials", "kamal_secret" => "Kamal secret", "dns" => "DNS", "dashboard" => "dashboard" }.freeze
   INPUTS_PAGE = "/docs/developer/required-production-config"
 
-  def initialize(root:, destination: nil, compact: false)
+  ORIGINALS_REFUSAL = "Photo originals encrypted with a key this app no longer has: %<count>d. They cannot be read again. " \
+    "Restore the old key to active_record_encryption.primary_key before deploying."
+
+  # unreadable_originals: how many photo originals this environment's database holds under a key its credentials
+  # no longer have (/docs/developer/memories).
+  def initialize(root:, destination: nil, compact: false, unreadable_originals: -> { MemoryResource::Photo::Original.unreadable_count })
     @root = Pathname(root)
     @destination = destination.presence
     @compact = compact
+    @unreadable_originals = unreadable_originals
   end
 
   def refusals
-    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal ].compact.uniq
+    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal, originals_refusal ].compact.uniq
   end
 
   def warnings
@@ -34,6 +40,14 @@ class DeployCheck
   end
 
   private
+
+  # A database this environment can't reach, or one not migrated yet, holds no originals to lose.
+  def originals_refusal
+    count = @unreadable_originals.call
+    format(ORIGINALS_REFUSAL, count: count) if count.positive?
+  rescue ActiveRecord::ActiveRecordError
+    nil
+  end
 
   def verdict = refusals.empty? ? "Nothing here stops a deploy." : "#{refusals.size} #{refusals.one? ? 'problem stops' : 'problems stop'} a deploy."
 

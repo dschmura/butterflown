@@ -30,12 +30,12 @@ class MemoryResource < ApplicationRecord
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?
 
     # The exact upload, decrypted. Raises Original::Unreadable for a file changed or not encrypted by this app.
-    def original_bytes = Original.decrypt(photo_original.download)
+    def original_bytes = Original.decrypt(photo_original.download, owner_id: contributor_id)
 
     # Its contributor's account deleted: the cleaned photo stays credited, the original goes.
     def let_the_original_go!
       photo_original.purge_later if photo_original.attached?
-      update_columns(original_content_type: nil)
+      update_columns(original_content_type: nil, original_key_fingerprint: nil)
     end
 
     private
@@ -61,9 +61,10 @@ class MemoryResource < ApplicationRecord
     # Only once cleaning has taken it, encrypted in memory: no plaintext reaches storage or a file of ours.
     def keep_the_original(upload)
       upload[:io].rewind
-      @kept_original = { io: StringIO.new(Original.encrypt(upload[:io].read)), **Original::STORED_AS }
+      @kept_original = { io: StringIO.new(Original.encrypt(upload[:io].read, owner_id: contributor_id)), **Original::STORED_AS }
       self.photo_original = @kept_original
       self.original_content_type = Cleaning.sniffed_type(upload)
+      self.original_key_fingerprint = Original.fingerprint(Original.key)
     end
 
     def clean_or_refuse(upload)
