@@ -75,10 +75,13 @@ class Flag < ApplicationRecord
     end
   end
 
+  # Re-checks under the lock who handles it, since an only admin's own direct hide moves when a second admin
+  # arrives. The direct hide's own first hide, as it is filed, is its flagger's.
   def hide_now!(by:)
     transaction do
       lock!
       raise AlreadyResolved unless open?
+      raise NotTheirsToHandle unless handled_by?(by) || (hidden_directly? && hid_at.nil? && by == flagger)
 
       update!(hid_at: hid_at || Time.current)
       flagged_items.each(&:hide!)

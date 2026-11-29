@@ -1,12 +1,13 @@
 module Moderation
-  # An item admins handle and close once. Includers define #involved, everyone the item is about.
-  # See /docs/developer/moderation.
+  # An item admins handle and close once, re-checking under its lock who handles it. Includers define
+  # #involved, everyone the item is about. See /docs/developer/moderation.
   module Handled
     extend ActiveSupport::Concern
 
     include Audited
 
     class AlreadyResolved < StandardError; end
+    class NotTheirsToHandle < StandardError; end
 
     included do
       belongs_to :resolved_by, class_name: "User", optional: true
@@ -30,6 +31,7 @@ module Moderation
       transaction do
         lock!
         raise AlreadyResolved unless open?
+        raise NotTheirsToHandle unless handled_by?(by)
 
         update!(resolved_by: by, resolved_at: Time.current, **attributes)
         yield if block_given?

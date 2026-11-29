@@ -127,9 +127,12 @@ RSpec.describe RemovalRequestPolicy do
       request = ask(to: "author").tap { |r| r.decide!("kept", by: author, note: "Mine to keep") }
       expect(policy(admin, request).see_author_history?).to be(false)
 
+      routed_away = create(:membership, :admin, workspace: community).user
+      Block.create!(workspace: community, blocker: requester, blocked: routed_away)
       request.escalate!(by: requester)
 
-      expect([ admin, requester, author, onlooker ].map { |user| policy(user, request).see_author_history? }).to eq([ true, false, false, false ])
+      expect([ admin, routed_away, requester, author, onlooker ].map { |user| policy(user, request).see_author_history? })
+        .to eq([ true, false, false, false, false ])
     end
   end
 

@@ -191,7 +191,10 @@ RSpec.describe RemovalRequest, type: :model do
     it "keeps the author's kept, its date and their note, for the admins to read as its history" do
       request = ask(to: "author")
       asked_at = request.created_at
-      kept_at = travel(1.day) { request.decide!("kept", by: author, note: "It's my own front door, not theirs").then { Time.current } }
+      kept_at = travel(1.day) do
+        request.decide!("kept", by: author, note: "It's my own front door, not theirs")
+        Time.current
+      end
 
       travel(2.days) { request.escalate!(by: requester) }
 
@@ -216,10 +219,12 @@ RSpec.describe RemovalRequest, type: :model do
       request = ask(to: "author").tap { |r| r.decide!("kept", by: author, note: "My own front door") }
 
       raw = RemovalRequest.connection.select_value("SELECT author_note FROM removal_requests WHERE id = #{request.id}")
+      expect(raw).to be_present
       expect(raw).not_to include("front door")
+      expect(request.reload.author_note).to eq("My own front door")
     end
 
-    it "takes a note only with the author's kept" do
+    it "keeps no note with the author's removed, or with an admin's kept" do
       removed = ask(to: "author").tap { |r| r.decide!("removed", by: author, note: "Fine, gone") }
       other = create(:memory, workspace: community, author: author, visibility: "community").resources.first
       by_admins = ask(about: other, by: onlooker).tap { |r| r.decide!("kept", by: admin, note: "Nothing wrong") }
