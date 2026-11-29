@@ -253,4 +253,63 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
 
     expect(reflection.keepable_by?(writer)).to be(false)
   end
+
+  describe "on an anonymous original" do
+    let(:community) { create(:workspace, max_members: 30, anonymous_posting: true) }
+    let(:memory) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
+
+    def original_in_sight? = Memory.visible_to(writer).hiding_authors_blocked_by(writer).exists?(memory.id)
+
+    it "isn't offered when the writer blocks the author, whose anonymous original stays in their sight" do
+      Block.create!(workspace: community, blocker: writer, blocked: author)
+
+      expect(original_in_sight?).to be(true)
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "isn't offered when the writer blocks the author everywhere" do
+      elsewhere = create(:workspace)
+      [ writer, author ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      Block.create!(workspace: elsewhere, blocker: writer, blocked: author, everywhere: true)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "isn't offered when the writer blocked an anonymous author later removed for cause" do
+      Block.create!(workspace: community, blocker: writer, blocked: author)
+      community.memberships.find_by!(user: author).remove_for_cause!(by: community_member(:admin), reason: "x")
+
+      expect(original_in_sight?).to be(true)
+      expect(reflection.keepable_by?(writer)).to be(false)
+    end
+
+    it "is offered once its author deletes it, as for any original" do
+      memory.discard!
+
+      expect(reflection.keepable_by?(writer)).to be(true)
+    end
+  end
+
+  # The offer must never appear while the original is in the writer's sight, or it would say something about
+  # who wrote it or what they did.
+  it "is never offered while the original is in the writer's sight, whatever happened" do
+    anonymous_community = create(:workspace, max_members: 30, anonymous_posting: true)
+    cases = {
+      named_and_shared: -> { [ memory, reflection ] },
+      writer_blocked_anonymous_author: lambda {
+        original = create(:memory, workspace: anonymous_community, author: create(:membership, workspace: anonymous_community).user,
+          visibility: "community", anonymous: true)
+        create(:membership, workspace: anonymous_community, user: writer) unless anonymous_community.memberships.exists?(user: writer)
+        kept = original.add_reflection(by: writer, body: "I was there")
+        Block.create!(workspace: anonymous_community, blocker: writer, blocked: original.author)
+        [ original, kept ]
+      }
+    }
+    cases.each do |name, setup|
+      original, kept = setup.call
+      in_sight = Memory.visible_to(writer).hiding_authors_blocked_by(writer).exists?(original.id)
+
+      expect([ in_sight, kept.keepable_by?(writer) ]).to eq([ true, false ]), name.to_s
+    end
+  end
 end

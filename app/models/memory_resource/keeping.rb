@@ -10,12 +10,12 @@ class MemoryResource < ApplicationRecord
       belongs_to :kept_as_memory, class_name: "Memory", optional: true
     end
 
-    # Once the original is out of their sight, or they blocked its author, whatever the reason, so the offer
-    # never says why; not while moderation holds it. While they see the reflection, may post there, and once.
+    # Once the original is out of their sight, whatever the reason, so the offer never says why; never while
+    # it is in sight; not while moderation holds it. While they see the reflection, may post there, and once.
     def keepable_by?(user)
       reflection? && user.present? && contributor_id == user.id && not_kept_yet? && hidden_at.nil? &&
         may_post_there?(user) && MemoryResource.visible_to(user).exists?(id) && !held_by_moderation? &&
-        (original_withdrawn_for?(user) || blocked_the_author?(user))
+        original_out_of_sight_for?(user)
     end
 
     # Returns the new memory; the reflection stays with the original until that is gone.
@@ -42,9 +42,10 @@ class MemoryResource < ApplicationRecord
       memory.workspace.memberships.kept.find_by(user: user)&.may_post_memories? == true
     end
 
-    def blocked_the_author?(user)
-      Block.where(blocker: user, blocked_id: memory.author_id)
-        .merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).exists?
+    # As their feed shows it: their own block of a named author hides it too, never an anonymous one, which
+    # stays in sight so that blocking someone can't say who wrote it.
+    def original_out_of_sight_for?(user)
+      !Memory.visible_to(user).hiding_authors_blocked_by(user).exists?(memory_id)
     end
 
     # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.
