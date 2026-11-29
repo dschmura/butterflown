@@ -42,6 +42,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
   # only opens a namespace is never a read.
   allowed_methods = {
+    "app/controllers/health_controller.rb" => {
+      unreadable_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"
+    },
     "lib/deploy_check.rb" => {
       initialize: "defaults to counting photo originals by their key's fingerprint; never reads one"
     },
@@ -144,12 +147,24 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     expect(offenders.call(file => source)).to eq([ "#{file}:3" ])
   end
 
+  # Defined in the source, as an instance or class method, by its exact name: `?` and `!` included.
+  defines = ->(source, method) { source.match?(/def (self\.)?#{Regexp.escape(method.to_s)}(?![\w?!])/) }
+
   it "keeps every allowed method in its file" do
     missing = allowed_methods.flat_map do |file, methods|
-      methods.keys.reject { |method| Rails.root.join(file).read.match?(/def #{method}\b/) }.map { |method| "#{file}##{method}" }
+      methods.keys.reject { |method| defines.call(Rails.root.join(file).read, method) }.map { |method| "#{file}##{method}" }
     end
 
     expect(missing).to be_empty
+  end
+
+  it "finds an allowed method by its exact name, whether an instance or a class method" do
+    expect(defines.call("def self.unreadable_originals\n", :unreadable_originals)).to be(true)
+    expect(defines.call("def held_by_moderation? = true\n", :held_by_moderation?)).to be(true)
+    expect(defines.call("def held_by_moderation = true\n", :held_by_moderation?)).to be(false)
+    expect(defines.call("def held_by_moderation_x? = true\n", :held_by_moderation?)).to be(false)
+    expect(defines.call("def photo_parts_old\n", :photo_parts)).to be(false)
+    expect(defines.call("def photo_parts!\n", :photo_parts)).to be(false)
   end
 
   it "lets the sanctioned reads through" do
