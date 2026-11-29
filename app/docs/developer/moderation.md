@@ -56,6 +56,8 @@ Not the same as moderation's [hide](#hiding): that takes something out of everyo
 
 `counting_hidden_for_me: true` reads as "count what they hid for themselves as still in sight": it sets their personal hides aside. A step that asks whether *someone else* could see a memory, such as mentioning them, asks with it, so it answers the same whether or not they hid it, and never tells anyone that they did.
 
+A personal hide never costs anyone a moderation right. Flagging (`Flag`, `FlagPolicy#create?` and `#hide_directly?`) and asking for a removal (`RemovalRequestPolicy#create?`) count what the person hid, and handling a flag, a request or a reveal never reads through it. Moderation screens must load their items through these moderation checks, not through `policy_scope` with hides applied. The mentioned person's own pending mentions (`Mention.awaiting_answer_from(user)`) count their hides too, so a mention of them on a memory they hid still waits for their answer instead of lapsing unseen. `spec/code_smells/personal_hides_are_set_aside_only_where_allowed_spec.rb` holds the list of places that may set hides aside.
+
 ## Hiding
 
 Several items can hide one resource, so `MemoryResource#bring_back!` clears `hidden_at` only when none still does. What keeps it hidden:

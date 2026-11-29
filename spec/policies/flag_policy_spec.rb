@@ -82,4 +82,26 @@ RSpec.describe FlagPolicy do
 
     expect([ admin, sage, flagger ].map { |user| policy(user, record).see_who_raised? }).to eq([ false, true, true ])
   end
+
+  describe "someone who hid the memory for themselves" do
+    it "can still flag it, or one of its resources or comments" do
+      comment = Comment.create!(commentable: memory, author: author, body: "x")
+      reflection = create(:memory_resource, memory: memory, contributor: admin)
+      reply = Comment.create!(commentable: reflection, author: author, body: "x")
+      memory.hide_for!(flagger)
+
+      [ memory, memory.resources.first, comment, reply ].each do |item|
+        expect(policy(flagger, Flag.new(flaggable: item, flagger: flagger, reason: "x")).create?).to be(true), item.class.name
+        expect(Flag.create!(flaggable: item, flagger: flagger, reason: "x")).to be_persisted
+      end
+    end
+
+    it "as an admin, can still hide it directly, and handle a flag on it" do
+      memory.hide_for!(admin)
+      flag = Flag.create!(flaggable: memory, flagger: flagger, reason: "x")
+
+      expect(policy(admin, Flag.new(flaggable: memory, flagger: admin, reason: "x")).hide_directly?).to be(true)
+      expect(policy(admin, flag)).to have_attributes(resolve?: true, hide_now?: true)
+    end
+  end
 end

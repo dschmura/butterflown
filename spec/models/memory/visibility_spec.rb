@@ -118,3 +118,95 @@ RSpec.describe Memory, ".visible_to", type: :model do
     expect(community.memories.visible_to(stranger_here)).to match_array([ shared, open_to_guests, left_behind ])
   end
 end
+
+RSpec.describe Memory, "hidden for me", type: :model, community_members: true do
+  let(:community) { create(:workspace, max_members: 20) }
+  let(:author) { community_member }
+  let(:viewer) { community_member }
+  let(:onlooker) { community_member }
+  let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
+  let(:resource) { memory.resources.first }
+  let(:reflection) { create(:memory_resource, memory: memory, contributor: onlooker) }
+  let(:comment) { Comment.create!(commentable: memory, author: onlooker, body: "I was there too") }
+  let(:reply) { Comment.create!(commentable: reflection, author: author, body: "So you were") }
+
+  it "takes the memory out of their sight at once, and nobody else's" do
+    memory.hide_for!(viewer)
+
+    expect(Memory.visible_to(viewer)).to be_empty
+    expect(Memory.visible_to(onlooker)).to eq([ memory ])
+  end
+
+  it "takes its resources and reflections out of their sight, and nobody else's" do
+    reflection
+    memory.hide_for!(viewer)
+
+    expect(MemoryResource.visible_to(viewer)).to be_empty
+    expect(MemoryResource.visible_to(onlooker)).to contain_exactly(resource, reflection)
+  end
+
+  it "takes its comments out of their sight, and nobody else's" do
+    [ comment, reply ]
+    memory.hide_for!(viewer)
+
+    expect(Comment.visible_to(viewer)).to be_empty
+    expect(Comment.visible_to(onlooker)).to contain_exactly(comment, reply)
+  end
+
+  it "keeps hiding what is added to it later, which everyone else sees" do
+    memory.hide_for!(viewer)
+    later = create(:memory_resource, memory: memory, contributor: author)
+    [ reflection, comment, reply ]
+
+    expect([ MemoryResource.visible_to(viewer), Comment.visible_to(viewer) ]).to all(be_empty)
+    expect(MemoryResource.visible_to(onlooker)).to contain_exactly(resource, later, reflection)
+    expect(Comment.visible_to(onlooker)).to contain_exactly(comment, reply)
+  end
+
+  it "leaves it out of their browsing and tags" do
+    tag = Tag.for("Graduation", community: community)
+    Tagging.create!(taggable: memory, tag: tag, added_by: author)
+    memory.hide_for!(viewer)
+
+    expect([ Memory.browse_for(viewer, tags: [ tag ]), Tagging.visible_to(viewer) ]).to all(be_empty)
+    expect(Memory.browse_for(onlooker, tags: [ tag ])).to eq([ memory ])
+    expect(Tagging.visible_to(onlooker).size).to eq(1)
+  end
+
+  it "leaves its mentions out of their sight, and nobody else's" do
+    mention = resource.mention(by: author, person: onlooker)
+    memory.hide_for!(viewer)
+
+    expect(Mention.visible_to(viewer)).to be_empty
+    expect(Mention.visible_to(onlooker)).to eq([ mention ])
+  end
+
+  it "is listed for them alone, to take off whenever they like" do
+    memory.hide_for!(viewer)
+
+    expect([ Memory.hidden_for(viewer), Memory.hidden_for(onlooker) ]).to eq([ [ memory ], [] ])
+
+    memory.show_again_to!(viewer)
+
+    expect(Memory.visible_to(viewer)).to eq([ memory ])
+    expect(Memory.hidden_for(viewer)).to be_empty
+  end
+
+  it "takes off only itself: a resource hidden on its own before stays hidden" do
+    resource.hide_for!(viewer)
+    memory.hide_for!(viewer)
+
+    memory.show_again_to!(viewer)
+
+    expect(MemoryResource.visible_to(viewer)).to be_empty
+    expect(Memory.visible_to(viewer)).to eq([ memory ])
+  end
+
+  it "still counts it when counting_hidden_for_me, so they can hide one resource or ask for its removal" do
+    memory.hide_for!(viewer)
+
+    expect(Memory.visible_to(viewer, counting_hidden_for_me: true)).to eq([ memory ])
+    expect(MemoryResource.visible_to(viewer, counting_hidden_for_me: true)).to eq([ resource ])
+    expect { resource.hide_for!(viewer) }.to change(PersonalHide, :count).by(1)
+  end
+end

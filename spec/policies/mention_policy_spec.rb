@@ -94,4 +94,29 @@ RSpec.describe MentionPolicy, :community_members do
       expect(described_class.new(mentioned_by, mention).destroy?).to be false
     end
   end
+
+  describe "someone who hid the memory for themselves" do
+    let(:hider) { community_member }
+    let(:hidden) { memory }
+
+    before { hidden.hide_for!(hider) }
+
+    it "can be mentioned as if they hadn't, so nobody learns they hid it" do
+      viewer = community_member
+
+      expect(described_class.new(viewer, new_mention(viewer, on: hidden, person: hider)).create?).to be(true)
+    end
+
+    it "can still answer a mention of themselves on it, and finds it among their pending mentions" do
+      mention = hidden.resources.first.mention(by: author, person: hider)
+
+      expect(described_class.new(hider, mention).update?).to be(true)
+      someone_elses = hidden.resources.first.mention(by: author, person: community_member)
+      answered = memory.resources.first.mention(by: author, person: hider).tap(&:approve!) # on another, visible memory
+
+      expect([ someone_elses, answered ].map(&:persisted?)).to eq([ true, true ])
+      expect(Mention.awaiting_answer_from(hider)).to eq([ mention ])
+      expect(Mention.visible_to(hider)).to eq([ answered ])
+    end
+  end
 end
