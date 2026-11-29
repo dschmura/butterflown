@@ -71,10 +71,10 @@ RSpec.describe Block, type: :model do
       expect(hidden_from_blocked_in(later)).to be true
     end
 
-    it "keeps hiding the blocker's memories even when the blocked person is named on one" do
-      Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+    it "keeps hiding the blocker's memories even when the blocked person was named on one before" do
       memory = create(:memory, workspace: community, author: blocker, visibility: "specific_people")
       MemoryAccess.create!(memory: memory, user: blocked)
+      Block.create!(workspace: community, blocker: blocker, blocked: blocked)
 
       expect(Memory.visible_to(blocked)).not_to include(memory)
     end

@@ -53,6 +53,16 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
       expect(photo.original_content_type).to eq("image/jpeg")
     end
 
+    it "keeps it whatever its random first bytes happen to look like" do
+      gzip_lookalike = "\x1F\x8B\x08".b + SecureRandom.random_bytes(described_class::NONCE_BYTES - 3)
+      allow_any_instance_of(OpenSSL::Cipher).to receive(:random_iv) { |cipher| cipher.iv = gzip_lookalike } # rubocop:disable RSpec/AnyInstance
+
+      photo = photo_on(memory, by: author)
+
+      expect(photo.photo_original.blob.content_type).to eq("application/octet-stream")
+      expect(photo.original_bytes).to eq(jpeg_with_location)
+    end
+
     it "keeps an iPhone's HEIC as it came, metadata and all" do
       photo = photo_on(memory, by: author, bytes: heic_with_location, filename: "IMG_0042.HEIC", content_type: "image/heic")
 

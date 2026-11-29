@@ -11,7 +11,7 @@ class Memory
       @viewer = viewer
     end
 
-    def own_resources = resources.reject(&:perspective?)
+    def author_parts = resources.reject(&:perspective?)
 
     def reflections
       resources.select(&:reflection?).map { |resource| Reflection.new(resource: resource, comments: comments_on(resource)) }

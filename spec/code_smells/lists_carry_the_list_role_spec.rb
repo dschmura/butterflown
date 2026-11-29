@@ -21,7 +21,7 @@ RSpec.describe "Code smell: every list-emitting component restores the list role
   # A list that KEEPS its marker keeps its implicit role and needs no override.
   # Each entry names the utility that restores the marker, so a later sweep can
   # re-check the claim instead of trusting the exemption.
-  def exempt = { "error_summary" => "list-disc list-inside" }
+  def exempt = { "error_summary" => "list-disc ps-5" }
 
   def list_call = /content_tag\(:(?:ul|ol)\b/
   def role_list = /(?:role: "list"|"role" => "list")/

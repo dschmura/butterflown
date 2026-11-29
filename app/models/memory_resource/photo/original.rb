@@ -10,7 +10,8 @@ class MemoryResource < ApplicationRecord
       TAG_BYTES = 16
       # Its own key: what Active Record encrypts never shares one with these files.
       KEY_INFO = "memory photo originals"
-      STORED_AS = { filename: "original", content_type: "application/octet-stream" }.freeze
+      # Never identified from its bytes: a random nonce leads, and now and then it looks like some other kind of file.
+      STORED_AS = { filename: "original", content_type: "application/octet-stream", identify: false }.freeze
       EXTENSIONS = { "image/jpeg" => "jpg", "image/png" => "png", "image/gif" => "gif", "image/webp" => "webp",
                      "image/heic" => "heic", "image/heif" => "heif" }.freeze
 

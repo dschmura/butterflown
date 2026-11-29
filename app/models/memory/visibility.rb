@@ -86,7 +86,7 @@ class Memory < ApplicationRecord
     GRANTS = [ AUTHORED, NAMED, MENTIONED, REACHED_THROUGH_COMMUNITY ].map { |grant| "(#{grant})" }.join(" OR ").freeze
 
     included do
-      has_many :accesses, class_name: "MemoryAccess", dependent: :delete_all
+      has_many :accesses, class_name: "MemoryAccess", dependent: :delete_all, autosave: true
       has_many :personal_hides, dependent: :delete_all
 
       # counting_hidden_for_me: what they hid for themselves still counts, to take the hide off, or when

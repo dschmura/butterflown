@@ -33,9 +33,13 @@ class Memory
       end
     end
 
-    # The author's delete, and only theirs: the purge counts 90 days from it, so deleting again keeps the date.
+    # The author's delete, and only theirs: the purge counts 90 days from it, so deleting again keeps the date,
+    # even when two deletes race (only the row still undeleted is written).
     def discard!
-      discarded? || super
+      now = Time.current
+      self.class.where(id: id, discarded_at: nil).update_all(discarded_at: now, updated_at: now)
+      reload
+      true
     end
 
     def settle_open_moderation!

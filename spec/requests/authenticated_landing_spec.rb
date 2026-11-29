@@ -9,9 +9,9 @@ RSpec.describe "Authenticated landing seam", type: :request do
   let(:user) { create(:user) }
 
   describe "default destination after sign-in" do
-    it "lands on root when there is no saved return_to" do
+    it "lands on the fork's home, My Butterflown, when there is no saved return_to" do
       post session_path, params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" }
-      expect(response).to redirect_to(root_url)
+      expect(response).to redirect_to(home_url)
     end
 
     it "still honors a saved return_to over the home default" do

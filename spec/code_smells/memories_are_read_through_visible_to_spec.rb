@@ -4,7 +4,7 @@ require "rails_helper"
 # See /docs/developer/memory-visibility.
 RSpec.describe "Code smell: memories are read through visible_to" do
   constants = %i[Memory MemoryResource MemoryAccess Mention]
-  calls = %i[memories accesses mentions]
+  calls = %i[memories accesses mentions own_resources own_parts]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
   # The exit page is the other door; hidden_for and reflections_for read through visible_to.
   readers = %i[visible_to on_exit_page_of hidden_for reflections_for]
@@ -28,6 +28,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory_resource/photo.rb" => "only opens the MemoryResource namespace; cleans a photo's upload",
     "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
+    "app/views/workspaces/memories/_new_photo.html.erb" => "one new photo's fields on the author's own form",
+    "app/views/workspaces/memories/_form.html.erb" => "the author's own form: their own parts, after MemoryPolicy#create? or #update?",
+    "app/models/memory/composing.rb" => "the author's own resources and named people, for their form; MemoryPolicy#update? guards it",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
     "app/models/memory/purging.rb" => "defines the purge of memories their author deleted; never shows",
     "app/jobs/deleted_memories_sweep_job.rb" => "calls the purge of memories their author deleted; never shows",
@@ -41,6 +44,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
   named_inside = {
+    Composing: "the rules of the author's form; its constants read nothing",
     Credit: "a name for a person; reads one membership",
     Feed: "builds feed cards from memories already read through visible_to",
     Reading: "reads one memory's resources, comments and mentions through visible_to"
@@ -49,6 +53,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
   # only opens a namespace is never a read.
   allowed_methods = {
+    "app/helpers/memories_helper.rb" => {
+      memory_form_errors: "reads the errors on the people the author named, on their own form"
+    },
     "app/controllers/health_controller.rb" => {
       unreadable_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"
     },
@@ -135,7 +142,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "@memory.resources.first",
       "workspace.memories.first.resources",
       "Memory::Visibility",
-      "Memory::LeftBehind.purge"
+      "Memory::LeftBehind.purge",
+      "memory.own_parts.first",
+      "memory.own_resources.where(kind: 'photo')"
     ]
     files = planted.each_with_index.to_h { |line, i| [ "app/models/x#{i}.rb", "#{line}\n" ] }
     files["app/views/x/index.html.erb"] = "<% @workspace.memories.each do |memory| %><% end %>\n"

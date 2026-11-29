@@ -103,7 +103,9 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
     end
 
     it "refuses a visibility that isn't one, and makes nothing" do
-      expect { expect { keep(visibility: "everyone") }.to raise_error(ActiveRecord::RecordInvalid, /Visibility/) }.not_to change(Memory, :count)
+      expect { expect { keep(visibility: "everyone") }.to raise_error(ActiveRecord::RecordInvalid) { |error|
+        expect(error.record.errors).to be_added(:visibility, :inclusion, value: "everyone")
+      } }.not_to change(Memory, :count)
       expect(reflection.reload.kept_as_memory_id).to be_nil
     end
 

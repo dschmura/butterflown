@@ -15,16 +15,35 @@
       <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-body">
         <%= posted_on(memory) %>
         <%= render "workspaces/memories/audience", memory: memory %>
+        <% if policy(memory).update? %>
+          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory),
+                class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+        <% end %>
       </p>
     </header>
 
     <div class="mt-8" data-memory-body>
       <%= render layout: "workspaces/memories/fold", locals: { folded: @reading.folded?(memory) } do %>
-        <div class="space-y-10">
-          <% @reading.own_resources.each do |resource| %>
-            <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user %>
-          <% end %>
-        </div>
+        <% parts = @reading.author_parts %>
+        <% shared_warning = parts.map(&:content_warning).uniq.then { |labels| labels.first if labels.size == 1 } %>
+        <% body = capture do %>
+          <div class="space-y-10">
+            <% parts.each do |resource| %>
+              <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user,
+                    warned_above: shared_warning.present? %>
+            <% end %>
+          </div>
+        <% end %>
+        <% if shared_warning.present? %>
+          <details class="rounded-md border border-border bg-surface-raised" data-content-warning>
+            <summary class="flex min-h-input cursor-pointer items-center px-4 text-sm font-medium text-text-heading focus-ring">
+              <%= t("workspaces.memories.content_warning_open", label: shared_warning) %>
+            </summary>
+            <div class="px-4 pt-2 pb-4"><%= body %></div>
+          </details>
+        <% else %>
+          <%= body %>
+        <% end %>
       <% end %>
     </div>
   </article>

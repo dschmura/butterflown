@@ -58,6 +58,6 @@ RSpec.describe "Password sign-in is opt-in", type: :request do
   it "lands a leftover set-password link on the signed-in home, not on missing settings" do
     token = MagicLinkToken.create_for_email(user.email_address, intent: "set_password")
     post magic_link_callback_session_path(token)
-    expect(response).to redirect_to(root_path)
+    expect(response).to redirect_to(home_path)
   end
 end

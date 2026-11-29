@@ -1,0 +1,29 @@
+<% content_for(:title) { title_with_error_count(t(".title", community: @workspace.name), @memory) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6 mb-10">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+  </header>
+  <%= render "workspaces/memories/form", memory: @memory, workspace: @workspace,
+        people: @workspace.people_to_name(by: @memory.author).sort_by(&:full_name) %>
+
+  <section class="mt-16 border-t border-border pt-8" aria-labelledby="memory-delete-heading">
+    <h2 id="memory-delete-heading" class="font-serif text-2xl text-text-heading"><%= t(".delete_heading") %></h2>
+    <p class="mt-2 max-w-prose text-text-body"><%= t(".delete_lede") %></p>
+    <div class="mt-4" data-controller="modal">
+      <button type="button" class="btn-outline-danger btn-touch-target" data-action="click->modal#open"><%= t(".delete") %></button>
+      <%= render "shared/confirm_dialog",
+            title: t(".delete_title"),
+            message: t(".delete_warning"),
+            confirm_text: t(".delete"),
+            confirm_url: workspace_memory_path(@workspace, @memory),
+            confirm_method: :delete,
+            variant: :danger %>
+    </div>
+  </section>
+</div>

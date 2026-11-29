@@ -9,7 +9,7 @@ RSpec.describe "Signing in while an account is pending deletion", type: :request
 
     post session_path, params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" }
 
-    expect(response).to redirect_to(root_path)
+    expect(response).to redirect_to(home_path)
     expect(user.reload.deletion_pending?).to be(false)
     expect(membership.reload.kept?).to be(true)
   end

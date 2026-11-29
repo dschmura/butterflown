@@ -255,7 +255,7 @@ RSpec.describe "User menu dropdown", type: :system do
       expect(page).to have_current_path(page_path(:about))
 
       page.go_back
-      expect(page).to have_current_path(root_path)
+      expect(page).to have_current_path(home_path)
 
       expect(page).to have_no_css("#user-menu", visible: :visible)
       expect(page).to have_css("#user-menu[hidden]", visible: :all)

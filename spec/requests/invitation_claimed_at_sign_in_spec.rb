@@ -30,7 +30,7 @@ RSpec.describe "An invitation parked before sign-in", type: :request do
       delete session_path
       sign_in_by_magic_link(user)
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
     end
   end
 
@@ -70,7 +70,7 @@ RSpec.describe "An invitation parked before sign-in", type: :request do
       user = create(:user)
       sign_in_by_magic_link(user)
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
       expect(flash[:alert]).to eq(I18n.t("invitation_accepts.create.email_mismatch"))
       expect(workspace.memberships.exists?(user: user)).to be(false)
       expect(invitation.reload.status).to eq("pending")
