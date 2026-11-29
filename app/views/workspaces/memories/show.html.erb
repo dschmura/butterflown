@@ -4,7 +4,7 @@
 <div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
-          { label: t(".back"), href: workspace_memories_path(@workspace) },
+          { label: t(".back"), href: workspace_path(@workspace) },
           { label: t(".heading", credit: credit) }
         ] %>
   </div>
@@ -18,9 +18,13 @@
       </p>
     </header>
 
-    <div class="mt-8 space-y-10" data-memory-body>
-      <% @reading.own_resources.each do |resource| %>
-        <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user %>
+    <div class="mt-8" data-memory-body>
+      <%= render layout: "workspaces/memories/fold", locals: { folded: @reading.folded?(memory) } do %>
+        <div class="space-y-10">
+          <% @reading.own_resources.each do |resource| %>
+            <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user %>
+          <% end %>
+        </div>
       <% end %>
     </div>
   </article>
@@ -32,7 +36,7 @@
     <% if reflections.any? %>
       <ol role="list" class="mt-6 space-y-8">
         <% reflections.each do |reflection| %>
-          <li><%= render "workspaces/memories/reflection", reflection: reflection, named: @reading.named_on(reflection.resource), viewer: Current.user %></li>
+          <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user %></li>
         <% end %>
       </ol>
     <% else %>
@@ -42,6 +46,6 @@
 
   <section class="mt-16" aria-labelledby="comments-heading" data-memory-comments>
     <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
-    <%= render "workspaces/memories/comments", comments: @reading.comments, viewer: Current.user, empty: t(".no_comments") %>
+    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t(".no_comments") %>
   </section>
 </div>

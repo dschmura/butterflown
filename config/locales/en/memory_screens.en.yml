@@ -9,7 +9,8 @@ en:
       audience:
         only_me: "Only you"
         specific_people: "Specific people"
-      collapsed_comment: "A comment from someone you blocked. Show it"
+      blocked_fold: "Hidden because you blocked this person"
+      blocked_fold_show: "Show"
       content_warning: "Content warning: %{label}. Open the memory to read it."
       content_warning_open: "Content warning: %{label}. Show it"
       counts:

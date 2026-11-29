@@ -28,7 +28,20 @@ class Memory
       end
     end
 
+    # Folded behind one line for a viewer who blocked its writer, never when credited anonymously, where the fold
+    # would say who wrote it. A writer's block against the viewer already hides it through visible_to.
+    def folded?(record)
+      return false if record.credit.anonymous?
+
+      blocked_by_viewer.include?(record.respond_to?(:contributor_id) ? record.contributor_id : record.author_id)
+    end
+
     private
+
+    def blocked_by_viewer
+      @blocked_by_viewer ||= Block.where(blocker_id: @viewer.id)
+        .merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).pluck(:blocked_id).to_set
+    end
 
     def resources
       @resources ||= MemoryResource.visible_to(@viewer).where(memory_id: memory.id).includes(:memory).order(:id).to_a.tap do |found|

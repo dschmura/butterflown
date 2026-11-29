@@ -23,7 +23,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       older.update_columns(created_at: 2.days.ago)
       sign_in(viewer)
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response).to have_http_status(:ok)
       expect(cards).to eq([ newer.id, older.id ])
@@ -37,7 +37,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       memory_by(author, community: community, body: "Only I can read this yet.", visibility: "only_me")
       sign_in(author)
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response.body).to include("Only I can read this yet.")
     end
@@ -49,7 +49,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       memory_by(member_in(community), community: community, body: "Still in the feed.")
       sign_in(viewer)
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response.body).to include("Still in the feed.")
       expect(response.body).not_to include("Hidden for the viewer.")
@@ -64,7 +64,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       Block.create!(workspace: community, blocker: viewer, blocked: blocked)
       sign_in(viewer)
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response.body).to include("Still in the feed.")
       expect(response.body).not_to include("Written by someone they blocked.")
@@ -78,7 +78,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       Block.create!(workspace: community, blocker: viewer, blocked: author)
       sign_in(viewer)
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response.body).to include("Posted without a name.")
       expect(response.body).not_to include(author.full_name)
@@ -93,7 +93,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       2.times { Comment.create!(commentable: busy, author: member_in(community), body: "Yes.") }
       sign_in(member_in(community))
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       page = Nokogiri::HTML(response.body)
       expect(page.at_css("[data-memory-card='#{busy.id}'] [data-memory-counts]").text)
@@ -108,7 +108,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
         resources: [ MemoryResource.new(kind: "written_reflection", body: "Hard words.", content_warning: "Grief", contributor: author) ])
       sign_in(member_in(community))
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       link = Nokogiri::HTML(response.body).at_css("[data-memory-card='#{memory.id}'] a[href='#{workspace_memory_path(community, memory)}']")
       date = I18n.l(memory.created_at.to_date, format: :long)
@@ -123,9 +123,9 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       memories = Array.new(21) { |n| memory_by(author, community: community, body: "Memory #{n}.") }
       sign_in(member_in(community))
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
       first_page = cards
-      get workspace_memories_path(community, page: 2)
+      get workspace_path(community, page: 2)
 
       expect(first_page.size).to eq(20)
       expect(cards).to eq([ memories.first.id ])
@@ -137,10 +137,10 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       20.times { |n| memory_by(author, community: community, body: "Memory #{n}.") }
       sign_in(member_in(community))
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(cards.size).to eq(20)
-      expect(response.body).not_to include(workspace_memories_path(community, page: 2))
+      expect(response.body).not_to include(workspace_path(community, page: 2))
     end
 
     it "asks the database the same number of questions for two memories as for ten" do
@@ -159,9 +159,9 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       end
 
       fill.call(2)
-      few = count_queries_touching(:memory_resources) { get workspace_memories_path(community) }
+      few = count_queries_touching(:memory_resources) { get workspace_path(community) }
       fill.call(8)
-      many = count_queries_touching(:memory_resources) { get workspace_memories_path(community) }
+      many = count_queries_touching(:memory_resources) { get workspace_path(community) }
 
       expect(cards.size).to eq(10)
       expect(many).to eq(few)
@@ -171,9 +171,22 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       community = lakeside
       sign_in(member_in(community))
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response.body).to include(I18n.t("workspaces.memories.index.empty"))
+    end
+
+    it "ends in one quiet footer line: Privacy and Contact, nothing else to click" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      footer = Nokogiri::HTML(response.body).at_css("footer")
+      expect(footer.css("a, button").map { |control| control.text.squish }).to eq([ I18n.t("footer.privacy"), I18n.t("footer.contact") ])
+      expect(footer.text).to include(I18n.t("footer.copyright"))
+      get workspaces_path
+      expect(Nokogiri::HTML(response.body).at_css("footer").text).to include(I18n.t("footer.cookie_settings"), I18n.t("footer.about"))
     end
 
     it "keeps out someone who isn't a member" do
@@ -181,7 +194,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       memory_by(member_in(community), community: community, body: "For members only.")
       sign_in(create(:user))
 
-      get workspace_memories_path(community)
+      get workspace_path(community)
 
       expect(response).to redirect_to(workspaces_path)
     end
@@ -381,6 +394,83 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
 
       expect(Nokogiri::HTML(response.body).css("[data-reflection]").size).to eq(10)
       expect(many).to eq(few)
+    end
+
+    describe "what the viewer blocked, reached by a link" do
+      def fold_holding?(text)
+        Nokogiri::HTML(response.body).css("details[data-blocked-fold]").any? { |fold| fold["open"].nil? && fold.text.include?(text) }
+      end
+
+      it "folds the memory of someone the viewer blocked, and nothing of anyone else's" do
+        community = lakeside
+        viewer = member_in(community)
+        blocked = member_in(community)
+        folded = memory_by(blocked, community: community, body: "Written by someone they blocked.")
+        open = memory_by(member_in(community), community: community, body: "Written by someone else.")
+        Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+        sign_in(viewer)
+
+        get workspace_memory_path(community, open)
+        expect(page_text).to include("Written by someone else.")
+        expect(Nokogiri::HTML(response.body).css("details[data-blocked-fold]")).to be_empty
+        get workspace_memory_path(community, folded)
+
+        expect(fold_holding?("Written by someone they blocked.")).to be(true)
+        expect(Nokogiri::HTML(response.body).at_css("[data-blocked-fold] summary").text.squish)
+          .to eq("#{I18n.t("workspaces.memories.blocked_fold")} · #{I18n.t("workspaces.memories.blocked_fold_show")}")
+      end
+
+      it "never folds an anonymous memory, which would say who wrote it" do
+        community = lakeside
+        viewer = member_in(community)
+        blocked = member_in(community)
+        memory = memory_by(blocked, community: community, body: "Posted without a name.", anonymous: true)
+        Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+        sign_in(viewer)
+
+        get workspace_memory_path(community, memory)
+
+        expect(page_text).to include("Posted without a name.")
+        expect(Nokogiri::HTML(response.body).css("details[data-blocked-fold]")).to be_empty
+      end
+
+      it "folds their reflection on someone else's memory, and leaves the others open" do
+        community = lakeside
+        viewer = member_in(community)
+        blocked = member_in(community)
+        memory = memory_by(member_in(community), community: community, body: "The boathouse.")
+        memory.add_reflection(by: blocked, body: "A reflection by someone they blocked.")
+        memory.add_reflection(by: member_in(community), body: "A reflection by someone else.")
+        Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+        sign_in(viewer)
+
+        get workspace_memory_path(community, memory)
+
+        expect(fold_holding?("A reflection by someone they blocked.")).to be(true)
+        expect(fold_holding?("A reflection by someone else.")).to be(false)
+        expect(fold_holding?("The boathouse.")).to be(false)
+      end
+
+      it "folds their comment, but never the anonymous author's own comment on their memory" do
+        community = lakeside
+        viewer = member_in(community)
+        blocked = member_in(community)
+        named = memory_by(member_in(community), community: community, body: "Named.")
+        Comment.create!(commentable: named, author: blocked, body: "A comment by someone they blocked.")
+        Comment.create!(commentable: named, author: member_in(community), body: "A comment by someone else.")
+        anonymous = memory_by(blocked, community: community, body: "Unsigned.", anonymous: true)
+        Comment.create!(commentable: anonymous, author: blocked, body: "The anonymous author answering.")
+        Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+        sign_in(viewer)
+
+        get workspace_memory_path(community, named)
+        expect(fold_holding?("A comment by someone they blocked.")).to be(true)
+        expect(fold_holding?("A comment by someone else.")).to be(false)
+        get workspace_memory_path(community, anonymous)
+
+        expect(page_text).to include("The anonymous author answering.")
+        expect(Nokogiri::HTML(response.body).css("details[data-blocked-fold]")).to be_empty
+      end
     end
 
     # The answer for a memory that doesn't exist, so a refusal can't say one is there.

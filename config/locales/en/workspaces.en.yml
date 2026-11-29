@@ -35,7 +35,6 @@ en:
       section_label: "%{Workspace}"
       strip_heading: "%{Workspace}"
       memories: "Memories"
-      overview: "Overview"
       projects: "%{Projects}"
       settings: "Settings"
     plans:

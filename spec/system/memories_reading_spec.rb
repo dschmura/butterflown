@@ -16,7 +16,7 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     Comment.create!(commentable: memory, author: writer, body: "Thank you for writing this down.")
     sign_in_via_form(reader)
 
-    visit workspace_memories_path(community)
+    visit workspace_path(community)
 
     expect(page).to have_css("h1", text: "Lakeside School")
     card = find("[data-memory-card='#{memory.id}']")
@@ -49,7 +49,7 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
       resources: [ written(author, "What happened in the dorm that spring.", content_warning: "Abuse") ])
     sign_in_via_form(member_in(community))
 
-    visit workspace_memories_path(community)
+    visit workspace_path(community)
 
     expect(page).to have_text(I18n.t("workspaces.memories.content_warning", label: "Abuse"))
     expect(page).to have_no_text("What happened in the dorm that spring.")

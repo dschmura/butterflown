@@ -10,7 +10,11 @@ The pages members use to read their community's memories. Posting, reflecting an
 
 ## The feed
 
-`/workspaces/:slug/memories` is the community's home for memories, first in the sidebar. It lists the memories the viewer may see, newest first, twenty to a page.
+A community's home, `/workspaces/:slug` (`workspace_path`), is its memories feed. It lists the memories the viewer may see, newest first, twenty to a page.
+
+The template's Overview and Projects are gone from the community's sidebar, which holds Memories and Settings. Every link and redirect that leads to `workspace_path` now lands on the feed. The Overview page itself (`WorkspacesController#show`, its activity feed) stays reachable by address at `/workspaces/:slug/overview`, so its code and specs keep working; the Projects pages keep their routes.
+
+Inside a community the footer is one quiet line: Privacy, Contact and the copyright. About, Docs and Cookie settings stay in the footer outside communities. Every cookie the app sets is necessary (`config/initializers/biscuit.rb`), so no consent control is needed on these pages; the consent banner still shows wherever Biscuit asks for it.
 
 - It reads `Memory.visible_to(viewer)`, then `hiding_authors_blocked_by(viewer)`: someone you blocked drops out of your feed, but an anonymous memory stays, or the block would say who wrote it. See [memory visibility](/docs/developer/memory-visibility).
 - `Memory::Feed` builds each card from one page of memories: the author's own first written words and first photo the viewer may see, and how many reflections and comments the viewer may see. Every count reads through `MemoryResource.reflections_for` and `Comment.visible_to`, so a number never counts something hidden from the reader.
@@ -36,7 +40,12 @@ The pages members use to read their community's memories. Posting, reflecting an
 - Photos load only from `memory_photo_path`, the photo controller that asks `visible_to` on every request. See [memories](/docs/developer/memories#photos).
 - A photo's date and place show only when its contributor shared them (`details_shown_to?`). The caption sits under the photo; the alt text describes it to someone who can't see it.
 - A resource with a content warning is folded in a `details` element, closed until the reader opens it. No script is involved, so it works with the keyboard and a screen reader as the browser provides.
-- A comment from someone the viewer blocked is folded the same way (`Comment#collapsed_for?`).
+- What the viewer blocked is folded behind one line only they see, "Hidden because you blocked this person · Show", a native `details` they can open (`Memory::Reading#folded?`):
+  - the whole body of a memory whose author they blocked;
+  - a blocked person's reflection, with the comments under it;
+  - a blocked person's comment.
+
+  Nothing credited anonymously is ever folded, since the fold would say who wrote it. Only the viewer's own block folds: a block by the writer against the viewer already hides everything through `visible_to`.
 
 ### Credits
 

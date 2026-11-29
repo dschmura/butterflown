@@ -210,7 +210,7 @@ RSpec.describe "Workspaces", type: :request do
         create(:project_membership, project: visible, user: member)
 
         sign_in(member)
-        get workspace_path(workspace)
+        get workspace_overview_path(workspace)
 
         expect(response.body.scan(project_row).size).to eq(1),
           "the overview reported activity for a project this member cannot open"
@@ -220,7 +220,7 @@ RSpec.describe "Workspaces", type: :request do
         workspace = signed_in_owned_workspace
         create_overview_projects(workspace)
 
-        get workspace_path(workspace)
+        get workspace_overview_path(workspace)
 
         expect(response.body.scan(project_row).size).to eq(2)
       end

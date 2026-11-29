@@ -1,16 +1,9 @@
-<%# locals: (comments:, viewer:, empty:) -%>
+<%# locals: (comments:, reading:, empty:) -%>
 <% if comments.any? %>
   <ol role="list" class="mt-4 space-y-5">
     <% comments.each do |comment| %>
       <li>
-        <% if comment.collapsed_for?(viewer) %>
-          <details>
-            <summary class="flex min-h-input cursor-pointer items-center text-sm text-text-body focus-ring">
-              <%= t("workspaces.memories.collapsed_comment") %>
-            </summary>
-            <p class="mt-1 max-w-prose font-serif text-base text-text-heading"><%= comment.body %></p>
-          </details>
-        <% else %>
+        <%= render layout: "workspaces/memories/fold", locals: { folded: reading.folded?(comment) } do %>
           <p class="flex flex-col text-sm text-text-body sm:flex-row sm:items-baseline sm:gap-x-2">
             <span class="font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
             <%= posted_on(comment) %>

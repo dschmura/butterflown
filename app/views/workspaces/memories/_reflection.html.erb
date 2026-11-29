@@ -1,4 +1,4 @@
-<%# locals: (reflection:, named:, viewer:) -%>
+<%# locals: (reflection:, reading:, viewer:) -%>
 <% resource = reflection.resource %>
 <article class="rounded-lg border border-border bg-surface-raised p-4 sm:p-6" data-reflection="<%= resource.id %>"
          aria-labelledby="reflection-<%= resource.id %>">
@@ -7,11 +7,13 @@
     <%= posted_on(resource) %>
   </div>
   <div class="mt-4">
-    <%= render "workspaces/memories/resource", resource: resource, named: named, viewer: viewer %>
-  </div>
-  <div class="mt-6 border-t border-border pt-4">
-    <h4 class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.reflection_comments") %></h4>
-    <%= render "workspaces/memories/comments", comments: reflection.comments, viewer: viewer,
-          empty: t("workspaces.memories.no_reflection_comments") %>
+    <%= render layout: "workspaces/memories/fold", locals: { folded: reading.folded?(resource) } do %>
+      <%= render "workspaces/memories/resource", resource: resource, named: reading.named_on(resource), viewer: viewer %>
+      <div class="mt-6 border-t border-border pt-4">
+        <h4 class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.reflection_comments") %></h4>
+        <%= render "workspaces/memories/comments", comments: reflection.comments, reading: reading,
+              empty: t("workspaces.memories.no_reflection_comments") %>
+      </div>
+    <% end %>
   </div>
 </article>

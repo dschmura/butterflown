@@ -54,6 +54,26 @@ RSpec.describe Memory::Reading, community_members: true do
     expect(reading.reflections.sole.resource.credit.name).to be_present
   end
 
+  it "folds for the viewer only what they blocked, by their own block, and never what is credited anonymously" do
+    community = lakeside
+    viewer = member_in(community)
+    blocked = member_in(community)
+    blocker = member_in(community)
+    memory = shared_memory(blocked, community)
+    reflection = memory.add_reflection(by: blocked, body: "Theirs too.")
+    comment = Comment.create!(commentable: memory, author: blocked, body: "And this.")
+    other = Comment.create!(commentable: memory, author: blocker, body: "Someone who blocked the viewer.")
+    Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+    Block.create!(workspace: community, blocker: blocker, blocked: viewer)
+    reading = described_class.new(memory, viewer: viewer)
+
+    expect([ memory, reflection, comment ].map { |record| reading.folded?(record) }).to all(be(true))
+    expect(reading.folded?(other)).to be(false)
+    expect(described_class.new(memory, viewer: member_in(community)).folded?(memory)).to be(false)
+    memory.update!(anonymous: true)
+    expect(described_class.new(memory.reload, viewer: viewer).folded?(memory)).to be(false)
+  end
+
   it "names a mention once approved and not under a block, and a typed name as typed" do
     community = lakeside
     author = member_in(community)
