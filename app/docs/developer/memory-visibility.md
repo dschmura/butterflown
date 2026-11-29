@@ -25,6 +25,8 @@ and at least one of these grants it:
 - The author mentioned them on one of its resources, and it is shared beyond its author ([Mentions](mentions)). A keyword [tag](tags) grants nothing.
 - It is shared with the community and they are a member or admin, or it is also opened to guests.
 
+One thing takes a memory out of sight for one viewer alone: their own "hide for me" on the whole memory ([Moderation](moderation#hide-for-me)). `visible_to(user, counting_hidden_for_me: true)` leaves it in, to take the hide off, and for any step that asks about someone else's sight, which must not show that they hid it.
+
 Admins and the owner have no override. They see a private memory only when its author names them.
 
 Names outlive a membership. Someone who leaves sees nothing, but their names stay on the memories, so if they are invited back everything reconnects, as the spec's leaving rules ask.

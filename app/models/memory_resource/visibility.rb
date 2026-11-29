@@ -6,11 +6,12 @@ class MemoryResource < ApplicationRecord
 
     NOT_HIDDEN = "memory_resources.hidden_at IS NULL OR memory_resources.contributor_id = :viewer".freeze
 
-    # "Hide for me", on its own or ticked on a removal request, until they take it off.
+    # "Hide for me", on its own, ticked on a removal request, or on its whole memory, until they take it off.
     NOT_HIDDEN_FOR_ME = <<~SQL.squish
       NOT EXISTS (SELECT 1 FROM personal_hides
-                  WHERE personal_hides.memory_resource_id = memory_resources.id
-                    AND personal_hides.user_id = :viewer)
+                  WHERE personal_hides.user_id = :viewer
+                    AND (personal_hides.memory_resource_id = memory_resources.id
+                         OR personal_hides.memory_id = memory_resources.memory_id))
     SQL
 
     # A writer keeps their own written reflection when the memory is withdrawn or deleted, or its author
@@ -44,7 +45,7 @@ class MemoryResource < ApplicationRecord
       scope :visible_to, ->(user, counting_hidden_for_me: false) {
         next none if user.nil?
 
-        within_reach = where(memory_id: Memory.visible_to(user)).or(where(OWN_REFLECTION, viewer: user.id))
+        within_reach = where(memory_id: Memory.visible_to(user, counting_hidden_for_me: true)).or(where(OWN_REFLECTION, viewer: user.id))
           .where(NOT_HIDDEN, viewer: user.id)
           .where(CONTRIBUTOR_NOT_REMOVED_FOR_CAUSE)
         counting_hidden_for_me ? within_reach : within_reach.where(NOT_HIDDEN_FOR_ME, viewer: user.id)

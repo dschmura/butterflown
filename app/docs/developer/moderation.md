@@ -1,7 +1,7 @@
 ---
 title: Moderation
 description: Removal requests, flags, block reports and the block signal, the moderation queue, admin tools, urgent hides, and how moderation routes around an admin with a block involved
-keywords: moderation only admin direct hide author note history operator intervention appoint admin owner hide for me personal hide escalate operator removal request remove change keep hide urgent relay anonymous admin block routing audit log 3 days flag report block report signal queue reveal anonymous author history clear removed for cause
+keywords: moderation hide memory for me only admin direct hide author note history operator intervention appoint admin owner hide for me personal hide escalate operator removal request remove change keep hide urgent relay anonymous admin block routing audit log 3 days flag report block report signal queue reveal anonymous author history clear removed for cause
 ---
 
 # Moderation
@@ -49,6 +49,14 @@ A hidden resource (`memory_resources.hidden_at`) is out of everyone's sight but 
 ## Hide for me
 
 `MemoryResource#hide_for!(user)` takes a resource out of one person's sight, at once. It isn't a request: nobody is told, nothing is logged, and `show_again_to!(user)` undoes it whenever they like (`PersonalHide`, one row per person and resource). It covers "I don't want to see it"; a removal request covers "I don't want it seen". Account deletion clears a person's hides.
+
+`Memory#hide_for!(user)` does the same for a whole memory in one step: one `PersonalHide` row with `memory_id` (a row names a memory or a resource, never both) takes the memory, its resources, its reflections and its comments out of their sight, including any added later, because each read asks about the memory, not a list of what it had. It is private in the same way, and never for their own memory. `Memory.hidden_for(user)` lists what they hid, and `Memory#show_again_to!(user)` takes off only the whole-memory hide: a resource they had hidden on its own stays hidden.
+
+Not the same as moderation's [hide](#hiding): that takes something out of everyone's sight while the admins decide, and stops additions to a memory. A personal hide changes nothing for anyone else, and the memory takes additions as usual.
+
+`counting_hidden_for_me: true` reads as "count what they hid for themselves as still in sight": it sets their personal hides aside. A step that asks whether *someone else* could see a memory, such as mentioning them, asks with it, so it answers the same whether or not they hid it, and never tells anyone that they did.
+
+A personal hide never costs anyone a moderation right. Flagging (`Flag`, `FlagPolicy#create?` and `#hide_directly?`) and asking for a removal (`RemovalRequestPolicy#create?`) count what the person hid, and handling a flag, a request or a reveal never reads through it. Moderation screens must load their items through these moderation checks, not through `policy_scope` with hides applied. The mentioned person's own pending mentions (`Mention.awaiting_answer_from(user)`) count their hides too, so a mention of them on a memory they hid still waits for their answer instead of lapsing unseen. `spec/code_smells/personal_hides_are_set_aside_only_where_allowed_spec.rb` holds the list of places that may set hides aside.
 
 ## Hiding
 

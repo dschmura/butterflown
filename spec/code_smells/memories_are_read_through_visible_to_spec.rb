@@ -6,8 +6,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   constants = %i[Memory MemoryResource MemoryAccess Mention]
   calls = %i[memories accesses mentions]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
-  # The exit page is the one other door: a removed member's own memories, for 90 days.
-  readers = %i[visible_to on_exit_page_of]
+  # The exit page is the other door, a removed member's own memories; hidden_for reads through visible_to.
+  readers = %i[visible_to on_exit_page_of hidden_for]
 
   # Files that define the rule, or only build new memories. Reviewed; add with a reason.
   allowed = {

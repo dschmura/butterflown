@@ -37,13 +37,15 @@ class Comment < ApplicationRecord
                      AND memberships.departure = 'removed_for_cause')
   SQL
 
-  scope :visible_to, ->(user) {
+  # counting_hidden_for_me: as for memories, for moderation steps a personal hide must never cost them.
+  scope :visible_to, ->(user, counting_hidden_for_me: false) {
     next none if user.nil?
 
+    resources = MemoryResource.visible_to(user, counting_hidden_for_me: counting_hidden_for_me).select(:id)
     on_what_they_see = Comment.where(commentable_type: "Memory")
-      .or(Comment.where(commentable_type: "MemoryResource", commentable_id: MemoryResource.visible_to(user).select(:id)))
+      .or(Comment.where(commentable_type: "MemoryResource", commentable_id: resources))
 
-    where(memory_id: Memory.visible_to(user)).merge(on_what_they_see)
+    where(memory_id: Memory.visible_to(user, counting_hidden_for_me: counting_hidden_for_me)).merge(on_what_they_see)
       .where(NOT_HIDDEN, viewer: user.id)
       .where(NOT_BLOCKED_BY_AUTHOR, viewer: user.id)
       .where(AUTHOR_NOT_REMOVED_FOR_CAUSE)

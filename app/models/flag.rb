@@ -123,7 +123,7 @@ class Flag < ApplicationRecord
   # One error whether it doesn't exist, isn't a memory or resource, or can't be seen.
   def flagger_sees_it
     return if flagger.nil?
-    return if flaggable_known? && flaggable.class.visible_to(flagger).exists?(flaggable_id)
+    return if flaggable_known? && flaggable.class.visible_to(flagger, counting_hidden_for_me: true).exists?(flaggable_id)
 
     errors.add(:flaggable, :not_visible)
   end

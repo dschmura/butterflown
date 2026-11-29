@@ -160,4 +160,19 @@ RSpec.describe RemovalRequestPolicy do
 
     expect(policy(admin, request).decide?).to be(false)
   end
+
+  describe "someone who hid the memory for themselves" do
+    it "can still ask for one of its resources to be removed" do
+      resource.memory.hide_for!(requester)
+
+      expect(policy(requester, RemovalRequest.new(memory_resource: resource, requester: requester, recipients: "admins", reason: "x")).create?).to be(true)
+    end
+
+    it "as an admin, can still decide a request about it" do
+      request = ask(to: "admins")
+      resource.memory.hide_for!(admin)
+
+      expect(policy(admin, request)).to have_attributes(decide?: true, hide_now?: true)
+    end
+  end
 end

@@ -81,6 +81,15 @@ RSpec.describe AuthorReveal, type: :model do
     end
   end
 
+  it "is still for an admin who hid the memory for themselves" do
+    anonymous.hide_for!(admin)
+    flag
+    Current.workspace = community
+
+    expect(MemoryPolicy.new(admin, anonymous).reveal_author?).to be(true)
+    expect(reveal).to eq(author)
+  end
+
   it "is never for the admin who wrote it" do
     create(:membership, :admin, workspace: community)
     theirs = create(:memory, workspace: community, author: admin, visibility: "community", anonymous: true)

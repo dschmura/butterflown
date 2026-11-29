@@ -48,4 +48,57 @@ RSpec.describe PersonalHide, type: :model, community_members: true do
       expect { resource.memory.destroy! }.to change(described_class, :count).by(-1)
     end
   end
+
+  describe "hiding a whole memory for yourself" do
+    let(:memory) { resource.memory }
+
+    it "tells nobody: no request, no flag, nothing in any log" do
+      [ memory, viewer ]
+
+      expect { memory.hide_for!(viewer) }.not_to(change { [ RemovalRequest.count, Flag.count, ActivityLog.count ] })
+    end
+
+    it "does nothing the second time, and a second row for it isn't valid" do
+      memory.hide_for!(viewer)
+
+      expect { memory.hide_for!(viewer) }.not_to change(described_class, :count)
+      expect(described_class.new(user: viewer, memory: memory)).not_to be_valid
+    end
+
+    it "is only for a memory they can see" do
+      private_memory = create(:memory, workspace: community, author: author, visibility: "only_me")
+
+      expect { private_memory.hide_for!(viewer) }.to raise_error(ActiveRecord::RecordInvalid) { |error|
+        expect(error.record.errors.details[:memory]).to eq([ { error: :not_visible } ])
+      }
+    end
+
+    it "is never for their own memory" do
+      expect { memory.hide_for!(author) }.to raise_error(ActiveRecord::RecordInvalid) { |error|
+        expect(error.record.errors.details[:memory]).to eq([ { error: :your_own } ])
+      }
+    end
+
+    it "hides one target, a memory or a resource: the model refuses both or neither" do
+      both = described_class.new(user: viewer, memory: memory, memory_resource: resource)
+      neither = described_class.new(user: viewer)
+
+      expect([ both, neither ].map { |hide| hide.valid? || hide.errors.details[:base] }).to eq([ [ { error: :one_target } ], [ { error: :one_target } ] ])
+    end
+
+    it "hides one target: the database refuses both or neither too" do
+      both = described_class.new(user: viewer, memory: memory, memory_resource: resource)
+      neither = described_class.new(user: viewer)
+
+      [ both, neither ].each do |hide|
+        expect { hide.save!(validate: false) }.to raise_error(ActiveRecord::CheckViolation, /personal_hides_one_target/)
+      end
+    end
+
+    it "goes with the memory" do
+      memory.hide_for!(viewer)
+
+      expect { memory.destroy! }.to change(described_class, :count).by(-1)
+    end
+  end
 end

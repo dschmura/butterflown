@@ -86,8 +86,13 @@ en:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added under it"
         personal_hide:
           attributes:
+            base:
+              one_target: "must hide one memory or one resource"
             memory_resource:
               not_visible: "isn't one you can see"
+            memory:
+              not_visible: "isn't one you can see"
+              your_own: "is yours; you can't hide your own memory from yourself"
         memory_resource:
           attributes:
             memory:

@@ -23,6 +23,12 @@ class Mention < ApplicationRecord
   # Through the resource, so a mention on one moderation hid or the viewer hid for themselves stays out of sight.
   scope :visible_to, ->(user) { where(memory_resource_id: MemoryResource.visible_to(user)) }
 
+  # Their own pending mentions to answer, counting a memory they hid for themselves: hiding it must not let
+  # a mention of them lapse unseen.
+  scope :awaiting_answer_from, ->(user) {
+    pending.where(mentioned_user: user, memory_resource_id: MemoryResource.visible_to(user, counting_hidden_for_me: true))
+  }
+
   def self.lapse_overdue(now: Time.current)
     pending.where(expires_at: ..now).update_all(state: "unnamed", state_changed_at: now, updated_at: now)
   end

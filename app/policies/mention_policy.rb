@@ -4,7 +4,7 @@ class MentionPolicy < ApplicationPolicy
     return false unless membership&.may_tag? && Memory.visible_to(user).exists?(memory.id)
     return false if memory.tag_rule == "author" && !authored?
 
-    record.mentioned_user.nil? || authored? || Memory.visible_to(record.mentioned_user).exists?(memory.id)
+    record.mentioned_user.nil? || authored? || Memory.visible_to(record.mentioned_user, counting_hidden_for_me: true).exists?(memory.id)
   end
 
   def update?
