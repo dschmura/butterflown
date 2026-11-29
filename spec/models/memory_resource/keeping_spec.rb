@@ -58,7 +58,7 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
 
       expect(kept.resources.flat_map(&:mentions)).to be_empty
       expect([ Comment.where(memory: kept), Tagging.where(taggable: [ kept, *kept.resources ]) ]).to all(be_empty)
-      expect(kept.resources.map(&:body)).not_to include(memory.resources.first.body)
+      expect(kept.resources.map(&:body)).to contain_exactly("I was in the pit band that night")
     end
 
     it "is kept once: the reflection then points at the memory it became, and isn't offered again" do
@@ -66,26 +66,72 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
 
       expect(reflection.reload.kept_as_memory).to eq(kept)
       expect(reflection.keepable_by?(writer)).to be(false)
-      expect { keep }.to raise_error(MemoryResource::NotKeepable)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
     end
 
-    it "is offered again if they delete the memory it became" do
-      keep.destroy!
+    it "is offered again if they delete the memory it became, as the app deletes, or for good" do
+      keep.discard!
+      expect(reflection.reload.keepable_by?(writer)).to be(true)
 
+      again = keep
+      again.destroy!
       expect(reflection.reload.kept_as_memory_id).to be_nil
       expect(reflection.keepable_by?(writer)).to be(true)
     end
+
+    it "refuses a writer whose preset can't post memories, even when no policy was asked" do
+      community.memberships.find_by!(user: writer).update!(preset: "reader")
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
+
+    it "refuses, cleanly, in a community that takes no new memories" do
+      community.archive!
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+    end
+
+    it "refuses when the original comes back between the offer and the keep, and makes nothing" do
+      offered = reflection.keepable_by?(writer)
+      memory.undiscard!
+
+      expect(offered).to be(true)
+      expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
+      expect(reflection.reload.kept_as_memory_id).to be_nil
+    end
+
+    it "refuses a visibility that isn't one, and makes nothing" do
+      expect { expect { keep(visibility: "everyone") }.to raise_error(ActiveRecord::RecordInvalid, /Visibility/) }.not_to change(Memory, :count)
+      expect(reflection.reload.kept_as_memory_id).to be_nil
+    end
+
+    it "leaves out a photo of theirs that moderation hid" do
+      photo_on(memory, by: writer, alt_text: "Shown").then { nil }
+      photo_on(memory, by: writer, alt_text: "Hidden").hide!
+
+      expect(keep.resources.select(&:kind_photo?).map(&:alt_text)).to eq([ "Shown" ])
+    end
+
+    it "keeps the memory it became when the original is destroyed, with the reflection" do
+      kept = keep
+      memory.destroy!
+
+      expect(MemoryResource.exists?(reflection.id)).to be(false)
+      expect(Memory.find(kept.id).resources.map(&:body)).to eq([ "I was in the pit band that night" ])
+    end
   end
 
-  it "is offered when the author withdraws the memory from them" do
+  it "is offered when the author withdraws the memory from them, to them alone" do
     memory.update!(visibility: "only_me")
 
-    expect(reflection.keepable_by?(writer)).to be(true)
+    expect([ writer, author, viewer ].map { |user| reflection.keepable_by?(user) }).to eq([ true, false, false ])
   end
 
   it "isn't offered while they can still see the original" do
     expect(reflection.keepable_by?(writer)).to be(false)
-    expect { keep }.to raise_error(MemoryResource::NotKeepable)
+    expect { expect { keep }.to raise_error(MemoryResource::NotKeepable) }.not_to change(Memory, :count)
   end
 
   it "isn't offered when the original is out of sight only because its author blocked them" do
@@ -129,12 +175,5 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
     community.memberships.find_by!(user: writer).leave!
 
     expect(reflection.keepable_by?(writer)).to be(false)
-  end
-
-  it "goes once the deleted original is gone for good, with the reflection itself" do
-    memory.discard!
-    memory.destroy!
-
-    expect(MemoryResource.exists?(reflection.id)).to be(false)
   end
 end

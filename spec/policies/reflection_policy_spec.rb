@@ -60,6 +60,22 @@ RSpec.describe ReflectionPolicy, :community_members do
       expect(described_class.new(author, kept).keep_as_memory?).to be(false)
     end
 
+    it "refuses in a community archived or suspended since" do
+      kept
+      shared.discard!
+      community.archive!
+
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
+    end
+
+    it "refuses a writer who has left the community" do
+      kept
+      shared.discard!
+      community.memberships.find_by!(user: writer).leave!
+
+      expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
+    end
+
     it "refuses a writer whose role can't post memories, or who is acting from another community" do
       kept
       shared.discard!

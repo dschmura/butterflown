@@ -66,11 +66,11 @@ A reflection is someone else's written reflection on a memory (`MemoryResource#r
 
 A reflection is a memory attached to another memory, so when the original goes, its writer can keep theirs as a memory of their own. `MemoryResource#keep_as_memory!(visibility: "only_me")` posts a new memory through `Workspace#post_memory`: its author is the writer, in the same community, credited by name, with their words and the photos they added to the original. Each photo is re-uploaded so it is cleaned like any new one (re-encoded without its embedded location, see [Photos](#photos)), and keeps its alt text, date, place and sharing choice. Nothing of the original author's comes along: no text, photos, mentions, tags or comments. The visibility is theirs to choose, and defaults to only them.
 
-`keepable_by?(writer)` decides when it is offered, and `ReflectionPolicy#keep_as_memory?` adds that their preset can post memories and the community takes new ones:
+`keepable_by?(writer)` decides when it is offered, and `keep_as_memory!` asks it again under the reflection's row lock, so no caller that skips `ReflectionPolicy#keep_as_memory?` gets around it:
 
 - **Only when the author deleted the original (`discard!`), or withdrew it from them (narrowed its visibility so they are no longer in its audience).** Not while they can still see it, and not when it is out of their sight only because its author blocked them or was removed for cause (unless the author had deleted it).
-- **Only their own written reflection,** while they still see it: a member of an open community, and not hidden by moderation.
-- **Once.** The reflection records the memory it became (`kept_as_memory`). If they delete that memory, it is offered again.
+- **Only their own written reflection,** while they still see it: a member of an open community that takes new memories, with a preset that may post them, and not hidden by moderation.
+- **Once.** The reflection records the memory it became (`kept_as_memory`). If they delete that memory, whether the app's delete (`discard!`) or for good, it is offered again.
 
 The reflection itself stays with the original and goes when the original is destroyed. Purging deleted memories after 90 days isn't built yet; until it is, the offer lasts as long as the deleted original exists.
 

@@ -11,10 +11,11 @@ class MemoryResource < ApplicationRecord
     end
 
     # Out of their sight because its author deleted it or took it back, not because a block or a removal
-    # for cause hides it; while they still see the reflection, and only once.
+    # for cause hides it; while they still see the reflection, may post memories there, and only once.
     def keepable_by?(user)
-      reflection? && user.present? && contributor_id == user.id && kept_as_memory_id.nil? && hidden_at.nil? &&
-        MemoryResource.visible_to(user).exists?(id) && (memory.discarded? || withdrawn_by_its_author_from?(user))
+      reflection? && user.present? && contributor_id == user.id && not_kept_yet? && hidden_at.nil? &&
+        may_post_there?(user) && MemoryResource.visible_to(user).exists?(id) &&
+        (memory.discarded? || withdrawn_by_its_author_from?(user))
     end
 
     # Returns the new memory; the reflection stays with the original until that is gone.
@@ -31,6 +32,15 @@ class MemoryResource < ApplicationRecord
     end
 
     private
+
+    # A kept memory its writer deleted, as the app deletes or for good, offers it again.
+    def not_kept_yet? = kept_as_memory.nil? || kept_as_memory.discarded?
+
+    def may_post_there?(user)
+      return false unless memory.workspace.accepts_new_memories?
+
+      memory.workspace.memberships.kept.find_by(user: user)&.may_post_memories? == true
+    end
 
     def withdrawn_by_its_author_from?(user)
       original_withdrawn_for?(user) && !blocked_by_the_author?(user) && !author_removed_for_cause?
