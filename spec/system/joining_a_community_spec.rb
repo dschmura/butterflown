@@ -88,6 +88,11 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
 
     expect(page).to have_text(t("workspaces.settings.update.success"))
     expect(community.reload.welcome).to eq("Pull up a chair.")
+
+    fill_in t("workspaces.settings.edit.invitation_message_label"), with: "%{inviter} saved you a seat at %{community}."
+    click_button t("workspaces.settings.edit.invitation_message_submit")
+    expect(page).to have_css("figure", text: "Pat Moreno saved you a seat at Lakeside School.")
+    expect_aaa_in_both_themes
   end
 
   it "reads the code of conduct to anyone, in both themes" do

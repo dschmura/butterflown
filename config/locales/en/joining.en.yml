@@ -19,6 +19,12 @@ en:
             note:
               format: "%{message}"
               too_long: "The note can be up to %{count} characters."
+        workspace:
+          attributes:
+            invitation_message:
+              format: "%{message}"
+              unknown_placeholder: "The invitation message can fill in only %{community} and %{inviter}; take out %{placeholders}."
+              too_long: "The invitation message can be up to %{count} characters."
         membership:
           attributes:
             arrived_year:
@@ -93,6 +99,8 @@ en:
         finish: "Join %{community}"
       update:
         joined: "You’ve joined %{community}."
+    invitation_message:
+      default: "%{inviter} has invited you to join %{community} on %{app_name}."
     memories:
       index:
         just_joined:
@@ -103,6 +111,15 @@ en:
       edit:
         sections:
           welcome_title: "Welcome for new members"
+          invitation_message_title: "The invitation email"
+        invitation_message_label: "Your message"
+        invitation_message_hint: "The first lines of every invitation from this community. Plain text; %{community} becomes its name and %{inviter} the name of whoever invites. Leave it empty for the message shown."
+        invitation_message_submit: "Save message"
+        invitation_preview:
+          caption: "How the email reads, with you inviting"
+          subject: "Subject"
+          message: "Your message"
+          always: "Always under it"
         welcome_label: "Your welcome"
         welcome_hint: "The first thing a new member reads when they join. A few warm lines about what this community is for."
         welcome_submit: "Save welcome"

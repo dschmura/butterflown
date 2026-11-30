@@ -1,4 +1,5 @@
 class InvitationMailer < ApplicationMailer
+  helper JoiningHelper
   before_action :abort_unless_deliverable
 
   def invite

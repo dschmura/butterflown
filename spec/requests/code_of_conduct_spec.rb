@@ -7,7 +7,16 @@ RSpec.describe "The code of conduct page", type: :request, taking_part: true do
     expect(response).to have_http_status(:ok)
     expect(parsed_page.at_css("h1").text).to eq(I18n.t("code_of_conducts.show.heading", app_name: I18n.t("application.name")))
     expect(parsed_page.css("ol li").first.text).to eq(Nokogiri::HTML.fragment(I18n.t("code_of_conducts.show.commitments.items_html").first).text)
-    expect(parsed_page.text).to include(I18n.t("code_of_conducts.show.version", date: I18n.l(Date.iso8601(CodeOfConduct::VERSION), format: :long)))
+    expect(parsed_page.text).to include(I18n.t("code_of_conducts.show.version", date: I18n.l(CodeOfConduct::TOOK_EFFECT_ON, format: :long)))
+  end
+
+  it "says mentions work as the app does: each person approves them first or lets their name show (Q128)" do
+    get code_of_conduct_path
+
+    mention = parsed_page.css("section[aria-labelledby=coc-stories] li").first.text
+    expect(mention).to eq(Nokogiri::HTML.fragment(I18n.t("code_of_conducts.show.stories.items_html").first).text)
+    expect(I18n.t("code_of_conducts.show.stories.items_html").first).not_to include("decides whether to accept")
+    expect(CodeOfConduct::VERSION).to eq("2026-11-30.2")
   end
 
   it "names the operator's contact from configuration, as a link" do

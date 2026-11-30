@@ -14,28 +14,14 @@ RSpec.describe InvitationMailer, type: :mailer do
       expect(mail.body.encoded).to include(invitation.token)
     end
 
-    # The article bug (#1151), in the invitee's first copy.
-    it "names the role without an article that may not fit it" do
-      owner_role = Role.find_or_create_by!(slug: "owner", workspace_id: nil) { |r| r.name = "Owner" }
-      owner_invitation = create(:invitation, role: owner_role)
-
-      mail = described_class.with(invitation: owner_invitation).invite
-
-      # workspace is supplied by the vocabulary backend hook, not the call site.
-      expect(mail.body.encoded).to include(
-        I18n.t("invitation_mailer.invite.body",
-               inviter: owner_invitation.invited_by.email_address,
-               app_name: I18n.t("application.name"),
-               role: "Owner")
-      )
-      expect(mail.body.encoded).not_to include("a Owner")
-    end
-
-    # D4: the invitee has consented to nothing yet, so the invitation does not
-    # disclose the workspace's name. It appears once, on the accept/decline page.
-    it "does not disclose the workspace name in the body" do
+    # Butterflown departs from D4 here (a product decision, 2026-11-30): the body opens with the community's own
+    # invitation message, which names it. The subject still never does.
+    it "opens with the community's invitation message, in both parts" do
       mail = described_class.with(invitation: invitation).invite
-      expect(mail.body.encoded).not_to include(invitation.invitable.name)
+      message = invitation.invitable.invitation_message_for(inviter: invitation.invited_by)
+
+      expect(mail.text_part.body.to_s).to include(message)
+      expect(mail.html_part.body.to_s).to include(ERB::Util.html_escape(message))
     end
   end
 
@@ -77,11 +63,11 @@ RSpec.describe InvitationMailer, type: :mailer do
       expect(mail.subject).to include(I18n.t("application.name"))
     end
 
-    # The inviter is identified by their verified address, not a display name
-    # they chose — the address is the part the invitee can actually judge.
-    it "identifies the inviter by their address in the body" do
+    # By name, as the community knows them (a product decision, 2026-11-30), not by address.
+    it "identifies the inviter by name in the body" do
       mail = described_class.with(invitation: invitation).invite
-      expect(mail.body.encoded).to include(invitation.invited_by.email_address)
+      expect(mail.text_part.body.to_s).to include(invitation.invited_by.full_name)
+      expect(mail.text_part.body.to_s).not_to include(invitation.invited_by.email_address)
     end
 
     it "includes the decline link" do

@@ -13,7 +13,9 @@ How someone comes into a community: an admin invites them, they read the invitat
 An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one person at a time: their name, their email, what they can do (the role) and an optional note.
 
 - The name and note are kept with the invitation, encrypted (`Invitation#invitee_name`, `#note`), and cleared when it's accepted. The People screen shows the name on a pending invitation. Both are filtered from the logs.
-- The note is shown on the invitation page, never in the email. The email still names only the inviter, never the community or anything in it, as the template sends it.
+- The note is shown on the invitation page, never in the email.
+- **The email** opens with the community's invitation message: the admins' own words, set under Settings beside the welcome, or by default "Ana Rivera has invited you to join Lakeside School on Butterflown." It's plain text with two placeholders, `%{community}` and `%{inviter}` (the inviter's name, never their address), filled in one pass by `Workspace#invitation_message_for`; any other placeholder is refused by name, and it keeps to 1,000 characters. The accept, decline and don't-invite-me links and the expiry note always follow, and the admins can't change them. The subject is always "You've been invited to join a community on Butterflown.", which names no community. Settings previews the email with the admin as the inviter.
+- An invitation lasts 14 days (`Invitation::LIFETIME`), and so does its don't-invite-me link.
 - The form posts `invitation[emails]`, the template's field, so `Invitation.bulk_invite!` keeps every check it makes (blocks, duplicates, the cap). A missing address, or a name or note over its limit, comes back with an error summary; whether an address was already invited or blocked is never said.
 
 ## The invitation page
@@ -24,7 +26,7 @@ An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one pe
 
 `/code-of-conduct` (`CodeOfConductsController`) shows the code to anyone, signed in or not, so an invitee can read it first. Its words are in `config/locales/en/code_of_conduct.en.yml`, rendered by `code_of_conducts/_text`, which the joining step renders too.
 
-- **The version.** `CodeOfConduct::VERSION` is the date the words took effect. Changing the words means a new version: every agreement on record keeps the version it was made under.
+- **The version.** `CodeOfConduct::VERSION` names the wording; `TOOK_EFFECT_ON` is the date the page shows. Changing the words means a new version: every agreement on record keeps the version it was made under.
 - **The contact.** The Contact section shows `OPERATOR_CONTACT`, an email address (linked with `mailto:`) or a web address (`http` or `https`). Anything else shows as words, never as a link. With nothing set, the page says a contact will be listed there. The address is never written into the code.
 - **Agreements.** `CodeOfConductAcceptance` records who agreed, to which version, and where: at sign-up (no community) or on joining a community. They go with the account and with the community.
 - **Links to it.** The sign-up form, the invitation page, the joining step, and the moderation screens (flagging, asking for removal, answering a request) link to the page.

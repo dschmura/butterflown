@@ -21,7 +21,7 @@ en:
       stories:
         heading: "Other people’s stories"
         items_html:
-          - "<strong>A mention is a question.</strong> When you mention someone in a memory, you’re asking them to be part of it. The person you mention decides whether to accept."
+          - "<strong>A mention is a question.</strong> When you mention someone in a memory, you’re asking them to be part of it. Each person chooses how mentions work for them: they can approve each one before their name shows, or let their name show straight away. Either way, they can take their name off later."
           - "<strong>Don’t share private things about other people, now or from the past:</strong> where they live, how to reach them, their health, or anything told to you in confidence."
           - "<strong>Respect the choices people make about themselves and what they share.</strong> That includes “remove my name”, a withdrawn mention, a block, and a memory shared only with a few people. Don’t work around them, whether with another account or by asking someone else to pass things along."
           - "<strong>Answer a removal request in good faith.</strong> It’s a request, not an attack."

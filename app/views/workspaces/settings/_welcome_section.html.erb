@@ -6,7 +6,7 @@
   </h2>
   <%= form_with model: workspace, url: workspace_settings_path(workspace), method: :patch,
         id: "community-welcome", class: "space-y-4" do |form| %>
-    <%= form.error_summary %>
+    <%= render "workspaces/settings/section_errors", workspace: workspace, attribute: :welcome, form: form %>
     <%= form.text_area :welcome,
           label: t("workspaces.settings.edit.welcome_label"),
           help: t("workspaces.settings.edit.welcome_hint"),

@@ -14,7 +14,7 @@ class Invitation < ApplicationRecord
   include Issuance
   include Acceptance
 
-  LIFETIME = 7.days
+  LIFETIME = 14.days
 
   enum :status, { pending: "pending", accepted: "accepted", declined: "declined", revoked: "revoked" }, default: "pending"
 

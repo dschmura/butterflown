@@ -14,14 +14,11 @@ RSpec.describe "neutral invitation copy", type: :mailer do
   describe "InvitationMailer#invite" do
     subject(:mail) { InvitationMailer.with(invitation: invitation).invite }
 
-    it "never names the workspace, in subject or body" do
+    # Butterflown names the community in the body, in its admins' words (a product decision, 2026-11-30), but never
+    # in the subject, the part an inbox shows to anyone glancing at it.
+    it "never names the workspace in the subject, and names the app there instead" do
+      expect(mail.subject).to eq(I18n.t("invitation_mailer.invite.subject", app_name: I18n.t("application.name")))
       expect(mail.subject).not_to include(workspace.name)
-      expect(mail.body.encoded).not_to include(workspace.name)
-    end
-
-    it "identifies the inviter by their address and names the app instead" do
-      expect(mail.subject).to include(I18n.t("application.name"))
-      expect(mail.body.encoded).to include(inviter.email_address)
     end
   end
 

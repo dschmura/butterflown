@@ -12,6 +12,6 @@ Rails.application.config.filter_parameters += [
   :reason, :note,
   # What a member writes into a memory (its words, a caption), and who they share it with; matched at any depth.
   :words, :body, :alt_text, :taken_on, :place, :content_warning, :person_ids,
-  # Joining: who an admin invites, the years a member was there, and the admins' welcome.
-  :invitee_name, :arrived_year, :left_year, :welcome
+  # Joining: who an admin invites, the years a member was there, the admins' welcome and invitation message.
+  :invitee_name, :arrived_year, :left_year, :welcome, :invitation_message
 ]

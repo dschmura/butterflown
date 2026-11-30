@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_30_140300) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_30_150000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -689,6 +689,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_140300) do
     t.string "default_member_preset", default: "contributor", null: false
     t.boolean "anonymous_posting", default: false, null: false
     t.text "welcome"
+    t.text "invitation_message"
     t.index ["archived_at"], name: "index_workspaces_on_archived_at"
     t.index ["discarded_at"], name: "index_workspaces_on_discarded_at"
     t.index ["join_policy"], name: "index_workspaces_on_join_policy"
