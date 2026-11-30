@@ -30,7 +30,8 @@ Opt-in, client-side draft recovery for long forms. As the user types, an encrypt
   - It ends when the tab closes.
   - It's swept on sign-out, and on any page that loads with no session or a different one (`app/javascript/form_draft_sign_out.js`). So signing out in one tab clears it in the others the next time they load.
   - The memory and reflection forms use it, since what a member writes there is the most personal thing in the app.
-  - Drafts in `localStorage` keep the per-user key and are left alone on sign-out, as before.
+  - Drafts in `localStorage` keep the per-user key.
+- **Signing out clears every draft on the device**, in `localStorage` and `sessionStorage` alike, when the sign-out form is submitted (`app/javascript/form_draft_sign_out.js`). A session that merely expires leaves device drafts for the next sign-in, under the same per-user key.
 - Override expiry per form: `data-form-draft-expires-in-hours-value="24"` (hours, default 48).
 
 ## What NOT to attach it to
@@ -62,4 +63,4 @@ Drafts are AES-256-GCM-encrypted per user (key derived server-side, delivered vi
 
 ## Expiry and cleanup
 
-Drafts expire after 48 hours, or sooner when kept to the tab (see the storage value above). The stored entry is deleted on **Discard**, on a successful submit, or when a read finds it expired or invalid — **Recover** fills the form but leaves the entry in place until one of those events (or the next autosave overwrites it). Pending edits are flushed to storage on Turbo navigation (`turbo:before-visit`) and when the tab is hidden (`visibilitychange`); recovery itself is offered only on the next page render.
+Drafts expire after 48 hours, or sooner when kept to the tab (see the storage value above). The stored entry is deleted on **Discard**, on a successful submit, on sign-out, or when a read finds it expired or invalid — **Recover** fills the form but leaves the entry in place until one of those events (or the next autosave overwrites it). Pending edits are flushed to storage on Turbo navigation (`turbo:before-visit`) and when the tab is hidden (`visibilitychange`); recovery itself is offered only on the next page render.
