@@ -1,7 +1,7 @@
 <%# locals: (id:, named:, direct: [], more: []) -%>
 <%# A quiet row: the everyday actions as links, the rest under "More", each with one plain sentence. Only what
     the policies allow is passed in, so an empty row renders nothing. -%>
-<% link = "inline-flex min-h-input items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+<% link = "inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
 <% if direct.any? || more.any? %>
   <div class="mt-4 flex flex-wrap items-start gap-x-1 gap-y-1 -ms-2" data-actions="<%= id %>">
     <% direct.each do |action| %>
