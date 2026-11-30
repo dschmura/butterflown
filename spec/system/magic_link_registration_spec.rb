@@ -97,6 +97,8 @@ RSpec.describe "Magic link registration", type: :system do
       # the list, so a reader gets the alert's semantics without a second
       # announcement from the focused element carrying the same role.
       expect(page).to have_css("[data-slot='error-summary'][tabindex='-1'] [role='alert']")
+      # Waits for autofocus, which lands a tick after the summary renders; the identity check below reads once.
+      expect(page).to have_css("[data-slot='error-summary']:focus")
       expect(page.evaluate_script(
         "document.activeElement === document.querySelector('[data-slot=\"error-summary\"]')"
       )).to be(true)
