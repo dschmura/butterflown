@@ -1,0 +1,37 @@
+<%# locals: (form:, part:, label:, hint:) -%>
+<%# Lexxy with the "memory" preset and a toolbar of words. Built here, not with rich_text_area, so the element
+    never carries a direct-upload or blob URL: nothing can be uploaded into the words. -%>
+<% id = "#{form.object_name.gsub(/\]\[|\[|\]/, '_').delete_suffix('_')}_words" %>
+<% button = "lexxy-editor__toolbar-button" %>
+<%= render UI::FormFieldComponent.new(label: label, hint: hint, error: part.errors.full_messages_for(:words).first, id: id) do |field| %>
+  <% attrs = field.html_input_attrs %>
+  <% attrs["aria-describedby"] = [ attrs["aria-describedby"], "#{id}-keys" ].compact.join(" ") %>
+  <%= content_tag("lexxy-editor", nil, name: "#{form.object_name}[words]", value: part.words&.body&.to_html.to_s, preset: "memory",
+        class: "lexxy-content block w-full font-serif text-lg leading-relaxed", data: { memory_words: "" }, **attrs) do %>
+    <lexxy-toolbar aria-label="<%= t("workspaces.memories.editor.toolbar") %>">
+      <button class="<%= button %>" type="button" name="bold" data-command="bold"><%= t("workspaces.memories.editor.bold") %></button>
+      <button class="<%= button %>" type="button" name="italic" data-command="italic"><%= t("workspaces.memories.editor.italic") %></button>
+      <lexxy-link-dropdown class="lexxy-editor__toolbar-dropdown lexxy-editor__toolbar-dropdown--link">
+        <button data-dropdown-trigger class="<%= button %>" type="button" name="link" aria-haspopup="dialog" aria-expanded="false">
+          <%= t("workspaces.memories.editor.link") %>
+        </button>
+        <div data-dropdown-panel role="dialog" aria-label="<%= t("workspaces.memories.editor.link") %>" hidden>
+          <div class="flex min-w-0 grow flex-col gap-1">
+            <label class="font-sans text-sm font-medium text-text-heading" for="<%= id %>-link-url"><%= t("workspaces.memories.editor.link_url") %></label>
+            <input type="text" inputmode="url" autocapitalize="off" spellcheck="false" class="input" id="<%= id %>-link-url"
+                   pattern="(https?|mailto):.+" aria-describedby="<%= id %>-link-hint">
+            <p id="<%= id %>-link-hint" class="font-sans text-sm text-text-muted"><%= t("workspaces.memories.editor.link_hint") %></p>
+          </div>
+          <div class="lexxy-editor__toolbar-dropdown-actions">
+            <button type="button" class="<%= button %>" value="link"><%= t("workspaces.memories.editor.add_link") %></button>
+            <button type="button" class="<%= button %>" value="unlink"><%= t("workspaces.memories.editor.remove_link") %></button>
+          </div>
+        </div>
+      </lexxy-link-dropdown>
+      <button class="<%= button %>" type="button" name="quote" data-command="insertQuoteBlock"><%= t("workspaces.memories.editor.quote") %></button>
+      <button class="<%= button %>" type="button" name="unordered-list" data-command="insertUnorderedList"><%= t("workspaces.memories.editor.bullets") %></button>
+      <button class="<%= button %>" type="button" name="ordered-list" data-command="insertOrderedList"><%= t("workspaces.memories.editor.numbers") %></button>
+    </lexxy-toolbar>
+  <% end %>
+  <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.editor.keys_hint") %></p>
+<% end %>

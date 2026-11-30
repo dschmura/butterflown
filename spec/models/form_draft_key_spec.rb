@@ -21,6 +21,22 @@ RSpec.describe FormDraftKey do
     end
   end
 
+  describe ".for_session" do
+    it "derives a 32-byte key per session through the key generator, so a new sign-in can't read an old draft" do
+      first = user.sessions.create!(user_agent: "test", ip_address: "127.0.0.1")
+      second = user.sessions.create!(user_agent: "test", ip_address: "127.0.0.1")
+
+      allow(Rails.application.key_generator).to receive(:generate_key).and_call_original
+      expect(Rails.application.key_generator)
+        .to receive(:generate_key).with("form-draft-session:#{first.id}", 32).at_least(:once).and_call_original
+      expect(described_class.for_session(first).bytesize).to eq(32)
+      expect(described_class.for_session(first)).not_to eq(described_class.for_session(second))
+      expect(described_class.for_session(first)).not_to eq(described_class.for(user))
+      expect(described_class.session_scope_for(first)).to match(/\A\h{8}\z/)
+      expect(described_class.session_scope_for(first)).not_to eq(described_class.session_scope_for(second))
+    end
+  end
+
   describe ".scope_for" do
     it "returns a short stable hex digest, distinct per user" do
       expect(described_class.scope_for(user)).to match(/\A\h{8}\z/)

@@ -13,4 +13,13 @@ class FormDraftKey
   def self.scope_for(user)
     OpenSSL::HMAC.hexdigest("SHA256", self.for(user), SCOPE_LABEL).first(8)
   end
+
+  # Tab-kept drafts (the memory and reflection words) take a key per sign-in, so none outlives it.
+  def self.for_session(session)
+    Rails.application.key_generator.generate_key("form-draft-session:#{session.id}", 32)
+  end
+
+  def self.session_scope_for(session)
+    OpenSSL::HMAC.hexdigest("SHA256", for_session(session), SCOPE_LABEL).first(8)
+  end
 end

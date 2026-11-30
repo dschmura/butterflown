@@ -10,6 +10,8 @@ RSpec.describe "Workspace admission (not_admittable rescue)", type: :request do
   before do
     permit_open_join_links
     allow_any_instance_of(Workspace).to receive(:admit).and_raise(Workspace::NotAdmittableError)
+    # The join looks up the member role; made here, not left to seeded test data.
+    Role.system_default!("member")
   end
 
   it "redirects to root_path with the generic invalid_or_revoked flash, never disclosing lifecycle state" do

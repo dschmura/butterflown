@@ -16,7 +16,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     click_link I18n.t("workspaces.memories.prompt.share")
     expect(page).to have_checked_field(form_text("visibility.only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
-    fill_in form_text("words_label"), with: "We rowed to the island before breakfast."
+    write_words form_text("words_label"), with: "We rowed to the island before breakfast."
     attach_file form_text("add_photo"), photo_file
     alt = find_field(form_text("alt_label"))
     expect(alt["aria-required"]).to eq("true")
@@ -66,13 +66,13 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
 
-    fill_in form_text("words_label"), with: "The night the boathouse roof leaked."
+    write_words form_text("words_label"), with: "The night the boathouse roof leaked."
     attach_file form_text("add_photo"), photo_file(png_declaring(10_000, 10_001), name: "huge.png")
     fill_in form_text("alt_label"), with: "Rain on the boathouse floor"
     click_button form_text("save")
 
     expect(page).to have_css("[data-slot='error-summary']:focus")
-    expect(page).to have_field(form_text("words_label"), with: "The night the boathouse roof leaked.")
+    expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "The night the boathouse roof leaked.")
     expect(page).to have_field(form_text("alt_label"), with: "Rain on the boathouse floor")
     expect(page).to have_button(form_text("add_another_photo"))
     expect(page).to have_no_field(form_text("guests_label"), visible: :visible)

@@ -38,7 +38,7 @@
       <% end %>
       <%= link_to workspace_memory_path(workspace, memory),
             class: "-mr-2 ml-auto inline-flex min-h-input items-center rounded-md px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" do %>
-        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(memory.created_at.to_date, format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: truncate(entry.words.body, length: 48, separator: " ")) if entry.words && !entry.warning %></span>
+        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(memory.created_at.to_date, format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: entry.words.body.truncate(48, separator: " ")) if entry.words && !entry.warning %></span>
       <% end %>
     </div>
     <% if footer %>

@@ -12,16 +12,13 @@ module FormDraftHelpers
     sleep AUTOSAVE_DEBOUNCE + 0.7
   end
 
-  # Storage writes are debounced 300ms + encrypted asynchronously; poll.
-  def wait_for_draft(key_fragment)
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      loop do
-        break if page.evaluate_script(
-          "Object.keys(localStorage).some(k => k.includes(#{key_fragment.to_json}) && localStorage.getItem(k) !== null)"
-        )
-        sleep 0.05
-      end
-    end
+  # Storage writes are debounced 300ms + encrypted asynchronously; wait on the storage itself, as Capybara waits.
+  def wait_for_draft(key_fragment, store: "local")
+    wait_for_storage("Object.keys(#{store}Storage).some(k => k.includes(#{key_fragment.to_json}))")
+  end
+
+  def wait_for_storage(condition)
+    page.document.synchronize { page.evaluate_script(condition) || raise(Capybara::ExpectationNotMet, condition) }
   end
 
   def draft_storage_key(user, form_key)

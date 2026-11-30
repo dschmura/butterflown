@@ -3,7 +3,8 @@ require "rails_helper"
 # A read that skips Memory.visible_to can leak a private memory; parsed, so a comment can't pass it.
 # See /docs/developer/memory-visibility.
 RSpec.describe "Code smell: memories are read through visible_to" do
-  constants = %i[Memory MemoryResource MemoryAccess Mention MemoryLink]
+  # ActionText: a memory's words are rich text, and a rich-text query by record finds them without their memory.
+  constants = %i[Memory MemoryResource MemoryAccess Mention MemoryLink ActionText]
   calls = %i[memories accesses mentions own_resources own_parts]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
   # The exit page is the other door; hidden_for, reflections_for and followable_by read through visible_to.
@@ -80,6 +81,12 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       create: "rescues the keeping rule's refusal by name; reads nothing",
       visibility: "names the audiences a kept memory may have; reads nothing"
     },
+    "app/controllers/workspaces/memories_controller.rb" => {
+      resource_params: "filters the author's own form parameters, keeping body for captions; reads nothing"
+    },
+    "app/controllers/workspaces/memories/reflections_controller.rb" => {
+      resource_params: "filters the writer's own form parameters, keeping body for captions; reads nothing"
+    },
     "app/models/memory/reading.rb" => {
       links_the_author_may_remove: "only the memory's own author's link ids, to take off; the memories show through visible_to"
     },
@@ -106,7 +113,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
           when Prism::ConstantReadNode then constants.include?(node.name)
           when Prism::SymbolNode then calls.include?(node.unescaped.to_sym)
           when Prism::CallNode
-            calls.include?(node.name) || (node.name == :resources && node.receiver&.slice&.match?(/memor/i))
+            calls.include?(node.name) || (node.name == :resources && node.receiver&.slice&.match?(/memor/i)) ||
+              node.name == :rich_text_words
           end
         if mention
           parent = ancestors.last
@@ -161,7 +169,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "Memory::LeftBehind.purge",
       "memory.own_parts.first",
       "memory.own_resources.where(kind: 'photo')",
-      "MemoryLink.where(upstream_id: id)"
+      "MemoryLink.where(upstream_id: id)",
+      "ActionText::RichText.where(record_type: 'MemoryResource')",
+      "ActionText::EncryptedRichText.find(id).body",
+      "part.rich_text_words.body"
     ]
     files = planted.each_with_index.to_h { |line, i| [ "app/models/x#{i}.rb", "#{line}\n" ] }
     files["app/views/x/index.html.erb"] = "<% @workspace.memories.each do |memory| %><% end %>\n"

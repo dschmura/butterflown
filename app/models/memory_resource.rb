@@ -8,6 +8,7 @@ class MemoryResource < ApplicationRecord
   include Reflection
   include Photo
   include Keeping
+  include Words
   include SeenThrough
 
   belongs_to :memory, inverse_of: :resources
@@ -19,7 +20,6 @@ class MemoryResource < ApplicationRecord
 
   enum :kind, KINDS.index_by(&:itself), prefix: true, validate: true
 
-  validates :body, presence: true, if: :kind_written_reflection?
   validates :photo, content_type: ApplicationRecord::IMAGE_CONTENT_TYPES, size: { less_than: MemoryResource::Photo::MAX_BYTES }
   validates :content_warning, length: { maximum: 60 }
   validate :photo_attached_to_a_photo

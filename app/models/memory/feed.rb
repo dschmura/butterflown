@@ -33,6 +33,8 @@ class Memory
           .select { |resource| resource.contributor_id == author_of(resource.memory_id) }
         photos = found.select(&:kind_photo?)
         ActiveRecord::Associations::Preloader.new(records: photos, associations: { photo_attachment: :blob }).call if photos.any?
+        written = found.select(&:kind_written_reflection?)
+        ActiveRecord::Associations::Preloader.new(records: written, associations: :rich_text_words).call if written.any?
         found.group_by(&:memory_id)
       end
     end

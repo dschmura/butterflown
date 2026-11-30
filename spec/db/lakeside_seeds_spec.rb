@@ -60,6 +60,9 @@ RSpec.describe "Lakeside School development seeds", :photos do
     expect(comments.map(&:commentable_type).uniq).to contain_exactly("Memory", "MemoryResource")
     expect(Mention.approved.where(memory_resource: resources, mentioned_user: person("Ben"))).to exist
     expect(resources.where.not(content_warning: nil)).to exist
+    written = resources.where(kind: "written_reflection")
+    expect(written.where.not(body: nil)).not_to exist
+    expect(written.map { |part| part.words.body.to_html }).to all(start_with("<p>"))
   end
 
   it "plants once: a second run changes nothing" do

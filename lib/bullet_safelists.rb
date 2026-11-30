@@ -29,6 +29,10 @@ module BulletSafelists
 
     # Workspaces index: Bullet misreads this preload as redundant against the join it sorts by.
     Bullet.add_safelist(type: :unused_eager_loading, class_name: "Membership", association: :workspace)
+
+    # A written part's words are preloaded wherever parts are read together; a page always shows them, but a reading
+    # asked only about its photos or comments leaves them unread.
+    Bullet.add_safelist(type: :unused_eager_loading, class_name: "MemoryResource", association: :rich_text_words)
   end
 
   # --- N+1 query ------------------------------------------------------------

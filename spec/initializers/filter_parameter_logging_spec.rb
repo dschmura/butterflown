@@ -16,13 +16,13 @@ RSpec.describe "personal-data parameters are filtered" do
   it "filters what a member writes into a memory, however deep the form nests it" do
     filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
     posted = { "memory" => { "visibility" => "only_me", "content_warning" => "Grief", "person_ids" => [ "7" ],
-      "own_resources_attributes" => { "0" => { "kind" => "written_reflection", "body" => "The night it happened." },
+      "own_resources_attributes" => { "0" => { "kind" => "written_reflection", "words" => "<p>The night it happened.</p>" },
                                        "1" => { "alt_text" => "Ana at the door", "taken_on" => "1998", "place" => "Birch House" } } } }
 
     memory = filter.filter(posted)["memory"]
 
     expect(memory.slice("content_warning", "person_ids").values).to all(eq("[FILTERED]"))
-    expect(memory["own_resources_attributes"]["0"]).to eq("kind" => "written_reflection", "body" => "[FILTERED]")
+    expect(memory["own_resources_attributes"]["0"]).to eq("kind" => "written_reflection", "words" => "[FILTERED]")
     expect(memory["own_resources_attributes"]["1"].values).to all(eq("[FILTERED]"))
     expect(memory["visibility"]).to eq("only_me")
   end
@@ -39,7 +39,7 @@ RSpec.describe "personal-data parameters are filtered" do
              "flag" => { "flaggable_type" => "Comment", "reason" => "It mocks a teacher." },
              "answer" => "kept", "note" => "It's about my own family.",
              "comment" => { "body" => "Cool memory." },
-             "reflection" => { "own_resources_attributes" => { "0" => { "body" => "I steered.", "kind" => "written_reflection" } } } }
+             "reflection" => { "own_resources_attributes" => { "0" => { "words" => "<p>I steered.</p>", "kind" => "written_reflection" } } } }
 
     filtered = filter.filter(sent)
 
@@ -49,11 +49,11 @@ RSpec.describe "personal-data parameters are filtered" do
     own = Struct.new(:filter_parameters).new([])
     allow(Rails).to receive(:application).and_return(Struct.new(:config).new(own))
     load initializer
-    expect(ActiveSupport::ParameterFilter.new(own.filter_parameters).filter("reason" => "x", "note" => "y", "body" => "z").values)
+    expect(ActiveSupport::ParameterFilter.new(own.filter_parameters).filter("reason" => "x", "note" => "y", "body" => "z", "words" => "w").values)
       .to all(eq("[FILTERED]"))
 
     expect([ filtered["removal_request"]["reason"], filtered["flag"]["reason"], filtered["note"], filtered["comment"]["body"],
-             filtered["reflection"]["own_resources_attributes"]["0"]["body"] ]).to all(eq("[FILTERED]"))
+             filtered["reflection"]["own_resources_attributes"]["0"]["words"] ]).to all(eq("[FILTERED]"))
     expect(filtered["removal_request"]["recipients"]).to eq("author")
     expect(filtered["answer"]).to eq("kept")
     expect(Flag.new(reason: "Unkind.").inspect).to include("reason: [FILTERED]")

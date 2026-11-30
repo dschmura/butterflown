@@ -7,7 +7,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
 
   def form(words: "", visibility: "only_me", photo: {}, **memory)
     { memory: { visibility: visibility, person_ids: [ "" ], **memory,
-                own_resources_attributes: { "0" => { kind: "written_reflection", body: words }, "1" => { kind: "photo", **photo } } } }
+                own_resources_attributes: { "0" => { kind: "written_reflection", words: words }, "1" => { kind: "photo", **photo } } } }
   end
 
   def page = Nokogiri::HTML(response.body)
@@ -118,7 +118,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
 
       logged = request.filtered_parameters["memory"]
       expect(logged["content_warning"]).to eq("[FILTERED]")
-      expect(logged["own_resources_attributes"]["0"]["body"]).to eq("[FILTERED]")
+      expect(logged["own_resources_attributes"]["0"]["words"]).to eq("[FILTERED]")
       expect(logged["own_resources_attributes"]["1"].slice("alt_text", "taken_on", "place").values).to all(eq("[FILTERED]"))
     end
 
@@ -157,7 +157,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
         message = I18n.t("activerecord.errors.models.memory_resource.attributes.photo.#{error}")
         expect(response).to have_http_status(:unprocessable_content)
         expect(Memory.count).to eq(0)
-        expect(page.at_css("textarea[name*='[body]']").text).to include("Keep these words.")
+        expect(page.at_css("lexxy-editor[name*='[words]']")["value"]).to include("Keep these words.")
         expect(page.at_css("input[value='A photo']")).to be_present
         expect(page.at_css("input[name='memory[content_warning]']")["value"]).to eq("Grief")
         file = page.at_css("input[type='file']")
@@ -178,7 +178,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       }.not_to change(ActiveStorage::Blob, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(page.at_css("textarea[name*='[body]']").text).to include("Keep these words.")
+      expect(page.at_css("lexxy-editor[name*='[words]']")["value"]).to include("Keep these words.")
       expect(page.text).to include("The photo is over 20 MB")
     end
 
@@ -284,7 +284,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
 
       post workspace_memories_path(community), params: form(words: "Trying things.", author_id: member_in(community).id,
         anonymous: "1", hidden_at: Time.current, discarded_at: Time.current, workspace_id: lakeside.id, kept_as_memory_id: 1,
-        own_resources_attributes: { "0" => { kind: "written_reflection", body: "Trying things.", hidden_at: Time.current,
+        own_resources_attributes: { "0" => { kind: "written_reflection", words: "Trying things.", hidden_at: Time.current,
                                              kept_as_memory_id: 1, contributor_id: member_in(community).id } })
 
       expect(latest).to have_attributes(author: author, anonymous: false, discarded_at: nil, workspace: community)
@@ -338,7 +338,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       get edit_workspace_memory_path(community, memory)
       expect(response).to have_http_status(:ok)
       patch workspace_memory_path(community, memory), params: { memory: { visibility: "community", person_ids: [ "" ],
-        own_resources_attributes: { "0" => { id: words.id, body: "Better words." },
+        own_resources_attributes: { "0" => { id: words.id, words: "Better words." },
                                     "1" => { kind: "photo", photo: upload, alt_text: "The pier" } } } }
 
       expect(response).to redirect_to(workspace_memory_path(community, memory))
@@ -368,7 +368,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       sign_in(author)
 
       patch workspace_memory_path(community, memory),
-        params: { memory: { own_resources_attributes: { "0" => { id: words.id, kind: "photo", body: "Still words." } } } }
+        params: { memory: { own_resources_attributes: { "0" => { id: words.id, kind: "photo", words: "Still words." } } } }
 
       expect(response).to redirect_to(workspace_memory_path(community, memory))
       expect(words.reload).to have_attributes(kind: "written_reflection", body: "Still words.")
@@ -396,7 +396,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
       sign_in(author)
 
-      patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "0" => { id: reflection.id, body: "Rewritten." } } } }
+      patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "0" => { id: reflection.id, words: "Rewritten." } } } }
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
       patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "0" => { id: reflection.id, _destroy: "1" } } } }
@@ -453,11 +453,11 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       sign_in(author)
 
       patch workspace_memory_path(community, memory), params: { memory: { visibility: "only_me",
-        own_resources_attributes: { "0" => { id: words.id, body: "Still mine." } } } }
+        own_resources_attributes: { "0" => { id: words.id, words: "Still mine." } } } }
       expect(memory.reload).to have_attributes(visibility: "only_me")
       expect(words.reload.body).to eq("Still mine.")
       patch workspace_memory_path(community, memory), params: { memory: {
-        own_resources_attributes: { "1" => { kind: "written_reflection", body: "A new part." } } } }
+        own_resources_attributes: { "1" => { kind: "written_reflection", words: "A new part." } } } }
       refused
       expect(memory.own_parts.size).to eq(1)
       delete workspace_memory_path(community, memory)

@@ -8,7 +8,7 @@ class Memory
     PHOTOS_AT_A_TIME = 10
 
     # An empty slot the form always offers, sent back untouched.
-    UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "photo", "alt_text", "taken_on", "place").values.all?(&:blank?) }
+    UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "words", "photo", "alt_text", "taken_on", "place").values.all?(&:blank?) }
 
     included do
       has_many :own_resources, ->(memory) { where(contributor_id: memory.author_id).order(:id) }, class_name: "MemoryResource"

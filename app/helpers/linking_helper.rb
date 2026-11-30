@@ -16,7 +16,9 @@ module LinkingHelper
   def own_parts_seen_by(viewer, memories)
     authors = memories.to_h { |each| [ each.id, each.author_id ] }
     MemoryResource.visible_to(viewer).where(memory_id: authors.keys).order(:id).to_a
-      .select { |part| part.contributor_id == authors[part.memory_id] }.group_by(&:memory_id)
+      .select { |part| part.contributor_id == authors[part.memory_id] }
+      .tap { |parts| ActiveRecord::Associations::Preloader.new(records: parts.select(&:kind_written_reflection?), associations: :rich_text_words).call }
+      .group_by(&:memory_id)
   end
 
   # The words first, so a list of them reads as what each memory says; a photo alone by its description.
@@ -24,6 +26,6 @@ module LinkingHelper
     words = parts.find(&:kind_written_reflection?)&.body
     key, text = words ? [ "choice", words ] : [ "photo_choice", parts.find(&:kind_photo?)&.alt_text ]
     t("workspaces.memories.form.follows.#{key}", credit: credit_label(memory.credit),
-      date: l(memory.created_at.to_date, format: :long), words: truncate(text.to_s, length: 70, separator: " "))
+      date: l(memory.created_at.to_date, format: :long), words: text.to_s.truncate(70, separator: " "))
   end
 end

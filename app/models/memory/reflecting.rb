@@ -21,7 +21,7 @@ class Memory
     def words = own_resources.find(&:kind_written_reflection?) || own_resources.unshift(new_part("written_reflection")).first
 
     def own_resources
-      @own_resources ||= MemoryResource.where(memory: memory, contributor: writer).order(:id).to_a
+      @own_resources ||= MemoryResource.where(memory: memory, contributor: writer).order(:id).includes(:rich_text_words).to_a
     end
 
     # For the form, which shows each saved photo.
@@ -47,7 +47,7 @@ class Memory
 
           ActiveModel::Type::Boolean.new.cast(attrs["_destroy"]) ? part.mark_for_destruction : part.assign_attributes(attrs.except("id", "_destroy", "kind"))
         elsif attrs["kind"] == "written_reflection"
-          words.assign_attributes(attrs.slice("body"))
+          words.assign_attributes(attrs.slice("body", "words"))
         elsif attrs["kind"] == "photo" && !Composing::UNTOUCHED.call(attrs)
           own_resources << new_part("photo").tap { |photo| photo.assign_attributes(attrs.except("id", "_destroy", "kind")) }
         end

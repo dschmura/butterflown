@@ -6,7 +6,7 @@ RSpec.describe MemoryResource, type: :model do
   it "needs words when it is a written reflection" do
     resource = build(:memory_resource, memory: memory, kind: "written_reflection", body: " ")
 
-    expect(resource.tap(&:validate).errors).to be_added(:body, :blank)
+    expect(resource.tap(&:validate).errors).to be_added(:words, :blank)
   end
 
   it "needs an image when it is a photo" do
@@ -48,7 +48,9 @@ RSpec.describe MemoryResource, type: :model do
   it "stores the words encrypted" do
     resource = create(:memory_resource, memory: memory, body: "The lake froze the winter I arrived.")
 
-    stored = MemoryResource.connection.select_value("SELECT body FROM memory_resources WHERE id = #{resource.id}")
+    stored = MemoryResource.connection.select_value(
+      "SELECT body FROM action_text_rich_texts WHERE record_type = 'MemoryResource' AND name = 'words' AND record_id = #{resource.id}"
+    )
 
     expect(stored).to be_present
     expect(stored).not_to include("lake")
