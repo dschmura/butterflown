@@ -1,0 +1,163 @@
+en:
+  toasts:
+    undo: "Undo"
+  removal_requests:
+    status:
+      waiting_for_author: "Waiting for the author. If they haven’t answered by %{date}, it goes to the admins."
+      with_admins: "With the admins. They aim to answer by %{date}."
+      kept_by_author: "The author kept it. You can take it to the admins."
+      kept_by_admins: "The admins kept it."
+      removed: "Removed."
+      changed: "Changed."
+  homes:
+    taking_part:
+      asked:
+        heading: "Asked of you"
+        lede: "Someone asked you to change or remove something you posted. Only you see this."
+        item: "A request about something you posted in %{community}"
+        by: "Please answer by %{date}. If you don’t, it goes to the admins."
+        answer: "Read and answer"
+      keep:
+        heading: "Reflections you can keep"
+        lede: "The memories these were written on are no longer there for you. You can keep each as a memory of your own."
+        item: "Your reflection in %{community}"
+        action: "Keep as my own memory"
+      requests:
+        heading: "Your removal requests"
+        lede: "What you asked for, and where each request stands."
+        item: "In %{community}, %{date}"
+        open: "See the request"
+      hidden:
+        heading: "Hidden by you"
+        lede: "Out of your sight only. Everyone else still sees them, and nobody was told."
+        memory: "A memory by %{credit}, in %{community}"
+        reflection: "A reflection by %{credit}, in %{community}"
+        part: "Part of a memory by %{credit}, in %{community}"
+        show_again: "Show again"
+  workspaces:
+    memories:
+      hides:
+        new:
+          title: "Hide a memory for yourself · %{community}"
+          heading: "Hide this memory for yourself?"
+          lede: "You stop seeing this memory, with its reflections and comments, including any added later."
+          private: "Everyone else still sees it. Nobody is told, and nothing is logged."
+          back_any_time: "You can bring it back any time from My %{app_name}."
+          confirm: "Hide it for me"
+        create:
+          hidden: "Hidden from your view. It’s listed on My %{app_name} if you want it back."
+        destroy:
+          shown: "It’s back in your view."
+    memory_resources:
+      hides:
+        create:
+          hidden: "Hidden from your view. It’s listed on My %{app_name} if you want it back."
+        destroy:
+          shown: "It’s back in your view."
+      keepings:
+        new:
+          title: "Keep your reflection · %{community}"
+          heading: "Keep your reflection as your own memory"
+          lede: "The memory you wrote this on is no longer there for you. Your reflection can become a memory of its own."
+          your_words: "Your reflection"
+          what_comes: "Your words come along, with the photos you added, as a new memory under your name."
+          nothing_else: "Nothing of the original author’s comes: not their words, photos, comments or anyone’s tags."
+          ninety_days: "A deleted memory is gone for good 90 days after it was deleted, and reflections on it go with it. A reflection you keep stays."
+          who: "Who can see it"
+          keep: "Keep it as my own"
+        create:
+          kept: "Your reflection is now a memory of your own."
+          not_keepable: "That reflection can’t be kept as your own right now."
+    removal_requests:
+      form:
+        anonymous_to_admins: "This memory was shared anonymously, so your request goes to the admins. They decide, and the author is told only if an admin passes it on."
+        part_words: "The words: “%{words}”"
+        part_photo: "The photo: %{alt}"
+      new:
+        title: "Ask to remove · %{community}"
+        heading: "Ask for it to be removed"
+        lede: "Ask the author to change or remove something, or ask the admins when you’d rather someone neutral decide."
+        which: "What should be removed?"
+        about: "You’re asking about"
+        who: "Who do you want to ask?"
+        author: "Ask the author"
+        author_hint: "A personal ask. They can keep it or remove it. If they keep it, or don’t answer within 3 days, it can go to the admins."
+        admins: "Ask the admins"
+        admins_hint: "Someone neutral decides. The author sees that removal was asked for, never who asked."
+        reason: "Why should it go?"
+        reason_hint: "A few words is enough. The person who decides will read this."
+        hide_from_me: "Also hide it from me while this is decided"
+        hide_from_me_hint: "Only you stop seeing it. You can show it again any time from My %{app_name}."
+        submit: "Send request"
+      create:
+        sent: "Your request is sent."
+      show:
+        title_yours: "Your removal request · %{community}"
+        title_asked: "A request about your post · %{community}"
+        heading_yours: "Your removal request"
+        heading_asked: "Someone asked you to remove this"
+        about: "About"
+        your_reason: "What you wrote"
+        their_reason: "What they wrote"
+        where_it_stands: "Where it stands"
+        escalate_heading: "Take it to the admins"
+        escalate_lede: "The admins will decide. They’ll see what the author answered."
+        escalate: "Take it to the admins"
+        answer_heading: "Your answer"
+        answer_by: "Please answer by %{date}. If you don’t, it goes to the admins. You can also change it yourself instead."
+        kept: "Keep it"
+        kept_hint: "It stays as it is. The person who asked can take it to the admins."
+        removed: "Remove it"
+        removed_hint: "It goes from everyone’s view at once."
+        note: "A note with your answer (optional)"
+        note_hint: "If you keep it, a few words on why. The admins read it if the request reaches them."
+        submit: "Send answer"
+      answers:
+        create:
+          kept: "You kept it. Thank you for answering."
+          removed: "It’s removed. Thank you for answering."
+          already: "That request has already been answered."
+      escalations:
+        create:
+          sent: "Your request is with the admins now."
+          already: "That request can’t be taken to the admins now."
+    flags:
+      new:
+        title: "Flag for the admins · %{community}"
+        heading: "Flag this for the admins"
+        lede: "Flag something that breaks the code of conduct, so the admins can review it."
+        nothing_changes: "Nothing changes for anyone while they look, and nobody but the admins learns you flagged it."
+        about: "You’re flagging"
+        kind:
+          memory: "This memory"
+          memory_resource: "This reflection"
+          comment: "This comment"
+        reason: "What’s wrong?"
+        reason_hint: "A few words is enough. Only the admins read this."
+        submit: "Send to the admins"
+      create:
+        sent: "Thank you. The admins will look at it."
+  activerecord:
+    attributes:
+      removal_request:
+        reason: "Reason"
+      flag:
+        reason: "Reason"
+    errors:
+      models:
+        removal_request:
+          attributes:
+            reason:
+              format: "%{message}"
+              blank: "Say why it should go, in a few words."
+        flag:
+          attributes:
+            reason:
+              format: "%{message}"
+              blank: "Say what’s wrong, in a few words."
+        comment:
+          attributes:
+            body:
+              format: "%{message}"
+              blank: "Write something before posting."
+              too_long: "A comment can be up to 2,000 characters."

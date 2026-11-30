@@ -1,0 +1,73 @@
+<% part = @removal_request.memory_resource %>
+<% memory = part.memory %>
+<% anonymous = part.credit.anonymous? %>
+<% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
+<% control = UI::FormBuilder::CHECKBOX_CLASSES %>
+<% hint = "ps-8 text-base leading-relaxed text-text-body" %>
+<% content_for(:title) { title_with_error_count(t(".title", community: @workspace.name), @removal_request) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit_label(memory.credit)), href: workspace_memory_path(@workspace, memory) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6 mb-10">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <%= form_with model: @removal_request, url: workspace_removal_requests_path(@workspace), scope: :removal_request,
+        class: "space-y-10 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+    <%= render UI::ErrorSummaryComponent.new(items: @removal_request.errors.map { |error|
+          { message: error.full_message, href: error.attribute == :reason ? "#removal_request_reason" : nil } }) %>
+
+    <% if @parts.many? %>
+      <fieldset class="space-y-3">
+        <legend class="text-base font-medium text-text-heading"><%= t(".which") %></legend>
+        <% @parts.each_with_index do |choice, n| %>
+          <label class="<%= row %>">
+            <%= f.radio_button :memory_resource_id, choice.id, checked: n.zero?, class: control %>
+            <span><%= removal_request_part_label(choice) %></span>
+          </label>
+        <% end %>
+      </fieldset>
+    <% else %>
+      <%= f.hidden_field :memory_resource_id, value: part.id %>
+      <div class="rounded-lg border border-border bg-surface-raised p-4">
+        <p class="text-sm font-medium text-text-heading"><%= t(".about") %></p>
+        <p class="mt-1 text-base text-text-body"><%= removal_request_part_label(part) %></p>
+      </div>
+    <% end %>
+
+    <fieldset class="space-y-3">
+      <legend class="text-base font-medium text-text-heading"><%= t(".who") %></legend>
+      <% if anonymous %>
+        <%= f.hidden_field :recipients, value: "admins" %>
+        <p class="max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.removal_requests.form.anonymous_to_admins") %></p>
+      <% else %>
+        <% %w[author admins].each do |route| %>
+          <div>
+            <label class="<%= row %>">
+              <%= f.radio_button :recipients, route, checked: (@removal_request.recipients || "author") == route, class: control,
+                    "aria-describedby": "removal_request_recipients_#{route}_hint" %>
+              <span><%= t(".#{route}") %></span>
+            </label>
+            <p id="removal_request_recipients_<%= route %>_hint" class="<%= hint %>"><%= t(".#{route}_hint") %></p>
+          </div>
+        <% end %>
+      <% end %>
+    </fieldset>
+
+    <%= f.text_area :reason, rows: 5, label: t(".reason"), help: t(".reason_hint") %>
+
+    <%= f.checkbox :hide_from_me, label: t(".hide_from_me"), help: t(".hide_from_me_hint", app_name: t("application.name")) %>
+
+    <div class="flex flex-wrap items-center gap-4">
+      <%= f.submit t(".submit") %>
+      <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(@workspace, memory),
+            class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+    </div>
+  <% end %>
+</div>

@@ -6,25 +6,29 @@ class CommentPolicy < ApplicationPolicy
     return false unless membership&.may_comment? && visible?
     return false if memory.comment_rule == "author" && !authored?
     return false if Flag.holding(memory).exists?
+    return false unless memory.workspace.accepts_new_memories?
 
     !blocked_by_the_writer?
   end
 
   def update?
-    acting_here? && record.author_id == user.id
+    acting_here? && record.author_id == user.id && memory.workspace.accepts_new_memories?
   end
 
   # Its writer, the memory's author, or the writer of the reflection it is under: each keeps their own space.
   def destroy?
-    acting_here? && (record.author_id == user.id || authored? || writes_the_reflection?)
+    acting_here? && (record.author_id == user.id || authored? || writes_the_reflection?) && memory.workspace.accepts_new_memories?
   end
+
+  # The page that changes a comment, or takes it down: whoever may do either.
+  def edit? = update? || destroy?
 
   private
 
   def memory = record.target_memory
 
   def visible?
-    record.commentable.class.visible_to(user).exists?(record.commentable_id)
+    record.commentable.seen_by?(user) || record.commentable.class.visible_to(user).exists?(record.commentable_id)
   end
 
   def authored? = memory&.author_id == user&.id

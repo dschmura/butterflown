@@ -2,7 +2,7 @@ class Memory
   # One memory as one viewer reads it: its own resources, its reflections with their comments, and its comments,
   # all through what that viewer may see. See /docs/developer/screens.
   class Reading
-    Reflection = Data.define(:resource, :comments)
+    Reflection = Data.define(:resource, :photos, :comments)
 
     attr_reader :memory
 
@@ -14,7 +14,10 @@ class Memory
     def author_parts = resources.reject(&:perspective?)
 
     def reflections
-      resources.select(&:reflection?).map { |resource| Reflection.new(resource: resource, comments: comments_on(resource)) }
+      resources.select(&:reflection?).map do |resource|
+        photos = resources.select { |photo| photo.kind_photo? && photo.contributor_id == resource.contributor_id }
+        Reflection.new(resource: resource, photos: photos, comments: comments_on(resource))
+      end
     end
 
     def comments = comments_on(memory)
@@ -45,6 +48,7 @@ class Memory
 
     def resources
       @resources ||= MemoryResource.visible_to(@viewer).where(memory_id: memory.id).includes(:memory).order(:id).to_a.tap do |found|
+        found.each { |resource| resource.seen_by!(@viewer) }
         preload(found.select(&:kind_photo?), photo_attachment: :blob)
         preload(found.select(&:reflection?), [ :contributor, { memory: { workspace: :memberships } } ])
       end
@@ -54,8 +58,12 @@ class Memory
       all_comments.select { |comment| comment.commentable_type == commentable.class.name && comment.commentable_id == commentable.id }
     end
 
+    # Each knows what it is on, from the memory and the reflections already read, without asking again.
     def all_comments
-      @all_comments ||= Comment.visible_to(@viewer).where(memory_id: memory.id).includes(:author, memory: { workspace: :memberships }).order(:created_at, :id).to_a
+      @all_comments ||= Comment.visible_to(@viewer).where(memory_id: memory.id).includes(:author, memory: { workspace: :memberships }).order(:created_at, :id).to_a.tap do |found|
+        found.each { |comment| comment.seen_by!(@viewer) }
+        ActiveRecord::Associations::Preloader.new(records: found, associations: :commentable, available_records: [ memory, *resources ]).call if found.any?
+      end
     end
 
     def named_mentions

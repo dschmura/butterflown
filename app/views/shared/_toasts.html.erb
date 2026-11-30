@@ -47,3 +47,10 @@
     <% end %>
   </template>
 <% end %>
+
+<%# Something just done that can be taken back, such as "hide for me": a card with its undo. %>
+<% if flash[:undo].is_a?(Hash) %>
+  <template data-controller="toast-flash" data-toast-flash-container-value="toast-cards" data-turbo-temporary>
+    <%= render "shared/undo_toast", undo: flash[:undo] %>
+  </template>
+<% end %>

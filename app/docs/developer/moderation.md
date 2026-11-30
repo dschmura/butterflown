@@ -6,7 +6,7 @@ keywords: moderation hide memory for me only admin direct hide author note histo
 
 # Moderation
 
-Members moderate their own space first, by blocking and by asking for removal. Admins step in on requests, flags and urgent cases. This page covers the rules in the models; the screens come later.
+Members moderate their own space first, by blocking and by asking for removal. Admins step in on requests, flags and urgent cases. This page covers the rules in the models; the members' screens for hiding, asking and flagging are in [screens](/docs/developer/screens#taking-part), and the admins' come later.
 
 ## Who handles an item
 

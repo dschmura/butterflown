@@ -1,18 +1,37 @@
-<%# locals: (reflection:, reading:, viewer:) -%>
+<%# locals: (reflection:, reading:, viewer:, comment: nil) -%>
 <% resource = reflection.resource %>
-<article class="rounded-lg border border-border bg-surface-raised p-4 sm:p-6" data-reflection="<%= resource.id %>"
-         aria-labelledby="reflection-<%= resource.id %>">
+<% memory = reading.memory %>
+<article id="reflection-<%= resource.id %>" class="scroll-mt-24 rounded-lg border border-border bg-surface-raised p-4 sm:p-6"
+         data-reflection="<%= resource.id %>" aria-labelledby="reflection-<%= resource.id %>-credit">
   <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-text-body">
-    <h3 id="reflection-<%= resource.id %>" class="text-base font-medium text-text-heading"><%= credit_label(resource.credit) %></h3>
+    <h3 id="reflection-<%= resource.id %>-credit" class="text-base font-medium text-text-heading"><%= credit_label(resource.credit) %></h3>
     <%= posted_on(resource) %>
+    <% if resource.removal_requested_for?(viewer) %>
+      <%= link_to t("workspaces.memories.removal_requested"), home_path(anchor: "asked-of-you"),
+            class: "inline-flex min-h-input items-center rounded px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+    <% end %>
   </div>
   <div class="mt-4">
     <%= render layout: "workspaces/memories/fold", locals: { folded: reading.folded?(resource) } do %>
       <%= render "workspaces/memories/resource", resource: resource, named: reading.named_on(resource), viewer: viewer %>
+      <% if reflection.photos.any? %>
+        <div class="mt-6 space-y-6">
+          <% reflection.photos.each do |photo| %>
+            <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer %>
+          <% end %>
+        </div>
+      <% end %>
+      <%= render "workspaces/memories/actions", id: "reflection-#{resource.id}",
+            named: t("workspaces.memories.actions.this_reflection", credit: credit_label(resource.credit)),
+            **reflection_actions(resource, memory) %>
       <div class="mt-6 border-t border-border pt-4">
         <h4 class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.reflection_comments") %></h4>
         <%= render "workspaces/memories/comments", comments: reflection.comments, reading: reading,
               empty: t("workspaces.memories.no_reflection_comments") %>
+        <% if may_comment_on?(resource) %>
+          <%= render "workspaces/memories/comment_form", memory: memory, reflection: resource,
+                comment: (comment if comment&.commentable == resource) %>
+        <% end %>
       </div>
     <% end %>
   </div>

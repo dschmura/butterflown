@@ -32,4 +32,30 @@ RSpec.describe "personal-data parameters are filtered" do
     expect(ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter("note" => "Followed me home"))
       .to eq("note" => "[FILTERED]")
   end
+
+  it "filters what a member writes when they take part: a reason, a note, a comment, a reflection" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    sent = { "removal_request" => { "recipients" => "author", "reason" => "It names my brother.", "hide_from_me" => "1" },
+             "flag" => { "flaggable_type" => "Comment", "reason" => "It mocks a teacher." },
+             "answer" => "kept", "note" => "It's about my own family.",
+             "comment" => { "body" => "Cool memory." },
+             "reflection" => { "own_resources_attributes" => { "0" => { "body" => "I steered.", "kind" => "written_reflection" } } } }
+
+    filtered = filter.filter(sent)
+
+    # Named in the initializer itself: encryption adds an encrypted attribute only once its model loads, which a
+    # request's parameters can be logged before. So the initializer alone, into an empty list, must filter them.
+    initializer = Rails.root.join("config/initializers/filter_parameter_logging.rb")
+    own = Struct.new(:filter_parameters).new([])
+    allow(Rails).to receive(:application).and_return(Struct.new(:config).new(own))
+    load initializer
+    expect(ActiveSupport::ParameterFilter.new(own.filter_parameters).filter("reason" => "x", "note" => "y", "body" => "z").values)
+      .to all(eq("[FILTERED]"))
+
+    expect([ filtered["removal_request"]["reason"], filtered["flag"]["reason"], filtered["note"], filtered["comment"]["body"],
+             filtered["reflection"]["own_resources_attributes"]["0"]["body"] ]).to all(eq("[FILTERED]"))
+    expect(filtered["removal_request"]["recipients"]).to eq("author")
+    expect(filtered["answer"]).to eq("kept")
+    expect(Flag.new(reason: "Unkind.").inspect).to include("reason: [FILTERED]")
+  end
 end

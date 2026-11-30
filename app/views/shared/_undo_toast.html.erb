@@ -1,0 +1,24 @@
+<%# locals: (undo:) -%>
+<%# A card that stays until closed, with the one step that takes back what was just done. The same step is
+    always on My Butterflown too, so closing it loses nothing. -%>
+<% type_config = Rails.application.config.toasts[:types][:info] %>
+<div data-controller="toast-card" data-undo-toast
+     class="w-96 max-w-[calc(100vw-2rem)] pointer-events-auto rounded-lg border shadow-lg overflow-hidden <%= type_config[:bg] %> <%= type_config[:border] %>">
+  <div class="flex items-start gap-3 p-4">
+    <p class="flex-1 text-sm leading-relaxed <%= type_config[:text] %>"><%= undo["message"] %></p>
+    <% undo_class = "btn-touch-target -my-1 rounded-md px-2 text-sm font-semibold underline #{type_config[:text]} focus-ring" %>
+    <% if undo["memory_id"] %>
+      <%= button_to t("toasts.undo"), workspace_memory_hide_path(undo["workspace"], undo["memory_id"]), method: :delete,
+            form: { class: "shrink-0" }, class: undo_class %>
+    <% elsif undo["memory_resource_id"] %>
+      <%= button_to t("toasts.undo"), workspace_memory_resource_hide_path(undo["workspace"], undo["memory_resource_id"]), method: :delete,
+            form: { class: "shrink-0" }, class: undo_class %>
+    <% end %>
+    <button type="button"
+            aria-label="<%= t('toasts.close') %>"
+            data-action="click->toast-card#dismiss"
+            class="btn-touch-target shrink-0 rounded-md -m-1 <%= type_config[:close_hover] %> focus-ring">
+      <%= icon(:x_mark, size: :md) %>
+    </button>
+  </div>
+</div>

@@ -6,7 +6,15 @@ class RemovalRequestPolicy < ApplicationPolicy
   def create?
     membership.present? && record.memory_resource.present? && record.memory_resource.memory.workspace_id == Current.workspace.id &&
       record.requester_id == user.id && record.memory_resource.contributor_id != user.id &&
-      MemoryResource.visible_to(user, counting_hidden_for_me: true).exists?(record.memory_resource_id)
+      (record.memory_resource.seen_by?(user) || MemoryResource.visible_to(user, counting_hidden_for_me: true).exists?(record.memory_resource_id))
+  end
+
+  # The page of one request: the person who made it, and the author while it is theirs to answer. Never anyone
+  # else, so who asked stays between the requester and whoever handles it.
+  def show?
+    return false unless membership.present?
+
+    record.requester_id == user.id || (record.to_author? && record.reaches_author? && record.resource_author_id == user.id)
   end
 
   # Admins answer whenever a request reaches them; the author answers one sent only to them.

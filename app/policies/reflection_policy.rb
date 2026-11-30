@@ -4,8 +4,19 @@ class ReflectionPolicy < ApplicationPolicy
     return false unless user && record.contributor_id == user.id && in_the_memorys_community?
     return false if memory.author_id == user.id
     return false if memory.reflect_rule == "author"
+    return false unless memory.workspace.accepts_new_memories?
 
     membership&.may_reflect? && Memory.visible_to(user).exists?(memory.id)
+  end
+
+  # Its writer alone, from inside the community, while it takes changes and they still see the original.
+  def update?
+    writes_it? && memory.workspace.accepts_new_memories? && Memory.visible_to(user).exists?(memory.id)
+  end
+
+  # Its writer alone; moderation holding it doesn't stop them, as deleting settles it.
+  def destroy?
+    writes_it? && memory.workspace.accepts_new_memories?
   end
 
   # The writer keeping their reflection as their own memory, once its original was deleted or withdrawn;
@@ -17,6 +28,9 @@ class ReflectionPolicy < ApplicationPolicy
   private
 
   def memory = record.memory
+
+  def writes_it? = user.present? && record.persisted? && record.reflection? && record.contributor_id == user.id &&
+    in_the_memorys_community? && membership.present?
 
   # A resource carries no workspace_id, so ApplicationPolicy's cross-workspace guard can't see it.
   def in_the_memorys_community? = memory.present? && memory.workspace_id == Current.workspace&.id

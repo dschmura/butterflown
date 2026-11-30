@@ -1,0 +1,33 @@
+<%# locals: (id:, named:, direct: [], more: []) -%>
+<%# A quiet row: the everyday actions as links, the rest under "More", each with one plain sentence. Only what
+    the policies allow is passed in, so an empty row renders nothing. -%>
+<% link = "inline-flex min-h-input items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+<% if direct.any? || more.any? %>
+  <div class="mt-4 flex flex-wrap items-start gap-x-1 gap-y-1 -ms-2" data-actions="<%= id %>">
+    <% direct.each do |action| %>
+      <%= link_to action[:label], action[:href], class: link %>
+    <% end %>
+    <% if more.any? %>
+      <details class="group basis-full sm:basis-auto" data-more-actions>
+        <summary class="<%= link %> cursor-pointer list-none text-text-body hover:text-text-heading [&::-webkit-details-marker]:hidden"
+                 aria-label="<%= t("workspaces.memories.actions.more_label", item: named) %>">
+          <%= t("workspaces.memories.actions.more") %>
+        </summary>
+        <ul role="list" class="mt-2 mb-2 max-w-md space-y-1 rounded-lg border border-border bg-surface-raised p-2">
+          <% more.each_with_index do |action, n| %>
+            <% hint_id = "#{id}-more-#{n}-hint" %>
+            <li class="rounded-md px-2 py-1">
+              <% if action[:method] %>
+                <%= button_to action[:label], action[:href], method: action[:method], form: { class: "inline" },
+                      class: "#{link} -ms-2", "aria-describedby": hint_id %>
+              <% else %>
+                <%= link_to action[:label], action[:href], class: "#{link} -ms-2", "aria-describedby": hint_id %>
+              <% end %>
+              <p id="<%= hint_id %>" class="text-sm leading-relaxed text-text-body"><%= action[:hint] %></p>
+            </li>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,73 @@
+en:
+  workspaces:
+    memories:
+      removal_requested: "Someone asked for this to be removed"
+      actions:
+        more: "More…"
+        more_label: "More for %{item}"
+        this_memory: "this memory"
+        this_reflection: "%{credit}’s reflection"
+        this_comment: "this comment"
+        reflect: "Write a reflection"
+        change_reflection: "Change your reflection"
+        comment: "Comment"
+        change_comment: "Change"
+        take_down: "Take down"
+        hide_memory: "Hide this memory for me"
+        hide_memory_hint: "You stop seeing it, with its reflections and comments. Everyone else still can, and nobody is told."
+        hide_reflection: "Hide this for me"
+        hide_reflection_hint: "You stop seeing it at once. Everyone else still can, and nobody is told."
+        ask_to_remove: "Ask to remove"
+        ask_to_remove_hint: "Ask the author, or the admins, to change or remove it."
+        flag: "Flag"
+        flag_hint: "Tell the admins it breaks the code of conduct, so they can review it."
+      reflections:
+        held: "This reflection can’t be changed while the admins are looking into it. You can still delete it."
+        form:
+          words_heading: "Your words"
+          words_label: "What do you remember of it?"
+          words_hint: "Your own memory of the same moment. It shows beside the original, under your name."
+          credit_note: "A reflection always carries your name, even on a memory shared anonymously."
+          save: "Save reflection"
+        new:
+          title: "Reflect on %{credit}’s memory · %{community}"
+          heading: "Write a reflection"
+          lede: "Add what you remember of %{credit}’s memory: your words, and photos if you have them."
+        edit:
+          title: "Change your reflection · %{community}"
+          heading: "Change your reflection"
+          delete_heading: "Delete your reflection"
+          delete_lede: "Your words and the photos you added go, with the comments under them."
+          delete: "Delete reflection"
+          delete_title: "Delete your reflection?"
+          delete_warning: "It goes at once, for everyone, with its photos and comments. This can’t be undone."
+        create:
+          saved: "Your reflection is shared with everyone who can see this memory."
+        update:
+          saved: "Your reflection is saved."
+        destroy:
+          deleted: "Your reflection is deleted."
+      comments:
+        form:
+          label: "Add a comment"
+          label_on_reflection: "Comment on this reflection"
+          hint: "A short note. Up to 2,000 characters."
+          post: "Post comment"
+        create:
+          posted: "Your comment is posted."
+        update:
+          saved: "Your comment is saved."
+        destroy:
+          taken_down: "The comment is taken down."
+        edit:
+          title_change: "Change your comment · %{community}"
+          title_take_down: "Take down a comment · %{community}"
+          heading_change: "Change your comment"
+          heading_take_down: "Take down this comment"
+          save: "Save comment"
+          delete_heading: "Delete your comment"
+          delete_lede: "It goes at once, for everyone. This can’t be undone."
+          delete: "Delete comment"
+          take_down_heading: "Take it down"
+          take_down_lede: "It goes at once, for everyone, and can’t be brought back. Its writer isn’t told who took it down."
+          take_down: "Take down comment"

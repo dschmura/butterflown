@@ -87,4 +87,22 @@ RSpec.describe ReflectionPolicy, :community_members do
       expect(described_class.new(writer, kept).keep_as_memory?).to be(false)
     end
   end
+
+  describe "changing or deleting a reflection" do
+    it "is its writer's alone, while the community takes changes and the original is in their sight" do
+      writer = community_member
+      saved = shared.add_reflection(by: writer, body: "Mine.")
+
+      expect(described_class.new(writer, saved)).to have_attributes(update?: true, destroy?: true)
+      expect(described_class.new(community_member, saved)).to have_attributes(update?: false, destroy?: false)
+      expect(described_class.new(author, saved)).to have_attributes(update?: false, destroy?: false)
+
+      shared.update!(visibility: "only_me")
+      expect(described_class.new(writer, saved)).to have_attributes(update?: false, destroy?: true)
+
+      shared.update!(visibility: "community")
+      community.update!(archived_at: Time.current)
+      expect(described_class.new(writer, saved)).to have_attributes(update?: false, destroy?: false)
+    end
+  end
 end

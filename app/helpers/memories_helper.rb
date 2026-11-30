@@ -11,20 +11,21 @@ module MemoriesHelper
     time_tag record.created_at, l(record.created_at.to_date, format: :long)
   end
 
-  # The memory form's error summary: each error once, in plain words, linked to the field that carries it.
-  # A part's errors come from the part itself, at the index the form gave it.
-  def memory_form_errors(memory, indexed_parts, people)
+  # A memory's or a reflection's form summary: each error once, in plain words, linked to its field, a part's
+  # errors at the index the form gave it. A reflection's form passes its own scope, and names no people.
+  def memory_form_errors(memory, indexed_parts, people, scope: "memory")
     own = memory.errors.reject { |error| error.attribute.to_s.start_with?("resources.", "own_resources.", "accesses.") }.map do |error|
       { message: error.full_message, href: memory_error_anchor(error.attribute, people) }
     end
     # A named person's error is a whole sentence of its own, about the person rather than a field.
-    named = memory.accesses.flat_map { |access| access.errors.map(&:message) }.uniq.map do |message|
+    accesses = memory.respond_to?(:accesses) ? memory.accesses : []
+    named = accesses.flat_map { |access| access.errors.map(&:message) }.uniq.map do |message|
       { message: message, href: memory_error_anchor(:person_ids, people) }
     end
     parts = indexed_parts.flat_map do |part, index, number|
       part.errors.map do |error|
         message = number ? t("workspaces.memories.form.photo_error", number: number, message: error.full_message) : error.full_message
-        { message: message, href: "#memory_own_resources_attributes_#{index}_#{error.attribute}" }
+        { message: message, href: "##{scope}_own_resources_attributes_#{index}_#{error.attribute}" }
       end
     end
     own + named + parts

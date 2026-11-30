@@ -8,6 +8,7 @@ class MemoryResource < ApplicationRecord
   include Reflection
   include Photo
   include Keeping
+  include SeenThrough
 
   belongs_to :memory, inverse_of: :resources
   belongs_to :contributor, class_name: "User"

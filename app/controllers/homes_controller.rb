@@ -8,5 +8,6 @@ class HomesController < ApplicationController
     entries = Memory::Feed.new(page, viewer: Current.user).entries
     @drafts, @shared = entries.partition { |entry| entry.memory.visibility == "only_me" }
       .map { |group| group.group_by { |entry| entry.memory.workspace } }
+    @taking_part = MyButterflown.new(Current.user)
   end
 end

@@ -1,0 +1,16 @@
+<% credit = credit_label(@memory.credit) %>
+<% content_for(:title) { title_with_error_count(t(".title", credit: credit, community: @workspace.name), @reflecting.words) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit), href: workspace_memory_path(@workspace, @memory) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6 mb-10">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede", credit: credit) %></p>
+  </header>
+  <%= render "workspaces/memories/reflections/form", reflecting: @reflecting, workspace: @workspace, memory: @memory %>
+</div>

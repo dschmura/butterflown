@@ -18,7 +18,7 @@ RSpec.describe Flag, type: :model, community_members: true do
     end
 
     it "needs a reason" do
-      expect { flag(reason: "") }.to raise_error(ActiveRecord::RecordInvalid, /reason/i)
+      expect { flag(reason: "") }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors).to be_added(:reason, :blank) }
     end
 
     it "is open to anyone who can see it, and no one else" do

@@ -1,0 +1,75 @@
+<%# locals: (mine:, position:) -%>
+<% link = "inline-flex min-h-input items-center rounded px-2 -ms-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+<% item = "rounded-lg border border-border bg-surface-raised p-4" %>
+<% if position == :top && mine.asked_of_you.any? %>
+  <section id="asked-of-you" class="mt-12 scroll-mt-24" aria-labelledby="home-asked-heading" data-home-section="asked">
+    <h2 id="home-asked-heading" class="font-serif text-2xl text-text-heading"><%= t(".asked.heading") %></h2>
+    <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".asked.lede") %></p>
+    <ol role="list" class="mt-4 space-y-3">
+      <% mine.asked_of_you.each do |request| %>
+        <li class="<%= item %>" data-home-request="<%= request.id %>">
+          <p class="text-base text-text-heading"><%= t(".asked.item", community: request.workspace.name) %></p>
+          <p class="mt-1 text-sm text-text-body"><%= t(".asked.by", date: l(request.due_at.to_date, format: :long)) %></p>
+          <%= link_to t(".asked.answer"), workspace_removal_request_path(request.workspace, request), class: link %>
+        </li>
+      <% end %>
+    </ol>
+  </section>
+<% end %>
+
+<% if position == :bottom %>
+  <% if mine.reflections_to_keep.any? %>
+    <section class="mt-12" aria-labelledby="home-keep-heading" data-home-section="keep">
+      <h2 id="home-keep-heading" class="font-serif text-2xl text-text-heading"><%= t(".keep.heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".keep.lede") %></p>
+      <ol role="list" class="mt-4 space-y-3">
+        <% mine.reflections_to_keep.each do |reflection| %>
+          <li class="<%= item %>" data-home-reflection="<%= reflection.id %>">
+            <p class="text-sm text-text-body"><%= t(".keep.item", community: reflection.memory.workspace.name) %> · <%= posted_on(reflection) %></p>
+            <p class="mt-2 font-serif text-base text-text-heading"><%= truncate(reflection.body, length: 160, separator: " ") %></p>
+            <%= link_to t(".keep.action"), new_workspace_memory_resource_keeping_path(reflection.memory.workspace, reflection), class: link %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+
+  <% if mine.your_requests.any? %>
+    <section class="mt-12" aria-labelledby="home-requests-heading" data-home-section="requests">
+      <h2 id="home-requests-heading" class="font-serif text-2xl text-text-heading"><%= t(".requests.heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".requests.lede") %></p>
+      <ol role="list" class="mt-4 space-y-3">
+        <% mine.your_requests.each do |request| %>
+          <li class="<%= item %>" data-home-request="<%= request.id %>">
+            <p class="text-sm text-text-body"><%= t(".requests.item", community: request.workspace.name, date: l(request.created_at.to_date, format: :long)) %></p>
+            <p class="mt-1 text-base text-text-heading"><%= removal_request_status(request) %></p>
+            <%= link_to t(".requests.open"), workspace_removal_request_path(request.workspace, request), class: link %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+
+  <% if mine.hidden_memories.any? || mine.hidden_parts.any? %>
+    <section class="mt-12" aria-labelledby="home-hidden-heading" data-home-section="hidden">
+      <h2 id="home-hidden-heading" class="font-serif text-2xl text-text-heading"><%= t(".hidden.heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".hidden.lede") %></p>
+      <ol role="list" class="mt-4 space-y-3">
+        <% mine.hidden_memories.each do |memory| %>
+          <li class="<%= item %> flex flex-wrap items-center justify-between gap-2" data-home-hidden="memory-<%= memory.id %>">
+            <p class="text-base text-text-heading"><%= t(".hidden.memory", credit: credit_label(memory.credit), community: memory.workspace.name) %></p>
+            <%= button_to t(".hidden.show_again"), workspace_memory_hide_path(memory.workspace, memory), method: :delete,
+                  class: "btn-secondary btn-touch-target text-sm" %>
+          </li>
+        <% end %>
+        <% mine.hidden_parts.each do |part| %>
+          <li class="<%= item %> flex flex-wrap items-center justify-between gap-2" data-home-hidden="part-<%= part.id %>">
+            <p class="text-base text-text-heading"><%= (part.reflection? ? t(".hidden.reflection", credit: credit_label(part.credit), community: part.memory.workspace.name) : t(".hidden.part", credit: credit_label(part.credit), community: part.memory.workspace.name)) %></p>
+            <%= button_to t(".hidden.show_again"), workspace_memory_resource_hide_path(part.memory.workspace, part), method: :delete,
+                  class: "btn-secondary btn-touch-target text-sm" %>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
+<% end %>

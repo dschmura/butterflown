@@ -1,0 +1,49 @@
+<% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
+<% control = UI::FormBuilder::CHECKBOX_CLASSES %>
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("homes.show.heading", app_name: t("application.name")), href: home_path },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <figure class="mt-8 rounded-lg border border-border bg-surface-raised p-4 sm:p-6">
+    <figcaption class="text-sm font-medium text-text-heading"><%= t(".your_words") %></figcaption>
+    <div class="mt-2 max-w-prose font-serif text-lg text-text-heading"><%= simple_format(@reflection.body) %></div>
+  </figure>
+
+  <div class="mt-8 max-w-prose space-y-3 text-base leading-relaxed text-text-body">
+    <p><%= t(".what_comes") %></p>
+    <p><%= t(".nothing_else") %></p>
+    <p><%= t(".ninety_days") %></p>
+  </div>
+
+  <%= form_with url: workspace_memory_resource_keeping_path(@workspace, @reflection), scope: :keeping, class: "mt-10 space-y-8" do |f| %>
+    <fieldset class="space-y-3">
+      <legend class="text-base font-medium text-text-heading"><%= t(".who") %></legend>
+      <% %w[only_me community].each do |audience| %>
+        <div>
+          <label class="<%= row %>">
+            <%= f.radio_button :visibility, audience, checked: audience == "only_me", class: control,
+                  "aria-describedby": "keeping_visibility_#{audience}_hint" %>
+            <span><%= t("workspaces.memories.form.visibility.#{audience}") %></span>
+          </label>
+          <p id="keeping_visibility_<%= audience %>_hint" class="ps-8 text-base leading-relaxed text-text-body">
+            <%= t("workspaces.memories.form.visibility.#{audience}_hint") %>
+          </p>
+        </div>
+      <% end %>
+    </fieldset>
+    <div class="flex flex-wrap items-center gap-4">
+      <%= f.submit t(".keep"), class: "btn-primary btn-touch-target" %>
+      <%= link_to t("workspaces.memories.form.cancel"), home_path,
+            class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+    </div>
+  <% end %>
+</div>

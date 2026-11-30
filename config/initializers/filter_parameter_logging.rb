@@ -7,8 +7,9 @@ Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # Personal data beyond the Rails default: names on the profile and signup forms.
   :first_name, :last_name,
-  # Free text an author or reporter writes to the admins: a removal request's author note, a block report's note.
-  :note,
+  # Free text written to the author or the admins: a removal request's or flag's reason, an author's note, a block
+  # report's note. Named here, since encryption filters an attribute only once its model has loaded.
+  :reason, :note,
   # What a member writes into a memory, and who they share it with; matched at any depth of the form.
   :body, :alt_text, :taken_on, :place, :content_warning, :person_ids
 ]

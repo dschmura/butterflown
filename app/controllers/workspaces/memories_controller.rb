@@ -64,7 +64,7 @@ module Workspaces
       found = Memory.visible_to(Current.user).where(workspace: @workspace)
       # The page credits everyone through the community's memberships; the form credits no one.
       found = found.includes(:author, workspace: :memberships) if action_name == "show"
-      @memory = found.find(params[:id])
+      @memory = found.find(params[:id]).seen_by!(Current.user)
     end
 
     def memory_params

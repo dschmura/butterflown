@@ -21,7 +21,7 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "needs a reason" do
-      expect { ask(reason: " ") }.to raise_error(ActiveRecord::RecordInvalid, /reason/i)
+      expect { ask(reason: " ") }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors).to be_added(:reason, :blank) }
     end
 
     it "is open to anyone who can see the resource, and no one else" do

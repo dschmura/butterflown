@@ -1,0 +1,24 @@
+<% credit = credit_label(@memory.credit) %>
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit), href: workspace_memory_path(@workspace, @memory) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+  </header>
+  <div class="mt-6 max-w-prose space-y-4 text-base leading-relaxed text-text-body">
+    <p><%= t(".lede") %></p>
+    <p><%= t(".private") %></p>
+    <p><%= t(".back_any_time", app_name: t("application.name")) %></p>
+  </div>
+  <div class="mt-8 flex flex-wrap items-center gap-4">
+    <%= button_to t(".confirm"), workspace_memory_hide_path(@workspace, @memory), class: "btn-primary btn-touch-target" %>
+    <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(@workspace, @memory),
+          class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+  </div>
+</div>
