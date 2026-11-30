@@ -168,6 +168,28 @@ body:has([data-biscuit-target="banner"]:not([hidden])) {
   min-width: var(--form-input-height);
 }
 
+/* A memory's words get room to write in, and room to stay reachable under the link dialog's panel. */
+lexxy-editor[preset="memory"] .lexxy-editor__content {
+  min-height: 12rem;
+}
+
+/* Its toolbar is words, not icons: Lexxy's square icon buttons would let the words spill into each other,
+   and with no overflow menu here the row wraps on a phone instead. Unlayered, so Lexxy's own rules lose. */
+lexxy-editor[preset="memory"] lexxy-toolbar {
+  flex-wrap: wrap;
+}
+
+lexxy-editor[preset="memory"] lexxy-toolbar .lexxy-editor__toolbar-button {
+  aspect-ratio: auto;
+  min-block-size: var(--form-input-height);
+  min-inline-size: var(--form-input-height);
+  padding-inline: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 /* Lexxy's stylesheet (linked before this one) themed onto the semantic tokens,
    so it follows .dark. Unlayered on purpose: layered rules lose to Lexxy's. */
 :root,

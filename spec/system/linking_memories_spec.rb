@@ -12,7 +12,7 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
 
     click_link I18n.t("workspaces.memories.actions.follow")
     expect(find_field(I18n.t("workspaces.memories.form.follows.label")).value).to eq(upstream.id.to_s)
-    fill_in I18n.t("workspaces.memories.form.words_label"), with: "The dinner after, when we finally dried off."
+    write_words I18n.t("workspaces.memories.form.words_label"), with: "The dinner after, when we finally dried off."
     choose I18n.t("workspaces.memories.form.visibility.community")
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.memories.form.save")
@@ -50,7 +50,7 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
     page.driver.resize(390, 844)
     visit new_workspace_memory_path(community)
 
-    find_field(I18n.t("workspaces.memories.form.words_label")).click
+    words_editor(I18n.t("workspaces.memories.form.words_label")).find("[contenteditable='true']").click
 
     expect(page.evaluate_script("getComputedStyle(document.querySelector('form [class*=\"sticky\"]')).position")).to eq("static")
   end

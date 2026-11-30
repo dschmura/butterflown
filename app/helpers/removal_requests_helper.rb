@@ -31,7 +31,7 @@ module RemovalRequestsHelper
     if part.kind_photo?
       t("workspaces.removal_requests.form.part_photo", alt: part.alt_text)
     else
-      t("workspaces.removal_requests.form.part_words", words: truncate(part.body, length: 80, separator: " "))
+      t("workspaces.removal_requests.form.part_words", words: part.body.to_s.truncate(80, separator: " "))
     end
   end
 end

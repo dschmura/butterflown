@@ -18,20 +18,25 @@
      membership = roles[person.id]
      t("workspaces.memories.form.person_detail", name: person.full_name, role: membership.role.name, year: membership.created_at.year)
    end %>
+<% draft_key = memory.persisted? ? dom_id(memory, :draft) : "#{dom_id(workspace)}:new_memory" %>
 <% rule = Struct.new(:value, :text, :hint) %>
 <%= form_with model: memory, url: memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_memories_path(workspace),
       scope: :memory, multipart: true,
-      data: { controller: "memory-form", action: "turbo:morph@document->memory-form#setUp", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
+      id: "memory-draft-form",
+      data: { controller: "memory-form form-draft", form_draft_storage_value: "session", form_draft_key_value: draft_key,
+              action: "turbo:morph@document->memory-form#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_added_value: t("workspaces.memories.form.photo_added", number: "%{number}") },
       class: "group/form space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+  <%= render "shared/form_draft_notice" %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(memory, indexed_parts, people)) %>
 
   <section aria-labelledby="memory-words-heading" class="space-y-4">
     <h2 id="memory-words-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.words_heading") %></h2>
-    <%= f.fields_for :own_resources, words, child_index: 0 do |w| %>
-      <%= w.hidden_field :kind unless words.persisted? %>
-      <%= w.text_area :body, label: t("workspaces.memories.form.words_label"), help: t("workspaces.memories.form.words_hint"),
-            rows: 10, class: "font-serif text-lg leading-relaxed" %>
+    <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
+      <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
+      <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
+      <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"),
+            hint: t("workspaces.memories.form.words_hint") %>
     <% end %>
   </section>
 
@@ -124,7 +129,7 @@
     </div>
   <% end %>
 
-  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
               sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
     <%= f.submit t("workspaces.memories.form.save") %>
     <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),

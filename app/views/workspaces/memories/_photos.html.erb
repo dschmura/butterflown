@@ -1,5 +1,6 @@
 <%# locals: (f:, owner:, photos:, numbered:) -%>
-<section aria-labelledby="memory-photos-heading" class="space-y-6">
+<%# A draft keeps words, never photos: nothing in here goes into one. %>
+<section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore>
   <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
   <% photos.each_with_index do |photo, n| %>
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>

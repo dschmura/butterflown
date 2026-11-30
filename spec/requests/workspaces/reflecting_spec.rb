@@ -16,7 +16,7 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
 
     get new_workspace_memory_reflection_path(community, anonymous)
     expect(response).to have_http_status(:ok)
-    expect(parsed_page.at_css("textarea[name='reflection[own_resources_attributes][0][body]']")).to be_present
+    expect(parsed_page.at_css("lexxy-editor[name='reflection[own_resources_attributes][0][words]'][preset='memory']")).to be_present
     expect(parsed_page.at_css("input[type=checkbox][name*='anonymous']")).to be_nil
     post workspace_memory_reflection_path(community, anonymous),
       params: reflection_form("I steered.", photo: { photo: jpeg_upload, alt_text: "The cox's seat" })

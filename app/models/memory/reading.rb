@@ -75,6 +75,7 @@ class Memory
       @resources ||= MemoryResource.visible_to(@viewer).where(memory_id: memory.id).includes(:memory).order(:id).to_a.tap do |found|
         found.each { |resource| resource.seen_by!(@viewer) && resource.memory.seen_by!(@viewer) }
         preload(found.select(&:kind_photo?), photo_attachment: :blob)
+        preload(found.select(&:kind_written_reflection?), :rich_text_words)
         preload(found.select(&:reflection?), [ :contributor, { memory: { workspace: :memberships } } ])
       end
     end

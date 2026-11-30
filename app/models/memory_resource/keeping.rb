@@ -58,7 +58,7 @@ class MemoryResource < ApplicationRecord
     # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.
     def held_by_moderation? = memory.resources.where(contributor_id: memory.author_id).where.not(hidden_at: nil).exists?
 
-    def written_part = { kind: "written_reflection", body: body }
+    def written_part = { kind: "written_reflection", words: words.body.to_html }
 
     # Their own photos on the original, out of moderation's reach, re-uploaded so each is cleaned like any new one.
     def photo_parts

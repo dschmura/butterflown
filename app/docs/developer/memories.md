@@ -38,7 +38,19 @@ The audience values avoid `private`, which would collide with Ruby's `Module#pri
 
 `MemoryResource` is named apart from the template's `Resource`, which belongs to exactly one project. A written reflection needs words and carries no image; a photo needs an image (the app's `IMAGE_CONTENT_TYPES`, under 20 MB) and may carry a caption in the same column. A content warning is a short label of 60 characters or fewer.
 
-The words are personal, so `body` is encrypted at rest.
+### Words
+
+A written part's words are rich text: `has_rich_text :words, encrypted: true` in `MemoryResource::Words`, so they live in `action_text_rich_texts`, encrypted at rest like every other personal column. A photo's caption stays plain, in the encrypted `body` column.
+
+- **The editor's formats, and nothing else.** Paragraphs, line breaks, bold, italic, bulleted and numbered lists, quotes and links (`MemoryResource::Words::TAGS`). The words are scrubbed as they're assigned (`words=`), so every path is covered: the forms, a hand-built request, the seeds, keeping a reflection. `b` and `i` become `strong` and `em`. Any other tag gives up its words and is dropped, except `script`, `style` and `template`, which are dropped whole. Every attribute is dropped too, except a link's `href`.
+- **Links.** A link keeps its `href` only for `http`, `https` or `mailto`; any other scheme leaves just the link's words. Every link gets `rel="nofollow noopener noreferrer ugc"`, so a reader who follows one never tells the other site which private memory they came from. The rel is set again when the words are shown (`words_html`), since Action Text's own sanitizer would drop it.
+- **No attachments or images, ever.** Words holding an `action-text-attachment`, `img`, `picture`, `figure`, `video`, `audio`, `iframe`, `object`, `embed` or `svg` are refused, and the refusal points to Photos. The check runs while the words are assigned. Waiting for validation would be too late: Action Text's `before_validation` would already have read the attachment's blob into `embeds`. So a blob made through `DirectUploadsController`, whose `attachable_sgid` would attach it anywhere else, can't be attached here. Photos stay parts of their own, cleaned and served through visibility.
+- **Plain wherever words are excerpted.** `body` on a written part returns `words.to_plain_text`. That's what feed cards, the "Read" link's label, the follow picker, the removal-request form and the content-warning fold read, so they show text, never markup.
+- **Shown only through the part.** The memory's page and the keep-as-your-own page render `words_html` from a part already read through `visible_to`. No Action Text partial or route renders memory words, and `spec/code_smells/memories_are_read_through_visible_to_spec.rb` treats `ActionText` constants and `rich_text_words` calls as memory reads.
+
+#### Moving the words out of `body`
+
+`db/migrate/20261130120000_move_written_words_into_rich_text.rb` moves each written part's plain `body` into rich text: paragraphs split on blank lines, single newlines kept as `<br>`, everything escaped. It then clears `body`. Going down puts the plain text back and destroys the rich text. The `body` column stays, because photo captions still use it. Dropping it would mean moving captions too, for no gain.
 
 ## Photos
 

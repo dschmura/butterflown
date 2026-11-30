@@ -157,7 +157,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
         message = I18n.t("activerecord.errors.models.memory_resource.attributes.photo.#{error}")
         expect(response).to have_http_status(:unprocessable_content)
         expect(Memory.count).to eq(0)
-        expect(page.at_css("textarea[name*='[body]']").text).to include("Keep these words.")
+        expect(page.at_css("lexxy-editor[name*='[words]']")["value"]).to include("Keep these words.")
         expect(page.at_css("input[value='A photo']")).to be_present
         expect(page.at_css("input[name='memory[content_warning]']")["value"]).to eq("Grief")
         file = page.at_css("input[type='file']")
@@ -178,7 +178,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       }.not_to change(ActiveStorage::Blob, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(page.at_css("textarea[name*='[body]']").text).to include("Keep these words.")
+      expect(page.at_css("lexxy-editor[name*='[words]']")["value"]).to include("Keep these words.")
       expect(page.text).to include("The photo is over 20 MB")
     end
 

@@ -2,6 +2,7 @@
 
 pin "application"
 pin "navigation_focus"
+pin "memory_editor"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"
 pin "@hotwired/stimulus", to: "stimulus.min.js"
 pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
@@ -33,3 +34,4 @@ pin "chart.js", to: "https://cdn.jsdelivr.net/npm/chart.js@4/+esm" if Rails.env.
 # import fails to resolve and editor attachments silently never upload. Ships
 # from the activestorage gem's own asset path — local, never a CDN (SEC-7).
 pin "@rails/activestorage", to: "activestorage.esm.js"
+pin "form_draft_sign_out"

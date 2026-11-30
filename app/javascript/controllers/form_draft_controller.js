@@ -14,14 +14,14 @@ export function draftKeyFor(form, keyValue) {
 // Serializes only DESCENDANT controls (spec: form=-attribute outsiders are
 // excluded from save AND recover). Hidden values are kept — the Rails
 // checkbox hidden-"0" pair is what makes unchecking recoverable — but
-// password fields and data-form-draft-ignore fields are skipped entirely.
+// password fields and data-form-draft-ignore fields (or containers) are skipped.
 export function serializeForm(form) {
   const descendantNames = new Set(
     Array.from(form.querySelectorAll("[name]"), (el) => el.name)
   )
   const skipped = new Set(IGNORED_NAMES)
   form
-    .querySelectorAll("input[type=password], [data-form-draft-ignore]")
+    .querySelectorAll("input[type=password], [data-form-draft-ignore], [data-form-draft-ignore] [name]")
     .forEach((el) => el.name && skipped.add(el.name))
 
   // A named control INSIDE another named control belongs to that control, not
@@ -121,7 +121,8 @@ export default class extends Controller {
   static targets = ["notice", "status"]
   static values = {
     key: String,
-    expiresInHours: { type: Number, default: 48 }
+    expiresInHours: { type: Number, default: 48 },
+    storage: { type: String, default: "local" }
   }
 
   connect() {
@@ -158,6 +159,12 @@ export default class extends Controller {
 
   get enabled() {
     return Boolean(this.scopeDigest) && Boolean(window.crypto?.subtle)
+  }
+
+  // "session" keeps a draft to this tab: it ends when the tab closes, and sign-out sweeps it.
+  // Read lazily, inside the callers' try blocks, because a blocked store throws on access.
+  get store() {
+    return this.storageValue === "session" ? window.sessionStorage : window.localStorage
   }
 
   get storageKey() {
@@ -234,7 +241,7 @@ export default class extends Controller {
   discard(event) {
     event.preventDefault()
     this.cancelPendingSave()
-    this.safely(() => localStorage.removeItem(this.storageKey))
+    this.safely(() => this.store.removeItem(this.storageKey))
     this.announce(this.statusText("discarded"))
     this.hideNotice()
     this.focusFirstField()
@@ -248,7 +255,7 @@ export default class extends Controller {
       // the draft (zombie-draft panel finding).
       this.cancelPendingSave()
       this.disarmed = true
-      this.safely(() => localStorage.removeItem(this.storageKey))
+      this.safely(() => this.store.removeItem(this.storageKey))
       this.hideNotice()
     } else {
       // 422 re-render already shows the submitted values — suppress the
@@ -300,15 +307,15 @@ export default class extends Controller {
 
   writeWithQuotaRetry(blob) {
     try {
-      localStorage.setItem(this.storageKey, blob)
+      this.store.setItem(this.storageKey, blob)
     } catch {
       // One sweep-and-retry; a failed write must never leave a STALE draft
       // standing, so on second failure delete this form's entry.
       this.safely(() => this.housekeep())
       try {
-        localStorage.setItem(this.storageKey, blob)
+        this.store.setItem(this.storageKey, blob)
       } catch {
-        this.safely(() => localStorage.removeItem(this.storageKey))
+        this.safely(() => this.store.removeItem(this.storageKey))
       }
     }
   }
@@ -316,7 +323,7 @@ export default class extends Controller {
   async readDraft() {
     const key = await resolveKey(this.scopeDigest)
     if (!key) return null
-    const blob = this.safely(() => localStorage.getItem(this.storageKey))
+    const blob = this.safely(() => this.store.getItem(this.storageKey))
     if (!blob) return null
     try {
       const draft = JSON.parse(await this.decrypt(key, blob))
@@ -333,8 +340,8 @@ export default class extends Controller {
   // landed while a stale blob was being rejected. Only delete what we read.
   deleteIfUnchanged(blob) {
     this.safely(() => {
-      if (localStorage.getItem(this.storageKey) === blob) {
-        localStorage.removeItem(this.storageKey)
+      if (this.store.getItem(this.storageKey) === blob) {
+        this.store.removeItem(this.storageKey)
       }
     })
   }
@@ -396,13 +403,13 @@ export default class extends Controller {
   housekeep() {
     this.safely(() => {
       const foreign = []
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const key = localStorage.key(i)
+      for (let i = 0; i < this.store.length; i += 1) {
+        const key = this.store.key(i)
         if (key?.startsWith("draft:v1:") && !key.startsWith(`draft:v1:${this.scopeDigest}:`)) {
           foreign.push(key)
         }
       }
-      foreign.forEach((key) => localStorage.removeItem(key))
+      foreign.forEach((key) => this.store.removeItem(key))
     })
   }
 

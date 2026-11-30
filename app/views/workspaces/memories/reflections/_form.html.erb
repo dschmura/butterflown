@@ -5,27 +5,32 @@
 <% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ reflecting.new_part("photo") ] %>
 <% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
 <% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>
+<% draft_key = dom_id(memory, :reflection_draft) %>
 <%= form_with model: reflecting, url: workspace_memory_reflection_path(workspace, memory),
       method: reflecting.persisted? ? :patch : :post, scope: :reflection, multipart: true,
-      data: { controller: "memory-form", action: "turbo:morph@document->memory-form#setUp",
+      id: "reflection-draft-form",
+      data: { controller: "memory-form form-draft", form_draft_storage_value: "session", form_draft_key_value: draft_key,
+              action: "turbo:morph@document->memory-form#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd",
               memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_added_value: t("workspaces.memories.form.photo_added", number: "%{number}") },
       class: "group/form space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+  <%= render "shared/form_draft_notice" %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(reflecting, indexed_parts, [], scope: "reflection")) %>
 
   <section aria-labelledby="reflection-words-heading" class="space-y-4">
     <h2 id="reflection-words-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.reflections.form.words_heading") %></h2>
-    <%= f.fields_for :own_resources, words, child_index: 0 do |w| %>
-      <%= w.hidden_field :kind unless words.persisted? %>
-      <%= w.text_area :body, label: t("workspaces.memories.reflections.form.words_label"),
-            help: t("workspaces.memories.reflections.form.words_hint"), rows: 10, class: "font-serif text-lg leading-relaxed" %>
+    <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
+      <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
+      <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
+      <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.reflections.form.words_label"),
+            hint: t("workspaces.memories.reflections.form.words_hint") %>
     <% end %>
   </section>
 
   <%= render "workspaces/memories/photos", f: f, owner: reflecting, photos: photos, numbered: numbered %>
 
 
-  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
               sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
     <%= f.submit t("workspaces.memories.reflections.form.save") %>
     <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(workspace, memory),

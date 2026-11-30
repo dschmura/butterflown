@@ -537,6 +537,7 @@ Enforcement reality — what each check actually buys (panel, 2026-08-13):
 - The declared **byte size is a hard ceiling**: it is baked into the signed token, and the disk service re-verifies content length + checksum on receipt, so the cap bounds the bytes that reach disk.
 - The declared **content type filters honest clients only**: Active Storage re-identifies the real type from the stored bytes at attach time, where model validations judge it.
 - **Attachment happens by signed GID** embedded in the submitted body — a blob's `attachable_sgid` is sufficient to attach it — so any *new* blob-creation path a fork adds must carry its own gate.
+- **Memory words take no attachment at all.** `MemoryResource::Words` refuses any attachment or image as the words are assigned, before Action Text reads a blob. So a blob made here, by sgid, can't attach to a memory or a reflection. See [Words](/docs/developer/memories#words).
 
 The `rails` line in the Gemfile pins a full commit of Rails main, moved by hand; Dependabot ignores it. `spec/code_smells/template_invariants_spec.rb` holds that line to a security floor, so a fresh `bundle install` in a fork cannot resolve onto a vulnerable Rails: a git-sourced `rails` must pin `ref:` to a 40-character commit, and a released requirement must not admit a release vulnerable to CVE-2026-66066. A commit's version string cannot show that fix, so the same spec also checks that the locked libvips refuses an untrusted loader.
 

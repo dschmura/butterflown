@@ -24,7 +24,8 @@ Opt-in, client-side draft recovery for long forms. As the user types, an encrypt
 
 - **Form must have an `id`** — `form_with` does not auto-id the form element; the default draft key falls back to `action:method`. Assign an explicit `id:` so drafts are keyed consistently.
 - Repeated identical forms on one page must set `data-form-draft-key-value` (e.g., `dom_id(record, :draft)`) to avoid collisions.
-- Exclude any field with `data-form-draft-ignore`. Passwords are always excluded, regardless.
+- Exclude any field with `data-form-draft-ignore`, or every field inside an element carrying it. Passwords are always excluded, regardless.
+- Keep a draft to the tab with `data-form-draft-storage-value="session"`: it goes into `sessionStorage` instead of `localStorage`, ends when the tab closes, and is swept when the member signs out (`app/javascript/form_draft_sign_out.js`, on the sign-out form's submit). The memory and reflection forms use it, since what a member writes there is the most personal thing in the app. Drafts in `localStorage` are left alone on sign-out, as before.
 - Override expiry per form: `data-form-draft-expires-in-hours-value="24"` (hours, default 48).
 
 ## What NOT to attach it to
@@ -56,4 +57,4 @@ Drafts are AES-256-GCM-encrypted per user (key derived server-side, delivered vi
 
 ## Expiry and cleanup
 
-Drafts expire after 48 hours. The stored entry is deleted on **Discard**, on a successful submit, or when a read finds it expired or invalid — **Recover** fills the form but leaves the entry in place until one of those events (or the next autosave overwrites it). Pending edits are flushed to storage on Turbo navigation (`turbo:before-visit`) and when the tab is hidden (`visibilitychange`); recovery itself is offered only on the next page render.
+Drafts expire after 48 hours, or sooner when kept to the tab (see the storage value above). The stored entry is deleted on **Discard**, on a successful submit, or when a read finds it expired or invalid — **Recover** fills the form but leaves the entry in place until one of those events (or the next autosave overwrites it). Pending edits are flushed to storage on Turbo navigation (`turbo:before-visit`) and when the tab is hidden (`visibilitychange`); recovery itself is offered only on the next page render.

@@ -29,7 +29,7 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
                                        "1" => { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "The boathouse" } }
 
     expect(draft.save).to be(false)
-    expect(draft.words.errors).to be_added(:body, :blank)
+    expect(draft.words.errors).to be_added(:words, :blank)
     expect(memory.resources.where(contributor: writer)).to be_empty
   end
 

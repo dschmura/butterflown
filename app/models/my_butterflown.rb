@@ -21,7 +21,7 @@ class MyButterflown
   def reflections_to_keep
     @reflections_to_keep ||= MemoryResource.visible_to(@user).where(contributor: @user, kind: "written_reflection")
       .where.not(memory_id: Memory.visible_to(@user, counting_hidden_for_me: true).hiding_authors_blocked_by(@user).select(:id))
-      .includes(:memory).order(:id).to_a.select { |reflection| reflection.keepable_by?(@user) }
+      .includes(:memory, :rich_text_words).order(:id).to_a.select { |reflection| reflection.keepable_by?(@user) }
       .tap { |kept| ActiveRecord::Associations::Preloader.new(records: kept.map(&:memory), associations: :workspace).call if kept.any? }
   end
 
