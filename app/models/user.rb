@@ -70,22 +70,9 @@ class User < ApplicationRecord
     "#{first_name} #{last_name}"
   end
 
-  # The tick box on the sign-up form and on "Complete your account". Nil (an operator-made account) skips it.
+  # The sign-up form's tick box. Nil (any other way an account is made) skips the check; "0" fails it.
   attribute :code_of_conduct, :string
-  validates :code_of_conduct, acceptance: true, on: %i[create completing]
-
-  # Finishing an account made through Google or GitHub: names confirmed, the code agreed to. False with errors.
-  def complete_account(first_name:, last_name:, code_of_conduct:)
-    assign_attributes(first_name: first_name, last_name: last_name, code_of_conduct: code_of_conduct, awaiting_completion: false)
-    transaction do
-      save!(context: :completing)
-      accept_code_of_conduct!
-    end
-    true
-  rescue ActiveRecord::RecordInvalid
-    self.awaiting_completion = true
-    false
-  end
+  validates :code_of_conduct, acceptance: true, on: :create
 
   # Agreeing to the code of conduct, at sign-up (no community) or on joining a community.
   def accept_code_of_conduct!(workspace: nil)

@@ -2,7 +2,6 @@ class ApplicationController < ActionController::Base
   include Authenticatable
   include Reauthenticatable
   include RequiresOnboarding
-  include RequiresCompletedAccount
   include Pundit::Authorization
   include Toastable
   include Pagy::Method

@@ -12,8 +12,5 @@ resources :pages, only: :show, path: "", constraints: { id: /about|privacy|conta
 # The code of conduct, open to anyone so an invitee can read it before they have an account. /docs/developer/joining
 resource :code_of_conduct, only: :show, path: "code-of-conduct"
 
-# "Complete your account", for one made through Google or GitHub. /docs/developer/joining
-resource :account_completion, only: %i[show update]
-
 # My Butterflown: the signed-in home outside any community. /docs/developer/screens
 resource :home, only: :show
