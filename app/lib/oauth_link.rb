@@ -195,10 +195,12 @@ class OauthLink
   end
 
   def create_user_from_identity
+    # Completes itself (names, the code of conduct) before it can do anything else.
     User.create!(
       email_address: identity.email,
       first_name: identity.first_name,
-      last_name: identity.last_name
+      last_name: identity.last_name,
+      awaiting_completion: true
     )
   end
 

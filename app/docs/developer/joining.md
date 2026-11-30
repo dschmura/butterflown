@@ -35,7 +35,9 @@ An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one pe
 
 The magic-link registration form has a tick box: "I agree to the Butterflown code of conduct", with the code linked above it. Without it no account is made and the link stays usable. The agreement is recorded in the same transaction that makes the account.
 
-The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on create. Any other way an account is made (OAuth, the operator, factories) leaves it nil and skips the check. Those people agree when they join a community.
+The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on create, and on the `completing` context below.
+
+**Google or GitHub.** `OauthLink` makes the account with `awaiting_completion: true`. Until it finishes "Complete your account" (`/account_completion`, `AccountCompletionsController`: first and last name prefilled from the provider, and the same tick box), `RequiresCompletedAccount` sends every HTML request there and answers anything else with 403; only the step, the code of conduct page and signing out skip it (`spec/code_smells/account_completion_is_required_spec.rb`). `User#complete_account` records the agreement with the account, outside any community, and they go on to the page they were heading for. Passkeys and passwords never make an account: a passkey is added to a signed-in account, and a password signs in an existing one. Accounts the operator makes, and every account made before this, are not asked. Each person still agrees again for each community when they join it.
 
 ## The joining steps
 

@@ -78,6 +78,22 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
     expect_aaa_in_both_themes
   end
 
+  it "has an account made through Google or GitHub complete itself first, in both themes" do
+    rosa = create(:user, first_name: "Rosa", last_name: "Lind", awaiting_completion: true)
+    sign_in_via_form(rosa)
+
+    expect(page).to have_css("h1", text: t("account_completions.show.title"))
+    expect(page).to have_field(t("account_completions.show.first_name_label"), with: "Rosa")
+    expect_aaa_in_both_themes
+    agreement = t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: app_name)
+    check agreement
+    expect(page).to have_checked_field(agreement)
+    click_button t("account_completions.show.submit")
+
+    expect(page).to have_text(t("account_completions.update.completed"))
+    expect(rosa.reload).not_to be_awaiting_completion
+  end
+
   it "lets an admin write the welcome new members read first" do
     sign_in_via_form(admin)
     visit edit_workspace_settings_path(community)
