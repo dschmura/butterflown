@@ -118,7 +118,12 @@ RSpec.describe "Invite-only signup flow", type: :system do
     # browser performs a standard POST to /auth/google_oauth2.
     click_button I18n.t("oauth.sign_in_with", provider: "Google")
 
-    # The OAuth callback completes the flow and redirects to My Butterflown.
+    # An account from Google completes itself first, then goes on to My Butterflown.
+    expect(page).to have_current_path(account_completion_path, wait: 10)
+    agreement = I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
+    check agreement
+    expect(page).to have_checked_field(agreement)
+    click_button I18n.t("account_completions.show.submit")
     expect(page).to have_current_path(home_path, wait: 10)
 
     new_user = User.find_by(email_address: "oauthinvitee@example.com")
