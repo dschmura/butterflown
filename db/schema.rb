@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_30_150000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -147,6 +147,15 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
     t.index ["user_id"], name: "index_client_accesses_on_user_id"
   end
 
+  create_table "code_of_conduct_acceptances", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "workspace_id"
+    t.string "version", null: false
+    t.datetime "created_at", null: false
+    t.index ["user_id", "workspace_id", "version"], name: "index_code_of_conduct_acceptances_on_who_where_which"
+    t.index ["workspace_id"], name: "index_code_of_conduct_acceptances_on_workspace_id"
+  end
+
   create_table "comments", force: :cascade do |t|
     t.integer "memory_id", null: false
     t.string "commentable_type", null: false
@@ -223,6 +232,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
     t.string "project_role"
     t.datetime "suppressed_at"
     t.boolean "client", default: false, null: false
+    t.text "invitee_name"
+    t.text "note"
     t.index ["accepted_by_id"], name: "index_invitations_on_accepted_by_id"
     t.index ["email", "invitable_type", "invitable_id", "invited_by_id"], name: "index_invitations_pending_ghosts", unique: true, where: "status = 'pending' AND suppressed_at IS NOT NULL"
     t.index ["email", "invitable_type", "invitable_id"], name: "index_invitations_pending_live", unique: true, where: "status = 'pending' AND suppressed_at IS NULL"
@@ -257,6 +268,11 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
     t.string "mention_setting", default: "approve", null: false
     t.string "departure"
     t.boolean "name_removed", default: false, null: false
+    t.string "joining_step"
+    t.integer "arrived_year"
+    t.boolean "arrived_year_approximate", default: false, null: false
+    t.integer "left_year"
+    t.boolean "left_year_approximate", default: false, null: false
     t.index ["discarded_at"], name: "index_memberships_on_discarded_at"
     t.index ["role_id"], name: "index_memberships_on_role_id"
     t.index ["user_id", "last_accessed_at"], name: "index_memberships_on_user_id_and_last_accessed_at"
@@ -264,6 +280,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
     t.check_constraint "departure IN ('left','removed','removed_for_cause')", name: "memberships_departure_valid"
     t.check_constraint "departure IS NULL OR discarded_at IS NOT NULL", name: "memberships_departure_only_when_gone"
+    t.check_constraint "joining_step IN ('welcome','guidelines','mentions','profile')", name: "memberships_joining_step_valid"
     t.check_constraint "mention_setting IN ('approve','okay')", name: "memberships_mention_setting_valid"
     t.check_constraint "preset IN ('contributor','participant','reader')", name: "memberships_preset_valid"
   end
@@ -671,6 +688,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
     t.datetime "suspended_at"
     t.string "default_member_preset", default: "contributor", null: false
     t.boolean "anonymous_posting", default: false, null: false
+    t.text "welcome"
+    t.text "invitation_message"
     t.index ["archived_at"], name: "index_workspaces_on_archived_at"
     t.index ["discarded_at"], name: "index_workspaces_on_discarded_at"
     t.index ["join_policy"], name: "index_workspaces_on_join_policy"
@@ -696,6 +715,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_120000) do
   add_foreign_key "blocks", "workspaces", on_delete: :cascade
   add_foreign_key "client_accesses", "projects"
   add_foreign_key "client_accesses", "users"
+  add_foreign_key "code_of_conduct_acceptances", "users"
+  add_foreign_key "code_of_conduct_acceptances", "workspaces"
   add_foreign_key "comments", "memories", on_delete: :cascade
   add_foreign_key "comments", "users", column: "author_id", on_delete: :restrict
   add_foreign_key "flags", "users", column: "flagged_author_id", on_delete: :restrict

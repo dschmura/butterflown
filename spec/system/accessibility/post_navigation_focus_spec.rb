@@ -53,7 +53,7 @@ RSpec.describe "Post-navigation focus management", type: :system do
 
       click_button I18n.t("workspaces.flags.new.submit")
 
-      expect(page).to have_css("[data-slot='error-summary']:focus")
+      expect_error_summary_focused
     end
 
     it "leaves focus alone when a morph has nothing to do with a refused form" do

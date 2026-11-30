@@ -93,6 +93,8 @@ module AxeAccessibility
   # messages reveal the cascade reality at scan time. See §2b flake
   # investigation for the motivating case.
   def run_axe_audit(options = {}, exclude: [], include: nil)
+    # Every audit, not just teardown's, sees the page the user lands on (spec/system/axe_audit_waits_for_turbo_spec.rb).
+    wait_for_turbo_to_settle
     # A caller's runOnly tags are ADDED to the cumulative set, never swapped
     # for it (#829). `||=` meant a caller-supplied value replaced AXE_TAG_SET
     # outright, so the 32 system specs passing ["wcag2aaa"] audited the three

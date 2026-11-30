@@ -62,6 +62,10 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
     it "takes the photo being deleted" do
       refused_after { photo.destroy! }
     end
+
+    it "takes the viewer being partway through joining, as every community page does" do
+      refused_after { community.memberships.find_by!(user: viewer).update!(joining_step: "guidelines") }
+    end
   end
 
   it "answers someone who can't see it exactly as for one that doesn't exist" do

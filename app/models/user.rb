@@ -41,6 +41,7 @@ class User < ApplicationRecord
   has_many :client_accesses, dependent: :destroy
   has_many :webauthn_credentials, dependent: :destroy
   has_many :operatorships, dependent: :destroy
+  has_many :code_of_conduct_acceptances, dependent: :delete_all
   # operatorships carries two FKs into users: the subject row is destroyed
   # with its user above, but the granter must be free to leave without
   # dragging along everyone they granted access to — :nullify, same shape as
@@ -67,6 +68,19 @@ class User < ApplicationRecord
 
   def full_name
     "#{first_name} #{last_name}"
+  end
+
+  # The sign-up form's tick box. Nil (any other way an account is made) skips the check; "0" fails it.
+  attribute :code_of_conduct, :string
+  validates :code_of_conduct, acceptance: true, on: :create
+
+  # Agreeing to the code of conduct, at sign-up (no community) or on joining a community.
+  def accept_code_of_conduct!(workspace: nil)
+    code_of_conduct_acceptances.create!(workspace: workspace)
+  end
+
+  def accepted_code_of_conduct?
+    code_of_conduct_acceptances.current.exists?
   end
 
   def initials

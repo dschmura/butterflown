@@ -1,0 +1,6 @@
+<%# locals: (workspace:, attribute:, form:) %>
+<%# One settings form's own errors: the page holds several forms on one community, so each shows only its field's. %>
+<% errors = workspace.errors.select { |error| error.attribute == attribute } %>
+<% if errors.any? %>
+  <%= ui :error_summary, items: errors.map { |error| { message: error.full_message, href: "##{form.field_id(attribute)}" } } %>
+<% end %>

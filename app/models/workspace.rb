@@ -10,6 +10,7 @@ class Workspace < ApplicationRecord
   include Branding
   include Admission
   include Memories
+  include InvitationMessage
 
   # Defense in depth behind WorkspacePolicy — covers console/direct-call paths the policy never sees.
   HomeWorkspaceProtectedError = Class.new(StandardError)
@@ -34,6 +35,7 @@ class Workspace < ApplicationRecord
   # :delete_all because ActivityLog#readonly? refuses instance destroy — a reviewed bypass (#921).
   # See /docs/developer/architecture (Activity Tracking).
   has_many :activity_logs, dependent: :delete_all
+  has_many :code_of_conduct_acceptances, dependent: :delete_all
 
   enum :plan, { free: "free", pro: "pro", enterprise: "enterprise" }
 
@@ -59,6 +61,9 @@ class Workspace < ApplicationRecord
   validates :slug, presence: true, uniqueness: true
   validates :max_members, numericality: { greater_than: 0 }
   validates :max_projects, numericality: { greater_than: 0 }
+  # The admins' welcome, which a new member reads first. See /docs/developer/joining.
+  WELCOME_LIMIT = 2000
+  validates :welcome, length: { maximum: WELCOME_LIMIT }
   validate :personal_workspaces_are_invite_only
   validate :join_policy_must_be_permitted_by_instance
   # allow_nil, not allow_blank: other creation paths leave owner_email nil, while

@@ -40,7 +40,7 @@ RSpec.describe "Flow B: new user signs up via workspace join link", type: :reque
     #    the user atomically during magic-link callback (no separate verify step).
     token = MagicLinkToken.create_for_email("newcomer@example.com")
     post magic_link_callback_path(token: token), params: {
-      user: { first_name: "New", last_name: "Comer" }
+      user: { first_name: "New", last_name: "Comer", code_of_conduct: "1" }
     }
 
     new_user = User.find_by!(email_address: "newcomer@example.com")
@@ -71,7 +71,7 @@ RSpec.describe "Flow B: new user signs up via workspace join link", type: :reque
 
       expect {
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "New", last_name: "Comer" }
+          user: { first_name: "New", last_name: "Comer", code_of_conduct: "1" }
         }
       }.not_to change(User, :count)
 

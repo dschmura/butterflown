@@ -1,0 +1,46 @@
+<%# locals: (workspace:) %>
+<%# The admins' words at the top of an invitation email, and a preview of the whole email. See /docs/developer/joining. %>
+<section class="space-y-4" aria-labelledby="settings-invitation-message-heading">
+  <h2 id="settings-invitation-message-heading" class="text-lg font-semibold text-text-heading">
+    <%= t("workspaces.settings.edit.sections.invitation_message_title") %>
+  </h2>
+  <%= form_with model: workspace, url: workspace_settings_path(workspace), method: :patch,
+        id: "community-invitation-message", class: "space-y-4" do |form| %>
+    <%= render "workspaces/settings/section_errors", workspace: workspace, attribute: :invitation_message, form: form %>
+    <%= form.text_area :invitation_message,
+          label: t("workspaces.settings.edit.invitation_message_label"),
+          help: t("workspaces.settings.edit.invitation_message_hint", community: "%{community}", inviter: "%{inviter}"),
+          placeholder: t("workspaces.invitation_message.default", app_name: t("application.name"), inviter: "%{inviter}", community: "%{community}"),
+          maxlength: Workspace::InvitationMessage::LIMIT,
+          rows: 4 %>
+    <%= form.submit t("workspaces.settings.edit.invitation_message_submit") %>
+  <% end %>
+
+  <figure class="rounded-lg border border-border bg-surface-raised p-4" aria-labelledby="invitation-preview-caption">
+    <figcaption id="invitation-preview-caption" class="text-sm font-medium text-text-heading">
+      <%= t("workspaces.settings.edit.invitation_preview.caption") %>
+    </figcaption>
+    <dl class="mt-3 space-y-3 text-base text-text-body">
+      <div>
+        <dt class="text-sm font-medium text-text-heading"><%= t("workspaces.settings.edit.invitation_preview.subject") %></dt>
+        <dd><%= t("invitation_mailer.invite.subject", app_name: t("application.name")) %></dd>
+      </div>
+      <div>
+        <dt class="text-sm font-medium text-text-heading"><%= t("workspaces.settings.edit.invitation_preview.message") %></dt>
+        <%# What would send now: the saved message, not words a refused form brought back. %>
+        <% saved = workspace.changed? ? Workspace.find(workspace.id) : workspace %>
+        <dd class="space-y-2"><%= plain_paragraphs(saved.invitation_message_for(inviter: Current.user)) %></dd>
+      </div>
+      <div>
+        <dt class="text-sm font-medium text-text-heading"><%= t("workspaces.settings.edit.invitation_preview.always") %></dt>
+        <dd>
+          <ul role="list" class="list-disc space-y-1 ps-6">
+            <% %w[accept_action decline_action block_action expiry_note].each do |key| %>
+              <li><%= t("invitation_mailer.invite.#{key}") %></li>
+            <% end %>
+          </ul>
+        </dd>
+      </div>
+    </dl>
+  </figure>
+</section>

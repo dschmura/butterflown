@@ -1,0 +1,17 @@
+<%# locals: (workspace:) %>
+<%# The admins' welcome, the first thing a new member reads. See /docs/developer/joining. %>
+<section class="space-y-4" aria-labelledby="settings-welcome-heading">
+  <h2 id="settings-welcome-heading" class="text-lg font-semibold text-text-heading">
+    <%= t("workspaces.settings.edit.sections.welcome_title") %>
+  </h2>
+  <%= form_with model: workspace, url: workspace_settings_path(workspace), method: :patch,
+        id: "community-welcome", class: "space-y-4" do |form| %>
+    <%= render "workspaces/settings/section_errors", workspace: workspace, attribute: :welcome, form: form %>
+    <%= form.text_area :welcome,
+          label: t("workspaces.settings.edit.welcome_label"),
+          help: t("workspaces.settings.edit.welcome_hint"),
+          maxlength: Workspace::WELCOME_LIMIT,
+          rows: 5 %>
+    <%= form.submit t("workspaces.settings.edit.welcome_submit") %>
+  <% end %>
+</section>

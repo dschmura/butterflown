@@ -44,10 +44,13 @@ class Invitation < ApplicationRecord
           accept_workspace_invitation!(user)
         end
 
+        # The name and note did their job once the invitee read them; they aren't kept past that.
         update!(
           status: "accepted",
           accepted_by: user,
-          accepted_at: Time.current
+          accepted_at: Time.current,
+          invitee_name: nil,
+          note: nil
         )
       end
     end

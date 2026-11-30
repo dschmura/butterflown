@@ -132,7 +132,14 @@
   <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
               sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
     <%= f.submit t("workspaces.memories.form.save") %>
+    <% unless memory.persisted? %>
+      <%= f.submit t("workspaces.memories.form.save_draft"), name: "draft", class: "btn-outline-primary",
+            "aria-describedby": "memory-save-draft-hint" %>
+    <% end %>
     <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
           class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+    <% unless memory.persisted? %>
+      <p id="memory-save-draft-hint" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.save_draft_hint") %></p>
+    <% end %>
   </div>
 <% end %>

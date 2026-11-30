@@ -31,12 +31,15 @@ module Workspaces
     def create_email_invitations
       role = @workspace.effective_roles.find(invitation_params[:role_id])
       authorize_role_grant!(Invitation, role)
+      return refuse_invitation_form if invitation_form_errors?
 
       result = Invitation.bulk_invite!(
         workspace: @workspace,
         emails: invitation_params[:emails],
         role: role,
-        invited_by: Current.user
+        invited_by: Current.user,
+        invitee_name: invitation_params[:invitee_name],
+        note: invitation_params[:note]
       )
 
       notice = t("workspaces.invitations.create.sent", sent: result[:sent], skipped: result[:skipped])
@@ -63,8 +66,22 @@ module Workspaces
         flash: { magic_link_url: accept_invitation_url(token: invitation.token) }
     end
 
+    # What the form itself can get wrong: no address, or a name or note over its limit. Whether the address
+    # was already invited or blocked stays inside bulk_invite!, which never says. See /docs/developer/security.
+    def invitation_form_errors?
+      @invitation = Invitation.new(invitee_name: invitation_params[:invitee_name], note: invitation_params[:note])
+      Invitation.validators_on(:invitee_name, :note).each { |validator| validator.validate(@invitation) }
+      @invitation.errors.add(:emails, :blank) if invitation_params[:emails].blank?
+      @invitation.errors.any?
+    end
+
+    def refuse_invitation_form
+      @roles = assignable_roles_for(Invitation)
+      render :new, status: :unprocessable_content
+    end
+
     def invitation_params
-      params.require(:invitation).permit(:emails, :role_id, :magic_link)
+      params.require(:invitation).permit(:emails, :role_id, :magic_link, :invitee_name, :note)
     end
   end
 end

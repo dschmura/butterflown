@@ -39,6 +39,11 @@ class MembershipPolicy < ApplicationPolicy
     can?("manage_members") && record.kept? && record.governed_by_preset?
   end
 
+  # Only the member themselves takes their joining steps.
+  def join?
+    record.kept? && record.user_id == user.id
+  end
+
   private
 
   def self_leave?

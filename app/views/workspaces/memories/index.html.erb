@@ -12,6 +12,13 @@
           class: "-ml-2 mt-2 inline-flex min-h-input items-center px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
   </header>
 
+  <% if flash[:just_joined] %>
+    <section class="mt-8 rounded-lg border border-border bg-surface-raised p-5" aria-labelledby="just-joined-heading" data-just-joined>
+      <h2 id="just-joined-heading" class="font-serif text-2xl text-text-heading"><%= t(".just_joined.heading", community: @workspace.name) %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= @may_share ? t(".just_joined.share_or_browse") : t(".just_joined.browse") %></p>
+    </section>
+  <% end %>
+
   <% if @may_share %>
     <%= render "workspaces/memories/prompt", workspace: @workspace %>
   <% end %>

@@ -27,6 +27,19 @@ RSpec.describe "personal-data parameters are filtered" do
     expect(memory["visibility"]).to eq("only_me")
   end
 
+  it "filters what joining asks for: who is invited and why, the years someone was there, the admins' welcome" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    sent = { "invitation" => { "invitee_name" => "Cleo Hart", "note" => "You rowed with us.", "role_id" => "3" },
+             "profile" => { "arrived_year" => "1994", "left_year" => "1997", "arrived_year_approximate" => "1" },
+             "workspace" => { "welcome" => "Pull up a chair.", "invitation_message" => "%{inviter} saved you a seat." } }
+
+    filtered = filter.filter(sent)
+
+    expect(filtered["invitation"]).to eq("invitee_name" => "[FILTERED]", "note" => "[FILTERED]", "role_id" => "3")
+    expect(filtered["profile"].slice("arrived_year", "left_year").values).to all(eq("[FILTERED]"))
+    expect(filtered["workspace"].values).to all(eq("[FILTERED]"))
+  end
+
   it "filters what an author or reporter writes to the admins" do
     expect(RemovalRequest.new(author_note: "My own front door").inspect).to include("author_note: [FILTERED]")
     expect(ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters).filter("note" => "Followed me home"))

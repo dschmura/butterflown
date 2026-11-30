@@ -29,7 +29,7 @@ module Workspaces
 
     def create
       authorize @workspace.draft_memory(by: Current.user)
-      @memory = @workspace.post_memory(author: Current.user, resources: new_resources, **memory_attributes)
+      @memory = @workspace.post_memory(author: Current.user, resources: new_resources, **memory_attributes, **as_draft)
       if @memory.persisted?
         redirect_to workspace_memory_path(@workspace, @memory), notice: @memory.visibility == "only_me" ? t(".saved_private") : t(".saved")
       else
@@ -79,6 +79,10 @@ module Workspaces
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
       permitted.to_h.symbolize_keys
     end
+
+    # "Save as draft" keeps a new memory to its author, whatever audience the form had picked.
+    # The people picked go too, so none of them (a blocked one, say) can refuse the draft.
+    def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 
     # A part's kind is chosen once, when it is added; an existing part keeps its own.
     def resource_params

@@ -1,2 +1,12 @@
+inputs:
+  OPERATOR_CONTACT:
+    home: env
+    required: optional
+    secret: false
+    purpose: "How members reach the people who run Butterflown; the code of conduct's Contact section shows it"
+    where: "An email address or a web address; without it the page tells members to ask their community's admins"
+    set_with: "config/deploy.yml → env.clear"
+    regenerable: "Yes, any time"
+    step: 6
 exclusions:
   KAMAL_HOST: "The deploy host config/deploy.yml connects to; read from fnox.toml, where it is stored encrypted, so it is never a production input"
