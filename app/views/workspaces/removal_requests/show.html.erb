@@ -16,6 +16,7 @@
   </div>
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= (asker ? t(".heading_yours") : t(".heading_asked")) %></h1>
+    <%= render "shared/code_of_conduct_link" %>
   </header>
 
   <dl class="mt-8 max-w-prose space-y-6">

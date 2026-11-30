@@ -11,6 +11,7 @@ class Membership < ApplicationRecord
   include Preset
   include MentionSetting
   include Departure
+  include Joining
 
   # Removal has one door: bare discard!/undiscard! skip their guards (#1120).
   private :discard!, :undiscard!
@@ -87,13 +88,14 @@ class Membership < ApplicationRecord
   # because it shortcuts a same-instance replay, not a racer. `next`, not `return`: an early exit
   # commits nothing. Called inside Workspace#admit's transaction, this one joins it. See
   # /docs/developer/architecture (Concurrency).
-  def reactivate!(granted_by: nil, self_join: false)
+  def reactivate!(granted_by: nil, self_join: false, rejoining: false)
     self.class.reject_conflicting_provenance!(granted_by: granted_by, self_join: self_join)
     transaction do
       lock!
       next if kept?
       self.granted_by = granted_by
       self.self_join = self_join
+      self.joining_step = Joining::STEPS.first if rejoining
       undiscard!
     end
   end

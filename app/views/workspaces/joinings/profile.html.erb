@@ -1,0 +1,40 @@
+<% link = "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded" %>
+<% user = @membership.user %>
+<%= render layout: "workspaces/joinings/step",
+      locals: { membership: @membership, heading: t("workspaces.joinings.profile.heading") } do %>
+  <p class="mt-4 max-w-prose text-lg text-text-body"><%= t("workspaces.joinings.profile.lede", community: @workspace.name) %></p>
+
+  <%= form_with model: @membership, scope: :profile, url: workspace_joining_path(@workspace), method: :patch,
+        class: "mt-8 max-w-prose space-y-8" do |form| %>
+    <%= form.error_summary %>
+    <%= hidden_field_tag :step, "profile", id: nil %>
+
+    <fieldset class="space-y-6">
+      <legend class="text-base font-medium text-text-heading"><%= t("workspaces.joinings.profile.name_legend") %></legend>
+      <%= form.text_field :first_name, label: t("workspaces.joinings.profile.first_name"), value: user.first_name,
+            required: true, autocomplete: "given-name" %>
+      <%= form.text_field :last_name, label: t("workspaces.joinings.profile.last_name"), value: user.last_name,
+            required: true, autocomplete: "family-name" %>
+    </fieldset>
+
+    <fieldset class="space-y-6">
+      <legend class="text-base font-medium text-text-heading"><%= t("workspaces.joinings.profile.years_legend", community: @workspace.name) %></legend>
+      <p class="text-base text-text-body"><%= t("workspaces.joinings.profile.years_hint") %></p>
+      <% %i[arrived_year left_year].each do |year| %>
+        <div class="space-y-3">
+          <%= form.text_field year, label: t("workspaces.joinings.profile.#{year}"), required: true,
+                inputmode: "numeric", pattern: "[0-9]{4}", maxlength: 4, autocomplete: "off", class: "max-w-32" %>
+          <%= form.checkbox :"#{year}_approximate", label: t("workspaces.joinings.profile.approximate") %>
+        </div>
+      <% end %>
+    </fieldset>
+
+    <p class="text-base text-text-body">
+      <%= t("workspaces.joinings.profile.later_html",
+            photo: link_to(t("workspaces.joinings.profile.photo_link"), edit_settings_profile_path, class: link),
+            emails: link_to(t("workspaces.joinings.profile.emails_link"), edit_settings_notification_preferences_path, class: link)) %>
+    </p>
+
+    <%= form.submit t("workspaces.joinings.profile.finish", community: @workspace.name) %>
+  <% end %>
+<% end %>

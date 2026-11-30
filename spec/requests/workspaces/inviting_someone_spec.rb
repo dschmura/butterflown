@@ -1,0 +1,50 @@
+require "rails_helper"
+
+RSpec.describe "Inviting someone to a community", type: :request, community_members: true, taking_part: true do
+  let(:community) { lakeside }
+  let(:admin) { create(:user, first_name: "Pat", last_name: "Moreno") }
+
+  before do
+    create(:membership, :admin, user: admin, workspace: community)
+    sign_in(admin)
+  end
+
+  it "asks for a name, an email, what they can do and an optional note" do
+    get new_workspace_invitation_path(community)
+
+    expect(parsed_page.at_css("h1").text).to include(I18n.t("workspaces.invitations.new.title"))
+    expect(parsed_page.at_css("input[name='invitation[invitee_name]']")).to be_present
+    expect(parsed_page.at_css("input[type=email][name='invitation[emails]']")).to be_present
+    expect(parsed_page.at_css("select[name='invitation[role_id]']")).to be_present
+    expect(parsed_page.at_css("textarea[name='invitation[note]']")).to be_present
+  end
+
+  it "keeps the name and note with the invitation, encrypted, and shows the name on the People screen" do
+    role = Role.system_default!("member")
+
+    post workspace_invitations_path(community), params: {
+      invitation: { invitee_name: "Cleo Hart", emails: "cleo@example.com", role_id: role.id, note: "You were in the 1996 rowing crew with me." }
+    }
+
+    invitation = Invitation.find_by!(email: "cleo@example.com")
+    expect(invitation).to have_attributes(invitee_name: "Cleo Hart", note: "You were in the 1996 rowing crew with me.")
+    raw = Invitation.connection.select_one("SELECT invitee_name, note FROM invitations WHERE id = #{invitation.id}")
+    expect(raw.values.join).not_to include("Cleo", "rowing")
+
+    get workspace_members_path(community)
+    expect(parsed_page.at_css("##{ActionView::RecordIdentifier.dom_id(invitation)}").text).to include("Cleo Hart")
+  end
+
+  it "shows the invitee who invited them, to which community, and the note, before they choose" do
+    invitation = community.invitations.create!(email: "cleo@example.com", role: Role.system_default!("member"), invited_by: admin,
+                                               invitee_name: "Cleo Hart", note: "You were in the 1996 rowing crew with me.")
+    cookies.delete(:session_id)
+
+    get accept_invitation_path(token: invitation.token)
+
+    expect(parsed_page.at_css("h1").text).to eq(I18n.t("invitation_accepts.show.title_to", community: "Lakeside School"))
+    expect(parsed_page.text).to include("Pat Moreno")
+    expect(parsed_page.at_css("blockquote").text).to include("You were in the 1996 rowing crew with me.")
+    expect(parsed_page.at_css("a[href='#{code_of_conduct_path}']")).to be_present
+  end
+end

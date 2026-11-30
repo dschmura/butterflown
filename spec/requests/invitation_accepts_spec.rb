@@ -153,7 +153,7 @@ RSpec.describe "Invitation Accepts", type: :request do
       token = MagicLinkToken.create_for_email("newuser@example.com")
       expect {
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "New", last_name: "User" }
+          user: { first_name: "New", last_name: "User", code_of_conduct: "1" }
         }
       }.to change(User, :count).by(1)
 
@@ -188,7 +188,7 @@ RSpec.describe "Invitation Accepts", type: :request do
       token = MagicLinkToken.create_for_email("new-project-user@example.com")
       expect {
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Project", last_name: "Invitee" }
+          user: { first_name: "Project", last_name: "Invitee", code_of_conduct: "1" }
         }
       }.to change(User, :count).by(1)
 

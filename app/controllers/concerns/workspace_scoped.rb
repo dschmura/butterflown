@@ -3,10 +3,21 @@ module WorkspaceScoped
 
   included do
     before_action :set_workspace
+    before_action :require_finished_joining
     before_action :touch_membership_last_accessed
   end
 
   private
+
+  # A new member takes the joining steps, the code of conduct among them, before anything else in the
+  # community. See /docs/developer/joining.
+  def require_finished_joining
+    # Actions without a community (the index) have no @workspace.
+    return unless @workspace
+    return unless @workspace.memberships.kept.where(user: Current.user).where.not(joining_step: nil).exists?
+
+    redirect_to workspace_joining_path(@workspace)
+  end
 
   def set_workspace
     slug = params[:workspace_slug] || params[:slug]

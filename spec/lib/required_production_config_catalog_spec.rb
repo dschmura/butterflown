@@ -26,7 +26,8 @@ RSpec.describe RequiredProductionConfigCatalog do
     catalog = described_class.load(root: Rails.root)
 
     expect(catalog.entries.map(&:key)).to include("RAILS_HOST", "smtp.password", "RAILS_MASTER_KEY")
-    expect(catalog.entries.map(&:source).uniq).to eq([ :template ])
+    # A fork's own entries load beside them as :local (see "appends a fork's local entries").
+    expect(catalog.entries.select { |entry| %w[RAILS_HOST smtp.password RAILS_MASTER_KEY].include?(entry.key) }.map(&:source).uniq).to eq([ :template ])
     expect(catalog.exclusions.keys).to include("WEB_CONCURRENCY", "aws")
   end
 

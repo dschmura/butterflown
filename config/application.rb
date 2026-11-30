@@ -60,6 +60,9 @@ module Butterflown
 
     config.x.signup.mode = ENV.fetch("SIGNUP_MODE", "invite_only").to_sym
 
+    # How people reach whoever runs this Butterflown (an email or a web address), shown by the code of conduct.
+    config.x.operator.contact = ENV["OPERATOR_CONTACT"]
+
     # Off by default: the template avoids storing passwords. See /docs/developer/security (Password sign-in).
     config.x.authentication.passwords = ENV.fetch("AUTH_PASSWORDS", "disabled").to_sym
 

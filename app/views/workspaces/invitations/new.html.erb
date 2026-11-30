@@ -1,8 +1,9 @@
-<% content_for(:title) { t("workspaces.invitations.new.title") } %>
+<% content_for(:title) { "#{t("workspaces.invitations.new.title")} – #{@workspace.name}" } %>
 <div class="max-w-2xl px-6 pt-4 pb-16">
-  <h1 class="text-3xl font-bold text-text-heading">
+  <h1 class="font-serif text-3xl sm:text-4xl text-text-heading">
     <%= t("workspaces.invitations.new.title") %>
   </h1>
+  <p class="mt-3 max-w-prose text-text-body"><%= t("workspaces.invitations.new.lede", community: @workspace.name) %></p>
 
   <% if @roles.present? %>
     <%= form_with model: @invitation, url: workspace_invitations_path(@workspace),
@@ -14,15 +15,27 @@
           } do |form| %>
       <%= render "shared/form_draft_notice" %>
 
-      <%= form.text_area :emails,
+      <%= form.text_field :invitee_name,
+            label: t("workspaces.invitations.new.name_label"),
+            maxlength: 100,
+            autocomplete: "off" %>
+
+      <%= form.email_field :emails,
             label: t("workspaces.invitations.new.emails_label"),
             help: t("workspaces.invitations.new.emails_hint"),
-            rows: 4 %>
+            required: true,
+            autocomplete: "off" %>
 
       <%= form.select :role_id,
             @roles.map { |r| [r.name, r.id] },
-            { label: t("workspaces.invitations.new.role_label") },
+            { label: t("workspaces.invitations.new.role_label"), help: t("workspaces.invitations.new.role_hint") },
             {} %>
+
+      <%= form.text_area :note,
+            label: t("workspaces.invitations.new.note_label"),
+            help: t("workspaces.invitations.new.note_hint"),
+            maxlength: 1000,
+            rows: 4 %>
 
       <%= form.submit t("workspaces.invitations.new.submit") %>
     <% end %>

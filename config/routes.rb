@@ -135,6 +135,8 @@ Rails.application.routes.draw do
       get  "joins/:token", to: "joins#show",   as: :join
       post "joins/:token", to: "joins#create"
       resource :settings, only: [ :edit, :update ]
+      # A new member's first steps: the welcome, the code of conduct, mentions, their profile. /docs/developer/joining
+      resource :joining, only: %i[show update]
       resources :memories, only: %i[show new create edit update destroy] do
         # Taking part: reflecting, commenting, and hiding a whole memory for yourself. /docs/developer/screens
         scope module: :memories do

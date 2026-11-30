@@ -36,7 +36,10 @@ module Workspaces
         workspace: @workspace,
         emails: invitation_params[:emails],
         role: role,
-        invited_by: Current.user
+        invited_by: Current.user,
+        # The form's maxlength holds these to the model's limits; a hand-made request is cut to fit.
+        invitee_name: invitation_params[:invitee_name].to_s.first(100),
+        note: invitation_params[:note].to_s.first(1000)
       )
 
       notice = t("workspaces.invitations.create.sent", sent: result[:sent], skipped: result[:skipped])
@@ -64,7 +67,7 @@ module Workspaces
     end
 
     def invitation_params
-      params.require(:invitation).permit(:emails, :role_id, :magic_link)
+      params.require(:invitation).permit(:emails, :role_id, :magic_link, :invitee_name, :note)
     end
   end
 end

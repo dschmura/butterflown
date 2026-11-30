@@ -19,6 +19,7 @@ RSpec.describe "Magic link registration", type: :system do
 
       fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: "Alice"
       fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"), with: "Wonderland"
+      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
       click_button I18n.t("magic_link_callbacks.new_registration.submit")
 
       expect(page).to have_text(I18n.t("magic_link_callbacks.create.registered"))
@@ -59,6 +60,7 @@ RSpec.describe "Magic link registration", type: :system do
       # browser does not block this submit: it reaches the server and User's
       # first_name/last_name presence validations (app/models/user.rb) reject it,
       # re-rendering this same form with the errors below.
+      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
       click_button I18n.t("magic_link_callbacks.new_registration.submit")
 
       expect(page).to have_text(I18n.t("magic_link_callbacks.new_registration.title"))
@@ -87,6 +89,7 @@ RSpec.describe "Magic link registration", type: :system do
       token = MagicLinkToken.create_for_email("focus-noname@example.com")
       visit magic_link_callback_path(token: token)
 
+      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
       click_button I18n.t("magic_link_callbacks.new_registration.submit")
 
       # GOV.UK's split (#758): the focusable container is not the alert. Focus
@@ -109,6 +112,7 @@ RSpec.describe "Magic link registration", type: :system do
       token = MagicLinkToken.create_for_email("focus-links-noname@example.com")
       visit magic_link_callback_path(token: token)
 
+      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
       click_button I18n.t("magic_link_callbacks.new_registration.submit")
 
       expect(page).to have_css("[role='alert'] a[href^='#']")

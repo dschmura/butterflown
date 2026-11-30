@@ -31,7 +31,10 @@ RSpec.describe "Onboarding · invitees", type: :request do
 
     get new_session_path
     expect(response).not_to redirect_to(onboarding_path)
+    # A new member takes the community's joining steps, not the template's wizard.
     get workspace_path(workspace)
+    expect(response).to redirect_to(workspace_joining_path(workspace))
+    get workspace_joining_path(workspace)
     expect(response).to have_http_status(:ok)
     expect(invitee.reload).to be_onboarded
   end
@@ -58,7 +61,10 @@ RSpec.describe "Onboarding · invitees", type: :request do
     get new_onboarding_team_path
     expect(response).to redirect_to(workspace_path(workspace))
     expect(invitee.reload).to be_onboarded
+    # A new member takes the community's joining steps, not the template's wizard.
     get workspace_path(workspace)
+    expect(response).to redirect_to(workspace_joining_path(workspace))
+    get workspace_joining_path(workspace)
     expect(response).to have_http_status(:ok)
   end
 end

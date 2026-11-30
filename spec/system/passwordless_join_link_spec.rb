@@ -52,6 +52,7 @@ RSpec.describe "Passwordless join-link signup", type: :system do
 
     fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: first_name
     fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"), with: last_name
+    check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
     click_button I18n.t("magic_link_callbacks.new_registration.submit")
     # Wait for the redirect to complete so DB writes are committed before find_by.
     expect(page).to have_text(I18n.t("magic_link_callbacks.create.registered"))

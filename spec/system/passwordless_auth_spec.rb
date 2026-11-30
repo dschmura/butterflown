@@ -31,6 +31,7 @@ RSpec.describe "Passwordless-first auth", type: :system do
 
       fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: "New"
       fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"),  with: "Bie"
+      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
       click_button I18n.t("magic_link_callbacks.new_registration.submit")
 
       # Wait for registration to complete before querying the DB.

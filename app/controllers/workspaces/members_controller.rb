@@ -1,6 +1,8 @@
 module Workspaces
   class MembersController < ApplicationController
     include WorkspaceScoped
+    # Someone halfway through joining may still change their mind and leave.
+    skip_before_action :require_finished_joining, only: :destroy
 
     def index
       authorize Membership

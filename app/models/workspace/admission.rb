@@ -50,7 +50,7 @@ class Workspace < ApplicationRecord
         raise NotAdmittableError if existing&.departure_removed_for_cause?
         membership =
           if existing&.discarded?
-            existing.reactivate!(granted_by: granted_by, self_join: self_join)
+            existing.reactivate!(granted_by: granted_by, self_join: self_join, rejoining: true)
             existing
           elsif existing
             raise AlreadyMember unless on_existing == :adopt || TenancyConfig.shared?
@@ -65,7 +65,7 @@ class Workspace < ApplicationRecord
             existing
           else
             raise AtCapacity if at_capacity?
-            memberships.create!(user: user, role: role, granted_by: granted_by, self_join: self_join)
+            memberships.create!(user: user, role: role, granted_by: granted_by, self_join: self_join, joining_step: Membership::Joining::STEPS.first)
           end
         # Joining a workspace is onboarding under every preset: the first-run
         # wizard exists for a user who has nowhere to go. Stamped at this one

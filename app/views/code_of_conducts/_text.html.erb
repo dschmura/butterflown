@@ -1,0 +1,96 @@
+<%# locals: (contact:) -%>
+<%# The code's words, under the h1 of the page or of the joining step; its sections are h2. -%>
+<% app = { app_name: t("application.name") } %>
+<% h2 = "mt-12 font-serif text-2xl text-text-heading" %>
+<% list = "mt-4 space-y-3 ps-6 text-text-body marker:text-text-body" %>
+<div class="mt-8 max-w-prose space-y-4 text-lg text-text-body">
+  <% t("code_of_conducts.show.intro", **app).each do |paragraph| %>
+    <p><%= paragraph %></p>
+  <% end %>
+</div>
+
+<section class="max-w-prose" aria-labelledby="coc-commitments">
+  <h2 id="coc-commitments" class="<%= h2 %>"><%= t("code_of_conducts.show.commitments.heading") %></h2>
+  <ol role="list" class="<%= list %> list-decimal">
+    <% t("code_of_conducts.show.commitments.items_html").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
+  </ol>
+</section>
+
+<section class="max-w-prose" aria-labelledby="coc-stories">
+  <h2 id="coc-stories" class="<%= h2 %>"><%= t("code_of_conducts.show.stories.heading") %></h2>
+  <ul role="list" class="<%= list %> list-disc">
+    <% t("code_of_conducts.show.stories.items_html").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
+  </ul>
+</section>
+
+<section class="max-w-prose space-y-4 text-text-body" aria-labelledby="coc-anonymity">
+  <h2 id="coc-anonymity" class="<%= h2 %>"><%= t("code_of_conducts.show.anonymity.heading") %></h2>
+  <% t("code_of_conducts.show.anonymity.paragraphs").each do |paragraph| %>
+    <p><%= paragraph %></p>
+  <% end %>
+</section>
+
+<section class="max-w-prose text-text-body" aria-labelledby="coc-admins">
+  <h2 id="coc-admins" class="<%= h2 %>"><%= t("code_of_conducts.show.admins.heading") %></h2>
+  <p class="mt-4"><%= t("code_of_conducts.show.admins.lede") %></p>
+  <ul role="list" class="<%= list %> list-disc">
+    <% t("code_of_conducts.show.admins.items_html", **app).each do |item| %>
+      <li><%= item %></li>
+    <% end %>
+  </ul>
+  <p class="mt-4"><%= t("code_of_conducts.show.admins.recorded") %></p>
+</section>
+
+<section class="max-w-prose text-text-body" aria-labelledby="coc-wrong">
+  <h2 id="coc-wrong" class="<%= h2 %>"><%= t("code_of_conducts.show.wrong.heading") %></h2>
+  <p class="mt-4"><%= t("code_of_conducts.show.wrong.lede") %></p>
+  <ul role="list" class="<%= list %> list-disc">
+    <% t("code_of_conducts.show.wrong.items_html").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
+  </ul>
+  <p class="mt-4"><%= t("code_of_conducts.show.wrong.block_html") %></p>
+  <p class="mt-4"><%= t("code_of_conducts.show.wrong.answer") %></p>
+</section>
+
+<section class="max-w-prose text-text-body" aria-labelledby="coc-consequences">
+  <h2 id="coc-consequences" class="<%= h2 %>"><%= t("code_of_conducts.show.consequences.heading") %></h2>
+  <p class="mt-4"><%= t("code_of_conducts.show.consequences.lede") %></p>
+  <p class="mt-4 font-medium text-text-heading" id="coc-members"><%= t("code_of_conducts.show.consequences.members_label") %></p>
+  <ol role="list" class="<%= list %> list-decimal" aria-labelledby="coc-members">
+    <% t("code_of_conducts.show.consequences.members").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
+  </ol>
+  <p class="mt-4"><%= t("code_of_conducts.show.consequences.admins_html", **app) %></p>
+</section>
+
+<section class="max-w-prose text-text-body" aria-labelledby="coc-applies">
+  <h2 id="coc-applies" class="<%= h2 %>"><%= t("code_of_conducts.show.applies.heading") %></h2>
+  <p class="mt-4"><%= t("code_of_conducts.show.applies.body", **app) %></p>
+</section>
+
+<section class="max-w-prose text-text-body" aria-labelledby="coc-contact">
+  <h2 id="coc-contact" class="<%= h2 %>"><%= t("code_of_conducts.show.contact.heading") %></h2>
+  <% if contact %>
+    <p class="mt-4">
+      <%= t("code_of_conducts.show.contact.lede", **app) %>
+      <% if (href = CodeOfConduct.contact_href) %>
+        <%= link_to contact, href, class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded" %>
+      <% else %>
+        <%= contact %>
+      <% end %>
+    </p>
+  <% else %>
+    <p class="mt-4"><%= t("code_of_conducts.show.no_contact", **app) %></p>
+  <% end %>
+</section>
+
+<section class="max-w-prose text-text-body" aria-labelledby="coc-credit">
+  <h2 id="coc-credit" class="<%= h2 %>"><%= t("code_of_conducts.show.credit.heading") %></h2>
+  <p class="mt-4"><%= t("code_of_conducts.show.credit.body") %></p>
+</section>

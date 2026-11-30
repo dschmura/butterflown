@@ -134,14 +134,14 @@ RSpec.describe "Magic Link Callbacks", type: :request do
       it "creates the user" do
         expect {
           post magic_link_callback_path(token: token), params: {
-            user: { first_name: "Jane", last_name: "Doe" }
+            user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
           }
         }.to change(User, :count).by(1)
       end
 
       it "creates a verified email authentication" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Jane", last_name: "Doe" }
+          user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
         }
         user = User.find_by(email_address: "newreg@example.com")
         auth = user.authentications.find_by(provider: "email")
@@ -152,7 +152,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
       # #903: the signup path no longer copies the address into uid.
       it "identifies the email authentication by the user's id, not their address" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Jane", last_name: "Doe" }
+          user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
         }
 
         user = User.find_by(email_address: "newreg@example.com")
@@ -161,7 +161,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
       it "consumes the token" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Jane", last_name: "Doe" }
+          user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
         }
         token_record = MagicLinkToken.find_by(token_digest: MagicLinkToken.digest(token))
         expect(token_record.consumed_at).to be_present
@@ -169,14 +169,14 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
       it "signs in and redirects to root" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Jane", last_name: "Doe" }
+          user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
         }
         expect(response).to redirect_to(home_path)
       end
 
       it "leaves exactly one welcome notification on the new account" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Jane", last_name: "Doe" }
+          user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
         }
 
         registrant = User.find_by(email_address: "newreg@example.com")
@@ -191,21 +191,21 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
       it "returns unprocessable entity for blank first_name" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "", last_name: "Doe" }
+          user: { first_name: "", last_name: "Doe", code_of_conduct: "1" }
         }
         expect(response).to have_http_status(:unprocessable_entity)
       end
 
       it "re-renders the registration form" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "", last_name: "Doe" }
+          user: { first_name: "", last_name: "Doe", code_of_conduct: "1" }
         }
         expect(response.body).to include(I18n.t("magic_link_callbacks.new_registration.title"))
       end
 
       it "does not consume the token" do
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "", last_name: "Doe" }
+          user: { first_name: "", last_name: "Doe", code_of_conduct: "1" }
         }
         token_record = MagicLinkToken.find_by(token_digest: MagicLinkToken.digest(token))
         expect(token_record.consumed_at).to be_nil
@@ -215,7 +215,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
     context "invalid token" do
       it "redirects to sign in" do
         post magic_link_callback_path(token: "garbage"), params: {
-          user: { first_name: "Jane", last_name: "Doe" }
+          user: { first_name: "Jane", last_name: "Doe", code_of_conduct: "1" }
         }
         expect(response).to redirect_to(new_session_path)
         expect(flash[:alert]).to be_present
@@ -227,7 +227,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
         token = MagicLinkToken.create_for_email("consumed-reg@example.com")
         MagicLinkToken.consume!(token)
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Test", last_name: "User" }
+          user: { first_name: "Test", last_name: "User", code_of_conduct: "1" }
         }
         expect(response).to redirect_to(new_session_path)
         expect(flash[:alert]).to be_present
@@ -242,7 +242,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
         # and start the session; the sibling examples never reach that gate.
         allow(Rails.configuration.x.signup).to receive(:mode).and_return(:open)
         token = MagicLinkToken.create_for_email("double@example.com")
-        params = { user: { first_name: "Nell", last_name: "Ramirez" } }
+        params = { user: { first_name: "Nell", last_name: "Ramirez", code_of_conduct: "1" } }
         post magic_link_callback_path(token: token), params: params
 
         expect { post magic_link_callback_path(token: token), params: params }
@@ -259,7 +259,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
         sign_in(create(:user))
 
         post magic_link_callback_path(token: token), params: {
-          user: { first_name: "Nell", last_name: "Ramirez" }
+          user: { first_name: "Nell", last_name: "Ramirez", code_of_conduct: "1" }
         }
 
         expect(response).to redirect_to(root_path)
@@ -274,7 +274,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
     let(:token_record) do
       create(:magic_link_token, email: "newml@example.com", token_digest: MagicLinkToken.digest(plaintext_token))
     end
-    let(:params) { { user: { first_name: "Magic", last_name: "Link" } } }
+    let(:params) { { user: { first_name: "Magic", last_name: "Link", code_of_conduct: "1" } } }
 
     context "in invite_only mode without an invitation token in session" do
       before { allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only) }
@@ -359,7 +359,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
         expect {
           post magic_link_callback_path(token: token), params: {
-            user: { first_name: "Jo", last_name: "Iner" }
+            user: { first_name: "Jo", last_name: "Iner", code_of_conduct: "1" }
           }
         }.to change(User, :count).by(1)
 
@@ -382,7 +382,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
           expect {
             post magic_link_callback_path(token: token), params: {
-              user: { first_name: "Sus", last_name: "Pended" }
+              user: { first_name: "Sus", last_name: "Pended", code_of_conduct: "1" }
             }
           }.to change(User, :count).by(1)
 
@@ -404,7 +404,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
             expect {
               post magic_link_callback_path(token: token), params: {
-                user: { first_name: "Test", last_name: "Joiner" }
+                user: { first_name: "Test", last_name: "Joiner", code_of_conduct: "1" }
               }
             }.to change(User, :count).by(1)
 
@@ -438,7 +438,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
           expect {
             post magic_link_callback_path(token: token), params: {
-              user: { first_name: "Ra", last_name: "Ced" }
+              user: { first_name: "Ra", last_name: "Ced", code_of_conduct: "1" }
             }
           }.not_to change(User, :count)
 
@@ -463,7 +463,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
         expect {
           post magic_link_callback_path(token: token), params: {
-            user: { first_name: "In", last_name: "Vitee" }
+            user: { first_name: "In", last_name: "Vitee", code_of_conduct: "1" }
           }
         }.to change(User, :count).by(1)
 
@@ -487,7 +487,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
           expect {
             post magic_link_callback_path(token: first_token), params: {
-              user: { first_name: "In", last_name: "Vitee" }
+              user: { first_name: "In", last_name: "Vitee", code_of_conduct: "1" }
             }
           }.not_to change(User, :count)
 
@@ -499,7 +499,7 @@ RSpec.describe "Magic Link Callbacks", type: :request do
 
           expect {
             post magic_link_callback_path(token: retry_token), params: {
-              user: { first_name: "In", last_name: "Vitee" }
+              user: { first_name: "In", last_name: "Vitee", code_of_conduct: "1" }
             }
           }.to change(User, :count).by(1)
 

@@ -45,7 +45,7 @@ class Invitation < ApplicationRecord
       end
 
       # `sent` counts records created; delivery is asynchronous and may be suppressed.
-      def bulk_invite!(workspace:, emails:, role:, invited_by:)
+      def bulk_invite!(workspace:, emails:, role:, invited_by:, invitee_name: nil, note: nil)
         parsed = parse_email_list(emails)
         emails = parsed.emails
         sent = 0
@@ -76,6 +76,8 @@ class Invitation < ApplicationRecord
               email: normalized,
               role: role,
               invited_by: invited_by,
+              invitee_name: invitee_name.presence,
+              note: note.presence,
               suppressed_at: (Time.current if blocked.include?(normalized))
             )
           rescue ActiveRecord::RecordNotUnique

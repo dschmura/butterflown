@@ -1,10 +1,9 @@
-<% content_for(:title) { t("invitation_accepts.show.title") } %>
+<% heading = @invitation.client_invite? ? t("invitation_accepts.show.title") : t("invitation_accepts.show.title_to", community: @invitation.invitable.name) %>
+<% content_for(:title) { heading } %>
 <div class="max-w-md mx-auto px-4 py-16 text-center">
-  <h1 class="text-3xl font-bold text-text-heading">
-    <%= t("invitation_accepts.show.title") %>
-  </h1>
+  <h1 class="font-serif text-3xl text-text-heading"><%= heading %></h1>
 
-  <p class="mt-4 text-text-muted">
+  <p class="mt-4 text-text-body">
     <% if @invitation.client_invite? %>
       <%= t("invitation_accepts.show.client_body",
             inviter: @invitation.invited_by.full_name,
@@ -16,6 +15,21 @@
             role: @invitation.role.name) %>
     <% end %>
   </p>
+
+  <% if @invitation.note.present? %>
+    <figure class="mt-6 border-l-2 border-accent pl-4 text-left">
+      <figcaption class="text-sm font-medium text-text-heading"><%= t("invitation_accepts.show.note_from", inviter: @invitation.invited_by.full_name) %></figcaption>
+      <blockquote class="mt-2 font-serif text-lg text-text-heading"><%= simple_format(@invitation.note, {}, wrapper_tag: "p") %></blockquote>
+    </figure>
+  <% end %>
+
+  <% unless @invitation.client_invite? %>
+    <p class="mt-6 text-text-body">
+      <%= t("invitation_accepts.show.before_joining_html",
+            link: link_to(t("invitation_accepts.show.code_of_conduct_link"), code_of_conduct_path,
+                          class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded")) %>
+    </p>
+  <% end %>
 
   <% if authenticated? %>
     <%= button_to t("invitation_accepts.show.accept"),
