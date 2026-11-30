@@ -196,7 +196,13 @@ RSpec.describe RemovalRequestPolicy do
 
       request.relay!(by: admin)
 
+      expect(described_class.new(author, request)).to have_attributes(show?: true, decide?: true)
+      expect(described_class.new(onlooker, request).decide?).to be(false)
+      expect(described_class.new(requester, request).decide?).to be(false)
+
+      request.answer_relayed!("kept", by: author, note: "Mine.")
       expect(described_class.new(author, request)).to have_attributes(show?: true, decide?: false)
+      expect(described_class.new(admin, request).decide?).to be(true)
     end
 
     it "refuses someone the author blocked, and someone removed for cause" do

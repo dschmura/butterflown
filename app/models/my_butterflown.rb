@@ -6,10 +6,10 @@ class MyButterflown
   end
 
   # Asked of them as the author and still open: sent to them, or relayed to them by an admin when the memory is
-  # anonymous. A relayed request stays the admins' to decide (RemovalRequestPolicy#decide?).
+  # anonymous, until they answer it; after a "kept" a relayed request is the admins' again.
   def asked_of_you
     @asked_of_you ||= requests.open.where(resource_author: @user)
-      .merge(RemovalRequest.to_author.or(RemovalRequest.where.not(relayed_at: nil))).order(:due_at).to_a
+      .merge(RemovalRequest.to_author.or(RemovalRequest.where.not(relayed_at: nil).where(author_kept_at: nil))).order(:due_at).to_a
   end
 
   def your_requests

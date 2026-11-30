@@ -64,9 +64,57 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
     get workspace_memory_path(community, anonymous)
     expect(parsed_page.at_css("a[href='#{workspace_removal_request_path(community, request)}']")).to be_present
     get workspace_removal_request_path(community, request)
-    expect(parsed_page.text).to include("It names my brother.", I18n.t("workspaces.removal_requests.show.admins_decide"))
+    expect(parsed_page.text).to include("It names my brother.", I18n.t("workspaces.removal_requests.show.relayed_answer"))
     expect(parsed_page.text).not_to include("Ben Okafor")
-    expect(parsed_page.at_css("form[action='#{workspace_removal_request_answer_path(community, request)}']")).to be_nil
+    expect(parsed_page.at_css("form[action='#{workspace_removal_request_answer_path(community, request)}']")).to be_present
+  end
+
+  describe "a relayed request, answered by the anonymous author" do
+    let(:anonymous) { community_memory(community, author, anonymous: true) }
+    let(:request) do
+      RemovalRequest.create!(memory_resource: anonymous.own_parts.first, requester: requester, recipients: "admins", reason: "It names my brother.")
+        .tap { |asked| asked.relay!(by: member_in(community, :admin)) }
+    end
+
+    it "keeps it with a note, handing it back to the admins, who decide; the author never sees who asked" do
+      sign_in(author)
+      post workspace_removal_request_answer_path(community, request), params: { answer: "kept", note: "It's my own family." }
+
+      expect(flash[:notice]).to eq(I18n.t("workspaces.removal_requests.answers.create.kept_relayed"))
+      expect(request.reload).to have_attributes(outcome: nil, recipients: "admins", author_note: "It's my own family.")
+      get workspace_removal_request_path(community, request)
+      expect(parsed_page.text).to include(I18n.t("workspaces.removal_requests.show.admins_decide"))
+      expect(parsed_page.text).not_to include("Ben Okafor")
+      expect(parsed_page.at_css("form[action='#{workspace_removal_request_answer_path(community, request)}']")).to be_nil
+      get home_path
+      expect(parsed_page.at_css("[data-home-section='asked']")).to be_nil
+    end
+
+    it "removes it at the author's word, which settles it" do
+      sign_in(author)
+      post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
+
+      expect(flash[:notice]).to eq(I18n.t("workspaces.removal_requests.answers.create.removed"))
+      expect(request.reload).to have_attributes(outcome: "removed", decided_by: nil)
+    end
+
+    it "takes an answer from nobody else" do
+      [ requester, member_in(community) ].each do |person|
+        sign_in(person)
+        post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
+        expect_refused(community)
+      end
+
+      expect(request.reload.outcome).to be_nil
+    end
+  end
+
+  it "tells the person asking who will see their reason, on each route" do
+    sign_in(requester)
+
+    get new_workspace_removal_request_path(community, memory_id: memory.id)
+
+    expect(parsed_page.text).to include(I18n.t("workspaces.removal_requests.new.author_sees"), I18n.t("workspaces.removal_requests.new.admins_see"))
   end
 
   it "keeps the reason and says what's missing when it is left out" do

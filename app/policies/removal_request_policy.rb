@@ -18,7 +18,9 @@ class RemovalRequestPolicy < ApplicationPolicy
   end
 
   # Admins answer whenever a request reaches them; the author answers one sent only to them.
+  # The relayed anonymous author answers only while their answer is awaited; the outcome stays the admins'.
   def decide?
+    return true if answering_the_relay?
     return handling_here? if record.answered_by_admins?
 
     membership.present? && record.open? && record.resource_author_id == user.id
@@ -43,6 +45,8 @@ class RemovalRequestPolicy < ApplicationPolicy
   end
 
   private
+
+  def answering_the_relay? = membership.present? && record.awaiting_relayed_answer? && record.resource_author_id == user.id
 
   # The author it was sent to, or the anonymous author an admin relayed it to, who reads it but doesn't decide it.
   def told_the_author?

@@ -45,7 +45,7 @@
       <legend class="text-base font-medium text-text-heading"><%= t(".who") %></legend>
       <% if anonymous %>
         <%= f.hidden_field :recipients, value: "admins" %>
-        <p class="max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.removal_requests.form.anonymous_to_admins") %></p>
+        <p class="max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.removal_requests.form.anonymous_to_admins") %> <%= t(".admins_see") %></p>
       <% else %>
         <% %w[author admins].each do |route| %>
           <div>
@@ -54,7 +54,10 @@
                     "aria-describedby": "removal_request_recipients_#{route}_hint" %>
               <span><%= t(".#{route}") %></span>
             </label>
-            <p id="removal_request_recipients_<%= route %>_hint" class="<%= hint %>"><%= t(".#{route}_hint") %></p>
+            <p id="removal_request_recipients_<%= route %>_hint" class="<%= hint %>">
+              <%= t(".#{route}_hint") %>
+              <strong class="font-medium text-text-heading"><%= route == "author" ? t(".author_sees") : t(".admins_see") %></strong>
+            </p>
           </div>
         <% end %>
       <% end %>

@@ -19,7 +19,7 @@ en:
         lede: "Someone asked you to change or remove something you posted. Only you see this."
         item: "A request about something you posted in %{community}"
         by: "Please answer by %{date}. If you don’t, it goes to the admins."
-        relayed: "The admins passed this on to you. They decide."
+        relayed: "The admins passed this on to you for your answer."
         answer: "Read and answer"
       keep:
         heading: "Reflections you can keep"
@@ -90,6 +90,8 @@ en:
         author_hint: "They’ll be asked first. Nobody else sees this. If they keep it, or don’t answer within 3 days, you can take it to the admins."
         admins: "Ask the admins"
         admins_hint: "The admins decide. The author sees that removal was asked for, never who asked."
+        author_sees: "The author will see your reason, not your name."
+        admins_see: "The admins will see your reason."
         reason: "Why should it go?"
         reason_hint: "A few words is enough. The person who decides will read this."
         hide_from_me: "Also hide it from me while this is decided"
@@ -111,7 +113,9 @@ en:
         escalate: "Take it to the admins"
         answer_heading: "Your answer"
         choose: "Keep it, or remove it?"
-        admins_decide: "The admins passed this on to you. They decide; you can still change or remove it yourself."
+        admins_decide: "The admins have it now, and decide. You can still change or remove it yourself."
+        relayed_answer: "The admins passed this on to you. Keep it, with a note if you like, and it goes back to them to decide; or remove it."
+        kept_relayed_hint: "It goes back to the admins, who decide. They see your note, never your name."
         answer_by: "Please answer by %{date}. If you don’t, it goes to the admins. You can also change it yourself instead."
         kept: "Keep it"
         kept_hint: "It stays as it is. The person who asked can take it to the admins."
@@ -123,6 +127,7 @@ en:
       answers:
         create:
           kept: "You kept it. Thank you for answering."
+          kept_relayed: "You kept it, and it’s back with the admins. Thank you for answering."
           removed: "It’s removed. Thank you for answering."
           already: "That request has already been answered."
       escalations:

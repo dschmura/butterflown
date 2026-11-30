@@ -16,13 +16,22 @@ module Workspaces
         answer = params[:answer].to_s
         return ask_for_an_answer unless ANSWERS.include?(answer)
 
-        @removal_request.decide!(answer, by: Current.user, note: (params[:note] if answer == "kept"))
+        note = (params[:note] if answer == "kept")
+        return answer_the_relay(answer, note) if @removal_request.awaiting_relayed_answer?
+
+        @removal_request.decide!(answer, by: Current.user, note: note)
         redirect_to home_path, notice: answer == "kept" ? t(".kept") : t(".removed")
       rescue RemovalRequest::AlreadyDecided, RemovalRequest::NotTheirsToAnswer
         redirect_to home_path, alert: t(".already")
       end
 
       private
+
+      # An anonymous memory's author answering a request an admin relayed: keeping hands it back to the admins.
+      def answer_the_relay(answer, note)
+        @removal_request.answer_relayed!(answer, by: Current.user, note: note)
+        redirect_to home_path, notice: answer == "kept" ? t("workspaces.removal_requests.answers.create.kept_relayed") : t("workspaces.removal_requests.answers.create.removed")
+      end
 
       def ask_for_an_answer
         @removal_request.errors.add(:base, :answer_missing)
