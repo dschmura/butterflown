@@ -104,4 +104,13 @@ RSpec.describe FlagPolicy do
       expect(policy(admin, flag)).to have_attributes(resolve?: true, hide_now?: true)
     end
   end
+
+  it "refuses someone the author blocked, and someone removed for cause" do
+    Block.create!(workspace: community, blocker: author, blocked: flagger)
+    removed = create(:membership, workspace: community).user
+    community.memberships.find_by!(user: removed).remove_for_cause!(by: admin, reason: "Harassment.")
+
+    expect(policy(flagger, Flag.new(flaggable: memory, flagger: flagger)).create?).to be(false)
+    expect(policy(removed, Flag.new(flaggable: memory, flagger: removed)).create?).to be(false)
+  end
 end

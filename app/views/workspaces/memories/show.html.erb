@@ -46,6 +46,12 @@
         <% end %>
       <% end %>
     </div>
+    <% @reading.author_parts.each do |part| %>
+      <%= removal_requested_notice(part, @reading.open_requests_on(part)) %>
+    <% end %>
+    <% reflecting = Memory::Reflecting.new(memory: memory, writer: Current.user) %>
+    <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", item: item_name(memory),
+          **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts) %>
   </article>
 
   <section class="mt-16" aria-labelledby="reflections-heading">
@@ -55,7 +61,7 @@
     <% if reflections.any? %>
       <ol role="list" class="mt-6 space-y-8">
         <% reflections.each do |reflection| %>
-          <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user %></li>
+          <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user, comment: @comment %></li>
         <% end %>
       </ol>
     <% else %>
@@ -65,6 +71,9 @@
 
   <section class="mt-16" aria-labelledby="comments-heading" data-memory-comments>
     <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
-    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t(".no_comments") %>
+    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments") %>
+    <% if may_comment_on?(memory) %>
+      <%= render "workspaces/memories/comment_form", memory: memory, comment: (@comment if @comment&.commentable == memory) %>
+    <% end %>
   </section>
 </div>

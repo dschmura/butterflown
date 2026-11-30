@@ -20,6 +20,25 @@ RSpec.describe Memory::Reading, community_members: true do
     expect(reading.reflections.map { |reflection| reflection.resource.credit.name }).to eq([ seen.contributor.full_name ])
   end
 
+  it "shows a writer's photos with their reflection, as the viewer may see them", :photos do
+    community = lakeside
+    author = member_in(community)
+    memory = shared_memory(author, community)
+    writer = member_in(community)
+    memory.add_reflection(by: writer, body: "I was there.")
+    kept = photo_on(memory, by: writer)
+    photo_on(memory, by: writer, alt_text: "Hidden one").hide!
+    viewer = member_in(community)
+    photo_on(memory, by: member_in(community), alt_text: "No words with it")
+
+    reading = described_class.new(memory, viewer: viewer)
+
+    expect(reading.reflections.sole.photos).to eq([ kept ])
+    expect(reading.reflections.sole.photos.map { |photo| photo.photo.attached? }).to eq([ true ])
+    expect(reading.reflections.sole.resource.credit.name).to eq(writer.full_name)
+    expect(reading.author_parts.map(&:body)).to eq([ "The author's words." ])
+  end
+
   it "puts each comment under what it was left on" do
     community = lakeside
     author = member_in(community)
@@ -35,6 +54,9 @@ RSpec.describe Memory::Reading, community_members: true do
     expect((reading.comments + reading.reflections.first.comments).map { |comment| comment.credit.name })
       .to eq([ on_memory.author.full_name, on_reflection.author.full_name ])
     expect(reading.reflections.first.resource.credit.name).to eq(reflection.contributor.full_name)
+    # Each knows what it is on as the very records this reading holds, so asking about it costs nothing more.
+    expect(reading.comments.first.commentable).to equal(reading.memory)
+    expect(reading.reflections.first.comments.first.commentable).to equal(reading.reflections.first.resource)
   end
 
   it "keeps a reflection's comments apart from the memory's when the two share an id" do
@@ -52,6 +74,8 @@ RSpec.describe Memory::Reading, community_members: true do
     expect(reading.reflections.sole.comments).to eq([ on_reflection ])
     expect((reading.comments + reading.reflections.sole.comments).map { |comment| comment.credit.name }).to all(be_present)
     expect(reading.reflections.sole.resource.credit.name).to be_present
+    expect(reading.reflections.sole.comments.sole.commentable).to equal(reading.reflections.sole.resource)
+    expect(reading.comments.sole.commentable).to equal(reading.memory)
   end
 
   it "folds for the viewer only what they blocked, by their own block, and never what is credited anonymously" do

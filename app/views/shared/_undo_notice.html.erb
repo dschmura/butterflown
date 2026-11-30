@@ -1,0 +1,20 @@
+<%# locals: (undo:) -%>
+<%# Something just done that can be taken back, such as "hide for me": first in the page, in a polite status
+    region, with Undo focused so a keyboard reaches it at once. It stays until closed; My Butterflown keeps the way back. -%>
+<div class="mx-auto max-w-3xl px-6 pt-4" data-controller="toast-card" data-undo-notice>
+  <div role="status" class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface-raised px-4 py-3">
+    <p id="undo-notice-message" class="flex-1 text-base leading-relaxed text-text-body"><%= undo["message"] %></p>
+    <% undo_class = "btn-secondary btn-touch-target" %>
+    <% if undo["memory_id"] %>
+      <%= button_to t("toasts.undo"), workspace_memory_hide_path(undo["workspace"], undo["memory_id"]), method: :delete,
+            class: undo_class, autofocus: true, "aria-describedby": "undo-notice-message" %>
+    <% elsif undo["memory_resource_id"] %>
+      <%= button_to t("toasts.undo"), workspace_memory_resource_hide_path(undo["workspace"], undo["memory_resource_id"]), method: :delete,
+            class: undo_class, autofocus: true, "aria-describedby": "undo-notice-message" %>
+    <% end %>
+    <button type="button" aria-label="<%= t('toasts.close') %>" data-action="click->toast-card#dismiss"
+            class="btn-touch-target shrink-0 rounded-md text-text-body hover:text-text-heading focus-ring">
+      <%= icon(:x_mark, size: :md) %>
+    </button>
+  </div>
+</div>

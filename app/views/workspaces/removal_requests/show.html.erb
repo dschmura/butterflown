@@ -1,0 +1,82 @@
+<% request = @removal_request %>
+<% part = request.memory_resource %>
+<% asker = request.requester_id == Current.user.id %>
+<% date = l(request.due_at.to_date, format: :long) %>
+<% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
+<% control = UI::FormBuilder::CHECKBOX_CLASSES %>
+<% missing = request.errors[:base] %>
+<% quote = "border-s-4 border-border ps-4 font-serif text-lg leading-relaxed text-text-heading" %>
+<% content_for(:title) { title_with_error_count((asker ? t(".title_yours", community: @workspace.name) : t(".title_asked", community: @workspace.name)), request) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("homes.show.heading", app_name: t("application.name")), href: home_path },
+          { label: (asker ? t(".heading_yours") : t(".heading_asked")) }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= (asker ? t(".heading_yours") : t(".heading_asked")) %></h1>
+  </header>
+
+  <dl class="mt-8 max-w-prose space-y-6">
+    <% if part && @part_shown %>
+      <div>
+        <dt class="text-sm font-medium text-text-heading"><%= t(".about") %></dt>
+        <dd class="mt-2"><blockquote class="<%= quote %>"><%= removal_request_part_label(part) %></blockquote></dd>
+      </div>
+    <% end %>
+    <div>
+      <dt class="text-sm font-medium text-text-heading"><%= (asker ? t(".your_reason") : t(".their_reason")) %></dt>
+      <dd class="mt-2"><blockquote class="<%= quote %> whitespace-pre-line"><%= request.reason %></blockquote></dd>
+    </div>
+    <% if asker %>
+      <div>
+        <dt class="text-sm font-medium text-text-heading"><%= t(".where_it_stands") %></dt>
+        <dd class="mt-1 text-base text-text-body" data-request-status><%= removal_request_status(request) %></dd>
+      </div>
+    <% end %>
+  </dl>
+
+  <% if asker && policy(request).escalate? %>
+    <section class="mt-10 border-t border-border pt-8" aria-labelledby="escalate-heading">
+      <h2 id="escalate-heading" class="font-serif text-2xl text-text-heading"><%= t(".escalate_heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".escalate_lede") %></p>
+      <%= button_to t(".escalate"), workspace_removal_request_escalation_path(@workspace, request), class: "btn-secondary btn-touch-target mt-4" %>
+    </section>
+  <% end %>
+
+  <% if !asker && !policy(request).decide? && request.open? %>
+    <p class="mt-10 max-w-prose border-t border-border pt-8 text-base leading-relaxed text-text-body"><%= t(".admins_decide") %></p>
+  <% end %>
+
+  <% if policy(request).decide? %>
+    <section class="mt-10 border-t border-border pt-8" aria-labelledby="answer-heading">
+      <h2 id="answer-heading" class="font-serif text-2xl text-text-heading"><%= t(".answer_heading") %></h2>
+      <% relayed = request.awaiting_relayed_answer? %>
+      <p class="mt-2 max-w-prose text-base leading-relaxed text-text-body"><%= relayed ? t(".relayed_answer") : t(".answer_by", date: date) %></p>
+      <%= form_with url: workspace_removal_request_answer_path(@workspace, request), method: :post,
+            class: "mt-6 space-y-6 [&_[data-slot=description]]:text-base" do |f| %>
+        <%= render UI::ErrorSummaryComponent.new(items: missing.map { |message| { message: message, href: "#answer_kept" } }) %>
+        <%= tag.fieldset class: "space-y-3", "aria-describedby": ("answer-error" if missing.any?) do %>
+          <legend class="text-base font-medium text-text-heading"><%= t(".choose") %></legend>
+          <% if missing.any? %>
+            <p id="answer-error" class="text-base text-danger"><%= missing.first %></p>
+          <% end %>
+          <% %w[kept removed].each do |answer| %>
+            <div>
+              <label class="<%= row %>">
+                <%= radio_button_tag :answer, answer, false, class: control, "aria-describedby": "answer_#{answer}_hint" %>
+                <span><%= t(".#{answer}") %></span>
+              </label>
+              <p id="answer_<%= answer %>_hint" class="ps-8 text-base leading-relaxed text-text-body">
+                <%= relayed && answer == "kept" ? t(".kept_relayed_hint") : t(".#{answer}_hint") %>
+              </p>
+            </div>
+          <% end %>
+        <% end %>
+        <%= f.text_area :note, rows: 3, maxlength: 1000, value: params[:note], label: t(".note"), help: t(".note_hint") %>
+        <%= submit_tag t(".submit"), class: "btn-primary btn-touch-target" %>
+      <% end %>
+    </section>
+  <% end %>
+</div>

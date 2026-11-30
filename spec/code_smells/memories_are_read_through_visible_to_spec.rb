@@ -28,8 +28,11 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory_resource/photo.rb" => "only opens the MemoryResource namespace; cleans a photo's upload",
     "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
+    "app/views/workspaces/memories/_photos.html.erb" => "the photos on the author's or the writer's own form, after its policy",
+    "app/views/workspaces/memories/reflections/_form.html.erb" => "the writer's own parts on their form, after ReflectionPolicy",
     "app/views/workspaces/memories/_new_photo.html.erb" => "one new photo's fields on the author's own form",
     "app/views/workspaces/memories/_form.html.erb" => "the author's own form: their own parts, after MemoryPolicy#create? or #update?",
+    "app/models/memory/reflecting.rb" => "the writer's own parts on a memory reached through visible_to, for their form; ReflectionPolicy guards it",
     "app/models/memory/composing.rb" => "the author's own resources and named people, for their form; MemoryPolicy#update? guards it",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
     "app/models/memory/purging.rb" => "defines the purge of memories their author deleted; never shows",
@@ -47,7 +50,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     Composing: "the rules of the author's form; its constants read nothing",
     Credit: "a name for a person; reads one membership",
     Feed: "builds feed cards from memories already read through visible_to",
-    Reading: "reads one memory's resources, comments and mentions through visible_to"
+    Reading: "reads one memory's resources, comments and mentions through visible_to",
+    Reflecting: "the writer's own parts on a memory already read through visible_to; ReflectionPolicy guards it"
   }
 
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
@@ -67,6 +71,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     },
     "app/controllers/memory_photos/originals_controller.rb" => {
       show: "finds only the signed-in contributor's own photo, to give them its original; never anyone else's"
+    },
+    "app/controllers/workspaces/memory_resources/keepings_controller.rb" => {
+      create: "rescues the keeping rule's refusal by name; reads nothing",
+      visibility: "names the audiences a kept memory may have; reads nothing"
     },
     "app/models/memory_resource/keeping.rb" => {
       photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",

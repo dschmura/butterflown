@@ -210,6 +210,15 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
     end
   end
 
+  describe "when the writer hid the original for themselves" do
+    it "isn't offered: a hide of their own isn't the original going" do
+      memory.hide_for!(writer)
+
+      expect(reflection.keepable_by?(writer)).to be(false)
+      expect { keep }.to raise_error(MemoryResource::Keeping::NotKeepable)
+    end
+  end
+
   describe "when moderation hid something" do
     it "isn't offered while moderation holds the whole original, whatever else took it" do
       Flag.hide_directly!(memory, by: community_member(:admin), reason: "Shows an address")

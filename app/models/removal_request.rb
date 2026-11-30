@@ -88,9 +88,33 @@ class RemovalRequest < ApplicationRecord
     end
   end
 
-  # Only for a request the author was asked first: their "kept", its date and their note, or their silence.
+  # An anonymous memory's request an admin relayed, until its author answers it.
+  def awaiting_relayed_answer? = open? && to_admins? && relayed_at.present? && author_kept_at.nil?
+
+  # The relayed author's answer: "removed" settles it; "kept", with a note, hands it back to the admins, who
+  # decide. Neither names the author, on the request or in the log, so answering never says who wrote it.
+  def answer_relayed!(answer, by:, note: nil)
+    raise ArgumentError, "answer must be kept or removed" unless %w[kept removed].include?(answer)
+
+    transaction do
+      lock!
+      raise AlreadyDecided unless open?
+      raise NotTheirsToAnswer unless awaiting_relayed_answer? && by&.id == resource_author_id
+
+      if answer == "removed"
+        update!(outcome: "removed", decided_at: Time.current, decided_by: nil)
+        memory_resource&.hide!
+        audit!("removal_request.decided", by: nil, metadata: { "outcome" => "removed", "answered_by" => "the author" })
+      else
+        update!(author_kept_at: Time.current, author_note: note.presence)
+      end
+    end
+  end
+
+  # For a request the author was asked first, or relayed to them: their "kept", its date and their note, or
+  # their silence.
   def author_history
-    return unless escalated_at
+    return unless escalated_at || relayed_at
 
     AuthorHistory.new(asked_at: created_at, answer: author_kept_at ? "kept" : "no answer", answered_at: author_kept_at, note: author_note)
   end

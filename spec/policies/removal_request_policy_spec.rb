@@ -175,4 +175,42 @@ RSpec.describe RemovalRequestPolicy do
       expect(policy(admin, request)).to have_attributes(decide?: true, hide_now?: true)
     end
   end
+
+  describe "#show?" do
+    it "shows a request to the person who asked and the author it went to, never anyone else" do
+      request = ask(to: "author")
+
+      expect(described_class.new(requester, request).show?).to be(true)
+      expect(described_class.new(author, request).show?).to be(true)
+      expect(described_class.new(onlooker, request).show?).to be(false)
+      expect(described_class.new(admin, request).show?).to be(false)
+
+      to_admins = RemovalRequest.create!(memory_resource: resource, requester: onlooker, recipients: "admins", reason: "Please.")
+      expect(described_class.new(author, to_admins).show?).to be(false)
+    end
+
+    it "shows an anonymous memory's request to its author only once relayed, and never lets them decide it" do
+      anonymous = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first
+      request = ask(to: "author", about: anonymous)
+      expect(described_class.new(author, request).show?).to be(false)
+
+      request.relay!(by: admin)
+
+      expect(described_class.new(author, request)).to have_attributes(show?: true, decide?: true)
+      expect(described_class.new(onlooker, request).decide?).to be(false)
+      expect(described_class.new(requester, request).decide?).to be(false)
+
+      request.answer_relayed!("kept", by: author, note: "Mine.")
+      expect(described_class.new(author, request)).to have_attributes(show?: true, decide?: false)
+      expect(described_class.new(admin, request).decide?).to be(true)
+    end
+
+    it "refuses someone the author blocked, and someone removed for cause" do
+      Block.create!(workspace: community, blocker: author, blocked: onlooker)
+      expect(described_class.new(onlooker, RemovalRequest.new(memory_resource: resource, requester: onlooker)).create?).to be(false)
+
+      community.memberships.find_by!(user: requester).remove_for_cause!(by: admin, reason: "Harassment.")
+      expect(described_class.new(requester, RemovalRequest.new(memory_resource: resource, requester: requester)).create?).to be(false)
+    end
+  end
 end

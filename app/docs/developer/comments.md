@@ -37,4 +37,4 @@ Changing and taking down need a current member of the memory's community (a memb
 
 Any member who can see a comment can flag it, except its writer ([Moderation](moderation#flags)). An urgent hide hides that comment only. Answered `removed` it stays hidden; answered `changed` or `kept` it comes back unless another open flag still hides it. A flag on a comment keeps who wrote it and is routed like any flag, around an admin with a block involving them.
 
-Not built yet: the comment screens, the daily digest of new comments, and removal requests on comments.
+The screens are in [screens](/docs/developer/screens#taking-part). Not built yet: the daily digest of new comments, and removal requests on comments.

@@ -135,7 +135,28 @@ Rails.application.routes.draw do
       get  "joins/:token", to: "joins#show",   as: :join
       post "joins/:token", to: "joins#create"
       resource :settings, only: [ :edit, :update ]
-      resources :memories, only: %i[show new create edit update destroy]
+      resources :memories, only: %i[show new create edit update destroy] do
+        # Taking part: reflecting, commenting, and hiding a whole memory for yourself. /docs/developer/screens
+        scope module: :memories do
+          resource :reflection, only: %i[new create edit update destroy]
+          resources :comments, only: %i[create edit update destroy]
+          resource :hide, only: %i[new create destroy]
+        end
+      end
+      # One part of a memory, or a reflection: hiding it for yourself, and keeping your reflection as your own.
+      resources :memory_resources, only: [] do
+        scope module: :memory_resources do
+          resource :hide, only: %i[create destroy]
+          resource :keeping, only: %i[new create]
+        end
+      end
+      resources :removal_requests, only: %i[new create show] do
+        scope module: :removal_requests do
+          resource :answer, only: :create
+          resource :escalation, only: :create
+        end
+      end
+      resources :flags, only: %i[new create]
       resources :projects, param: :slug do
         scope module: :projects do
           resource :archival, only: [ :create, :destroy ]

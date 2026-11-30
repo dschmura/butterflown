@@ -1,6 +1,7 @@
 # A lightweight acknowledgement under a memory or under someone's reflection on it. Seen only with its
 # memory, so it hides when the memory is withdrawn and returns when it is shared again. See /docs/developer/comments.
 class Comment < ApplicationRecord
+  include SeenThrough
   COMMENTABLE_TYPES = %w[Memory MemoryResource].freeze
 
   belongs_to :memory

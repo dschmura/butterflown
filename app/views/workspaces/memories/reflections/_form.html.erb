@@ -1,0 +1,34 @@
+<%# locals: (reflecting:, workspace:, memory:) -%>
+<% parts = reflecting.own_parts %>
+<% words = reflecting.words %>
+<% photos = parts.select { |part| part.kind_photo? && part.persisted? } %>
+<% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ reflecting.new_part("photo") ] %>
+<% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
+<% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>
+<%= form_with model: reflecting, url: workspace_memory_reflection_path(workspace, memory),
+      method: reflecting.persisted? ? :patch : :post, scope: :reflection, multipart: true,
+      data: { controller: "memory-form", action: "turbo:morph@document->memory-form#setUp",
+              memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
+              memory_form_added_value: t("workspaces.memories.form.photo_added", number: "%{number}") },
+      class: "space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+  <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(reflecting, indexed_parts, [], scope: "reflection")) %>
+
+  <section aria-labelledby="reflection-words-heading" class="space-y-4">
+    <h2 id="reflection-words-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.reflections.form.words_heading") %></h2>
+    <%= f.fields_for :own_resources, words, child_index: 0 do |w| %>
+      <%= w.hidden_field :kind unless words.persisted? %>
+      <%= w.text_area :body, label: t("workspaces.memories.reflections.form.words_label"),
+            help: t("workspaces.memories.reflections.form.words_hint"), rows: 10, class: "font-serif text-lg leading-relaxed" %>
+    <% end %>
+  </section>
+
+  <%= render "workspaces/memories/photos", f: f, owner: reflecting, photos: photos, numbered: numbered %>
+
+
+  <div class="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+              sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+    <%= f.submit t("workspaces.memories.reflections.form.save") %>
+    <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(workspace, memory),
+          class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+  </div>
+<% end %>

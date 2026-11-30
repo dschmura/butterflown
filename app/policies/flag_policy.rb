@@ -6,7 +6,7 @@ class FlagPolicy < ApplicationPolicy
   def create?
     membership.present? && record.flaggable_known? && record.flagger_id == user.id &&
       record.flagged_memory.workspace_id == Current.workspace.id && record.author_of_flagged != user &&
-      record.flaggable.class.visible_to(user, counting_hidden_for_me: true).exists?(record.flaggable_id)
+      (record.flaggable.seen_by?(user) || record.flaggable.class.visible_to(user, counting_hidden_for_me: true).exists?(record.flaggable_id))
   end
 
   def resolve?

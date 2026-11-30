@@ -21,7 +21,7 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "needs a reason" do
-      expect { ask(reason: " ") }.to raise_error(ActiveRecord::RecordInvalid, /reason/i)
+      expect { ask(reason: " ") }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors).to be_added(:reason, :blank) }
     end
 
     it "is open to anyone who can see the resource, and no one else" do
@@ -104,6 +104,46 @@ RSpec.describe RemovalRequest, type: :model do
       request.relay!(by: admin)
 
       expect(anonymous.removal_requested_for?(author)).to be(true)
+    end
+  end
+
+  describe "a relayed request, answered by the anonymous author" do
+    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first }
+    let(:request) { ask(about: anonymous).tap { |asked| asked.relay!(by: admin) } }
+
+    it "awaits the author's answer only once relayed, and only until they give it" do
+      waiting = ask(about: anonymous)
+      expect(waiting).not_to be_awaiting_relayed_answer
+      waiting.relay!(by: admin)
+      expect(waiting).to be_awaiting_relayed_answer
+    end
+
+    it "removes it at the author's word, without naming them on the request or in the log" do
+      request.answer_relayed!("removed", by: author)
+
+      expect(request.reload).to have_attributes(outcome: "removed", decided_by: nil, recipients: "admins")
+      expect(anonymous.reload).to be_hidden
+      expect(ActivityLog.where(trackable: request).order(:id).last).to have_attributes(actor_id: nil, action: "removal_request.decided")
+    end
+
+    it "keeps it with a note and hands it back to the admins, who still decide" do
+      request.answer_relayed!("kept", by: author, note: "It's my own family.")
+
+      expect(request.reload).to have_attributes(outcome: nil, decided_at: nil, recipients: "admins", author_note: "It's my own family.")
+      expect(request).to be_open
+      expect(request).not_to be_awaiting_relayed_answer
+      expect(request.author_history).to have_attributes(answer: "kept", note: "It's my own family.")
+      expect { request.answer_relayed!("removed", by: author) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      request.decide!("removed", by: admin)
+      expect(request.reload.outcome).to eq("removed")
+    end
+
+    it "takes an answer from nobody but the author, and nothing but keep or remove" do
+      expect { request.answer_relayed!("removed", by: onlooker) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect { request.answer_relayed!("changed", by: author) }.to raise_error(ArgumentError)
+      unrelayed = ask(about: create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first)
+      expect { unrelayed.answer_relayed!("removed", by: author) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
+      expect(request.reload.outcome).to be_nil
     end
   end
 

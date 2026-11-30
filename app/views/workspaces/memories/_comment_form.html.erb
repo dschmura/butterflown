@@ -1,0 +1,14 @@
+<%# locals: (memory:, reflection: nil, comment: nil) -%>
+<% anchor = reflection ? "comment-on-reflection-#{reflection.id}" : "comment-on-memory" %>
+<% comment ||= Comment.new %>
+<%= form_with model: comment, url: workspace_memory_comments_path(memory.workspace, memory), scope: :comment, method: :post,
+      id: anchor, class: "mt-6 space-y-3 scroll-mt-24 [&_[data-slot=description]]:text-base" do |f| %>
+  <% if comment.errors.any? %>
+    <%= render UI::ErrorSummaryComponent.new(items: comment.errors.map { |error| { message: error.full_message, href: "##{anchor}-body" } }) %>
+  <% end %>
+  <%= f.hidden_field :reflection_id, value: reflection.id, id: nil if reflection %>
+  <%= f.text_area :body, id: "#{anchor}-body", rows: 3, maxlength: 2000,
+        label: reflection ? t("workspaces.memories.comments.form.label_on_reflection") : t("workspaces.memories.comments.form.label"),
+        help: t("workspaces.memories.comments.form.hint") %>
+  <%= f.submit t("workspaces.memories.comments.form.post"), class: "btn-secondary btn-touch-target" %>
+<% end %>
