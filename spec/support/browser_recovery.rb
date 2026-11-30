@@ -37,12 +37,12 @@ module BrowserRecovery
       first = example.exception
       return unless browser_error?(first)
 
-      retry_event = record(:retry, example.location, first)
+      retry_event = note_event(:retry, example.location, first)
       clear_for_another_run(example)
       revive.call
       example.run
       retry_event[:outcome] = example.exception ? "failed again" : "passed"
-      write(retry_event)
+      append_to_log(retry_event)
     end
 
     # Before each system example: a browser left dead by the last example is thrown away, so the driver
@@ -54,7 +54,7 @@ module BrowserRecovery
       browser = driver.instance_variable_get(:@browser)
       return if browser.nil? || alive?(browser)
 
-      record(:restart, RSpec.current_example&.location, Ferrum::DeadBrowserError.new)
+      note_event(:restart, RSpec.current_example&.location, Ferrum::DeadBrowserError.new)
       discard(driver)
     end
 
@@ -77,14 +77,14 @@ module BrowserRecovery
       false
     end
 
-    def record(kind, location, error, **details)
+    def note_event(kind, location, error, **details)
       error = error.all_exceptions.first if error.is_a?(RSpec::Core::MultipleExceptionError::InterfaceTag)
       event = { kind: kind.to_s, spec: location.to_s, error: "#{error.class}: #{error.message.lines.first&.strip}",
                 worker: ENV.fetch("TEST_ENV_NUMBER", "").then { |n| n.empty? ? "1" : n } }.merge(details)
       # spec/system/browser_recovery_spec.rb kills its own Chrome; say so, so nobody chases it.
       event[:note] = "deliberate" if RSpec.current_example&.metadata&.dig(:kills_its_browser)
       events << event
-      write(event) unless kind == :retry
+      append_to_log(event) unless kind == :retry
       event
     end
 
@@ -109,7 +109,7 @@ module BrowserRecovery
       example.example_group_instance.instance_variable_set(:@__memoized, nil)
     end
 
-    def write(event)
+    def append_to_log(event)
       FileUtils.mkdir_p(log_dir)
       File.open(Pathname(log_dir).join("worker-#{event[:worker]}.log"), "a") { |file| file.puts(event.to_json) }
     end
@@ -127,7 +127,7 @@ module BrowserRecovery
       rescue Ferrum::ProcessTimeoutError, Ferrum::DeadBrowserError => error
         raise if attempt >= START_ATTEMPTS
 
-        BrowserRecovery.record(:start_retry, RSpec.current_example&.location, error, attempt: attempt)
+        BrowserRecovery.note_event(:start_retry, RSpec.current_example&.location, error, attempt: attempt)
         BrowserRecovery.sleeper.call(BrowserRecovery.backoff(attempt))
         retry
       end
@@ -140,7 +140,7 @@ module BrowserRecovery
     def reset!
       super
     rescue Ferrum::DeadBrowserError => error
-      BrowserRecovery.record(:restart, RSpec.current_example&.location, error)
+      BrowserRecovery.note_event(:restart, RSpec.current_example&.location, error)
       BrowserRecovery.discard(self)
     end
   end

@@ -204,7 +204,7 @@ RSpec.describe ParallelRspecRunner do
       dir.join("worker-2.log").write({ kind: "retry", spec: "./spec/system/a_spec.rb:3",
                                        error: "Ferrum::DeadBrowserError: dead", outcome: "passed" }.to_json + "\n")
 
-      runner.send(:report_browser_recovery, dir.to_s)
+      runner.report_browser_recovery(dir.to_s)
 
       expect(runner).to have_received(:puts).with(/==> Browser recovery: 1 event/)
       expect(runner).to have_received(:puts)
@@ -212,7 +212,7 @@ RSpec.describe ParallelRspecRunner do
     end
 
     it "says nothing when nothing needed recovering" do
-      runner.send(:report_browser_recovery, workdir.join("none").to_s)
+      runner.report_browser_recovery(workdir.join("none").to_s)
 
       expect(runner).not_to have_received(:puts)
     end

@@ -101,6 +101,19 @@ class ParallelRspecRunner
     end
   end
 
+  # Every browser restart and retry the workers made (spec/support/browser_recovery.rb), in one place,
+  # so a run that needed them says so.
+  def report_browser_recovery(dir = BROWSER_RECOVERY_DIR)
+    lines = Dir[File.join(dir, "*.log")].sort.flat_map { |file| File.readlines(file, chomp: true) }
+    return if lines.empty?
+
+    puts "==> Browser recovery: #{lines.size} event(s) (#{dir})"
+    lines.each do |line|
+      event = JSON.parse(line)
+      puts "    #{event.values_at('kind', 'spec', 'error', 'outcome', 'note').compact.join(' | ')}"
+    end
+  end
+
   def shard?
     !ENV["CI_SHARD_TOTAL"].to_s.empty?
   end
@@ -258,19 +271,6 @@ class ParallelRspecRunner
     else
       puts "==> Workers: #{override} (PARALLEL_TEST_PROCESSORS)"
       []
-    end
-  end
-
-  # Every browser restart and retry the workers made (spec/support/browser_recovery.rb), in one place,
-  # so a run that needed them says so.
-  def report_browser_recovery(dir = BROWSER_RECOVERY_DIR)
-    lines = Dir[File.join(dir, "*.log")].sort.flat_map { |file| File.readlines(file, chomp: true) }
-    return if lines.empty?
-
-    puts "==> Browser recovery: #{lines.size} event(s) (#{dir})"
-    lines.each do |line|
-      event = JSON.parse(line)
-      puts "    #{event.values_at('kind', 'spec', 'error', 'outcome', 'note').compact.join(' | ')}"
     end
   end
 
