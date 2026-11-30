@@ -1,11 +1,11 @@
-<%# locals: (entry:, workspace:) -%>
+<%# locals: (entry:, workspace:, plain: false, footer: nil) -%>
 <% memory = entry.memory %>
 <% credit = credit_label(memory.credit) %>
 <% counts = [
      (t("workspaces.memories.counts.reflections", count: entry.reflection_count) if entry.reflection_count.positive?),
      (t("workspaces.memories.counts.comments", count: entry.comment_count) if entry.comment_count.positive?)
    ].compact %>
-<article class="rounded-lg border border-border border-t-[3px] border-t-interactive bg-surface-raised"
+<article class="rounded-lg border border-border bg-surface-raised <%= "border-t-[3px] border-t-interactive" unless plain %>"
          data-memory-card="<%= memory.id %>" aria-labelledby="memory-card-<%= memory.id %>">
   <div class="p-6">
     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -38,8 +38,11 @@
       <% end %>
       <%= link_to workspace_memory_path(workspace, memory),
             class: "-mr-2 ml-auto inline-flex min-h-input items-center rounded-md px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" do %>
-        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(memory.created_at.to_date, format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %></span>
+        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(memory.created_at.to_date, format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: truncate(entry.words.body, length: 48, separator: " ")) if entry.words && !entry.warning %></span>
       <% end %>
     </div>
+    <% if footer %>
+      <div class="mt-4 border-t border-border pt-3"><%= footer %></div>
+    <% end %>
   </div>
 </article>

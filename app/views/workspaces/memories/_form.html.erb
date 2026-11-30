@@ -23,7 +23,7 @@
       scope: :memory, multipart: true,
       data: { controller: "memory-form", action: "turbo:morph@document->memory-form#setUp", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_added_value: t("workspaces.memories.form.photo_added", number: "%{number}") },
-      class: "space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+      class: "group/form space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(memory, indexed_parts, people)) %>
 
   <section aria-labelledby="memory-words-heading" class="space-y-4">
@@ -66,6 +66,15 @@
     <div data-memory-form-target="guests">
       <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label"), help: t("workspaces.memories.form.guests_hint") %>
     </div>
+  </section>
+
+  <section aria-labelledby="memory-follows-heading" class="space-y-4" data-memory-follows>
+    <h2 id="memory-follows-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.follows.heading") %></h2>
+    <% choices = follow_choices(memory, workspace) %>
+    <% chosen = choices.find { |_label, value| value == memory.follows_memory_id }&.first %>
+    <%= f.select :follows_memory_id, choices,
+          { include_blank: t("workspaces.memories.form.follows.none"), label: t("workspaces.memories.form.follows.label"),
+            help: chosen ? t("workspaces.memories.form.follows.chosen", choice: chosen) : t("workspaces.memories.form.follows.hint") } %>
   </section>
 
   <%= tag.details class: "rounded-lg border border-border bg-surface-raised", open: optional_open, data: { memory_details: "" } do %>
@@ -115,7 +124,7 @@
     </div>
   <% end %>
 
-  <div class="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
               sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
     <%= f.submit t("workspaces.memories.form.save") %>
     <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),

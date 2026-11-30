@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_29_190955) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_30_010000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -297,6 +297,19 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_29_190955) do
     t.datetime "updated_at", null: false
     t.index ["memory_id", "user_id"], name: "index_memory_accesses_on_memory_id_and_user_id", unique: true
     t.index ["user_id"], name: "index_memory_accesses_on_user_id"
+  end
+
+  create_table "memory_links", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "downstream_id", null: false
+    t.integer "upstream_id", null: false
+    t.datetime "removed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["downstream_id", "upstream_id"], name: "index_memory_links_on_downstream_id_and_upstream_id", unique: true
+    t.index ["downstream_id"], name: "index_memory_links_one_upstream", unique: true, where: "removed_at IS NULL"
+    t.index ["upstream_id"], name: "index_memory_links_on_upstream_id"
+    t.index ["workspace_id"], name: "index_memory_links_on_workspace_id"
   end
 
   create_table "memory_resources", force: :cascade do |t|
@@ -701,6 +714,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_29_190955) do
   add_foreign_key "memories", "workspaces"
   add_foreign_key "memory_accesses", "memories", on_delete: :cascade
   add_foreign_key "memory_accesses", "users", on_delete: :cascade
+  add_foreign_key "memory_links", "memories", column: "downstream_id", on_delete: :cascade
+  add_foreign_key "memory_links", "memories", column: "upstream_id", on_delete: :cascade
+  add_foreign_key "memory_links", "workspaces"
   add_foreign_key "memory_resources", "memories"
   add_foreign_key "memory_resources", "memories", column: "kept_as_memory_id", on_delete: :nullify
   add_foreign_key "memory_resources", "users", column: "contributor_id", on_delete: :restrict

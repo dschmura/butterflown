@@ -27,11 +27,18 @@ class MemoryResource < ApplicationRecord
         memory.workspace.post_memory(author: contributor, resources: [ written_part, *photo_parts ], visibility: visibility).tap do |kept|
           kept.save! unless kept.persisted?
           update!(kept_as_memory: kept)
+          follow_the_original(kept)
         end
       end
     end
 
     private
+
+    # The kept memory follows the original it came from. Linked directly, since the original is out of the writer's
+    # sight by now; each end still shows only to a viewer who can see both.
+    def follow_the_original(kept)
+      MemoryLink.create!(downstream: kept, upstream: memory, workspace: memory.workspace)
+    end
 
     # A kept memory its writer deleted, as the app deletes or for good, offers it again.
     def not_kept_yet? = kept_as_memory.nil? || kept_as_memory.discarded?

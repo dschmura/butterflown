@@ -22,6 +22,25 @@ class Memory
 
     def comments = comments_on(memory)
 
+    # The memory this one follows, when the viewer sees both; credited like any other.
+    def follows
+      return @follows if defined?(@follows)
+
+      @follows = memory.follows_for(@viewer)
+    end
+
+    # For the memory's own author: each following memory's link, by that memory's id, to take off.
+    def links_the_author_may_remove
+      return {} unless memory.author_id == @viewer&.id
+
+      MemoryLink.active.where(upstream_id: memory.id).pluck(:downstream_id, :id).to_h
+    end
+
+    # The memories that follow this one and the viewer sees, as feed cards, read together.
+    def related
+      @related ||= Feed.new(memory.related_for(@viewer).includes(:author, workspace: :memberships).to_a, viewer: @viewer).entries
+    end
+
     # The open removal requests on what the page shows, read once; each still decides whom it is shown to.
     def open_requests_on(resource)
       @open_requests ||= RemovalRequest.open.where(memory_resource_id: resources.map(&:id)).to_a.group_by(&:memory_resource_id)

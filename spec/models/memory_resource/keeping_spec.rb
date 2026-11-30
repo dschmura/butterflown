@@ -29,6 +29,16 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(Memory.visible_to(viewer)).to be_empty
     end
 
+    it "follows from the original, a link shown only to someone who can see both" do
+      kept = keep(visibility: "community")
+
+      expect(kept.follows_memory_id).to eq(memory.id)
+      expect(kept.follows_for(viewer)).to be_nil
+      memory.update_columns(discarded_at: nil)
+      expect(kept.follows_for(viewer)).to eq(memory)
+      expect(memory.related_for(viewer)).to eq([ kept ])
+    end
+
     it "shares it as they choose" do
       expect(keep(visibility: "community")).to have_attributes(visibility: "community")
       expect(Memory.visible_to(viewer).map(&:author)).to eq([ writer ])

@@ -10,6 +10,14 @@ module TakingPartHelpers
       visibility: "community", **attrs).tap(&:save!)
   end
 
+  # A memory of `by` that follows `to`, saved through the author's own form attribute.
+  def following_memory(community, by:, to:, body: "What came after.", **attrs)
+    community_memory(community, by, body: body, **attrs).tap do |memory|
+      memory.follows_memory_id = to.id
+      memory.save!
+    end
+  end
+
   # A refusal answers on the community's page, in plain words.
   def expect_refused(community)
     expect(response).to redirect_to(workspace_path(community))

@@ -141,6 +141,8 @@ Rails.application.routes.draw do
           resource :reflection, only: %i[new create edit update destroy]
           resources :comments, only: %i[create edit update destroy]
           resource :hide, only: %i[new create destroy]
+          # A memory that follows this one, which its upstream author can take off. /docs/developer/memories
+          resources :links, only: :destroy
         end
       end
       # One part of a memory, or a reflection: hiding it for yourself, and keeping your reflection as your own.

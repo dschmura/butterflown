@@ -1,7 +1,7 @@
 ---
 title: Memories
 description: How a memory and its resources are stored and posted — the one posting verb, what a new memory defaults to, and the rules the models enforce
-keywords: keep reflection as my own memory republish memory memories resource resources reflection photo perspective anonymous post visibility only_me specific_people community comment reflect tag rule content warning encrypted
+keywords: linked memories follows from related memories MemoryLink follows_memory_id upstream downstream keep reflection as my own memory republish memory memories resource resources reflection photo perspective anonymous post visibility only_me specific_people community comment reflect tag rule content warning encrypted
 ---
 
 # Memories
@@ -97,6 +97,17 @@ A reflection is a memory attached to another memory, so when the original goes, 
 The reflection itself stays with the original and goes when the original is destroyed, so for a deleted original the offer lasts until [the purge](#when-a-memory-is-deleted), 90 days after the deletion. A memory already kept stays: it is a memory of its own.
 
 Not yet built from the spec's data model: video, audio and document resources; the image fingerprint behind duplicate detection; a memory's date or era, place and topics.
+
+## Linked memories
+
+A member can say a memory of theirs follows from another ("This follows from…"). `MemoryLink` holds the pair: the memory that follows (`downstream`) and the one it follows (`upstream`), in the same community, by id only, never an author or a credit. Many memories may follow one; a memory follows one at most (a unique index on the links still standing).
+
+- **Linking:** `Memory#follows_memory_id=` on the author's form, new or edit (`Memory::Linking`). The upstream must be one the picker would offer, `Memory.followable_by(author, workspace:)`: in their sight, in this community, not by someone they blocked, as their feed shows it. The picker lists the newest `PICKER_LIMIT` of those, plus the one already chosen, words first. Anything else, hidden, deleted, elsewhere, blocked or missing, fails with the same `not_visible`. A link that would lead back to the memory, at any depth (the walk visits each memory once), is refused as `circular` ("This would link the memory to itself through other memories"), or as `not_visible` when the way back passes through a memory out of the author's sight, so the answer never reveals a chain they can't see.
+- **Changing or clearing it** is the author's own: their form replaces or deletes the link outright.
+- **Taking it off:** the upstream author can take a following memory's link off their memory (`MemoryLink#remove!`, `MemoryLinkPolicy#destroy?`), after one confirming step. The route finds a link only when it is active, on the viewer's own memory, from a memory they can see; anything else answers exactly as an id that never existed. The other memory stays as it is. The link stays, marked removed, and refuses that pair again (`removed_by_upstream`, which never says who removed it, and reads as `not_visible` once the upstream is out of sight). Nothing is logged: it is the author's own page, and the record is the link itself.
+- **Reading it:** `Memory#follows_for(viewer)` and `#related_for(viewer)` show each end only to a viewer who can see both, through `Memory.visible_to`, so blocks, hides, moderation and removal for cause apply at both ends. The page never counts or hints at following memories the viewer can't see. An anonymous end is credited anonymously, like anywhere else.
+- **Keeping a reflection as your own** links the new memory to its original (`follow_the_original`), directly, since the original is out of the writer's sight by then; each end still shows only to someone who sees both.
+- **When the upstream is deleted** it is out of everyone's sight, so the link shows nowhere; when it is purged, the foreign key takes the link and the following memory stands alone.
 
 ## Kept out of the activity feed
 
