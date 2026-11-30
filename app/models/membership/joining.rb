@@ -17,7 +17,7 @@ class Membership
       enum :joining_step, STEPS.index_by(&:itself), prefix: :joining, validate: { allow_nil: true }
 
       with_options on: :joining_profile do
-        validates :arrived_year, :left_year, presence: true
+        validates :arrived_year, presence: true
         validates :arrived_year, :left_year, numericality: { only_integer: true, greater_than_or_equal_to: EARLIEST_YEAR,
                                                              less_than_or_equal_to: -> { Date.current.year } },
                                              allow_nil: true

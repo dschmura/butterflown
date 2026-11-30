@@ -96,10 +96,13 @@ RSpec.describe Membership::Joining, community_members: true do
       membership.finish_profile(first_name: "Rosa", last_name: "Lind", arrived_year: "1994", left_year: "1997", **overrides)
     end
 
-    it "needs both years" do
+    it "needs the year they arrived, but not one they left: blank is still there, or not saying" do
       expect(finish(arrived_year: "", left_year: "")).to be(false)
-      expect(membership.errors.attribute_names).to include(:arrived_year, :left_year)
+      expect(membership.errors.attribute_names).to eq([ :arrived_year ])
       expect(membership.reload.joining_step).to eq("profile")
+
+      expect(finish(arrived_year: "1994", left_year: "")).to be(true)
+      expect(membership.reload).to have_attributes(arrived_year: 1994, left_year: nil, joining_step: nil)
     end
 
     it "refuses a leaving year before the arrival" do

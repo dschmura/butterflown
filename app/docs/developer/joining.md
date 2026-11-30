@@ -46,7 +46,7 @@ The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on cr
 1. **Welcome.** The community's name and the admins' welcome (`Workspace#welcome`, set under Settings, shown as plain text by `JoiningHelper#plain_paragraphs`), or a plain line when there is none.
 2. **Code of conduct.** The whole code, then a tick box. Unticked, the step answers with an error and stays put. Ticked, it records the agreement for this community.
 3. **Mentions.** "Approve my mentions" (the default) or "Okay appearing", for this community only (`Membership#mention_setting`).
-4. **Profile.** First and last name, and the years they arrived and left, each of which can be marked "About this year". Both years are needed, from 1900 to this year, and leaving can't come before arriving. Photo and emails are links to Settings, for later.
+4. **Profile.** First and last name, and the years they arrived and left, each of which can be marked approximate. The arrival year is needed; the leaving year may be left empty, for someone still there or who would rather not say. Years run from 1900 to this year, and leaving can’t come before arriving. Photo and emails are links to Settings, for later.
 
 Then `joining_step` is nil and they land on the feed, which welcomes them once.
 

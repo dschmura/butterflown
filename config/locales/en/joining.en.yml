@@ -32,7 +32,6 @@ en:
               blank: "Give the year you arrived, even a rough one."
             left_year:
               format: "%{message}"
-              blank: "Give the year you left, even a rough one."
               before_arriving: "The year you left can’t be before the year you arrived."
         user:
           attributes:
@@ -88,9 +87,9 @@ en:
         first_name: "First name"
         last_name: "Last name"
         years_legend: "When you were at %{community}"
-        years_hint: "Not sure? Give your best guess and tick the box under it."
+        years_hint: "Not sure? Give your best guess and tick the box under it. Still there, or rather not say when you left? Leave that year empty."
         arrived_year: "The year you arrived"
-        left_year: "The year you left"
+        left_year: "The year you left (optional)"
         arrived_year_approximate: "The year I arrived is approximate"
         left_year_approximate: "The year I left is approximate"
         later_html: "You can add a photo on your %{photo}, and choose which emails you get on %{emails}, whenever you like."
