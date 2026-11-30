@@ -43,9 +43,9 @@ class MemoryResource < ApplicationRecord
     end
 
     # As their feed shows it: their own block of a named author hides it too, never an anonymous one, which
-    # stays in sight so that blocking someone can't say who wrote it.
+    # stays in sight so that blocking someone can't say who wrote it. A hide of their own isn't the original going.
     def original_out_of_sight_for?(user)
-      !Memory.visible_to(user).hiding_authors_blocked_by(user).exists?(memory_id)
+      !Memory.visible_to(user, counting_hidden_for_me: true).hiding_authors_blocked_by(user).exists?(memory_id)
     end
 
     # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.

@@ -41,15 +41,19 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
     expect(parsed_page.at_css("[data-reflection='#{reflection.id}']")).to be_present
   end
 
-  it "shows the undo as a button in a toast that stays until it is closed" do
+  it "puts Undo first in the page, in a polite status, focused, until it is closed" do
     sign_in(viewer)
 
     post workspace_memory_hide_path(community, memory)
     follow_redirect!
 
-    toast = parsed_page.at_css("template[data-controller='toast-flash'] [data-undo-toast]")
-    expect(toast.text).to include(I18n.t("workspaces.memories.hides.create.hidden", app_name: I18n.t("application.name")))
-    expect(toast.at_css("form[action='#{workspace_memory_hide_path(community, memory)}'] input[name='_method'][value='delete']")).to be_present
+    notice = parsed_page.at_css("main [data-undo-notice]")
+    expect(notice.at_css("[role='status']").text).to include(I18n.t("workspaces.memories.hides.create.hidden", app_name: I18n.t("application.name")))
+    undo = notice.at_css("form[action='#{workspace_memory_hide_path(community, memory)}']")
+    expect(undo.at_css("input[name='_method'][value='delete']")).to be_present
+    expect(undo.at_css("button[autofocus]")).to be_present
+    expect(parsed_page.at_css("main").element_children.first.key?("data-undo-notice")).to be(true)
+    expect(parsed_page.at_css("[aria-live='assertive'] [data-undo-notice]")).to be_nil
   end
 
   it "never hides your own memory or your own reflection, and offers neither" do

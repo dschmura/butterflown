@@ -4,7 +4,9 @@
 <% date = l(request.due_at.to_date, format: :long) %>
 <% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
 <% control = UI::FormBuilder::CHECKBOX_CLASSES %>
-<% content_for(:title) { (asker ? t(".title_yours", community: @workspace.name) : t(".title_asked", community: @workspace.name)) } %>
+<% missing = request.errors[:base] %>
+<% quote = "border-s-4 border-border ps-4 font-serif text-lg leading-relaxed text-text-heading" %>
+<% content_for(:title) { title_with_error_count((asker ? t(".title_yours", community: @workspace.name) : t(".title_asked", community: @workspace.name)), request) } %>
 <div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
@@ -17,15 +19,15 @@
   </header>
 
   <dl class="mt-8 max-w-prose space-y-6">
-    <% if part && (!asker || MemoryResource.visible_to(Current.user, counting_hidden_for_me: true).exists?(part.id)) %>
+    <% if part && @part_shown %>
       <div>
         <dt class="text-sm font-medium text-text-heading"><%= t(".about") %></dt>
-        <dd class="mt-1 text-base text-text-body"><%= removal_request_part_label(part) %></dd>
+        <dd class="mt-2"><blockquote class="<%= quote %>"><%= removal_request_part_label(part) %></blockquote></dd>
       </div>
     <% end %>
     <div>
       <dt class="text-sm font-medium text-text-heading"><%= (asker ? t(".your_reason") : t(".their_reason")) %></dt>
-      <dd class="mt-1 whitespace-pre-line font-serif text-lg text-text-heading"><%= request.reason %></dd>
+      <dd class="mt-2"><blockquote class="<%= quote %> whitespace-pre-line"><%= request.reason %></blockquote></dd>
     </div>
     <% if asker %>
       <div>
@@ -43,25 +45,33 @@
     </section>
   <% end %>
 
+  <% if !asker && !policy(request).decide? && request.open? %>
+    <p class="mt-10 max-w-prose border-t border-border pt-8 text-base leading-relaxed text-text-body"><%= t(".admins_decide") %></p>
+  <% end %>
+
   <% if policy(request).decide? %>
     <section class="mt-10 border-t border-border pt-8" aria-labelledby="answer-heading">
       <h2 id="answer-heading" class="font-serif text-2xl text-text-heading"><%= t(".answer_heading") %></h2>
       <p class="mt-2 max-w-prose text-base leading-relaxed text-text-body"><%= t(".answer_by", date: date) %></p>
       <%= form_with url: workspace_removal_request_answer_path(@workspace, request), method: :post,
             class: "mt-6 space-y-6 [&_[data-slot=description]]:text-base" do |f| %>
-        <fieldset class="space-y-3">
-          <legend class="sr-only"><%= t(".answer_heading") %></legend>
+        <%= render UI::ErrorSummaryComponent.new(items: missing.map { |message| { message: message, href: "#answer_kept" } }) %>
+        <%= tag.fieldset class: "space-y-3", "aria-describedby": ("answer-error" if missing.any?) do %>
+          <legend class="text-base font-medium text-text-heading"><%= t(".choose") %></legend>
+          <% if missing.any? %>
+            <p id="answer-error" class="text-base text-danger"><%= missing.first %></p>
+          <% end %>
           <% %w[kept removed].each do |answer| %>
             <div>
               <label class="<%= row %>">
-                <%= radio_button_tag :answer, answer, answer == "kept", class: control, "aria-describedby": "answer_#{answer}_hint" %>
+                <%= radio_button_tag :answer, answer, false, class: control, "aria-describedby": "answer_#{answer}_hint" %>
                 <span><%= t(".#{answer}") %></span>
               </label>
               <p id="answer_<%= answer %>_hint" class="ps-8 text-base leading-relaxed text-text-body"><%= t(".#{answer}_hint") %></p>
             </div>
           <% end %>
-        </fieldset>
-        <%= f.text_area :note, rows: 3, maxlength: 1000, label: t(".note"), help: t(".note_hint") %>
+        <% end %>
+        <%= f.text_area :note, rows: 3, maxlength: 1000, value: params[:note], label: t(".note"), help: t(".note_hint") %>
         <%= submit_tag t(".submit"), class: "btn-primary btn-touch-target" %>
       <% end %>
     </section>

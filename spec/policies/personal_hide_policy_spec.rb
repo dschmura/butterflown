@@ -28,6 +28,27 @@ RSpec.describe PersonalHidePolicy, :community_members do
     expect(allowed?(writer, PersonalHide.new(user: writer, memory: private_one))).to be(false)
   end
 
+  it "refuses someone the author blocked, and someone removed for cause; lets someone who blocked the author hide it" do
+    blocked = community_member
+    blocker = community_member
+    removed = community_member
+    Block.create!(workspace: community, blocker: author, blocked: blocked)
+    Block.create!(workspace: community, blocker: blocker, blocked: author)
+    community.memberships.find_by!(user: removed).remove_for_cause!(by: community_member(:admin), reason: "Harassment.")
+
+    expect(allowed?(blocked, PersonalHide.new(user: blocked, memory: shared))).to be(false)
+    expect(allowed?(removed, PersonalHide.new(user: removed, memory: shared))).to be(false)
+    expect(allowed?(blocker, PersonalHide.new(user: blocker, memory: shared))).to be(true)
+  end
+
+  it "refuses hiding a part moderation already took out of sight" do
+    viewer = community_member
+    reflection = shared.add_reflection(by: community_member, body: "Theirs.")
+    Flag.hide_directly!(reflection, by: community_member(:admin), reason: "harassment")
+
+    expect(allowed?(viewer, PersonalHide.new(user: viewer, memory_resource: reflection))).to be(false)
+  end
+
   it "answers only inside the memory's own community" do
     viewer = community_member
     Current.workspace = create(:membership, workspace: create(:workspace), user: viewer).workspace

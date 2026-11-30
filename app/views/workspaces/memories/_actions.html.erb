@@ -1,33 +1,37 @@
-<%# locals: (id:, named:, direct: [], more: []) -%>
-<%# A quiet row: the everyday actions as links, the rest under "More", each with one plain sentence. Only what
-    the policies allow is passed in, so an empty row renders nothing. -%>
+<%# locals: (id:, item:, direct: [], more: [], tight: false, reveal: false) -%>
+<%# A quiet row: the everyday actions as links, the rest under "More…", each with one plain sentence. Every name
+    starts with its visible words and ends with the item it acts on, visually hidden (WCAG 2.5.3, 2.4.6). -%>
 <% link = "inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+<% named = ->(label, about) { safe_join([ label, tag.span(t("workspaces.memories.actions.about.#{about || 'default'}", item: item), class: "sr-only") ]) } %>
 <% if direct.any? || more.any? %>
-  <div class="mt-4 flex flex-wrap items-start gap-x-1 gap-y-1 -ms-2" data-actions="<%= id %>">
+  <%= tag.div class: [ "flex flex-wrap items-start gap-x-1 gap-y-1 -ms-2", tight ? "mt-2" : "mt-4",
+                       ("md:[@media(hover:hover)]:opacity-0 md:group-hover/item:opacity-100 md:group-focus-within/item:opacity-100 md:has-[details[open]]:opacity-100" if reveal) ],
+        data: { actions: id } do %>
     <% direct.each do |action| %>
-      <%= link_to action[:label], action[:href], class: link %>
+      <%= link_to named.(action[:label], action[:about]), action[:href], class: link,
+            data: (action[:field] ? { controller: "field-jump", action: "field-jump#go" } : {}) %>
     <% end %>
     <% if more.any? %>
-      <details class="group basis-full sm:basis-auto" data-more-actions>
+      <details class="basis-full sm:basis-auto" data-controller="disclosure" data-action="keydown.esc->disclosure#close">
         <summary class="<%= link %> cursor-pointer list-none text-text-body hover:text-text-heading [&::-webkit-details-marker]:hidden"
-                 aria-label="<%= t("workspaces.memories.actions.more_label", item: named) %>">
-          <%= t("workspaces.memories.actions.more") %>
+                 data-disclosure-target="summary">
+          <%= named.(t("workspaces.memories.actions.more"), :for) %>
         </summary>
-        <ul role="list" class="mt-2 mb-2 max-w-md space-y-1 rounded-lg border border-border bg-surface-raised p-2">
+        <ul role="list" class="mt-1 mb-2 ms-2 max-w-md space-y-3 border-s-2 border-border ps-3">
           <% more.each_with_index do |action, n| %>
             <% hint_id = "#{id}-more-#{n}-hint" %>
-            <li class="rounded-md px-2 py-1">
+            <li>
               <% if action[:method] %>
-                <%= button_to action[:label], action[:href], method: action[:method], form: { class: "inline" },
-                      class: "#{link} -ms-2", "aria-describedby": hint_id %>
+                <%= button_to named.(action[:label], action[:about]), action[:href], method: action[:method],
+                      class: link, "aria-describedby": hint_id %>
               <% else %>
-                <%= link_to action[:label], action[:href], class: "#{link} -ms-2", "aria-describedby": hint_id %>
+                <%= link_to named.(action[:label], action[:about]), action[:href], class: link, "aria-describedby": hint_id %>
               <% end %>
-              <p id="<%= hint_id %>" class="text-sm leading-relaxed text-text-body"><%= action[:hint] %></p>
+              <p id="<%= hint_id %>" class="px-2 text-base leading-relaxed text-text-body"><%= action[:hint] %></p>
             </li>
           <% end %>
         </ul>
       </details>
     <% end %>
-  </div>
+  <% end %>
 <% end %>

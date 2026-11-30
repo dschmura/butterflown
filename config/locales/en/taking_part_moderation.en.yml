@@ -10,21 +10,27 @@ en:
       removed: "Removed."
       changed: "Changed."
   homes:
-    taking_part:
+    show:
+      yours: "Yours"
+    needs_you:
+      heading: "Needs you"
       asked:
         heading: "Asked of you"
         lede: "Someone asked you to change or remove something you posted. Only you see this."
         item: "A request about something you posted in %{community}"
         by: "Please answer by %{date}. If you don’t, it goes to the admins."
+        relayed: "The admins passed this on to you. They decide."
         answer: "Read and answer"
       keep:
         heading: "Reflections you can keep"
         lede: "The memories these were written on are no longer there for you. You can keep each as a memory of your own."
         item: "Your reflection in %{community}"
         action: "Keep as my own memory"
+    set_aside:
+      heading: "Set aside"
+      lede: "Requests you made, and what you hid for yourself."
       requests:
         heading: "Your removal requests"
-        lede: "What you asked for, and where each request stands."
         item: "In %{community}, %{date}"
         open: "See the request"
       hidden:
@@ -81,9 +87,9 @@ en:
         about: "You’re asking about"
         who: "Who do you want to ask?"
         author: "Ask the author"
-        author_hint: "A personal ask. They can keep it or remove it. If they keep it, or don’t answer within 3 days, it can go to the admins."
+        author_hint: "They’ll be asked first. Nobody else sees this. If they keep it, or don’t answer within 3 days, you can take it to the admins."
         admins: "Ask the admins"
-        admins_hint: "Someone neutral decides. The author sees that removal was asked for, never who asked."
+        admins_hint: "The admins decide. The author sees that removal was asked for, never who asked."
         reason: "Why should it go?"
         reason_hint: "A few words is enough. The person who decides will read this."
         hide_from_me: "Also hide it from me while this is decided"
@@ -104,6 +110,8 @@ en:
         escalate_lede: "The admins will decide. They’ll see what the author answered."
         escalate: "Take it to the admins"
         answer_heading: "Your answer"
+        choose: "Keep it, or remove it?"
+        admins_decide: "The admins passed this on to you. They decide; you can still change or remove it yourself."
         answer_by: "Please answer by %{date}. If you don’t, it goes to the admins. You can also change it yourself instead."
         kept: "Keep it"
         kept_hint: "It stays as it is. The person who asked can take it to the admins."
@@ -125,7 +133,7 @@ en:
       new:
         title: "Flag for the admins · %{community}"
         heading: "Flag this for the admins"
-        lede: "Flag something that breaks the code of conduct, so the admins can review it."
+        lede: "Flag something that breaks the code of conduct. The admins are told, not the author."
         nothing_changes: "Nothing changes for anyone while they look, and nobody but the admins learns you flagged it."
         about: "You’re flagging"
         kind:
@@ -147,6 +155,8 @@ en:
       models:
         removal_request:
           attributes:
+            base:
+              answer_missing: "Choose whether to keep it or remove it."
             reason:
               format: "%{message}"
               blank: "Say why it should go, in a few words."

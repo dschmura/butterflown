@@ -18,13 +18,12 @@
     <%= f.fields_for :own_resources, words, child_index: 0 do |w| %>
       <%= w.hidden_field :kind unless words.persisted? %>
       <%= w.text_area :body, label: t("workspaces.memories.reflections.form.words_label"),
-            help: t("workspaces.memories.reflections.form.words_hint"), rows: 8, class: "font-serif text-lg leading-relaxed" %>
+            help: t("workspaces.memories.reflections.form.words_hint"), rows: 10, class: "font-serif text-lg leading-relaxed" %>
     <% end %>
   </section>
 
   <%= render "workspaces/memories/photos", f: f, owner: reflecting, photos: photos, numbered: numbered %>
 
-  <p class="max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.reflections.form.credit_note") %></p>
 
   <div class="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
               sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">

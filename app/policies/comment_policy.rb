@@ -5,14 +5,15 @@ class CommentPolicy < ApplicationPolicy
     return false unless user && record.author_id == user.id && in_the_memorys_community?
     return false unless membership&.may_comment? && visible?
     return false if memory.comment_rule == "author" && !authored?
-    return false if Flag.holding(memory).exists?
+    return false if held?
     return false unless memory.workspace.accepts_new_memories?
 
     !blocked_by_the_writer?
   end
 
+  # Not while moderation holds the memory, as for the memory itself; taking it down still settles it.
   def update?
-    acting_here? && record.author_id == user.id && memory.workspace.accepts_new_memories?
+    acting_here? && record.author_id == user.id && memory.workspace.accepts_new_memories? && !held?
   end
 
   # Its writer, the memory's author, or the writer of the reflection it is under: each keeps their own space.
@@ -39,9 +40,14 @@ class CommentPolicy < ApplicationPolicy
   def blocked_by_the_writer?
     return false unless record.on_reflection?
 
-    Block.where(blocker_id: record.commentable.contributor_id, blocked: user)
-      .merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).exists?
+    blocking = memory.answer_once([ :blocking, user.id ]) do
+      Block.where(blocked: user).merge(Block.where(workspace_id: memory.workspace_id).or(Block.where(everywhere: true))).pluck(:blocker_id).to_set
+    end
+    blocking.include?(record.commentable.contributor_id)
   end
+
+  # Moderation holds the whole memory: nothing is added or changed under it. Asked once per page.
+  def held? = memory.answer_once(:held) { Flag.holding(memory).exists? }
 
   def acting_here? = user.present? && in_the_memorys_community? && membership.present?
 

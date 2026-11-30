@@ -14,7 +14,7 @@ class RemovalRequestPolicy < ApplicationPolicy
   def show?
     return false unless membership.present?
 
-    record.requester_id == user.id || (record.to_author? && record.reaches_author? && record.resource_author_id == user.id)
+    record.requester_id == user.id || told_the_author?
   end
 
   # Admins answer whenever a request reaches them; the author answers one sent only to them.
@@ -40,5 +40,12 @@ class RemovalRequestPolicy < ApplicationPolicy
 
   def relay?
     hide_now? && record.anonymous_author? && record.relayed_at.nil?
+  end
+
+  private
+
+  # The author it was sent to, or the anonymous author an admin relayed it to, who reads it but doesn't decide it.
+  def told_the_author?
+    record.resource_author_id == user.id && (record.to_author? ? record.reaches_author? : record.relayed_at.present?)
   end
 end

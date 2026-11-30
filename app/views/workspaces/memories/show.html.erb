@@ -46,14 +46,11 @@
         <% end %>
       <% end %>
     </div>
-    <% if @reading.author_parts.any? { |part| part.removal_requested_for?(Current.user) } %>
-      <p class="mt-4 text-sm text-text-body">
-        <%= link_to t("workspaces.memories.removal_requested"), home_path(anchor: "asked-of-you"),
-              class: "inline-flex min-h-input items-center rounded font-medium text-interactive hover:text-interactive-hover focus-ring" %>
-      </p>
+    <% @reading.author_parts.each do |part| %>
+      <%= removal_requested_notice(part, @reading.open_requests_on(part)) %>
     <% end %>
     <% reflecting = Memory::Reflecting.new(memory: memory, writer: Current.user) %>
-    <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", named: t("workspaces.memories.actions.this_memory"),
+    <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", item: item_name(memory),
           **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts) %>
   </article>
 

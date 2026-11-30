@@ -6,6 +6,9 @@ module Workspaces
 
       def create
         request = RemovalRequest.where(workspace: @workspace).find(params[:removal_request_id])
+        authorize request, :show?
+        return redirect_to(workspace_removal_request_path(@workspace, request), alert: t(".already")) unless request.escalatable?
+
         authorize request, :escalate?
         request.escalate!(by: Current.user)
         redirect_to workspace_removal_request_path(@workspace, request), notice: t(".sent")

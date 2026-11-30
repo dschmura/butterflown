@@ -16,6 +16,23 @@ module TakingPartHelpers
     expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
   end
 
+  # Asking for a removal through the form's own fields, as the signed-in member, in the example's community.
+  def ask_to_remove(resource, recipients: "author", reason: "It names my brother.", hide_from_me: "1")
+    post workspace_removal_requests_path(community),
+      params: { removal_request: { memory_resource_id: resource.id, recipients: recipients, reason: reason, hide_from_me: hide_from_me } }
+  end
+
+  def flag_for_admins(type, id, reason: "It mocks a teacher by name.")
+    post workspace_flags_path(community), params: { flag: { flaggable_type: type, flaggable_id: id, reason: reason } }
+  end
+
+  # A photo on disk, for a browser's file field.
+  def jpeg_tempfile(name: "dock.jpg")
+    Tempfile.create([ File.basename(name, ".*"), File.extname(name) ], binmode: true).tap { |file| file.write(jpeg_with_location) && file.flush }.path
+  end
+
+  def photo_field(key) = I18n.t("workspaces.memories.form.#{key}")
+
   def jpeg_upload(name: "dock.jpg")
     Rack::Test::UploadedFile.new(StringIO.new(jpeg_with_location), "image/jpeg", true, original_filename: name)
   end

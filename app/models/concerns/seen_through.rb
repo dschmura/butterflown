@@ -7,4 +7,12 @@ module SeenThrough
   end
 
   def seen_by?(user) = user.present? && @seen_by_id == user.id
+
+  # While the page reads it for that viewer, a question about it is asked once; otherwise every time.
+  def answer_once(key)
+    return yield unless @seen_by_id
+
+    @answers ||= {}
+    @answers.fetch(key) { @answers[key] = yield }
+  end
 end

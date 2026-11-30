@@ -24,7 +24,7 @@ RSpec.describe Flag, type: :model, community_members: true do
     it "is open to anyone who can see it, and no one else" do
       private_memory = create(:memory, workspace: community, author: author, visibility: "only_me")
 
-      expect { flag(private_memory) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect { flag(private_memory) }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors).to be_added(:flaggable, :not_visible) }
     end
 
     it "isn't for your own memory" do

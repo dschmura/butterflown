@@ -24,6 +24,7 @@ module Workspaces
     def show
       @removal_request = RemovalRequest.where(workspace: @workspace).find(params[:id])
       authorize @removal_request
+      @part_shown = part_shown?(@removal_request)
     end
 
     private
@@ -43,6 +44,14 @@ module Workspaces
       here = Memory.visible_to(Current.user, counting_hidden_for_me: true).where(workspace: @workspace)
       MemoryResource.visible_to(Current.user, counting_hidden_for_me: true).where(memory_id: here.select(:id))
         .find_by(id: params.dig(:removal_request, :memory_resource_id))
+    end
+
+    # The author always sees what it is about; the person who asked, only while it is still theirs to see.
+    def part_shown?(request)
+      return false if request.memory_resource.nil?
+      return true unless request.requester_id == Current.user.id
+
+      MemoryResource.visible_to(Current.user, counting_hidden_for_me: true).exists?(request.memory_resource_id)
     end
 
     # The route, the reason and the requester's own hide; never who asked, who answers, the outcome or the clock.

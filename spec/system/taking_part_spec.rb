@@ -1,12 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Taking part in a memory", :photos, type: :system, community_members: true, taking_part: true do
-  def photo_file(name: "dock.jpg")
-    Tempfile.create([ File.basename(name, ".*"), File.extname(name) ], binmode: true).tap { |file| file.write(jpeg_with_location) && file.flush }.path
-  end
-
-  def photo_field(key) = I18n.t("workspaces.memories.form.#{key}")
   def actions(key) = I18n.t("workspaces.memories.actions.#{key}")
+
+  # Width and height of the element a selector finds, as the browser lays it out.
+  def size_of(selector) = page.evaluate_script("(() => { const r = document.querySelector(#{selector.to_json}).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })()")
 
   let(:community) { lakeside }
   let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
@@ -19,7 +17,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
 
     click_link actions("reflect")
     fill_in I18n.t("workspaces.memories.reflections.form.words_label"), with: "I steered, badly."
-    attach_file photo_field("add_photo"), photo_file
+    attach_file photo_field("add_photo"), jpeg_tempfile
     fill_in photo_field("alt_label"), with: "The cox's seat, empty"
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.memories.reflections.form.save")
@@ -36,20 +34,44 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     expect_aaa_in_both_themes
   end
 
-  it "keeps the quiet actions under More, and hides a reflection at once with an undo in a toast" do
-    memory.add_reflection(by: member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park")), body: "Not for me.")
+  it "keeps the quiet actions under More, at 44px, and hides a reflection at once with Undo first in the page" do
+    reflection = memory.add_reflection(by: member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park")), body: "Not for me.")
     sign_in_via_form(member_in(community))
     visit workspace_memory_path(community, memory)
 
-    within("[data-reflection]") do
-      find("summary", text: actions("more")).click
-      expect(page).to have_text(actions("flag_hint"))
-      click_button actions("hide_reflection")
-    end
+    row = "[data-actions='reflection-#{reflection.id}']"
+    find("#{row} summary").click
+    expect(page).to have_text(actions("flag_hint"))
+    expect(size_of("#{row} summary")).to all(be >= 44)
+    expect(size_of("#{row} form button")).to all(be >= 44)
+    # The row's pull to the left stays inside its card, so no focus ring is cut off.
+    inside = page.evaluate_script("document.querySelector(#{row.to_json}).getBoundingClientRect().left >= " \
+                                  "document.querySelector('[data-reflection]').getBoundingClientRect().left")
+    expect(inside).to be(true)
+    find("#{row} summary").send_keys(:escape)
+    expect(page).to have_css("#{row} details:not([open])", visible: :all)
+    expect(page).to have_css("#{row} summary:focus")
+
+    find("#{row} summary").click
+    within(row) { click_button actions("hide_reflection") }
 
     expect(page).to have_no_text("Not for me.")
-    within("[data-undo-toast]") { click_button I18n.t("toasts.undo") }
+    notice = find("[data-undo-notice]")
+    expect(page.evaluate_script("document.querySelector('main').contains(document.querySelector('[data-undo-notice]')) && document.querySelector('[data-undo-notice]') === document.querySelector('main [data-undo-notice]')")).to be(true)
+    expect(notice).to have_css("[role='status']")
+    expect(page).to have_css("[data-undo-notice] button:focus", text: I18n.t("toasts.undo"))
+    expect(size_of("[data-undo-notice] form button")).to all(be >= 44)
+    within(notice) { click_button I18n.t("toasts.undo") }
     expect(page).to have_text("Not for me.")
+  end
+
+  it "moves focus into the composer from its Comment link" do
+    sign_in_via_form(member_in(community))
+    visit workspace_memory_path(community, memory)
+
+    within("[data-actions='memory-#{memory.id}']") { click_link actions("comment") }
+
+    expect(page).to have_css("#comment-on-memory-body:focus")
   end
 
   it "asks before hiding a whole memory, and brings it back from My Butterflown" do
@@ -63,10 +85,12 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     expect(page).to have_text(I18n.t("workspaces.memories.hides.new.lede"))
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.memories.hides.new.confirm")
-    find("[data-undo-toast] button[aria-label='#{I18n.t('toasts.close')}']").click
+    find("[data-undo-notice] button[aria-label='#{I18n.t('toasts.close')}']").click
+    expect(page).to have_no_css("[data-undo-notice]")
     visit home_path
 
-    within("[data-home-section='hidden']") { click_button I18n.t("homes.taking_part.hidden.show_again") }
+    find("[data-home-section='set-aside'] summary").click
+    within("[data-home-section='hidden']") { click_button I18n.t("homes.set_aside.hidden.show_again") }
     expect(page).to have_text("The regatta.")
   end
 
@@ -86,7 +110,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
 
     sign_in_via_form(author)
     visit home_path
-    within("[data-home-section='asked']") { click_link I18n.t("homes.taking_part.asked.answer") }
+    within("[data-home-section='asked']") { click_link I18n.t("homes.needs_you.asked.answer") }
     expect(page).to have_text("It names my brother.")
     expect(page).to have_no_text("Dev Mehta")
     expect_aaa_in_both_themes
@@ -101,6 +125,8 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     sign_in_via_form(member_in(community))
     visit workspace_memory_path(community, memory)
 
+    # On a wide screen with a mouse, a comment's actions appear when it is hovered or focused.
+    find("[data-comment]").hover
     within("[data-comment]") do
       find("summary", text: actions("more")).click
       click_link actions("flag")
@@ -123,7 +149,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     sign_in_via_form(writer)
     visit home_path
 
-    within("[data-home-section='keep']") { click_link I18n.t("homes.taking_part.keep.action") }
+    within("[data-home-section='keep']") { click_link I18n.t("homes.needs_you.keep.action") }
     expect(page).to have_text(I18n.t("workspaces.memory_resources.keepings.new.ninety_days"))
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.memory_resources.keepings.new.keep")

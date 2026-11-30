@@ -45,9 +45,17 @@ document.addEventListener("turbo:load", () => {
 })
 
 // A refused form re-rendered by a morph has no visit and skips autofocus, so its
-// error summary is focused here too, by the same rule: only while focus is parked.
+// error summary is focused here, only after a refused submission and while focus is parked.
+let refusedSubmission = false
+
+document.addEventListener("turbo:submit-end", (event) => {
+  refusedSubmission = event.detail?.success === false
+})
+
 document.addEventListener("turbo:render", (event) => {
-  if (event.detail?.renderMethod !== "morph") return
+  const refused = refusedSubmission
+  refusedSubmission = false
+  if (!refused || event.detail?.renderMethod !== "morph") return
   if (document.activeElement !== document.body && document.activeElement !== null) return
 
   focusAutofocused()

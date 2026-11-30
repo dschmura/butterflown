@@ -2,14 +2,14 @@
 <% if comments.any? %>
   <ol role="list" class="mt-4 space-y-5">
     <% comments.each do |comment| %>
-      <li id="comment-<%= comment.id %>" class="scroll-mt-24" data-comment="<%= comment.id %>">
+      <li id="comment-<%= comment.id %>" class="group/item scroll-mt-24" data-comment="<%= comment.id %>">
         <%= render layout: "workspaces/memories/fold", locals: { folded: reading.folded?(comment) } do %>
           <p class="flex flex-col text-sm text-text-body sm:flex-row sm:items-baseline sm:gap-x-2">
             <span class="font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
             <%= posted_on(comment) %>
           </p>
           <p class="mt-1 max-w-prose font-serif text-base text-text-heading"><%= comment.body %></p>
-          <%= render "workspaces/memories/actions", id: "comment-#{comment.id}", named: t("workspaces.memories.actions.this_comment"),
+          <%= render "workspaces/memories/actions", id: "comment-#{comment.id}", item: item_name(comment), tight: true, reveal: true,
                 **comment_actions(comment, reading.memory) %>
         <% end %>
       </li>

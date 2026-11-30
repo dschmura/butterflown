@@ -115,6 +115,15 @@ RSpec.describe CommentPolicy, :community_members do
     expect(described_class.new(author, record).destroy?).to be(false)
   end
 
+  it "can't change a comment while moderation holds the memory, though its writer can still take it down" do
+    commenter = community_member
+    record = Comment.create!(commentable: shared, author: commenter, body: "Before.")
+    shared.resources.create!(contributor: author, kind: "written_reflection", body: "Words.")
+    Flag.hide_directly!(shared, by: community_member(:admin), reason: "harassment")
+
+    expect(described_class.new(commenter, record)).to have_attributes(update?: false, destroy?: true)
+  end
+
   describe "a page that hands over the viewer's membership" do
     it "uses only the viewer's own, in this community" do
       reader = community_member(preset: "reader")

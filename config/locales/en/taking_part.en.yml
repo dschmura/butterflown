@@ -2,12 +2,18 @@ en:
   workspaces:
     memories:
       removal_requested: "Someone asked for this to be removed"
+      removal_requested_admins: "Someone asked the admins to remove this. They’ll decide; you can change or remove it yourself meanwhile."
       actions:
         more: "More…"
-        more_label: "More for %{item}"
-        this_memory: "this memory"
-        this_reflection: "%{credit}’s reflection"
-        this_comment: "this comment"
+        # Visually hidden, after the visible words: the item each action acts on.
+        about:
+          default: ", %{item}"
+          "on": " on %{item}"
+          for: " for %{item}"
+        item:
+          memory: "%{credit}’s memory from %{date}"
+          reflection: "%{credit}’s reflection from %{date}"
+          comment: "%{credit}’s comment from %{date}"
         reflect: "Write a reflection"
         change_reflection: "Change your reflection"
         comment: "Comment"
@@ -18,16 +24,15 @@ en:
         hide_reflection: "Hide this for me"
         hide_reflection_hint: "You stop seeing it at once. Everyone else still can, and nobody is told."
         ask_to_remove: "Ask to remove"
-        ask_to_remove_hint: "Ask the author, or the admins, to change or remove it."
+        ask_to_remove_hint: "Ask the author, or the admins, to change or remove it. Nobody else sees you asked."
         flag: "Flag"
-        flag_hint: "Tell the admins it breaks the code of conduct, so they can review it."
+        flag_hint: "Tell the admins it breaks the code of conduct. The admins are told, not the author."
       reflections:
         held: "This reflection can’t be changed while the admins are looking into it. You can still delete it."
         form:
           words_heading: "Your words"
           words_label: "What do you remember of it?"
-          words_hint: "Your own memory of the same moment. It shows beside the original, under your name."
-          credit_note: "A reflection always carries your name, even on a memory shared anonymously."
+          words_hint: "Your own memory of the same moment. It shows beside the original, always under your name, even on a memory shared anonymously."
           save: "Save reflection"
         new:
           title: "Reflect on %{credit}’s memory · %{community}"

@@ -39,6 +39,23 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     expect(comment_saying("Wrong place.")).to be_nil
   end
 
+  it "names every repeated action after its item, the visible words first" do
+    writer = member_in(community, user: create(:user, first_name: "Dev", last_name: "Mehta"))
+    reflection = memory.add_reflection(by: writer, body: "I steered.")
+    Comment.create!(commentable: reflection, author: author, body: "Yes.")
+    Comment.create!(commentable: memory, author: writer, body: "Thanks.")
+    sign_in(member_in(community))
+
+    get workspace_memory_path(community, memory)
+
+    date = I18n.l(reflection.created_at.to_date, format: :long)
+    names = parsed_page.css("[data-actions] summary, [data-actions] a, [data-actions] button").map { |node| node.text.squish }
+    expect(names.select { |name| name.start_with?(I18n.t("workspaces.memories.actions.more")) }.uniq.size)
+      .to eq(parsed_page.css("[data-actions] summary").size)
+    expect(names).to include("#{I18n.t('workspaces.memories.actions.comment')} on Dev Mehta’s reflection from #{date}")
+    expect(names.group_by(&:itself).values.map(&:size)).to all(eq(1))
+  end
+
   it "keeps the words and says what's missing when a comment is empty" do
     sign_in(member_in(community))
 

@@ -22,6 +22,12 @@ class Memory
 
     def comments = comments_on(memory)
 
+    # The open removal requests on what the page shows, read once; each still decides whom it is shown to.
+    def open_requests_on(resource)
+      @open_requests ||= RemovalRequest.open.where(memory_resource_id: resources.map(&:id)).to_a.group_by(&:memory_resource_id)
+      @open_requests.fetch(resource.id, [])
+    end
+
     # People and typed names shown on a resource, as credits: approved, and readable with their name under any block.
     def named_on(resource)
       named_mentions.fetch(resource.id, []).select(&:name_shown?).map do |mention|
@@ -48,7 +54,7 @@ class Memory
 
     def resources
       @resources ||= MemoryResource.visible_to(@viewer).where(memory_id: memory.id).includes(:memory).order(:id).to_a.tap do |found|
-        found.each { |resource| resource.seen_by!(@viewer) }
+        found.each { |resource| resource.seen_by!(@viewer) && resource.memory.seen_by!(@viewer) }
         preload(found.select(&:kind_photo?), photo_attachment: :blob)
         preload(found.select(&:reflection?), [ :contributor, { memory: { workspace: :memberships } } ])
       end

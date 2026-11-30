@@ -6,11 +6,11 @@ module TakingPartHelper
     workspace = memory.workspace
     direct = []
     if reflecting.persisted?
-      direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory) } if part_policy(reflecting.words, ReflectionPolicy).update?
+      direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on } if part_policy(reflecting.words, ReflectionPolicy).update?
     elsif part_policy(reflecting.words, ReflectionPolicy).create?
-      direct << { label: t("workspaces.memories.actions.reflect"), href: new_workspace_memory_reflection_path(workspace, memory) }
+      direct << { label: t("workspaces.memories.actions.reflect"), href: new_workspace_memory_reflection_path(workspace, memory), about: :on }
     end
-    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory" } if may_comment_on?(memory)
+    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory-body", about: :on, field: true } if may_comment_on?(memory)
 
     more = []
     if part_policy(PersonalHide.new(user: Current.user, memory: memory)).create?
@@ -24,7 +24,7 @@ module TakingPartHelper
   def reflection_actions(reflection, memory)
     workspace = memory.workspace
     direct = []
-    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-reflection-#{reflection.id}" } if may_comment_on?(reflection)
+    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-reflection-#{reflection.id}-body", about: :on, field: true } if may_comment_on?(reflection)
 
     more = []
     if part_policy(PersonalHide.new(user: Current.user, memory_resource: reflection)).create?
@@ -51,8 +51,18 @@ module TakingPartHelper
     { direct: direct, more: more }
   end
 
+  # What an action acts on, for its accessible name: whose memory, reflection or comment, and from when.
+  def item_name(record)
+    kind = { "Comment" => "comment", "MemoryResource" => "reflection" }.fetch(record.class.name, "memory")
+    t("workspaces.memories.actions.item.#{kind}", credit: credit_label(record.credit), date: l(record.created_at.to_date, format: :long))
+  end
+
+  # Asked by the action row and by the composer; answered once per item on the page.
   def may_comment_on?(commentable)
-    part_policy(Comment.new(commentable: commentable, author: Current.user)).create?
+    @may_comment ||= {}
+    @may_comment.fetch([ commentable.class.name, commentable.id ]) do
+      @may_comment[[ commentable.class.name, commentable.id ]] = part_policy(Comment.new(commentable: commentable, author: Current.user)).create?
+    end
   end
 
   # Policies as Pundit builds them, sharing the viewer's membership, found once for the page.

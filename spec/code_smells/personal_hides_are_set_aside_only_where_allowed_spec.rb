@@ -19,6 +19,7 @@ RSpec.describe "Code smell: personal hides are set aside only where allowed" do
     "app/controllers/workspaces/memory_resources/hides_controller.rb" => "hides or brings back a part they hid; never shows it",
     "app/controllers/workspaces/flags_controller.rb" => "a personal hide never costs the flagger the right to flag",
     "app/controllers/workspaces/removal_requests_controller.rb" => "a personal hide never costs the requester the right to ask",
+    "app/models/memory_resource/keeping.rb" => "a hide of their own never counts as the original going out of sight",
     "app/models/my_butterflown.rb" => "lists what they hid for themselves, for them to bring back",
     "app/policies/mention_policy.rb" => "asks about someone else's sight, which must not tell that they hid it"
   }

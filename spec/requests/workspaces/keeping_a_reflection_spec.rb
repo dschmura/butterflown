@@ -19,7 +19,7 @@ RSpec.describe "Keeping a reflection as your own memory", :photos, type: :reques
     memory.discard!
     get home_path
     offer = parsed_page.at_css("[data-home-section='keep']")
-    expect(offer.text).to include("I steered.", I18n.t("homes.taking_part.keep.lede"))
+    expect(offer.text).to include("I steered.", I18n.t("homes.needs_you.keep.lede"))
     expect(offer.text).not_to include("The regatta")
     get new_workspace_memory_resource_keeping_path(community, reflection)
     expect(parsed_page.text).to include(I18n.t("workspaces.memory_resources.keepings.new.what_comes"), I18n.t("workspaces.memory_resources.keepings.new.nothing_else"))
