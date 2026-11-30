@@ -20,6 +20,9 @@ module BrowserRecovery
 
     def backoff(attempt) = attempt
 
+    # Each run starts its worker's log empty, so the log holds this run's events and nothing older.
+    def start_run = FileUtils.rm_f(worker_log)
+
     def browser_error?(exception)
       case exception
       when RSpec::Core::MultipleExceptionError::InterfaceTag
@@ -38,19 +41,19 @@ module BrowserRecovery
       return unless browser_error?(first)
 
       retry_event = note_event(:retry, example.location, first)
-      clear_for_another_run(example)
       revive.call
-      example.run
+      run_again_on_a_fresh_instance(example)
       retry_event[:outcome] = example.exception ? "failed again" : "passed"
       append_to_log(retry_event)
     end
 
     # Before each system example: a browser left dead by the last example is thrown away, so the driver
-    # starts a fresh one when this example first needs it.
+    # starts a fresh one when this example first needs it. Other drivers are left alone.
     def revive_current_browser
       driver = Capybara.current_session.driver
       return unless driver.is_a?(Capybara::Cuprite::Driver)
 
+      # Cuprite has no public "is there a browser yet?"; #browser would start one just to ask.
       browser = driver.instance_variable_get(:@browser)
       return if browser.nil? || alive?(browser)
 
@@ -80,7 +83,7 @@ module BrowserRecovery
     def note_event(kind, location, error, **details)
       error = error.all_exceptions.first if error.is_a?(RSpec::Core::MultipleExceptionError::InterfaceTag)
       event = { kind: kind.to_s, spec: location.to_s, error: "#{error.class}: #{error.message.lines.first&.strip}",
-                worker: ENV.fetch("TEST_ENV_NUMBER", "").then { |n| n.empty? ? "1" : n } }.merge(details)
+                worker: worker }.merge(details)
       # spec/system/browser_recovery_spec.rb kills its own Chrome; say so, so nobody chases it.
       event[:note] = "deliberate" if RSpec.current_example&.metadata&.dig(:kills_its_browser)
       events << event
@@ -88,13 +91,15 @@ module BrowserRecovery
       event
     end
 
+    # The proof spec's deliberate deaths are left out, so a "Browser recovery" block always means a real one.
     def summary
-      return if events.empty?
+      real = events.reject { |event| event[:note] == "deliberate" }
+      return if real.empty?
 
-      lines = events.map do |event|
-        [ event[:kind], event[:spec], event[:error], event[:outcome], event[:note] ].compact.join(" | ")
+      lines = real.map do |event|
+        [ event[:kind], event[:spec], event[:error], event[:outcome] ].compact.join(" | ")
       end
-      "Browser recovery (#{events.size}):\n  #{lines.join("\n  ")}"
+      "Browser recovery (#{real.size}):\n  #{lines.join("\n  ")}"
     end
 
     private
@@ -104,14 +109,26 @@ module BrowserRecovery
         Array(exception.backtrace).any? { |frame| frame.include?("Ferrum::Context#create_target") }
     end
 
-    def clear_for_another_run(example)
-      example.example.instance_variable_set(:@exception, nil)
-      example.example_group_instance.instance_variable_set(:@__memoized, nil)
+    # A new group instance, as ExampleGroup.run_examples builds one, so nothing survives the first run.
+    # RSpec has no public API for this; spec/lib/browser_recovery_spec.rb pins the private parts.
+    def run_again_on_a_fresh_instance(procsy)
+      example = procsy.example
+      group = example.example_group
+      fresh = group.new(example.inspect_output)
+      group.set_ivars(fresh, group.before_context_ivars)
+      example.instance_variable_set(:@example_group_instance, fresh)
+      example.instance_variable_set(:@exception, nil)
+      RSpec.configuration.configure_example(example, fresh.singleton_class.hooks)
+      procsy.run
     end
+
+    def worker = ENV.fetch("TEST_ENV_NUMBER", "").then { |n| n.empty? ? "1" : n }
+
+    def worker_log = Pathname(log_dir).join("worker-#{worker}.log")
 
     def append_to_log(event)
       FileUtils.mkdir_p(log_dir)
-      File.open(Pathname(log_dir).join("worker-#{event[:worker]}.log"), "a") { |file| file.puts(event.to_json) }
+      File.open(worker_log, "a") { |file| file.puts(event.to_json) }
     end
   end
 
@@ -150,6 +167,7 @@ Capybara::Cuprite::Browser.prepend(BrowserRecovery::StartWithBackoff)
 Capybara::Cuprite::Driver.prepend(BrowserRecovery::ResetForgivesADeadBrowser)
 
 RSpec.configure do |config|
+  config.before(:suite) { BrowserRecovery.start_run }
   config.around(:each, type: :system) { |example| BrowserRecovery.run_with_one_retry(example) }
 
   config.after(:suite) do

@@ -74,6 +74,43 @@ RSpec.describe BrowserRecovery do
       expect(events.sole).to include(outcome: "failed again")
     end
 
+    it "runs the retry on a fresh example: new lets and subject, no instance variables left from the first run" do
+      seen = []
+      status = nil
+      RSpec::Core::Sandbox.sandboxed do |config|
+        config.around(:each) { |ex| BrowserRecovery.run_with_one_retry(ex, revive: -> { }) }
+        group = RSpec.describe("inner") do
+          let(:token) { Object.new }
+          subject { [ token ] }
+          before { @befores = (@befores || 0) + 1 }
+
+          it("retries") do
+            seen << { token: token, subject: subject.first, leftover: @leftover, befores: @befores }
+            @leftover = :from_the_first_run
+            raise Ferrum::DeadBrowserError if seen.size == 1
+          end
+        end
+        group.run
+        status = group.examples.first.execution_result.status
+      end
+
+      expect(status).to eq(:passed)
+      first, second = seen
+      expect(second[:token]).not_to equal(first[:token])
+      expect(second[:subject]).to equal(second[:token])
+      expect(second).to include(leftover: nil, befores: 1)
+    end
+
+    # The retry reaches into RSpec where it has no public API; if an RSpec upgrade moves these, this fails.
+    it "still finds the RSpec internals the retry relies on" do
+      example = RSpec.current_example
+
+      expect(example.instance_variable_get(:@example_group_instance)).to equal(self)
+      expect(example.instance_variable_defined?(:@exception)).to be(true)
+      expect(RSpec::Core::ExampleGroup).to respond_to(:set_ivars, :before_context_ivars)
+      expect(RSpec.configuration).to respond_to(:configure_example)
+    end
+
     it "never retries an assertion failure" do
       expect(run_example(expectation_failure, nil)).to eq(runs: 1, revivals: 0, status: :failed)
       expect(events).to be_empty
@@ -89,6 +126,29 @@ RSpec.describe BrowserRecovery do
       logged = log_dir.glob("worker-*.log").flat_map { |file| file.readlines.map { |line| JSON.parse(line) } }
       expect(logged).to contain_exactly(include("kind" => "retry", "outcome" => "passed"))
       expect(described_class.summary).to include("retry", "Ferrum::DeadBrowserError", "passed")
+    end
+  end
+
+  describe ".summary" do
+    it "leaves out the proof spec's deliberate deaths, so the block only appears for real ones" do
+      events << { kind: "retry", spec: "./spec/system/a_spec.rb:3", error: "Ferrum::DeadBrowserError: dead",
+                  outcome: "passed", note: "deliberate" }
+      expect(described_class.summary).to be_nil
+
+      events << { kind: "restart", spec: "./spec/system/b_spec.rb:9", error: "Ferrum::DeadBrowserError: dead" }
+      expect(described_class.summary).to eq("Browser recovery (1):\n  restart | ./spec/system/b_spec.rb:9 | " \
+                                            "Ferrum::DeadBrowserError: dead")
+    end
+  end
+
+  describe ".start_run" do
+    it "empties this worker's log, so a run's log holds only that run" do
+      described_class.note_event(:restart, "./spec/system/a_spec.rb:3", Ferrum::DeadBrowserError.new)
+      expect(log_dir.glob("worker-*.log").sum { |file| file.readlines.size }).to eq(1)
+
+      described_class.start_run
+
+      expect(log_dir.glob("worker-*.log")).to be_empty
     end
   end
 

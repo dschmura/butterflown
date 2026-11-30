@@ -23,7 +23,7 @@ The two gates exist because a parallel splitter can silently drop work:
 
 The floor is a whole-suite number everywhere. A bare `bundle exec rspec` is held to it; a focused run (`bundle exec rspec spec/models/user_spec.rb`) is measured but not held to it, because `spec/rails_helper.rb` asks `CoverageConfig.floor_for` whether the files RSpec was given are the whole suite. `SKIP_COVERAGE=1` turns instrumentation off altogether, which is faster for a tight loop but is not needed to make a focused run pass.
 
-Worker count comes from `PARALLEL_TEST_PROCESSORS` when it's set, as CI sets it. Otherwise `bin/parallel-rspec` takes the core count less the machine's 1-minute load average, never under a quarter of the cores, and prints the number it chose. Every worker drives its own headless Chrome, and a Chrome starved of CPU dies mid-run.
+Worker count comes from `PARALLEL_TEST_PROCESSORS` when it's set, as CI sets it. Otherwise `bin/parallel-rspec` takes the core count less the machine's 1-minute load average, never under a quarter of the cores, and prints the number it chose. Every worker drives its own headless Chrome, and a Chrome starved of CPU dies mid-run. The replay line names the count too (`SEED=… PARALLEL_TEST_PROCESSORS=… bin/parallel-rspec`), because grouping by file size only reproduces with the same number of workers.
 
 For a readable list of every example, add `--format documentation` to a focused run: `bundle exec rspec spec/path/to_spec.rb --format documentation`. The merged coverage report lands in `coverage/index.html`.
 
@@ -256,11 +256,19 @@ Under load, headless Chrome sometimes fails to start or dies mid-run. Left alone
 
 - **Restart.** Before each system example, a dead browser is thrown away and the next one starts fresh. Resetting a browser that already died no longer fails the finished example.
 - **Start-up backoff.** Chrome missing its launch budget is tried again, up to three times, waiting a little longer each time.
-- **One retry, for the browser only.** An example gets one more run when every error it raised came from the browser itself: `Ferrum::DeadBrowserError`, `Ferrum::ProcessTimeoutError`, or a `Ferrum::TimeoutError` opening a tab (`Target.createTarget`). If the second run fails, the example fails.
+- **One retry, for the browser only.** An example gets one more run when every error it raised came from the browser itself: `Ferrum::DeadBrowserError`, `Ferrum::ProcessTimeoutError`, or a `Ferrum::TimeoutError` opening a tab (`Target.createTarget`). The second run gets a fresh example, built the way RSpec builds one: new `let`s and `subject`, and no instance variables left from the first run. If the second run fails, the example fails.
 
 Nothing else is ever retried. An assertion failure, a missing element, a slow page, or a failure that depends on order or on state another example left behind is a bug in the code or the test, and retrying it would hide it.
 
-Every restart and retry is visible. A run prints a "Browser recovery" list at the end, and each worker writes its events to `tmp/browser_recovery/`, which `bin/parallel-rspec` collects into one list. `spec/system/browser_recovery_spec.rb` kills its own Chrome to prove the recovery works, so its two events are marked "deliberate".
+Every restart and retry is visible:
+
+- A run prints a "Browser recovery" list at the end, and `bin/parallel-rspec` collects every worker's into one.
+- Each worker writes its events to `tmp/browser_recovery/`, starting empty each run.
+- CI uploads that folder from every shard as a `browser-recovery-shard-N` artifact, kept 30 days even on a green run, so an example that was retried and then passed can be found later.
+
+`spec/system/browser_recovery_spec.rb` kills its own Chrome to prove the recovery works. Its events are marked "deliberate": they stay in the logs but are left out of the list, so the list only ever appears for a real death.
+
+The retry reaches into RSpec where it has no public API: it swaps in a fresh example group instance and clears the first run's exception. `spec/lib/browser_recovery_spec.rb` pins both, so an RSpec upgrade that changes them fails there first.
 
 ### WebAuthn virtual authenticator
 

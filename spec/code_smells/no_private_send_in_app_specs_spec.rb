@@ -58,7 +58,7 @@ RSpec.describe "Code smell: no `send` into private surfaces from specs" do
               "surface is the thing under test, not application code"
     },
     "spec/bin/parallel_rspec_spec.rb" => {
-      sends: 3,
+      sends: 2,
       reason: "subject IS bin/parallel-rspec's own runner object — same " \
               "test-tooling exemption (ruled 2026-08-29)"
     }

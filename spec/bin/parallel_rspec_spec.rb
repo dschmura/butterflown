@@ -135,8 +135,11 @@ RSpec.describe ParallelRspecRunner do
       allow(runner).to receive(:system) { |*args| captured = args; true }
       original = ENV["SEED"]
       ENV["SEED"] = "12345"
+      allow(runner).to receive(:workers).and_return([ 6, [ "-n", "6" ], "18 cores, load 12.0" ])
       runner.send(:run_suite!)
-      expect(captured.each_cons(2)).to include([ "--group-by", "filesize" ])
+      expect(captured.each_cons(2)).to include([ "--group-by", "filesize" ], [ "-n", "6" ])
+      # The worker count is part of the replay, so the replay line names it.
+      expect(runner).to have_received(:puts).with(/replay with SEED=12345 PARALLEL_TEST_PROCESSORS=6 /)
     ensure
       original.nil? ? ENV.delete("SEED") : ENV["SEED"] = original
     end
@@ -173,27 +176,23 @@ RSpec.describe ParallelRspecRunner do
     end
   end
 
-  describe "#run_suite! worker count" do
-    def captured_args(processors:, load:)
-      captured = nil
-      allow(runner).to receive(:system) { |*args| captured = args; true }
+  describe "#workers" do
+    def workers_with(processors:, load:)
       allow(described_class).to receive(:load_average).and_return(load)
       allow(Etc).to receive(:nprocessors).and_return(18)
       original = ENV["PARALLEL_TEST_PROCESSORS"]
       processors.nil? ? ENV.delete("PARALLEL_TEST_PROCESSORS") : ENV["PARALLEL_TEST_PROCESSORS"] = processors
-      runner.send(:run_suite!)
-      expect(runner).to have_received(:puts).with(/==> Workers:/)
-      captured
+      runner.workers
     ensure
       original.nil? ? ENV.delete("PARALLEL_TEST_PROCESSORS") : ENV["PARALLEL_TEST_PROCESSORS"] = original
     end
 
-    it "passes the reduced count to parallel_tests" do
-      expect(captured_args(processors: nil, load: 12.0).each_cons(2)).to include([ "-n", "6" ])
+    it "passes the reduced count to parallel_tests, with the reason" do
+      expect(workers_with(processors: nil, load: 12.0)).to eq([ 6, [ "-n", "6" ], "18 cores, load 12.0" ])
     end
 
-    it "passes no count when PARALLEL_TEST_PROCESSORS is set" do
-      expect(captured_args(processors: "4", load: 12.0)).not_to include("-n")
+    it "passes no count when PARALLEL_TEST_PROCESSORS is set, and reports that count" do
+      expect(workers_with(processors: "4", load: 12.0)).to eq([ 4, [], "PARALLEL_TEST_PROCESSORS" ])
     end
   end
 
@@ -209,6 +208,17 @@ RSpec.describe ParallelRspecRunner do
       expect(runner).to have_received(:puts).with(/==> Browser recovery: 1 event/)
       expect(runner).to have_received(:puts)
         .with("    retry | ./spec/system/a_spec.rb:3 | Ferrum::DeadBrowserError: dead | passed")
+    end
+
+    it "leaves out the proof spec's deliberate deaths" do
+      dir = workdir.join("browser_recovery")
+      FileUtils.mkdir_p(dir)
+      dir.join("worker-1.log").write({ kind: "retry", spec: "./spec/system/browser_recovery_spec.rb:10",
+                                       error: "Ferrum::DeadBrowserError: dead", note: "deliberate" }.to_json + "\n")
+
+      runner.report_browser_recovery(dir.to_s)
+
+      expect(runner).not_to have_received(:puts)
     end
 
     it "says nothing when nothing needed recovering" do

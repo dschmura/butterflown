@@ -1,29 +1,19 @@
 require "rails_helper"
 
-# Kills this worker's own Chrome, so the pair runs in a defined order: it IS a sequence. Without
-# spec/support/browser_recovery.rb both fail; see /docs/developer/testing.
-RSpec.describe "Browser recovery", :kills_its_browser, order: :defined, type: :system do
-  killed = { pid: nil }
-
-  def chrome_pid = page.driver.browser.process.pid
-
-  it "gets a second run, on a new Chrome, when its Chrome dies" do
-    visit new_session_path
-
-    if killed[:pid].nil?
-      killed[:pid] = chrome_pid
-      Process.kill("KILL", killed[:pid])
-      visit new_session_path # the dead browser raises here, and this run fails
-    end
-
-    expect(page).to have_css("main")
-    expect(chrome_pid).not_to eq(killed[:pid])
+# Kills its own Chrome mid-example; spec/support/browser_recovery.rb must retry it on a new Chrome.
+# Its events are marked deliberate and left out of the run's summary. See /docs/developer/testing.
+RSpec.describe "Browser recovery", :kills_its_browser, type: :system do
+  def retries_of_this_example
+    BrowserRecovery.events.select { |event| event[:kind] == "retry" && event[:spec] == RSpec.current_example.location }
   end
 
-  it "runs the next example on a working Chrome" do
-    visit new_session_path
+  it "runs again on a new Chrome when its Chrome dies mid-example" do
+    if retries_of_this_example.empty?
+      Process.kill("KILL", page.driver.browser.process.pid)
+      page.evaluate_script("1 + 1") # the dead browser raises here, failing the first run
+    end
 
-    expect(page).to have_css("main")
-    expect(chrome_pid).not_to eq(killed[:pid])
+    expect(retries_of_this_example.sole[:error]).to start_with("Ferrum::DeadBrowserError")
+    expect(page.evaluate_script("1 + 1")).to eq(2)
   end
 end

@@ -19,7 +19,7 @@
 # Worker count: PARALLEL_TEST_PROCESSORS when set (CI sets it). Otherwise the
 # core count, less what the machine is already busy with (the 1-minute load
 # average), never under a quarter of the cores: every worker drives its own
-# headless Chrome, and Chromes starved of CPU die mid-run (2026-11-30).
+# headless Chrome, and Chromes starved of CPU die mid-run.
 # Plain `bundle exec rspec` remains the single-process reference path.
 #
 # CI sharding (#495): with CI_SHARD_INDEX + CI_SHARD_TOTAL set, this runner
@@ -101,17 +101,29 @@ class ParallelRspecRunner
     end
   end
 
+  # This run's worker count, the parallel_tests flag that sets it, and why. With
+  # PARALLEL_TEST_PROCESSORS set there is no flag: parallel_tests reads it itself.
+  def workers
+    cores = Etc.nprocessors
+    override = ENV["PARALLEL_TEST_PROCESSORS"]
+    load = self.class.load_average
+    count = self.class.worker_count(cores: cores, load: load, override: override)
+    return [ Integer(override), [], "PARALLEL_TEST_PROCESSORS" ] unless count
+
+    [ count, [ "-n", count.to_s ], "#{cores} cores, load #{load ? format('%.1f', load) : 'unknown'}" ]
+  end
+
   # Every browser restart and retry the workers made (spec/support/browser_recovery.rb), in one place,
   # so a run that needed them says so.
+  # The proof spec's deliberate deaths stay in the logs but not here, so this block always means a real one.
   def report_browser_recovery(dir = BROWSER_RECOVERY_DIR)
-    lines = Dir[File.join(dir, "*.log")].sort.flat_map { |file| File.readlines(file, chomp: true) }
-    return if lines.empty?
+    events = Dir[File.join(dir, "*.log")].sort
+      .flat_map { |file| File.readlines(file, chomp: true).map { |line| JSON.parse(line) } }
+      .reject { |event| event["note"] == "deliberate" }
+    return if events.empty?
 
-    puts "==> Browser recovery: #{lines.size} event(s) (#{dir})"
-    lines.each do |line|
-      event = JSON.parse(line)
-      puts "    #{event.values_at('kind', 'spec', 'error', 'outcome', 'note').compact.join(' | ')}"
-    end
+    puts "==> Browser recovery: #{events.size} event(s) (#{dir})"
+    events.each { |event| puts "    #{event.values_at('kind', 'spec', 'error', 'outcome').compact.join(' | ')}" }
   end
 
   def shard?
@@ -250,28 +262,17 @@ class ParallelRspecRunner
     # Plain Ruby: this script runs outside Rails, so no ActiveSupport here.
     replaying = !ENV["SEED"].to_s.empty?
     seed = replaying ? ENV["SEED"] : rand(100_000).to_s
-    puts "==> Ordering seed: #{seed}  (replay with SEED=#{seed} bin/parallel-rspec"          " — reproduces ordering, not necessarily data)"
+    # The worker count is part of the replay: grouping by file size only reproduces with the same count.
+    count, worker_args, reason = workers
+    puts "==> Workers: #{count} (#{reason}; set PARALLEL_TEST_PROCESSORS to choose)"
+    puts "==> Ordering seed: #{seed}  (replay with SEED=#{seed} PARALLEL_TEST_PROCESSORS=#{count} " \
+         "bin/parallel-rspec — reproduces ordering and grouping, not necessarily data)"
 
     grouping = replaying ? [ "--group-by", "filesize" ] : []
-    passed = system("bundle", "exec", "parallel_rspec", *targets, *grouping, *worker_option,
+    passed = system("bundle", "exec", "parallel_rspec", *targets, *grouping, *worker_args,
                     "--test-options", "-f progress --seed #{seed}")
     report_browser_recovery
     abort("parallel-rspec: spec failures (see output above; SEED=#{seed})") unless passed
-  end
-
-  def worker_option
-    cores = Etc.nprocessors
-    override = ENV["PARALLEL_TEST_PROCESSORS"]
-    load = self.class.load_average
-    count = self.class.worker_count(cores: cores, load: load, override: override)
-    if count
-      puts "==> Workers: #{count} (#{cores} cores, load #{load ? format('%.1f', load) : 'unknown'}; " \
-           "set PARALLEL_TEST_PROCESSORS to choose)"
-      [ "-n", count.to_s ]
-    else
-      puts "==> Workers: #{override} (PARALLEL_TEST_PROCESSORS)"
-      []
-    end
   end
 
   def enforce_coverage!
