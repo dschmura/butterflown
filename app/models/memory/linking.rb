@@ -4,9 +4,6 @@ class Memory
   module Linking
     extend ActiveSupport::Concern
 
-    # How far up a chain of links a new link looks for itself, so a chain can never loop.
-    CHAIN_LIMIT = 50
-
     # How many recent memories the form's picker offers, besides the one already chosen.
     PICKER_LIMIT = 100
 
@@ -63,28 +60,32 @@ class Memory
 
     def in_sight_of?(viewer) = seen_by?(viewer) || Memory.visible_to(viewer).exists?(id)
 
-    # An upstream the author can see, in this community, that isn't this memory or downstream of it, and not a pair
-    # its upstream author took apart. A missing one reads like one they can't see.
+    # Only what the picker offers, not a pair taken apart, never one leading back here. Anything else, a missing
+    # one or a loop through a memory out of their sight included, reads as not_visible. /docs/developer/memories
     def follows_a_memory_in_sight
       return if @follows_memory_id.nil? || @follows_memory_id == MemoryLink.active.where(downstream_id: id).pick(:upstream_id)
 
-      in_sight = @follows_memory_id != id && Memory.visible_to(author).where(workspace_id: workspace_id).exists?(@follows_memory_id)
-      return errors.add(:follows_memory_id, :not_visible) unless in_sight
+      offered = Memory.followable_by(author, workspace: workspace, except: (self if persisted?)).exists?(@follows_memory_id)
+      return errors.add(:follows_memory_id, :not_visible) unless offered
       return unless persisted?
 
       if MemoryLink.where(downstream_id: id, upstream_id: @follows_memory_id).where.not(removed_at: nil).exists?
         errors.add(:follows_memory_id, :removed_by_upstream)
-      elsif chain_above(@follows_memory_id).include?(id)
-        errors.add(:follows_memory_id, :circular)
+      elsif (way_back = way_back_from(@follows_memory_id))
+        visible = Memory.visible_to(author).where(id: way_back).count == way_back.size
+        errors.add(:follows_memory_id, visible ? :circular : :not_visible)
       end
     end
 
-    def chain_above(start)
-      CHAIN_LIMIT.times.each_with_object([ start ]) do |_, chain|
-        above = MemoryLink.active.where(downstream_id: chain.last).pick(:upstream_id)
-        break chain if above.nil? || chain.include?(above)
+    # The memories from `start` up the links to this one, or nil if the chain never comes back. Each memory is
+    # visited once, so any loop, at any depth, ends the walk.
+    def way_back_from(start)
+      visited = [ start ]
+      while (above = MemoryLink.active.where(downstream_id: visited.last).pick(:upstream_id))
+        return visited if above == id
+        return if visited.include?(above)
 
-        chain << above
+        visited << above
       end
     end
 

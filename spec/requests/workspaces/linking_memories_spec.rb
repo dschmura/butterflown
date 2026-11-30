@@ -11,12 +11,7 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
       own_resources_attributes: { "0" => { kind: "written_reflection", body: words } } } }
   end
 
-  def linked(body: "What came after.", by: writer, to: upstream, **attrs)
-    community_memory(community, by, body: body, **attrs).tap do |memory|
-      memory.follows_memory_id = to.id
-      memory.save!
-    end
-  end
+  def linked(body: "What came after.", by: writer, to: upstream, **attrs) = following_memory(community, by: by, to: to, body: body, **attrs)
 
   it "starts a following memory from the upstream's action, preselected, and links it" do
     sign_in(writer)
@@ -25,7 +20,11 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
     action = parsed_page.at_css("a[href='#{new_workspace_memory_path(community, follows: upstream.id)}']")
     expect(action.text.squish).to start_with(I18n.t("workspaces.memories.actions.follow"))
     get new_workspace_memory_path(community, follows: upstream.id)
-    expect(parsed_page.at_css("select[name='memory[follows_memory_id]'] option[selected]")["value"]).to eq(upstream.id.to_s)
+    select = parsed_page.at_css("select[name='memory[follows_memory_id]']")
+    expect(select.at_css("option[selected]")["value"]).to eq(upstream.id.to_s)
+    expect(select.at_css("option[selected]").text).to start_with("“The regatta.” – Ana Ruiz")
+    hint = parsed_page.at_css("##{select['aria-describedby'].split.first}")
+    expect(hint.text).to include("“The regatta.” – Ana Ruiz")
     post_following(upstream.id)
 
     memory = Memory.unscoped.order(:id).last
@@ -89,6 +88,30 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
     expect(response.body).not_to include(workspace_memory_path(community, upstream))
   end
 
+  it "offers a photo-only memory in the picker by its description", :photos do
+    photo_memory = community.post_memory(author: upstream_author, visibility: "community",
+      resources: [ { kind: "photo", alt_text: "Two boats at the dock", photo: { io: StringIO.new(jpeg_with_location), filename: "dock.jpg", content_type: "image/jpeg" } } ]).tap(&:save!)
+    sign_in(writer)
+
+    get new_workspace_memory_path(community)
+
+    label = parsed_page.at_css("select[name='memory[follows_memory_id]'] option[value='#{photo_memory.id}']").text
+    expect(label).to start_with("Photo: Two boats at the dock – Ana Ruiz")
+  end
+
+  it "names each related memory's link apart, even two by one person on one day" do
+    linked(body: "The dinner after.")
+    linked(body: "The bus home.")
+    sign_in(member_in(community))
+
+    get workspace_memory_path(community, upstream)
+
+    names = parsed_page.css("[data-related-memories] [data-memory-card] a").map { |link| link.text.squish }
+    expect(names.size).to eq(2)
+    expect(names.uniq.size).to eq(2)
+    expect(names).to all(start_with(I18n.t("workspaces.memories.read")))
+  end
+
   it "keeps an anonymous end anonymous in both directions" do
     anonymous = community_memory(community, upstream_author, body: "Anonymous words.", anonymous: true)
     memory = linked(to: anonymous)
@@ -107,7 +130,8 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
     get workspace_memory_path(community, upstream)
     expect(parsed_page.at_css("form[action='#{workspace_memory_link_path(community, upstream, link)}']")).to be_nil
     delete workspace_memory_link_path(community, upstream, link)
-    expect_refused(community)
+    expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
+    expect(link.reload.removed_at).to be_nil
 
     sign_in(upstream_author)
     get workspace_memory_path(community, upstream)
@@ -121,6 +145,65 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
     patch workspace_memory_path(community, memory), params: { memory: { follows_memory_id: upstream.id } }
     expect(response).to have_http_status(:unprocessable_content)
     expect(parsed_page.text).to include(I18n.t("activerecord.errors.models.memory.attributes.follows_memory_id.removed_by_upstream"))
+  end
+
+  describe "taking a link off, refused exactly like a link that doesn't exist" do
+    def answer_to(link_id)
+      delete workspace_memory_link_path(community, upstream, link_id)
+      [ response.status, response.location, flash[:alert] ]
+    end
+
+    it "answers a viewer who isn't the upstream author the same for a real link and a made-up one" do
+      linked
+      sign_in(member_in(community))
+
+      expect(answer_to(MemoryLink.sole.id)).to eq(answer_to(MemoryLink.maximum(:id) + 1000))
+      expect(MemoryLink.active.count).to eq(1)
+    end
+
+    it "answers the upstream author the same for a link from a memory they can't see as for a made-up one" do
+      hidden = linked(by: member_in(community), body: "Hidden from the upstream author.")
+      Block.create!(workspace: community, blocker: hidden.author, blocked: upstream_author)
+      sign_in(upstream_author)
+
+      real = answer_to(MemoryLink.sole.id)
+      expect(real).to eq(answer_to(MemoryLink.maximum(:id) + 1000))
+      expect(real.last).to eq(I18n.t("errors.not_found"))
+      expect(MemoryLink.active.count).to eq(1)
+    end
+  end
+
+  it "says a blocked author's memory can't be followed in the same words as one that doesn't exist" do
+    blocked_author = member_in(community)
+    theirs = community_memory(community, blocked_author)
+    Block.create!(workspace: community, blocker: writer, blocked: blocked_author)
+    sign_in(writer)
+
+    messages = [ theirs.id, Memory.unscoped.maximum(:id) + 1000 ].map do |memory_id|
+      post_following(memory_id)
+      parsed_page.at_css("[data-slot='error-summary']").text.squish
+    end
+
+    expect(messages.uniq.size).to eq(1)
+    expect(messages.first).to include(I18n.t("activerecord.errors.models.memory.attributes.follows_memory_id.not_visible"))
+  end
+
+  it "asks the database the same number of questions for a picker of one memory as of five" do
+    sign_in(writer)
+    upstream
+    count = lambda do
+      total = 0
+      counter = ->(*, payload) { total += 1 if payload[:sql].lstrip.start_with?("SELECT") }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get new_workspace_memory_path(community, follows: upstream.id) }
+      total
+    end
+    count.call
+    one = count.call
+    4.times { |n| community_memory(community, member_in(community), body: "More #{n}.") }
+    five = count.call
+
+    expect(parsed_page.css("select[name='memory[follows_memory_id]'] option").size).to eq(6)
+    expect(five).to eq(one)
   end
 
   it "asks the database the same number of questions for one following memory as for five" do

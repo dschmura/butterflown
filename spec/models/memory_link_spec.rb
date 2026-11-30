@@ -71,6 +71,140 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
   end
 
+  describe "what can't be linked, which all reads the same" do
+    it "answers :not_visible alike for an upstream they can't see, deleted, elsewhere, by someone they blocked, or missing" do
+      blocked_author = member_in(community)
+      Block.create!(workspace: community, blocker: writer, blocked: blocked_author)
+      other_community = lakeside
+      create(:membership, workspace: other_community, user: writer)
+      targets = {
+        invisible: community_memory(community, upstream_author, visibility: "only_me").id,
+        deleted: community_memory(community, upstream_author).tap(&:discard!).id,
+        other_community: community_memory(other_community, member_in(other_community)).id,
+        blocked: community_memory(community, blocked_author).id,
+        nonexistent: Memory.unscoped.maximum(:id).to_i + 1000
+      }
+
+      details = targets.transform_values do |target_id|
+        memory = community_memory(community, writer)
+        memory.follows_memory_id = target_id
+        memory.save
+        memory.errors.details[:follows_memory_id]
+      end
+
+      expect(details.values.uniq).to eq([ [ { error: :not_visible } ] ])
+    end
+  end
+
+  describe "loops" do
+    def chain(*memories)
+      memories.each_cons(2) { |down, up| follow(down, to: up) }
+    end
+
+    it "refuses a loop at any depth, without saying how the memories are related" do
+      top = upstream
+      middle = community_memory(community, writer, body: "Middle.")
+      bottom = community_memory(community, writer, body: "Bottom.")
+      chain(bottom, middle, top)
+
+      [ [ top, middle ], [ top, bottom ] ].each do |memory, target|
+        memory.follows_memory_id = target.id
+        expect(memory.save).to be(false)
+        expect(memory.errors).to be_added(:follows_memory_id, :circular)
+      end
+      expect(I18n.t("activerecord.errors.models.memory.attributes.follows_memory_id.circular")).not_to match(/already follows/i)
+    end
+
+    it "finds a loop four memories deep" do
+      chain_of = Array.new(3) { |n| community_memory(community, writer, body: "Hop #{n}.") }
+      chain(*chain_of, upstream)
+
+      upstream.reload.follows_memory_id = chain_of.first.id
+      expect(upstream.save).to be(false)
+      expect(upstream.errors).to be_added(:follows_memory_id, :circular)
+    end
+
+    it "answers :not_visible when the way back passes through a memory the author can't see" do
+      top = upstream
+      hidden_middle = community_memory(community, member_in(community), body: "Hidden middle.")
+      bottom = community_memory(community, writer, body: "Bottom.")
+      follow(hidden_middle, to: top)
+      follow(bottom, to: hidden_middle)
+      hidden_middle.update!(visibility: "only_me")
+
+      top.reload.follows_memory_id = bottom.id
+      expect(top.save).to be(false)
+      expect(top.errors.details[:follows_memory_id]).to eq([ { error: :not_visible } ])
+    end
+  end
+
+  describe "the link the form keeps" do
+    it "reads the link afresh after a failed save, a reload and a second save" do
+      memory = follow
+      memory.follows_memory_id = community_memory(community, upstream_author, visibility: "only_me").id
+      expect(memory.save).to be(false)
+
+      expect(memory.reload.follows_memory_id).to eq(upstream.id)
+      memory.update!(content_warning: "Grief")
+      expect(memory.follows_memory_id).to eq(upstream.id)
+    end
+
+    it "lets the downstream author clear and follow the same upstream again, while an upstream removal is for good" do
+      memory = follow
+      follow(memory, to: nil)
+      expect(follow(memory).reload.follows_memory_id).to eq(upstream.id)
+
+      MemoryLink.active.sole.remove!(by: upstream_author)
+      memory.reload.follows_memory_id = upstream.id
+      expect(memory.save).to be(false)
+      expect(memory.errors).to be_added(:follows_memory_id, :removed_by_upstream)
+      expect(I18n.t("activerecord.errors.models.memory.attributes.follows_memory_id.removed_by_upstream")).not_to match(/author/i)
+    end
+
+    it "reads a removed pair as :not_visible once the upstream is out of the author's sight" do
+      memory = follow
+      MemoryLink.active.sole.remove!(by: upstream_author)
+      upstream.update!(visibility: "only_me")
+
+      memory.reload.follows_memory_id = upstream.id
+      expect(memory.save).to be(false)
+      expect(memory.errors.details[:follows_memory_id]).to eq([ { error: :not_visible } ])
+    end
+  end
+
+  describe "each end, for every reason it is out of sight" do
+    let(:viewer) { member_in(community) }
+    let(:admin) { member_in(community, :admin) }
+
+    def hide(memory, reason)
+      case reason
+      when :blocked then Block.create!(workspace: community, blocker: memory.author, blocked: viewer)
+      when :personally_hidden then memory.hide_for!(viewer)
+      when :moderated then Flag.hide_directly!(memory, by: admin, reason: "harassment") && memory.update_columns(visibility: "only_me")
+      when :removed_for_cause then community.memberships.find_by!(user: memory.author).remove_for_cause!(by: admin, reason: "Harassment.")
+      when :deleted then memory.discard!
+      end
+    end
+
+    %i[blocked personally_hidden moderated removed_for_cause deleted].each do |reason|
+      it "hides the link at both ends when the upstream is out of sight because #{reason}" do
+        memory = follow
+        hide(upstream, reason)
+
+        expect(memory.follows_for(viewer)).to be_nil
+        expect(upstream.related_for(viewer)).to eq([])
+      end
+
+      it "hides the link at both ends when the following memory is out of sight because #{reason}" do
+        memory = follow
+        hide(memory, reason)
+
+        expect(upstream.related_for(viewer)).to eq([])
+        expect(memory.follows_for(viewer)).to be_nil
+      end
+    end
+  end
+
   describe "removing a link" do
     it "lets the upstream author remove it, keeps the downstream, and refuses that pair again" do
       memory = follow

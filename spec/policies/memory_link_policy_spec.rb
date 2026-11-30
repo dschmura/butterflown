@@ -6,7 +6,7 @@ RSpec.describe MemoryLinkPolicy, :community_members, taking_part: true do
   let(:writer) { community_member }
   let(:upstream) { community_memory(community, upstream_author) }
   let(:link) do
-    community_memory(community, writer).tap { |memory| memory.follows_memory_id = upstream.id and memory.save! }
+    following_memory(community, by: writer, to: upstream)
     MemoryLink.active.sole
   end
 

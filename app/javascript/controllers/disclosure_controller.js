@@ -20,6 +20,11 @@ export default class extends Controller {
     if (!this.element.open) return
 
     event.preventDefault()
+    this.dismiss()
+  }
+
+  // A Cancel inside the disclosure: closes it and puts focus back on what opened it.
+  dismiss() {
     this.element.open = false
     this.summaryTarget.focus()
   }
