@@ -3,11 +3,11 @@ require "rails_helper"
 # A read that skips Memory.visible_to can leak a private memory; parsed, so a comment can't pass it.
 # See /docs/developer/memory-visibility.
 RSpec.describe "Code smell: memories are read through visible_to" do
-  constants = %i[Memory MemoryResource MemoryAccess Mention]
+  constants = %i[Memory MemoryResource MemoryAccess Mention MemoryLink]
   calls = %i[memories accesses mentions own_resources own_parts]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
-  # The exit page is the other door; hidden_for and reflections_for read through visible_to.
-  readers = %i[visible_to on_exit_page_of hidden_for reflections_for]
+  # The exit page is the other door; hidden_for, reflections_for and followable_by read through visible_to.
+  readers = %i[visible_to on_exit_page_of hidden_for reflections_for followable_by]
 
   # Files that define the rule, or only build new memories. Reviewed; add with a reason.
   allowed = {
@@ -42,7 +42,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/jobs/mention_lapse_sweep_job.rb" => "turns overdue pending mentions unnamed; never shows",
     "app/models/membership/departure.rb" => "unnames pending mentions when someone goes; writes, never shows",
     "app/models/mention.rb" => "defines the model and Mention.visible_to",
-    "app/models/workspace/memories.rb" => "declares the association and builds new memories"
+    "app/models/workspace/memories.rb" => "declares the association and builds new memories",
+    "app/models/memory_link.rb" => "defines the link: memory ids only, never shown without visible_to on both ends",
+    "app/models/memory/linking.rb" => "reads link ids, and every memory at either end through visible_to",
+    "app/controllers/workspaces/memories/links_controller.rb" => "finds a link on a memory read through visible_to, for MemoryLinkPolicy"
   }
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
@@ -51,7 +54,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     Credit: "a name for a person; reads one membership",
     Feed: "builds feed cards from memories already read through visible_to",
     Reading: "reads one memory's resources, comments and mentions through visible_to",
-    Reflecting: "the writer's own parts on a memory already read through visible_to; ReflectionPolicy guards it"
+    Reflecting: "the writer's own parts on a memory already read through visible_to; ReflectionPolicy guards it",
+    Linking: "its constants set how far a chain is read and how many choices the picker offers"
   }
 
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
@@ -76,9 +80,13 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       create: "rescues the keeping rule's refusal by name; reads nothing",
       visibility: "names the audiences a kept memory may have; reads nothing"
     },
+    "app/models/memory/reading.rb" => {
+      links_the_author_may_remove: "only the memory's own author's link ids, to take off; the memories show through visible_to"
+    },
     "app/models/memory_resource/keeping.rb" => {
       photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
-      held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them"
+      held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them",
+      follow_the_original: "links the kept memory to its original; each end still shows only through visible_to"
     }
   }
 
@@ -152,7 +160,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       "Memory::Visibility",
       "Memory::LeftBehind.purge",
       "memory.own_parts.first",
-      "memory.own_resources.where(kind: 'photo')"
+      "memory.own_resources.where(kind: 'photo')",
+      "MemoryLink.where(upstream_id: id)"
     ]
     files = planted.each_with_index.to_h { |line, i| [ "app/models/x#{i}.rb", "#{line}\n" ] }
     files["app/views/x/index.html.erb"] = "<% @workspace.memories.each do |memory| %><% end %>\n"

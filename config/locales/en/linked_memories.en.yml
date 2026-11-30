@@ -1,0 +1,35 @@
+en:
+  workspaces:
+    memories:
+      actions:
+        follow: "Write a memory that follows from this"
+      show:
+        follows_from: "Follows from"
+        follows_from_link: "a memory by %{credit}, %{date}"
+        related: "Related memories"
+        related_lede: "Memories that follow from this one."
+        remove_link: "Take the link off"
+        remove_link_hint: "Taking a link off your memory leaves the other memory as it is, and it can’t be linked to yours again."
+      form:
+        follows:
+          heading: "Follows from"
+          label: "This follows from… (optional)"
+          hint: "A memory you can see that yours carries on from. Anyone who can see both finds each from the other."
+          none: "Nothing: it stands on its own"
+          choice: "%{credit}, %{date}: “%{words}”"
+      links:
+        destroy:
+          removed: "The link is off. The other memory stays as it is."
+  activerecord:
+    attributes:
+      memory:
+        follows_memory_id: "Follows from"
+    errors:
+      models:
+        memory:
+          attributes:
+            follows_memory_id:
+              format: "%{message}"
+              not_visible: "Choose a memory you can see in this community for this one to follow from."
+              removed_by_upstream: "That memory’s author took this link off, so it can’t be made again."
+              circular: "That memory already follows from this one, so this one can’t follow from it."

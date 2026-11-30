@@ -23,6 +23,8 @@ module Workspaces
     def new
       @memory = @workspace.draft_memory(by: Current.user)
       authorize @memory
+      # Started from a memory's "Write a memory that follows from this"; the picker shows it only if they can see it.
+      @memory.follows_memory_id = params[:follows] if params[:follows].present?
     end
 
     def create
@@ -73,7 +75,7 @@ module Workspaces
 
     # Never the author, the community, or anything moderation or deletion sets; anonymous only where allowed.
     def memory_attributes
-      permitted = memory_params.permit(:visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule, person_ids: [])
+      permitted = memory_params.permit(:visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule, :follows_memory_id, person_ids: [])
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
       permitted.to_h.symbolize_keys
     end

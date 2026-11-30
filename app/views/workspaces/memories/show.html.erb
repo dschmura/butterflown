@@ -20,6 +20,14 @@
                 class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
         <% end %>
       </p>
+      <% if (upstream = @reading.follows) %>
+        <p class="mt-2 text-base text-text-body" data-follows-from>
+          <%= t(".follows_from") %>
+          <%= link_to t(".follows_from_link", credit: credit_label(upstream.credit), date: l(upstream.created_at.to_date, format: :long)),
+                workspace_memory_path(@workspace, upstream),
+                class: "inline-flex min-h-input items-center rounded font-medium text-interactive hover:text-interactive-hover focus-ring" %>
+        </p>
+      <% end %>
     </header>
 
     <div class="mt-8" data-memory-body>
@@ -53,6 +61,31 @@
     <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", item: item_name(memory),
           **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts) %>
   </article>
+
+  <% related = @reading.related %>
+  <% if related.any? %>
+    <% removable = policy(memory).update? ? @reading.links_the_author_may_remove : {} %>
+    <section class="mt-16 scroll-mt-24" id="related-heading-section" aria-labelledby="related-heading" data-related-memories>
+      <h2 id="related-heading" class="font-serif text-2xl text-text-heading"><%= t(".related") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".related_lede") %></p>
+      <ol role="list" class="mt-6 space-y-6">
+        <% related.each do |entry| %>
+          <li data-related-memory="<%= entry.memory.id %>">
+            <%= render "workspaces/memories/card", entry: entry, workspace: @workspace %>
+            <% if (link_id = removable[entry.memory.id]) %>
+              <%= button_to safe_join([ t(".remove_link"), tag.span(t("workspaces.memories.actions.about.default", item: item_name(entry.memory)), class: "sr-only") ]),
+                    workspace_memory_link_path(@workspace, memory, link_id), method: :delete,
+                    class: "mt-2 inline-flex min-h-input min-w-11 items-center rounded px-2 -ms-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring",
+                    "aria-describedby": "remove-link-hint" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ol>
+      <% if removable.any? %>
+        <p id="remove-link-hint" class="mt-4 max-w-prose text-base text-text-body"><%= t(".remove_link_hint") %></p>
+      <% end %>
+    </section>
+  <% end %>
 
   <section class="mt-16" aria-labelledby="reflections-heading">
     <h2 id="reflections-heading" class="font-serif text-2xl text-text-heading"><%= t(".reflections") %></h2>

@@ -35,6 +35,13 @@
     <% end %>
   </section>
 
+  <section aria-labelledby="memory-follows-heading" class="space-y-4" data-memory-follows>
+    <h2 id="memory-follows-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.follows.heading") %></h2>
+    <%= f.select :follows_memory_id, follow_choices(memory, workspace),
+          { include_blank: t("workspaces.memories.form.follows.none"), label: t("workspaces.memories.form.follows.label"),
+            help: t("workspaces.memories.form.follows.hint") } %>
+  </section>
+
   <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered %>
 
   <section aria-labelledby="memory-audience-heading" class="space-y-4">

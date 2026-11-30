@@ -87,6 +87,10 @@ A page asks a policy about every item it shows. Two things keep that from costin
 - **After a refused form** the page renders at the same address, where Turbo may morph it; `navigation_focus.js` then moves focus to the error summary, only after a refused submission and while focus is parked, as it does after a morphing redirect.
 - **While moderation holds a memory**, a comment under it can't be changed, though its writer can still take it down.
 
+### Linked memories
+
+A memory's page offers "Write a memory that follows from this" to anyone who may post here; it opens the form with that memory chosen under "Follows from". A following memory names what it follows under its heading ("Follows from a memory by …"), and the memory it follows lists "Related memories" as feed cards, each only for a viewer who can see both ([memories](/docs/developer/memories#linked-memories)). Its author can take a link off from there. `Memory::Reading#follows` and `#related` read them, credits preloaded, so five following memories cost what one does.
+
 ## My Butterflown
 
 `/home` is where signing in lands for anyone in a community (`ApplicationController#authenticated_home_path`; a deep link still returns the person where they were, and someone in no community yet goes on to set one up), the signed-in home outside any community, twenty memories to a page: the person's drafts (their "Only me" memories) and what they've shared, grouped by community, read through `Memory.visible_to`, so a community they've left drops out. The feed links to it. Taking part adds to it (`MyButterflown`), only from communities the person still belongs to: "Needs you" first, only when it has something ("Asked of you", "Reflections you can keep"); then "Yours" (drafts and shared); then a closed "Set aside" ("Your removal requests", "Hidden by you"). Mentions and activity arrive with their slices.

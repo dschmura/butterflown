@@ -11,6 +11,7 @@ class Memory < ApplicationRecord
   include Browsing
   include Composing
   include SeenThrough
+  include Linking
 
   # Every comment under the memory or under a reflection on it; the reflections' own go first, with them.
   has_many :comments, dependent: :destroy
