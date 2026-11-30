@@ -74,5 +74,8 @@ RSpec.configure do |config|
     # .dup because Rails' SystemTesting::Driver mutates the hash it is handed
     # (it deletes :name), which raises on a frozen constant.
     driven_by :cuprite, screen_size: CUPRITE_SCREEN_SIZE, options: CUPRITE_DRIVER_OPTIONS.dup
+
+    # Before any other hook talks to the browser (spec/support/browser_recovery.rb).
+    BrowserRecovery.revive_current_browser
   end
 end

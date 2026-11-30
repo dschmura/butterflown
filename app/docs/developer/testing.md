@@ -23,7 +23,7 @@ The two gates exist because a parallel splitter can silently drop work:
 
 The floor is a whole-suite number everywhere. A bare `bundle exec rspec` is held to it; a focused run (`bundle exec rspec spec/models/user_spec.rb`) is measured but not held to it, because `spec/rails_helper.rb` asks `CoverageConfig.floor_for` whether the files RSpec was given are the whole suite. `SKIP_COVERAGE=1` turns instrumentation off altogether, which is faster for a tight loop but is not needed to make a focused run pass.
 
-Worker count comes from `PARALLEL_TEST_PROCESSORS` or the machine's core count.
+Worker count comes from `PARALLEL_TEST_PROCESSORS` when it's set, as CI sets it. Otherwise `bin/parallel-rspec` takes the core count less the machine's 1-minute load average, never under a quarter of the cores, and prints the number it chose. Every worker drives its own headless Chrome, and a Chrome starved of CPU dies mid-run.
 
 For a readable list of every example, add `--format documentation` to a focused run: `bundle exec rspec spec/path/to_spec.rb --format documentation`. The merged coverage report lands in `coverage/index.html`.
 
@@ -249,6 +249,18 @@ The support file installs an init script on each example's fresh page — instal
 Every system example runs two after-hooks that can fail it for reasons unrelated to its own assertions: the WCAG 2.2 AAA axe audit (both themes, `spec/support/axe_accessibility.rb`) and the CSP-violation gate above. A failure raised inside an `after` hook is **reported against the example**, so an axe or CSP finding reads as a spec-body failure. When triaging a system-spec failure — especially an intermittent one — rule these out first: axe failures name the rule and theme (`[DARK] color-contrast: …`), CSP failures name the blocked directive. Both audit the example's *end* state, which may not be the state the example's own assertions ran against (#855).
 
 The audits are memoized per example on page state + options, so an example that already ran `axe_clean_in_both_themes?` on its final state pays nothing extra in the hook — the memo never skips an audit of state nothing has covered (`spec/system/axe_audit_memo_spec.rb` pins both properties).
+
+### When Chrome dies: restarts and one retry
+
+Under load, headless Chrome sometimes fails to start or dies mid-run. Left alone, one death fails every later example in that worker, because Capybara keeps handing out the same dead browser. `spec/support/browser_recovery.rb` does three things:
+
+- **Restart.** Before each system example, a dead browser is thrown away and the next one starts fresh. Resetting a browser that already died no longer fails the finished example.
+- **Start-up backoff.** Chrome missing its launch budget is tried again, up to three times, waiting a little longer each time.
+- **One retry, for the browser only.** An example gets one more run when every error it raised came from the browser itself: `Ferrum::DeadBrowserError`, `Ferrum::ProcessTimeoutError`, or a `Ferrum::TimeoutError` opening a tab (`Target.createTarget`). If the second run fails, the example fails.
+
+Nothing else is ever retried. An assertion failure, a missing element, a slow page, or a failure that depends on order or on state another example left behind is a bug in the code or the test, and retrying it would hide it.
+
+Every restart and retry is visible. A run prints a "Browser recovery" list at the end, and each worker writes its events to `tmp/browser_recovery/`, which `bin/parallel-rspec` collects into one list. `spec/system/browser_recovery_spec.rb` kills its own Chrome to prove the recovery works, so its two events are marked "deliberate".
 
 ### WebAuthn virtual authenticator
 
