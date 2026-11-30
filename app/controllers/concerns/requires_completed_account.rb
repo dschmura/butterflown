@@ -16,11 +16,10 @@ module RequiresCompletedAccount
   private
 
   def require_completed_account
-    # Current.user only: resuming a session here would hand a signed-in actor to pages that run without one.
-    return unless Current.user&.awaiting_completion?
+    return unless authenticated? && Current.user.awaiting_completion?
     return head(:forbidden) unless request.format.html?
 
-    session[:return_to_after_completing] = request.fullpath if request.request_method.in?(%w[GET HEAD])
+    session[:return_to_after_completing] = request.fullpath if request.get?
     redirect_to account_completion_path
   end
 end
