@@ -62,6 +62,21 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
     expect(words.reload.words.to_plain_text).to eq("The regatta.")
   end
 
+  it "takes no plain body for written words, so it can neither replace them nor hide their refusal" do
+    memory = community_memory(community, author, body: "The regatta.")
+    words = memory.resources.find_by(kind: "written_reflection")
+    sign_in(author)
+
+    post workspace_memories_path(community), params: { memory: { visibility: "only_me", person_ids: [ "" ], own_resources_attributes: {
+      "0" => { kind: "written_reflection", words: %(<p>Look.</p><img src="https://pictures.example/a.png">), body: "Plain instead." } } } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(parsed_page.text).to include(I18n.t("activerecord.errors.models.memory_resource.attributes.words.attachment"))
+    patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: { "0" => { id: words.id, body: "Swapped in." } } } }
+
+    expect(words.reload.words.to_plain_text).to eq("The regatta.")
+    expect(words.read_attribute(:body)).to be_nil
+  end
+
   it "refuses an attachment in a reflection's words too" do
     memory = community_memory(community, author)
     writer = member_in(community)

@@ -13,7 +13,9 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
     part.save!
 
     stored = ActionText::EncryptedRichText.find_by!(record: part, name: "words")
-    expect(stored.read_attribute_before_type_cast(:body)).not_to include("regatta")
+    raw = ActiveRecord::Base.connection.select_value("SELECT body FROM action_text_rich_texts WHERE id = #{stored.id}")
+    expect(raw).not_to include("regatta")
+    expect(JSON.parse(raw)).to include("p" => a_string_matching(%r{\A[A-Za-z0-9+/=]+\z}), "h" => hash_including("iv", "at"))
     expect(part.reload.words.body.to_html).to include("<strong>regatta</strong>", "<em>rain</em>", "<li>Oars</li>", "<blockquote>Row!</blockquote>")
     expect(part.body).to eq(part.words.to_plain_text)
     expect(part.body).to include("The regatta, in rain.")
@@ -61,6 +63,74 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
 
     expect(part.save).to be(false)
     expect(part.errors).to be_added(:words, :blank)
+  end
+
+  # [what a hand-built request sends, the words kept]
+  let(:hostile_vectors) do [
+    [ %(<a href="data:text/html,<script>x()</script>">a</a>), %(<p>a</p>) ],
+    [ %(<a href="vbscript:msgbox(1)">a</a>), %(<p>a</p>) ],
+    [ %(<a href="JaVaScRiPt:x()">a</a>), %(<p>a</p>) ],
+    [ %(<a href="&#106;avascript:x()">a</a>), %(<p>a</p>) ],
+    [ %(<a href="java\tscript:x()">a</a>), %(<p>a</p>) ],
+    [ %(<a href="java\nscript:x()">a</a>), %(<p>a</p>) ],
+    [ %(<a href="http://[broken">a</a>), %(<p>a</p>) ],
+    [ %(<a href="  HTTPS://Club.example/  ">a</a>), %(<p><a href="HTTPS://Club.example/" rel="nofollow noopener noreferrer ugc">a</a></p>) ],
+    [ %(<svg><a href="javascript:x()"><text>a</text></a></svg>), :refused ],
+    [ %(<math><mi xlink:href="javascript:x()">a</mi></math>), %(<p>a</p>) ],
+    [ %(<p><strong><em><a href="https://club.example/" onmouseover="x()">deep</a></em></strong></p>),
+      %(<p><strong><em><a href="https://club.example/" rel="nofollow noopener noreferrer ugc">deep</a></em></strong></p>) ],
+    [ %(<p>open <strong>never closed <em>either), %(<p>open <strong>never closed <em>either</em></strong></p>) ],
+    [ %(<action-text-attachment content="&lt;img src=x onerror=x()&gt;"></action-text-attachment>), :refused ],
+    [ %(<p>before<!-- <img src=x onerror=x()> -->after</p>), %(<p>beforeafter</p>) ],
+    [ %(<p>a<!--[if IE]><script>x()</script><![endif]-->b</p>), %(<p>ab</p>) ]
+  ] end
+
+  it "keeps the words of every hostile vector and nothing that could run, or refuses it" do
+    hostile_vectors.each do |vector, kept|
+      part = write("<p>#{vector}</p>".sub("<p><p>", "<p>").sub("</p></p>", "</p>"))
+
+      if kept == :refused
+        expect(part.save).to be(false), vector
+        expect(part.errors).to be_added(:words, :attachment)
+      else
+        expect(part.save).to be(true), vector
+        expect(part.reload.words.body.to_html).to eq(kept), vector
+      end
+    end
+  end
+
+  it "refuses exactly the set it names: attachments, images and anything embedded" do
+    refused = %w[action-text-attachment img picture figure video audio iframe object embed svg]
+
+    refused.each do |tag|
+      part = write("<p>Words.</p><#{tag}></#{tag}>")
+      expect(part.save).to be(false), tag
+    end
+    expect(MemoryResource::Words::REFUSED.split(", ")).to match_array(refused)
+  end
+
+  it "scrubs words again when they are shown, whatever reached the stored row" do
+    part = write("<p>Safe.</p>").tap(&:save!)
+    hostile = %(<p>Safe.<script>x()</script><img src=x onerror=x()><a href="javascript:x()" onclick="x()">a</a>) +
+      %(<a href="https://club.example/">b</a><!-- note --></p>)
+    part.rich_text_words.update_column(:body, hostile)
+
+    shown = part.reload.words_html
+    expect(shown).to eq(%(<p>Safe.a<a href="https://club.example/" rel="nofollow noopener noreferrer ugc">b</a></p>))
+    expect(shown).to be_html_safe
+  end
+
+  it "never lets a plain body replace words, or hide their refusal" do
+    part = write(%(<p>Words.</p><img src="https://tracker.example/x.gif">))
+    part.body = "Plain words instead."
+
+    expect(part.save).to be(false)
+    expect(part.errors).to be_added(:words, :attachment)
+    saved = community_memory(community, author).own_parts.first
+    saved.body = "Swapped in."
+    saved.save!
+    expect(saved.reload.words.to_plain_text).to eq("The regatta.")
+    expect(saved.read_attribute(:body)).to be_nil
   end
 
   it "leaves a photo's caption as plain text in body" do

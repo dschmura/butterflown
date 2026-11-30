@@ -8,7 +8,7 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
 
   def post_following(memory_id, words: "What came after.")
     post workspace_memories_path(community), params: { memory: { visibility: "community", person_ids: [ "" ], follows_memory_id: memory_id,
-      own_resources_attributes: { "0" => { kind: "written_reflection", body: words } } } }
+      own_resources_attributes: { "0" => { kind: "written_reflection", words: words } } } }
   end
 
   def linked(body: "What came after.", by: writer, to: upstream, **attrs) = following_memory(community, by: by, to: to, body: body, **attrs)

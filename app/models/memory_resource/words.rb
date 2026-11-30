@@ -20,6 +20,7 @@ class MemoryResource < ApplicationRecord
       end
 
       def scrub(node)
+        return node.remove if node.comment?
         return unless node.element?
         return node.remove if %w[script style template].include?(node.name)
 
@@ -31,14 +32,14 @@ class MemoryResource < ApplicationRecord
         return unless node.name == "a"
         return node.replace(node.children) unless safe_link?(href)
 
-        node["href"] = href
+        node["href"] = href.strip
         node["rel"] = LINK_REL
       end
 
       private
 
       def safe_link?(href)
-        LINK_SCHEMES.include?(URI.parse(href.to_s.strip).scheme&.downcase)
+        LINK_SCHEMES.include?(URI.parse(href.to_s.strip).scheme)
       rescue URI::InvalidURIError
         false
       end
@@ -49,6 +50,7 @@ class MemoryResource < ApplicationRecord
     module Assigning
       def words=(html)
         html = html.to_s
+        @words_assigned = true
         @words_held_attachment = Nokogiri::HTML5.fragment(html).at_css(REFUSED).present?
         super(Loofah.fragment(html).scrub!(Scrubber.new).to_html)
       end
@@ -61,6 +63,13 @@ class MemoryResource < ApplicationRecord
       before_validation :take_plain_body_into_words, if: :kind_written_reflection?
       validate :words_hold_no_attachments, if: :kind_written_reflection?
       validate :words_present, if: :kind_written_reflection?
+    end
+
+    class_methods do
+      # A form's parts, with body kept for photo captions only: written words come in as words.
+      def captions_only(parts)
+        parts.transform_values { |attrs| attrs.key?("words") || attrs["kind"] == "written_reflection" ? attrs.except("body") : attrs }
+      end
     end
 
     # A written part reads as its plain words wherever text is excerpted; a photo's caption is its body.
@@ -76,13 +85,16 @@ class MemoryResource < ApplicationRecord
 
     private
 
-    # Older callers and the seeds hand a written part plain text; it becomes the words, escaped and in paragraphs.
+    # The seeds hand a new written part plain text, which becomes its words. Otherwise body is dropped, so it can
+    # never replace the words or hide their refusal.
     def take_plain_body_into_words
       plain = read_attribute(:body)
       return if plain.nil?
 
-      self.words = plain.split(/\n{2,}/).map { |paragraph| "<p>#{ERB::Util.html_escape(paragraph).gsub("\n", '<br>')}</p>" }.join
       write_attribute(:body, nil)
+      return if persisted? || @words_assigned
+
+      self.words = plain.split(/\n{2,}/).map { |paragraph| "<p>#{ERB::Util.html_escape(paragraph).gsub("\n", '<br>')}</p>" }.join
     end
 
     def words_hold_no_attachments
@@ -90,7 +102,7 @@ class MemoryResource < ApplicationRecord
     end
 
     def words_present
-      errors.add(:words, :blank) if words.blank? || words.to_plain_text.strip.empty?
+      errors.add(:words, :blank) if words.blank?
     end
   end
 end

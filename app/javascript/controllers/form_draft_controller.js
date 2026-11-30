@@ -68,25 +68,30 @@ export function expired(draft, expiresInHours) {
 // re-deliver it, and it must never linger (view-source / Save-Page-As /
 // snapshot / session-replay leak surface).
 
-let keyPromise = null
-let keyDigest = null
+export const KEY_PREFIXES = ["form-draft", "form-draft-session"]
+const keys = Object.fromEntries(KEY_PREFIXES.map((prefix) => [prefix, { promise: null, digest: null }]))
 
-function resolveKey(scopeDigest) {
-  const meta = document.querySelector('meta[name="form-draft-key"]')
+export function scopeFor(prefix) {
+  return document.querySelector(`meta[name="${prefix}-scope"]`)?.content
+}
+
+function resolveKey(prefix, scopeDigest) {
+  const cached = keys[prefix]
+  const meta = document.querySelector(`meta[name="${prefix}-key"]`)
   if (meta) {
     const b64 = meta.content
     meta.remove()
     // Re-import on a scope-digest change (key rotation): the cached key
     // belongs to the OLD digest, and encrypting new-digest drafts with it
     // would strand them — no fresh page load could ever decrypt them.
-    if (!keyPromise || keyDigest !== scopeDigest) {
-      keyPromise = importKey(b64)
-      keyDigest = scopeDigest
+    if (!cached.promise || cached.digest !== scopeDigest) {
+      cached.promise = importKey(b64)
+      cached.digest = scopeDigest
     }
   }
   // Digest changed but no fresh key meta: fail closed (feature off) rather
   // than encrypt under a key the next page load won't have.
-  return keyDigest === scopeDigest ? keyPromise : null
+  return cached.digest === scopeDigest ? cached.promise : null
 }
 
 async function importKey(b64) {
@@ -128,8 +133,8 @@ export default class extends Controller {
   connect() {
     this.disarmed = false
     this.pendingSave = null
-    this.scopeDigest = document.querySelector('meta[name="form-draft-scope"]')?.content
-    resolveKey(this.scopeDigest) // scrub + warm the key cache even if this instance no-ops
+    this.scopeDigest = scopeFor(this.keyPrefix)
+    KEY_PREFIXES.forEach((prefix) => resolveKey(prefix, scopeFor(prefix))) // scrub + warm both keys, even on a no-op
 
     this.boundStorage = this.onStorage.bind(this)
     this.boundFlush = this.flush.bind(this)
@@ -165,6 +170,10 @@ export default class extends Controller {
   // Read lazily, inside the callers' try blocks, because a blocked store throws on access.
   get store() {
     return this.storageValue === "session" ? window.sessionStorage : window.localStorage
+  }
+
+  get keyPrefix() {
+    return this.storageValue === "session" ? "form-draft-session" : "form-draft"
   }
 
   get storageKey() {
@@ -297,7 +306,7 @@ export default class extends Controller {
 
   async persist() {
     this.pendingSave = null
-    const key = await resolveKey(this.scopeDigest)
+    const key = await resolveKey(this.keyPrefix, this.scopeDigest)
     if (!key || this.disarmed) return
     const payload = JSON.stringify({ savedAt: Date.now(), data: serializeForm(this.element) })
     const blob = await this.encrypt(key, payload)
@@ -321,7 +330,7 @@ export default class extends Controller {
   }
 
   async readDraft() {
-    const key = await resolveKey(this.scopeDigest)
+    const key = await resolveKey(this.keyPrefix, this.scopeDigest)
     if (!key) return null
     const blob = this.safely(() => this.store.getItem(this.storageKey))
     if (!blob) return null

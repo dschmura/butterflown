@@ -82,7 +82,7 @@ module Workspaces
 
     # A part's kind is chosen once, when it is added; an existing part keeps its own.
     def resource_params
-      (memory_params.permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details _destroy])[:own_resources_attributes] || {}).to_h
+      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details _destroy])[:own_resources_attributes] || {}).to_h)
         .transform_values { |attrs| attrs["id"].present? ? attrs.except("kind") : attrs }
     end
 

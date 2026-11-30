@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe "Reflecting on a memory", :photos, type: :request, community_members: true, taking_part: true do
   def reflection_form(words, photo: {})
-    { reflection: { own_resources_attributes: { "0" => { kind: "written_reflection", body: words }, "1" => { kind: "photo", **photo } } } }
+    { reflection: { own_resources_attributes: { "0" => { kind: "written_reflection", words: words }, "1" => { kind: "photo", **photo } } } }
   end
 
   let(:community) { lakeside }
@@ -80,7 +80,7 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
     get edit_workspace_memory_reflection_path(community, memory)
     expect(response).to have_http_status(:ok)
     patch workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: {
-      "0" => { id: words.id, body: "Mine, better.", kind: "photo" }, "1" => { id: photo.id, _destroy: "1" } } } }
+      "0" => { id: words.id, words: "Mine, better.", kind: "photo" }, "1" => { id: photo.id, _destroy: "1" } } } }
 
     expect(response).to redirect_to(workspace_memory_path(community, memory))
     expect(flash[:notice]).to eq(I18n.t("workspaces.memories.reflections.update.saved"))
@@ -89,7 +89,7 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
 
     sign_in(author)
     patch workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: {
-      "0" => { id: words.id, body: "The author's version." } } } }
+      "0" => { id: words.id, words: "The author's version." } } } }
     expect(words.reload.body).to eq("Mine, better.")
   end
 
@@ -102,7 +102,7 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
     get edit_workspace_memory_reflection_path(community, memory)
     expect(flash[:alert]).to eq(I18n.t("workspaces.memories.reflections.held"))
     patch workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: {
-      "0" => { id: words.id, body: "Rewritten." } } } }
+      "0" => { id: words.id, words: "Rewritten." } } } }
     expect(words.reload.body).to eq("Mine.")
 
     delete workspace_memory_reflection_path(community, memory)

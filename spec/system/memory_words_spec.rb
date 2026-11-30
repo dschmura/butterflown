@@ -16,11 +16,17 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
   def stored(kind) = page.evaluate_script("Object.keys(#{kind}Storage).filter(k => k.startsWith('draft:v1:'))")
 
-  def wait_for_session_draft
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      sleep 0.05 until stored("session").any? { |key| key.end_with?(draft_key) }
-    end
+  def wait_for_session_draft = wait_for_draft(draft_key, store: "session")
+
+  def sign_out
+    find("#user-menu-button, [aria-controls='user-menu']", match: :first).click
+    click_button I18n.t("navigation.sign_out"), match: :first
+    expect(page).to have_current_path(new_session_path, ignore_query: true)
   end
+
+  def style(selector, property) = page.evaluate_script("getComputedStyle(document.querySelector(#{selector.to_json})).#{property}")
+
+  def toolbar_button(name) = find("lexxy-toolbar button[name='#{name}']")
 
   def form_draft_fields
     page.evaluate_async_script(<<~JS)
@@ -103,10 +109,139 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     write_words label, with: "Half a thought."
     wait_for_session_draft
 
-    find("#user-menu-button, [aria-controls='user-menu']", match: :first).click
-    click_button I18n.t("navigation.sign_out"), match: :first
+    sign_out
+
+    expect(stored("session")).to be_empty
+  end
+
+  it "says how to reach the formatting, labels the link's address, and marks focus and pressed without colour" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+
+    editor = words_editor(label)
+    hint = find("##{editor[:id]}-keys")
+    expect(hint).to have_text(editor_text("keys_hint"))
+    expect(editor["aria-describedby"].split).to include(hint[:id])
+    expect(page).to have_css("[contenteditable][aria-describedby~='#{hint[:id]}']")
+    write_words label, with: "We rowed"
+    press(:shift, :tab)
+    expect(style(":focus", "outlineStyle")).to eq("solid")
+    expect(style(":focus", "outlineWidth")).to eq("2px")
+    resting = style("lexxy-toolbar button[name='bold']", "fontWeight")
+    press(:enter)
+    expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']")
+    expect(style("lexxy-toolbar button[name='bold']", "fontWeight")).not_to eq(resting)
+    expect(style("lexxy-toolbar button[name='bold']", "backgroundColor")).not_to eq(style("lexxy-toolbar button[name='italic']", "backgroundColor"))
+    toolbar_button("link").click
+    url = find_field(editor_text("link_url"))
+    expect(page).to have_css("label[for='#{url[:id]}']", text: editor_text("link_url"), visible: :visible)
+    expect(url[:placeholder]).to be_blank
+    expect(url["aria-describedby"]).to eq("#{url[:id].delete_suffix('-url')}-hint")
+  end
+
+  it "presses and lets go of every format, and opens and closes the link dialog" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "We rowed"
+
+    %w[bold italic quote unordered-list ordered-list].each do |name|
+      toolbar_button(name).click
+      expect(page).to have_css("lexxy-toolbar button[name='#{name}'][aria-pressed='true']"), name
+      toolbar_button(name).click
+      expect(page).to have_css("lexxy-toolbar button[name='#{name}'][aria-pressed='false']"), name
+    end
+    expect(toolbar_button("link")["aria-expanded"]).to eq("false")
+    toolbar_button("link").click
+    expect(page).to have_css("lexxy-toolbar button[name='link'][aria-expanded='true']")
+    find(":focus").send_keys(:escape)
+    expect(page).to have_css("lexxy-toolbar button[name='link'][aria-expanded='false']")
+  end
+
+  it "offers a draft with a visible notice and buttons, and scrubs both keys from the page" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "Half a thought."
+    wait_for_session_draft
+    visit new_workspace_memory_path(community)
+
+    notice = find("[data-form-draft-target='notice']")
+    expect(notice).to have_text(I18n.t("form_draft.notice"))
+    expect(notice).to have_button(I18n.t("form_draft.recover"))
+    expect(page.evaluate_script("document.querySelectorAll('meta[name^=\"form-draft\"][name$=\"-key\"]').length")).to eq(0)
+  end
+
+  it "lets a draft go after 48 hours" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "Half a thought."
+    wait_for_session_draft
+
+    cdp_add_init_script("const realNow = Date.now.bind(Date); Date.now = () => realNow() + 49 * 60 * 60 * 1000")
+    visit new_workspace_memory_path(community)
+    wait_for_storage("!Object.keys(sessionStorage).some(k => k.startsWith('draft:v1:'))")
+
+    expect(page).to have_no_text(I18n.t("form_draft.notice"))
+  end
+
+  it "keeps a draft to its tab: a new tab finds none" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "Half a thought."
+    wait_for_session_draft
+
+    within_window(open_new_window) do
+      visit new_workspace_memory_path(community)
+      expect(words_editor(label)).to have_css("[contenteditable]")
+      expect(page).to have_no_text(I18n.t("form_draft.notice"))
+      expect(stored("session")).to be_empty
+    end
+  end
+
+  it "clears a tab's draft once another tab signs out, and a new sign-in never reads it" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "Half a thought."
+    wait_for_session_draft
+    other_tab = open_new_window
+
+    within_window(other_tab) do
+      visit workspace_path(community)
+      sign_out
+      sign_in_via_form(author)
+    end
+    visit new_workspace_memory_path(community)
+
+    expect(words_editor(label)).to have_css("[contenteditable]")
+    expect(page).to have_no_text(I18n.t("form_draft.notice"))
+    expect(stored("session")).to be_empty
+  end
+
+  it "clears a tab's draft on its next page once another tab signed out, though no draft form loads" do
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "Half a thought."
+    wait_for_session_draft
+
+    within_window(open_new_window) do
+      visit workspace_path(community)
+      sign_out
+    end
+    visit new_workspace_memory_path(community)
 
     expect(page).to have_current_path(new_session_path, ignore_query: true)
     expect(stored("session")).to be_empty
+  end
+
+  it "still saves the words when the browser blocks tab storage" do
+    sign_in_via_form(author)
+    cdp_add_init_script(<<~JS)
+      Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError") } })
+    JS
+    visit new_workspace_memory_path(community)
+    write_words label, with: "Kept anyway."
+    click_button I18n.t("workspaces.memories.form.save")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(page).to have_css("[data-memory-words]", text: "Kept anyway.")
   end
 end

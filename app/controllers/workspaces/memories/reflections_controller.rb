@@ -55,7 +55,7 @@ module Workspaces
       # Words and photo fields only; a part's kind only when it is added, and never anyone's ids but the writer's,
       # which Memory::Reflecting checks against their own parts.
       def resource_params
-        (params.require(:reflection).permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details _destroy])[:own_resources_attributes] || {}).to_h
+        MemoryResource.captions_only((params.require(:reflection).permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details _destroy])[:own_resources_attributes] || {}).to_h)
       end
 
       def refuse_while_held

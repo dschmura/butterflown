@@ -48,9 +48,9 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
     mine = memory.add_reflection(by: writer, body: "Mine.")
     authors = memory.own_parts.first
     draft = reflecting
-    draft.own_resources_attributes = { "0" => { "id" => mine.id.to_s, "body" => "Mine, better." },
+    draft.own_resources_attributes = { "0" => { "id" => mine.id.to_s, "words" => "Mine, better." },
                                        "1" => { "id" => theirs.id.to_s, "_destroy" => "1" },
-                                       "2" => { "id" => authors.id.to_s, "body" => "Taken over." } }
+                                       "2" => { "id" => authors.id.to_s, "words" => "Taken over." } }
 
     expect(draft.save).to be(true)
     expect(mine.reload.body).to eq("Mine, better.")

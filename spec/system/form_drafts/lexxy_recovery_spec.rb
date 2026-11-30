@@ -67,7 +67,7 @@ RSpec.describe "Form drafts on a Lexxy-backed resource form", type: :system do
     visit new_workspace_project_resource_path(workspace, project)
     expect(page).to have_css("lexxy-editor [contenteditable='true']")
 
-    sleep 1 # longer than the 300ms save debounce
+    wait_out_draft_autosave_window
 
     expect(page).to have_no_text(I18n.t("form_draft.notice"))
     expect(

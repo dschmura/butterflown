@@ -8,6 +8,7 @@ en:
         link: "Link"
         link_url: "Web or email address"
         link_hint: "A web address starting https:// or an email address starting mailto:"
+        keys_hint: "Shift+Tab from here reaches Bold, Italic and the other formatting."
         add_link: "Add link"
         remove_link: "Remove link"
         quote: "Quote"

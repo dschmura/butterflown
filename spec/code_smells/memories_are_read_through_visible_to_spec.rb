@@ -81,6 +81,12 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       create: "rescues the keeping rule's refusal by name; reads nothing",
       visibility: "names the audiences a kept memory may have; reads nothing"
     },
+    "app/controllers/workspaces/memories_controller.rb" => {
+      resource_params: "filters the author's own form parameters, keeping body for captions; reads nothing"
+    },
+    "app/controllers/workspaces/memories/reflections_controller.rb" => {
+      resource_params: "filters the writer's own form parameters, keeping body for captions; reads nothing"
+    },
     "app/models/memory/reading.rb" => {
       links_the_author_may_remove: "only the memory's own author's link ids, to take off; the memories show through visible_to"
     },

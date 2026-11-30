@@ -50,7 +50,11 @@ A written part's words are rich text: `has_rich_text :words, encrypted: true` in
 
 #### Moving the words out of `body`
 
-`db/migrate/20261130120000_move_written_words_into_rich_text.rb` moves each written part's plain `body` into rich text: paragraphs split on blank lines, single newlines kept as `<br>`, everything escaped. It then clears `body`. Going down puts the plain text back and destroys the rich text. The `body` column stays, because photo captions still use it. Dropping it would mean moving captions too, for no gain.
+`db/migrate/20261130120000_move_written_words_into_rich_text.rb` moves each written part's plain `body` into rich text: paragraphs split on blank lines, single newlines kept as `<br>`, everything escaped. It then clears `body`; a blank `body` is left as it was. Running it twice changes nothing. Going down puts the words back as plain text and destroys the rich text. That flattens anything written since: bold, italics, links and lists become their plain words, paragraphs and list items separated by blank lines. The `body` column stays, because photo captions still use it. Dropping it would mean moving captions too, for no gain.
+
+### Drafts of the words
+
+The memory and reflection forms keep a draft of the words in the tab only. It's encrypted under a key derived from the current sign-in (`FormDraftKey.for_session`: the session id and the server's secret). So it's unreadable after you sign out, and a new sign-in can't read it. It's cleared on save, on sign-out, and on any page that loads signed out or under another sign-in, in this tab or another. It's **not** protected from code running on the page: the key ships in the page, so encryption only keeps the draft unreadable once the sign-in has ended. See [form drafts](/docs/developer/form-drafts).
 
 ## Photos
 
