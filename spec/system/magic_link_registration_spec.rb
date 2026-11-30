@@ -19,8 +19,7 @@ RSpec.describe "Magic link registration", type: :system do
 
       fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: "Alice"
       fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"), with: "Wonderland"
-      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
-      click_button I18n.t("magic_link_callbacks.new_registration.submit")
+      register_through_form
 
       expect(page).to have_text(I18n.t("magic_link_callbacks.create.registered"))
       expect(User.find_by(email_address: "brand-new@example.com")).to be_present
@@ -60,8 +59,7 @@ RSpec.describe "Magic link registration", type: :system do
       # browser does not block this submit: it reaches the server and User's
       # first_name/last_name presence validations (app/models/user.rb) reject it,
       # re-rendering this same form with the errors below.
-      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
-      click_button I18n.t("magic_link_callbacks.new_registration.submit")
+      register_through_form
 
       expect(page).to have_text(I18n.t("magic_link_callbacks.new_registration.title"))
       expect(User.find_by(email_address: "noname@example.com")).to be_nil
@@ -89,16 +87,14 @@ RSpec.describe "Magic link registration", type: :system do
       token = MagicLinkToken.create_for_email("focus-noname@example.com")
       visit magic_link_callback_path(token: token)
 
-      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
-      click_button I18n.t("magic_link_callbacks.new_registration.submit")
+      register_through_form
 
       # GOV.UK's split (#758): the focusable container is not the alert. Focus
       # lands on the container; the alert sits inside it with the heading and
       # the list, so a reader gets the alert's semantics without a second
       # announcement from the focused element carrying the same role.
       expect(page).to have_css("[data-slot='error-summary'][tabindex='-1'] [role='alert']")
-      # Waits for autofocus, which lands a tick after the summary renders; the identity check below reads once.
-      expect(page).to have_css("[data-slot='error-summary']:focus")
+      expect_error_summary_focused
       expect(page.evaluate_script(
         "document.activeElement === document.querySelector('[data-slot=\"error-summary\"]')"
       )).to be(true)
@@ -114,8 +110,7 @@ RSpec.describe "Magic link registration", type: :system do
       token = MagicLinkToken.create_for_email("focus-links-noname@example.com")
       visit magic_link_callback_path(token: token)
 
-      check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
-      click_button I18n.t("magic_link_callbacks.new_registration.submit")
+      register_through_form
 
       expect(page).to have_css("[role='alert'] a[href^='#']")
 

@@ -38,11 +38,12 @@ RSpec.describe "Invitation Accepts", type: :request do
       expect(response.body).not_to include("a Owner")
     end
 
-    it "renders the register link as a brand-outline button" do
+    # One door for the invitee, new or not: the email-first page makes the account or signs them in.
+    it "renders one primary way on, to the email-first page" do
       invitation = pending_invitation
       get accept_invitation_path(token: invitation.token)
-      expect(Capybara.string(response.body)).to have_css("a.btn-outline-primary.w-full",
-        text: I18n.t("invitation_accepts.show.register"))
+      expect(Capybara.string(response.body)).to have_css("a.btn-primary.w-full[href='#{new_session_path}']",
+        text: I18n.t("invitation_accepts.show.continue_with_email"))
     end
 
     it "shows error for expired invitation" do

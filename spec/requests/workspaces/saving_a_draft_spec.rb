@@ -23,7 +23,7 @@ RSpec.describe "Saving a memory as a draft", type: :request, community_members: 
   it "keeps it to the author whatever audience was picked, and drops the people chosen" do
     post workspace_memories_path(community), params: form(visibility: "specific_people").merge(draft: "1")
 
-    memory = Memory.unscoped.order(:id).last
+    memory = Memory.unscoped.sole
     expect(memory).to have_attributes(visibility: "only_me")
     expect(memory.person_ids).to be_empty
     expect(flash[:notice]).to eq(I18n.t("workspaces.memories.create.saved_private"))
@@ -33,7 +33,7 @@ RSpec.describe "Saving a memory as a draft", type: :request, community_members: 
   it "saves to the chosen audience when Save memory is used" do
     post workspace_memories_path(community), params: form(visibility: "community")
 
-    expect(Memory.unscoped.order(:id).last.visibility).to eq("community")
+    expect(Memory.unscoped.sole.visibility).to eq("community")
   end
 
   it "isn't offered when changing a memory, where the audience is changed in place" do

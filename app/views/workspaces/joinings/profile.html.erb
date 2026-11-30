@@ -19,12 +19,13 @@
 
     <fieldset class="space-y-6">
       <legend class="text-base font-medium text-text-heading"><%= t("workspaces.joinings.profile.years_legend", community: @workspace.name) %></legend>
-      <p class="text-base text-text-body"><%= t("workspaces.joinings.profile.years_hint") %></p>
+      <p id="joining-years-hint" class="text-base text-text-body"><%= t("workspaces.joinings.profile.years_hint") %></p>
       <% %i[arrived_year left_year].each do |year| %>
         <div class="space-y-3">
           <%= form.text_field year, label: t("workspaces.joinings.profile.#{year}"), required: true,
-                inputmode: "numeric", pattern: "[0-9]{4}", maxlength: 4, autocomplete: "off", class: "max-w-32" %>
-          <%= form.checkbox :"#{year}_approximate", label: t("workspaces.joinings.profile.approximate") %>
+                inputmode: "numeric", pattern: "[0-9]{4}", maxlength: 4, autocomplete: "off", class: "max-w-32",
+                "aria-describedby": "joining-years-hint" %>
+          <%= form.checkbox :"#{year}_approximate", label: t("workspaces.joinings.profile.#{year}_approximate") %>
         </div>
       <% end %>
     </fieldset>

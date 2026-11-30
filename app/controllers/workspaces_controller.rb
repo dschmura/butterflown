@@ -3,6 +3,8 @@ class WorkspacesController < ApplicationController
   include IdentityParams
   include RequiresWorkspaceCreationEnabled
   skip_before_action :set_workspace, only: [ :index, :new, :create ]
+  # No community yet on these, so no joining steps to finish.
+  skip_before_action :require_finished_joining, only: [ :index, :new, :create ]
 
   # Mirrors settings/avatars_controller: #update purges attachments and writes
   # blobs, so it gets the same per-user budget (2026-08-12 reauth panel fold-in).

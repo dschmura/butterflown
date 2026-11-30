@@ -19,7 +19,7 @@
   <% if @invitation.note.present? %>
     <figure class="mt-6 border-l-2 border-accent pl-4 text-left">
       <figcaption class="text-sm font-medium text-text-heading"><%= t("invitation_accepts.show.note_from", inviter: @invitation.invited_by.full_name) %></figcaption>
-      <blockquote class="mt-2 font-serif text-lg text-text-heading"><%= simple_format(@invitation.note, {}, wrapper_tag: "p") %></blockquote>
+      <blockquote class="mt-2 font-serif text-lg text-text-heading"><%= plain_paragraphs(@invitation.note) %></blockquote>
     </figure>
   <% end %>
 
@@ -37,11 +37,11 @@
           method: :post,
           class: "btn-primary mt-8 w-full" %>
   <% else %>
-    <div class="mt-8 space-y-4">
-      <%= link_to t("invitation_accepts.show.sign_in"), new_session_path,
-            class: "btn-primary w-full" %>
-      <%= link_to t("invitation_accepts.show.register"), new_session_path,
-            class: "btn-outline-primary w-full" %>
+    <%# One door: the email-first page makes the account, or signs in someone who has one. %>
+    <div class="mt-8">
+      <%= link_to t("invitation_accepts.show.continue_with_email"), new_session_path,
+            class: "btn-primary w-full", "aria-describedby": "invitation-continue-hint" %>
+      <p id="invitation-continue-hint" class="mt-3 text-sm text-text-body"><%= t("invitation_accepts.show.continue_hint") %></p>
     </div>
   <% end %>
 </div>

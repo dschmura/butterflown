@@ -81,8 +81,8 @@ module Workspaces
     end
 
     # "Save as draft" keeps a new memory to its author, whatever audience the form had picked.
-    # Only me already drops any people chosen.
-    def as_draft = params[:draft].present? ? { visibility: "only_me" } : {}
+    # The people picked go too, so none of them (a blocked one, say) can refuse the draft.
+    def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 
     # A part's kind is chosen once, when it is added; an existing part keeps its own.
     def resource_params

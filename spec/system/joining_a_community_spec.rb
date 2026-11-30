@@ -22,15 +22,12 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
     expect(page).to have_css("h1", text: t("invitation_accepts.show.title_to", community: "Lakeside School"))
     expect(page).to have_css("blockquote", text: "You rowed with us in 1996.")
     expect_aaa_in_both_themes
-    click_link t("invitation_accepts.show.register")
+    click_link t("invitation_accepts.show.continue_with_email")
 
     visit magic_link_callback_path(token: request_magic_link("rosa@example.com"))
-    fill_in t("magic_link_callbacks.new_registration.first_name_label"), with: "Rosa"
-    fill_in t("magic_link_callbacks.new_registration.last_name_label"), with: "Lind"
-    expect(page).to have_link(t("magic_link_callbacks.new_registration.code_of_conduct_link"), href: code_of_conduct_path)
+    expect(find_link(t("magic_link_callbacks.new_registration.code_of_conduct_link"), href: code_of_conduct_path)[:target]).to eq("_blank")
     expect_aaa_in_both_themes
-    check t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: app_name)
-    click_button t("magic_link_callbacks.new_registration.submit")
+    register_through_form(first_name: "Rosa", last_name: "Lind")
 
     expect(page).to have_css("h1", text: t("workspaces.joinings.welcome.heading", community: "Lakeside School"))
     expect(page).to have_css("blockquote", text: "We keep the lake's stories here.")
@@ -55,14 +52,12 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
 
     expect(page).to have_css("h1", text: t("workspaces.joinings.profile.heading"))
     expect(page).to have_field(t("workspaces.joinings.profile.first_name"), with: "Rosa")
-    fill_in t("workspaces.joinings.profile.arrived_year"), with: "1997"
-    fill_in t("workspaces.joinings.profile.left_year"), with: "1994"
     click_button t("workspaces.joinings.profile.finish", community: "Lakeside School")
-    expect(page).to have_text(t("activerecord.errors.models.membership.attributes.left_year.before_arriving"))
+    expect_error_summary_focused
     expect_aaa_in_both_themes
     fill_in t("workspaces.joinings.profile.arrived_year"), with: "1994"
     fill_in t("workspaces.joinings.profile.left_year"), with: "1997"
-    within(find_field(t("workspaces.joinings.profile.arrived_year")).ancestor("div.space-y-3")) { check t("workspaces.joinings.profile.approximate") }
+    check t("workspaces.joinings.profile.arrived_year_approximate")
     click_button t("workspaces.joinings.profile.finish", community: "Lakeside School")
 
     expect(page).to have_text(t("workspaces.joinings.update.joined", community: "Lakeside School"))
@@ -70,6 +65,17 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
     rosa = User.find_by!(email_address: "rosa@example.com")
     expect(rosa.memberships.find_by!(workspace: community)).to have_attributes(joining_step: nil, mention_setting: "okay", arrived_year: 1994, arrived_year_approximate: true)
     expect(rosa.code_of_conduct_acceptances.pluck(:workspace_id)).to contain_exactly(nil, community.id)
+  end
+
+  it "tells a new member why they were sent back to the steps" do
+    newcomer = create(:user)
+    community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in_via_form(newcomer)
+
+    visit new_workspace_memory_path(community)
+
+    expect(page).to have_css("[role=status]", text: t("workspaces.joinings.finish_first"))
+    expect_aaa_in_both_themes
   end
 
   it "lets an admin write the welcome new members read first" do

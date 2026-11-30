@@ -14,6 +14,7 @@
             action: "input->form-draft#save change->form-draft#save turbo:submit-end->form-draft#submitEnd"
           } do |form| %>
       <%= render "shared/form_draft_notice" %>
+      <%= form.error_summary %>
 
       <%= form.text_field :invitee_name,
             label: t("workspaces.invitations.new.name_label"),
@@ -21,6 +22,7 @@
             autocomplete: "off" %>
 
       <%= form.email_field :emails,
+            value: params.dig(:invitation, :emails),
             label: t("workspaces.invitations.new.emails_label"),
             help: t("workspaces.invitations.new.emails_hint"),
             required: true,
@@ -28,7 +30,8 @@
 
       <%= form.select :role_id,
             @roles.map { |r| [r.name, r.id] },
-            { label: t("workspaces.invitations.new.role_label"), help: t("workspaces.invitations.new.role_hint") },
+            { label: t("workspaces.invitations.new.role_label"), help: t("workspaces.invitations.new.role_hint"),
+              selected: params.dig(:invitation, :role_id).to_i },
             {} %>
 
       <%= form.text_area :note,

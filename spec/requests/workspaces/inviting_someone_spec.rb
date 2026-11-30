@@ -38,7 +38,7 @@ RSpec.describe "Inviting someone to a community", type: :request, community_memb
   it "shows the invitee who invited them, to which community, and the note, before they choose" do
     invitation = community.invitations.create!(email: "cleo@example.com", role: Role.system_default!("member"), invited_by: admin,
                                                invitee_name: "Cleo Hart", note: "You were in the 1996 rowing crew with me.")
-    cookies.delete(:session_id)
+    reset!
 
     get accept_invitation_path(token: invitation.token)
 
@@ -46,5 +46,31 @@ RSpec.describe "Inviting someone to a community", type: :request, community_memb
     expect(parsed_page.text).to include("Pat Moreno")
     expect(parsed_page.at_css("blockquote").text).to include("You were in the 1996 rowing crew with me.")
     expect(parsed_page.at_css("a[href='#{code_of_conduct_path}']")).to be_present
+    continue = parsed_page.css("#main-content a[href='#{new_session_path}']")
+    expect(continue.map(&:text).map(&:strip)).to eq([ I18n.t("invitation_accepts.show.continue_with_email") ])
+    expect(continue.first["class"]).to include("btn-primary")
+  end
+
+  it "lets the name and note go once the invitation is accepted" do
+    invitation = community.invitations.create!(email: "cleo@example.com", role: Role.system_default!("member"), invited_by: admin,
+                                               invitee_name: "Cleo Hart", note: "You were in the 1996 rowing crew with me.")
+
+    invitation.accept!(create(:user, email_address: "cleo@example.com"))
+
+    expect(invitation.reload).to have_attributes(status: "accepted", invitee_name: nil, note: nil)
+  end
+
+  it "comes back with an error summary, keeping what was typed, when the form is missing an address or runs long" do
+    post workspace_invitations_path(community), params: {
+      invitation: { invitee_name: "C" * 101, emails: "", role_id: Role.system_default!("member").id, note: "We rowed together." }
+    }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(parsed_page.css("[data-slot='error-summary'] li").map { |item| item.text.strip }).to contain_exactly(
+      I18n.t("activerecord.errors.models.invitation.attributes.emails.blank"),
+      I18n.t("activerecord.errors.models.invitation.attributes.invitee_name.too_long", count: 100)
+    )
+    expect(parsed_page.at_css("textarea[name='invitation[note]']").text.strip).to eq("We rowed together.")
+    expect(Invitation.count).to eq(0)
   end
 end

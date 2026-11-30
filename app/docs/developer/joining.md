@@ -12,13 +12,13 @@ How someone comes into a community: an admin invites them, they read the invitat
 
 An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one person at a time: their name, their email, what they can do (the role) and an optional note.
 
-- The name and note are kept with the invitation, encrypted (`Invitation#invitee_name`, `#note`). The People screen shows the name on a pending invitation.
+- The name and note are kept with the invitation, encrypted (`Invitation#invitee_name`, `#note`), and cleared when it's accepted. The People screen shows the name on a pending invitation. Both are filtered from the logs.
 - The note is shown on the invitation page, never in the email. The email still names only the inviter, never the community or anything in it, as the template sends it.
-- The form posts `invitation[emails]`, the template's field, so `Invitation.bulk_invite!` keeps every check it makes (blocks, duplicates, the cap). A note or name longer than its limit is cut to fit.
+- The form posts `invitation[emails]`, the template's field, so `Invitation.bulk_invite!` keeps every check it makes (blocks, duplicates, the cap). A missing address, or a name or note over its limit, comes back with an error summary; whether an address was already invited or blocked is never said.
 
 ## The invitation page
 
-`/invitations/:token/accept` names the community, who invited them and their role, shows the note, and links to the code of conduct, which the invitee will agree to before joining.
+`/invitations/:token/accept` names the community, who invited them and their role, shows the note as plain text, and links to the code of conduct, which the invitee will agree to before joining. One primary link, "Continue with your email", leads to the email-first page, which makes the account or signs them in.
 
 ## The code of conduct
 
@@ -41,7 +41,7 @@ The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on cr
 
 `/workspaces/:slug/joining` (`Workspaces::JoiningsController`) shows the current step:
 
-1. **Welcome.** The community's name and the admins' welcome (`Workspace#welcome`, set under Settings), or a plain line when there is none.
+1. **Welcome.** The community's name and the admins' welcome (`Workspace#welcome`, set under Settings, shown as plain text by `JoiningHelper#plain_paragraphs`), or a plain line when there is none.
 2. **Code of conduct.** The whole code, then a tick box. Unticked, the step answers with an error and stays put. Ticked, it records the agreement for this community.
 3. **Mentions.** "Approve my mentions" (the default) or "Okay appearing", for this community only (`Membership#mention_setting`).
 4. **Profile.** First and last name, and the years they arrived and left, each of which can be marked "About this year". Both years are needed, from 1900 to this year, and leaving can't come before arriving. Photo and emails are links to Settings, for later.
@@ -49,5 +49,5 @@ The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on cr
 Then `joining_step` is nil and they land on the feed, which welcomes them once.
 
 - **Steps in order.** Each step's form names its step (`step`). A form for any other step redirects to the current one, so a stale or replayed form can't skip the code. The model checks too: `Membership::Joining` raises `OutOfStep` for a step that isn't the current one, under a row lock.
-- **The gate.** `WorkspaceScoped#require_finished_joining` sends a member who hasn't finished to the steps from every page in the community, posts included. Only the steps themselves and leaving (`members#destroy`) skip it.
+- **The gate.** `WorkspaceScoped#require_finished_joining` sends a member who hasn't finished to the steps from every controller that includes `WorkspaceScoped`, posts and other formats included, saying why unless a notice is already on its way. `MemoryPhotosController`, outside any community page, answers not found to a member still joining (`JoiningGate#joining_unfinished_in?`). Only the steps themselves, leaving (`members#destroy`) and the community-less workspace actions skip it. `spec/code_smells/community_reads_are_joining_gated_spec.rb` lists every skip and every controller outside `WorkspaceScoped` that reads community records, so a new one is reviewed. The gate raises on a missing community rather than letting it through.
 - **Validation.** The years are checked only on the profile step (`valid?(:joining_profile)`), so members from before this, and every factory, stay valid.

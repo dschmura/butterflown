@@ -53,7 +53,14 @@ RSpec.describe "Joining a community", type: :request, community_members: true, t
     expect(parsed_page.at_css("input[name='profile[first_name]']")["value"]).to eq("Rosa")
     patch workspace_joining_path(community), params: { step: "profile", profile: { first_name: "Rosa", last_name: "Lind", arrived_year: "", left_year: "" } }
     expect(response).to have_http_status(:unprocessable_content)
-    expect(parsed_page.css("[role=alert], .error-summary").text).to be_present
+    # Each message once, as written: no attribute name in front of a message that already names it.
+    expect(parsed_page.css("[data-slot='error-summary'] li").map { |item| item.text.strip }).to contain_exactly(
+      I18n.t("activerecord.errors.models.membership.attributes.arrived_year.blank"),
+      I18n.t("activerecord.errors.models.membership.attributes.left_year.blank")
+    )
+    expect(parsed_page.css("label").map(&:text).map(&:strip)).to include(
+      t("profile.arrived_year_approximate"), t("profile.left_year_approximate")
+    )
     patch workspace_joining_path(community), params: { step: "profile", profile: { first_name: "Rosa", last_name: "Lind", arrived_year: "1994",
                                                                                    arrived_year_approximate: "1", left_year: "1997" } }
 

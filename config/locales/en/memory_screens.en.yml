@@ -82,7 +82,7 @@ en:
         remove_photo: "Remove this photo"
         save: "Save memory"
         save_draft: "Save as draft"
-        save_draft_hint: "Save as draft keeps it to you alone, Only me, whoever you picked above. Nobody else sees it until you share it."
+        save_draft_hint: "Save as draft keeps it to you alone, whatever you picked above."
         share_details_hint: "When and where stay private to you unless you tick this."
         share_details_label: "Show when and where with the photo"
         taken_on_hint: "Optional, in your own words, like “Spring 1998”."

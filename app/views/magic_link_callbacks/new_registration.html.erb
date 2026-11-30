@@ -26,6 +26,7 @@
       <p class="text-text-body">
         <%= t("magic_link_callbacks.new_registration.code_of_conduct_lede_html",
               link: link_to(t("magic_link_callbacks.new_registration.code_of_conduct_link"), code_of_conduct_path,
+                            target: "_blank", rel: "noopener",
                             class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded")) %>
       </p>
       <%= form.checkbox :code_of_conduct,

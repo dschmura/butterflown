@@ -3,7 +3,7 @@
   <% if @workspace.welcome.present? %>
     <figure class="mt-8 max-w-prose border-l-2 border-accent pl-4">
       <figcaption class="text-sm font-medium text-text-heading"><%= t("workspaces.joinings.welcome.from_admins") %></figcaption>
-      <blockquote class="mt-2 space-y-3 font-serif text-lg text-text-heading"><%= simple_format(@workspace.welcome, {}, wrapper_tag: "p") %></blockquote>
+      <blockquote class="mt-2 space-y-3 font-serif text-lg text-text-heading"><%= plain_paragraphs(@workspace.welcome) %></blockquote>
     </figure>
   <% else %>
     <p class="mt-8 max-w-prose text-lg text-text-body"><%= t("workspaces.joinings.welcome.no_welcome", community: @workspace.name) %></p>

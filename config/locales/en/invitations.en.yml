@@ -57,8 +57,8 @@ en:
       code_of_conduct_link: "code of conduct"
       client_body: "%{inviter} shared the %{project} %{project_name} with you."
       accept: "Accept invitation"
-      sign_in: "Sign in to accept"
-      register: "Create an account to accept"
+      continue_with_email: "Continue with your email"
+      continue_hint: "New here? This makes your account. Already have one? It signs you in."
     create:
       success: "Welcome! You've joined the %{workspace}."
       register_first: "Create an account to accept your invitation."

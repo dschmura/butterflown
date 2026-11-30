@@ -139,7 +139,7 @@
     <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
           class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
     <% unless memory.persisted? %>
-      <p id="memory-save-draft-hint" class="basis-full text-sm text-text-body"><%= t("workspaces.memories.form.save_draft_hint") %></p>
+      <p id="memory-save-draft-hint" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.save_draft_hint") %></p>
     <% end %>
   </div>
 <% end %>

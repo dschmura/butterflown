@@ -12,7 +12,13 @@
               status: (i < current ? :complete : (i == current ? :current : :pending)) }
           } %>
   </div>
-  <p class="mt-2 text-sm font-medium text-text-body sm:mt-8"><%= t("workspaces.joinings.steps.count", number: current + 1, total: steps.size) %></p>
-  <h1 class="mt-1 font-serif text-3xl sm:text-4xl text-text-heading"><%= heading %></h1>
+  <% if flash[:finish_joining] %>
+    <p role="status" class="mt-4 rounded-lg border border-border bg-surface-raised px-4 py-3 text-base text-text-heading sm:mt-8"
+       data-joining-gate><%= flash[:finish_joining] %></p>
+  <% end %>
+  <%# Below sm the count stands in for the stepper; at sm and up the stepper shows where they are, and the
+      count stays for a screen reader beside the heading. -%>
+  <p class="mt-6 text-sm font-medium text-text-body sm:sr-only"><%= t("workspaces.joinings.steps.count", number: current + 1, total: steps.size) %></p>
+  <h1 class="mt-1 font-serif text-3xl sm:mt-8 sm:text-4xl text-text-heading"><%= heading %></h1>
   <%= yield %>
 </div>

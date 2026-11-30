@@ -51,8 +51,7 @@ RSpec.describe "Invite-only signup flow", type: :system do
     # New-user registration form: fill in name and submit.
     fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: "Invited"
     fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"),  with: "User"
-    check I18n.t("magic_link_callbacks.new_registration.code_of_conduct_label", app_name: I18n.t("application.name"))
-    click_button I18n.t("magic_link_callbacks.new_registration.submit")
+    register_through_form
 
     expect(page).to have_text(I18n.t("magic_link_callbacks.create.registered"))
 

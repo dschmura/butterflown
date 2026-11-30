@@ -23,12 +23,21 @@ RSpec.describe RequiredProductionConfigCatalog do
   end
 
   it "loads the template entries" do
-    catalog = described_class.load(root: Rails.root)
+    with_fork_root do |root|
+      catalog = described_class.load(root: root)
 
-    expect(catalog.entries.map(&:key)).to include("RAILS_HOST", "smtp.password", "RAILS_MASTER_KEY")
-    # A fork's own entries load beside them as :local (see "appends a fork's local entries").
-    expect(catalog.entries.select { |entry| %w[RAILS_HOST smtp.password RAILS_MASTER_KEY].include?(entry.key) }.map(&:source).uniq).to eq([ :template ])
-    expect(catalog.exclusions.keys).to include("WEB_CONCURRENCY", "aws")
+      expect(catalog.entries.map(&:key)).to include("RAILS_HOST", "smtp.password", "RAILS_MASTER_KEY")
+      expect(catalog.entries.map(&:source).uniq).to eq([ :template ])
+      expect(catalog.exclusions.keys).to include("WEB_CONCURRENCY", "aws")
+    end
+  end
+
+  it "tags this app's own entries :local, and no others" do
+    local = YAML.safe_load_file(Rails.root.join(described_class::LOCAL_PATH)).fetch("inputs", {}).keys
+
+    entries = described_class.load(root: Rails.root).entries
+
+    expect(entries.select { |entry| entry.source == :local }.map(&:key)).to match_array(local)
   end
 
   it "calls what the encryption keys protect personal data, as the quickstart and bin/encryption-setup do" do
