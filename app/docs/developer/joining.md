@@ -1,7 +1,7 @@
 ---
 title: Joining a community
 description: Inviting someone with a name and a note, the invitation page, signing up with the code of conduct, a new member's four joining steps (welcome, code of conduct, mentions, profile), the gate that holds them there, the community's welcome, and the code of conduct page with its version and contact
-keywords: joining onboarding invitation invite note invitee_name code of conduct CodeOfConduct CodeOfConductAcceptance version OPERATOR_CONTACT welcome joining_step Membership::Joining arrived_year left_year approximate mention setting sign up registration save as draft
+keywords: joining onboarding invitation invite note invitee_name code of conduct CodeOfConduct CodeOfConductAcceptance version OPERATOR_CONTACT welcome joining_step Membership::Joining arrived_year left_year approximate mention setting sign up registration
 ---
 
 # Joining a community
@@ -37,7 +37,7 @@ The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on cr
 
 ## The joining steps
 
-`Workspace#admit`, the one door for invitations and join links, starts a new member at the first step (`memberships.joining_step = "welcome"`). Someone coming back after leaving starts again, so they agree to the current code. A project invitation that adopts an existing member leaves them alone, and the founder of a community never takes the steps.
+`Workspace#admit`, the one door for invitations and join links, starts a new member at the first step (`memberships.joining_step = "welcome"`). Someone coming back after leaving starts again, so they agree to the current code. An invitation to one of the template's projects inside the community, which admits an existing member without a new membership (`on_existing: :adopt`), leaves them alone, and the founder of a community never takes the steps.
 
 `/workspaces/:slug/joining` (`Workspaces::JoiningsController`) shows the current step:
 
@@ -51,7 +51,3 @@ Then `joining_step` is nil and they land on the feed, which welcomes them once.
 - **Steps in order.** Each step's form names its step (`step`). A form for any other step redirects to the current one, so a stale or replayed form can't skip the code. The model checks too: `Membership::Joining` raises `OutOfStep` for a step that isn't the current one, under a row lock.
 - **The gate.** `WorkspaceScoped#require_finished_joining` sends a member who hasn't finished to the steps from every page in the community, posts included. Only the steps themselves and leaving (`members#destroy`) skip it.
 - **Validation.** The years are checked only on the profile step (`valid?(:joining_profile)`), so members from before this, and every factory, stay valid.
-
-## Saving a draft
-
-The new-memory form has "Save as draft" beside "Save memory". It saves the memory as Only me, whatever audience was picked, and drops any people chosen; a hint under the buttons says so. It isn't on the edit form, where the audience is changed in place. A draft shows under "Your drafts" on My Butterflown, and sharing it later is a visibility change.
