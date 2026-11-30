@@ -17,7 +17,9 @@ module WorkspaceScoped
 
     # A notice on its way (just signed up, just joined) goes on to the steps and says enough; otherwise say why.
     flash.keep
-    flash[:finish_joining] = t("workspaces.joinings.finish_first") if flash[:notice].blank?
+    return redirect_to(workspace_joining_path(@workspace)) if flash.any?
+
+    flash[:finish_joining] = t("workspaces.joinings.finish_first")
     redirect_to workspace_joining_path(@workspace)
   end
 
