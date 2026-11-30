@@ -129,9 +129,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(style(":focus", "outlineWidth")).to eq("2px")
     resting = style("lexxy-toolbar button[name='bold']", "fontWeight")
     press(:enter)
-    expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']")
-    expect(style("lexxy-toolbar button[name='bold']", "fontWeight")).not_to eq(resting)
-    expect(style("lexxy-toolbar button[name='bold']", "backgroundColor")).not_to eq(style("lexxy-toolbar button[name='italic']", "backgroundColor"))
+    unpressed_fill = style("lexxy-toolbar button[name='italic']", "backgroundColor")
+    expect(resting).to eq("400")
+    expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']", style: { "font-weight" => "700" })
+    expect(find("lexxy-toolbar button[name='bold']").style("background-color")["background-color"]).not_to eq(unpressed_fill)
     toolbar_button("link").click
     url = find_field(editor_text("link_url"))
     expect(page).to have_css("label[for='#{url[:id]}']", text: editor_text("link_url"), visible: :visible)
