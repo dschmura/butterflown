@@ -264,6 +264,17 @@ jobs:
         # floor runs once, across all shards, in the test job — see bin/parallel-rspec.
         run: bin/parallel-rspec
 
+      - name: Upload browser restarts and retries
+        # Every restart and retry the shard made (spec/support/browser_recovery.rb), kept on green runs
+        # too, so a retried-then-passed example can be found later.
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: browser-recovery-shard-${{ matrix.shard }}
+          path: tmp/browser_recovery/
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Upload test screenshots on failure
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: failure()
