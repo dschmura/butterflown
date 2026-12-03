@@ -1,4 +1,9 @@
 module MentionsHelper
+  QUIET_LINK = "inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring".freeze
+
+  # A link set in the text; flush lines its words up with the text above, past its own padding.
+  def quiet_link_classes(flush: false) = flush ? "-ms-2 #{QUIET_LINK}" : QUIET_LINK
+
   # The part someone is mentioned on, in a line: a photo by its description, words by their opening. Nothing of
   # what they hid for themselves.
   def mentioned_part(resource, hidden:)

@@ -5,7 +5,7 @@
 <%= tag.div data: ({ controller: "people-filter", people_filter_one_value: t("workspaces.memories.people_filter.shown_one"),
                      people_filter_other_value: t("workspaces.memories.people_filter.shown_other") } if searchable) do %>
   <% if searchable %>
-    <div class="mb-4 max-w-sm">
+    <div class="mb-4 max-w-sm" data-people-filter-target="search" hidden>
       <label for="<%= id %>" class="block text-base font-medium text-text-heading"><%= t("workspaces.memories.people_filter.label") %></label>
       <p id="<%= id %>-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.memories.people_filter.hint") %></p>
       <input type="search" id="<%= id %>" autocomplete="off" spellcheck="false" aria-describedby="<%= id %>-hint"

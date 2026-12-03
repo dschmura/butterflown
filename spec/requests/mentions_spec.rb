@@ -54,15 +54,17 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
 
     patch mention_path(mention), params: { answer: "approve" }
     expect(response).to redirect_to(mentions_path)
-    expect(flash[:notice]).to eq(I18n.t("mentions.update.approve"))
+    expect(flash[:notice]).to eq(I18n.t("mentions.update.approve", credit: "Ana Ruiz"))
+    expect(flash[:focus]).to eq("mentions-approved")
     expect(mention.reload).to be_approved
 
     patch mention_path(mention), params: { answer: "unname" }
-    expect(flash[:notice]).to eq(I18n.t("mentions.update.unname"))
+    expect(flash[:notice]).to eq(I18n.t("mentions.update.unname", credit: "Ana Ruiz"))
+    expect(flash[:focus]).to eq("mentions-unnamed")
     expect(mention.reload).to be_unnamed
 
     patch mention_path(mention), params: { answer: "restore" }
-    expect(flash[:notice]).to eq(I18n.t("mentions.update.restore"))
+    expect(flash[:notice]).to eq(I18n.t("mentions.update.restore", credit: "Ana Ruiz"))
     expect(mention.reload).to be_approved
   end
 

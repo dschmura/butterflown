@@ -4,45 +4,51 @@
 <section id="needs-you" class="mt-12 scroll-mt-24" aria-labelledby="home-needs-heading" data-home-section="needs-you">
   <h2 id="home-needs-heading" class="font-serif text-2xl text-text-heading"><%= t(".heading") %></h2>
 
-  <% if mine.mentions_waiting.positive? %>
-    <section class="mt-6" aria-labelledby="home-mentions-heading" data-home-section="mentions">
-      <h3 id="home-mentions-heading" class="text-lg font-medium text-text-heading"><%= t(".mentions.heading") %></h3>
-      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".mentions.waiting", count: mine.mentions_waiting) %></p>
-      <%= link_to t(".mentions.answer"), mentions_path, class: link %>
-    </section>
-  <% end %>
+  <div class="mt-6 space-y-8">
+    <% if mine.mentions_waiting.positive? %>
+      <section aria-labelledby="home-mentions-heading" data-home-section="mentions">
+        <h3 id="home-mentions-heading" class="text-lg font-medium text-text-heading"><%= t(".mentions.heading") %></h3>
+        <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".mentions.waiting", count: mine.mentions_waiting) %></p>
+        <p class="mt-2"><%= link_to t(".mentions.answer"), mentions_path, class: link %></p>
+      </section>
+    <% end %>
 
-  <% if mine.asked_of_you.any? %>
-    <section class="mt-6" aria-labelledby="home-asked-heading" data-home-section="asked">
-      <h3 id="home-asked-heading" class="text-lg font-medium text-text-heading"><%= t(".asked.heading") %></h3>
-      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".asked.lede") %></p>
-      <ol role="list" class="mt-4 space-y-3">
-        <% mine.asked_of_you.each do |request| %>
-          <li class="<%= item %>" data-home-request="<%= request.id %>">
-            <p class="text-base text-text-heading"><%= t(".asked.item", community: request.workspace.name) %></p>
-            <p class="mt-1 text-base text-text-body">
-              <%= request.to_author? ? t(".asked.by", date: l(request.due_at.to_date, format: :long)) : t(".asked.relayed") %>
-            </p>
-            <%= link_to t(".asked.answer"), workspace_removal_request_path(request.workspace, request), class: link %>
-          </li>
-        <% end %>
-      </ol>
-    </section>
-  <% end %>
+    <% if mine.asked_of_you.any? %>
+      <section aria-labelledby="home-asked-heading" data-home-section="asked">
+        <h3 id="home-asked-heading" class="text-lg font-medium text-text-heading"><%= t(".asked.heading") %></h3>
+        <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".asked.lede") %></p>
+        <ol role="list" class="mt-4 space-y-3">
+          <% mine.asked_of_you.each do |request| %>
+            <li class="<%= item %>" data-home-request="<%= request.id %>">
+              <p class="text-base text-text-heading"><%= t(".asked.item", community: request.workspace.name) %></p>
+              <p class="mt-1 text-base text-text-body">
+                <%= request.to_author? ? t(".asked.by", date: l(request.due_at.to_date, format: :long)) : t(".asked.relayed") %>
+              </p>
+              <%= link_to workspace_removal_request_path(request.workspace, request), class: link do %>
+                <%= t(".asked.answer") %><span class="sr-only"> <%= t("homes.needs_you.asked_context", community: request.workspace.name) %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
 
-  <% if mine.reflections_to_keep.any? %>
-    <section class="mt-8" aria-labelledby="home-keep-heading" data-home-section="keep">
-      <h3 id="home-keep-heading" class="text-lg font-medium text-text-heading"><%= t(".keep.heading") %></h3>
-      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".keep.lede") %></p>
-      <ol role="list" class="mt-4 space-y-3">
-        <% mine.reflections_to_keep.each do |reflection| %>
-          <li class="<%= item %>" data-home-reflection="<%= reflection.id %>">
-            <p class="text-sm text-text-body"><%= t(".keep.item", community: reflection.memory.workspace.name) %> · <%= posted_on(reflection) %></p>
-            <p class="mt-2 font-serif text-base text-text-heading"><%= truncate(reflection.body, length: 160, separator: " ") %></p>
-            <%= link_to t(".keep.action"), new_workspace_memory_resource_keeping_path(reflection.memory.workspace, reflection), class: link %>
-          </li>
-        <% end %>
-      </ol>
-    </section>
-  <% end %>
+    <% if mine.reflections_to_keep.any? %>
+      <section aria-labelledby="home-keep-heading" data-home-section="keep">
+        <h3 id="home-keep-heading" class="text-lg font-medium text-text-heading"><%= t(".keep.heading") %></h3>
+        <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".keep.lede") %></p>
+        <ol role="list" class="mt-4 space-y-3">
+          <% mine.reflections_to_keep.each do |reflection| %>
+            <li class="<%= item %>" data-home-reflection="<%= reflection.id %>">
+              <p class="text-sm text-text-body"><%= t(".keep.item", community: reflection.memory.workspace.name) %> · <%= posted_on(reflection) %></p>
+              <p class="mt-2 font-serif text-base text-text-heading"><%= truncate(reflection.body, length: 160, separator: " ") %></p>
+              <%= link_to new_workspace_memory_resource_keeping_path(reflection.memory.workspace, reflection), class: link do %>
+                <%= t(".keep.action") %><span class="sr-only"> <%= t("homes.needs_you.keep_context", community: reflection.memory.workspace.name, date: l(reflection.created_at.to_date, format: :long)) %></span>
+              <% end %>
+            </li>
+          <% end %>
+        </ol>
+      </section>
+    <% end %>
+  </div>
 </section>

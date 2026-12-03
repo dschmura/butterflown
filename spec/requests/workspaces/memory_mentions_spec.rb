@@ -118,14 +118,56 @@ RSpec.describe "People in a memory", type: :request, community_members: true, ta
       expect(Mention.count).to eq(0)
     end
 
-    it "refuses someone who blocked the author in the same plain words as anyone it can't mention" do
+    it "answers a mention of someone who blocked the author exactly as any other, and never shows their name" do
       Block.create!(blocker: cleo, blocked: author, workspace: community)
       sign_in(author)
 
       mention(person: cleo)
 
+      expect(response).to redirect_to(workspace_memory_mentions_path(community, memory))
+      expect(flash[:notice]).to eq(I18n.t("workspaces.memories.mentions.create.asked", name: "Cleo Park"))
+      follow_redirect!
+      expect(parsed_page.at_css("[data-mentions-on='#{words.id}']").text)
+        .to include(I18n.t("workspaces.memories.mentions.index.seen.added_by_you"))
+      get workspace_memory_path(community, memory)
+      expect(parsed_page.text).not_to include("Cleo Park")
+    end
+
+    it "takes only a person from the list: anyone else gets the answer a non-member gets" do
+      stranger = create(:membership, workspace: create(:workspace)).user
+      sign_in(author)
+
+      get workspace_memory_mentions_path(community, memory)
+      expect(choices).not_to include(stranger.id)
+
+      mention(person: stranger)
       expect(response).to have_http_status(:unprocessable_content)
       expect(parsed_page.at_css("[data-slot='error-summary']").text).to include(I18n.t("workspaces.memories.mentions.create.not_mentionable"))
+
+      get new_workspace_memory_mention_path(community, memory, mention: { memory_resource_id: words.id, mentioned_user_id: stranger.id })
+      expect(response).to redirect_to(workspace_memory_mentions_path(community, memory))
+      expect(Mention.count).to eq(0)
+    end
+
+    it "refuses anything on an anonymous memory, its author's own mention included" do
+      anonymous = community_memory(community, author, anonymous: true)
+      sign_in(author)
+
+      mention(name: "Coach Dev", part: anonymous.resources.first)
+
+      expect_refused(community)
+      expect(Mention.count).to eq(0)
+    end
+
+    it "slows someone mentioning faster than anyone writes" do
+      sign_in(author)
+      allow(Rails.cache).to receive(:increment).and_call_original
+      allow(Rails.cache).to receive(:increment).with(a_string_including("mentions"), any_args).and_return(Workspaces::Memories::MentionsController::MENTIONS_AT_A_TIME + 1)
+
+      mention(name: "Coach Dev")
+
+      expect(response).to redirect_to(workspace_memory_mentions_path(community, memory))
+      expect(flash[:alert]).to eq(I18n.t("workspaces.memories.mentions.create.rate_limited"))
       expect(Mention.count).to eq(0)
     end
 
@@ -163,17 +205,17 @@ RSpec.describe "People in a memory", type: :request, community_members: true, ta
       private_one = community_memory(community, author, visibility: "specific_people", person_ids: [ viewer.id ])
       sign_in(viewer)
       get new_workspace_memory_mention_path(community, private_one, mention: { memory_resource_id: private_one.resources.first.id, mentioned_user_id: cleo.id })
-      expect_refused(community)
+      expect(response).to redirect_to(workspace_memory_mentions_path(community, private_one))
     end
 
-    it "refuses anyone else mentioning a person who can't see the memory" do
+    it "answers anyone else mentioning a person who can't see the memory as for a non-member, saying nothing of the audience" do
       private_one = community_memory(community, author, visibility: "specific_people", person_ids: [ viewer.id ])
       sign_in(viewer)
 
-      post workspace_memory_mentions_path(community, private_one),
-        params: { mention: { memory_resource_id: private_one.resources.first.id, mentioned_user_id: cleo.id } }
+      mention(person: cleo, part: private_one.resources.first)
 
-      expect_refused(community)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(parsed_page.at_css("[data-slot='error-summary']").text).to include(I18n.t("workspaces.memories.mentions.create.not_mentionable"))
       expect(Mention.count).to eq(0)
     end
 
@@ -208,6 +250,31 @@ RSpec.describe "People in a memory", type: :request, community_members: true, ta
       mention(person: cleo)
       expect_refused(community)
       expect(Mention.count).to eq(0)
+    end
+  end
+
+  describe "on the memory's own page" do
+    it "drops a name once its person takes it off" do
+      mention = words.mention(by: author, person: cleo).tap(&:approve!)
+      sign_in(viewer)
+      get workspace_memory_path(community, memory)
+      expect(parsed_page.text).to include("Cleo Park")
+
+      mention.unname!
+      get workspace_memory_path(community, memory)
+      expect(parsed_page.text).not_to include("Cleo Park")
+    end
+
+    it "drops a name under a block between its person and the author, either way" do
+      words.mention(by: author, person: cleo).approve!
+      sign_in(viewer)
+
+      [ [ author, cleo ], [ cleo, author ] ].each do |blocker, blocked|
+        block = Block.create!(blocker: blocker, blocked: blocked, workspace: community)
+        get workspace_memory_path(community, memory)
+        expect(parsed_page.text).not_to include("Cleo Park")
+        block.destroy!
+      end
     end
   end
 

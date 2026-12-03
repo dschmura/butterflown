@@ -14,7 +14,9 @@ class MemoryResource < ApplicationRecord
 
     private
 
+    # Someone who blocked them gets nothing to answer, and the name stays off while the block holds.
     def opening_state(person, mentioned_by)
+      return { state: "unnamed" } if person && Mention.blocked?(blocker: person, blocked: mentioned_by, community: memory.workspace)
       return { state: "approved" } if person.nil? || person == mentioned_by || okay_appearing?(person)
 
       { state: "pending", expires_at: (memory.visibility == "only_me" ? nil : Mention::ANSWER_WITHIN.from_now) }

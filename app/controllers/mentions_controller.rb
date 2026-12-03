@@ -20,7 +20,10 @@ class MentionsController < ApplicationController
     return head :unprocessable_content if answer.nil?
 
     mention.public_send(answer)
-    redirect_to mentions_path, notice: { approve!: t(".approve"), unname!: t(".unname"), restore!: t(".restore") }.fetch(answer)
+    # Focus lands on the heading the mention moved under; the notice names the memory, read out by the toasts.
+    flash[:focus] = "mentions-#{mention.state}"
+    credit = helpers.credit_label(mention.memory_resource.memory.credit)
+    redirect_to mentions_path, notice: { approve!: t(".approve", credit: credit), unname!: t(".unname", credit: credit), restore!: t(".restore", credit: credit) }.fetch(answer)
   end
 
   private

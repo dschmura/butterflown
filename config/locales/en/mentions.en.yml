@@ -45,7 +45,7 @@ en:
       lede: "Every time someone has mentioned you in a memory, in each community you belong to. Only you see this page."
       settings: "Choose how mentions work for you"
       none: "Nobody has mentioned you yet."
-      item: "in %{credit}’s memory from %{date}"
+      item: "in %{credit}’s memory from %{date}, %{community}"
       in_memory: "In %{credit}’s memory"
       open: "Open the memory"
       answers:
@@ -62,9 +62,9 @@ en:
         heading: "Your name is off"
         lede: "These read as unnamed. Put your name back whenever you like, without asking anyone."
     update:
-      approve: "Approved. Your name shows on it now."
-      unname: "Your name is off it now."
-      restore: "Your name is back on it."
+      approve: "Approved. Your name shows on %{credit}’s memory now."
+      unname: "Your name is off %{credit}’s memory now."
+      restore: "Your name is back on %{credit}’s memory."
 
   homes:
     needs_you:
@@ -74,6 +74,8 @@ en:
           one: "1 mention is waiting for your answer."
           other: "%{count} mentions are waiting for your answer."
         answer: "Answer your mentions"
+      asked_context: "about something you posted in %{community}"
+      keep_context: "from %{date}, in %{community}"
 
   workspaces:
     memories:
@@ -123,6 +125,7 @@ en:
           choose_someone: "Choose a person from the list, or type the name of someone who isn’t a member."
           is_a_member: "%{name} is a member here. Choose them from the list instead of typing their name, so they can say yes."
           not_mentionable: "That person can’t be mentioned here. Choose someone else."
+          rate_limited: "That’s a lot of mentions at once. Wait a few minutes, then carry on."
         new:
           title: "Mention %{name}? %{community}"
           heading: "Mention %{name}?"

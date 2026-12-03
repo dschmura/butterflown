@@ -51,6 +51,15 @@ RSpec.describe Memory::People, type: :model, community_members: true, taking_par
     end
   end
 
+  describe "#asks_first?" do
+    it "waits for anyone who approves their mentions, never for the viewer, a typed name or someone okay appearing" do
+      okay = member_in(community)
+      community.memberships.find_by(user: okay).update!(mention_setting: "okay")
+
+      expect([ cleo, okay, author, nil ].map { |person| people(author).asks_first?(person) }).to eq([ true, false, false, false ])
+    end
+  end
+
   describe "#member_named" do
     it "finds the member a typed name belongs to, whatever its case and spacing, and only a current member" do
       cleo

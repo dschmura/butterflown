@@ -1,22 +1,23 @@
 <% content_for(:title) { t(".title") } %>
-<% link = "-ms-2 inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
 <% answers = { "pending" => %w[approve unname], "approved" => %w[unname], "unnamed" => %w[restore] } %>
 <div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
-    <p class="mt-2"><%= link_to t(".settings"), edit_settings_mention_settings_path, class: link %></p>
+    <p class="mt-2"><%= link_to t(".settings"), edit_settings_mention_settings_path, class: quiet_link_classes(flush: true) %></p>
   </header>
 
   <% if @mentions.empty? %>
-    <p class="mt-12 text-base text-text-body"><%= t(".none") %></p>
+    <%= ui :empty_state, variant: :outlined, class: "mt-12", title: t(".none") %>
   <% end %>
 
   <% %w[pending approved unnamed].each do |state| %>
     <% mentions = @mentions.fetch(state, []) %>
     <% next if mentions.empty? %>
+    <% focused = flash[:focus] == "mentions-#{state}" %>
     <section class="mt-12" aria-labelledby="mentions-<%= state %>-heading" data-mentions-section="<%= state %>">
-      <h2 id="mentions-<%= state %>-heading" class="font-serif text-2xl text-text-heading"><%= t(".#{state}.heading") %></h2>
+      <%= tag.h2 t(".#{state}.heading"), id: "mentions-#{state}-heading", class: "font-serif text-2xl text-text-heading",
+            tabindex: ("-1" if focused), autofocus: focused %>
       <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".#{state}.lede") %></p>
       <ol role="list" class="mt-4 space-y-3">
         <% mentions.each do |mention| %>
@@ -24,20 +25,21 @@
           <% memory = resource.memory %>
           <% community = memory.workspace %>
           <% hidden = @hidden_memories.include?(memory.id) || @hidden_parts.include?(resource.id) %>
-          <% item = t(".item", credit: credit_label(memory.credit), date: l(memory.created_at.to_date, format: :long)) %>
+          <% item = t(".item", credit: credit_label(memory.credit), date: l(memory.created_at.to_date, format: :long), community: community.name) %>
           <li class="rounded-lg border border-border bg-surface-raised p-4" data-mention="<%= mention.id %>">
             <p class="text-sm text-text-body"><%= community.name %> · <%= posted_on(memory) %></p>
             <p class="mt-1 text-base text-text-heading"><%= t(".in_memory", credit: credit_label(memory.credit)) %></p>
             <p class="mt-1 font-serif text-base text-text-body"><%= mentioned_part(resource, hidden: hidden) %></p>
-            <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <% unless hidden %>
-                <%= link_to workspace_memory_path(community, memory), class: link do %>
-                  <%= t(".open") %><span class="sr-only"> <%= item %></span>
+            <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <% answers.fetch(state).each do |answer| %>
+                <%= button_to mention_path(mention), method: :patch, params: { answer: answer },
+                      class: answer == "approve" ? "btn-primary btn-touch-target" : quiet_link_classes do %>
+                  <%= t(".answers.#{answer}") %><span class="sr-only"> <%= item %></span>
                 <% end %>
               <% end %>
-              <% answers.fetch(state).each do |answer| %>
-                <%= button_to mention_path(mention), method: :patch, params: { answer: answer }, class: link.sub("-ms-2 ", "") do %>
-                  <%= t(".answers.#{answer}") %><span class="sr-only"> <%= item %></span>
+              <% unless hidden %>
+                <%= link_to workspace_memory_path(community, memory), class: quiet_link_classes do %>
+                  <%= t(".open") %><span class="sr-only"> <%= item %></span>
                 <% end %>
               <% end %>
             </div>

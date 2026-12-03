@@ -34,6 +34,11 @@ class Mention < ApplicationRecord
 
   scope :awaiting_answer_from, ->(user) { of(user).pending }
 
+  # A block one way, in this community or everywhere.
+  def self.blocked?(blocker:, blocked:, community:)
+    Block.where(blocker: blocker, blocked: blocked).where("blocks.workspace_id = ? OR blocks.everywhere", community.id).exists?
+  end
+
   def self.lapse_overdue(now: Time.current)
     pending.where(expires_at: ..now).update_all(state: "unnamed", state_changed_at: now, updated_at: now)
   end
@@ -67,9 +72,10 @@ class Mention < ApplicationRecord
     errors.add(:mentioned_user, :not_mentionable) unless community.memberships.kept.exists?(user: mentioned_user)
   end
 
-  # The same answer as for a non-member, so a failed mention can't tell its maker they were blocked.
+  # Someone they blocked can't be mentioned, with the same answer as for a non-member. A mention of someone who
+  # blocked them saves unnamed instead (MemoryResource#mention), so it never tells its maker about a block.
   def no_block_between_them
-    errors.add(:mentioned_user, :not_mentionable) if blocked_between_them?
+    errors.add(:mentioned_user, :not_mentionable) if mentioned_user && Mention.blocked?(blocker: mentioned_by, blocked: mentioned_user, community: community)
   end
 
   def blocked_between_them? = blocked_between(mentioned_by_id, mentioned_user_id)

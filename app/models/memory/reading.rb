@@ -49,7 +49,7 @@ class Memory
 
     # People and typed names shown on a resource, as credits: approved, and readable with their name under any block.
     def named_on(resource)
-      named_mentions.fetch(resource.id, []).select(&:name_shown?).map do |mention|
+      named_mentions.fetch(resource.id, []).map do |mention|
         next Credit.new(name: mention.typed_name, former_member: false) if mention.mentioned_user.nil?
 
         Credit.of(mention.mentioned_user, community: memory.workspace)
@@ -94,7 +94,7 @@ class Memory
 
     def named_mentions
       @named_mentions ||= Mention.visible_to(@viewer).approved.where(memory_resource_id: resources.map(&:id)).order(:id)
-        .includes(memory_resource: :memory).to_a.tap { |found| preload(found.select(&:mentioned_user_id), :mentioned_user) }
+        .includes(memory_resource: :memory).to_a.select(&:name_shown?).tap { |found| preload(found.select(&:mentioned_user_id), :mentioned_user) }
         .group_by(&:memory_resource_id)
     end
 

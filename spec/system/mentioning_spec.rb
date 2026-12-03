@@ -24,7 +24,10 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     expect(page).to have_no_field("Ben Lund", type: "radio")
     expect_aaa_in_both_themes
     find_field(I18n.t("workspaces.memories.people_filter.label")).send_keys(:enter)
-    expect(page).to have_current_path(workspace_memory_mentions_path(community, memory))
+    expect(page).to have_no_css("[data-slot='error-summary']")
+    expect(page).to have_field("Cleo Park", type: "radio")
+    expect(page).to have_no_field("Ben Lund", type: "radio")
+    expect(Mention.count).to eq(0)
     choose "Cleo Park"
     click_button I18n.t("workspaces.memories.mentions.index.form.submit")
     expect(page).to have_text(I18n.t("workspaces.memories.mentions.create.asked", name: "Cleo Park"))
@@ -33,8 +36,10 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     sign_in_via_form(cleo)
     visit home_path
     within("[data-home-section='mentions']") { click_link I18n.t("homes.needs_you.mentions.answer") }
+    expect(page).to have_css("[data-mentions-section='pending'] [data-mention]")
     expect_aaa_in_both_themes
     within("[data-mentions-section='pending']") { click_button I18n.t("mentions.index.answers.approve") }
+    expect(page).to have_css("#mentions-approved-heading:focus")
     expect(page).to have_css("[data-mentions-section='approved']", text: "The spring regatta, in the rain.")
     expect_aaa_in_both_themes
 

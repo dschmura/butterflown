@@ -4,8 +4,7 @@ RSpec.describe Mention, type: :model, community_members: true do
   let(:community) { create(:workspace, max_members: 20, anonymous_posting: true) }
   let(:author) { create(:membership, workspace: community).user }
   let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
-  let(:resource) { memory.resources.first }
-
+  let!(:resource) { memory.resources.first }
 
   describe ".of" do
     it "finds every mention of them they can still answer, and none in a community they are still joining" do
@@ -81,13 +80,38 @@ RSpec.describe Mention, type: :model, community_members: true do
       expect(resource.mention(by: author).errors).to be_added(:base, :person_or_name)
     end
 
-    it "refuses mentioning across a block, either way, with the same answer as for a non-community_member" do
+    it "refuses mentioning someone they blocked, with the same answer as for a non-member" do
       blocker = community_member
       blocked = community_member
       Block.create!(workspace: community, blocker: blocker, blocked: blocked)
 
       expect(resource.mention(person: blocked, by: blocker).errors).to be_added(:mentioned_user, :not_mentionable)
-      expect(resource.mention(person: blocker, by: blocked).errors).to be_added(:mentioned_user, :not_mentionable)
+    end
+
+    # Q102 and 9b: refusing would tell the mentioner they were blocked. It saves, off, and waits for no one.
+    it "saves a mention of someone who blocked them, unnamed, so nothing tells them about the block" do
+      blocker = community_member
+      blocked = community_member
+      Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
+      mention = resource.mention(person: blocker, by: blocked)
+
+      expect(mention).to have_attributes(persisted?: true, state: "unnamed", expires_at: nil)
+      expect(mention.name_shown?).to be(false)
+      expect(described_class.awaiting_answer_from(blocker)).to be_empty
+    end
+
+    it "saves one unnamed under an everywhere block from another community, and not under a local one there" do
+      blocker = community_member
+      blocked = community_member
+      other = create(:workspace, max_members: 20)
+      [ blocker, blocked ].each { |user| create(:membership, workspace: other, user: user) }
+      Block.create!(workspace: other, blocker: blocker, blocked: blocked)
+      expect(resource.mention(person: blocker, by: blocked).state).to eq("pending")
+
+      Block.find_by!(workspace: other).update!(everywhere: true)
+      another = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+      expect(another.mention(person: blocker, by: blocked).state).to eq("unnamed")
     end
 
     it "mentions a person once per resource, in the database too" do
@@ -115,12 +139,14 @@ RSpec.describe Mention, type: :model, community_members: true do
       expect(mention.reload.state).to eq("approved")
     end
 
-    it "shows the name only once approved" do
+    it "shows the name only once approved, and not once they take it off" do
       expect(mention.name_shown?).to be false
 
       mention.approve!
-
       expect(mention.name_shown?).to be true
+
+      mention.unname!
+      expect(mention.name_shown?).to be false
     end
 
     it "reads as unnamed once the person who mentioned them and they have a block between them" do
@@ -211,6 +237,20 @@ RSpec.describe Mention, type: :model, community_members: true do
       expect(Memory.visible_to(viewer)).not_to include(memory)
     end
 
+    # The spec: "A tagged member can always see what they're tagged in", and access and tag go together. A pending
+    # person must read the memory to answer, and unnamed is a state of the tag, not its removal.
+    it "lets the author's mention grant sight while it waits for an answer and after the name is taken off" do
+      waiting = community_member
+      taken_off = community_member
+      resource.mention(person: waiting, by: author)
+      resource.mention(person: taken_off, by: author).unname!
+
+      memory.update!(visibility: "specific_people", person_ids: [ community_member.id ])
+
+      expect(Memory.visible_to(waiting)).to include(memory)
+      expect(Memory.visible_to(taken_off)).to include(memory)
+    end
+
     it "keeps a memory with mentions from becoming anonymous" do
       resource.mention(person: community_member, by: author)
 
@@ -231,6 +271,18 @@ RSpec.describe Mention, type: :model, community_members: true do
       expect(Mention.visible_to(author)).to contain_exactly(seen, hidden)
       expect(Mention.visible_to(nil)).to be_empty
     end
+
+    it "leaves out mentions on a resource the viewer asked to have removed, or that an admin hid" do
+      viewer = community_member
+      mention = resource.mention(person: community_member, by: author)
+      RemovalRequest.create!(memory_resource: resource, requester: viewer, recipients: "admins", reason: "x")
+
+      expect(Mention.visible_to(viewer)).not_to include(mention)
+
+      onlooker = community_member
+      resource.hide!
+      expect(Mention.visible_to(onlooker)).not_to include(mention)
+    end
   end
 
   it "stores a typed name encrypted" do
@@ -244,22 +296,7 @@ RSpec.describe Mention, type: :model, community_members: true do
 
   it "leaves no trace in the community's activity feed" do
     person = community_member
-    resource
 
     expect { resource.mention(person: person, by: author) }.not_to change(ActivityLog, :count)
-  end
-
-  describe ".visible_to" do
-    it "leaves out mentions on a resource the viewer asked to have removed, or that an admin hid" do
-      viewer = community_member
-      mention = resource.mention(person: community_member, by: author)
-      RemovalRequest.create!(memory_resource: resource, requester: viewer, recipients: "admins", reason: "x")
-
-      expect(Mention.visible_to(viewer)).not_to include(mention)
-
-      onlooker = community_member
-      resource.hide!
-      expect(Mention.visible_to(onlooker)).not_to include(mention)
-    end
   end
 end

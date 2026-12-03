@@ -54,6 +54,13 @@ class Memory
       memory.workspace.memberships.kept.includes(:user).map(&:user).find { |person| normalized(person.full_name) == wanted }
     end
 
+    # Whether a mention of them waits for their answer: anyone but the viewer, unless they're okay appearing.
+    def asks_first?(person)
+      return false if person.nil? || person == viewer
+
+      memory.workspace.memberships.kept.find_by(user: person)&.mention_setting != "okay"
+    end
+
     def authored? = memory.author_id == viewer.id
 
     private

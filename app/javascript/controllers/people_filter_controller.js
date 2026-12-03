@@ -3,8 +3,13 @@ import { Controller } from "@hotwired/stimulus"
 // Narrows a list of people to the name typed above it, ignoring case and accents. Rows that don't match
 // leave the view but stay in the form, so a ticked person stays ticked. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["input", "list", "status", "empty"]
+  static targets = ["search", "input", "list", "status", "empty"]
   static values = { one: String, other: String }
+
+  // The box comes with the script that makes it work; without it the full list stands alone.
+  connect() {
+    this.searchTarget.hidden = false
+  }
 
   filter() {
     const query = this.#plain(this.inputTarget.value)
