@@ -1,0 +1,136 @@
+en:
+  activerecord:
+    attributes:
+      mention:
+        typed_name: "The name"
+    errors:
+      models:
+        mention:
+          attributes:
+            mentioned_user_id:
+              format: "%{message}"
+              taken: "That person is already mentioned on this part. Choose another part, or someone else."
+            typed_name:
+              format: "%{message}"
+              too_long: "A typed name can be up to %{count} characters."
+
+  settings:
+    sidebar:
+      items:
+        mentions: "Mentions"
+    mention_settings:
+      edit:
+        title: "Mentions"
+        description: "A mention is a question: when someone mentions you in a memory, they’re asking you to be part of it. Choose how that works for you in each community."
+        none: "You’re not in any communities yet."
+        approve: "Approve my mentions"
+        approve_hint: "Your name stays hidden until you approve it. Mentions waiting for you show on My %{app_name}, and you can say no."
+        okay: "Okay appearing"
+        okay_hint: "Your name shows as soon as you’re mentioned. You can still take it off later."
+        photo_note: "Either way, you can take your name off any mention later. A mention never hides a photo: to have one taken down, ask its author or the admins to remove it."
+        save: "Save"
+        your_mentions: "See your mentions"
+      update:
+        saved: "Your mention settings are saved."
+        unknown: "Choose one of the two for each community."
+
+  mentions:
+    part:
+      hidden: "Something you hid for yourself"
+      photo: "Photo: %{alt}"
+      reflection: "%{credit}’s reflection: %{words}"
+    index:
+      title: "Your mentions"
+      heading: "Your mentions"
+      lede: "Every time someone has mentioned you in a memory, in each community you belong to. Only you see this page."
+      settings: "Choose how mentions work for you"
+      none: "Nobody has mentioned you yet."
+      item: "in %{credit}’s memory from %{date}, %{community}"
+      in_memory: "In %{credit}’s memory"
+      open: "Open the memory"
+      answers:
+        approve: "Approve"
+        unname: "Take my name off"
+        restore: "Put my name back"
+      pending:
+        heading: "Waiting for your answer"
+        lede: "Your name doesn’t show on these until you approve. If you don’t answer within 14 days, your name stays off, and you can still put it back."
+      approved:
+        heading: "Showing your name"
+        lede: "Your name shows on these. Take it off whenever you like; the memory stays as it is."
+      unnamed:
+        heading: "Your name is off"
+        lede: "These read as unnamed. Put your name back whenever you like, without asking anyone."
+    update:
+      approve: "Approved. Your name shows on %{credit}’s memory now."
+      unname: "Your name is off %{credit}’s memory now."
+      restore: "Your name is back on %{credit}’s memory."
+
+  homes:
+    needs_you:
+      mentions:
+        heading: "Mentions"
+        waiting:
+          one: "1 mention is waiting for your answer."
+          other: "%{count} mentions are waiting for your answer."
+        answer: "Answer your mentions"
+      asked_context: "about something you posted in %{community}"
+      keep_context: "from %{date}, in %{community}"
+
+  workspaces:
+    memories:
+      actions:
+        mention: "Mention someone"
+        about:
+          in: " in %{item}"
+      people_filter:
+        label: "Find a person"
+        hint: "Type part of their name. The list shows only the people who match."
+        shown_one: "1 person shown"
+        shown_other: "__COUNT__ people shown"
+        empty: "No one by that name. Clear the search to see everyone."
+      mentions:
+        part:
+          words: "The words"
+          photo: "Photo: %{alt}"
+          reflection: "%{credit}’s reflection"
+        index:
+          title: "People in %{credit}’s memory, %{community}"
+          heading: "People in this memory"
+          lede: "A mention is a question: mentioning someone asks them to be part of this memory. Each person chooses whether to approve each mention before their name shows, or let it show straight away, and they can take their name off later. A mention never hides or changes anything."
+          only_me: "Only you can see this memory. The people you mention won’t be told, or see it, until you share it."
+          nobody: "No names show here yet."
+          not_shown_name: "Someone"
+          seen:
+            you: "you"
+            added_by_you: "added by you; their name isn’t showing"
+            not_shown: "their name isn’t showing"
+          yours: "Answer on your mentions page"
+          remove: "Remove"
+          remove_who: "the mention of %{name} on %{item}"
+          back: "Back to the memory"
+          form:
+            heading: "Mention someone"
+            part_legend: "Which part are they in?"
+            people_legend: "Who is it?"
+            people_hint_author: "Anyone in the community. Someone who can’t see this memory yet will be able to once you mention them; you’ll be asked first."
+            people_hint: "The people who can already see this memory."
+            yourself: "You (%{name})"
+            typed_label: "Or type a name"
+            typed_hint: "For someone who isn’t a member. Their name shows as you type it."
+            submit: "Mention"
+        create:
+          asked: "%{name} is mentioned. Their name shows once they approve it."
+          named: "%{name} is mentioned."
+          choose_someone: "Choose a person from the list, or type the name of someone who isn’t a member."
+          is_a_member: "%{name} is a member here. Choose them from the list instead of typing their name, so they can say yes."
+          not_mentionable: "That person can’t be mentioned here. Choose someone else."
+          rate_limited: "That’s a lot of mentions at once. Wait a few minutes, then carry on."
+        new:
+          title: "Mention %{name}? %{community}"
+          heading: "Mention %{name}?"
+          lede: "%{name} can’t see this memory yet. Mentioning them lets them see it."
+          asked: "They choose whether their name shows, and they can take it off later."
+          confirm: "Mention %{name} and let them see it"
+        destroy:
+          removed: "The mention is removed."

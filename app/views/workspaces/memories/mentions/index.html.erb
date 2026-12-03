@@ -1,0 +1,87 @@
+<% credit = credit_label(@memory.credit) %>
+<% content_for(:title) { title_with_error_count(t(".title", credit: credit, community: @workspace.name), @mention) } %>
+<% link = quiet_link_classes %>
+<% may_mention = @people.parts.any? && policy(Mention.new(memory_resource: @people.parts.first, mentioned_by: Current.user)).create? %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit), href: workspace_memory_path(@workspace, @memory) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
+    <% if @memory.visibility == "only_me" && @people.authored? %>
+      <p class="mt-3 max-w-prose text-text-body"><%= t(".only_me") %></p>
+    <% end %>
+  </header>
+
+  <% @people.parts.each do |part| %>
+    <% listed = @people.listed_on(part) %>
+    <section class="mt-10" aria-labelledby="part-<%= part.id %>-heading" data-mentions-on="<%= part.id %>">
+      <h2 id="part-<%= part.id %>-heading" class="text-lg font-medium text-text-heading"><%= part_heading(part) %></h2>
+      <% if listed.empty? %>
+        <p class="mt-2 text-base text-text-body"><%= t(".nobody") %></p>
+      <% else %>
+        <ul role="list" class="mt-3 divide-y divide-border border-y border-border">
+          <% listed.each do |mention, seen| %>
+            <% name = seen == :not_shown ? t(".not_shown_name") : mentioned_name(mention, community: @workspace) %>
+            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3" data-mention="<%= mention.id %>">
+              <p class="text-base text-text-heading">
+                <%= name %>
+                <% unless seen == :named %>
+                  <span class="text-sm text-text-body">· <%= t(".seen.#{seen}") %></span>
+                <% end %>
+              </p>
+              <% if seen == :you %>
+                <%= link_to mentions_path, class: link do %>
+                  <%= t(".yours") %>
+                <% end %>
+              <% elsif policy(mention).destroy? %>
+                <%= button_to workspace_memory_mention_path(@workspace, @memory, mention), method: :delete, class: link do %>
+                  <%= t(".remove") %><span class="sr-only"> <%= t(".remove_who", name: name, item: part_heading(part)) %></span>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if may_mention %>
+    <section class="mt-14" aria-labelledby="mention-someone-heading">
+      <h2 id="mention-someone-heading" class="font-serif text-2xl text-text-heading"><%= t(".form.heading") %></h2>
+      <% labels = person_labels(@people.choices, @workspace).merge(Current.user.id => t(".form.yourself", name: Current.user.full_name)) %>
+      <%= form_with model: @mention, scope: :mention, url: workspace_memory_mentions_path(@workspace, @memory),
+            class: "mt-6 space-y-8", data: { mention_form: "" } do |f| %>
+        <%= render UI::ErrorSummaryComponent.new(items: mention_form_errors(@mention, @people)) %>
+        <% if @people.parts.size > 1 %>
+          <%= f.collection_radio_buttons :memory_resource_id, @people.parts, :id, ->(part) { part_heading(part) },
+                { label: t(".form.part_legend") } %>
+        <% else %>
+          <%= f.hidden_field :memory_resource_id, value: @people.parts.first.id %>
+        <% end %>
+        <%= render layout: "workspaces/memories/people_filter", locals: { id: "mention-people-filter", count: @people.choices.size } do %>
+          <%= f.collection_radio_buttons :mentioned_user_id, @people.choices, :id, ->(person) { labels[person.id] },
+                { label: t("workspaces.memories.mentions.index.form.people_legend"),
+                  help: t("workspaces.memories.mentions.index.form.#{@people.authored? ? 'people_hint_author' : 'people_hint'}") } %>
+        <% end %>
+        <%= f.text_field :typed_name, label: t(".form.typed_label"), help: t(".form.typed_hint"), maxlength: Mention::TYPED_NAME_LIMIT,
+              autocomplete: "off" %>
+        <div class="flex flex-wrap items-center gap-4">
+          <%= f.submit t(".form.submit") %>
+          <%= link_to t(".back"), workspace_memory_path(@workspace, @memory),
+                class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+        </div>
+      <% end %>
+    </section>
+  <% else %>
+    <p class="mt-14">
+      <%= link_to t(".back"), workspace_memory_path(@workspace, @memory),
+            class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+    </p>
+  <% end %>
+</div>

@@ -79,7 +79,8 @@ en:
         okay_hint: "Your name shows as soon as you’re mentioned. You can still take it off later."
         notes:
           - "A mention never hides a photo. To have a photo taken down, ask its author or the admins to remove it."
-          - "You can change this later."
+        later_html: "You can change this later in %{link}."
+        settings: "your mention settings (opens in a new tab)"
       profile:
         heading: "About you"
         lede: "This is how other people in %{community} will know you."

@@ -21,7 +21,8 @@ RSpec.describe "Code smell: personal hides are set aside only where allowed" do
     "app/controllers/workspaces/removal_requests_controller.rb" => "a personal hide never costs the requester the right to ask",
     "app/models/memory_resource/keeping.rb" => "a hide of their own never counts as the original going out of sight",
     "app/models/my_butterflown.rb" => "lists what they hid for themselves, for them to bring back",
-    "app/policies/mention_policy.rb" => "asks about someone else's sight, which must not tell that they hid it"
+    "app/policies/mention_policy.rb" => "asks about someone else's sight, which must not tell that they hid it",
+    "app/models/memory/people.rb" => "asks whom a viewer may mention, about someone else's sight, which must not tell that they hid it"
   }
 
   # A keyword argument counting_hidden_for_me: with anything but a literal false.

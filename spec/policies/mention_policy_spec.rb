@@ -65,6 +65,20 @@ RSpec.describe MentionPolicy, :community_members do
 
       expect(described_class.new(viewer, new_mention(author, on: memory, name: "x")).create?).to be false
     end
+
+    it "refuses any mention on an anonymous memory, its author's included" do
+      community.update!(anonymous_posting: true)
+      anonymous = memory(anonymous: true)
+
+      expect(described_class.new(author, new_mention(author, on: anonymous, name: "Coach Ellery")).create?).to be false
+    end
+
+    it "refuses everyone in an archived community, which is read-only" do
+      shared = memory
+      community.update!(archived_at: Time.current)
+
+      expect(described_class.new(author, new_mention(author, on: shared, name: "Coach Ellery")).create?).to be false
+    end
   end
 
   describe "#update? (approve, remove my name, restore) and #destroy?" do
@@ -92,6 +106,14 @@ RSpec.describe MentionPolicy, :community_members do
       Current.workspace = community
       community.memberships.find_by!(user: mentioned_by).leave!
       expect(described_class.new(mentioned_by, mention).destroy?).to be false
+    end
+
+    it "keeps an archived community's mentions as they are, while the person mentioned still answers theirs" do
+      mention
+      community.update!(archived_at: Time.current)
+
+      expect(described_class.new(author, mention).destroy?).to be false
+      expect(described_class.new(person, mention).update?).to be true
     end
   end
 
