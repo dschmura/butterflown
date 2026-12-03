@@ -18,12 +18,15 @@ class Tag < ApplicationRecord
     find_by(workspace: community, normalized_name: normalized(name)) || new(workspace: community, name: name)
   end
 
-  def self.normalized(name) = name.to_s.unicode_normalize(:nfkc).squish.downcase
+  def self.normalized(name) = visible(name).unicode_normalize(:nfkc).squish.downcase
+
+  # Without zero-width and direction marks (Unicode format characters), which look like nothing.
+  def self.visible(name) = name.to_s.gsub(/\p{Cf}/, "")
 
   private
 
   def normalize
-    self.name = name.to_s.squish
+    self.name = self.class.visible(name).squish
     self.normalized_name = self.class.normalized(name)
   end
 end

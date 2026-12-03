@@ -52,6 +52,24 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
     expect(memory.tags.reload).to be_empty
   end
 
+  it "after choosing a word and typing one, comes back with none chosen, so sending again adds the typed one" do
+    community_words("1998")
+    sign_in_via_form(ben)
+    visit workspace_memory_tags_path(community, memory)
+
+    choose "1998"
+    fill_in I18n.t("workspaces.memories.tags.index.form.new_label"), with: "Boathouse"
+    click_button I18n.t("workspaces.memories.tags.index.form.submit")
+
+    expect(page).to have_css("[data-slot='error-summary']:focus", text: I18n.t("workspaces.memories.tags.create.one_at_a_time"))
+    expect(page).to have_checked_field(I18n.t("workspaces.memories.tags.index.form.none"))
+    expect(page).to have_field(I18n.t("workspaces.memories.tags.index.form.new_label"), with: "Boathouse")
+    click_button I18n.t("workspaces.memories.tags.index.form.submit")
+
+    expect(page).to have_css("#tags-on-memory-heading:focus")
+    expect(memory.tags.reload.map(&:name)).to eq([ "Boathouse" ])
+  end
+
   it "tags a reflection from its own actions" do
     reflection = memory.add_reflection(by: ben, body: "I was in the second boat.")
     sign_in_via_form(ben)

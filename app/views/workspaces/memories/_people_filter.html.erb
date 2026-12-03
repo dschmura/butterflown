@@ -11,8 +11,8 @@
       <input type="search" id="<%= id %>" autocomplete="off" spellcheck="false" aria-describedby="<%= id %>-hint"
              class="form-input mt-2 w-full" data-people-filter-target="input"
              data-action="input->people-filter#filter keydown.enter->people-filter#stay">
-      <p id="<%= id %>-status" class="sr-only" role="status" data-people-filter-target="status"></p>
     </div>
+    <p id="<%= id %>-status" class="sr-only" role="status" data-people-filter-target="status"></p>
   <% end %>
   <div data-people-filter-target="list"><%= yield %></div>
   <% if searchable %>

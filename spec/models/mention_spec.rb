@@ -39,7 +39,7 @@ RSpec.describe Mention, type: :model, community_members: true do
         expect(described_class.of(person)).to be_empty
       end
 
-      it "leaves one out under an everywhere block made in another community, and not under a local one there" do
+      it "keeps one under a block made only in another community, and leaves it out once that block is everywhere" do
         other = create(:workspace, max_members: 20)
         [ person, adder ].each { |user| create(:membership, workspace: other, user: user) }
         block = Block.create!(workspace: other, blocker: person, blocked: adder)
@@ -258,6 +258,18 @@ RSpec.describe Mention, type: :model, community_members: true do
       Mention.lapse_overdue(now: Time.current)
 
       expect([ overdue, waiting, approved, draft ].map { |t| t.reload.state }).to eq(%w[unnamed pending approved pending])
+    end
+
+    it "lapses one kept off their mentions page by a block into unnamed, naming and telling nobody" do
+      person = community_member
+      adder = community_member
+      hidden = resource.mention(person: person, by: adder).tap { |mention| mention.update_columns(expires_at: 1.hour.ago) }
+      Block.create!(workspace: community, blocker: person, blocked: adder)
+
+      expect { Mention.lapse_overdue(now: Time.current) }.not_to change(Noticed::Event, :count)
+
+      expect(hidden.reload).to have_attributes(state: "unnamed", name_shown?: false)
+      expect(described_class.of(person)).to be_empty
     end
   end
 

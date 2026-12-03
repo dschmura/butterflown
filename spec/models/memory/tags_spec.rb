@@ -55,6 +55,23 @@ RSpec.describe Memory::Tags, type: :model, community_members: true, taking_part:
       expect(tags(cleo).choices.map(&:name)).to eq([ "1998", "Spring Musical" ])
     end
 
+    it "puts the words on most memories the viewer can see first, counting none they can't" do
+      2.times { community_memory(community, author).tag_with("Spring Musical", by: author) }
+      community_memory(community, author).tag_with("1998", by: author)
+      3.times { community_memory(community, author, visibility: "only_me").tag_with("1998", by: author) }
+
+      expect(tags(cleo).choices.map(&:name)).to eq([ "Spring Musical", "1998" ])
+    end
+
+    it "offers at most #{described_class::CHOICES_LIMIT} words, the most used" do
+      stub_const("#{described_class}::CHOICES_LIMIT", 2)
+      2.times { community_memory(community, author).tag_with("Prom", by: author) }
+      2.times { community_memory(community, author).tag_with("Boathouse", by: author) }
+      community_memory(community, author).tag_with("Winter Fair", by: author)
+
+      expect(tags(cleo).choices.map(&:name)).to eq([ "Boathouse", "Prom" ])
+    end
+
     it "keeps back a word that is only on what the viewer can't see, and every other community's words" do
       community_memory(community, author, visibility: "only_me").tag_with("Ana's move", by: author)
       elsewhere = create(:workspace, max_members: 20)
@@ -71,6 +88,27 @@ RSpec.describe Memory::Tags, type: :model, community_members: true, taking_part:
 
       expect(Tagging.visible_to(cleo).map { |tagging| tagging.tag.name }).to eq([ "Harbor Day" ])
       expect(tags(cleo).choices).to be_empty
+    end
+
+    it "keeps back a word only on a memory by someone they blocked, as the feed leaves that person out" do
+      blocked = member_in(community)
+      community_memory(community, blocked).tag_with("Boathouse", by: blocked)
+      Block.create!(workspace: community, blocker: cleo, blocked: blocked)
+
+      expect(tags(cleo).choices).to be_empty
+    end
+
+    it "keeps back a word only on a memory by someone who blocked them everywhere, from another community" do
+      blocker = member_in(community)
+      community_memory(community, blocker).tag_with("Boathouse", by: blocker)
+      elsewhere = create(:workspace, max_members: 20)
+      [ blocker, cleo ].each { |user| create(:membership, workspace: elsewhere, user: user) }
+      block = Block.create!(workspace: elsewhere, blocker: blocker, blocked: cleo)
+      expect(tags(cleo).choices.map(&:name)).to eq([ "Boathouse" ])
+
+      block.update!(everywhere: true)
+
+      expect(described_class.new(memory, viewer: cleo).choices).to be_empty
     end
 
     it "keeps back a word only on a memory by someone with a block between them" do

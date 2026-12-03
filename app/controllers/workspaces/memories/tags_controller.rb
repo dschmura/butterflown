@@ -82,12 +82,14 @@ module Workspaces
         when :one_at_a_time then @tagging.errors.add(:tag_id, t("workspaces.memories.tags.create.one_at_a_time"))
         else @tagging.errors.add(:tag_id, t("workspaces.memories.tags.create.choose_a_tag"))
         end
-        render_page
+        render_page(keep_the_choice: reason != :one_at_a_time)
       end
 
-      def render_page
+      # Back with what they typed. After "not both" the list goes back to none chosen, so sending again adds the
+      # word they typed.
+      def render_page(keep_the_choice: true)
         @typed_name = typed_name
-        @chosen_tag_id = tagging_params[:tag_id].presence
+        @chosen_tag_id = (tagging_params[:tag_id].presence if keep_the_choice)
         render :index, status: :unprocessable_content
       end
     end
