@@ -18,6 +18,7 @@
           <% end %>
         </div>
       <% end %>
+      <%= render "workspaces/memories/tag_list", tags: reading.tags_on(resource) %>
       <%= render "workspaces/memories/actions", id: "reflection-#{resource.id}", item: item_name(resource), tight: true,
             **reflection_actions(resource, memory) %>
       <div class="mt-6 border-t border-border pt-4">

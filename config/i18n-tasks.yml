@@ -164,6 +164,10 @@ search:
     - app/components/ui
 
 ignore_unused:
+  # workspaces/memories/_people_filter takes its wording's scope as a local (people or tags) and builds each key
+  # from it; spec/system/mentioning_spec.rb and spec/system/tagging_spec.rb read them on the page.
+  - 'workspaces.memories.people_filter.*'
+  - 'workspaces.memories.tag_filter.*'
   # Butterflown's sidebar has no Projects item; the template's vocabulary spec still reads the key.
   - 'workspaces.sidebar.projects'
   # Consumed by the UI primitives under app/components/ui — that path is

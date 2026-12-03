@@ -56,6 +56,7 @@
         <% else %>
           <%= body %>
         <% end %>
+        <%= render "workspaces/memories/tag_list", tags: @reading.tags_on(memory) %>
       <% end %>
     </div>
     <% @reading.author_parts.each do |part| %>

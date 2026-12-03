@@ -147,6 +147,8 @@ Rails.application.routes.draw do
           resource :hide, only: %i[new create destroy]
           # The people mentioned on its parts, and mentioning someone. /docs/developer/mentions
           resources :mentions, only: %i[index new create destroy]
+          # Its tags and a reflection's: adding one of the community's words or a new one, taking one off. /docs/developer/tags
+          resources :tags, only: %i[index create destroy]
           # A memory that follows this one, which its upstream author can take off. /docs/developer/memories
           resources :links, only: :destroy
         end

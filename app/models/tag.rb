@@ -3,11 +3,13 @@
 class Tag < ApplicationRecord
   include Tenanted
 
+  NAME_LIMIT = 60
+
   has_many :taggings, dependent: :delete_all
 
   before_validation :normalize
 
-  validates :name, presence: true, length: { maximum: 60 }
+  validates :name, presence: true, length: { maximum: NAME_LIMIT }
   validates :normalized_name, uniqueness: { scope: :workspace_id }
 
   # The community's tag by that name, whatever its case, spacing or Unicode form; built, not saved, when

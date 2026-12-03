@@ -25,11 +25,22 @@ class Mention < ApplicationRecord
   # Through the resource, so a mention on one moderation hid or the viewer hid for themselves stays out of sight.
   scope :visible_to, ->(user) { where(memory_resource_id: MemoryResource.visible_to(user)) }
 
-  # Every mention of them they can answer, counting a memory they hid for themselves: hiding it must not let
-  # a mention of them lapse unseen. Not in a community they are still joining, whose pages wait for the steps.
+  # Every mention of them they can answer, counting what they hid (it must not lapse unseen), never in a community
+  # they're still joining nor by someone with a block between them. See /docs/developer/mentions.
   scope :of, ->(user) {
     joined = Memory.where(workspace_id: user.memberships.kept.where(joining_step: nil).select(:workspace_id))
     where(mentioned_user: user, memory_resource_id: MemoryResource.visible_to(user, counting_hidden_for_me: true).where(memory_id: joined))
+      .where.not(id: by_someone_blocked_either_way)
+  }
+
+  # Mentions whose maker and mentioned person have a block between them, in the memory's community or everywhere.
+  scope :by_someone_blocked_either_way, -> {
+    joins(memory_resource: :memory).where(<<~SQL.squish).select(:id)
+      EXISTS (SELECT 1 FROM blocks
+              WHERE ((blocks.blocker_id = mentions.mentioned_user_id AND blocks.blocked_id = mentions.mentioned_by_id)
+                  OR (blocks.blocker_id = mentions.mentioned_by_id AND blocks.blocked_id = mentions.mentioned_user_id))
+                AND (blocks.workspace_id = memories.workspace_id OR blocks.everywhere))
+    SQL
   }
 
   scope :awaiting_answer_from, ->(user) { of(user).pending }
