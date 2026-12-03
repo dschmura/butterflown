@@ -17,6 +17,9 @@ module TakingPartHelper
     if parts.any? && may_mention_in?(memory, parts.first)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
     end
+    if may_tag?(memory)
+      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on }
+    end
 
     more = []
     if part_policy(PersonalHide.new(user: Current.user, memory: memory)).create?
@@ -33,6 +36,9 @@ module TakingPartHelper
     direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-reflection-#{reflection.id}-body", about: :on, field: true } if may_comment_on?(reflection)
     if may_mention_in?(memory, reflection)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory, part: reflection.id), about: :in }
+    end
+    if may_tag?(reflection)
+      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory, part: reflection.id), about: :on }
     end
 
     more = []
@@ -80,6 +86,8 @@ module TakingPartHelper
     @may_mention ||= {}
     @may_mention.fetch(memory.id) { @may_mention[memory.id] = part_policy(Mention.new(memory_resource: part, mentioned_by: Current.user)).create? }
   end
+
+  def may_tag?(taggable) = part_policy(Tagging.new(taggable: taggable, added_by: Current.user)).create?
 
   def part_policy(record, policy_class = nil)
     (policy_class || Pundit::PolicyFinder.new(record).policy!).new(Current.user, record).tap do |found|

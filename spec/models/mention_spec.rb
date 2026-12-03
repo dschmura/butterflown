@@ -18,6 +18,45 @@ RSpec.describe Mention, type: :model, community_members: true do
       expect(described_class.of(person)).to eq([ mention ])
       expect(described_class.awaiting_answer_from(person)).to eq([ mention ])
     end
+
+    context "with a block between them and whoever mentioned them" do
+      let(:person) { community_member }
+      let(:adder) { community_member }
+      let!(:mention) { resource.mention(person: person, by: adder) }
+
+      it "leaves out a mention by someone they blocked after it was made" do
+        expect(described_class.of(person)).to eq([ mention ])
+
+        Block.create!(workspace: community, blocker: person, blocked: adder)
+
+        expect(described_class.of(person)).to be_empty
+        expect(described_class.awaiting_answer_from(person)).to be_empty
+      end
+
+      it "leaves out a mention by someone who blocked them, as every read leaves out a blocked person" do
+        Block.create!(workspace: community, blocker: adder, blocked: person)
+
+        expect(described_class.of(person)).to be_empty
+      end
+
+      it "leaves one out under an everywhere block made in another community, and not under a local one there" do
+        other = create(:workspace, max_members: 20)
+        [ person, adder ].each { |user| create(:membership, workspace: other, user: user) }
+        block = Block.create!(workspace: other, blocker: person, blocked: adder)
+        expect(described_class.of(person)).to eq([ mention ])
+
+        block.update!(everywhere: true)
+
+        expect(described_class.of(person)).to be_empty
+      end
+
+      it "keeps their mentions by anyone else" do
+        Block.create!(workspace: community, blocker: person, blocked: adder)
+        by_the_author = create(:memory, workspace: community, author: author, visibility: "community").resources.first.mention(person: person, by: author)
+
+        expect(described_class.of(person)).to eq([ by_the_author ])
+      end
+    end
   end
 
   it "keeps a typed name to a hundred characters" do

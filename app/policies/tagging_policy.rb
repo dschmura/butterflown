@@ -18,7 +18,7 @@ class TaggingPolicy < ApplicationPolicy
   def memory = record.memory
 
   def visible?
-    record.taggable.class.visible_to(user).exists?(record.taggable_id)
+    record.taggable.seen_by?(user) || record.taggable.class.visible_to(user).exists?(record.taggable_id)
   end
 
   def authored? = memory&.author_id == user&.id

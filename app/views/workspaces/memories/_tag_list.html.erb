@@ -1,0 +1,9 @@
+<%# locals: (tags:) -%>
+<%# A memory's or a reflection's tags, in a line under it. Nothing when it has none. -%>
+<% if tags.any? %>
+  <ul role="list" class="mt-6 flex flex-wrap gap-2" aria-label="<%= t("workspaces.memories.tag_list.label") %>" data-memory-tags>
+    <% tags.each do |tag| %>
+      <li class="rounded-full border border-border px-3 py-1 text-sm text-text-body"><%= tag.name %></li>
+    <% end %>
+  </ul>
+<% end %>

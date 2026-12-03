@@ -35,3 +35,16 @@ Tags are plain text, not encrypted, so they can be filtered on. They name events
 - **Nothing asked for** is everything the viewer can see.
 
 **Counts come from browsing too.** Any count of memories for a tag or a person (a filter's "12 memories") must be counted from `browse_for`, never from `Tag#taggings.count` or a mention count: those count memories the viewer can't see, and a count alone says something about them.
+
+## Screens
+
+- **On a memory's page** its tags sit in a line under it, and a reflection's under that reflection (`Memory::Reading#tags_on`, through `Tagging.visible_to`), inside any fold. They are words, not links: browsing by tag comes with browse and filter.
+- **"Tags"** is an action under the memory and under each reflection, offered when `TaggingPolicy#create?` allows.
+- **The Tags page** (`/memories/:id/tags`, `Memory::Tags`) lists the tags on the memory, and on the reflection it was opened from (`?part=`), with Remove for whoever added one and the memory's author (`TaggingPolicy#destroy?`). Its form adds one tag at a time: one of the community's words, or a new one typed.
+  - **The words offered** (`Memory::Tags#choices`) are the community's tags already on something the viewer can see, by name. A word only on what they can't see stays unknown to them. Typing one joins it without a sign, the same as typing a new word.
+  - **One the form wasn't offered** (another community's, or one only on what they can't see) is answered exactly as none chosen, so the answer never says where a word is.
+  - From eight words, the list gets a search box (`workspaces/memories/_people_filter`, with the tag wording). Without script the whole list stands alone.
+  - After adding or removing, focus lands on the heading of what the tag is on, and the notice names the word.
+  - Adding is rate-limited, like mentioning: `TagsController::TAGS_AT_A_TIME` in three minutes.
+- **Anonymous memories** take tags like any other, and who added one is never shown on these screens.
+- **Archived and suspended communities** refuse adding and removing tags (`Workspace#accepts_new_memories?`).

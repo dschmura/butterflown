@@ -30,6 +30,24 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
     expect(section("unnamed").at_css("[data-mention='#{taken_off.id}']")).to be_present
   end
 
+  it "leaves out a mention by someone they blocked, and it can't be answered" do
+    adder = member_in(community, user: create(:user, first_name: "Dev", last_name: "Shah"))
+    by_adder = memory.resources.first.mention(by: adder, person: me)
+    kept = mention_me(on: community_memory(community, author, body: "The bus home."))
+    Block.create!(workspace: community, blocker: me, blocked: adder)
+    sign_in(me)
+
+    get mentions_path
+
+    expect(parsed_page.at_css("[data-mention='#{by_adder.id}']")).to be_nil
+    expect(parsed_page.at_css("[data-mention='#{kept.id}']")).to be_present
+
+    patch mention_path(by_adder), params: { answer: "approve" }
+
+    expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
+    expect(by_adder.reload).to be_pending
+  end
+
   it "says so when nobody has mentioned them" do
     sign_in(me)
 

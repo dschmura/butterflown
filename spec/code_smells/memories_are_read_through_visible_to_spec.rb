@@ -52,7 +52,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/controllers/mentions_controller.rb" => "reads the person's own mentions through Mention.of, which reads through MemoryResource.visible_to",
     "app/models/my_butterflown.rb" => "counts the person's own waiting mentions through Mention.awaiting_answer_from, which reads through visible_to",
     "app/helpers/taking_part_helper.rb" => "builds an unsaved mention on a part already shown, to ask MentionPolicy; reads nothing",
-    "app/views/workspaces/memories/mentions/index.html.erb" => "builds an unsaved mention on a part already read through visible_to, to ask MentionPolicy"
+    "app/views/workspaces/memories/mentions/index.html.erb" => "builds an unsaved mention on a part already read through visible_to, to ask MentionPolicy",
+    "app/models/memory/tags.rb" => "reads a memory's reflection through MemoryResource.visible_to and its tags through Tagging.visible_to",
+    "app/controllers/workspaces/memories/tags_controller.rb" => "reads the memory and its reflection through visible_to, and taggings through Tagging.visible_to"
   }
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
@@ -60,7 +62,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     Composing: "the rules of the author's form; its constants read nothing",
     Credit: "a name for a person; reads one membership",
     Feed: "builds feed cards from memories already read through visible_to",
-    Reading: "reads one memory's resources, comments and mentions through visible_to",
+    Reading: "reads one memory's resources, comments, mentions and tags through visible_to",
     Reflecting: "the writer's own parts on a memory already read through visible_to; ReflectionPolicy guards it",
     Linking: "its constants set how far a chain is read and how many choices the picker offers"
   }
@@ -68,6 +70,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that
   # only opens a namespace is never a read.
   allowed_methods = {
+    "app/helpers/tags_helper.rb" => {
+      tag_target_heading: "asks whether a tag's target is the memory already shown, to name it; reads nothing"
+    },
     "app/helpers/memories_helper.rb" => {
       memory_form_errors: "reads the errors on the people the author named, on their own form"
     },

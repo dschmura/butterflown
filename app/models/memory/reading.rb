@@ -56,6 +56,13 @@ class Memory
       end
     end
 
+    # The tags on the memory, or on one of its reflections, by name, read once for the page.
+    def tags_on(record)
+      @tags_on ||= Tagging.visible_to(@viewer).where(taggable: [ memory, *resources.select(&:reflection?) ]).includes(:tag).to_a
+        .group_by { |tagging| [ tagging.taggable_type, tagging.taggable_id ] }
+      @tags_on.fetch([ record.class.name, record.id ], []).map(&:tag).sort_by(&:normalized_name)
+    end
+
     # Folded behind one line for a viewer who blocked its writer, never when credited anonymously, where the fold
     # would say who wrote it. A writer's block against the viewer already hides it through visible_to.
     def folded?(record)

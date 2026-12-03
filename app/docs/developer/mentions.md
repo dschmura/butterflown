@@ -53,7 +53,7 @@ A member the author mentioned sees the memory, through a grant in `Memory.visibl
 
 Only the author's mentions grant sight. Anyone else can only mention people who can already see the memory, so their mentions add nothing; and if they granted sight, a mention made while a memory was shared with the community would hold it open after the author narrowed it.
 
-The mentioned person's own mentions come through `Mention.of(user)`: every mention of them they can still answer, counting a memory they hid for themselves (hiding it must not let a mention lapse unseen), and none in a community whose joining steps they haven't finished, whose pages wait for those steps. `Mention.awaiting_answer_from(user)` is its pending ones.
+The mentioned person's own mentions come through `Mention.of(user)`: every mention of them they can still answer, counting a memory they hid for themselves (hiding it must not let a mention lapse unseen), and none in a community whose joining steps they haven't finished, whose pages wait for those steps. A mention made by someone with a block between them, either way, in that community or everywhere, isn't among them: its name is off already, and a block keeps that person out of everything they read. `Mention.awaiting_answer_from(user)` is its pending ones.
 
 Reads of mentions go through `Mention.visible_to(user)`, which keeps mentions on resources the viewer can't see out of lists such as My mentions: mentions on memories they can't see, and on resources moderation hid or they hid for themselves ([Moderation](moderation)). The read guard covers `Mention` and `mentions` too. It filters by resource, not by state, so pending and unnamed mentions come back with their rows: anything that shows a name asks `name_shown?`.
 
