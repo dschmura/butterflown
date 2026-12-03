@@ -40,6 +40,74 @@ RSpec.describe Tagging, type: :model, community_members: true do
       expect(Tag.count).to eq(0)
     end
 
+    it "takes the word someone else saved a moment before, when both save the same new word at once" do
+      raced = false
+      allow(Tag).to receive(:for).and_wrap_original do |original, *args, **options|
+        original.call(*args, **options).tap do |tag|
+          next if raced || tag.persisted?
+
+          raced = true
+          Tag.create!(workspace: community, name: "Spring Musical")
+          tag.define_singleton_method(:valid?) { |*| true }
+          tag.define_singleton_method(:save!) { |*| raise ActiveRecord::RecordNotUnique, "UNIQUE constraint failed: tags.normalized_name" }
+        end
+      end
+
+      tagging = memory.tag_with("spring musical", by: author)
+
+      expect(tagging).to be_persisted
+      expect(memory.taggings.size).to eq(1)
+      expect(Tag.where(workspace: community).pluck(:name)).to eq([ "Spring Musical" ])
+      expect(memory.reload.tags.map(&:name)).to eq([ "Spring Musical" ])
+    end
+
+    it "takes the word someone else saved between finding none and checking the new one" do
+      raced = false
+      allow(Tag).to receive(:for).and_wrap_original do |original, *args, **options|
+        original.call(*args, **options).tap do |tag|
+          next if raced || tag.persisted?
+
+          raced = true
+          Tag.create!(workspace: community, name: "Spring Musical")
+        end
+      end
+
+      tagging = memory.tag_with("spring musical", by: author)
+
+      expect(tagging).to be_persisted
+      expect(memory.taggings.size).to eq(1)
+      expect(Tag.where(workspace: community).pluck(:name)).to eq([ "Spring Musical" ])
+    end
+
+    it "answers as already there when the same tag lands on it at the same moment" do
+      create(:tag, workspace: community, name: "1998")
+      raced = false
+      allow(Tag).to receive(:for).and_wrap_original do |original, *args, **options|
+        original.call(*args, **options).tap do
+          next if raced
+
+          raced = true
+          expect(memory.tag_with("1998", by: viewer)).to be_persisted
+        end
+      end
+
+      tagging = memory.tag_with("1998", by: author)
+
+      expect(tagging).not_to be_persisted
+      expect(tagging.errors.of_kind?(:tag_id, :taken)).to be(true)
+      expect(memory.taggings.count).to eq(1)
+    end
+
+    it "holds up to #{Tagging::PER_ITEM} tags on a memory or a resource, and says so past that" do
+      Tagging::PER_ITEM.times { |n| memory.tag_with("Word #{n}", by: author) }
+
+      over = memory.tag_with("One more", by: author)
+
+      expect(over).not_to be_persisted
+      expect(over.errors.of_kind?(:tag_id, :too_many)).to be(true)
+      expect(memory.resources.first.tag_with("One more", by: author)).to be_persisted
+    end
+
     it "plants no tag in the vocabulary when the tagging itself is refused" do
       memory.tag_with("Spring Musical", by: author)
       foreign = create(:memory, workspace: create(:workspace), visibility: "community")

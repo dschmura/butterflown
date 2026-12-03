@@ -32,6 +32,11 @@ RSpec.describe Tag, type: :model do
       expect(normalized("Café")).to eq(normalized("Café"))
     end
 
+    it "drops zero-width and direction marks, which would make a word that looks the same into another" do
+      expect(normalized("​spring­musical‮")).to eq(normalized("springmusical"))
+      expect(create(:tag, workspace: community, name: "Jones‍ Hall⁦").name).to eq("Jones Hall")
+    end
+
     it "keeps the name as written, tidied" do
       expect(create(:tag, workspace: community, name: "  Spring  Musical ").name).to eq("Spring Musical")
     end

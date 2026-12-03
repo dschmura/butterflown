@@ -19,16 +19,14 @@
         <%= posted_on(memory) %>
         <%= render "workspaces/memories/audience", memory: memory %>
         <% if policy(memory).update? %>
-          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory),
-                class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory), class: quiet_link_classes %>
         <% end %>
       </p>
       <% if (upstream = @reading.follows) %>
         <p class="mt-2" data-follows-from>
-          <%= link_to workspace_memory_path(@workspace, upstream),
-                class: "inline-block min-h-input rounded py-2.5 text-base font-medium text-interactive hover:text-interactive-hover focus-ring" do %>
-            <span class="text-sm font-normal text-text-muted"><%= t(".follows_from") %></span>
-            <span><%= t(".follows_from_link", credit: credit_label(upstream.credit), date: l(upstream.created_at.to_date, format: :long)) %></span>
+          <%= link_to workspace_memory_path(@workspace, upstream), class: quiet_link_classes(flush: true) do %>
+            <span><span class="font-normal text-text-muted"><%= t(".follows_from") %></span>
+              <%= t(".follows_from_link", credit: credit_label(upstream.credit), date: l(upstream.created_at.to_date, format: :long)) %></span>
           <% end %>
         </p>
       <% end %>
@@ -56,7 +54,7 @@
         <% else %>
           <%= body %>
         <% end %>
-        <%= render "workspaces/memories/tag_list", tags: @reading.tags_on(memory) %>
+        <%= render "workspaces/memories/tag_list", tags: @reading.tags_on(memory), label: t("workspaces.memories.tag_list.on_memory") %>
       <% end %>
     </div>
     <% @reading.author_parts.each do |part| %>
@@ -100,13 +98,14 @@
         <% end %>
       </ol>
     <% else %>
-      <p class="mt-6 text-text-body"><%= t(".no_reflections") %></p>
+      <%= ui :empty_state, variant: :outlined, class: "mt-6", title: t(".no_reflections") %>
     <% end %>
   </section>
 
   <section class="mt-16" aria-labelledby="comments-heading" data-memory-comments>
     <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
-    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments") %>
+    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments"),
+          page_level: true %>
     <% if may_comment_on?(memory) %>
       <%= render "workspaces/memories/comment_form", memory: memory, comment: (@comment if @comment&.commentable == memory) %>
     <% end %>

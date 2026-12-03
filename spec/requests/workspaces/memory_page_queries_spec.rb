@@ -2,13 +2,6 @@ require "rails_helper"
 
 # The page asks a policy about every reflection and comment it shows; those answers must not cost a query each.
 RSpec.describe "The memory page's questions to the database", type: :request, community_members: true, taking_part: true do
-  def selects_for(path)
-    count = 0
-    counter = ->(*, payload) { count += 1 if payload[:sql].lstrip.start_with?("SELECT") && payload[:name] != "SCHEMA" }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get path }
-    count
-  end
-
   it "asks the same number of questions for one reflection and comment as for five" do
     community = lakeside
     author = member_in(community)

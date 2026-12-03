@@ -1,10 +1,28 @@
 # The words on a memory's Tags page and in its form. See /docs/developer/tags.
 module TagsHelper
-  # What a tag is on, in a heading: the memory itself, or whose reflection.
+  Choice = Data.define(:id, :name)
+
+  # What a tag is on, as a heading: the memory itself, or whose reflection.
   def tag_target_heading(target)
     return t("workspaces.memories.tags.target.memory") if target.is_a?(Memory)
 
     t("workspaces.memories.tags.target.reflection", credit: credit_label(target.credit))
+  end
+
+  # The same, inside a sentence.
+  def tag_target_name(target)
+    return t("workspaces.memories.tags.target.this_memory") if target.is_a?(Memory)
+
+    tag_target_heading(target)
+  end
+
+  # The community's words, after a first choice that picks none of them, so someone who means to type a new
+  # one is never stuck with a word they chose.
+  def tag_choices(tags) = [ Choice.new(id: "", name: t("workspaces.memories.tags.index.form.none")), *tags.choices ]
+
+  # The word to show chosen: theirs when it was offered, otherwise none.
+  def tag_choice_checked(tags, chosen_id)
+    tags.choices.any? { |tag| tag.id.to_s == chosen_id.to_s } ? chosen_id.to_s : ""
   end
 
   # Each refusal links to the field it is about.

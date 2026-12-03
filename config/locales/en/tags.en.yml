@@ -13,13 +13,15 @@ en:
             tag_id:
               format: "%{message}"
               taken: "It already has that tag. Choose another, or a different part."
+              too_many: "It has %{count} tags, as many as one memory or reflection holds. Take one off to add another."
 
   workspaces:
     memories:
       actions:
         tag: "Tags"
       tag_list:
-        label: "Tags"
+        on_memory: "Tags on this memory"
+        on_reflection: "Tags on %{credit}’s reflection"
       tag_filter:
         label: "Find a tag"
         hint: "Type part of the word. The list shows only the tags that match."
@@ -29,20 +31,22 @@ en:
       tags:
         target:
           memory: "The memory"
+          this_memory: "this memory"
           reflection: "%{credit}’s reflection"
         index:
           title: "Tags on %{credit}’s memory, %{community}"
           heading: "Tags"
-          lede: "Tags are this community’s words for finding memories: an event, a place, a year. A tag never names a person, and it never lets anyone see a memory they couldn’t see before."
+          lede: "Tags help people find memories. A tag is never a person’s name. Tagging a memory doesn’t change who can see it."
           none: "No tags yet."
           remove: "Remove"
           remove_what: "the tag %{name} on %{item}"
           back: "Back to the memory"
           form:
             heading: "Add a tag"
-            target_legend: "Which is it on?"
+            target_legend: "Add the tag to"
             choices_legend: "Choose one of this community’s tags"
-            choices_hint: "The tags already on memories you can see."
+            choices_hint: "The tags already on memories you can see, the most used first."
+            none: "None. I’ll type a new tag"
             new_label: "Or type a new tag"
             first_label: "Type a tag"
             new_hint: "A few words, up to 60 characters. Capitals and spacing don’t make a new tag: “spring musical” is “Spring Musical”."

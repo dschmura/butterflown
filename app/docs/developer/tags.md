@@ -10,7 +10,9 @@ A tag is a community's word for finding memories: a keyword or some context, suc
 
 ## A community's vocabulary
 
-`Tag.for(name, community:)` is that community's tag by that name, or a new one built but not saved. Case, spacing and Unicode form don't make a second tag: "Spring Musical", "  spring   musical ", a non-breaking space or full-width letters, and an accent typed as a combining mark or as one letter all land on one name (NFKC, then squished and downcased). The database holds one name per community. The same word in another community is another tag. A name is up to 60 characters, counted once tidied.
+`Tag.for(name, community:)` is that community's tag by that name, or a new one built but not saved. Case, spacing and Unicode form don't make a second tag: "Spring Musical", "  spring   musical ", a non-breaking space or full-width letters, and an accent typed as a combining mark or as one letter all land on one name (NFKC, then squished and downcased). Zero-width and direction marks (Unicode format characters, `\p{Cf}`) are dropped from the name and from its comparison, so a word that looks the same is the same word. The database holds one name per community. The same word in another community is another tag. A name is up to 60 characters (`Tag::NAME_LIMIT`), counted once tidied.
+
+Two people saving the same new word at once both end up on one tag: `tag_with` meets the database's one-name rule, finds the word the other saved, and tries once more.
 
 Tags are plain text, not encrypted, so they can be filtered on. They name events, places and years, not people.
 
@@ -41,10 +43,12 @@ Tags are plain text, not encrypted, so they can be filtered on. They name events
 - **On a memory's page** its tags sit in a line under it, and a reflection's under that reflection (`Memory::Reading#tags_on`, through `Tagging.visible_to`), inside any fold. They are words, not links: browsing by tag comes with browse and filter.
 - **"Tags"** is an action under the memory and under each reflection, offered when `TaggingPolicy#create?` allows.
 - **The Tags page** (`/memories/:id/tags`, `Memory::Tags`) lists the tags on the memory, and on the reflection it was opened from (`?part=`), with Remove for whoever added one and the memory's author (`TaggingPolicy#destroy?`). Its form adds one tag at a time: one of the community's words, or a new one typed.
-  - **The words offered** (`Memory::Tags#choices`) are the community's tags already on something the viewer can see, by name. A word only on what they can't see stays unknown to them. Typing one joins it without a sign, the same as typing a new word.
+  - **The words offered** (`Memory::Tags#choices`) are the community's tags already on something the viewer can see, less memories by people they blocked, the most used there first, then by name, up to `Memory::Tags::CHOICES_LIMIT` (200). A word only on what they can't see stays unknown to them. Typing one joins it without a sign, the same as typing a new word, and so does typing a word past the 200.
+  - **The first choice picks none of them** ("None. I'll type a new tag"), so nobody is stuck with a word they chose. After "not both" the page comes back with none chosen and the typed word kept, so sending again adds it. A refused form is morphed into place, and the browser keeps a clicked radio clicked; `server_choice_controller.js` puts back what the server chose.
   - **One the form wasn't offered** (another community's, or one only on what they can't see) is answered exactly as none chosen, so the answer never says where a word is.
   - From eight words, the list gets a search box (`workspaces/memories/_people_filter`, with the tag wording). Without script the whole list stands alone.
   - After adding or removing, focus lands on the heading of what the tag is on, and the notice names the word.
-  - Adding is rate-limited, like mentioning: `TagsController::TAGS_AT_A_TIME` in three minutes.
+  - Adding is rate-limited, like mentioning: `TagsController::TAGS_AT_A_TIME` in three minutes. A memory, or a reflection, holds up to `Tagging::PER_ITEM` (20) tags.
+  - Each row's Remove is asked of `TaggingPolicy` with the target already in hand and the viewer's membership found once, so the page asks the database the same number of questions for one tag as for many (`spec/requests/workspaces/memory_tags_spec.rb`).
 - **Anonymous memories** take tags like any other, and who added one is never shown on these screens.
 - **Archived and suspended communities** refuse adding and removing tags (`Workspace#accepts_new_memories?`).
