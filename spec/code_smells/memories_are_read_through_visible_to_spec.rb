@@ -46,7 +46,13 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/workspace/memories.rb" => "declares the association and builds new memories",
     "app/models/memory_link.rb" => "defines the link: memory ids only, never shown without visible_to on both ends",
     "app/models/memory/linking.rb" => "reads link ids, and every memory at either end through visible_to",
-    "app/controllers/workspaces/memories/links_controller.rb" => "finds a link on a memory read through visible_to, for MemoryLinkPolicy"
+    "app/controllers/workspaces/memories/links_controller.rb" => "finds a link on a memory read through visible_to, for MemoryLinkPolicy",
+    "app/models/memory/people.rb" => "reads a memory's parts through MemoryResource.visible_to and their mentions through Mention.visible_to",
+    "app/controllers/workspaces/memories/mentions_controller.rb" => "reads the memory and its parts through visible_to, and mentions through Mention.visible_to",
+    "app/controllers/mentions_controller.rb" => "reads the person's own mentions through Mention.of, which reads through MemoryResource.visible_to",
+    "app/models/my_butterflown.rb" => "counts the person's own waiting mentions through Mention.awaiting_answer_from, which reads through visible_to",
+    "app/helpers/taking_part_helper.rb" => "builds an unsaved mention on a part already shown, to ask MentionPolicy; reads nothing",
+    "app/views/workspaces/memories/mentions/index.html.erb" => "builds an unsaved mention on a part already read through visible_to, to ask MentionPolicy"
   }
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.

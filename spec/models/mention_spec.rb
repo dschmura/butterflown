@@ -7,6 +7,25 @@ RSpec.describe Mention, type: :model, community_members: true do
   let(:resource) { memory.resources.first }
 
 
+  describe ".of" do
+    it "finds every mention of them they can still answer, and none in a community they are still joining" do
+      person = community_member
+      mention = resource.mention(person: person, by: author)
+      elsewhere = create(:workspace, max_members: 20)
+      create(:membership, workspace: elsewhere, user: person, joining_step: "mentions")
+      joining = create(:memory, workspace: elsewhere, visibility: "community").resources.first.mention(person: person, by: elsewhere.memberships.where.not(user: person).first.user)
+
+      expect(joining).to be_persisted
+      expect(described_class.of(person)).to eq([ mention ])
+      expect(described_class.awaiting_answer_from(person)).to eq([ mention ])
+    end
+  end
+
+  it "keeps a typed name to a hundred characters" do
+    expect(resource.mention(by: author, name: "x" * 101).errors.of_kind?(:typed_name, :too_long)).to be(true)
+    expect(resource.mention(by: author, name: "x" * 100)).to be_persisted
+  end
+
   describe "a new mention's state" do
     it "waits for someone who approves their mentions, for 14 days" do
       person = community_member

@@ -57,6 +57,14 @@ RSpec.describe TaggingPolicy, :community_members do
       expect([ viewer, author, community_member ].map { |user| described_class.new(user, record).destroy? }).to eq([ true, true, false ])
     end
 
+    it "keeps an archived community's tags as they are, and adds none" do
+      record = shared.tag_with("Spring Musical", by: author)
+      community.update!(archived_at: Time.current)
+
+      expect(described_class.new(author, record).destroy?).to be(false)
+      expect(described_class.new(author, tagging(author, on: shared)).create?).to be(false)
+    end
+
     it "refuses them from outside the memory's community, or once they have left it" do
       viewer = community_member
       record = shared.tag_with("Spring Musical", by: viewer)

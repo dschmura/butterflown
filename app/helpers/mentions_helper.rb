@@ -1,0 +1,37 @@
+module MentionsHelper
+  # The part someone is mentioned on, in a line: a photo by its description, words by their opening. Nothing of
+  # what they hid for themselves.
+  def mentioned_part(resource, hidden:)
+    return t("mentions.part.hidden") if hidden
+    return t("mentions.part.photo", alt: resource.alt_text) if resource.kind_photo?
+
+    excerpt = truncate(resource.body.to_s.squish, length: 120, separator: " ")
+    resource.reflection? ? t("mentions.part.reflection", credit: credit_label(resource.credit), words: excerpt) : excerpt
+  end
+
+  # Which part of a memory, as the People page names it.
+  def part_heading(resource)
+    return t("workspaces.memories.mentions.part.photo", alt: resource.alt_text) if resource.kind_photo?
+    return t("workspaces.memories.mentions.part.reflection", credit: credit_label(resource.credit)) if resource.reflection?
+
+    t("workspaces.memories.mentions.part.words")
+  end
+
+  # The form's errors, each linked to the choice it is about.
+  def mention_form_errors(mention, people)
+    mention.errors.map do |error|
+      href = case error.attribute
+      when :typed_name then "#mention_typed_name"
+      when :mentioned_user_id then people.choices.any? ? "#mention_mentioned_user_id_#{people.choices.first.id}" : "#mention_typed_name"
+      end
+      { message: error.full_message, href: href }
+    end
+  end
+
+  # A mention's name as a list on the memory shows it: the person's name in this community, or the name typed.
+  def mentioned_name(mention, community:)
+    return mention.typed_name if mention.mentioned_user.nil?
+
+    credit_label(Memory::Credit.of(mention.mentioned_user, community: community))
+  end
+end

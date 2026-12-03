@@ -41,7 +41,7 @@ Typed names are encrypted at rest and grant nothing.
 
 `MentionPolicy`:
 
-- **Mention:** open by default, within what each member's preset allows: anyone who can see the memory and whose preset allows it (`may_tag?`: one permission, named for tagging, covers both mentions and tags; readers and guests have neither), in the memory's own community. When the author limits it (`tag_rule: "author"`, which covers mentions and tags alike), only the author. Only the author may mention someone who can't already see the memory, because that widens its audience.
+- **Mention:** never on an anonymous memory, and nobody adds or takes one off in an archived community, which is read-only (the person mentioned still answers theirs). Otherwise open by default, within what each member's preset allows: anyone who can see the memory and whose preset allows it (`may_tag?`: one permission, named for tagging, covers both mentions and tags; readers and guests have neither), in the memory's own community. When the author limits it (`tag_rule: "author"`, which covers mentions and tags alike), only the author. Only the author may mention someone who can't already see the memory, because that widens its audience.
 - **Approve, remove my name, restore:** only the mentioned person.
 - **Delete:** whoever added it, and the memory's author, as current members acting from inside that community.
 
@@ -53,8 +53,19 @@ A member the author mentioned sees the memory, through a grant in `Memory.visibl
 
 Only the author's mentions grant sight. Anyone else can only mention people who can already see the memory, so their mentions add nothing; and if they granted sight, a mention made while a memory was shared with the community would hold it open after the author narrowed it.
 
+The mentioned person's own mentions come through `Mention.of(user)`: every mention of them they can still answer, counting a memory they hid for themselves (hiding it must not let a mention lapse unseen), and none in a community whose joining steps they haven't finished, whose pages wait for those steps. `Mention.awaiting_answer_from(user)` is its pending ones.
+
 Reads of mentions go through `Mention.visible_to(user)`, which keeps mentions on resources the viewer can't see out of lists such as My mentions: mentions on memories they can't see, and on resources moderation hid or they hid for themselves ([Moderation](moderation)). The read guard covers `Mention` and `mentions` too. It filters by resource, not by state, so pending and unnamed mentions come back with their rows: anything that shows a name asks `name_shown?`.
 
 Finding memories by the people mentioned in them is in [Tags](tags#finding-memories).
+
+## Screens
+
+- **People in a memory** (`/memories/:id/mentions`, "Mention someone" in the memory's actions, and in each reflection's with `?part=` set to it). `Memory::People` says what the page shows. Each part the viewer can see (the author's words and photos, and the reflection it was opened from) lists its mentions: a name that shows (`name_shown?`), for everyone; otherwise only the person mentioned ("you", with a link to answer), whoever added it ("added by you; their name isn't showing") and the author, who sees the word "Someone" in place of the name and may take it off, the same words whether it waits for an answer, was declined or a block keeps the name off. "Remove" goes with `MentionPolicy#destroy?`.
+- **Mentioning someone:** a part, when there is more than one; a person, from a list with a "Find a person" search from eight people on ([Screens](screens#sharing-a-memory)); or a typed name for someone who isn't a member. The author is offered themselves first and every member less anyone they blocked; anyone else only the people who can already see the memory, since only the author widens its audience. A typed name that is a current member's (`Memory::People#member_named`, any case or spacing) is refused with that member chosen in the list instead, so a mention of them asks their consent. Choosing no one and typing no name is refused in a plain line, and so is choosing a person and typing a name at once. A refused person reads "That person can't be mentioned here", whatever the reason, as the model's answer does. A typed name is up to 100 characters.
+- **Asked first:** when the author mentions someone who can't see a shared memory yet, a page (`new`) asks "Mention Cleo Park?" and says it lets them see it, before anything is saved. On a memory still "Only me", the page says the people mentioned won't be told, or see it, until it is shared.
+- **Your mentions** (`/mentions`, linked from "Mentions" on My Butterflown): `Mention.of(user)` by state, "Waiting for your answer", "Showing your name", "Your name is off", with Approve, Take my name off and Put my name back (`MentionPolicy#update?`). Someone else's mention is not found, like one that doesn't exist. A mention on something they hid for themselves keeps its words out of the list and still waits for an answer.
+- **Mention settings** (`/settings/mention_settings/edit`, in account Settings, linked from the joining step's "You can change this later"): "Approve my mentions" or "Okay appearing", for each community they belong to.
+- **Logs:** the person chosen and a typed name are filtered parameters (`:mentioned_user_id`, `:typed_name`).
 
 Not built yet: the record that stops anyone but the author re-mentioning a person the author removed, the change history, and notices and digests.

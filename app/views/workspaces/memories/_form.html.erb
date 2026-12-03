@@ -10,14 +10,7 @@
 <% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
 <% control = UI::FormBuilder::CHECKBOX_CLASSES %>
 <% hint = "ps-8 text-base leading-relaxed text-text-muted" %>
-<% duplicates = people.group_by(&:full_name).select { |_name, same| same.size > 1 }.values.flatten.map(&:id) %>
-<% roles = workspace.memberships.kept.where(user_id: duplicates).includes(:role).index_by(&:user_id) %>
-<% person_label = lambda do |person|
-     next person.full_name unless duplicates.include?(person.id)
-
-     membership = roles[person.id]
-     t("workspaces.memories.form.person_detail", name: person.full_name, role: membership.role.name, year: membership.created_at.year)
-   end %>
+<% labels = person_labels(people, workspace) %>
 <% draft_key = memory.persisted? ? dom_id(memory, :draft) : "#{dom_id(workspace)}:new_memory" %>
 <% rule = Struct.new(:value, :text, :hint) %>
 <%= form_with model: memory, url: memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_memories_path(workspace),
@@ -58,8 +51,10 @@
             <div class="ms-2.5 mt-3 border-l-2 border-border ps-6" data-memory-form-target="people">
               <% if people.any? %>
                 <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
-                <%= f.collection_checkboxes :person_ids, people, :id, person_label, include_hidden: false,
-                      label: t("workspaces.memories.form.people_legend"), help: t("workspaces.memories.form.people_hint") %>
+                <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter", count: people.size } do %>
+                  <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
+                        label: t("workspaces.memories.form.people_legend"), help: t("workspaces.memories.form.people_hint") %>
+                <% end %>
               <% else %>
                 <p class="text-base text-text-body"><%= t("workspaces.memories.form.no_people") %></p>
               <% end %>

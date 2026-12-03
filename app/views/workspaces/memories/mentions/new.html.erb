@@ -1,0 +1,28 @@
+<% credit = credit_label(@memory.credit) %>
+<% name = mentioned_name(@mention, community: @workspace) %>
+<% content_for(:title) { t(".title", name: name, community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit), href: workspace_memory_path(@workspace, @memory) },
+          { label: t("workspaces.memories.mentions.index.heading"), href: workspace_memory_mentions_path(@workspace, @memory) },
+          { label: t(".heading", name: name) }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading" tabindex="-1" autofocus><%= t(".heading", name: name) %></h1>
+  </header>
+  <div class="mt-6 max-w-prose space-y-4 text-base leading-relaxed text-text-body">
+    <p><%= t(".lede", name: name) %></p>
+    <p><%= t(".asked", name: name) %></p>
+  </div>
+  <%= form_with url: workspace_memory_mentions_path(@workspace, @memory), class: "mt-8 flex flex-wrap items-center gap-4" do |f| %>
+    <%= hidden_field_tag "mention[memory_resource_id]", @mention.memory_resource_id, id: nil %>
+    <%= hidden_field_tag "mention[mentioned_user_id]", @mention.mentioned_user_id, id: nil %>
+    <%= hidden_field_tag :confirmed, "1", id: nil %>
+    <%= f.submit t(".confirm", name: name) %>
+    <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_mentions_path(@workspace, @memory),
+          class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+  <% end %>
+</div>

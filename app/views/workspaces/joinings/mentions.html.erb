@@ -24,6 +24,9 @@
       <% t("workspaces.joinings.mentions.notes").each do |note| %>
         <li><%= note %></li>
       <% end %>
+      <li><%= t("workspaces.joinings.mentions.later_html",
+                link: link_to(t("workspaces.joinings.mentions.settings"), edit_settings_mention_settings_path,
+                  target: "_blank", rel: "noopener", class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded")) %></li>
     </ul>
     <%= form.submit t("workspaces.joinings.continue") %>
   <% end %>

@@ -75,6 +75,8 @@ Rails.application.routes.draw do
     resource :avatar, only: [ :show, :update, :destroy ]
     resource :theme_preference, only: [ :edit, :update ]
     resource :notification_preferences, only: [ :edit, :update ]
+    # How you appear when mentioned, chosen for each community you belong to. /docs/developer/mentions
+    resource :mention_settings, only: [ :edit, :update ]
     namespace :preferences do
       resource :timezone, only: [ :update ]
     end
@@ -143,6 +145,8 @@ Rails.application.routes.draw do
           resource :reflection, only: %i[new create edit update destroy]
           resources :comments, only: %i[create edit update destroy]
           resource :hide, only: %i[new create destroy]
+          # The people mentioned on its parts, and mentioning someone. /docs/developer/mentions
+          resources :mentions, only: %i[index new create destroy]
           # A memory that follows this one, which its upstream author can take off. /docs/developer/memories
           resources :links, only: :destroy
         end

@@ -14,3 +14,6 @@ resource :code_of_conduct, only: :show, path: "code-of-conduct"
 
 # My Butterflown: the signed-in home outside any community. /docs/developer/screens
 resource :home, only: :show
+
+# My mentions: every mention of you, to approve, take your name off or put it back. /docs/developer/mentions
+resources :mentions, only: %i[index update]

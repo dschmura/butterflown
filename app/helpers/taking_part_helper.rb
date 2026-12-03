@@ -14,6 +14,9 @@ module TakingPartHelper
     if part_policy(workspace.draft_memory(by: Current.user)).create?
       direct << { label: t("workspaces.memories.actions.follow"), href: new_workspace_memory_path(workspace, follows: memory.id) }
     end
+    if parts.any? && may_mention_in?(memory, parts.first)
+      direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
+    end
 
     more = []
     if part_policy(PersonalHide.new(user: Current.user, memory: memory)).create?
@@ -28,6 +31,9 @@ module TakingPartHelper
     workspace = memory.workspace
     direct = []
     direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-reflection-#{reflection.id}-body", about: :on, field: true } if may_comment_on?(reflection)
+    if may_mention_in?(memory, reflection)
+      direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory, part: reflection.id), about: :in }
+    end
 
     more = []
     if part_policy(PersonalHide.new(user: Current.user, memory_resource: reflection)).create?
@@ -69,6 +75,12 @@ module TakingPartHelper
   end
 
   # Policies as Pundit builds them, sharing the viewer's membership, found once for the page.
+  # Whether they may mention people in this memory; the same for each part they can see, so asked once a page.
+  def may_mention_in?(memory, part)
+    @may_mention ||= {}
+    @may_mention.fetch(memory.id) { @may_mention[memory.id] = part_policy(Mention.new(memory_resource: part, mentioned_by: Current.user)).create? }
+  end
+
   def part_policy(record, policy_class = nil)
     (policy_class || Pundit::PolicyFinder.new(record).policy!).new(Current.user, record).tap do |found|
       found.known_membership = viewer_membership

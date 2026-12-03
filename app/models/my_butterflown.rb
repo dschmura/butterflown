@@ -1,5 +1,5 @@
 # What taking part leaves on someone's My Butterflown, in the communities they still belong to, each read through
-# the model rule that owns it: requests to answer and made, reflections to keep, what they hid. /docs/developer/screens
+# the model rule that owns it: requests to answer and made, reflections to keep, mentions to answer, what they hid. /docs/developer/screens
 class MyButterflown
   def initialize(user)
     @user = user
@@ -37,7 +37,12 @@ class MyButterflown
       .includes(:contributor, memory: { workspace: :memberships }).order(:id).to_a
   end
 
-  def needs_you? = asked_of_you.any? || reflections_to_keep.any?
+  # Their mentions still waiting for an answer, in every community whose joining steps they've finished.
+  def mentions_waiting
+    @mentions_waiting ||= Mention.awaiting_answer_from(@user).count
+  end
+
+  def needs_you? = asked_of_you.any? || reflections_to_keep.any? || mentions_waiting.positive?
 
   def set_aside? = your_requests.any? || hidden_memories.any? || hidden_parts.any?
 
