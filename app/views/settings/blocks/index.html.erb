@@ -1,0 +1,32 @@
+<% content_for(:title) { t(".title") } %>
+<div class="page-container">
+  <%= render "shared/settings_page_header", title: t(".title"), description: t(".description") %>
+
+  <% if @blocks.empty? %>
+    <%= ui :empty_state, variant: :outlined, class: "mt-8", title: t(".none") %>
+  <% else %>
+    <ul role="list" class="mt-8 max-w-prose space-y-4" aria-label="<%= t(".list_label") %>">
+      <% @blocks.each do |block| %>
+        <% name = block.blocked.full_name %>
+        <li class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg border border-border p-4" data-block="<%= block.id %>">
+          <div>
+            <p class="font-medium text-text-heading" data-block-name><%= name %></p>
+            <p class="text-base text-text-body" data-block-where>
+              <%= block.everywhere ? t(".everywhere") : t(".in_community", community: block.workspace.name) %>
+            </p>
+          </div>
+          <div class="action-group">
+            <% widen = !block.everywhere %>
+            <%= button_to (widen ? t(".widen") : t(".narrow", community: block.workspace.name)),
+                  settings_block_path(block), method: :patch, params: { "block[everywhere]" => (widen ? "1" : "0") },
+                  aria: { label: widen ? t(".widen_label", name: name) : t(".narrow_label", name: name, community: block.workspace.name) },
+                  class: "btn-touch-target btn-text btn-text-interactive text-sm", form: { class: "inline" } %>
+            <%= button_to t(".unblock"), settings_block_path(block), method: :delete,
+                  aria: { label: t(".unblock_label", name: name) },
+                  class: "btn-touch-target btn-text btn-text-interactive text-sm", form: { class: "inline" } %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

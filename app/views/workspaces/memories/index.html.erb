@@ -32,6 +32,10 @@
     </section>
   <% end %>
 
+  <% if @block_prompts.any? %>
+    <%= render "workspaces/memories/block_prompts", prompts: @block_prompts, blocked_in: @blocked_in, workspace: @workspace %>
+  <% end %>
+
   <% if @may_share %>
     <%= render "workspaces/memories/prompt", workspace: @workspace %>
   <% end %>

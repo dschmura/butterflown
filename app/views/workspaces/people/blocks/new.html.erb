@@ -1,0 +1,34 @@
+<% name = @person.user.full_name %>
+<% content_for(:title) { t(".title", name: name, community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.people.index.heading"), href: workspace_people_path(@workspace) },
+          { label: name, href: workspace_person_path(@workspace, @person) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6 mb-8">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", name: name) %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".not_told", name: name) %></p>
+  </header>
+
+  <section aria-labelledby="block-effects-heading" class="max-w-prose">
+    <h2 id="block-effects-heading" class="text-lg font-medium text-text-heading"><%= t(".effects_heading") %></h2>
+    <ul role="list" class="mt-3 list-disc space-y-2 ps-5 text-base leading-relaxed text-text-body">
+      <% %w[their_sight your_feed mentions settings].each do |effect| %>
+        <li><%= t(".effects.#{effect}", name: name) %></li>
+      <% end %>
+    </ul>
+  </section>
+
+  <%= form_with model: @block, url: workspace_person_block_path(@workspace, @person), method: :post, scope: :block,
+        class: "mt-10 max-w-prose space-y-8" do |f| %>
+    <%= f.check_box :everywhere, label: t(".everywhere", name: name), help: t(".everywhere_hint") %>
+    <div class="flex flex-wrap items-center gap-4">
+      <%= f.submit t(".submit", name: name) %>
+      <%= link_to t(".cancel"), workspace_person_path(@workspace, @person), class: quiet_link_classes %>
+    </div>
+  <% end %>
+</div>

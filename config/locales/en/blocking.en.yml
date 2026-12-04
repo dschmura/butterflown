@@ -1,0 +1,101 @@
+en:
+  activerecord:
+    errors:
+      models:
+        block_report:
+          attributes:
+            reason:
+              format: "%{message}"
+              inclusion: "Choose what happened, or go back without telling the admins."
+            note:
+              format: "%{message}"
+              too_long: "Your note can be up to %{count} characters."
+
+  workspaces:
+    people:
+      person:
+        blocked: "Blocked by you"
+      show:
+        block: "Block %{name}"
+        blocked: "You blocked %{name}."
+        blocked_everywhere: "You blocked %{name} in every community you share."
+        blocked_lede: "%{name} hasn’t been told. Their memories stay out of your feed, and you can unblock them whenever you like."
+        unblock: "Unblock %{name}"
+        tell_admins: "Tell the admins"
+      blocks:
+        rate_limited: "You’ve blocked and unblocked a lot in the last hour. Try again later."
+        new:
+          title: "Block %{name}, %{community}"
+          crumb: "Block"
+          heading: "Block %{name}?"
+          not_told: "%{name} won’t be told, and you don’t need to give a reason. The admins only learn about it if you tell them."
+          effects_heading: "What changes"
+          effects:
+            their_sight: "%{name} can’t see your memories, or comment on them, and sees you without your name."
+            your_feed: "Their memories leave your feed. Anything of theirs you open anyway is folded, for you only."
+            mentions: "Neither of you can mention the other, and mentions between you show no name."
+            settings: "You can unblock %{name} from their page, or from Settings, whenever you like."
+          everywhere: "Also block %{name} in every community you share"
+          everywhere_hint: "Including any community either of you joins later."
+          submit: "Block %{name}"
+          cancel: "Cancel"
+        create:
+          blocked: "You blocked %{name}. They won’t be told."
+        destroy:
+          unblocked: "You unblocked %{name}. They won’t be told."
+      block_reports:
+        rate_limited: "You’ve sent a lot of reports in the last hour. Try again later."
+        already: "The admins already have your report about %{name}."
+        new:
+          title: "Tell the admins, %{community}"
+          crumb: "Tell the admins"
+          heading: "Do you want the admins to know?"
+          lede: "You never have to say. If you don’t, no reason is kept, and the admins never learn about this block."
+          name_shown: "If you do, they’ll see your name with your report, the way they see a flag."
+          reason: "What happened with %{name}?"
+          reasons:
+            harassment: "Harassment"
+            unwanted_contact: "Unwanted contact"
+            something_they_posted: "Something they posted"
+            other: "Something else"
+          note: "Anything else the admins should know (optional)"
+          note_hint: "Only the admins who handle your report will read it."
+          submit: "Tell the admins"
+          decline: "No, don’t tell them"
+        create:
+          sent: "The admins have your report about %{name}."
+    memories:
+      block_prompts:
+        heading: "Someone you blocked is here"
+        body: "You blocked %{name} in %{community}. They’re a member here too. Block them here as well?"
+        block: "Block %{name} here"
+        keep: "Don’t block them here"
+        keep_label: "Don’t block them here: %{name}"
+    block_prompts:
+      create:
+        blocked: "You blocked %{name} here too. They won’t be told."
+        kept: "We won’t ask about %{name} here again."
+
+  settings:
+    sidebar:
+      items:
+        blocks: "Blocked people"
+    blocks:
+      index:
+        title: "Blocked people"
+        description: "The people you’ve blocked, in each community. Nobody is told when you block, widen, narrow or unblock."
+        none: "You haven’t blocked anyone."
+        list_label: "People you’ve blocked"
+        in_community: "In %{community}"
+        everywhere: "In every community you share"
+        widen: "Block everywhere"
+        widen_label: "Block everywhere: %{name}"
+        narrow: "Only in %{community}"
+        narrow_label: "Only in %{community}: %{name}"
+        unblock: "Unblock"
+        unblock_label: "Unblock %{name}"
+      update:
+        everywhere: "%{name} is now blocked in every community you share."
+        in_community: "%{name} is now blocked only in %{community}."
+      destroy:
+        unblocked: "You unblocked %{name}. They won’t be told."

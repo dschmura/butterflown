@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_30_150000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_04_160000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -103,6 +103,17 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_150000) do
     t.index ["revealed_author_id"], name: "index_author_reveals_on_revealed_author_id"
     t.index ["revealed_by_id"], name: "index_author_reveals_on_revealed_by_id"
     t.index ["workspace_id"], name: "index_author_reveals_on_workspace_id"
+  end
+
+  create_table "block_prompts", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "user_id", null: false
+    t.integer "blocked_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_block_prompts_on_blocked_id"
+    t.index ["user_id"], name: "index_block_prompts_on_user_id"
+    t.index ["workspace_id", "user_id", "blocked_id"], name: "index_block_prompts_on_workspace_id_and_user_id_and_blocked_id", unique: true
   end
 
   create_table "block_reports", force: :cascade do |t|
@@ -706,6 +717,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_150000) do
   add_foreign_key "author_reveals", "users", column: "revealed_author_id", on_delete: :restrict
   add_foreign_key "author_reveals", "users", column: "revealed_by_id", on_delete: :restrict
   add_foreign_key "author_reveals", "workspaces", on_delete: :cascade
+  add_foreign_key "block_prompts", "users", column: "blocked_id", on_delete: :cascade
+  add_foreign_key "block_prompts", "users", on_delete: :cascade
+  add_foreign_key "block_prompts", "workspaces", on_delete: :cascade
   add_foreign_key "block_reports", "users", column: "reported_id", on_delete: :restrict
   add_foreign_key "block_reports", "users", column: "reporter_id", on_delete: :restrict
   add_foreign_key "block_reports", "users", column: "resolved_by_id", on_delete: :restrict

@@ -41,6 +41,8 @@ module SettingsNavigationHelper
         icon: :bell, active: current_page?(edit_settings_notification_preferences_path) },
       { label: t("settings.sidebar.items.mentions"), href: edit_settings_mention_settings_path,
         icon: :user_group, active: current_page?(edit_settings_mention_settings_path) },
+      { label: t("settings.sidebar.items.blocks"), href: settings_blocks_path,
+        icon: :no_symbol, active: current_page?(settings_blocks_path) },
       { label: t("settings.sidebar.items.security"), href: settings_connected_accounts_path,
         icon: :shield_check, active: current_page?(settings_connected_accounts_path) },
       { label: t("settings.sidebar.items.passkeys"), href: settings_passkeys_path,
