@@ -13,6 +13,12 @@ module MemberAdmin
         by: -> { Current.user.id },
         with: -> { redirect_to workspace_members_path(@workspace), alert: t("workspaces.moderation.rate_limited") }, **options
     end
+
+    # Removing for cause and clearing after it are routed like an item about that member: an admin with a block
+    # either way, or part of an open item with them, finds nothing to act on, the answer an unknown id gets.
+    def routed_like_an_item
+      before_action { raise ActiveRecord::RecordNotFound unless routing.acts_on_member?(Current.user, @membership.user_id) }
+    end
   end
 
   private
@@ -20,6 +26,8 @@ module MemberAdmin
   def set_membership
     @membership = @workspace.memberships.includes(:user, :role).find(params[:member_id])
   end
+
+  def routing = @routing ||= ::Moderation::Routing.new(@workspace)
 
   def record_page = workspace_member_record_path(@workspace, @membership)
 end

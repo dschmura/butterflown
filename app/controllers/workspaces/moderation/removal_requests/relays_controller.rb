@@ -2,11 +2,16 @@ module Workspaces
   module Moderation
     module RemovalRequests
       # Passing a request about an anonymous memory to its author, who answers without anyone learning who they are.
+      # It can't be taken back, so it asks first.
       class RelaysController < ApplicationController
         include WorkspaceScoped
         include ModerationItems
 
-        limits_changes
+        limits_changes only: :create
+
+        def new
+          @item = authorize(find_item(RemovalRequest, params[:removal_request_id]), :relay?)
+        end
 
         def create
           @item = find_item(RemovalRequest, params[:removal_request_id])

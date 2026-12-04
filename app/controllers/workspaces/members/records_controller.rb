@@ -8,7 +8,8 @@ module Workspaces
 
       def show
         authorize @membership, :moderation_history?
-        @history = ::Moderation::History.new(@membership, viewer: Current.user)
+        @history = ::Moderation::History.new(@membership, viewer: Current.user, routing: routing)
+        @acts_on_member = routing.acts_on_member?(Current.user, @membership.user_id)
       end
     end
   end

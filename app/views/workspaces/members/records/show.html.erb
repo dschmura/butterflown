@@ -10,7 +10,9 @@
         ] %>
   </div>
   <header class="mt-6">
-    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= person.full_name %></h1>
+    <%# After a change, focus lands here, where the page says what changed. %>
+    <%= tag.h1 person.full_name, class: "font-serif text-3xl sm:text-4xl text-text-heading focus:outline-none",
+          tabindex: ("-1" if flash[:notice]), autofocus: (true if flash[:notice]), data: { record_heading: true } %>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-place>
       <% if @membership.kept? %>
         <%= t(".here", role: @membership.role&.name, date: l(@membership.created_at.to_date, format: :long)) %>
@@ -47,47 +49,52 @@
     <% if flags.empty? && requests.empty? && reports.empty? && count.nil? %>
       <p class="mt-4 text-base text-text-body" data-history-empty><%= t(".history_empty") %></p>
     <% else %>
-      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+      <ul role="list" class="<%= moderation_list_classes %>">
         <% flags.each do |flag| %>
-          <li class="py-3" data-history-flag>
-            <%= link_to t(".flag", date: l(flag.created_at.to_date, format: :long), state: history_state(flag)),
-                  workspace_moderation_flag_path(@workspace, flag), class: quiet_link_classes(flush: true) %>
+          <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4" data-history-flag>
+            <%= link_to t(".flag", date: l(flag.created_at.to_date, format: :long)), workspace_moderation_flag_path(@workspace, flag),
+                  class: quiet_link_classes(flush: true) %>
+            <%= status_pill item_state(flag) %>
           </li>
         <% end %>
         <% requests.each do |request| %>
-          <li class="py-3" data-history-request>
-            <%= link_to t(".request", date: l(request.created_at.to_date, format: :long), outcome: t("workspaces.audit_logs.show.outcomes.#{request.outcome}")),
-                  workspace_moderation_removal_request_path(@workspace, request), class: quiet_link_classes(flush: true) %>
+          <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4" data-history-request>
+            <%= link_to t(".request", date: l(request.created_at.to_date, format: :long)), workspace_moderation_removal_request_path(@workspace, request),
+                  class: quiet_link_classes(flush: true) %>
+            <%= status_pill item_state(request) %>
           </li>
         <% end %>
         <% reports.each do |report| %>
-          <li class="py-3" data-history-report>
+          <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4" data-history-report>
             <%= link_to t(".report", date: l(report.created_at.to_date, format: :long), reason: t("workspaces.people.block_reports.new.reasons.#{report.reason}")),
                   workspace_moderation_block_report_path(@workspace, report), class: quiet_link_classes(flush: true) %>
+            <%= status_pill item_state(report) %>
           </li>
         <% end %>
         <% if count %>
-          <li class="py-3 text-base text-text-body" data-history-signal><%= t("workspaces.moderations.show.signal", name: person.full_name, count: count) %></li>
+          <li class="py-4 text-base text-text-body" data-history-signal><%= t("workspaces.moderations.show.signal", name: person.full_name, count: count) %></li>
         <% end %>
       </ul>
     <% end %>
   </section>
 
-  <% if member_policy.remove_for_cause? || member_policy.clear_memories_for_cause? %>
-    <section class="mt-10" aria-labelledby="record-steps">
+  <% removing = @acts_on_member && member_policy.remove_for_cause? %>
+  <% clearing = @acts_on_member && member_policy.clear_memories_for_cause? %>
+  <% if removing || clearing %>
+    <section class="mt-16 border-t border-border pt-8" aria-labelledby="record-steps" data-serious-steps>
       <h2 id="record-steps" class="text-xl font-medium text-text-heading"><%= t(".steps_heading") %></h2>
       <ul role="list" class="mt-4 max-w-prose space-y-6">
-        <% if member_policy.remove_for_cause? %>
+        <% if removing %>
           <li>
             <%= link_to t(".remove_for_cause", name: person.full_name), new_workspace_member_removal_for_cause_path(@workspace, @membership),
-                  class: quiet_link_classes(flush: true), "aria-describedby": "remove-hint" %>
+                  class: danger_link_classes, "aria-describedby": "remove-hint" %>
             <p id="remove-hint" class="mt-1 text-base text-text-body"><%= t(".remove_for_cause_hint") %></p>
           </li>
         <% end %>
-        <% if member_policy.clear_memories_for_cause? %>
+        <% if clearing %>
           <li>
             <%= link_to t(".clear", name: person.full_name), new_workspace_member_memory_clearing_path(@workspace, @membership),
-                  class: quiet_link_classes(flush: true), "aria-describedby": "clear-hint" %>
+                  class: danger_link_classes, "aria-describedby": "clear-hint" %>
             <p id="clear-hint" class="mt-1 text-base text-text-body"><%= t(".clear_hint") %></p>
           </li>
         <% end %>

@@ -1,17 +1,19 @@
 <%# locals: (item:) -%>
 <%# Where an item stands, and the reveal its reader made through it: the name is for them alone. -%>
-<% if item.open? %>
-  <% unless item.handled_by?(Current.user) %>
-    <p class="mt-4 max-w-prose text-base text-text-body" data-not-yours><%= t("workspaces.moderations.show.about_you") %></p>
+<div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+  <%= status_pill item_state(item), data: { item_state: true } %>
+  <% if item.open? && !item.handled_by?(Current.user) %>
+    <p class="text-base text-text-body" data-not-yours><%= t("workspaces.moderations.show.about_you") %></p>
   <% end %>
-<% else %>
-  <p class="mt-4 max-w-prose text-base text-text-body" data-closed>
-    <%= item.respond_to?(:outcome) && item.outcome ? t("workspaces.moderation.status.answered", outcome: t("workspaces.audit_logs.show.outcomes.#{item.outcome}")) : t("workspaces.moderation.status.closed") %>
-  </p>
+</div>
+<% others_reveals_through(item).each do |other| %>
+  <div role="note" class="<%= notice_card_classes(class: "mt-6") %> text-base text-text-body" data-others-reveal>
+    <%= t("workspaces.moderation.status.revealed_by_other", name: other.revealed_by.full_name, date: l(other.created_at.to_date, format: :long), reason: other.reason) %>
+  </div>
 <% end %>
 <% reveal = my_reveal_through(item) %>
 <% if reveal&.revealed_author %>
-  <p class="<%= notice_card_classes %> text-base text-text-heading" data-revealed>
+  <div role="note" class="<%= notice_card_classes(class: "mt-6") %> text-base text-text-heading" data-revealed>
     <%= t("workspaces.moderation.status.revealed", name: reveal.revealed_author.full_name, date: l(reveal.created_at.to_date, format: :long)) %>
-  </p>
+  </div>
 <% end %>

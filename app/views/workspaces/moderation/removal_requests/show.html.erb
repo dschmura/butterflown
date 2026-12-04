@@ -11,11 +11,12 @@
         ] %>
   </div>
   <header class="mt-6">
-    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", whose: whose) %></h1>
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading">
+      <%= t(".heading", whose: whose) %><% if request_item.open? && request_item.hid_at %><span class="block text-xl text-text-body"><%= t("workspaces.moderation.hidden_now") %></span><% end %>
+    </h1>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body">
       <% if request_item.open? %>
-        <%= request_item.due_at.past? ? t(".overdue", date: l(request_item.created_at.to_date, format: :long)) :
-              t(".asked", date: l(request_item.created_at.to_date, format: :long), due: l(request_item.due_at.to_date, format: :long)) %>
+        <%= t(".asked", date: l(request_item.created_at.to_date, format: :long)) %> <%= clock_words(request_item) %>.
       <% else %>
         <%= t(".asked_on", date: l(request_item.created_at.to_date, format: :long)) %>
       <% end %>
@@ -61,34 +62,8 @@
           url: workspace_moderation_removal_request_decision_path(@workspace, request_item) %>
   <% end %>
 
-  <% hide = item_policy.hide_now? && request_item.hid_at.nil? %>
-  <% reveal = item_policy.reveal? && !AuthorReveal.exists?(moderation_item: request_item, revealed_by: Current.user) %>
-  <% if hide || item_policy.relay? || reveal %>
-    <section class="mt-10" aria-labelledby="item-more">
-      <h2 id="item-more" class="text-xl font-medium text-text-heading"><%= t("workspaces.moderation.more.heading") %></h2>
-      <ul role="list" class="mt-4 max-w-prose space-y-6">
-        <% if hide %>
-          <li>
-            <%= button_to t("workspaces.moderation.more.hide"), workspace_moderation_removal_request_hide_path(@workspace, request_item),
-                  class: "btn-secondary", "aria-describedby": "hide-hint" %>
-            <p id="hide-hint" class="mt-2 text-base text-text-body"><%= t("workspaces.moderation.more.hide_hint") %></p>
-          </li>
-        <% end %>
-        <% if item_policy.relay? %>
-          <li>
-            <%= button_to t(".relay"), workspace_moderation_removal_request_relay_path(@workspace, request_item),
-                  class: "btn-secondary", "aria-describedby": "relay-hint" %>
-            <p id="relay-hint" class="mt-2 text-base text-text-body"><%= t(".relay_hint") %></p>
-          </li>
-        <% end %>
-        <% if reveal %>
-          <li>
-            <%= link_to t("workspaces.moderation.more.reveal"), new_workspace_moderation_removal_request_reveal_path(@workspace, request_item),
-                  class: quiet_link_classes(flush: true), "aria-describedby": "reveal-hint" %>
-            <p id="reveal-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.moderation.more.reveal_hint") %></p>
-          </li>
-        <% end %>
-      </ul>
-    </section>
-  <% end %>
+  <%= render "workspaces/moderation/other_steps",
+        hide_url: (workspace_moderation_removal_request_hide_path(@workspace, request_item) if item_policy.hide_now? && request_item.hid_at.nil?),
+        relay_url: (new_workspace_moderation_removal_request_relay_path(@workspace, request_item) if item_policy.relay?),
+        reveal_url: (new_workspace_moderation_removal_request_reveal_path(@workspace, request_item) if item_policy.reveal? && my_reveal_through(request_item).nil?) %>
 </div>

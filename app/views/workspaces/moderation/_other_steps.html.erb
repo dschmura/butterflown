@@ -1,0 +1,27 @@
+<%# locals: (hide_url: nil, relay_url: nil, reveal_url: nil) -%>
+<%# The steps beside an answer, each saying whether it can be undone; one that can't asks first on a page of its own. -%>
+<% if hide_url || relay_url || reveal_url %>
+  <section class="mt-10" aria-labelledby="item-more">
+    <h2 id="item-more" class="text-xl font-medium text-text-heading"><%= t("workspaces.moderation.more.heading") %></h2>
+    <ul role="list" class="mt-4 max-w-prose space-y-6">
+      <% if hide_url %>
+        <li>
+          <%= button_to t("workspaces.moderation.more.hide"), hide_url, class: "btn-secondary btn-touch-target", "aria-describedby": "hide-hint" %>
+          <p id="hide-hint" class="mt-2 text-base leading-relaxed text-text-body"><%= t("workspaces.moderation.more.hide_hint") %></p>
+        </li>
+      <% end %>
+      <% if relay_url %>
+        <li>
+          <%= link_to t("workspaces.moderation.more.relay"), relay_url, class: quiet_link_classes(flush: true), "aria-describedby": "relay-hint" %>
+          <p id="relay-hint" class="mt-1 text-base leading-relaxed text-text-body"><%= t("workspaces.moderation.more.relay_hint") %></p>
+        </li>
+      <% end %>
+      <% if reveal_url %>
+        <li>
+          <%= link_to t("workspaces.moderation.more.reveal"), reveal_url, class: quiet_link_classes(flush: true), "aria-describedby": "reveal-hint" %>
+          <p id="reveal-hint" class="mt-1 text-base leading-relaxed text-text-body"><%= t("workspaces.moderation.more.reveal_hint") %></p>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

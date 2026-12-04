@@ -141,7 +141,7 @@ Rails.application.routes.draw do
           scope module: :removal_requests do
             resource :decision, only: :create
             resource :hide, only: :create
-            resource :relay, only: :create
+            resource :relay, only: %i[new create]
             resource :reveal, only: %i[new create]
           end
         end

@@ -1,27 +1,19 @@
 <%# locals: (item:, url:) -%>
-<%# Removed, changed or kept: the words removal requests and flags share, each with what it does. -%>
-<% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
-<% control = UI::FormBuilder::CHECKBOX_CLASSES %>
+<%# Removed, changed or kept, each its own button naming the answer, with what it does beside it. -%>
 <% missing = item.errors[:outcome].any? ? [ t("workspaces.moderation.outcome.missing") ] : [] %>
 <section class="mt-10" aria-labelledby="outcome-heading">
   <h2 id="outcome-heading" class="text-xl font-medium text-text-heading"><%= t("workspaces.moderation.outcome.heading") %></h2>
-  <%= form_with url: url, method: :post, class: "mt-4 max-w-prose space-y-6", data: { outcome_form: true } do %>
-    <%= render UI::ErrorSummaryComponent.new(items: missing.map { |message| { message: message, href: "#outcome_removed" } }) %>
-    <%= tag.fieldset class: "space-y-3", "aria-describedby": ("outcome-error" if missing.any?) do %>
-      <legend class="text-base font-medium text-text-heading"><%= t("workspaces.moderation.outcome.legend") %></legend>
-      <% if missing.any? %>
-        <p id="outcome-error" class="text-base text-danger"><%= missing.first %></p>
-      <% end %>
+  <p class="mt-1 max-w-prose text-base text-text-body"><%= t("workspaces.moderation.outcome.lede") %></p>
+  <%= form_with url: url, method: :post, class: "mt-4 max-w-prose", data: { outcome_form: true } do %>
+    <%= render UI::ErrorSummaryComponent.new(items: missing.map { |message| { message: message, href: "#outcome-removed" } }) %>
+    <ul role="list" class="space-y-5">
       <% %w[removed changed kept].each do |outcome| %>
-        <div>
-          <label class="<%= row %>">
-            <%= radio_button_tag :outcome, outcome, false, class: control, "aria-describedby": "outcome_#{outcome}_hint" %>
-            <span><%= t("workspaces.moderation.outcome.#{outcome}") %></span>
-          </label>
-          <p id="outcome_<%= outcome %>_hint" class="ps-8 text-base leading-relaxed text-text-body"><%= t("workspaces.moderation.outcome.#{outcome}_hint") %></p>
-        </div>
+        <li>
+          <%= button_tag t("workspaces.moderation.outcome.#{outcome}"), type: "submit", name: "outcome", value: outcome, id: "outcome-#{outcome}",
+                class: "btn-secondary btn-touch-target", "aria-describedby": "outcome-#{outcome}-hint" %>
+          <p id="outcome-<%= outcome %>-hint" class="mt-2 text-base leading-relaxed text-text-body"><%= t("workspaces.moderation.outcome.#{outcome}_hint") %></p>
+        </li>
       <% end %>
-    <% end %>
-    <%= submit_tag t("workspaces.moderation.outcome.submit"), class: "btn-primary btn-touch-target" %>
+    </ul>
   <% end %>
 </section>

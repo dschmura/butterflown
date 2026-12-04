@@ -3,14 +3,9 @@ require "rails_helper"
 # An admin's view of one member: their moderation record, routed like the queue; their preset; removing them for
 # cause; and clearing what they posted afterwards. /docs/developer/moderation
 RSpec.describe "A member's record", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:pat) { person_in(community, "Pat", "Lind", :admin) }
-  let(:sam) { person_in(community, "Sam", "Hale", :admin) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
+  include_context "with a moderation cast"
   let(:ana_here) { membership_of(ana, community) }
 
-  before { sam }
 
   it "lists the flags against what they posted, upheld requests and block reports, each linking to its page" do
     memory = community_memory(community, ana, body: "The regatta.")
@@ -58,13 +53,71 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
     expect(ActivityLog.where(trackable: ana_here, action: "membership.updated", visibility: "admin")).to exist
   end
 
-  it "refuses a preset that isn't one" do
+  it "refuses a preset that isn't one, a role's name included" do
     sign_in(pat)
 
-    patch workspace_member_preset_path(community, ana_here), params: { membership: { preset: "owner" } }
+    %w[owner admin].each do |preset|
+      patch workspace_member_preset_path(community, ana_here), params: { membership: { preset: preset } }
 
-    expect(flash[:alert]).to eq(I18n.t("workspaces.members.presets.update.unknown"))
-    expect(ana_here.reload.preset).not_to eq("owner")
+      expect(flash[:alert]).to eq(I18n.t("workspaces.members.presets.update.unknown"))
+    end
+    expect(ana_here.reload.preset).to eq("contributor")
+  end
+
+  it "refuses an admin acting on the owner: preset, removal for cause and clearing, the owner unchanged" do
+    owner_here = membership_of(person_in(community, "Lee", "Park", :owner), community)
+    sign_in(pat)
+
+    patch workspace_member_preset_path(community, owner_here), params: { membership: { preset: "reader" } }
+    expect_refused(community)
+    post workspace_member_removal_for_cause_path(community, owner_here), params: { removal: { removal_reason: "x" } }
+    expect_refused(community)
+    post workspace_member_memory_clearing_path(community, owner_here), params: { clearing: { understood: "1" } }
+    expect_refused(community)
+
+    expect(owner_here.reload).to have_attributes(discarded_at: nil, departure: nil)
+  end
+
+  it "steps an admin with a block either way with the member past removing and clearing, the answer an unknown member gets" do
+    Block.create!(workspace: community, blocker: ana, blocked: pat)
+    sign_in(pat)
+
+    get workspace_member_record_path(community, ana_here)
+    expect(parsed_page.at_css("[data-serious-steps]")).to be_nil
+    answers = [
+      answer_of(new_workspace_member_removal_for_cause_path(community, ana_here)),
+      answer_of { post workspace_member_removal_for_cause_path(community, ana_here), params: { removal: { removal_reason: "x" } } },
+      answer_of(new_workspace_member_removal_for_cause_path(community, Membership.maximum(:id) + 1))
+    ]
+
+    expect(answers.uniq).to eq([ [ 302, root_url, I18n.t("errors.not_found") ] ])
+    expect(ana_here.reload).to be_kept
+  end
+
+  it "doesn't step an admin past a member whose anonymous memory they flagged, which would name its author" do
+    flag_on(community_memory(community, ana, body: "The boathouse.", anonymous: true), by: pat)
+    sign_in(pat)
+
+    get new_workspace_member_removal_for_cause_path(community, ana_here)
+
+    expect(response).to have_http_status(:ok)
+  end
+
+  it "refuses removing for cause in an archived community" do
+    community.archive!
+    sign_in(pat)
+
+    post workspace_member_removal_for_cause_path(community, ana_here), params: { removal: { removal_reason: "x" } }
+
+    expect_refused(community)
+    expect(ana_here.reload).to be_kept
+  end
+
+  it "steps an admin past removing someone they are in an open named item with" do
+    flag_on(community_memory(community, ana, body: "The regatta."), by: pat)
+    sign_in(pat)
+
+    expect(answer_of(new_workspace_member_removal_for_cause_path(community, ana_here))).to eq([ 302, root_url, I18n.t("errors.not_found") ])
   end
 
   describe "removing for cause" do
@@ -95,20 +148,26 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
       expect(response.body).not_to include("Unnamed.")
 
       post workspace_member_memory_clearing_path(community, ana_here)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(parsed_page.at_css("[data-slot=error-summary]").text)
+        .to include(I18n.t("activerecord.errors.models.membership.attributes.understood.accepted"))
+      expect(named.reload.discarded_at).to be_nil
+
+      post workspace_member_memory_clearing_path(community, ana_here), params: { clearing: { understood: "1" } }
 
       expect(flash[:notice]).to eq(I18n.t("workspaces.members.memory_clearings.create.cleared", name: "Ana Ruiz"))
       expect([ named.reload, anonymous.reload ].map(&:discarded_at)).to all(be_present)
-      expect(ActivityLog.where(action: "membership.memories_cleared")).to exist
+      expect(ActivityLog.where(action: "membership.memories_cleared").sole).to have_attributes(actor: pat, metadata: { "cleared_by" => pat.id })
     end
 
     it "refuses clearing before a removal for cause, and removing an admin's own place" do
       sign_in(pat)
 
-      post workspace_member_memory_clearing_path(community, ana_here)
+      post workspace_member_memory_clearing_path(community, ana_here), params: { clearing: { understood: "1" } }
       expect_refused(community)
 
       post workspace_member_removal_for_cause_path(community, membership_of(pat, community)), params: { removal: { removal_reason: "x" } }
-      expect_refused(community)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
       expect(membership_of(pat, community)).to be_kept
     end
   end

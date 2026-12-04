@@ -20,6 +20,15 @@ module Moderation
 
     def routed_to?(user, involving:) = handlers(involving: involving).include?(user)
 
+    def admin_ids = admins.map(&:id)
+
+    # Whether an admin acts on one member's place here: routed to them as an item about that member would be, and
+    # not part of an open named item with them. Anonymous items don't count, or stepping aside would name an author.
+    def acts_on_member?(admin, member_id)
+      admins_for(involving: [ member_id ]).include?(admin) &&
+        open_named_items_about(member_id).none? { |item| item.involved_ids(routing: self).include?(admin.id) }
+    end
+
     private
 
     # People or their ids: a page routing many items passes ids, so nobody is loaded to route them.
@@ -30,6 +39,13 @@ module Moderation
     end
 
     def operators = @operators ||= Moderation.operators
+
+    def open_named_items_about(id)
+      here = { workspace_id: @workspace.id }
+      Flag.open.where(here).where(anonymous: false).where("flagger_id = :id OR flagged_author_id = :id", id: id).to_a +
+        RemovalRequest.open.where(here).where(anonymous: false).where("requester_id = :id OR resource_author_id = :id", id: id).to_a +
+        BlockReport.open.where(here).where("reporter_id = :id OR reported_id = :id", id: id).to_a
+    end
 
     def blocked_with?(admin_id, involved_ids) = involved_ids.any? { |id| pairs.include?([ admin_id, id ].sort) }
 

@@ -15,7 +15,7 @@ module Moderation
       routing = Routing.new(@workspace)
       ActivityLog.where(workspace: @workspace, trackable_type: TRACKABLES).includes(:trackable)
         .order(created_at: :desc, id: :desc)
-        .select { |row| row.trackable && routing.routed_to?(@admin, involving: row.trackable.involved_ids) }
+        .select { |row| row.trackable && routing.routed_to?(@admin, involving: row.trackable.involved_ids(routing: routing)) }
     end
   end
 end

@@ -57,7 +57,7 @@ class RemovalRequest < ApplicationRecord
   def involved = [ requester, resource_author, hidden_author ]
 
   # The same, by id, for a page routing many items without loading who they are.
-  def involved_ids = [ requester_id, resource_author_id, hidden_author_id ]
+  def involved_ids(routing: nil) = [ requester_id, resource_author_id, hidden_author_id ]
 
   def raised_by = requester
 
@@ -128,11 +128,12 @@ class RemovalRequest < ApplicationRecord
     AuthorHistory.new(asked_at: created_at, answer: author_kept_at ? "kept" : "no answer", answered_at: author_kept_at, note: author_note)
   end
 
-  def handlers
-    answered_by_admins? ? Moderation.handlers(workspace, involving: involved) : []
+  # A page routing many items passes one Routing; an act passes none, so it re-reads who handles it.
+  def handlers(routing: nil)
+    answered_by_admins? ? (routing || Moderation::Routing.new(workspace)).handlers(involving: involved_ids(routing: routing)) : []
   end
 
-  def handled_by?(user) = user.present? && handlers.include?(user)
+  def handled_by?(user, routing: nil) = user.present? && handlers(routing: routing).include?(user)
 
   # Who sees "removal requested" on the resource while it is open.
   def shown_to?(user)

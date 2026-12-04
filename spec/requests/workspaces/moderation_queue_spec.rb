@@ -3,12 +3,7 @@ require "rails_helper"
 # The admins' moderation queue: what one admin has to handle in one community, read through Moderation::Queue, so
 # it routes exactly as the model does. /docs/developer/moderation
 RSpec.describe "The moderation queue", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:pat) { person_in(community, "Pat", "Lind", :admin) }
-  let(:sam) { person_in(community, "Sam", "Hale", :admin) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-  let(:memory) { community_memory(community, ana, body: "The regatta, the year it rained.") }
+  include_context "with a moderation cast"
 
   def items_listed(kind) = parsed_page.css("[data-queue='#{kind}'] [data-queue-item]").map { |item| item["data-queue-item"].to_i }
 
@@ -43,15 +38,25 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
     expect(parsed_page.at_css("[data-queue-empty]")).to be_present
   end
 
-  it "shows the 3-day clock, and says when a request is past it" do
+  it "words the 3-day clock in the link's description: due, due today, then overdue, the oldest first" do
     sam
     request = RemovalRequest.create!(memory_resource: memory.resources.first, requester: ben, recipients: "admins", reason: "x")
+    newer = travel_to(1.day.from_now) do
+      RemovalRequest.create!(memory_resource: memory.resources.first, requester: person_in(community, "Cleo", "Marsh"), recipients: "admins", reason: "x")
+    end
     sign_in(pat)
+    clock = lambda do |at|
+      travel_to(at) { get workspace_moderation_path(community) }
+      item = parsed_page.at_css("[data-queue-item='#{request.id}']")
+      expect(item.at_css('a')['aria-describedby']).to eq(item.at_css('[data-clock]')['id'])
+      item.at_css("[data-clock]").text.squish
+    end
 
-    travel_to(request.due_at + 1.hour) { get workspace_moderation_path(community) }
-
-    item = parsed_page.at_css("[data-queue-item='#{request.id}']")
-    expect(item.at_css("[data-overdue]").text.squish).to eq(I18n.t("workspaces.moderations.show.overdue"))
+    expect(clock.(request.created_at + 1.minute)).to eq(I18n.t("workspaces.moderations.show.clock.due", count: 3))
+    expect(clock.(request.due_at - 1.minute)).to eq(I18n.t("workspaces.moderations.show.clock.today"))
+    expect(clock.(request.due_at + 1.hour)).to eq(I18n.t("workspaces.moderations.show.clock.overdue", count: 1))
+    expect(items_listed("removal_requests")).to eq([ request.id, newer.id ])
+    expect(parsed_page.at_css("#queue-requests").text.squish).to eq(I18n.t("workspaces.moderations.show.requests.heading", count: 2))
   end
 
   it "shows an item about what the admin wrote, saying they can't act on it, and never who raised it" do
@@ -128,6 +133,7 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
         Flag.create!(flaggable: written, flagger: flagger, reason: "x")
         RemovalRequest.create!(memory_resource: written.resources.first, requester: flagger, recipients: "admins", reason: "x")
         Block.create!(workspace: community, blocker: flagger, blocked: author).report!(reason: "other")
+        Flag.hide_directly!(community_memory(community, author, body: "Year #{n}, again."), by: sam, reason: "x")
       end
     end
     sign_in(pat)

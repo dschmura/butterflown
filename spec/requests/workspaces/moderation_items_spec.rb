@@ -3,17 +3,9 @@ require "rails_helper"
 # Each moderation item's page and what its handlers may do there: answer it, hide what it is about at once, pass a
 # request to an anonymous author. Routed as the queue routes it. /docs/developer/moderation
 RSpec.describe "Handling a moderation item", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:pat) { person_in(community, "Pat", "Lind", :admin) }
-  let(:sam) { person_in(community, "Sam", "Hale", :admin) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-  let(:memory) { community_memory(community, ana, body: "The regatta, the year it rained.") }
-  let(:words) { memory.resources.first }
+  include_context "with a moderation cast"
 
-  def admin_request(**attrs) = RemovalRequest.create!(memory_resource: words, requester: ben, recipients: "admins", reason: "It names my brother.", **attrs)
-
-  before { sam }
+  def admin_request = admin_request_on(words, by: ben)
 
   describe "a removal request's page" do
     it "shows what it is about, the reason and who asked, to an admin handling it" do
@@ -26,7 +18,34 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
       expect(parsed_page.at_css("[data-subject-words]").text).to include("The regatta, the year it rained.")
       expect(parsed_page.at_css("[data-reason]").text.squish).to eq("It names my brother.")
       expect(parsed_page.at_css("[data-raised-by]").text.squish).to eq(I18n.t("workspaces.moderation.removal_requests.show.asked_by", name: "Ben Okafor"))
-      expect(parsed_page.css("input[name=outcome]").map { |input| input["value"] }).to eq(%w[removed changed kept])
+      buttons = parsed_page.css("[data-outcome-form] button[name=outcome]")
+      expect(buttons.map { |button| [ button["value"], button.text.squish ] }).to eq(
+        %w[removed changed kept].map { |outcome| [ outcome, I18n.t("workspaces.moderation.outcome.#{outcome}") ] }
+      )
+      expect(buttons.map { |button| button["aria-describedby"] }).to all(be_present)
+    end
+
+    it "keeps an answered request's record, not what it was about" do
+      request = admin_request
+      request.decide!("kept", by: sam)
+      sign_in(pat)
+
+      get workspace_moderation_removal_request_path(community, request)
+
+      expect(parsed_page.at_css("[data-item-state]").text.squish).to eq(I18n.t("workspaces.moderation.status.answered", outcome: "kept"))
+      expect(parsed_page.at_css("[data-subject-closed]")).to be_present
+      expect(response.body).not_to include("The regatta, the year it rained.")
+    end
+
+    it "says in the heading when what it is about is hidden, and that a hide can be undone" do
+      request = admin_request
+      request.hide_now!(by: sam)
+      sign_in(pat)
+
+      get workspace_moderation_removal_request_path(community, request)
+
+      expect(parsed_page.at_css("h1").text).to include(I18n.t("workspaces.moderation.hidden_now"))
+      expect(I18n.t("workspaces.moderation.more.hide_hint")).to include("brings it back")
     end
 
     it "shows what it is about even when the admin can't otherwise see the memory" do
@@ -78,6 +97,36 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
   end
 
+  describe "an admin of two communities" do
+    let(:choir) { community_with(pat, ben, ana, name: "Northside Choir") }
+    let(:choir_flag) do
+      membership_of(pat, choir).update!(role: Role.system_default!("admin"))
+      create(:membership, :admin, workspace: choir)
+      flag_on(community_memory(choir, ana, body: "The choir trip."), by: ben)
+    end
+
+    it "reads each community's queue and log alone, and finds another community's item through none of this one's routes" do
+      here = flag_on(memory, by: ben)
+      choir_flag.resolve!("kept", by: choir.memberships.where.not(user: [ pat, ben, ana ]).first.user)
+      other = flag_on(community_memory(choir, ana, body: "The choir bus."), by: ben)
+      sign_in(pat)
+
+      get workspace_moderation_path(community)
+      expect(parsed_page.css("[data-queue-item]").map { |item| item["data-queue-item"].to_i }).to eq([ here.id ])
+      get workspace_audit_log_path(community)
+      expect(parsed_page.css("[data-audit-entry]")).to be_empty
+
+      answers = [
+        answer_of(workspace_moderation_flag_path(community, other)),
+        answer_of { post workspace_moderation_flag_hide_path(community, other) },
+        answer_of { post workspace_moderation_flag_resolution_path(community, other), params: { outcome: "kept" } },
+        answer_of(new_workspace_moderation_flag_reveal_path(community, other))
+      ]
+      expect(answers.uniq).to eq([ [ 302, root_url, I18n.t("errors.not_found") ] ])
+      expect(other.reload).to have_attributes(hid_at: nil, resolved_at: nil)
+    end
+  end
+
   it "is not found by an admin whose own words a request sent only to them is about" do
     own = community_memory(community, pat, body: "My own year.")
     request = RemovalRequest.create!(memory_resource: own.resources.first, requester: ben, recipients: "author", reason: "x")
@@ -107,7 +156,7 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
       post workspace_moderation_removal_request_decision_path(community, request), params: { outcome: "gone" }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(parsed_page.at_css("#outcome-error").text.squish).to eq(I18n.t("workspaces.moderation.outcome.missing"))
+      expect(parsed_page.at_css("[data-slot=error-summary]").text).to include(I18n.t("workspaces.moderation.outcome.missing"))
       expect(request.reload).to be_open
     end
 
@@ -140,11 +189,35 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
 
       post workspace_moderation_removal_request_hide_path(community, request)
       expect(flash[:notice]).to eq(I18n.t("workspaces.moderation.hidden"))
+
+      get workspace_moderation_removal_request_path(community, request)
+      relay_link = parsed_page.at_css("a[href='#{new_workspace_moderation_removal_request_relay_path(community, request)}']")
+      expect(relay_link).to be_present
+      get relay_link["href"]
+      expect(parsed_page.at_css("h1").text.squish).to eq(I18n.t("workspaces.moderation.removal_requests.relays.new.heading"))
+      expect(request.reload.relayed_at).to be_nil
+
       post workspace_moderation_removal_request_relay_path(community, request)
       expect(flash[:notice]).to eq(I18n.t("workspaces.moderation.relayed"))
-
       expect(request.reload).to have_attributes(hid_at: be_present, relayed_at: be_present)
       expect(anonymous.resources.first.reload.hidden_at).to be_present
+    end
+
+    it "never shows the anonymous author who asked, once the request is passed to them" do
+      anonymous = community_memory(community, ana, body: "The boathouse.", anonymous: true)
+      request = RemovalRequest.create!(memory_resource: anonymous.resources.first, requester: ben, reason: "It names my brother.")
+      request.relay!(by: pat)
+      sign_in(ana)
+
+      pages = [ home_path, workspace_path(community), workspace_memory_path(community, anonymous),
+        workspace_removal_request_path(community, request), settings_notifications_path, mentions_path ]
+      bodies = pages.map do |page|
+        get page
+        response.body
+      end
+
+      expect(bodies.join).not_to include("Ben Okafor", ben.email_address, "people/#{membership_of(ben, community).id}")
+      expect(parsed_page.css("[data-requester], [data-requester-id]")).to be_empty
     end
 
     it "offers no relay for a request about a named memory" do

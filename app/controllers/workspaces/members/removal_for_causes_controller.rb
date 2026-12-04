@@ -7,6 +7,7 @@ module Workspaces
       include MemberAdmin
 
       limits_changes only: :create
+      routed_like_an_item
 
       def new
         authorize @membership, :remove_for_cause?

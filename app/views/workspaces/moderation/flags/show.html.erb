@@ -11,7 +11,9 @@
         ] %>
   </div>
   <header class="mt-6">
-    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading.#{flag.flaggable_type.underscore}", whose: whose) %></h1>
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading">
+      <%= t(".heading.#{flag.flaggable_type.underscore}", whose: whose) %><% if flag.open? && flag.hid_at %><span class="block text-xl text-text-body"><%= t("workspaces.moderation.hidden_now") %></span><% end %>
+    </h1>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body">
       <%= flag.hidden_directly? ? t(".hidden_directly", date: l(flag.created_at.to_date, format: :long)) : t(".flagged", date: l(flag.created_at.to_date, format: :long)) %>
     </p>
@@ -34,27 +36,7 @@
     <%= render "workspaces/moderation/outcome_form", item: flag, url: workspace_moderation_flag_resolution_path(@workspace, flag) %>
   <% end %>
 
-  <% hide = item_policy.hide_now? && flag.hid_at.nil? && flag.flaggable.present? %>
-  <% reveal = item_policy.reveal? && !AuthorReveal.exists?(moderation_item: flag, revealed_by: Current.user) %>
-  <% if hide || reveal %>
-    <section class="mt-10" aria-labelledby="item-more">
-      <h2 id="item-more" class="text-xl font-medium text-text-heading"><%= t("workspaces.moderation.more.heading") %></h2>
-      <ul role="list" class="mt-4 max-w-prose space-y-6">
-        <% if hide %>
-          <li>
-            <%= button_to t("workspaces.moderation.more.hide"), workspace_moderation_flag_hide_path(@workspace, flag),
-                  class: "btn-secondary", "aria-describedby": "hide-hint" %>
-            <p id="hide-hint" class="mt-2 text-base text-text-body"><%= t("workspaces.moderation.more.hide_hint") %></p>
-          </li>
-        <% end %>
-        <% if reveal %>
-          <li>
-            <%= link_to t("workspaces.moderation.more.reveal"), new_workspace_moderation_flag_reveal_path(@workspace, flag),
-                  class: quiet_link_classes(flush: true), "aria-describedby": "reveal-hint" %>
-            <p id="reveal-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.moderation.more.reveal_hint") %></p>
-          </li>
-        <% end %>
-      </ul>
-    </section>
-  <% end %>
+  <%= render "workspaces/moderation/other_steps",
+        hide_url: (workspace_moderation_flag_hide_path(@workspace, flag) if item_policy.hide_now? && flag.hid_at.nil? && flag.flaggable.present?),
+        reveal_url: (new_workspace_moderation_flag_reveal_path(@workspace, flag) if item_policy.reveal? && my_reveal_through(flag).nil?) %>
 </div>

@@ -6,10 +6,49 @@ module ModerationHelper
     person ? t("workspaces.moderations.whose.named", name: person.full_name) : t("workspaces.moderations.whose.anonymous")
   end
 
+  MODERATION_LIST = "mt-4 divide-y divide-border border-y border-border".freeze
+  STATUS_PILL = "inline-flex items-center rounded-full border border-border px-3 py-1 text-sm text-text-body".freeze
+
+  DANGER_LINK = "-ms-2 inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-danger underline-offset-4 " \
+                "hover:underline focus-ring".freeze
+
+  # A link to a step that can't be taken back, leading to its own page that asks first.
+  def danger_link_classes = DANGER_LINK
+
+  # The divided list every admin screen lists its items in.
+  def moderation_list_classes = MODERATION_LIST
+
+  # One quiet pill for where an item stands, the same on the queue, an item's page and a member's record: words,
+  # never colour alone.
+  def status_pill(text, **options) = tag.span(text, class: STATUS_PILL, **options)
+
+  # Where a request stands against its 3 days, in words.
+  def clock_words(request, now: Time.current)
+    days = ((request.due_at - now) / 1.day).abs.ceil
+    return t("workspaces.moderations.show.clock.overdue", count: [ days, 1 ].max) if request.due_at <= now
+    return t("workspaces.moderations.show.clock.today") if request.due_at - now < 1.day
+
+    t("workspaces.moderations.show.clock.due", count: days)
+  end
+
+  # Where an item stands, in the pill's words: open, or its answer.
+  def item_state(item)
+    return t("workspaces.moderation.status.open") if item.open?
+
+    item.respond_to?(:outcome) && item.outcome ? t("workspaces.moderation.status.answered", outcome: t("workspaces.audit_logs.show.outcomes.#{item.outcome}")) :
+      t("workspaces.moderation.status.closed")
+  end
+
   # The reveal the reader made through this item, if any: the name it gave is for them alone.
   def my_reveal_through(item)
     AuthorReveal.where(workspace: Current.workspace, moderation_item: item, revealed_by: Current.user)
       .includes(:revealed_author).max_by(&:created_at)
+  end
+
+  # The other admins' reveals through this item: who, when and why, never whose memory it was.
+  def others_reveals_through(item)
+    AuthorReveal.where(workspace: Current.workspace, moderation_item: item).where.not(revealed_by: Current.user)
+      .includes(:revealed_by).order(:created_at)
   end
 
   PresetChoice = Data.define(:id, :name, :hint)
@@ -22,10 +61,6 @@ module ModerationHelper
     end
   end
 
-  # Where a flag on someone's record stands: still open, or its answer.
-  def history_state(flag)
-    flag.open? ? t("workspaces.members.records.show.open") : t("workspaces.audit_logs.show.outcomes.#{flag.outcome}")
-  end
 
   # One audit log row as a sentence: who did what, to whom. Reasons and notes stay on the items, except a removal
   # for cause's, which the admins keep here.

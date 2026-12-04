@@ -3,13 +3,8 @@ require "rails_helper"
 # An admin hiding what they came across: at once, with a reason, filed as a flag another admin decides.
 # /docs/developer/moderation
 RSpec.describe "Hiding something at once, as an admin", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:pat) { person_in(community, "Pat", "Lind", :admin) }
-  let(:sam) { person_in(community, "Sam", "Hale", :admin) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:memory) { community_memory(community, ana, body: "The regatta.") }
+  include_context "with a moderation cast"
 
-  before { sam }
 
   def hide(reason: "It names a student.") = post(workspace_direct_hides_path(community),
     params: { flag: { flaggable_type: "Memory", flaggable_id: memory.id, reason: reason } })

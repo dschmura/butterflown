@@ -1,16 +1,20 @@
 <%# locals: (item:) -%>
-<%# What a flag or request is about, as its handlers need to see it to decide: read through the item, not through
-    what the admin could otherwise see, and still shown while hidden. Photos come from the moderation photo route. -%>
+<%# What an open flag or request is about, read through the item, still shown while hidden; once answered, the item
+    keeps its record, not the content. Photos come from the moderation photo route. -%>
 <% about = item.is_a?(Flag) ? item.flaggable : item.memory_resource %>
 <section class="mt-10" aria-labelledby="item-subject" data-item-subject>
   <h2 id="item-subject" class="text-xl font-medium text-text-heading"><%= t("workspaces.moderation.subject.heading") %></h2>
-  <% if about.nil? %>
+  <% if !item.open? %>
+    <p class="mt-2 max-w-prose text-base text-text-body" data-subject-closed><%= t("workspaces.moderation.subject.closed") %></p>
+  <% elsif about.nil? %>
     <p class="mt-2 max-w-prose text-base text-text-body" data-subject-gone><%= t("workspaces.moderation.subject.gone") %></p>
   <% else %>
     <% if item.hid_at %>
-      <p class="mt-2 max-w-prose text-base text-text-body" data-subject-hidden><%= t("workspaces.moderation.subject.hidden", date: l(item.hid_at.to_date, format: :long)) %></p>
+      <div role="note" class="<%= notice_card_classes(class: "mt-4") %> text-base text-text-body" data-subject-hidden>
+        <%= t("workspaces.moderation.subject.hidden", date: l(item.hid_at.to_date, format: :long)) %>
+      </div>
     <% end %>
-    <div class="mt-4 space-y-6 rounded-lg border border-border px-5 py-4">
+    <div class="<%= notice_card_classes(class: "mt-4") %> space-y-6">
       <% case about %>
       <% when Comment %>
         <div class="max-w-prose text-base text-text-heading" data-subject-comment><%= simple_format(about.body) %></div>

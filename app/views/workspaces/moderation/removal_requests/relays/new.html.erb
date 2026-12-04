@@ -1,0 +1,20 @@
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.moderations.show.heading"), href: workspace_moderation_path(@workspace) },
+          { label: t("workspaces.moderation.removal_requests.show.crumb"), href: workspace_moderation_removal_request_path(@workspace, @item) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".final") %></p>
+  </header>
+  <div class="mt-8 flex flex-wrap items-center gap-4">
+    <%= button_to t(".submit"), workspace_moderation_removal_request_relay_path(@workspace, @item), class: "btn-primary btn-touch-target" %>
+    <%= link_to t("workspaces.memories.form.cancel"), workspace_moderation_removal_request_path(@workspace, @item), class: quiet_link_classes %>
+  </div>
+</div>

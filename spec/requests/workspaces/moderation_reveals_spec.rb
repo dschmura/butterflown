@@ -3,15 +3,10 @@ require "rails_helper"
 # Learning who wrote an anonymous memory: only through an open item about it, only by an admin handling it, only with
 # a reason, logged, and shown to that admin alone. /docs/developer/moderation
 RSpec.describe "Revealing an anonymous author", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:pat) { person_in(community, "Pat", "Lind", :admin) }
-  let(:sam) { person_in(community, "Sam", "Hale", :admin) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
+  include_context "with a moderation cast"
   let(:anonymous) { community_memory(community, ana, body: "What happened in the boathouse.", anonymous: true) }
   let(:flag) { Flag.create!(flaggable: anonymous, flagger: ben, reason: "It accuses someone.") }
 
-  before { sam }
 
   def reveal(item = flag, reason: "To ask them to take the name out.")
     post workspace_moderation_flag_reveal_path(community, item), params: { author_reveal: { reason: reason } }
@@ -41,11 +36,14 @@ RSpec.describe "Revealing an anonymous author", type: :request, community_member
 
     follow_redirect!
     expect(parsed_page.at_css("[data-revealed]").text).to include("Ana Ruiz")
+    expect(parsed_page.at_css("[data-others-reveal]")).to be_nil
     expect(parsed_page.at_css("a[href='#{new_workspace_moderation_flag_reveal_path(community, flag)}']")).to be_nil
 
     sign_in(sam)
     get workspace_moderation_flag_path(community, flag)
     expect(response.body).not_to include("Ana Ruiz")
+    expect(parsed_page.at_css("[data-others-reveal]").text.squish).to eq(I18n.t("workspaces.moderation.status.revealed_by_other",
+      name: "Pat Lind", date: I18n.l(AuthorReveal.sole.created_at.to_date, format: :long), reason: "To ask them to take the name out."))
   end
 
   it "doesn't log a second reveal by the same admin through the same item" do
@@ -75,10 +73,11 @@ RSpec.describe "Revealing an anonymous author", type: :request, community_member
     own = Flag.hide_directly!(anonymous, by: pat, reason: "Harmful.")
     sign_in(pat)
 
-    [ named, on_reflection, closed, own ].each do |item|
-      reveal(item)
-      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized")).or eq(I18n.t("errors.not_found"))
-    end
+    refused = [ 302, workspace_url(community.slug), I18n.t("errors.not_authorized") ]
+    not_found = [ 302, root_url, I18n.t("errors.not_found") ]
+    expected = { named => refused, on_reflection => refused, closed => refused, own => not_found }
+
+    expect(expected.keys.to_h { |item| [ item, answer_of { reveal(item) } ] }).to eq(expected)
     expect(AuthorReveal.count).to eq(0)
   end
 

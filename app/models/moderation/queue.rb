@@ -35,7 +35,7 @@ module Moderation
     def reveals
       @reveals ||= AuthorReveal.where(workspace: @workspace, by_operator: false, created_at: REVEALS_SHOWN_FOR.ago..)
         .where.not(revealed_by: @admin).order(created_at: :desc)
-        .select { |reveal| @routing.routed_to?(@admin, involving: reveal.involved_ids) }
+        .select { |reveal| @routing.routed_to?(@admin, involving: reveal.involved_ids(routing: @routing)) }
     end
 
     # Routed like any item about that person, so never shown to the admin it is about.
@@ -54,7 +54,7 @@ module Moderation
 
     # Everyone the page may name, read at once by id: who raised each item, whose it is, who revealed.
     def people
-      @people ||= User.where(id: [ removal_requests, flags, block_reports ].flatten.flat_map(&:involved_ids)
+      @people ||= User.where(id: [ removal_requests, flags, block_reports ].flatten.flat_map { |item| item.involved_ids(routing: @routing) }
         .concat(reveals.map(&:revealed_by_id)).compact.uniq).index_by(&:id)
     end
 
@@ -64,7 +64,7 @@ module Moderation
       items.select { |item| routed?(item) || (admin_here? && yield(item) == @admin.id) }
     end
 
-    def routed?(item) = @routing.routed_to?(@admin, involving: item.involved_ids)
+    def routed?(item) = @routing.routed_to?(@admin, involving: item.involved_ids(routing: @routing))
 
     def admin_here?
       return @admin_here if defined?(@admin_here)
