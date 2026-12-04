@@ -14,7 +14,7 @@ code:
 
 # Email Flows
 
-ModelRails sends transactional emails for authentication, invitations, and account management. This page lists each one, what sends it and how long its link works.
+ModelRails sends transactional emails for authentication, invitations, notifications, and account management. This page lists each one, what sends it and how long its link works.
 
 Setting up mail for your own deployment, or changing what the emails say? See [Email Delivery](/docs/developer/email-delivery).
 
@@ -22,14 +22,14 @@ Setting up mail for your own deployment, or changing what the emails say? See [E
 
 ### Authentication Emails
 
-| Email | Trigger | Recipient | Expiry |
-|-------|---------|-----------|--------|
-| Verification | Requested from the verify-your-email page (an email sign-in starts unverified when a Google or GitHub account sets a password) | User's email | 24 hours |
-| Email change verification | Email change initiated | New email address | 24 hours |
-| Email change notification | Email change initiated | Current email address | N/A (informational) |
-| Connected-account verification | Google or GitHub is connected, or used to sign up, with an address the provider hasn't proved for this account | The provider account's email | 24 hours |
-| Sign-in collision alert | Someone signed in to another account tries to connect a Google or GitHub identity already linked to yours | Your email | N/A (informational) |
-| Re-authentication code | You ask for an emailed code to confirm a sensitive change | User's email | 10 minutes |
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Verification | Requested from the verify-your-email page (an email sign-in starts unverified when a Google or GitHub account sets a password) | `AuthenticationMailer.verification_email` | User's email | 24 hours |
+| Email change verification | Email change initiated | `AuthenticationMailer.email_change_verification` | New email address | 24 hours |
+| Email change notification | Email change initiated | `AuthenticationMailer.email_change_notification` | Current email address | N/A (informational) |
+| Connected-account verification | Google or GitHub is connected, or used to sign up, with an address the provider hasn't proved for this account | `AuthenticationMailer.link_verification_email` | The provider account's email | 24 hours |
+| Sign-in collision alert | Someone signed in to another account tries to connect a Google or GitHub identity already linked to yours | `AuthenticationMailer.collision_alert` | Your email | N/A (informational) |
+| Re-authentication code | You ask for an emailed code to confirm a sensitive change | `ReauthenticationMailer.code` | User's email | 10 minutes |
 
 ### Invitation Emails
 
@@ -43,10 +43,31 @@ Setting up mail for your own deployment, or changing what the emails say? See [E
 
 ### Magic Link Emails
 
-| Email | Trigger | Recipient | Expiry |
-|-------|---------|-----------|--------|
-| Sign-in link | Existing user requests passwordless sign-in | User's email | 15 minutes |
-| Registration link | New email requests account creation | Entered email | 15 minutes |
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Sign-in link | Existing user requests passwordless sign-in | `MagicLinkMailer.sign_in_link` | User's email | 15 minutes |
+| Registration link | New email requests account creation, or an operator admits an access request | `MagicLinkMailer.registration_link` | Entered email | 15 minutes |
+
+### Notification Emails
+
+Each of these is the email side of an in-app notification, so your [notification preferences](/docs/user/notifications) decide whether it arrives right away, in a digest, or not at all. Security emails can't be turned off. No one gets these while their account is suspended.
+
+| Email | Trigger | Mailer action | Recipient |
+| ----- | ------- | ------------- | --------- |
+| Role changed | An owner changes your role in a workspace | `NotificationMailer.workspace_role_changed` | The member whose role changed |
+| Invitation expiring soon | A pending invitation to an existing account has less than 24 hours left | `NotificationMailer.workspace_invitation_expiring_soon` | The invitee |
+| Added to a workspace | Someone adds you to a workspace or re-admits you | `NotificationMailer.workspace_member_added` | The added member |
+| Removed from a workspace | Someone else removes you from a workspace | `NotificationMailer.workspace_member_removed` | The removed member |
+| Workspace near capacity | A workspace reaches 80% of a limit | `NotificationMailer.workspace_capacity_approaching` | Workspace owners |
+| Sign-in from a new device | Your account signs in from a browser and system it hasn't seen | `NotificationMailer.sign_in_from_new_device` | You |
+| Account locked | Too many wrong passwords lock your account | `NotificationMailer.password_locked` | You |
+| Notification digest | Your daily or weekly digest has unread notifications | `NotificationMailer.digest` | You |
+
+### Operator Emails
+
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Access request digest | New access requests arrived since the last digest (daily, only when `ACCESS_REQUESTS` is on) | `AccessRequestMailer.digest` | Every operator who isn't suspended | N/A (a count and a link, no addresses) |
 
 ## Token Security
 
@@ -73,7 +94,7 @@ If the link doesn't arrive, **Didn't receive it? Try again** on the "check your 
 
 1. User enters their email on the sign-in page.
 2. If the email exists: `MagicLinkMailer.sign_in_link` sent (15-minute expiry).
-3. If the email is new and sign-up is open: `MagicLinkMailer.registration_link` sent instead. When sign-up is closed, nothing is sent, and the screen looks the same.
+3. If the email is new and sign-up is open: `MagicLinkMailer.registration_link` sent instead. When sign-up is closed, nothing is sent, and the screen looks the same, unless an operator has admitted the address's access request, in which case it gets the registration link.
 4. User clicks link (GET) → confirmation page ("Sign in as x@y?") whose button POSTs to sign in (existing), or the registration form (new). The GET never signs anyone in.
 5. The `MagicLinkCallbacksController` handles token validation and routing; the token is consumed only on the POST.
 

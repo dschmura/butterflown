@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe "the docs' full-suite command" do
-  let(:pages) { Dir[Rails.root.join("app/docs/**/*.md")] + [ Rails.root.join("README.md").to_s ] }
-  let(:bare_full_suite) { /^\s*(?:mise exec -- )?bundle exec rspec\s*$/ }
-
   it "is bin/parallel-rspec, which seeds every worker database; a bare rspec run is labeled for focused use" do
+    pages = Dir[Rails.root.join("app/docs/**/*.md")] + [ Rails.root.join("README.md").to_s ]
+    bare_full_suite = /^\s*(?:mise exec -- )?bundle exec rspec\s*$/
+
     expect(pages.size).to be > 40
 
     offenders = pages.flat_map do |page|

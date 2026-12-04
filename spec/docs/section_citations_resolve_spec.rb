@@ -4,13 +4,15 @@ require "rails_helper"
 
 # Code points readers at "/docs/developer/<page> (Section)"; a renamed heading must take its pointers with it.
 RSpec.describe "section citations in code" do
-  let(:normalize) { ->(text) { text.delete("`*").gsub(/\s+/, " ").strip.downcase } }
-  let(:files) do
+  def normalized_label(text) = text.delete("`*").gsub(/\s+/, " ").strip.downcase
+
+  def citing_files
     tracked_files.grep_v(%r{\A(app/docs|spec|changelog\.d)/|\ACHANGELOG\.md\z})
       .map { |path| Rails.root.join(path) }.select { |path| path.file? && !path.binread.include?("\0") }
   end
-  let(:citations) do
-    files.flat_map do |file|
+
+  def section_citations
+    citing_files.flat_map do |file|
       joined = file.read.gsub(%r{\n\s*(?:#|//)\s*}, " ")
       joined.scan(%r{/docs/developer/([a-z0-9-]+) \(([^)]+?)(?: section)?\)}).map { |page, names| [ file, page, names ] }
     end
@@ -22,7 +24,7 @@ RSpec.describe "section citations in code" do
 
     source = path.read
     labels = source.scan(/^#+ (.+)$/).flatten + source.scan(/\*\*([^*\n]+?)\.?\*\*/).flatten
-    labels.flat_map { |label| [ normalize.(label), normalize.(label.sub(/\A\d+\. /, "")) ] }
+    labels.flat_map { |label| [ normalized_label(label), normalized_label(label.sub(/\A\d+\. /, "")) ] }
   end
 
   def resolves?(name, labels)
@@ -30,9 +32,9 @@ RSpec.describe "section citations in code" do
   end
 
   it "name a heading or bold label on the cited page" do
-    missing = citations.flat_map do |file, page, names|
+    missing = section_citations.flat_map do |file, page, names|
       labels = targets(page)
-      names.split(/,\s*/).map { |name| normalize.(name) }.reject { |name| resolves?(name, labels) }
+      names.split(/,\s*/).map { |name| normalized_label(name) }.reject { |name| resolves?(name, labels) }
         .map { |name| "#{file.relative_path_from(Rails.root)}: #{page} (#{name})" }
     end
 
@@ -40,6 +42,6 @@ RSpec.describe "section citations in code" do
   end
 
   it "sees the citations it checks" do
-    expect(citations.size).to be > 50
+    expect(section_citations.size).to be > 50
   end
 end

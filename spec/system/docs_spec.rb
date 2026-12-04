@@ -6,8 +6,6 @@ require "rails_helper"
 # Tailwind utility with a `dark:` variant. This spec is the canonical contrast
 # judge — axe-core at WCAG 2.2 AAA in both color schemes.
 RSpec.describe "Docs (markdowndocs gem)", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
   describe "/docs/developer/local-development" do
     it "renders the document" do
       visit "/docs/developer/local-development"
@@ -101,9 +99,6 @@ RSpec.describe "Docs (markdowndocs gem)", type: :system do
       expect(page).to have_link("Notifications")
       expect(page).to have_link("Welcome")
 
-      # Located by placeholder: the control's accessible name is an `aria-label`
-      # (UI::SearchInputComponent), which Capybara only matches with
-      # `enable_aria_label`, and that is not set for this suite.
       fill_in I18n.t("markdowndocs.search_placeholder"), with: "timezone"
 
       # Order is load-bearing. The non-matching card is asserted FIRST because

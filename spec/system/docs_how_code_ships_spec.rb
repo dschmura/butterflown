@@ -1,11 +1,9 @@
 require "rails_helper"
 
 RSpec.describe "The how-code-ships guide in a browser", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before { visit "/docs/developer/how-code-ships" }
-
   it "passes axe-core at WCAG 2.2 AAA in both themes, with every drawer open" do
+    visit "/docs/developer/how-code-ships"
+
     page.all("ol.walkthrough details summary").each(&:click)
 
     expect(page).to have_css("ol.walkthrough details[open]", count: 12)
@@ -14,6 +12,8 @@ RSpec.describe "The how-code-ships guide in a browser", type: :system do
   end
 
   it "keeps each step's commands closed until its drawer is opened" do
+    visit "/docs/developer/how-code-ships"
+
     within("#step-1") do
       expect(page).to have_no_css("code", text: "bin/dev")
 
@@ -24,6 +24,8 @@ RSpec.describe "The how-code-ships guide in a browser", type: :system do
   end
 
   it "draws the branch lanes beside the steps on a wide screen" do
+    visit "/docs/developer/how-code-ships"
+
     expect(page).to have_css(".lane-head", text: "release")
     expect(find("#step-7 .lane-cell > svg")).to be_visible
   end
