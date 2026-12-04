@@ -7,8 +7,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   constants = %i[Memory MemoryResource MemoryAccess Mention MemoryLink ActionText]
   calls = %i[memories accesses mentions own_resources own_parts]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
-  # The exit page is the other door; hidden_for, reflections_for and followable_by read through visible_to.
-  readers = %i[visible_to on_exit_page_of hidden_for reflections_for followable_by]
+  # The exit page is the other door; the rest here read through visible_to.
+  readers = %i[visible_to on_exit_page_of hidden_for reflections_for followable_by browse_for featuring]
 
   # Files that define the rule, or only build new memories. Reviewed; add with a reason.
   allowed = {
@@ -54,7 +54,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/helpers/taking_part_helper.rb" => "builds an unsaved mention on a part already shown, to ask MentionPolicy; reads nothing",
     "app/views/workspaces/memories/mentions/index.html.erb" => "builds an unsaved mention on a part already read through visible_to, to ask MentionPolicy",
     "app/models/memory/tags.rb" => "reads a memory's reflection through MemoryResource.visible_to and its tags through Tagging.visible_to",
-    "app/controllers/workspaces/memories/tags_controller.rb" => "reads the memory and its reflection through visible_to, and taggings through Tagging.visible_to"
+    "app/controllers/workspaces/memories/tags_controller.rb" => "reads the memory and its reflection through visible_to, and taggings through Tagging.visible_to",
+    "app/models/memory/search.rb" => "reads memories through visible_to and their parts through MemoryResource.visible_to",
+    "app/models/tag.rb" => "lists a community's words on memories read through visible_to, through Tagging.visible_to"
   }
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
@@ -64,7 +66,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     Feed: "builds feed cards from memories already read through visible_to",
     Reading: "reads one memory's resources, comments, mentions and tags through visible_to",
     Reflecting: "the writer's own parts on a memory already read through visible_to; ReflectionPolicy guards it",
-    Linking: "its constants set how far a chain is read and how many choices the picker offers"
+    Linking: "its constants set how far a chain is read and how many choices the picker offers",
+    Search: "reads memories through visible_to and their parts through MemoryResource.visible_to"
   }
 
   # Narrower: only these methods of a file, each reviewed with a reason. A class or module statement that

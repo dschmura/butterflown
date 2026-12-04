@@ -18,7 +18,7 @@ Tags are plain text, not encrypted, so they can be filtered on. They name events
 
 ## Tagging
 
-`Memory#tag_with(name, by:)` and `MemoryResource#tag_with(name, by:)` put a tag on a memory or on one of its resources, and return the `Tagging`, persisted or carrying its errors (an over-long name is an error, not an exception). A new tag is saved with its tagging, in one transaction, so a refused tagging leaves no word in the vocabulary. A tag goes on each memory or resource once, whatever case it is typed in, and only from that memory's own community.
+`Memory#tag_with(name, by:)` and `MemoryResource#tag_with(name, by:)` put a tag on a memory or on one of its resources, and return the `Tagging`, persisted or carrying its errors (an over-long name is an error, not an exception). A new tag is saved with its tagging, in one transaction, so a refused tagging leaves no word in the vocabulary. Any part of a memory may carry tags: the memory itself (which is where the author's own words are tagged), a reflection, and a photo. A later kind of part gets them through the same `Taggable`. A tag goes on each memory or resource once, whatever case it is typed in, and only from that memory's own community.
 
 - **Who may (`TaggingPolicy#create?`):** the same rule as mentioning. Anyone who can see what they are tagging, whose preset allows it (`may_tag?`), in that memory's community, in their own name. When the author limits tagging (`tag_rule: "author"`), only the author.
 - **Who may take it off (`destroy?`):** whoever added it, and the memory's author, as current members acting from inside that community.
@@ -40,13 +40,13 @@ Tags are plain text, not encrypted, so they can be filtered on. They name events
 
 ## Screens
 
-- **On a memory's page** its tags sit in a line under it, and a reflection's under that reflection (`Memory::Reading#tags_on`, through `Tagging.visible_to`), inside any fold. They are words, not links: browsing by tag comes with browse and filter.
-- **"Tags"** is an action under the memory and under each reflection, offered when `TaggingPolicy#create?` allows.
-- **The Tags page** (`/memories/:id/tags`, `Memory::Tags`) lists the tags on the memory, and on the reflection it was opened from (`?part=`), with Remove for whoever added one and the memory's author (`TaggingPolicy#destroy?`). Its form adds one tag at a time: one of the community's words, or a new one typed.
-  - **The words offered** (`Memory::Tags#choices`) are the community's tags already on something the viewer can see, less memories by people they blocked, the most used there first, then by name, up to `Memory::Tags::CHOICES_LIMIT` (200). A word only on what they can't see stays unknown to them. Typing one joins it without a sign, the same as typing a new word, and so does typing a word past the 200.
+- **On a memory's page** its tags sit in a line under it, a reflection's under that reflection and a photo's under that photo (`Memory::Reading#tags_on`, through `Tagging.visible_to`), inside any fold. Each is a link to the feed filtered by it ([Browsing and search](browsing)).
+- **"Tags"** is an action under the memory, under each reflection and under each photo, offered when `TaggingPolicy#create?` allows.
+- **The Tags page** (`/memories/:id/tags`, `Memory::Tags`) lists the tags on the memory, and on the reflection or photo it was opened from (`?part=`), with Remove for whoever added one and the memory's author (`TaggingPolicy#destroy?`). Its form adds one tag at a time: one of the community's words, or a new one typed.
+  - **The words offered** (`Memory::Tags#choices`, through `Tag.most_used_by`) are the community's tags already on something the viewer can see, the most used there first, then by name, up to `Memory::Tags::CHOICES_LIMIT` (200). `Tag.known_to` is the same set without an order or a limit. A word only on what they can't see stays unknown to them. Typing one joins it without a sign, the same as typing a new word, and so does typing a word past the 200.
   - **The first choice picks none of them** ("None. I'll type a new tag"), so nobody is stuck with a word they chose. After "not both" the page comes back with none chosen and the typed word kept, so sending again adds it. A refused form is morphed into place, and the browser keeps a clicked radio clicked; `server_choice_controller.js` puts back what the server chose.
   - **One the form wasn't offered** (another community's, or one only on what they can't see) is answered exactly as none chosen, so the answer never says where a word is.
-  - From eight words, the list gets a search box (`workspaces/memories/_people_filter`, with the tag wording). Without script the whole list stands alone.
+  - The list gets a search box at any length (`workspaces/memories/_people_filter`, with the tag wording). Without script the whole list stands alone.
   - After adding or removing, focus lands on the heading of what the tag is on, and the notice names the word.
   - Adding is rate-limited, like mentioning: `TagsController::TAGS_AT_A_TIME` in three minutes. A memory, or a reflection, holds up to `Tagging::PER_ITEM` (20) tags.
   - Each row's Remove is asked of `TaggingPolicy` with the target already in hand and the viewer's membership found once, so the page asks the database the same number of questions for one tag as for many (`spec/requests/workspaces/memory_tags_spec.rb`).

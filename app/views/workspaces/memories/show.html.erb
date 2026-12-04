@@ -39,8 +39,13 @@
         <% body = capture do %>
           <div class="space-y-10">
             <% parts.each do |resource| %>
-              <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user,
-                    warned_above: shared_warning.present? %>
+              <div>
+                <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user,
+                      warned_above: shared_warning.present? %>
+                <% if resource.kind_photo? %>
+                  <%= render "workspaces/memories/photo_tags", photo: resource, reading: @reading, workspace: @workspace %>
+                <% end %>
+              </div>
             <% end %>
           </div>
         <% end %>
@@ -54,7 +59,7 @@
         <% else %>
           <%= body %>
         <% end %>
-        <%= render "workspaces/memories/tag_list", tags: @reading.tags_on(memory), label: t("workspaces.memories.tag_list.on_memory") %>
+        <%= render "workspaces/memories/tag_list", tags: @reading.tags_on(memory), workspace: @workspace, label: t("workspaces.memories.tag_list.on_memory") %>
       <% end %>
     </div>
     <% @reading.author_parts.each do |part| %>

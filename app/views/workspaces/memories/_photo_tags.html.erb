@@ -1,0 +1,9 @@
+<%# locals: (photo:, reading:, workspace:) -%>
+<%# A photo's tags under it, and Tags for whoever may tag it. See /docs/developer/tags. -%>
+<% item = t("workspaces.memories.actions.item.photo", description: photo_description(photo)) %>
+<%= render "workspaces/memories/tag_list", tags: reading.tags_on(photo), workspace: workspace,
+      label: t("workspaces.memories.tag_list.on_photo", description: photo_description(photo)) %>
+<% if may_tag?(photo) %>
+  <%= render "workspaces/memories/actions", id: "photo-#{photo.id}", item: item, tight: true,
+        direct: [ { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, reading.memory, part: photo.id), about: :on } ] %>
+<% end %>

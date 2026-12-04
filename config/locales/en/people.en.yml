@@ -1,0 +1,20 @@
+en:
+  workspaces:
+    people:
+      index:
+        title: "People in %{community}"
+        heading: "People"
+        lede: "Everyone in %{community} today. Open a name to see their memories and the ones they’re in."
+        list_label: "People in %{community}"
+      show:
+        title: "%{name}, %{community}"
+        memories_heading: "Memories with %{name}"
+        memories_lede: "The memories %{name} shared and the ones they’re named in, among those you can see."
+        empty: "No memories with %{name} that you can see yet."
+      person:
+        guest: "Guest"
+      years:
+        both: "Here %{arrived} to %{left}"
+        arrived: "Here from %{arrived}"
+        left: "Here until %{left}"
+        around: "around %{year}"

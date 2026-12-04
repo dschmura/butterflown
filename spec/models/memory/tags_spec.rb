@@ -90,12 +90,12 @@ RSpec.describe Memory::Tags, type: :model, community_members: true, taking_part:
       expect(tags(cleo).choices).to be_empty
     end
 
-    it "keeps back a word only on a memory by someone they blocked, as the feed leaves that person out" do
+    it "offers a word only on a memory by someone they blocked, since they can still open that memory" do
       blocked = member_in(community)
       community_memory(community, blocked).tag_with("Boathouse", by: blocked)
       Block.create!(workspace: community, blocker: cleo, blocked: blocked)
 
-      expect(tags(cleo).choices).to be_empty
+      expect(tags(cleo).choices.map(&:name)).to eq([ "Boathouse" ])
     end
 
     it "keeps back a word only on a memory by someone who blocked them everywhere, from another community" do

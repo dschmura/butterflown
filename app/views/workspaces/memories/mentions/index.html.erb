@@ -64,7 +64,7 @@
         <% else %>
           <%= f.hidden_field :memory_resource_id, value: @people.parts.first.id %>
         <% end %>
-        <%= render layout: "workspaces/memories/people_filter", locals: { id: "mention-people-filter", count: @people.choices.size } do %>
+        <%= render layout: "workspaces/memories/people_filter", locals: { id: "mention-people-filter" } do %>
           <%= f.collection_radio_buttons :mentioned_user_id, @people.choices, :id, ->(person) { labels[person.id] },
                 { label: t("workspaces.memories.mentions.index.form.people_legend"),
                   help: t("workspaces.memories.mentions.index.form.#{@people.authored? ? 'people_hint_author' : 'people_hint'}") } %>

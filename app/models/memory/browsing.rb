@@ -47,6 +47,15 @@ class Memory
         found.where(NAMED_MENTION, person: mentioning.id, visible_resources: resources)
           .where.not(BLOCK_BETWEEN, one: viewer.id, other: mentioning.id)
       end
+
+      # Shared by them or naming them, as the viewer's feed shows them; across a block either way, nothing, which
+      # visible_to, hiding_authors_blocked_by and browse_for give between them. See /docs/developer/people.
+      def featuring(person, viewer:)
+        shared = visible_to(viewer).where(author_id: person.id, anonymous: false)
+        named = browse_for(viewer, mentioning: person)
+        visible_to(viewer).hiding_authors_blocked_by(viewer).where(id: shared.select(:id)).or(
+          visible_to(viewer).hiding_authors_blocked_by(viewer).where(id: named.select(:id)))
+      end
     end
   end
 end

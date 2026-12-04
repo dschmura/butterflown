@@ -20,7 +20,8 @@ export default class extends Controller {
     let shown = 0
 
     this.#rows.forEach((row) => {
-      const matches = query === "" || this.#plain(row.textContent).includes(query)
+      const name = row.querySelector("[data-filter-text]") || row
+      const matches = query === "" || this.#plain(name.textContent).includes(query)
       row.hidden = !matches
       if (matches) shown += 1
     })
@@ -40,7 +41,11 @@ export default class extends Controller {
     this.announcing = setTimeout(() => { this.statusTarget.textContent = message }, 400)
   }
 
+  // A list of links marks its rows, and the words in each to match; a list of choices is its labelled inputs.
   get #rows() {
+    const marked = [...this.listTarget.querySelectorAll("[data-filter-row]")]
+    if (marked.length > 0) return marked
+
     return [...this.listTarget.querySelectorAll("input[type=checkbox], input[type=radio]")]
       .filter((input) => input.value !== "")
       .map((input) => input.closest("label"))

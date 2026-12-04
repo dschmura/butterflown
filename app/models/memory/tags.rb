@@ -1,5 +1,5 @@
 class Memory
-  # A memory's Tags page: the memory and the reflection it was opened from, their tags, and the words on offer.
+  # A memory's Tags page: the memory and the reflection or photo it was opened from, their tags, and the words on offer.
   # Every read goes through visible_to; TaggingPolicy decides who adds or takes off. See /docs/developer/tags.
   class Tags
     # Words the form lists at most; any other is still a word to type.
@@ -13,14 +13,15 @@ class Memory
       @part_id = part_id
     end
 
-    def targets = @targets ||= [ memory, reflection ].compact
+    def targets = @targets ||= [ memory, part ].compact
 
-    # The reflection on this memory the page was opened from, when the viewer can see it.
-    def reflection
-      return @reflection if defined?(@reflection)
+    # The reflection or photo on this memory the page was opened from, when the viewer can see it. The author's own
+    # words are the memory's, tagged as the memory.
+    def part
+      return @part if defined?(@part)
 
       found = (MemoryResource.visible_to(viewer).where(memory_id: memory.id).find_by(id: @part_id) if @part_id.present?)
-      @reflection = found if found&.reflection?
+      @part = found if found && (found.reflection? || found.kind_photo?)
     end
 
     # The target a form names: "memory", or the reflection's id.
@@ -30,19 +31,9 @@ class Memory
 
     def on(target) = taggings.fetch([ target.class.name, target.id ], [])
 
-    # The community's words on what this viewer can see, less memories by people they blocked, most used first. A
-    # word only on what they can't see stays unknown to them: one typed that matches it joins it without a sign.
-    def choices
-      @choices ||= begin
-        shown = Memory.visible_to(viewer).hiding_authors_blocked_by(viewer).where(workspace_id: memory.workspace_id).select(:id)
-        on_shown = Tagging.where(taggable_type: "Memory", taggable_id: shown)
-          .or(Tagging.where(taggable_type: "MemoryResource", taggable_id: MemoryResource.where(memory_id: shown).select(:id)))
-        used = Tagging.visible_to(viewer).merge(on_shown).joins(:tag).where(tags: { workspace_id: memory.workspace_id })
-          .group(:tag_id, "tags.normalized_name").order(Arel.sql("COUNT(*) DESC"), "tags.normalized_name")
-          .limit(CHOICES_LIMIT).count.keys.map(&:first)
-        Tag.where(id: used).index_by(&:id).values_at(*used)
-      end
-    end
+    # The community's words the viewer knows, most used first. One typed that matches a word they don't know joins
+    # it without a sign.
+    def choices = @choices ||= Tag.most_used_by(viewer, community: memory.workspace, limit: CHOICES_LIMIT)
 
     private
 

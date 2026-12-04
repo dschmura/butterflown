@@ -1,4 +1,5 @@
-<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<% filtered_by = @filter_tags.map(&:name).to_sentence %>
+<% content_for(:title) { @filter_tags.any? ? t(".filtered.title", tags: filtered_by, community: @workspace.name) : t(".title", community: @workspace.name) } %>
 <div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
   <% if @workspace.archived? %>
     <%= render "shared/archived_banner",
@@ -8,9 +9,21 @@
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= @workspace.name %></h1>
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
-    <%= link_to t(".mine"), home_path,
-          class: "-ml-2 mt-2 inline-flex min-h-input items-center px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+    <nav class="mt-2 flex flex-wrap gap-x-2" aria-label="<%= t(".finding_label") %>">
+      <%= link_to t(".mine"), home_path, class: quiet_link_classes(flush: true) %>
+      <%= link_to t(".browse"), workspace_browse_path(@workspace), class: quiet_link_classes %>
+      <% if policy(:person).index? %>
+        <%= link_to t(".people"), workspace_people_path(@workspace), class: quiet_link_classes %>
+      <% end %>
+    </nav>
   </header>
+
+  <% if @filter_tags.any? %>
+    <section class="mt-8 rounded-lg border border-border px-5 py-4" aria-labelledby="feed-filter-heading" data-feed-filter>
+      <h2 id="feed-filter-heading" class="text-lg font-medium text-text-heading"><%= t(".filtered.heading", tags: filtered_by) %></h2>
+      <%= link_to t(".filtered.clear"), workspace_path(@workspace), class: quiet_link_classes(flush: true, class: "mt-2") %>
+    </section>
+  <% end %>
 
   <% if flash[:just_joined] %>
     <section class="mt-8 rounded-lg border border-border bg-surface-raised p-5" aria-labelledby="just-joined-heading" data-just-joined>
@@ -25,10 +38,10 @@
 
   <% if @feed.empty? %>
     <div class="mt-10">
-      <%= render "shared/empty_state", message: t(".empty") %>
+      <%= render "shared/empty_state", message: @filter_tags.any? ? t(".filtered.empty") : t(".empty") %>
     </div>
   <% else %>
-    <h2 class="sr-only"><%= t(".heading") %></h2>
+    <% if @filter_tags.empty? %><h2 class="sr-only"><%= t(".heading") %></h2><% end %>
     <ol role="list" class="mt-10 space-y-6">
       <% @feed.entries.each do |entry| %>
         <li><%= render "workspaces/memories/card", entry: entry, workspace: @workspace %></li>

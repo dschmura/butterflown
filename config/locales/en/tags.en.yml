@@ -22,6 +22,8 @@ en:
       tag_list:
         on_memory: "Tags on this memory"
         on_reflection: "Tags on %{credit}’s reflection"
+        on_photo: "Tags on the photo “%{description}”"
+        leads_to: "(memories with this tag)"
       tag_filter:
         label: "Find a tag"
         hint: "Type part of the word. The list shows only the tags that match."
@@ -33,6 +35,7 @@ en:
           memory: "The memory"
           this_memory: "this memory"
           reflection: "%{credit}’s reflection"
+          photo: "The photo “%{description}”"
         index:
           title: "Tags on %{credit}’s memory, %{community}"
           heading: "Tags"

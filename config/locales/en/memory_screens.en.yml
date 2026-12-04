@@ -128,6 +128,14 @@ en:
         heading: "Memories"
         lede: "Memories shared by the people who were there, newest first. You only ever see what someone chose to share with you."
         mine: "Your drafts and memories"
+        browse: "Browse and search"
+        people: "People"
+        finding_label: "Finding memories"
+        filtered:
+          heading: "Memories tagged %{tags}"
+          title: "Memories tagged %{tags} – %{community}"
+          clear: "Show every memory"
+          empty: "Nothing you can see is tagged that yet."
         title: "Memories – %{community}"
       show:
         back: "Memories"

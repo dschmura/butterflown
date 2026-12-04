@@ -51,7 +51,7 @@
             <div class="ms-2.5 mt-3 border-l-2 border-border ps-6" data-memory-form-target="people">
               <% if people.any? %>
                 <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
-                <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter", count: people.size } do %>
+                <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter" } do %>
                   <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
                         label: t("workspaces.memories.form.people_legend"), help: t("workspaces.memories.form.people_hint") %>
                 <% end %>
@@ -70,11 +70,18 @@
 
   <section aria-labelledby="memory-follows-heading" class="space-y-4" data-memory-follows>
     <h2 id="memory-follows-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.follows.heading") %></h2>
-    <% choices = follow_choices(memory, workspace) %>
-    <% chosen = choices.find { |_label, value| value == memory.follows_memory_id }&.first %>
-    <%= f.select :follows_memory_id, choices,
-          { include_blank: t("workspaces.memories.form.follows.none"), label: t("workspaces.memories.form.follows.label"),
-            help: chosen ? t("workspaces.memories.form.follows.chosen", choice: chosen) : t("workspaces.memories.form.follows.hint") } %>
+    <%= tag.div data: { controller: "follow-search",
+                        follow_search_url_value: workspace_follow_choices_path(workspace, memory_id: (memory.id if memory.persisted?)) } do %>
+      <div class="mb-4 max-w-sm" data-follow-search-target="search" hidden>
+        <label for="follow-search" class="block text-base font-medium text-text-heading"><%= t("workspaces.follow_choices.label") %></label>
+        <p id="follow-search-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.follow_choices.hint") %></p>
+        <input type="search" id="follow-search" autocomplete="off" spellcheck="false" aria-describedby="follow-search-hint"
+               class="form-input mt-2 w-full" data-follow-search-target="input"
+               data-action="input->follow-search#search keydown.enter->follow-search#stay">
+      </div>
+      <p class="sr-only" role="status" data-follow-search-target="status"></p>
+      <%= render "workspaces/memories/follow_choices", memory: memory, workspace: workspace %>
+    <% end %>
   </section>
 
   <%= tag.details class: "rounded-lg border border-border bg-surface-raised", open: optional_open, data: { memory_details: "" } do %>

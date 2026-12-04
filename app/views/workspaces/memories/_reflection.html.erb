@@ -14,11 +14,14 @@
       <% if reflection.photos.any? %>
         <div class="mt-6 space-y-6">
           <% reflection.photos.each do |photo| %>
-            <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer %>
+            <div>
+              <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer %>
+              <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: memory.workspace %>
+            </div>
           <% end %>
         </div>
       <% end %>
-      <%= render "workspaces/memories/tag_list", tags: reading.tags_on(resource),
+      <%= render "workspaces/memories/tag_list", tags: reading.tags_on(resource), workspace: memory.workspace,
             label: t("workspaces.memories.tag_list.on_reflection", credit: credit_label(resource.credit)) %>
       <%= render "workspaces/memories/actions", id: "reflection-#{resource.id}", item: item_name(resource), tight: true,
             **reflection_actions(resource, memory) %>

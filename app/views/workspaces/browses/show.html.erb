@@ -1,0 +1,48 @@
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [ { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) }, { label: t(".heading") } ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <section class="mt-10" aria-labelledby="browse-search-heading">
+    <h2 id="browse-search-heading" class="font-serif text-2xl text-text-heading"><%= t(".search_heading") %></h2>
+    <div class="mt-4">
+      <%= render "workspaces/searches/form", workspace: @workspace %>
+    </div>
+  </section>
+
+  <section class="mt-12" aria-labelledby="browse-tags-heading" data-browse-tags>
+    <h2 id="browse-tags-heading" class="font-serif text-2xl text-text-heading"><%= t(".tags_heading") %></h2>
+    <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".tags_lede") %></p>
+    <% if @tags.empty? %>
+      <div class="mt-4"><%= render "shared/empty_state", message: t(".no_tags") %></div>
+    <% else %>
+      <div class="mt-4">
+        <%= render layout: "workspaces/memories/people_filter", locals: { id: "find-a-tag", words: "workspaces.browses.tag_filter" } do %>
+          <ul role="list" class="flex flex-wrap gap-2" aria-label="<%= t("workspaces.browses.show.tags_heading") %>">
+            <% @tags.each do |tag| %>
+              <li data-browse-tag data-filter-row>
+                <%= link_to workspace_path(@workspace, tag: tag.id),
+                      class: tag_pill_classes do %>
+                  <span data-tag-name data-filter-text><%= tag.name %></span><span class="sr-only"> <%= t("workspaces.memories.tag_list.leads_to") %></span>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+
+  <% if policy(:person).index? %>
+    <section class="mt-12" aria-labelledby="browse-people-heading">
+      <h2 id="browse-people-heading" class="font-serif text-2xl text-text-heading"><%= t(".people_heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".people_lede") %></p>
+      <%= link_to t(".people_link"), workspace_people_path(@workspace), class: quiet_link_classes(flush: true, class: "mt-2") %>
+    </section>
+  <% end %>
+</div>

@@ -58,7 +58,7 @@
         <% end %>
         <% if @tags.choices.any? %>
           <%= render layout: "workspaces/memories/people_filter",
-                locals: { id: "tag-filter", count: @tags.choices.size, words: "workspaces.memories.tag_filter" } do %>
+                locals: { id: "tag-filter", words: "workspaces.memories.tag_filter" } do %>
             <%= f.collection_radio_buttons :tag_id, tag_choices(@tags), :id, :name,
                   { label: t("workspaces.memories.tags.index.form.choices_legend"), help: t("workspaces.memories.tags.index.form.choices_hint"),
                     checked: tag_choice_checked(@tags, @chosen_tag_id) } %>
