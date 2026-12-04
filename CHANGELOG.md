@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.04
+
+### Changed
+
+- The passkey library moves to webauthn 3.5.2, which fixes an origin check that matched on a substring.
+
 ## v2026.12.03-3
 
 ### Fixed
