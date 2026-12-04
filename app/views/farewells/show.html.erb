@@ -1,0 +1,11 @@
+<% content_for(:title) { t(".title") } %>
+<div class="mx-auto max-w-3xl px-6 pt-10 pb-10 lg:pb-16">
+  <header>
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede", days: User::AccountDeletion::DELETION_HELD_FOR.in_days.to_i) %></p>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".change_your_mind", days: User::AccountDeletion::DELETION_HELD_FOR.in_days.to_i) %></p>
+  </header>
+  <div class="mt-8">
+    <%= link_to t(".sign_in"), new_session_path, class: quiet_link_classes(flush: true) %>
+  </div>
+</div>

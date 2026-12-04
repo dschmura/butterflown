@@ -49,6 +49,13 @@ An anonymous credit never carries the former-member label, since that label woul
 
 It is the one read besides `visible_to` that the memory read guard allows.
 
+## The screens
+
+- **Leaving** (`Workspaces::LeavingsController`, from the Leave link on the communities list). The page lists what leaving does, reminds them they can delete memories first, and offers "take my name off what I shared", which is `leave!(remove_name: true)`. A community's only owner sees why they can't go yet and a link to Members to choose a successor, and posting the form anyway changes nothing. `MembershipPolicy#leave?` opens the page; `destroy?` decides whether the form is offered. Ten an hour.
+- **Exit pages** (`ExitsController`, `/exits`). `ExitPage.all_for(user)` is one page per community they left or were removed from in the last 90 days, open communities only, newest first; `ExitPage.find` answers anything else as not found, the same as a page that never was. Each page shows their memories and their reflections there, only their own parts, with a link to each photo's original (not one moderation has hidden). They can delete a memory (`Exits::MemoriesController`, which discards it, as deleting from the memory page does) or a reflection with the photos they added to it (`Exits::ReflectionsController`, through `ReflectionPolicy#delete_from_exit_page?`), asked once in place; 60 an hour. Removed for cause, the page says only the admins can delete, offers no delete, and a delete sent anyway is not found. "Download your words" (`Exits::DownloadsController`) is one HTML file of their own words from that community, 30 an hour. My Butterflown and Settings link to the list.
+- **Deleting an account** (`Settings::AccountDeletionsController`, last in the Settings menu). It needs a recent proof of who they are (`require_reauthentication!`), lists what happens, offers the same name choice, and asks for a tick that they understand, checked on the server. A community they alone own is listed with a link to its Members page, and nothing is asked until each has another owner. Asking signs them out and shows the goodbye page (`FarewellsController`). Five an hour.
+- **The question on signing in** (`DeletionQuestionsController`). See below.
+
 ## Coming back
 
 Both rules read the membership as it is now, not a copy taken when the person left. Someone invited back inside the 90 days finds their private memories where they left them, and their access returns with the membership. Tags that became unnamed stay unnamed until they restore them.
@@ -77,7 +84,7 @@ While they are a community's only owner, it is refused with `Membership::LastOwn
 
 ### Cancelling: `User#cancel_deletion!`
 
-Signing in during the hold cancels it (`Authenticatable#start_new_session_for`, after the session exists, so a request landing meanwhile is still seen). They are reactivated in every community the request took them out of, credited by name again, as anyone coming back inside the 90 days is. Skipped: a community they had left before asking, one that was deleted, suspended or filled up during the hold, and one where an admin removed them, for cause or not, during the hold.
+Signing in during the hold doesn't cancel it. `AsksAboutPendingDeletion`, on every controller, sends every page to the question first ("Cancel your deletion?") and refuses anything but a page visit with 403 until they answer. Cancelling calls `cancel_deletion!`; keeping it going signs them out and shows the goodbye. Signing out is the other way past it. The controllers that skip the question are listed in `spec/code_smells/pending_deletion_is_asked_first_spec.rb`. On cancelling, they are reactivated in every community the request took them out of, credited by name again, as anyone coming back inside the 90 days is. Skipped: a community they had left before asking, one that was deleted, suspended or filled up during the hold, and one where an admin removed them, for cause or not, during the hold.
 
 ### Completing: `User#complete_deletion!(now:)`
 
@@ -88,6 +95,7 @@ Signing in during the hold cancels it (`Authenticatable#start_new_session_for`, 
 3. **Scrub the account.**
    - Sessions, OAuth links, passkeys, challenges, notifications, preferences and the picture go.
    - So does what the account was granted: operator status (revoked, with its audit row), client access, and being named on memories.
+   - Their answers to "someone you blocked is here" go. Blocks they made and blocks of them stay, so a deleted account still never reaches the people it was kept from, and block reports stay as the admins' record (their foreign keys refuse a hard destroy of either person). Someone who blocked them sees them in Settings by name, or as "a former member" when the name was removed, and can still lift the block.
    - Pending invitations and magic links sent to the old email are revoked or deleted, so the address can't later join a new account to what this one left.
    - The email becomes a random placeholder, unrelated to the old address. No sign-in route (password, magic link, reset, passkey, OAuth) finds it, and the old address can register a new account.
    - The password goes. The name stays for the credit unless they removed it, in which case their personal workspace's name goes too.

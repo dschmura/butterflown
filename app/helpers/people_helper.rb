@@ -8,6 +8,10 @@ module PeopleHelper
     t("workspaces.people.years.#{key}", arrived: arrived, left: left) if key
   end
 
+  # Someone named in your own lists, such as the people you blocked: an account deleted with its name taken off
+  # still has a line, as "a former member", the way its memories are credited.
+  def name_or_former_member(user) = user.full_name.presence || t("memories.credit.former_member")
+
   private
 
   def year_given(year, approximate)

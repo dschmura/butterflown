@@ -1,0 +1,8 @@
+<%# locals: (parts:) -%>
+<% parts.each do |part| %>
+  <% if part.kind_written_reflection? %>
+    <div><%= part.words_html %></div>
+  <% elsif part.kind_photo? %>
+    <p class="meta"><%= t("exits.show.photo", description: part.alt_text) %></p>
+  <% end %>
+<% end %>

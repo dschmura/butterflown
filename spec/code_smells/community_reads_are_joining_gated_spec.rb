@@ -23,7 +23,9 @@ RSpec.describe "Community reads are joining-gated" do
     "mentions_controller.rb" => "gated: only communities whose joining steps are finished",
     "settings/mention_settings_controller.rb" => "the member's own mention setting and each community's name",
     "memory_photos/originals_controller.rb" => "a contributor's own originals only",
-    "memory_photos_controller.rb" => "gated: calls joining_unfinished_in? itself"
+    "memory_photos_controller.rb" => "gated: calls joining_unfinished_in? itself",
+    "settings/account_deletions_controller.rb" => "the person's own memberships, to find communities they alone own",
+    "exits/reflections_controller.rb" => "a former member's own reflection, from their exit page; no longer a member"
   }
 
   def relative(path, root) = path.to_s.delete_prefix("#{root}/")

@@ -68,7 +68,22 @@ Rails.application.routes.draw do
   # dismiss it (destroy). Both act only on the signed-in user's own session.
   resource :pending_join, only: [ :create, :destroy ]
 
+  # Leaving and deleting an account. /docs/developer/leaving
+  # A former member's own memories and reflections in each community they went from, for 90 days: download or delete.
+  resources :exits, only: %i[index show], param: :slug do
+    scope module: :exits do
+      resources :memories, only: :destroy
+      resources :reflections, only: :destroy
+      resource :download, only: :show
+    end
+  end
+  # Signing in while an account waits to be deleted asks first whether to cancel; then the goodbye.
+  resource :deletion_question, only: %i[show create]
+  resource :farewell, only: :show
+
   namespace :settings do
+    # Deleting your account, after 30 days in which signing in asks whether to cancel.
+    resource :account_deletion, only: %i[new create]
     resource :profile, only: [ :edit, :update ]
     resource :password, only: [ :new, :create, :edit, :update, :destroy ] if passwords
     # show is the picker hub the profile page lazy-loads (#1007).
@@ -177,6 +192,8 @@ Rails.application.routes.draw do
       resource :settings, only: [ :edit, :update ]
       # A new member's first steps: the welcome, the code of conduct, mentions, their profile. /docs/developer/joining
       resource :joining, only: %i[show update]
+      # Leaving this community, with the choice to take your name off what you shared. /docs/developer/leaving
+      resource :leaving, only: %i[new create]
       resources :memories, only: %i[show new create edit update destroy] do
         # Taking part: reflecting, commenting, and hiding a whole memory for yourself. /docs/developer/screens
         scope module: :memories do

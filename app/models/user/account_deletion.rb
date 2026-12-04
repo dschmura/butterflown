@@ -84,6 +84,9 @@ class User
       operatorships.kept.find_each(&:revoke!)
       MemoryAccess.where(user: self).delete_all
       PersonalHide.where(user: self).delete_all
+      # Their answers to "someone you blocked is here" were for them alone. Their blocks, either way, and the block
+      # reports stay: a deleted account still mustn't reach the people it kept away, and reports are the admins' record.
+      BlockPrompt.where(user: self).delete_all
       [ sessions, authentications, webauthn_credentials, client_accesses ].each(&:destroy_all)
       [ webauthn_challenges, reauthentication_challenges, notifications, invitation_blocks ].each(&:delete_all)
       preferences&.destroy!

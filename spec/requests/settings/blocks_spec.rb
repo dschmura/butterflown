@@ -40,6 +40,20 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
     expect(Block.count).to eq(0)
   end
 
+  it "keeps a block on an account deleted with its name off, listed as a former member, so it can still be lifted" do
+    Block.create!(workspace: community, blocker: viewer, blocked: ben)
+    ben.request_deletion!(remove_name: true)
+    ben.complete_deletion!(now: 31.days.from_now)
+    sign_in(viewer)
+
+    get settings_blocks_path
+    expect(rows.map(&:first)).to eq([ I18n.t("memories.credit.former_member") ])
+
+    delete settings_block_path(Block.sole)
+    expect(flash[:notice]).to eq(I18n.t("settings.blocks.destroy.unblocked", name: I18n.t("memories.credit.former_member")))
+    expect(Block.count).to eq(0)
+  end
+
   it "says so when there's nobody blocked, and where blocking starts" do
     sign_in(viewer)
 

@@ -6,6 +6,13 @@
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
   </header>
 
+  <% if @exit_pages.any? %>
+    <div role="note" class="<%= notice_card_classes %>" data-home-exits>
+      <p class="text-base leading-relaxed text-text-body"><%= t(".left_communities", count: @exit_pages.size) %></p>
+      <%= link_to t(".left_communities_link"), exits_path, class: quiet_link_classes(flush: true, class: "mt-1") %>
+    </div>
+  <% end %>
+
   <% if @drafts.empty? && @shared.empty? && @pagy.page == 1 && !@taking_part.anything? %>
     <div class="mt-12">
       <%= render "shared/empty_state", message: t(".nothing_yet"), action_text: t(".go_share"), action_url: workspaces_path %>

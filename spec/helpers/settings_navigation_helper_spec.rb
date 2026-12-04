@@ -61,7 +61,9 @@ RSpec.describe SettingsNavigationHelper, type: :helper do
         I18n.t("settings.sidebar.items.passkeys"),
         I18n.t("settings.sidebar.items.invitation_blocks"),
         I18n.t("settings.sidebar.items.sessions"),
-        I18n.t("settings.sidebar.items.appearance")
+        I18n.t("settings.sidebar.items.appearance"),
+        I18n.t("settings.sidebar.items.exits"),
+        I18n.t("settings.sidebar.items.account_deletion")
       ])
     end
   end

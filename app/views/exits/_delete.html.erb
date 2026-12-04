@@ -1,0 +1,14 @@
+<%# locals: (url:, item:, dom_id:) -%>
+<%# Deleting is for good, so it asks once, in a dialog that names what goes. -%>
+<div data-controller="modal" data-exit-delete="<%= dom_id %>">
+  <button type="button" class="btn-outline-danger btn-touch-target text-sm" data-action="click->modal#open"
+          aria-label="<%= t("exits.show.delete_named", item: item) %>"><%= t("exits.show.delete") %></button>
+  <%= render "shared/confirm_dialog",
+        title: t("exits.show.delete_title"),
+        message: t("exits.show.delete_question", item: item),
+        confirm_text: t("exits.show.delete_confirm"),
+        confirm_url: url,
+        confirm_method: :delete,
+        variant: :danger,
+        id: dom_id %>
+</div>
