@@ -6,7 +6,7 @@ en:
           attributes:
             reason:
               format: "%{message}"
-              inclusion: "Choose what happened, or go back without telling the admins."
+              inclusion: "Choose what happened, or choose “No, don’t tell them”."
             note:
               format: "%{message}"
               too_long: "Your note can be up to %{count} characters."
@@ -19,7 +19,7 @@ en:
         block: "Block %{name}"
         blocked: "You blocked %{name}."
         blocked_everywhere: "You blocked %{name} in every community you share."
-        blocked_lede: "%{name} hasn’t been told. Their memories stay out of your feed, and you can unblock them whenever you like."
+        blocked_lede: "%{name} hasn’t been told. Their memories won’t show in your feed. You can unblock them whenever you like."
         unblock: "Unblock %{name}"
         tell_admins: "Tell the admins"
       blocks:
@@ -31,16 +31,14 @@ en:
           not_told: "%{name} won’t be told, and you don’t need to give a reason. The admins only learn about it if you tell them."
           effects_heading: "What changes"
           effects:
-            their_sight: "%{name} can’t see your memories, or comment on them, and sees you without your name."
-            your_feed: "Their memories leave your feed. Anything of theirs you open anyway is folded, for you only."
-            mentions: "Neither of you can mention the other, and mentions between you show no name."
+            their_sight: "They can’t see or comment on your memories. Your name is hidden from them."
+            your_feed: "Their memories won’t show in your feed. If you open one anyway, it’s hidden behind a note that only you see."
+            mentions: "You can’t mention each other. Where one of you already mentions the other, the name is hidden."
             settings: "You can unblock %{name} from their page, or from Settings, whenever you like."
           everywhere: "Also block %{name} in every community you share"
           everywhere_hint: "Including any community either of you joins later."
           submit: "Block %{name}"
           cancel: "Cancel"
-        create:
-          blocked: "You blocked %{name}. They won’t be told."
         destroy:
           unblocked: "You unblocked %{name}. They won’t be told."
       block_reports:
@@ -49,6 +47,7 @@ en:
         new:
           title: "Tell the admins, %{community}"
           crumb: "Tell the admins"
+          blocked: "You blocked %{name}. They won’t be told."
           heading: "Do you want the admins to know?"
           lede: "You never have to say. If you don’t, no reason is kept, and the admins never learn about this block."
           name_shown: "If you do, they’ll see your name with your report, the way they see a flag."
@@ -64,10 +63,11 @@ en:
           decline: "No, don’t tell them"
         create:
           sent: "The admins have your report about %{name}."
+          declined: "Nothing was sent to the admins."
     memories:
       block_prompts:
-        heading: "Someone you blocked is here"
-        body: "You blocked %{name} in %{community}. They’re a member here too. Block them here as well?"
+        heading: "%{name} is a member here too"
+        body: "You blocked them in %{community}. Do you want to block them here as well?"
         block: "Block %{name} here"
         keep: "Don’t block them here"
         keep_label: "Don’t block them here: %{name}"
@@ -81,17 +81,19 @@ en:
       items:
         blocks: "Blocked people"
     blocks:
+      rate_limited: "You’ve blocked and unblocked a lot in the last hour. Try again later."
       index:
         title: "Blocked people"
-        description: "The people you’ve blocked, in each community. Nobody is told when you block, widen, narrow or unblock."
+        description: "The people you’ve blocked, and where. Nobody is told about any change you make here."
         none: "You haven’t blocked anyone."
-        list_label: "People you’ve blocked"
+        none_description: "To block someone, open their page from People in a community."
+        list_heading: "People you’ve blocked"
         in_community: "In %{community}"
         everywhere: "In every community you share"
-        widen: "Block everywhere"
-        widen_label: "Block everywhere: %{name}"
-        narrow: "Only in %{community}"
-        narrow_label: "Only in %{community}: %{name}"
+        widen: "Block in every community"
+        widen_label: "Block in every community: %{name}"
+        narrow: "Block only in %{community}"
+        narrow_label: "Block only in %{community}: %{name}"
         unblock: "Unblock"
         unblock_label: "Unblock %{name}"
       update:

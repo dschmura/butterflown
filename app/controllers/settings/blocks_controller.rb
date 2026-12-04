@@ -4,6 +4,10 @@ module Settings
   class BlocksController < ApplicationController
     layout "settings"
 
+    rate_limit to: Workspaces::People::BlocksController::CHANGES_AN_HOUR, within: 1.hour, only: %i[update destroy],
+      scope: Workspaces::People::BlocksController::CHANGES_SCOPE, name: "blocks", by: -> { Current.user.id },
+      with: -> { redirect_to settings_blocks_path, alert: t("settings.blocks.rate_limited") }
+
     before_action :set_block, only: %i[update destroy]
 
     def index

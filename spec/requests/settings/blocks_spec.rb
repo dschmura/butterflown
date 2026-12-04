@@ -40,12 +40,41 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
     expect(Block.count).to eq(0)
   end
 
-  it "says so when there's nobody blocked" do
+  it "says so when there's nobody blocked, and where blocking starts" do
     sign_in(viewer)
 
     get settings_blocks_path
 
-    expect(parsed_page.text.squish).to include(I18n.t("settings.blocks.index.none"))
+    text = parsed_page.text.squish
+    expect(text).to include(I18n.t("settings.blocks.index.none"))
+    expect(text).to include(I18n.t("settings.blocks.index.none_description"))
+  end
+
+  it "lists them under a heading, with buttons that start with what they show" do
+    Block.create!(workspace: community, blocker: viewer, blocked: ben)
+    sign_in(viewer)
+
+    get settings_blocks_path
+
+    list = parsed_page.at_css("section[aria-labelledby='blocked-people-heading']")
+    expect(list.at_css("h2#blocked-people-heading").text.squish).to eq(I18n.t("settings.blocks.index.list_heading"))
+    list.css("button").each { |button| expect(button["aria-label"]).to start_with(button.text.squish) }
+  end
+
+  it "shows each of two people who blocked each other only their own row, and one unblock leaves the other's block" do
+    Block.create!(workspace: community, blocker: viewer, blocked: ben)
+    bens = Block.create!(workspace: community, blocker: ben, blocked: viewer)
+    sign_in(viewer)
+    get settings_blocks_path
+    expect(rows.map(&:first)).to eq([ "Ben Okafor" ])
+    sign_in(ben)
+    get settings_blocks_path
+    expect(rows.map(&:first)).to eq([ "Ana Ruiz" ])
+
+    sign_in(viewer)
+    delete settings_block_path(Block.find_by!(blocker: viewer))
+
+    expect(Block.all).to eq([ bens ])
   end
 
   it "widens a block to every community they share, and narrows it back, telling nobody" do
@@ -89,12 +118,16 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
     expect(Block.count).to eq(2)
   end
 
-  it "asks the database the same number of questions for many blocks as for one" do
+  it "asks the database the same number of questions for many blocks as for one, everywhere and left-behind ones among them" do
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
     one = selects_for(settings_blocks_path)
     Block.create!(workspace: choir, blocker: viewer, blocked: cleo, everywhere: true)
     Block.create!(workspace: community, blocker: viewer, blocked: person_in(community, "Dev", "Patel"))
+    rosa = person_in(community, "Rosa", "Lind")
+    left_behind = community_with(viewer, rosa, name: "Eastbrook Rowing")
+    Block.create!(workspace: left_behind, blocker: viewer, blocked: rosa)
+    membership_of(viewer, left_behind).leave!
 
     expect(selects_for(settings_blocks_path)).to eq(one)
   end

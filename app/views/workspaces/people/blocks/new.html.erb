@@ -9,12 +9,12 @@
           { label: t(".crumb") }
         ] %>
   </div>
-  <header class="mt-6 mb-8">
+  <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", name: name) %></h1>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".not_told", name: name) %></p>
   </header>
 
-  <section aria-labelledby="block-effects-heading" class="max-w-prose">
+  <section aria-labelledby="block-effects-heading" class="mt-8 max-w-prose">
     <h2 id="block-effects-heading" class="text-lg font-medium text-text-heading"><%= t(".effects_heading") %></h2>
     <ul role="list" class="mt-3 list-disc space-y-2 ps-5 text-base leading-relaxed text-text-body">
       <% %w[their_sight your_feed mentions settings].each do |effect| %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_04_160000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_04_170000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -129,6 +129,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_04_160000) do
     t.index ["reported_id"], name: "index_block_reports_on_reported_id"
     t.index ["reporter_id"], name: "index_block_reports_on_reporter_id"
     t.index ["resolved_by_id"], name: "index_block_reports_on_resolved_by_id"
+    t.index ["workspace_id", "reporter_id", "reported_id"], name: "index_block_reports_one_open_per_person", unique: true, where: "resolved_at IS NULL"
     t.index ["workspace_id"], name: "index_block_reports_on_workspace_id"
     t.index ["workspace_id"], name: "index_block_reports_open", where: "resolved_at IS NULL"
     t.check_constraint "reason IN ('harassment','unwanted_contact','something_they_posted','other')", name: "block_reports_reason_valid"

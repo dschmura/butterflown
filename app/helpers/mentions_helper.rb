@@ -10,6 +10,11 @@ module MentionsHelper
   # A tag as a link, in a line of them; a full target height for touch (WCAG 2.5.5).
   def tag_pill_classes = TAG_PILL
 
+  NOTICE_CARD = "mt-8 rounded-lg border border-border px-5 py-4".freeze
+
+  # A quiet bordered note above a page's content: a filter in force, a block, a question to answer.
+  def notice_card_classes = NOTICE_CARD
+
   # The part someone is mentioned on, in a line: a photo by its description, words by their opening. Nothing of
   # what they hid for themselves.
   def mentioned_part(resource, hidden:)

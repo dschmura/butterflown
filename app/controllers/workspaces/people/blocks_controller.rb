@@ -5,10 +5,12 @@ module Workspaces
     class BlocksController < ApplicationController
       include WorkspaceScoped
 
-      # Plenty for anyone changing their mind; past it, blocking and unblocking wait.
+      # Plenty for anyone changing their mind; past it, blocking and unblocking wait. Settings counts against it too.
       CHANGES_AN_HOUR = 20
+      CHANGES_SCOPE = "blocks".freeze
 
-      rate_limit to: CHANGES_AN_HOUR, within: 1.hour, only: %i[create destroy], name: "blocks", by: -> { Current.user.id },
+      rate_limit to: CHANGES_AN_HOUR, within: 1.hour, only: %i[create destroy], scope: CHANGES_SCOPE, name: "blocks",
+        by: -> { Current.user.id },
         with: -> { redirect_to workspace_person_path(@workspace, params[:person_id]), alert: t("workspaces.people.blocks.rate_limited") }
 
       before_action :set_person
@@ -27,7 +29,7 @@ module Workspaces
         authorize @block
         return redirect_to(workspace_person_path(@workspace, @person)) unless @block.save
 
-        redirect_to new_workspace_person_block_report_path(@workspace, @person), notice: t(".blocked", name: @person.user.full_name)
+        redirect_to new_workspace_person_block_report_path(@workspace, @person)
       rescue ActiveRecord::RecordNotUnique
         redirect_to workspace_person_path(@workspace, @person)
       end

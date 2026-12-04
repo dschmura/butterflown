@@ -48,17 +48,14 @@ RSpec.describe "Finding a memory to follow from", type: :request, community_memb
     expect(parsed_page.at_css("select#memory_follows_memory_id option[selected]")).to be_nil
   end
 
-  def answer_of(path)
-    get path, headers: as_frame
-    [ response.status, response.location, flash[:alert] ]
-  end
+  def frame_answer_of(path) = answer_of(path, headers: as_frame)
 
   it "turns away a reader, who can't write a memory, with the community's refusal" do
     community = lakeside
     reader = member_in(community, preset: "reader")
     sign_in(reader)
 
-    expect(answer_of(workspace_follow_choices_path(community, q: "regatta")))
+    expect(frame_answer_of(workspace_follow_choices_path(community, q: "regatta")))
       .to eq([ 302, workspace_url(community), I18n.t("errors.not_authorized") ])
   end
 
@@ -68,7 +65,7 @@ RSpec.describe "Finding a memory to follow from", type: :request, community_memb
     sign_in(member_in(community))
 
     answers = [ theirs.id, Memory.maximum(:id) + 1, "not-a-number" ]
-      .map { |id| answer_of(workspace_follow_choices_path(community, q: "regatta", memory_id: id)) }
+      .map { |id| frame_answer_of(workspace_follow_choices_path(community, q: "regatta", memory_id: id)) }
 
     expect(answers.uniq).to eq([ [ 302, root_url, I18n.t("errors.not_found") ] ])
   end
@@ -76,10 +73,10 @@ RSpec.describe "Finding a memory to follow from", type: :request, community_memb
   it "answers someone not in the community as for a community that isn't there, and asks someone signed out to sign in" do
     community = lakeside
     path = workspace_follow_choices_path(community, q: "regatta")
-    signed_out = answer_of(path).first(2)
+    signed_out = frame_answer_of(path).first(2)
     sign_in(member_in(lakeside(name: "Harbor Camp")))
 
-    expect(answer_of(path)).to eq([ 302, workspaces_url, I18n.t("workspaces.not_found") ])
+    expect(frame_answer_of(path)).to eq([ 302, workspaces_url, I18n.t("workspaces.not_found") ])
     expect(signed_out).to eq([ 302, new_session_url ])
   end
 
@@ -89,7 +86,7 @@ RSpec.describe "Finding a memory to follow from", type: :request, community_memb
     community.archive!
     sign_in(author)
 
-    expect(answer_of(workspace_follow_choices_path(community, q: "regatta")))
+    expect(frame_answer_of(workspace_follow_choices_path(community, q: "regatta")))
       .to eq([ 302, workspace_url(community), I18n.t("errors.not_authorized") ])
   end
 

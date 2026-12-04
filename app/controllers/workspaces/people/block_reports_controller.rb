@@ -19,14 +19,16 @@ module Workspaces
         authorize @report, :create?
       end
 
+      # "No, don't tell them" sends the same form and stores nothing.
       def create
         @report = report(params.fetch(:block_report, {}).permit(:reason, :note))
         authorize @report
-        if @report.save
-          redirect_to workspace_person_path(@workspace, @person), notice: t(".sent", name: @person.user.full_name)
-        else
-          render :new, status: :unprocessable_content
-        end
+        return redirect_to(workspace_person_path(@workspace, @person), notice: t(".declined")) if params[:decision] == "decline"
+        return render(:new, status: :unprocessable_content) unless @report.save
+
+        redirect_to workspace_person_path(@workspace, @person), notice: t(".sent", name: @person.user.full_name)
+      rescue ActiveRecord::RecordNotUnique
+        already_open
       end
 
       private
@@ -38,9 +40,12 @@ module Workspaces
         raise ActiveRecord::RecordNotFound unless Block.where(blocker: Current.user, blocked: @person.user).covering(@workspace).exists?
       end
 
+      # One open report per person, which the database also holds to when two arrive together.
       def once_open
-        return unless BlockReport.open.exists?(workspace: @workspace, reporter: Current.user, reported: @person.user)
+        already_open if BlockReport.open.exists?(workspace: @workspace, reporter: Current.user, reported: @person.user)
+      end
 
+      def already_open
         redirect_to workspace_person_path(@workspace, @person), notice: t("workspaces.people.block_reports.already", name: @person.user.full_name)
       end
 

@@ -21,7 +21,7 @@
             <% if years || membership.guest? || blocked %>
               <p class="text-sm text-text-body">
                 <%= safe_join([ years, (t("workspaces.people.person.guest") if membership.guest?),
-                                (tag.span(t("workspaces.people.person.blocked"), data: { person_blocked: true }) if blocked) ].compact, " · ") %>
+                                (tag.span(t("workspaces.people.person.blocked"), class: "text-text-muted", data: { person_blocked: true }) if blocked) ].compact, " · ") %>
               </p>
             <% end %>
           </li>
