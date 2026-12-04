@@ -27,7 +27,7 @@ RSpec.describe Tag, "in use", type: :model, community_members: true, taking_part
       expect(Tag.known_to(viewer, community: community)).to be_empty
     end
 
-    it "leaves out a word only on memories by someone the viewer blocked, and another community's words" do
+    it "knows a word only on memories by someone the viewer blocked, and none of another community's" do
       community = lakeside
       author = member_in(community)
       blocked = member_in(community)
@@ -38,7 +38,7 @@ RSpec.describe Tag, "in use", type: :model, community_members: true, taking_part
       tagged_memory(community, author, "1998")
       Block.create!(workspace: community, blocker: viewer, blocked: blocked)
 
-      expect(Tag.known_to(viewer, community: community).map(&:name)).to eq([ "1998" ])
+      expect(Tag.known_to(viewer, community: community).map(&:name)).to contain_exactly("1998", "Prom")
     end
 
     it "leaves out a word only on memories by someone who blocked the viewer" do

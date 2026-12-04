@@ -18,8 +18,7 @@ class Tag < ApplicationRecord
     find_by(workspace: community, normalized_name: normalized(name)) || new(workspace: community, name: name)
   end
 
-  # The community's words on what this viewer can see, less memories by people they blocked. A word only on what
-  # they can't see stays unknown to them.
+  # The community's words on what this viewer can see. A word only on what they can't see stays unknown to them.
   def self.known_to(viewer, community:) = where(id: taggings_seen_by(viewer, community: community).select(:tag_id))
 
   def self.most_used_by(viewer, community:, limit:)
@@ -29,7 +28,7 @@ class Tag < ApplicationRecord
   end
 
   def self.taggings_seen_by(viewer, community:)
-    shown = Memory.visible_to(viewer).hiding_authors_blocked_by(viewer).where(workspace_id: community.id).select(:id)
+    shown = Memory.visible_to(viewer).where(workspace_id: community.id).select(:id)
     on_shown = Tagging.where(taggable_type: "Memory", taggable_id: shown)
       .or(Tagging.where(taggable_type: "MemoryResource", taggable_id: MemoryResource.where(memory_id: shown).select(:id)))
     Tagging.visible_to(viewer).merge(on_shown).joins(:tag).where(tags: { workspace_id: community.id })

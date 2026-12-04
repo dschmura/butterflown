@@ -13,7 +13,7 @@ Every way of finding memories starts from `Memory.visible_to(viewer)` and only n
 `/workspaces/:slug/browse` (`Workspaces::BrowsesController`), for anyone who may read the feed, guests too:
 
 - **Search**, a GET form to the search page below.
-- **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200), shown by name), each a link to the feed filtered by it. A word only on what they can't see, or only on memories by people they blocked, isn't listed ([Tags](tags)). A "Find a tag" box narrows them.
+- **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200), shown by name), each a link to the feed filtered by it. A word only on what they can't see isn't listed ([Tags](tags)). A word only on memories by someone they blocked is listed, since they can still open those memories, and its feed shows none of them, as the feed never does. A "Find a tag" box narrows them.
 - **People**, a link to [People](people), for members only.
 
 ## The feed, filtered by tags
