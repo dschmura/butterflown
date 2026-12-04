@@ -49,15 +49,29 @@ class Membership
       raise NotRemovedForCause unless departure_removed_for_cause?
 
       transaction do
-        cleared = Memory.kept.where(workspace: workspace, author: user)
-        count = cleared.update_all(discarded_at: Time.current, updated_at: Time.current)
-        # Written directly: create_activity swallows a failure, and a clearing must not go unrecorded.
+        cleared_ids = Memory.kept.where(workspace: workspace, author: user).pluck(:id)
+        Memory.where(id: cleared_ids).update_all(discarded_at: Time.current, updated_at: Time.current)
+        settle_items_about(cleared_ids)
+        # Written directly: create_activity swallows a failure, and a clearing must not go unrecorded. No count: beside
+        # the named memories it would say how many were anonymous.
         ActivityLog.create!(actor: by, action: "membership.memories_cleared", trackable: self, workspace: workspace,
-          visibility: "admin", metadata: { "count" => count, "cleared_by" => by.id })
+          visibility: "admin", metadata: { "cleared_by" => by.id })
       end
     end
 
     private
+
+    # The open flags and requests about what was cleared close as removed, as a purge settles them, so no reveal can
+    # go through one afterwards.
+    def settle_items_about(memory_ids)
+      resources = MemoryResource.where(memory_id: memory_ids).select(:id)
+      comments = Comment.where(commentable_type: "Memory", commentable_id: memory_ids)
+        .or(Comment.where(commentable_type: "MemoryResource", commentable_id: resources)).select(:id)
+      flags = Flag.open.where(flaggable_type: "Memory", flaggable_id: memory_ids)
+        .or(Flag.open.where(flaggable_type: "MemoryResource", flaggable_id: resources))
+        .or(Flag.open.where(flaggable_type: "Comment", flaggable_id: comments))
+      (flags.to_a + RemovalRequest.open.where(memory_resource_id: resources).to_a).each(&:settle_by_removal!)
+    end
 
     def deactivating?
       will_save_change_to_discarded_at? && discarded_at.present? && discarded_at_in_database.nil?

@@ -1,0 +1,36 @@
+<% person = @membership.user %>
+<% missing = @membership.errors[:understood].any? %>
+<% content_for(:title) { title_with_error_count(t(".title", name: person.full_name, community: @workspace.name), @membership) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.members.records.show.members"), href: workspace_members_path(@workspace) },
+          { label: person.full_name, href: workspace_member_record_path(@workspace, @membership) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", name: person.full_name) %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".not_listed") %></p>
+  </header>
+  <%= form_with url: workspace_member_memory_clearing_path(@workspace, @membership), method: :post, scope: :clearing,
+        class: "mt-8 max-w-prose space-y-6" do %>
+    <%= render UI::ErrorSummaryComponent.new(items: @membership.errors.map { |error| { message: error.full_message, href: "#clearing_understood" } }) %>
+    <div>
+      <label class="<%= UI::FormBuilder::CHECKBOX_ROW_CLASSES %>">
+        <%= check_box_tag "clearing[understood]", "1", false, id: "clearing_understood", class: UI::FormBuilder::CHECKBOX_CLASSES,
+              required: true, "aria-invalid": (true if missing), "aria-describedby": ("clearing-understood-error" if missing) %>
+        <span><%= t(".understood") %></span>
+      </label>
+      <% if missing %>
+        <p id="clearing-understood-error" class="ps-8 text-base text-danger"><%= @membership.errors.full_messages_for(:understood).first %></p>
+      <% end %>
+    </div>
+    <div class="flex flex-wrap items-center gap-4">
+      <%= submit_tag t(".submit", name: person.full_name), class: "btn-danger btn-touch-target" %>
+      <%= link_to t("workspaces.memories.form.cancel"), workspace_member_record_path(@workspace, @membership), class: quiet_link_classes %>
+    </div>
+  <% end %>
+</div>

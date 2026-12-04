@@ -1,20 +1,11 @@
 # Who handles a removal request or flag: admins clear of blocks with anyone involved, else blocked
 # admins, else, with every admin part of it, the operators. See /docs/developer/moderation.
 module Moderation
-  def self.admins_for(workspace, involving:)
-    involved_ids = involving.compact.map(&:id)
-    admins = workspace.memberships.kept.includes(:role, :user).select(&:admin?).map(&:user)
-      .reject { |admin| involved_ids.include?(admin.id) }
-    clear = admins.reject { |admin| Block.between(admin.id, involved_ids, workspace: workspace).exists? }
-    clear.presence || admins
-  end
+  def self.admins_for(workspace, involving:) = Routing.new(workspace).admins_for(involving: involving)
 
   # Who acts on an item: its admins, or the operators when every admin there is part of it.
   # An operator part of it never handles it either; with every operator part of it, nobody does.
-  def self.handlers(workspace, involving:)
-    involved_ids = involving.compact.map(&:id)
-    admins_for(workspace, involving: involving).presence || operators.reject { |operator| involved_ids.include?(operator.id) }
-  end
+  def self.handlers(workspace, involving:) = Routing.new(workspace).handlers(involving: involving)
 
   def self.operators = User.where(id: Operatorship.kept.select(:user_id)).to_a
 

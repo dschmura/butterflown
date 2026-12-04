@@ -43,6 +43,8 @@ class OperatorIntervention < ApplicationRecord
   # Routed to every admin of the community: it concerns no member's anonymity.
   def involved = []
 
+  def involved_ids(routing: nil) = []
+
   private
 
   def step_in!

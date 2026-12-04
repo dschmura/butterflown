@@ -26,6 +26,9 @@ class AuthorReveal < ApplicationRecord
 
   def involved = [ revealed_author ]
 
+  # The same, by id, for a page routing many items without loading who they are.
+  def involved_ids(routing: nil) = [ revealed_author_id ]
+
   private
 
   def lock_the_item

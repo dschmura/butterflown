@@ -46,7 +46,9 @@ class RemovalRequestPolicy < ApplicationPolicy
 
   private
 
-  def answering_the_relay? = membership.present? && record.awaiting_relayed_answer? && record.resource_author_id == user.id
+  def about_them? = record.answered_by_admins? && record.resource_author_id == user.id
+
+  def answering_the_relay? =membership.present? && record.awaiting_relayed_answer? && record.resource_author_id == user.id
 
   # The author it was sent to, or the anonymous author an admin relayed it to, who reads it but doesn't decide it.
   def told_the_author?

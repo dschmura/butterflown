@@ -17,9 +17,10 @@ module Moderation
 
     def open? = resolved_at.nil?
 
-    def handlers = Moderation.handlers(workspace, involving: involved)
+    # A page routing many items passes one Routing; an act passes none, so it re-reads who handles it.
+    def handlers(routing: nil) = (routing || Routing.new(workspace)).handlers(involving: involved_ids(routing: routing))
 
-    def handled_by?(user) = user.present? && handlers.include?(user)
+    def handled_by?(user, routing: nil) = user.present? && handlers(routing: routing).include?(user)
 
     # Who raised it is for those who act on it, and the one who raised it; an admin it is about,
     # who sees it but can't act, isn't told.

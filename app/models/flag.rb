@@ -46,11 +46,16 @@ class Flag < ApplicationRecord
   # A community's only admin decides their own direct hide, so it isn't about them; still about whoever it hid.
   def involved = [ (flagger unless decided_by_its_only_admin?), flagged_author, hidden_author ]
 
-  # An only admin's own direct hide: theirs to decide, logged, and shown to the operators. Not when it hid a
-  # reflection on their own anonymous memory, which they stay out of like any admin.
-  def decided_by_its_only_admin?
-    hidden_directly? && hidden_author_id != flagger_id &&
-      workspace.memberships.kept.includes(:role).select(&:admin?).map(&:user_id) == [ flagger_id ]
+  # The same, by id, for a page routing many items without loading who they are.
+  def involved_ids(routing: nil) = [ (flagger_id unless decided_by_its_only_admin?(routing: routing)), flagged_author_id, hidden_author_id ]
+
+  # An only admin's own direct hide, theirs to decide (never a reflection on their own anonymous memory). A page
+  # routing many flags passes its Routing, which has the admins already; an act reads them afresh.
+  def decided_by_its_only_admin?(routing: nil)
+    return false unless hidden_directly? && hidden_author_id != flagger_id
+
+    admin_ids = routing ? routing.admin_ids : workspace.memberships.kept.includes(:role).select(&:admin?).map(&:user_id)
+    admin_ids == [ flagger_id ]
   end
 
   def raised_by = flagger
@@ -67,6 +72,15 @@ class Flag < ApplicationRecord
   def flaggable_known? = FLAGGABLE_TYPES.include?(flaggable_type) && flaggable.present?
 
   def flagged_memory = flaggable.is_a?(Memory) ? flaggable : flaggable&.memory
+
+  # The anonymous memory whose author a reveal through this flag may name: when it flags the memory or the
+  # author's own part of it, as AuthorReveal checks again. Nil otherwise.
+  def memory_to_reveal
+    memory = flagged_memory
+    return unless memory&.anonymous?
+
+    memory if flaggable == memory || (flaggable.is_a?(MemoryResource) && !flaggable.perspective?)
+  end
 
   def author_of_flagged
     case flaggable

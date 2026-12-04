@@ -1,0 +1,19 @@
+<%# locals: (item:, url:) -%>
+<%# Removed, changed or kept, each its own button naming the answer, with what it does beside it. -%>
+<% missing = item.errors[:outcome].any? ? [ t("workspaces.moderation.outcome.missing") ] : [] %>
+<section class="mt-10" aria-labelledby="outcome-heading">
+  <h2 id="outcome-heading" class="text-xl font-medium text-text-heading"><%= t("workspaces.moderation.outcome.heading") %></h2>
+  <p class="mt-1 max-w-prose text-base text-text-body"><%= t("workspaces.moderation.outcome.lede") %></p>
+  <%= form_with url: url, method: :post, class: "mt-4 max-w-prose", data: { outcome_form: true } do %>
+    <%= render UI::ErrorSummaryComponent.new(items: missing.map { |message| { message: message, href: "#outcome-removed" } }) %>
+    <ul role="list" class="space-y-5">
+      <% %w[removed changed kept].each do |outcome| %>
+        <li>
+          <%= button_tag t("workspaces.moderation.outcome.#{outcome}"), type: "submit", name: "outcome", value: outcome, id: "outcome-#{outcome}",
+                class: "btn-secondary btn-touch-target", "aria-describedby": "outcome-#{outcome}-hint" %>
+          <p id="outcome-<%= outcome %>-hint" class="mt-2 text-base leading-relaxed text-text-body"><%= t("workspaces.moderation.outcome.#{outcome}_hint") %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

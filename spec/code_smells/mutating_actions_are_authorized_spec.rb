@@ -71,6 +71,9 @@ RSpec.describe "Mutating controller actions authorize or are allow-listed" do
   # Current.user's own resources (no cross-user/tenant surface). Adding to this
   # list is a deliberate, reviewed decision.
   allow_list = [
+    # Authorized before the action: RevealingAnAuthor#find_the_item calls authorize(item, :reveal?), shared by both.
+    "workspaces/moderation/flags/reveals#create",
+    "workspaces/moderation/removal_requests/reveals#create",
     "direct_uploads#create",
     "email_verification_resends#create",
     # The signed verification token is the authorization: it acts only on the

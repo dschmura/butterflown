@@ -125,8 +125,44 @@ Rails.application.routes.draw do
         scope module: :members do
           resource :reactivation, only: :create
           resource :ownership_transfer, only: :create
+          # An admin's view of one member: their moderation record, their preset, removing them for cause and
+          # clearing what they posted afterwards. /docs/developer/moderation
+          resource :record, only: :show
+          resource :preset, only: :update
+          resource :removal_for_cause, only: %i[new create]
+          resource :memory_clearing, only: %i[new create]
         end
       end
+      # The admins' side: what they have to handle, each item and what may be done about it, and what admins
+      # did. /docs/developer/moderation
+      resource :moderation, only: :show
+      namespace :moderation do
+        resources :removal_requests, only: :show do
+          scope module: :removal_requests do
+            resource :decision, only: :create
+            resource :hide, only: :create
+            resource :relay, only: %i[new create]
+            resource :reveal, only: %i[new create]
+          end
+        end
+        resources :flags, only: :show do
+          scope module: :flags do
+            resource :resolution, only: :create
+            resource :hide, only: :create
+            resource :reveal, only: %i[new create]
+          end
+        end
+        resources :block_reports, only: :show do
+          scope module: :block_reports do
+            resource :resolution, only: :create
+          end
+        end
+        # A photo an item is about, for those who handle it, whoever else may see it.
+        resources :photos, only: :show
+      end
+      resource :audit_log, only: :show
+      # An admin hiding what they came across, at once, with a reason; another admin decides.
+      resources :direct_hides, only: %i[new create]
       resources :invitations, only: [ :new, :create, :destroy ] do
         scope module: :invitations do
           resource :resend, only: :create

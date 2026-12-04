@@ -15,6 +15,9 @@
       <% if policy(:person).index? %>
         <%= link_to t(".people"), workspace_people_path(@workspace), class: quiet_link_classes %>
       <% end %>
+      <% if policy(:moderation).show? %>
+        <%= link_to t(".moderation"), workspace_moderation_path(@workspace), class: quiet_link_classes, data: { moderation_link: true } %>
+      <% end %>
     </nav>
   </header>
 
