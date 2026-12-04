@@ -26,6 +26,7 @@ en:
         one: "Type at least %{count} letter to find a memory."
         other: "Type at least %{count} letters to find a memory."
       none: "No memories you can see have those words."
+      rate_limited: "That’s a lot of searches at once. Wait a minute, then type again. Showing the newest memories."
       found:
         one: "1 memory matches."
         other: "%{count} memories match."

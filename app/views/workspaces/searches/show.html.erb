@@ -21,12 +21,12 @@
     <section class="mt-10" aria-labelledby="search-results-heading" data-search-results>
       <% if !@search.searchable? %>
         <h2 id="search-results-heading" class="sr-only"><%= t(".results") %></h2>
-        <p class="text-base text-text-body" data-search-note><%= t(".too_short", count: Memory::Search::SHORTEST) %></p>
+        <p class="mt-4 text-base text-text-body" role="status" data-search-note><%= t(".too_short", count: Memory::Search::SHORTEST) %></p>
       <% elsif @feed.empty? %>
-        <h2 id="search-results-heading" class="sr-only"><%= t(".results") %></h2>
-        <%= render "shared/empty_state", message: t(".none", query: query) %>
+        <%= tag.h2 t(".none", query: query), id: "search-results-heading", class: "font-serif text-2xl text-text-heading", tabindex: "-1", autofocus: true %>
       <% else %>
-        <h2 id="search-results-heading" class="font-serif text-2xl text-text-heading"><%= t(".found", count: @feed.entries.size, query: query) %></h2>
+        <%= tag.h2 t(".found", count: @feed.entries.size, query: query), id: "search-results-heading",
+              class: "font-serif text-2xl text-text-heading", tabindex: "-1", autofocus: true %>
         <% if @search.stopped_early? %>
           <p class="mt-2 max-w-prose text-base text-text-body" data-search-note><%= t(".stopped_early") %></p>
         <% end %>

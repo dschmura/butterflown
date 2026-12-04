@@ -4,10 +4,11 @@ module Workspaces
   class SearchesController < ApplicationController
     include WorkspaceScoped
 
-    # More than anyone types in a minute; past it, each search costs a wait.
+    # More than anyone types in a minute; past it, each search costs a wait. The follow picker counts against it too.
     SEARCHES_A_MINUTE = 20
+    SEARCH_SCOPE = "memory_searches".freeze
 
-    rate_limit to: SEARCHES_A_MINUTE, within: 1.minute, only: :show, name: "searches",
+    rate_limit to: SEARCHES_A_MINUTE, within: 1.minute, only: :show, scope: SEARCH_SCOPE, name: "searches",
       by: -> { Current.user&.id || request.remote_ip },
       with: -> { redirect_to workspace_browse_path(@workspace), alert: t("workspaces.searches.show.rate_limited") }
 

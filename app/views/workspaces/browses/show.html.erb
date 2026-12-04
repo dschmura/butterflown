@@ -19,7 +19,7 @@
     <h2 id="browse-tags-heading" class="font-serif text-2xl text-text-heading"><%= t(".tags_heading") %></h2>
     <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".tags_lede") %></p>
     <% if @tags.empty? %>
-      <p class="mt-4 text-base text-text-body"><%= t(".no_tags") %></p>
+      <div class="mt-4"><%= render "shared/empty_state", message: t(".no_tags") %></div>
     <% else %>
       <div class="mt-4">
         <%= render layout: "workspaces/memories/people_filter", locals: { id: "find-a-tag", words: "workspaces.browses.tag_filter" } do %>
@@ -27,8 +27,8 @@
             <% @tags.each do |tag| %>
               <li data-browse-tag data-filter-row>
                 <%= link_to workspace_path(@workspace, tag: tag.id),
-                      class: "inline-flex min-h-input items-center rounded-full border border-border px-3 text-sm text-text-body hover:border-interactive hover:text-interactive-hover focus-ring" do %>
-                  <span data-tag-name><%= tag.name %></span><span class="sr-only"> <%= t("workspaces.memories.tag_list.leads_to") %></span>
+                      class: tag_pill_classes do %>
+                  <span data-tag-name data-filter-text><%= tag.name %></span><span class="sr-only"> <%= t("workspaces.memories.tag_list.leads_to") %></span>
                 <% end %>
               </li>
             <% end %>
@@ -42,7 +42,7 @@
     <section class="mt-12" aria-labelledby="browse-people-heading">
       <h2 id="browse-people-heading" class="font-serif text-2xl text-text-heading"><%= t(".people_heading") %></h2>
       <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".people_lede") %></p>
-      <%= link_to t(".people_link"), workspace_people_path(@workspace), class: "#{quiet_link_classes(flush: true)} mt-2" %>
+      <%= link_to t(".people_link"), workspace_people_path(@workspace), class: quiet_link_classes(flush: true, class: "mt-2") %>
     </section>
   <% end %>
 </div>

@@ -48,19 +48,63 @@ RSpec.describe "Finding a memory to follow from", type: :request, community_memb
     expect(parsed_page.at_css("select#memory_follows_memory_id option[selected]")).to be_nil
   end
 
-  it "turns away a reader, who can't write a memory, and another author's memory" do
+  def answer_of(path)
+    get path, headers: as_frame
+    [ response.status, response.location, flash[:alert] ]
+  end
+
+  it "turns away a reader, who can't write a memory, with the community's refusal" do
+    community = lakeside
+    reader = member_in(community, preset: "reader")
+    sign_in(reader)
+
+    expect(answer_of(workspace_follow_choices_path(community, q: "regatta")))
+      .to eq([ 302, workspace_url(community), I18n.t("errors.not_authorized") ])
+  end
+
+  it "answers another author's memory, one that never was, and a malformed id as not found, alike" do
+    community = lakeside
+    theirs = community_memory(community, member_in(community))
+    sign_in(member_in(community))
+
+    answers = [ theirs.id, Memory.maximum(:id) + 1, "not-a-number" ]
+      .map { |id| answer_of(workspace_follow_choices_path(community, q: "regatta", memory_id: id)) }
+
+    expect(answers.uniq).to eq([ [ 302, root_url, I18n.t("errors.not_found") ] ])
+  end
+
+  it "answers someone not in the community as for a community that isn't there, and asks someone signed out to sign in" do
+    community = lakeside
+    path = workspace_follow_choices_path(community, q: "regatta")
+    signed_out = answer_of(path).first(2)
+    sign_in(member_in(lakeside(name: "Harbor Camp")))
+
+    expect(answer_of(path)).to eq([ 302, workspaces_url, I18n.t("workspaces.not_found") ])
+    expect(signed_out).to eq([ 302, new_session_url ])
+  end
+
+  it "refuses in an archived community, as the memory form does, since nothing new is written there" do
     community = lakeside
     author = member_in(community)
-    reader = member_in(community, preset: "reader")
-    theirs = community_memory(community, author)
-    other = member_in(community)
-    sign_in(reader)
+    community.archive!
+    sign_in(author)
+
+    expect(answer_of(workspace_follow_choices_path(community, q: "regatta")))
+      .to eq([ 302, workspace_url(community), I18n.t("errors.not_authorized") ])
+  end
+
+  it "goes back to the newest memories, saying why, once the minute's searches are spent" do
+    community = lakeside
+    author = member_in(community)
+    newest = community_memory(community, author, body: "Lunch.")
+    sign_in(author)
+    allow(Rails.cache).to receive(:increment).and_call_original
+    allow(Rails.cache).to receive(:increment).with(a_string_including("searches"), any_args)
+      .and_return(Workspaces::SearchesController::SEARCHES_A_MINUTE + 1)
+
     get workspace_follow_choices_path(community, q: "regatta"), headers: as_frame
-    refused_reader = response.redirect_url
-    sign_in(other)
 
-    get workspace_follow_choices_path(community, q: "regatta", memory_id: theirs.id), headers: as_frame
-
-    expect([ refused_reader, response.redirect_url ]).to all(eq(workspace_url(community)))
+    expect(offered).to eq([ newest.id ])
+    expect(parsed_page.at_css("[data-follow-status]")["data-follow-status"]).to eq(I18n.t("workspaces.follow_choices.rate_limited"))
   end
 end

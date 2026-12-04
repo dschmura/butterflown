@@ -11,6 +11,13 @@ module CommunityMemberHelpers
     create(:membership, *traits, workspace: community, **attrs).user
   end
 
+  # A member with a name of their own, for pages that list or show names.
+  def person_in(community, first, last, *traits, **attrs)
+    member_in(community, *traits, user: create(:user, first_name: first, last_name: last), **attrs)
+  end
+
+  def membership_of(user, community) = community.memberships.find_by!(user: user)
+
   # A community with room, anonymous posting on and an accent of its own.
   def lakeside(**attrs)
     create(:workspace, name: "Lakeside School", max_members: 30, anonymous_posting: true, primary_color: 160, **attrs)

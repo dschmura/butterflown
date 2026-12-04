@@ -14,8 +14,8 @@ RSpec.describe Memory, ".featuring", type: :model, community_members: true, taki
     cleo = member_in(community, mention_setting: "okay")
     author = member_in(community)
     viewer = member_in(community)
-    shared = community_memory(community, cleo)
-    named = named_in(community, author, cleo)
+    shared = travel_to(2.days.ago) { community_memory(community, cleo) }
+    named = travel_to(1.day.ago) { named_in(community, author, cleo) }
     community_memory(community, author)
 
     expect(Memory.featuring(cleo, viewer: viewer).order(created_at: :desc, id: :desc)).to eq([ named, shared ])

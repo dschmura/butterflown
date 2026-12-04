@@ -133,6 +133,7 @@ en:
         finding_label: "Finding memories"
         filtered:
           heading: "Memories tagged %{tags}"
+          title: "Memories tagged %{tags} – %{community}"
           clear: "Show every memory"
           empty: "Nothing you can see is tagged that yet."
         title: "Memories – %{community}"

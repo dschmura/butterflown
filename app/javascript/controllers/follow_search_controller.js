@@ -13,6 +13,7 @@ export default class extends Controller {
 
   disconnect() {
     clearTimeout(this.waiting)
+    clearTimeout(this.announcing)
   }
 
   search() {
@@ -25,9 +26,14 @@ export default class extends Controller {
     event.preventDefault()
   }
 
+  // Emptied first, so the same count after another search is announced again.
   loaded() {
     const found = this.frameTarget.querySelector("[data-follow-status]")
-    if (found) this.statusTarget.textContent = found.dataset.followStatus
+    if (!found) return
+
+    this.statusTarget.textContent = ""
+    clearTimeout(this.announcing)
+    this.announcing = setTimeout(() => { this.statusTarget.textContent = found.dataset.followStatus }, 100)
   }
 
   #load() {

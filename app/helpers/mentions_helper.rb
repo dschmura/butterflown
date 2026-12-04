@@ -1,8 +1,14 @@
 module MentionsHelper
   QUIET_LINK = "inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring".freeze
 
+  TAG_PILL = "inline-flex min-h-input items-center rounded-full border border-border px-3 text-sm text-text-muted " \
+             "hover:border-border-strong hover:text-text-heading focus-ring".freeze
+
   # A link set in the text; flush lines its words up with the text above, past its own padding.
-  def quiet_link_classes(flush: false) = flush ? "-ms-2 #{QUIET_LINK}" : QUIET_LINK
+  def quiet_link_classes(flush: false, class: nil) = token_list(("-ms-2" if flush), QUIET_LINK, binding.local_variable_get(:class))
+
+  # A tag as a link, in a line of them; a full target height for touch (WCAG 2.5.5).
+  def tag_pill_classes = TAG_PILL
 
   # The part someone is mentioned on, in a line: a photo by its description, words by their opening. Nothing of
   # what they hid for themselves.

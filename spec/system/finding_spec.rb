@@ -3,21 +3,20 @@ require "rails_helper"
 # Finding people and memories: the community's people and a person's page, Browse and its tags into the feed,
 # searching words, and finding an older memory to follow from. /docs/developer/people, /docs/developer/browsing
 RSpec.describe "Finding people and memories", type: :system, community_members: true, taking_part: true do
-  def person(community, first, last, **attrs)
-    member_in(community, user: create(:user, first_name: first, last_name: last), **attrs)
-  end
-
   it "finds a person by name, opens their page, and sees their memories" do
     community = lakeside
-    viewer = person(community, "Ben", "Okafor")
-    cleo = person(community, "Cleo", "Marsh", arrived_year: 1994, left_year: 1998)
-    person(community, "Pat", "Lind")
+    viewer = person_in(community, "Ben", "Okafor")
+    cleo = person_in(community, "Cleo", "Marsh", arrived_year: 1994, left_year: 1998)
+    person_in(community, "Pat", "Lind")
     community_memory(community, cleo, body: "The boathouse at dawn.")
     sign_in_via_form(viewer)
     visit workspace_path(community)
 
     click_link I18n.t("workspaces.memories.index.people")
     expect(page).to have_css("h1", text: I18n.t("workspaces.people.index.heading"))
+    fill_in I18n.t("workspaces.memories.people_filter.label"), with: "nobody"
+    expect(page).to have_text(I18n.t("workspaces.memories.people_filter.empty"))
+    expect_aaa_in_both_themes
     fill_in I18n.t("workspaces.memories.people_filter.label"), with: "cle"
     expect(page).to have_css("[role=status]", text: I18n.t("workspaces.memories.people_filter.shown_one"))
     expect(page).to have_no_link("Pat Lind")
@@ -30,9 +29,9 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     expect_aaa_in_both_themes
   end
 
-  it "browses to a tag, sees its memories, then searches the words" do
+  it "browses to a tag and sees its memories in the feed" do
     community = lakeside
-    author = person(community, "Ana", "Ruiz")
+    author = person_in(community, "Ana", "Ruiz")
     musical = community_memory(community, author, body: "Opening night of the spring musical.")
     musical.tag_with("Spring Musical", by: author)
     community_memory(community, author, body: "The regatta, in the rain.")
@@ -49,12 +48,21 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     expect(page).to have_css("[data-feed-filter] h2", text: I18n.t("workspaces.memories.index.filtered.heading", tags: "Spring Musical"))
     expect(page).to have_css("[data-memory-card]", count: 1)
     expect_aaa_in_both_themes
-    click_link I18n.t("workspaces.memories.index.browse")
+  end
+
+  it "searches the words, lands on the results, and finds them read out" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    community_memory(community, author, body: "The regatta, in the rain.")
+    sign_in_via_form(author)
+    visit workspace_browse_path(community)
+
+    expect(page).to have_css("h1", text: I18n.t("workspaces.browses.show.heading"))
     expect(page).to have_no_css("html[data-turbo-preview]")
     fill_in I18n.t("workspaces.searches.form.label"), with: "regatta"
     click_button I18n.t("workspaces.searches.form.submit")
 
-    expect(page).to have_css("#search-results-heading", text: I18n.t("workspaces.searches.show.found", count: 1, query: "regatta"))
+    expect(page).to have_css("#search-results-heading:focus", text: I18n.t("workspaces.searches.show.found", count: 1, query: "regatta"))
     expect(page).to have_css("[data-memory-card]", text: "The regatta, in the rain.")
     expect_aaa_in_both_themes
   end
@@ -62,8 +70,8 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
   it "finds an older memory to follow from by its words, past the newest the form lists" do
     stub_const("Memory::Linking::PICKER_LIMIT", 1)
     community = lakeside
-    writer = person(community, "Ben", "Okafor")
-    older = community_memory(community, writer, body: "The spring regatta, in the rain.")
+    writer = person_in(community, "Ben", "Okafor")
+    older = travel_to(2.days.ago) { community_memory(community, writer, body: "The spring regatta, in the rain.") }
     community_memory(community, writer, body: "Lunch on the lawn.")
     sign_in_via_form(writer)
     visit new_workspace_memory_path(community)

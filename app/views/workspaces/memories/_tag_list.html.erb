@@ -6,7 +6,7 @@
     <% tags.each do |tag| %>
       <li>
         <%= link_to workspace_path(workspace, tag: tag.id),
-              class: "inline-flex min-h-input items-center rounded-full border border-border px-3 text-sm text-text-body hover:border-interactive hover:text-interactive-hover focus-ring" do %>
+              class: tag_pill_classes do %>
           <%= tag.name %><span class="sr-only"> <%= t("workspaces.memories.tag_list.leads_to") %></span>
         <% end %>
       </li>

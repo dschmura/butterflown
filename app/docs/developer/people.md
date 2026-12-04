@@ -6,7 +6,7 @@ keywords: people person page directory members guests years blocked find a perso
 
 # People
 
-A community's **People** page lists everyone in it today, and each name opens that **person's page**: the years they were there and the memories with them, as the viewer can see them. Both are `Workspaces::PeopleController`, at `/workspaces/:slug/people` and `/workspaces/:slug/people/:id`, where the id is the person's membership in that community.
+A community's **People** page lists everyone in it today, and each name opens that **person's page**: the years they were there and the memories with them, as the viewer can see them. Both are `Workspaces::PeopleController`, at `/workspaces/:slug/people` and `/workspaces/:slug/people/:id`, where the id is the person's membership in that community. Both open in an archived community, which is read-only, not closed.
 
 ## Who may open them
 
@@ -17,7 +17,7 @@ A community's **People** page lists everyone in it today, and each name opens th
 - **Current memberships only**, members and guests alike, by name. A guest is marked "Guest", since members may see who the community's guests are. Someone who has left isn't listed, and their page is not found.
 - **Blocks don't change the list.** People who blocked the viewer and people the viewer blocked are both listed, as on the member list and the people picker ([Screens](screens#sharing-a-memory)), so the list never tells who blocked whom.
 - **Years** are the arrival and leaving years from joining, "around 1986" when approximate, and nothing when they gave none (`PeopleHelper#membership_years`).
-- **Find a person** sits above the list at any size (`workspaces/memories/_people_filter`, rows marked `data-filter-row`). Without script the whole list stands alone.
+- **Find a person** sits above the list at any size (`workspaces/memories/_people_filter`, rows marked `data-filter-row`), matching only each name (`data-filter-text`), never the years or "Guest". Without script the whole list stands alone.
 - The page asks the database the same number of questions for many people as for a few (`spec/requests/workspaces/people_spec.rb`).
 
 ## A person's page
