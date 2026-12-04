@@ -169,6 +169,15 @@ ignore_unused:
   - 'workspaces.memories.people_filter.*'
   - 'workspaces.memories.tag_filter.*'
   - 'workspaces.browses.tag_filter.*'
+  # The admins' screens build these from an item's kind or outcome, a log row's action, a preset
+  # (ModerationHelper, the moderation views); spec/helpers/moderation_helper_spec.rb checks each exists.
+  - 'workspaces.moderations.show.flags.item.*'
+  - 'workspaces.moderation.flags.show.heading.*'
+  - 'workspaces.moderation.outcome.*'
+  - 'workspaces.audit_logs.show.actions.*'
+  - 'workspaces.audit_logs.show.outcomes.*'
+  - 'workspaces.members.records.show.presets.*'
+  - 'workspaces.direct_hides.new.heading.*'
   # Butterflown's sidebar has no Projects item; the template's vocabulary spec still reads the key.
   - 'workspaces.sidebar.projects'
   # Consumed by the UI primitives under app/components/ui — that path is

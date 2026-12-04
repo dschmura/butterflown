@@ -1,0 +1,258 @@
+en:
+  workspaces:
+    memories:
+      index:
+        moderation: "Moderation"
+      actions:
+        hide_directly: "Hide it now"
+        hide_directly_hint: "As an admin: take it out of everyone's sight but its author's at once. Another admin decides what happens next."
+    members:
+      index:
+        record: "Record"
+        record_aria: "Record for %{name}"
+      records:
+        show:
+          title: "%{name}'s record · %{community}"
+          members: "People"
+          here: "%{role} here since %{date}."
+          left: "Left this community."
+          removed: "Removed from this community."
+          removed_for_cause: "Removed for cause. Only an admin can bring them back."
+          preset_heading: "What they can do"
+          preset_lede: "Moving someone to another preset is a step short of removing them. The change is logged."
+          preset_legend: "%{name}'s preset"
+          preset_submit: "Save preset"
+          presets:
+            contributor:
+              name: "Contributor"
+              hint: "Posts memories, reflects, comments and tags."
+            participant:
+              name: "Participant"
+              hint: "Reflects, comments and tags on other people's memories, but doesn't post new ones."
+            reader:
+              name: "Reader"
+              hint: "Sees everything shared with the community, and doesn't post, reflect, comment or tag."
+          history_heading: "Moderation history"
+          history_lede: "Flags on what they posted, removal requests upheld against it, block reports about them, and how many members block them once that reaches three. What they posted anonymously isn't counted here."
+          history_empty: "Nothing on their record."
+          open: "still open"
+          flag: "A flag on what they posted, %{date}: %{state}"
+          request: "A removal request upheld, %{date}: %{outcome}"
+          report: "A block report about them, %{date}: %{reason}"
+          steps_heading: "Further steps"
+          remove_for_cause: "Remove %{name} for cause"
+          remove_for_cause_hint: "For serious harm. They leave, and only an admin can bring them back."
+          clear: "Delete everything %{name} posted here"
+          clear_hint: "After a removal for cause: every memory they posted here goes, including any posted anonymously."
+      presets:
+        update:
+          changed: "%{name} is now a %{preset}."
+          unknown: "Choose one of the presets."
+      removal_for_causes:
+        new:
+          title: "Remove %{name} for cause · %{community}"
+          crumb: "Remove for cause"
+          heading: "Remove %{name} for cause"
+          lede: "This is the last step the code of conduct describes, for serious harm."
+          effects:
+            leaves: "They leave this community at once."
+            back: "An invitation can't bring them back. Only an admin can."
+            memories: "Afterwards, you can delete everything they posted here."
+            reason: "Your reason is kept for the admins, in the audit log. They aren't shown it."
+          reason: "Why are you removing them?"
+          reason_hint: "The other admins read this. Say what happened."
+          submit: "Remove for cause"
+        create:
+          removed: "%{name} was removed for cause."
+      memory_clearings:
+        new:
+          title: "Delete what %{name} posted · %{community}"
+          crumb: "Delete what they posted"
+          heading: "Delete everything %{name} posted here?"
+          lede: "Every memory they posted in this community is deleted, including any they posted anonymously. This can't be undone."
+          not_listed: "They aren't listed first, so nobody learns which anonymous memories were theirs."
+          submit: "Delete everything %{name} posted"
+        create:
+          cleared: "Everything %{name} posted here was deleted."
+    moderations:
+      whose:
+        named: "%{name}'s"
+        anonymous: "an anonymous"
+      show:
+        title: "Moderation · %{community}"
+        heading: "Moderation"
+        lede: "What the members asked the admins to look at. Each item says what you can do."
+        admin_label: "Admin pages"
+        audit_log: "Audit log"
+        people: "People"
+        empty: "Nothing to handle"
+        empty_description: "Requests, flags and reports for the admins show up here."
+        about_you: "This is about something you wrote. Another admin decides it."
+        overdue: "Past the 3 days"
+        due: "Answer by %{date}"
+        requests:
+          heading: "Removal requests"
+          lede: "The admins answer within 3 days."
+          item: "A request about %{whose} words, %{date}"
+        flags:
+          heading: "Flags"
+          hidden_directly: "Hidden by an admin when it was flagged."
+          item:
+            memory: "A flag on %{whose} memory, %{date}"
+            memory_resource: "A flag on part of %{whose} memory, %{date}"
+            comment: "A flag on %{whose} comment, %{date}"
+        reports:
+          heading: "Block reports"
+          item: "%{reporter} blocked %{reported} and told the admins"
+        signals:
+          heading: "Blocked by several members"
+          lede: "How many members block someone, never who."
+          record: "%{name}'s record"
+        signal:
+          one: "%{count} member blocks %{name}."
+          other: "%{count} members block %{name}."
+        reveals:
+          heading: "Anonymous authors revealed"
+          lede: "Every time an admin learns who wrote an anonymous memory, the other admins see it here for 30 days."
+          item: "%{name} learned who wrote an anonymous memory, %{date}."
+          reason: "Their reason: %{reason}"
+    moderation:
+      rate_limited: "That's a lot of changes in an hour. Try again later."
+      already: "Someone else answered it first, or it's no longer yours to answer."
+      answered: "Answered: %{outcome}."
+      hidden: "Hidden from everyone but its author while the admins decide."
+      relayed: "Passed to its author. They answer without anyone learning who they are."
+      block_report_closed: "Report closed."
+      subject:
+        heading: "What it's about"
+        gone: "It has been deleted."
+        hidden: "Hidden from everyone but its author since %{date}."
+      status:
+        answered: "Answered: %{outcome}."
+        closed: "Closed."
+        revealed: "You learned who wrote it: %{name}, on %{date}. Only you see this."
+      outcome:
+        heading: "Your answer"
+        legend: "What happens to it?"
+        missing: "Choose removed, changed or kept."
+        removed: "Removed"
+        removed_hint: "It comes down for good. Only its author still sees it."
+        changed: "Changed"
+        changed_hint: "Its author changed it, and it can stay."
+        kept: "Kept"
+        kept_hint: "It stays as it is."
+        submit: "Answer"
+      more:
+        heading: "Other steps"
+        hide: "Hide it now"
+        hide_hint: "For urgent cases: everyone but its author stops seeing it while the admins decide."
+        reveal: "Find out who wrote it"
+        reveal_hint: "Only through this item, with a reason. The other admins see that you did, and why."
+      reveals:
+        title: "Find out who wrote it · %{community}"
+        item: "This item"
+        crumb: "Find out who wrote it"
+        heading: "Find out who wrote this anonymous memory"
+        lede: "Only you see the name, on this item's page."
+        logged: "It's logged. The other admins see that you did, when, and your reason."
+        reason: "Why do you need to know?"
+        reason_hint: "Say what you'll do with it, for example to ask them to change it."
+        reason_missing: "Say why you need to know."
+        submit: "Find out who wrote it"
+        done: "Logged. The name is shown below."
+        rate_limited: "That's several reveals in an hour. Try again later."
+      removal_requests:
+        show:
+          title: "A removal request · %{community}"
+          crumb: "A removal request"
+          heading: "A request about %{whose} words"
+          asked: "Asked on %{date}. The admins answer by %{due}."
+          overdue: "Asked on %{date}, and past the 3 days."
+          asked_on: "Asked on %{date}."
+          reason_heading: "Why they asked"
+          asked_by: "Asked by %{name}."
+          history_heading: "Before it reached the admins"
+          history_kept: "The author was asked on %{asked} and kept it on %{answered}."
+          history_silent: "The author was asked on %{asked} and didn't answer within 3 days."
+          history_note: "Their note: %{note}"
+          relayed: "Passed to its author on %{date}."
+          relayed_waiting: "Passed to its author on %{date}. Waiting for their answer."
+          relay: "Pass it to its author"
+          relay_hint: "They can remove it or keep it, and nobody learns who they are. If they keep it, the admins still decide."
+      flags:
+        show:
+          title: "A flag · %{community}"
+          crumb: "A flag"
+          heading:
+            memory: "A flag on %{whose} memory"
+            memory_resource: "A flag on part of %{whose} memory"
+            comment: "A flag on %{whose} comment"
+          flagged: "Flagged on %{date}."
+          hidden_directly: "An admin hid it on %{date} and flagged it for another admin to decide."
+          reason_heading: "Why it was flagged"
+          flagged_by: "Flagged by %{name}."
+      block_reports:
+        show:
+          title: "A block report · %{community}"
+          crumb: "A block report"
+          heading: "%{reporter} blocked %{reported}"
+          lede: "They told the admins on %{date}. %{reported} isn't told."
+          reason_heading: "Their reason"
+          record: "%{name}'s record"
+          close_heading: "Close the report"
+          close_hint: "Close it once you've dealt with it. The block itself stays."
+          close: "Close the report"
+    audit_logs:
+      show:
+        title: "Audit log · %{community}"
+        heading: "Audit log"
+        lede: "What admins did here: answers, hides, reveals, removals, role and preset changes, archiving. Newest first."
+        empty: "Nothing yet"
+        empty_description: "What admins do here is listed as it happens."
+        list_label: "What admins did"
+        reason: "Reason: %{reason}"
+        open_item: "Open the item"
+        open_item_aria: "Open the item: %{what}"
+        someone: "Someone"
+        no_role: "no role"
+        outcomes:
+          removed: "removed"
+          changed: "changed"
+          kept: "kept"
+        actions:
+          request_decided: "%{who} answered a removal request: %{outcome}."
+          request_answered_by_author: "The author answered a removal request passed to them: %{outcome}."
+          removal_request_hidden: "%{who} hid what a removal request is about."
+          removal_request_relayed: "%{who} passed a removal request to its anonymous author."
+          removal_request_escalated: "%{who} took a removal request to the admins."
+          request_escalated_by_clock: "A removal request reached the admins after 3 days with no answer."
+          flag_resolved: "%{who} answered a flag: %{outcome}."
+          flag_hidden: "%{who} hid what a flag is about."
+          block_report_resolved: "%{who} closed a block report."
+          author_reveal_created: "%{who} learned who wrote an anonymous memory."
+          operator_intervention_created: "The people who run the service stepped in and changed who looks after this community."
+          settled_by_deletion: "What an item was about was deleted, which settled it."
+          membership_removed_for_cause: "%{who} removed %{name} for cause."
+          membership_memories_cleared: "%{who} deleted everything %{name} posted here."
+          role_changed: "%{who} changed %{name}'s role from %{from} to %{to}."
+          preset_changed: "%{who} made %{name} a %{preset}."
+          removed: "%{who} removed %{name}."
+          reactivated: "%{who} brought %{name} back."
+          archived: "%{who} archived the community."
+          restored: "%{who} restored the community."
+    direct_hides:
+      new:
+        title: "Hide it now · %{community}"
+        crumb: "Hide it now"
+        heading:
+          memory: "Hide this memory now"
+          memory_resource: "Hide this part now"
+          comment: "Hide this comment now"
+        lede: "Everyone but its author stops seeing it at once."
+        who_decides: "It goes to the moderation queue with your reason, and another admin decides what happens next. As the only admin here, you decide."
+        reason: "Why are you hiding it?"
+        reason_hint: "The admin who decides reads this."
+        submit: "Hide it now"
+      create:
+        hidden: "Hidden. It's in the moderation queue for an admin to decide."
+        already: "You've already flagged or hidden this."

@@ -19,6 +19,9 @@ class BlockReport < ApplicationRecord
 
   def involved = [ reporter, reported ]
 
+  # The same, by id, for a page routing many items without loading who they are.
+  def involved_ids = [ reporter_id, reported_id ]
+
   def raised_by = reporter
 
   def resolve!(by:) = close!(by: by)

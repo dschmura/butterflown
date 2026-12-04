@@ -59,10 +59,7 @@ module TakingPartHelper
       direct << { label: t("workspaces.memories.actions.take_down"), href: edit_workspace_memory_comment_path(workspace, memory, comment) }
     end
     more = []
-    if part_policy(Flag.new(flaggable: comment, flagger: Current.user)).create?
-      more << { label: t("workspaces.memories.actions.flag"), href: new_workspace_flag_path(workspace, flaggable_type: "Comment", flaggable_id: comment.id),
-                hint: t("workspaces.memories.actions.flag_hint") }
-    end
+    more.concat(flagging(comment, workspace))
     { direct: direct, more: more }
   end
 
@@ -112,10 +109,20 @@ module TakingPartHelper
                    href: new_workspace_removal_request_path(workspace, ask || { memory_resource_id: resource.id }),
                    hint: t("workspaces.memories.actions.ask_to_remove_hint") }
     end
-    if part_policy(Flag.new(flaggable: flaggable, flagger: Current.user)).create?
-      actions << { label: t("workspaces.memories.actions.flag"),
-                   href: new_workspace_flag_path(workspace, flaggable_type: flaggable.class.name, flaggable_id: flaggable.id),
-                   hint: t("workspaces.memories.actions.flag_hint") }
+    actions.concat(flagging(flaggable, workspace))
+  end
+
+  # Flagging it for the admins; and for an admin, hiding it at once, which files a flag another admin decides.
+  def flagging(flaggable, workspace)
+    flag_policy = part_policy(Flag.new(flaggable: flaggable, flagger: Current.user))
+    return [] unless flag_policy.create?
+
+    where = { flaggable_type: flaggable.class.name, flaggable_id: flaggable.id }
+    actions = [ { label: t("workspaces.memories.actions.flag"), href: new_workspace_flag_path(workspace, where),
+                  hint: t("workspaces.memories.actions.flag_hint") } ]
+    if flag_policy.hide_directly?
+      actions << { label: t("workspaces.memories.actions.hide_directly"), href: new_workspace_direct_hide_path(workspace, where),
+                   hint: t("workspaces.memories.actions.hide_directly_hint") }
     end
     actions
   end

@@ -58,8 +58,8 @@ RSpec.describe Moderation::Queue do
       blockers_of(author, 3)
 
       signal = queue_for(rowan).block_signals.sole
-      expect(signal).to have_attributes(person: author, count: 3)
-      expect(signal.to_h.keys).to contain_exactly(:person, :count)
+      expect(signal).to have_attributes(person: author, count: 3, membership: community.memberships.find_by(user: author))
+      expect(signal.to_h.keys).to contain_exactly(:person, :count, :membership)
     end
 
     it "stays quiet under three" do

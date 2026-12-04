@@ -6,7 +6,7 @@ keywords: moderation hide memory for me only admin direct hide author note histo
 
 # Moderation
 
-Members moderate their own space first, by blocking and by asking for removal. Admins step in on requests, flags and urgent cases. This page covers the rules in the models; the members' screens for hiding, asking and flagging are in [screens](/docs/developer/screens#taking-part), and the admins' come later.
+Members moderate their own space first, by blocking and by asking for removal. Admins step in on requests, flags and urgent cases. This page covers the rules in the models and the admins' screens built on them; the members' screens for hiding, asking and flagging are in [screens](/docs/developer/screens#taking-part).
 
 ## Who handles an item
 
@@ -126,6 +126,18 @@ Decisions, urgent hides, relays, resolutions, author reveals and clearings are w
 These rows are part of the act. They are written with `ActivityLog.create!` inside the act's transaction (`Moderation::Audited#audit!`), not through `Trackable#create_activity`, which swallows a failure. If the row can't be written, the decision, hide, reveal or clearing rolls back.
 
 The community feed never shows them. `Moderation::Log.new(workspace, admin).entries` is the one read of these rows, each routed like its item, so an admin the queue sends an item past doesn't read what was done about it either. Log rows follow who handles an item, not who is shown it: an admin who sees an item about what they wrote but can't act on it doesn't read what was done about it, and never reads the reveal of their own memory. A row whose item is gone is left out.
+
+## The admins' screens
+
+Every screen reads through the models above, so an item is shown, routed and refused exactly as the queue, a member's history and the log route it. `Moderation::Routing` answers who handles items in one community from its admins and their blocks read once, so a page routing many items costs the same as one routing a few; `Moderation.admins_for` and `.handlers` delegate to it. Items route by `involved_ids`, so routing loads nobody.
+
+- **Moderation** (`/moderation`, "Moderation" in the feed's links, for admins only, `ModerationPolicy`): `Moderation::Queue` for the reader. Removal requests with their 3-day clock, flags, block reports, the block signal (a count, never who), and the other admins' reveals of the last 30 days with who, when and their reason, never whose memory. An item about what the reader wrote is listed, saying another admin decides it, without its reason or who raised it.
+- **An item's page** (`/moderation/flags/:id`, `/moderation/removal_requests/:id`, `/moderation/block_reports/:id`). Found only in this community and only by an admin the queue shows it to (`review?` on its policy); anyone else, an admin it is routed past included, gets the not-found answer an id that never was gets, so an id can't tell an admin that an item routed past them exists. What it is about is read through the item, not through what the admin could otherwise see, and shown while hidden: they can't decide what they can't look at. Its photos come from `/moderation/photos/:id`, served only to an admin whose queue shows a flag or request about that photo or its memory. The reason, who raised it (`see_who_raised?`) and the author's earlier answer (`see_author_history?`) are for those handling it. Answers (`decide?`, `resolve?`), the urgent hide (`hide_now?`) and passing a request to an anonymous author (`relay?`) post to their own small controllers, which re-check under the item's lock: an item closed meanwhile answers "someone else answered it first".
+- **Finding out who wrote it** (`/moderation/…/reveal/new`): offered on an open flag or admin-route request about an anonymous memory or its author's own part, to an admin handling it who didn't raise it (`reveal?`). A reason is required. The name is shown on the item's page to that admin alone (`ModerationHelper#my_reveal_through`), never in the queue, the log or to the other admins, who see that it happened, when and why. A second reveal through the same item isn't offered.
+- **Hide it now** ("Hide it now" among an admin's actions on a memory, a reflection or a comment, `FlagPolicy#hide_directly?`): `Flag.hide_directly!` with the reason they give.
+- **A member's record** (`/members/:id/record`, "Record" on the People screen, `MembershipPolicy#moderation_history?`, never an admin's own): their place here, `Moderation::History` with each item linking to its page, the preset (`change_preset?`, logged at admin visibility), removing them for cause with a reason (`remove_for_cause?`) and, after that, deleting everything they posted here (`clear_memories_for_cause?`), whose page doesn't list or count what goes.
+- **Audit log** (`/audit_log`, admins only): `Moderation::AuditLog`, which is `Moderation::Log`'s routed rows with the admin rows about people's place here (role and preset changes, removals, returns, removals for cause with their reason, clearings, never a count) and archiving. Someone leaving on their own isn't an admin's act and isn't listed. A reveal shows its reason, never whose memory it was.
+- **Limits:** an admin's changes share 60 an hour; reveals have 10 of their own.
 
 ## Reading resources
 

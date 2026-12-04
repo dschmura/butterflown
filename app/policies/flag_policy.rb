@@ -19,4 +19,8 @@ class FlagPolicy < ApplicationPolicy
   def hide_directly?
     create? && can?("manage_members")
   end
+
+  private
+
+  def about_them? = record.flagged_author_id == user.id
 end

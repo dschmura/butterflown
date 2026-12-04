@@ -4,47 +4,72 @@ module Moderation
   class Queue
     REVEALS_SHOWN_FOR = 30.days
 
-    # A count, never the names of who blocked.
-    Signal = Data.define(:person, :count)
+    # A count, never the names of who blocked; their membership here, for their record.
+    Signal = Data.define(:person, :count, :membership)
 
     def initialize(workspace, admin)
       @workspace = workspace
       @admin = admin
+      @routing = Routing.new(workspace)
     end
 
     # A request sent only to the author isn't the admins' to see until it is taken to them.
     def removal_requests
-      shown(RemovalRequest.where(workspace: @workspace, recipients: "admins").open) { |request| request.resource_author_id }
+      @removal_requests ||= shown(RemovalRequest.where(workspace: @workspace, recipients: "admins").open.order(:due_at, :id),
+        &:resource_author_id)
     end
 
-    def flags = shown(Flag.where(workspace: @workspace).open, &:flagged_author_id)
+    def flags
+      @flags ||= shown(Flag.where(workspace: @workspace).open.order(:created_at, :id), &:flagged_author_id)
+    end
 
     # Never shown to the admin it is about: they are never told who blocked them.
-    def block_reports = BlockReport.where(workspace: @workspace).open.select { |report| report.handled_by?(@admin) }
+    def block_reports
+      @block_reports ||= BlockReport.where(workspace: @workspace).open.order(:created_at, :id).select { |report| routed?(report) }
+    end
 
-    def actionable?(item) = item.handled_by?(@admin)
+    def actionable?(item) = routed?(item)
 
     # Reveals by the other admins, as each would be routed, so a reveal is never one admin's secret.
     # An operator's reveal is never shown here.
     def reveals
-      AuthorReveal.where(workspace: @workspace, by_operator: false, created_at: REVEALS_SHOWN_FOR.ago..).where.not(revealed_by: @admin)
-        .order(created_at: :desc).select { |reveal| Moderation.routed_to?(@admin, @workspace, involving: reveal.involved) }
+      @reveals ||= AuthorReveal.where(workspace: @workspace, by_operator: false, created_at: REVEALS_SHOWN_FOR.ago..)
+        .where.not(revealed_by: @admin).order(created_at: :desc)
+        .select { |reveal| @routing.routed_to?(@admin, involving: reveal.involved_ids) }
     end
 
     # Routed like any item about that person, so never shown to the admin it is about.
     def block_signals
-      Moderation.blocked_by_counts(@workspace).filter_map do |person_id, count|
-        person = User.find(person_id)
-        Signal.new(person: person, count: count) if Moderation.admins_for(@workspace, involving: [ person ]).include?(@admin)
+      @block_signals ||= begin
+        counts = Moderation.blocked_by_counts(@workspace)
+        @workspace.memberships.kept.where(user_id: counts.keys).includes(:user).order(:user_id).filter_map do |membership|
+          next unless @routing.admins_for(involving: [ membership.user_id ]).include?(@admin)
+
+          Signal.new(person: membership.user, count: counts[membership.user_id], membership: membership)
+        end
       end
+    end
+
+    def empty? = [ removal_requests, flags, block_reports, block_signals, reveals ].all?(&:empty?)
+
+    # Everyone the page may name, read at once by id: who raised each item, whose it is, who revealed.
+    def people
+      @people ||= User.where(id: [ removal_requests, flags, block_reports ].flatten.flat_map(&:involved_ids)
+        .concat(reveals.map(&:revealed_by_id)).compact.uniq).index_by(&:id)
     end
 
     private
 
     def shown(items)
-      items.select { |item| item.handled_by?(@admin) || (admin_here? && yield(item) == @admin.id) }
+      items.select { |item| routed?(item) || (admin_here? && yield(item) == @admin.id) }
     end
 
-    def admin_here? = @workspace.memberships.kept.find_by(user: @admin)&.admin?
+    def routed?(item) = @routing.routed_to?(@admin, involving: item.involved_ids)
+
+    def admin_here?
+      return @admin_here if defined?(@admin_here)
+
+      @admin_here = @workspace.memberships.kept.find_by(user: @admin)&.admin? || false
+    end
   end
 end

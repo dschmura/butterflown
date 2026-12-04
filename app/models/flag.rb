@@ -46,6 +46,9 @@ class Flag < ApplicationRecord
   # A community's only admin decides their own direct hide, so it isn't about them; still about whoever it hid.
   def involved = [ (flagger unless decided_by_its_only_admin?), flagged_author, hidden_author ]
 
+  # The same, by id, for a page routing many items without loading who they are.
+  def involved_ids = [ (flagger_id unless decided_by_its_only_admin?), flagged_author_id, hidden_author_id ]
+
   # An only admin's own direct hide: theirs to decide, logged, and shown to the operators. Not when it hid a
   # reflection on their own anonymous memory, which they stay out of like any admin.
   def decided_by_its_only_admin?
@@ -67,6 +70,15 @@ class Flag < ApplicationRecord
   def flaggable_known? = FLAGGABLE_TYPES.include?(flaggable_type) && flaggable.present?
 
   def flagged_memory = flaggable.is_a?(Memory) ? flaggable : flaggable&.memory
+
+  # The anonymous memory whose author a reveal through this flag may name: when it flags the memory or the
+  # author's own part of it, as AuthorReveal checks again. Nil otherwise.
+  def memory_to_reveal
+    memory = flagged_memory
+    return unless memory&.anonymous?
+
+    memory if flaggable == memory || (flaggable.is_a?(MemoryResource) && !flaggable.perspective?)
+  end
 
   def author_of_flagged
     case flaggable

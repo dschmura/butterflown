@@ -1,0 +1,113 @@
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<% people = @queue.people %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+    <nav class="mt-2 flex flex-wrap gap-x-2" aria-label="<%= t(".admin_label") %>">
+      <%= link_to t(".audit_log"), workspace_audit_log_path(@workspace), class: quiet_link_classes(flush: true) %>
+      <%= link_to t(".people"), workspace_members_path(@workspace), class: quiet_link_classes %>
+    </nav>
+  </header>
+
+  <% if @queue.empty? %>
+    <div data-queue-empty>
+      <%= ui :empty_state, variant: :outlined, class: "mt-8", title: t(".empty"), description: t(".empty_description") %>
+    </div>
+  <% end %>
+
+  <% if @queue.removal_requests.any? %>
+    <section class="mt-10" aria-labelledby="queue-requests" data-queue="removal_requests">
+      <h2 id="queue-requests" class="text-xl font-medium text-text-heading"><%= t(".requests.heading") %></h2>
+      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".requests.lede") %></p>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% @queue.removal_requests.each do |request| %>
+          <li class="py-4" data-queue-item="<%= request.id %>">
+            <%= link_to t(".requests.item", whose: moderation_whose(request.anonymous? ? nil : people[request.resource_author_id]),
+                  date: l(request.created_at.to_date, format: :long)),
+                  workspace_moderation_removal_request_path(@workspace, request), class: quiet_link_classes(flush: true) %>
+            <p class="text-sm text-text-body">
+              <% if request.due_at.past? %>
+                <span class="font-medium text-text-heading" data-overdue><%= t(".overdue") %></span>
+              <% else %>
+                <%= t(".due", date: l(request.due_at.to_date, format: :long)) %>
+              <% end %>
+            </p>
+            <%= render "workspaces/moderations/not_yours", item: request unless @queue.actionable?(request) %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if @queue.flags.any? %>
+    <section class="mt-10" aria-labelledby="queue-flags" data-queue="flags">
+      <h2 id="queue-flags" class="text-xl font-medium text-text-heading"><%= t(".flags.heading") %></h2>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% @queue.flags.each do |flag| %>
+          <li class="py-4" data-queue-item="<%= flag.id %>">
+            <%= link_to t(".flags.item.#{flag.flaggable_type.underscore}", whose: moderation_whose(flag.anonymous? ? nil : people[flag.flagged_author_id]),
+                  date: l(flag.created_at.to_date, format: :long)),
+                  workspace_moderation_flag_path(@workspace, flag), class: quiet_link_classes(flush: true) %>
+            <% if flag.hidden_directly? %>
+              <p class="text-sm text-text-body"><%= t(".flags.hidden_directly") %></p>
+            <% end %>
+            <%= render "workspaces/moderations/not_yours", item: flag unless @queue.actionable?(flag) %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if @queue.block_reports.any? %>
+    <section class="mt-10" aria-labelledby="queue-reports" data-queue="block_reports">
+      <h2 id="queue-reports" class="text-xl font-medium text-text-heading"><%= t(".reports.heading") %></h2>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% @queue.block_reports.each do |report| %>
+          <li class="py-4" data-queue-item="<%= report.id %>">
+            <%= link_to t(".reports.item", reporter: people[report.reporter_id]&.full_name, reported: people[report.reported_id]&.full_name),
+                  workspace_moderation_block_report_path(@workspace, report), class: quiet_link_classes(flush: true) %>
+            <p class="text-sm text-text-body"><%= t("workspaces.people.block_reports.new.reasons.#{report.reason}") %></p>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if @queue.block_signals.any? %>
+    <section class="mt-10" aria-labelledby="queue-signals" data-queue="block_signals">
+      <h2 id="queue-signals" class="text-xl font-medium text-text-heading"><%= t(".signals.heading") %></h2>
+      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".signals.lede") %></p>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% @queue.block_signals.each do |signal| %>
+          <li class="py-4" data-signal>
+            <p class="text-base text-text-body"><%= t(".signal", name: signal.person.full_name, count: signal.count) %></p>
+            <%= link_to t(".signals.record", name: signal.person.full_name), workspace_member_record_path(@workspace, signal.membership),
+                  class: quiet_link_classes(flush: true) %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if @queue.reveals.any? %>
+    <section class="mt-10" aria-labelledby="queue-reveals" data-queue="reveals">
+      <h2 id="queue-reveals" class="text-xl font-medium text-text-heading"><%= t(".reveals.heading") %></h2>
+      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".reveals.lede") %></p>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% @queue.reveals.each do |reveal| %>
+          <li class="py-4" data-reveal>
+            <p class="text-base text-text-body"><%= t(".reveals.item", name: people[reveal.revealed_by_id]&.full_name, date: l(reveal.created_at.to_date, format: :long)) %></p>
+            <p class="mt-1 max-w-prose text-base text-text-heading"><%= t(".reveals.reason", reason: reveal.reason) %></p>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+</div>

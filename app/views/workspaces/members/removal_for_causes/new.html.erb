@@ -1,0 +1,32 @@
+<% person = @membership.user %>
+<% content_for(:title) { title_with_error_count(t(".title", name: person.full_name, community: @workspace.name), @membership) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.members.records.show.members"), href: workspace_members_path(@workspace) },
+          { label: person.full_name, href: workspace_member_record_path(@workspace, @membership) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", name: person.full_name) %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+    <ul role="list" class="mt-4 max-w-prose list-disc space-y-2 ps-6 text-base leading-relaxed text-text-body">
+      <li><%= t(".effects.leaves") %></li>
+      <li><%= t(".effects.back") %></li>
+      <li><%= t(".effects.memories") %></li>
+      <li><%= t(".effects.reason") %></li>
+    </ul>
+  </header>
+
+  <%= form_with model: @membership, url: workspace_member_removal_for_cause_path(@workspace, @membership), method: :post, scope: :removal,
+        class: "mt-8 max-w-prose space-y-8" do |f| %>
+    <%= f.error_summary %>
+    <%= f.text_area :removal_reason, rows: 4, label: t(".reason"), help: t(".reason_hint"), required: true %>
+    <div class="flex flex-wrap items-center gap-4">
+      <%= f.submit t(".submit"), class: "btn-danger btn-touch-target" %>
+      <%= link_to t("workspaces.memories.form.cancel"), workspace_member_record_path(@workspace, @membership), class: quiet_link_classes %>
+    </div>
+  <% end %>
+</div>

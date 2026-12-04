@@ -1,0 +1,97 @@
+<% person = @membership.user %>
+<% member_policy = policy(@membership) %>
+<% content_for(:title) { t(".title", name: person.full_name, community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t(".members"), href: workspace_members_path(@workspace) },
+          { label: person.full_name }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= person.full_name %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-place>
+      <% if @membership.kept? %>
+        <%= t(".here", role: @membership.role&.name, date: l(@membership.created_at.to_date, format: :long)) %>
+      <% elsif @membership.departure_removed_for_cause? %>
+        <%= t(".removed_for_cause") %>
+      <% elsif @membership.departure_left? %>
+        <%= t(".left") %>
+      <% else %>
+        <%= t(".removed") %>
+      <% end %>
+    </p>
+  </header>
+
+  <% if member_policy.change_preset? %>
+    <section class="mt-10" aria-labelledby="record-preset">
+      <h2 id="record-preset" class="text-xl font-medium text-text-heading"><%= t(".preset_heading") %></h2>
+      <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".preset_lede") %></p>
+      <%= form_with model: @membership, url: workspace_member_preset_path(@workspace, @membership), method: :patch, scope: :membership,
+            class: "mt-4 max-w-prose space-y-6" do |f| %>
+        <%= f.collection_radio_buttons :preset, preset_choices, :id, :name, label: t(".preset_legend", name: person.full_name),
+              description_method: :hint %>
+        <%= f.submit t(".preset_submit"), class: "btn-secondary btn-touch-target" %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="mt-10" aria-labelledby="record-history" data-history>
+    <h2 id="record-history" class="text-xl font-medium text-text-heading"><%= t(".history_heading") %></h2>
+    <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".history_lede") %></p>
+    <% flags = @history.flags_against %>
+    <% requests = @history.upheld_requests %>
+    <% reports = @history.block_reports %>
+    <% count = @history.blocked_by_count %>
+    <% if flags.empty? && requests.empty? && reports.empty? && count.nil? %>
+      <p class="mt-4 text-base text-text-body" data-history-empty><%= t(".history_empty") %></p>
+    <% else %>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% flags.each do |flag| %>
+          <li class="py-3" data-history-flag>
+            <%= link_to t(".flag", date: l(flag.created_at.to_date, format: :long), state: history_state(flag)),
+                  workspace_moderation_flag_path(@workspace, flag), class: quiet_link_classes(flush: true) %>
+          </li>
+        <% end %>
+        <% requests.each do |request| %>
+          <li class="py-3" data-history-request>
+            <%= link_to t(".request", date: l(request.created_at.to_date, format: :long), outcome: t("workspaces.audit_logs.show.outcomes.#{request.outcome}")),
+                  workspace_moderation_removal_request_path(@workspace, request), class: quiet_link_classes(flush: true) %>
+          </li>
+        <% end %>
+        <% reports.each do |report| %>
+          <li class="py-3" data-history-report>
+            <%= link_to t(".report", date: l(report.created_at.to_date, format: :long), reason: t("workspaces.people.block_reports.new.reasons.#{report.reason}")),
+                  workspace_moderation_block_report_path(@workspace, report), class: quiet_link_classes(flush: true) %>
+          </li>
+        <% end %>
+        <% if count %>
+          <li class="py-3 text-base text-text-body" data-history-signal><%= t("workspaces.moderations.show.signal", name: person.full_name, count: count) %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+
+  <% if member_policy.remove_for_cause? || member_policy.clear_memories_for_cause? %>
+    <section class="mt-10" aria-labelledby="record-steps">
+      <h2 id="record-steps" class="text-xl font-medium text-text-heading"><%= t(".steps_heading") %></h2>
+      <ul role="list" class="mt-4 max-w-prose space-y-6">
+        <% if member_policy.remove_for_cause? %>
+          <li>
+            <%= link_to t(".remove_for_cause", name: person.full_name), new_workspace_member_removal_for_cause_path(@workspace, @membership),
+                  class: quiet_link_classes(flush: true), "aria-describedby": "remove-hint" %>
+            <p id="remove-hint" class="mt-1 text-base text-text-body"><%= t(".remove_for_cause_hint") %></p>
+          </li>
+        <% end %>
+        <% if member_policy.clear_memories_for_cause? %>
+          <li>
+            <%= link_to t(".clear", name: person.full_name), new_workspace_member_memory_clearing_path(@workspace, @membership),
+                  class: quiet_link_classes(flush: true), "aria-describedby": "clear-hint" %>
+            <p id="clear-hint" class="mt-1 text-base text-text-body"><%= t(".clear_hint") %></p>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+</div>

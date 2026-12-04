@@ -1,0 +1,47 @@
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<% item_paths = {
+     "Flag" => ->(item) { workspace_moderation_flag_path(@workspace, item) },
+     "RemovalRequest" => ->(item) { workspace_moderation_removal_request_path(@workspace, item) },
+     "BlockReport" => ->(item) { workspace_moderation_block_report_path(@workspace, item) }
+   } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.moderations.show.heading"), href: workspace_moderation_path(@workspace) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <% if @entries.empty? %>
+    <div data-audit-empty>
+      <%= ui :empty_state, variant: :outlined, class: "mt-8", title: t(".empty"), description: t(".empty_description") %>
+    </div>
+  <% else %>
+    <ol role="list" class="mt-8 divide-y divide-border border-y border-border" aria-label="<%= t(".list_label") %>">
+      <% @entries.each do |row| %>
+        <li class="py-4" data-audit-entry="<%= row.action %>">
+          <p class="text-base text-text-heading"><%= audit_sentence(row) %></p>
+          <% if row.action == "membership.removed_for_cause" && row.metadata.to_h["reason"].present? %>
+            <p class="mt-1 max-w-prose text-base text-text-body" data-audit-reason><%= t(".reason", reason: row.metadata["reason"]) %></p>
+          <% end %>
+          <% if row.trackable_type == "AuthorReveal" %>
+            <p class="mt-1 max-w-prose text-base text-text-body" data-audit-reason><%= t(".reason", reason: row.trackable.reason) %></p>
+          <% end %>
+          <p class="mt-1 text-sm text-text-body">
+            <time datetime="<%= row.created_at.iso8601 %>"><%= l(row.created_at, format: :long) %></time>
+            <% if (path = item_paths[row.trackable_type]) %>
+              · <%= link_to t(".open_item"), path.(row.trackable), class: quiet_link_classes,
+                      "aria-label": t(".open_item_aria", what: audit_sentence(row)) %>
+            <% end %>
+          </p>
+        </li>
+      <% end %>
+    </ol>
+    <%= render "shared/pagination", pagy: @pagy if @pagy.pages > 1 %>
+  <% end %>
+</div>

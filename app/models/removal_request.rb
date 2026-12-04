@@ -56,7 +56,16 @@ class RemovalRequest < ApplicationRecord
 
   def involved = [ requester, resource_author, hidden_author ]
 
+  # The same, by id, for a page routing many items without loading who they are.
+  def involved_ids = [ requester_id, resource_author_id, hidden_author_id ]
+
   def raised_by = requester
+
+  # The anonymous memory whose author a reveal through this request may name: when it is about the author's own
+  # part, as AuthorReveal checks again. Nil otherwise.
+  def memory_to_reveal
+    memory_resource.memory if memory_resource&.memory&.anonymous? && !memory_resource.perspective?
+  end
 
   def raised_by_shown_to?(user) = user.present? && (user == requester || handled_by?(user))
 
