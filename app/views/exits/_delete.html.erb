@@ -1,0 +1,15 @@
+<%# locals: (url:, item:, dom_id:, message:) -%>
+<%# Deleting is for good, so it asks once, in a dialog that names what goes. -%>
+<div class="mt-2" data-controller="modal" data-exit-delete="<%= dom_id %>">
+  <button type="button" class="<%= danger_link_classes %>" data-action="click->modal#open">
+    <%= t("exits.show.delete") %><span class="sr-only"> <%= item %></span>
+  </button>
+  <%= render "shared/confirm_dialog",
+        title: t("exits.show.delete_title"),
+        message: message,
+        confirm_text: t("exits.show.delete_confirm"),
+        confirm_url: url,
+        confirm_method: :delete,
+        variant: :danger,
+        id: dom_id %>
+</div>

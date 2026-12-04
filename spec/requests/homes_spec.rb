@@ -45,6 +45,18 @@ RSpec.describe "My Butterflown", type: :request, community_members: true do
     get home_path
 
     expect(response.body).not_to include("From before I left.")
+    note = Nokogiri::HTML(response.body).at_css("[data-home-exits]")
+    expect(note.text.squish).to include(I18n.t("homes.show.left_communities", count: 1))
+    expect(note.at_css("a")["href"]).to eq(exits_path)
+  end
+
+  it "says nothing about communities left when there are none" do
+    me = member_in(lakeside)
+    sign_in(me)
+
+    get home_path
+
+    expect(Nokogiri::HTML(response.body).at_css("[data-home-exits]")).to be_nil
   end
 
   it "shows twenty at a time" do

@@ -254,13 +254,14 @@ RSpec.describe "Code smell: destroy requests name their target" do
       "must not make them discards"
   end
 
-  it "catches a Leave button that loses its turbo_confirm" do
-    leave = "app/views/workspaces/_leave_button.html.erb"
-    planted = sources.merge(leave => sources.fetch(leave).sub(/^\s*data: \{ turbo_confirm: .*\n/, ""))
-    expect(planted.fetch(leave)).not_to eq(sources.fetch(leave)), "the injection point moved; the simulation proves nothing"
+  # Leave is a link to its own page now; revoking an operator is the turbo_confirm left on a discarding DELETE.
+  it "catches a Revoke button that loses its turbo_confirm" do
+    revoke = "app/views/operations/operatorships/index.html.erb"
+    planted = sources.merge(revoke => sources.fetch(revoke).sub(/,\n\s*form: \{ data: \{ turbo_confirm: .*\} \} %>/, " %>"))
+    expect(planted.fetch(revoke)).not_to eq(sources.fetch(revoke)), "the injection point moved; the simulation proves nothing"
 
     expect(unconfirmed_discards.call(deletes.call(census.call(planted)), discarding).map { |entry| entry[:chain].first })
-      .to include(leave)
+      .to include(revoke)
   end
 
   it "catches #1402: Remove photo on the Profile page pointed at the workspace" do

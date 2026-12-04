@@ -18,6 +18,9 @@ module CommunityMemberHelpers
 
   def membership_of(user, community) = community.memberships.find_by!(user: user)
 
+  # The community's owner, so a member can leave without being its only one.
+  def owner_in(community, first = "Pat", last = "Lee") = person_in(community, first, last, :owner)
+
   # Another community the given people all belong to.
   def community_with(*people, name: "Northside Choir")
     create(:workspace, name: name).tap { |other| people.each { |person| create(:membership, workspace: other, user: person) } }

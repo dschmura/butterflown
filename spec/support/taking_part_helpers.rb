@@ -10,6 +10,11 @@ module TakingPartHelpers
       visibility: "community", **attrs).tap(&:save!)
   end
 
+  # A memory only its author can see: a draft, which leaving holds for 90 days.
+  def private_memory(community, author, body: "A draft.")
+    community.post_memory(author: author, resources: [ { kind: "written_reflection", body: body } ], visibility: "only_me").tap(&:save!)
+  end
+
   # A community memory carrying one tag, added by its author.
   def tagged_memory(community, author, name, **attrs)
     community_memory(community, author, **attrs).tap { |memory| memory.tag_with(name, by: author) }

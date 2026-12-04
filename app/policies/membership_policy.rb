@@ -13,6 +13,11 @@ class MembershipPolicy < ApplicationPolicy
     self_leave? ? may_leave? : can?("manage_members")
   end
 
+  # The leave page, for your own place in a community; a community's only owner is shown why they can't yet.
+  def leave?
+    self_leave? && record.kept? && !personal_workspace? && !record.workspace.discarded?
+  end
+
   def reactivate?
     can?("manage_members") && may_grant?(record.role)
   end

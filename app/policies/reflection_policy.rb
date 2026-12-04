@@ -25,6 +25,13 @@ class ReflectionPolicy < ApplicationPolicy
     in_the_memorys_community? && record.keepable_by?(user)
   end
 
+  # From their exit page, for 90 days after they went, as their memories are; never once removed for cause.
+  def delete_from_exit_page?
+    user.present? && record.persisted? && record.reflection? &&
+      MemoryResource.on_exit_page_of(user).exists?(record.id) &&
+      !memory.workspace.memberships.exists?(user_id: user.id, departure: "removed_for_cause")
+  end
+
   private
 
   def memory = record.memory

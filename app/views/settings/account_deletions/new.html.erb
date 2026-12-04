@@ -1,0 +1,54 @@
+<% content_for(:title) { @missing_understanding ? t(".title_with_error") : t(".title") } %>
+<div class="page-container max-w-prose">
+  <%= render "shared/settings_page_header", title: t(".heading"), description: t(".lede", date: l((Time.current + User::AccountDeletion::DELETION_HELD_FOR).to_date, format: :long)) %>
+
+  <% if @sole_owned.any? %>
+    <div role="note" class="<%= notice_card_classes %>" data-sole-owner>
+      <h2 class="text-lg font-medium text-text-heading"><%= t(".sole_owner_heading") %></h2>
+      <p class="mt-2 text-base leading-relaxed text-text-body"><%= t(".sole_owner") %></p>
+      <ul role="list" class="mt-2 space-y-1">
+        <% @sole_owned.each do |community| %>
+          <li><%= link_to community.name, workspace_members_path(community), class: quiet_link_classes(flush: true),
+                "aria-label": t(".sole_owner_link", community: community.name) %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% else %>
+    <section aria-labelledby="deletion-effects-heading" class="mt-8">
+      <h2 id="deletion-effects-heading" class="text-lg font-medium text-text-heading"><%= t(".effects_heading") %></h2>
+      <ul role="list" class="mt-3 list-disc space-y-2 ps-5 text-base leading-relaxed text-text-body" data-deletion-effects>
+        <% %w[now communities shared private signing_in after].each do |effect| %>
+          <li><%= t(".effects.#{effect}", days: User::AccountDeletion::DELETION_HELD_FOR.in_days.to_i) %></li>
+        <% end %>
+      </ul>
+    </section>
+
+    <div role="note" class="<%= notice_card_classes %>">
+      <h2 class="text-lg font-medium text-text-heading"><%= t(".keep_first_heading") %></h2>
+      <p class="mt-2 text-base leading-relaxed text-text-body"><%= t(".keep_first") %></p>
+      <%= link_to t(".your_memories"), home_path, class: quiet_link_classes(flush: true, class: "mt-2") %>
+    </div>
+
+    <%= form_with url: settings_account_deletion_path, method: :post, scope: :account_deletion, class: "mt-10 space-y-6" do |f| %>
+      <% if @missing_understanding %>
+        <%= render UI::ErrorSummaryComponent.new(items: [ { message: t(".understood_missing"), href: "#account_deletion_understood" } ]) %>
+      <% end %>
+      <%= f.check_box :remove_name, label: t(".remove_name"), help: t(".remove_name_hint") %>
+      <div>
+        <label class="<%= UI::FormBuilder::CHECKBOX_ROW_CLASSES %>">
+          <%= check_box_tag "account_deletion[understood]", "1", false, id: "account_deletion_understood", class: UI::FormBuilder::CHECKBOX_CLASSES,
+                required: true, "aria-invalid": (true if @missing_understanding),
+                "aria-describedby": ("account-deletion-understood-error" if @missing_understanding) %>
+          <span><%= t(".understood", days: User::AccountDeletion::DELETION_HELD_FOR.in_days.to_i) %></span>
+        </label>
+        <% if @missing_understanding %>
+          <p id="account-deletion-understood-error" class="ps-8 text-base text-danger"><%= t(".understood_missing") %></p>
+        <% end %>
+      </div>
+      <div class="flex flex-wrap items-center gap-4">
+        <%= f.submit t(".submit"), class: "btn-outline-danger btn-touch-target" %>
+        <%= link_to t(".cancel"), edit_settings_profile_path, class: quiet_link_classes %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

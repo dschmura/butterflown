@@ -1,0 +1,158 @@
+en:
+  workspaces:
+    index:
+      row:
+        leave_named: "Leave %{workspace_name}"
+    leavings:
+      rate_limited: "You’ve left a lot of communities in the last hour. Try again later."
+      new:
+        title: "Leave %{community}"
+        crumb: "Leave"
+        heading: "Leave %{community}?"
+        lede: "You can come back if someone invites you again. Here is what happens when you go."
+        effects_heading: "What happens when you leave"
+        effects:
+          shared: "What you shared stays in %{community}, with your name and “former member” beside it, unless you take your name off below."
+          private: "Memories only you can see are kept for 90 days on a page of your own, where you can download or delete them. Then they are deleted."
+          sight: "You stop seeing anything in %{community}, and you can’t post, reflect or comment there."
+          mentions: "Mentions of you that you haven’t answered yet stop showing your name. Ones you said yes to stay."
+          coming_back: "If someone invites you back within 90 days, everything you left is where you left it."
+        withdraw_heading: "You can delete memories first"
+        withdraw: "If there’s anything you’d rather not leave behind, you can delete it before you go, or from your own page afterwards."
+        your_memories: "See your memories"
+        remove_name: "Take my name off what I shared"
+        remove_name_hint: "Your memories and reflections stay, credited to “a former member”, with no name."
+        submit: "Leave %{community}"
+        cancel: "Stay"
+        only_owner_heading: "Choose someone to take over first"
+        only_owner: "You’re the only owner of %{community}, so it needs another owner before you can leave."
+        choose_successor: "Go to Members to choose a new owner"
+      create:
+        left: "You’ve left %{community}. Your memories from there wait for you here for 90 days."
+
+  exits:
+    rate_limited: "You’ve made a lot of changes in the last hour. Try again later."
+    index:
+      title: "Communities you’ve left"
+      heading: "Communities you’ve left"
+      lede: "For 90 days after you leave a community, or are removed from it, your memories from there wait for you here."
+      empty: "You haven’t left any community in the last 90 days."
+      until:
+        one: "Until %{date}: 1 day left"
+        other: "Until %{date}: %{count} days left"
+    show:
+      title: "Your memories from %{community}"
+      home: "My %{app_name}"
+      heading: "Your memories from %{community}"
+      departure:
+        left: "You left on %{date}."
+        removed: "You were removed on %{date}."
+        removed_for_cause: "You were removed on %{date}."
+      until:
+        one: "They’re kept here until %{date} (1 day left) for you to download or delete. Deleting here is for good. After that, memories only you could see are deleted, and what you shared stays with the community."
+        other: "They’re kept here until %{date} (%{count} days left) for you to download or delete. Deleting here is for good. After that, memories only you could see are deleted, and what you shared stays with the community."
+      until_archived:
+        one: "They’re kept here until %{date} (1 day left) for you to download. The community is archived, so nothing in it can be deleted now. After that, memories only you could see are deleted."
+        other: "They’re kept here until %{date} (%{count} days left) for you to download. The community is archived, so nothing in it can be deleted now. After that, memories only you could see are deleted."
+      until_keep_only:
+        one: "They’re kept here until %{date} (1 day left) for you to download. Only the community’s admins can delete them. After that, memories only you could see are deleted."
+        other: "They’re kept here until %{date} (%{count} days left) for you to download. Only the community’s admins can delete them. After that, memories only you could see are deleted."
+      empty: "There’s nothing of yours left here."
+      download: "Download your words as a web page"
+      download_hint: "One page with your memories and reflections from here, to save and open in any browser. Download each photo below."
+      memories_heading:
+        one: "Your memory"
+        other: "Your memories (%{count})"
+      reflections_heading:
+        one: "Your reflection"
+        other: "Your reflections (%{count})"
+      reflections_lede: "What you wrote on other people’s memories. Only your own words are here."
+      anonymous: "posted anonymously"
+      audience:
+        only_me: "only you"
+        specific_people: "people you chose"
+        community: "the community"
+      photo: "Photo: %{description}"
+      photo_download: "Download original photo"
+      item_named: "“%{opening}”"
+      item_numbered: "%{name}, %{number}"
+      item_dated: "your memory from %{date}"
+      delete: "Delete"
+      delete_title: "Delete it for good?"
+      delete_question: "This deletes %{item} for good, with any photos in it. It can’t be undone."
+      delete_reflection_question: "This deletes your reflection %{item} for good, with any photos you added beside it. It can’t be undone."
+      delete_confirm: "Delete it"
+    memories:
+      destroy:
+        deleted: "Your memory is deleted."
+    reflections:
+      destroy:
+        deleted: "Your reflection is deleted."
+    downloads:
+      show:
+        title: "Your memories from %{community}"
+        heading: "Your memories from %{community}"
+        made: "Downloaded on %{date}."
+
+  settings:
+    sidebar:
+      items:
+        exits: "Communities you’ve left"
+        account_deletion: "Delete your account"
+    account_deletions:
+      rate_limited: "Try again later."
+      new:
+        title: "Delete your account"
+        title_with_error: "Error: Delete your account"
+        heading: "Delete your account"
+        lede: "If you ask today, your account is deleted on %{date}. Until then, signing in asks whether you want to cancel."
+        effects_heading: "What happens"
+        effects:
+          now: "You’re signed out everywhere, now."
+          communities: "You leave every community you’re in, now."
+          shared: "What you shared stays in each community, credited to you as a former member, unless you take your name off below."
+          private: "Memories only you can see are deleted when the %{days} days are up."
+          signing_in: "If you sign in during the %{days} days, we’ll ask whether to cancel. Cancelling brings you back to your communities."
+          after: "After %{days} days, your email address, password, passkeys and picture are gone, and no one can sign in as you."
+        keep_first_heading: "Keep a copy first"
+        keep_first: "Once you’ve left, your memories from each community wait on a page of your own, to download, until the deletion is done."
+        your_memories: "See your memories"
+        remove_name: "Take my name off what I shared"
+        remove_name_hint: "Your memories and reflections stay, credited to “a former member”, with no name."
+        understood: "I understand my account will be deleted after %{days} days unless I sign in and cancel"
+        understood_missing: "Tick the box to confirm you understand"
+        submit: "Delete my account"
+        cancel: "Keep my account"
+        sole_owner_heading: "Choose someone to take over first"
+        sole_owner: "You’re the only owner of these communities. Each needs another owner before you can delete your account."
+        sole_owner_link: "Choose a new owner for %{community}"
+
+  deletion_questions:
+    show:
+      title: "Cancel your deletion?"
+      heading: "Your account is set to be deleted"
+      lede: "You asked for your account to be deleted. It will be on %{date}."
+      cancel_heading: "Keep your account"
+      cancel_hint: "Cancel the deletion. You’ll be back in the communities you left when you asked."
+      cancel: "Cancel the deletion"
+      keep_heading: "Go ahead with the deletion"
+      keep_hint: "You’ll be signed out, and your account will be deleted on %{date}."
+      keep: "Keep deleting and sign out"
+    create:
+      cancelled: "Your account won’t be deleted. Welcome back."
+
+  farewells:
+    show:
+      title: "Your account will be deleted"
+      heading: "Your account will be deleted"
+      lede: "You’re signed out, and your account will be deleted in %{days} days."
+      lede_on: "You’re signed out, and your account will be deleted on %{date}."
+      change_your_mind: "If you change your mind, sign in before then and choose to cancel."
+      sign_in: "Sign in"
+
+  homes:
+    show:
+      left_communities:
+        one: "You’ve left a community recently. Your memories from there wait for you for 90 days."
+        other: "You’ve left %{count} communities recently. Your memories from each wait for you for 90 days."
+      left_communities_link: "See communities you’ve left"

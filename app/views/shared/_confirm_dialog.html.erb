@@ -50,7 +50,7 @@
     <% end %>
 
     <div class="flex gap-3 justify-end mt-6 pt-4 border-t border-border">
-      <button data-action="click->modal#close" class="btn-secondary">
+      <button data-action="click->modal#close" class="btn-secondary btn-touch-target">
         <%= cancel_label %>
       </button>
       <%# turbo_submits_with disables the button while it submits (the model's idempotency guard is the backstop);

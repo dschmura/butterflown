@@ -54,4 +54,25 @@ RSpec.describe "Blocks when people and communities go", type: :model, community_
     expect(ben.reload).to be_deleted
     expect(rows).to eq([ 2, 1, 1 ])
   end
+
+  it "drops a deleted account's own prompt answers, and keeps its blocks both ways and the report about it" do
+    block_both_ways_with_a_prompt
+    BlockReport.create!(workspace: community, reporter: ben, reported: ana, reason: "other")
+    ana.request_deletion!
+    travel 31.days
+
+    ana.complete_deletion!
+
+    expect(ana.reload).to be_deleted
+    expect(rows).to eq([ 2, 1, 0 ])
+  end
+
+  it "refuses to destroy someone a block report names, so the admins' record can't vanish with a row" do
+    Block.create!(workspace: community, blocker: ben, blocked: ana)
+    BlockReport.create!(workspace: community, reporter: ben, reported: ana, reason: "other")
+
+    expect { ana.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+    expect { ben.destroy }.to raise_error(ActiveRecord::InvalidForeignKey)
+    expect(BlockReport.count).to eq(1)
+  end
 end

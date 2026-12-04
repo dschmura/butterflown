@@ -1,0 +1,46 @@
+<% community = @workspace.name %>
+<% may_go = policy(@membership).destroy? %>
+<% content_for(:title) { t(".title", community: community) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", community: community) %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <% if may_go %>
+    <section aria-labelledby="leaving-effects-heading" class="mt-8 max-w-prose">
+      <h2 id="leaving-effects-heading" class="text-lg font-medium text-text-heading"><%= t(".effects_heading") %></h2>
+      <ul role="list" class="mt-3 list-disc space-y-2 ps-5 text-base leading-relaxed text-text-body" data-leaving-effects>
+        <% %w[shared private sight mentions coming_back].each do |effect| %>
+          <li><%= t(".effects.#{effect}", community: community) %></li>
+        <% end %>
+      </ul>
+    </section>
+
+    <div role="note" class="<%= notice_card_classes %>" data-withdraw-first>
+      <h2 class="text-lg font-medium text-text-heading"><%= t(".withdraw_heading") %></h2>
+      <p class="mt-2 text-base leading-relaxed text-text-body"><%= t(".withdraw") %></p>
+      <%= link_to t(".your_memories"), home_path, class: quiet_link_classes(flush: true, class: "mt-2") %>
+    </div>
+
+    <%= form_with url: workspace_leaving_path(@workspace), method: :post, scope: :leaving, class: "mt-12 max-w-prose space-y-8" do |f| %>
+      <%= f.check_box :remove_name, label: t(".remove_name"), help: t(".remove_name_hint") %>
+      <div class="flex flex-wrap items-center gap-4">
+        <%= f.submit t(".submit", community: community), class: "btn-outline-danger btn-touch-target" %>
+        <%= link_to t(".cancel"), workspace_path(@workspace), class: quiet_link_classes %>
+      </div>
+    <% end %>
+  <% else %>
+    <div role="note" class="<%= notice_card_classes %>" data-only-owner>
+      <h2 class="text-lg font-medium text-text-heading"><%= t(".only_owner_heading") %></h2>
+      <p class="mt-2 text-base leading-relaxed text-text-body"><%= t(".only_owner", community: community) %></p>
+      <%= link_to t(".choose_successor"), workspace_members_path(@workspace), class: quiet_link_classes(flush: true, class: "mt-2") %>
+    </div>
+  <% end %>
+</div>

@@ -12,7 +12,7 @@ module Settings
 
     def index
       @blocks = policy_scope(Block).includes(:workspace, :blocked)
-        .sort_by { |block| [ block.blocked.full_name.downcase, block.workspace.name.downcase, block.id ] }
+        .sort_by { |block| [ helpers.name_or_former_member(block.blocked).downcase, block.workspace.name.downcase, block.id ] }
     end
 
     def update
@@ -35,6 +35,6 @@ module Settings
       @block = policy_scope(Block).find(params[:id])
     end
 
-    def name = @block.blocked.full_name
+    def name = helpers.name_or_former_member(@block.blocked)
   end
 end

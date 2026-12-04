@@ -53,7 +53,12 @@ module SettingsNavigationHelper
       { label: t("settings.sidebar.items.sessions"), href: settings_sessions_path,
         icon: :computer_desktop, active: current_page?(settings_sessions_path) },
       { label: t("settings.sidebar.items.appearance"), href: edit_settings_theme_preference_path,
-        icon: :color_swatch, active: current_page?(edit_settings_theme_preference_path) }
+        icon: :color_swatch, active: current_page?(edit_settings_theme_preference_path) },
+      # Your memories in communities you went from, for 90 days; then deleting the account. /docs/developer/leaving
+      { label: t("settings.sidebar.items.exits"), href: exits_path,
+        icon: :folder, active: current_page?(exits_path) },
+      { label: t("settings.sidebar.items.account_deletion"), href: new_settings_account_deletion_path,
+        separated: true, active: current_page?(new_settings_account_deletion_path) }
     ]
   end
 end

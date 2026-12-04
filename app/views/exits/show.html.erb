@@ -1,0 +1,76 @@
+<% page = @exit_page %>
+<% community = page.workspace.name %>
+<% names = exit_item_names(page) %>
+<% content_for(:title) { t(".title", community: community) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t(".home", app_name: t("application.name")), href: home_path },
+          { label: t("exits.index.heading"), href: exits_path },
+          { label: community }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <%= tag.h1 t(".heading", community: community), class: "font-serif text-3xl sm:text-4xl text-text-heading",
+          tabindex: ("-1" if flash[:notice]), autofocus: (true if flash[:notice]), data: { exit_heading: true } %>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-departure><%= exit_departure_line(page) %></p>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-days-left>
+      <% if page.deleting_allowed? %>
+        <%= t(".until", date: l(page.ends_on, format: :long), count: page.days_left) %>
+      <% elsif page.removed_for_cause? %>
+        <%= t(".until_keep_only", date: l(page.ends_on, format: :long), count: page.days_left) %>
+      <% else %>
+        <%= t(".until_archived", date: l(page.ends_on, format: :long), count: page.days_left) %>
+      <% end %>
+    </p>
+  </header>
+
+  <% if page.empty? %>
+    <div class="mt-8" role="status"><%= render "shared/empty_state", message: t(".empty") %></div>
+  <% else %>
+    <div class="mt-8">
+      <%= link_to t(".download"), exit_download_path(page.workspace), class: "btn-secondary btn-touch-target",
+            data: { turbo: false }, "aria-describedby": "exit-download-hint" %>
+      <p id="exit-download-hint" class="mt-2 max-w-prose text-base text-text-body"><%= t(".download_hint") %></p>
+    </div>
+
+    <% if page.memories.any? %>
+      <section aria-labelledby="exit-memories-heading" class="mt-12">
+        <h2 id="exit-memories-heading" class="font-serif text-2xl text-text-heading"><%= t(".memories_heading", count: page.memories.size) %></h2>
+        <ul role="list" class="<%= moderation_list_classes %>">
+          <% page.memories.each do |memory| %>
+            <li class="py-4" data-exit-memory="<%= memory.id %>">
+              <p class="text-sm text-text-muted">
+                <%= l(memory.created_at.to_date, format: :long) %> · <%= t("exits.show.audience.#{memory.visibility}") %><%= " · #{t('.anonymous')}" if memory.anonymous? %>
+              </p>
+              <%= render "exits/parts", parts: page.parts_on(memory.id) %>
+              <% if page.deleting_allowed? %>
+                <%= render "exits/delete", url: exit_memory_path(page.workspace, memory), item: names[[ :memory, memory.id ]],
+                      dom_id: "exit-memory-#{memory.id}", message: t(".delete_question", item: names[[ :memory, memory.id ]]) %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+
+    <% if page.reflections.any? %>
+      <section aria-labelledby="exit-reflections-heading" class="mt-12">
+        <h2 id="exit-reflections-heading" class="font-serif text-2xl text-text-heading"><%= t(".reflections_heading", count: page.reflections.size) %></h2>
+        <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".reflections_lede") %></p>
+        <ul role="list" class="<%= moderation_list_classes %>">
+          <% page.reflections.each do |reflection| %>
+            <li class="py-4" data-exit-reflection="<%= reflection.id %>">
+              <p class="text-sm text-text-muted"><%= l(reflection.created_at.to_date, format: :long) %></p>
+              <%= render "exits/parts", parts: page.parts_on(reflection.memory_id) %>
+              <% if page.deleting_allowed? %>
+                <%= render "exits/delete", url: exit_reflection_path(page.workspace, reflection), item: names[[ :reflection, reflection.id ]],
+                      dom_id: "exit-reflection-#{reflection.id}", message: t(".delete_reflection_question", item: names[[ :reflection, reflection.id ]]) %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% end %>
+</div>
