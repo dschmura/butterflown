@@ -1,21 +1,16 @@
-<%# locals: (id:, count:, words: "workspaces.memories.people_filter") -%>
-<%# A list of people, or of a community's tags, to choose from, narrowed by what is typed above it once it is long
-    enough to need it. Every row stays in the form, ticked or not; only those that don't match step out of view. -%>
-<% searchable = count >= PeopleFilterHelper::SEARCH_FROM %>
-<%= tag.div data: ({ controller: "people-filter", people_filter_one_value: t("#{words}.shown_one"),
-                     people_filter_other_value: t("#{words}.shown_other") } if searchable) do %>
-  <% if searchable %>
-    <div class="mb-4 max-w-sm" data-people-filter-target="search" hidden>
-      <label for="<%= id %>" class="block text-base font-medium text-text-heading"><%= t("#{words}.label") %></label>
-      <p id="<%= id %>-hint" class="mt-1 text-base text-text-body"><%= t("#{words}.hint") %></p>
-      <input type="search" id="<%= id %>" autocomplete="off" spellcheck="false" aria-describedby="<%= id %>-hint"
-             class="form-input mt-2 w-full" data-people-filter-target="input"
-             data-action="input->people-filter#filter keydown.enter->people-filter#stay">
-    </div>
-    <p id="<%= id %>-status" class="sr-only" role="status" data-people-filter-target="status"></p>
-  <% end %>
+<%# locals: (id:, words: "workspaces.memories.people_filter") -%>
+<%# A list of people, or of a community's tags, to choose from or to open, narrowed by what is typed above it. Every
+    row stays on the page, ticked or not; only those that don't match step out of view. -%>
+<%= tag.div data: { controller: "people-filter", people_filter_one_value: t("#{words}.shown_one"),
+                    people_filter_other_value: t("#{words}.shown_other") } do %>
+  <div class="mb-4 max-w-sm" data-people-filter-target="search" hidden>
+    <label for="<%= id %>" class="block text-base font-medium text-text-heading"><%= t("#{words}.label") %></label>
+    <p id="<%= id %>-hint" class="mt-1 text-base text-text-body"><%= t("#{words}.hint") %></p>
+    <input type="search" id="<%= id %>" autocomplete="off" spellcheck="false" aria-describedby="<%= id %>-hint"
+           class="form-input mt-2 w-full" data-people-filter-target="input"
+           data-action="input->people-filter#filter keydown.enter->people-filter#stay">
+  </div>
+  <p id="<%= id %>-status" class="sr-only" role="status" data-people-filter-target="status"></p>
   <div data-people-filter-target="list"><%= yield %></div>
-  <% if searchable %>
-    <p class="mt-2 text-base text-text-body" data-people-filter-target="empty" hidden><%= t("#{words}.empty") %></p>
-  <% end %>
+  <p class="mt-2 text-base text-text-body" data-people-filter-target="empty" hidden><%= t("#{words}.empty") %></p>
 <% end %>

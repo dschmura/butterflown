@@ -40,7 +40,11 @@ export default class extends Controller {
     this.announcing = setTimeout(() => { this.statusTarget.textContent = message }, 400)
   }
 
+  // A list of links marks its rows; a list of choices is its labelled inputs.
   get #rows() {
+    const marked = [...this.listTarget.querySelectorAll("[data-filter-row]")]
+    if (marked.length > 0) return marked
+
     return [...this.listTarget.querySelectorAll("input[type=checkbox], input[type=radio]")]
       .filter((input) => input.value !== "")
       .map((input) => input.closest("label"))

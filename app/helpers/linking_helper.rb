@@ -1,13 +1,30 @@
-# The form's "This follows from…" choices: memories the author sees here, named by their words or a photo's
-# description, keeping the chosen one while in sight. See /docs/developer/memories.
+# The form's "This follows from…" choices: memories the author sees here, the newest or those matching what they
+# typed, named by their words or a photo's description, keeping the chosen one while in sight. See /docs/developer/memories.
 module LinkingHelper
-  def follow_choices(memory, workspace)
+  # The choices as [label, id] pairs, and how many of them the search found, not counting the one kept as chosen.
+  FollowChoices = Data.define(:choices, :matched)
+
+  def follow_choices(memory, workspace, query: nil)
     found = Memory.followable_by(memory.author, workspace: workspace, except: (memory if memory.persisted?))
-    recent = found.limit(Memory::Linking::PICKER_LIMIT).includes(:author, workspace: :memberships).to_a
+    offered = if query.nil?
+      found.limit(Memory::Linking::PICKER_LIMIT).includes(:author, workspace: :memberships).to_a
+    else
+      Memory::Search.new(query, viewer: memory.author, community: workspace).results.reject { |each| each.id == memory.id }.tap do |found|
+        ActiveRecord::Associations::Preloader.new(records: found, associations: [ :author, { workspace: :memberships } ]).call if found.any?
+      end
+    end
+    matched = offered.size
     chosen = memory.follows_memory_id
-    recent += found.where(id: chosen).includes(:author, workspace: :memberships).to_a if chosen && recent.none? { |each| each.id == chosen }
-    parts = own_parts_seen_by(memory.author, recent)
-    recent.map { |each| [ follow_label(each, parts.fetch(each.id, [])), each.id ] }
+    offered += found.where(id: chosen).includes(:author, workspace: :memberships).to_a if chosen && offered.none? { |each| each.id == chosen }
+    parts = own_parts_seen_by(memory.author, offered)
+    FollowChoices.new(choices: offered.map { |each| [ follow_label(each, parts.fetch(each.id, [])), each.id ] }, matched: matched)
+  end
+
+  def follow_status(query, count)
+    return t("workspaces.follow_choices.newest") if query.nil?
+    return t("workspaces.follow_choices.too_short", count: Memory::Search::SHORTEST) if Memory::Search.plain(query).length < Memory::Search::SHORTEST
+
+    count.zero? ? t("workspaces.follow_choices.none") : t("workspaces.follow_choices.found", count: count)
   end
 
   private

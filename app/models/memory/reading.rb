@@ -56,9 +56,10 @@ class Memory
       end
     end
 
-    # The tags on the memory, or on one of its reflections, by name, read once for the page.
+    # The tags on the memory, one of its reflections or one of its photos, by name, read once for the page.
     def tags_on(record)
-      @tags_on ||= Tagging.visible_to(@viewer).where(taggable: [ memory, *resources.select(&:reflection?) ]).includes(:tag).to_a
+      @tags_on ||= Tagging.visible_to(@viewer).where(taggable: [ memory, *resources.select { |part| part.reflection? || part.kind_photo? } ])
+        .includes(:tag).to_a
         .group_by { |tagging| [ tagging.taggable_type, tagging.taggable_id ] }
       @tags_on.fetch([ record.class.name, record.id ], []).map(&:tag).sort_by(&:normalized_name)
     end

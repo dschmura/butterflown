@@ -1,0 +1,30 @@
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [ { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) }, { label: t(".heading") } ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede", community: @workspace.name) %></p>
+  </header>
+
+  <div class="mt-8">
+    <%= render layout: "workspaces/memories/people_filter", locals: { id: "find-a-person" } do %>
+      <ul role="list" class="divide-y divide-border border-y border-border" aria-label="<%= t("workspaces.people.index.list_label", community: @workspace.name) %>">
+        <% @people.each do |membership| %>
+          <% years = membership_years(membership) %>
+          <li class="py-3" data-person="<%= membership.id %>" data-filter-row>
+            <%= link_to workspace_person_path(@workspace, membership), class: quiet_link_classes(flush: true) do %>
+              <span data-person-name><%= membership.user.full_name %></span>
+            <% end %>
+            <% if years || membership.guest? %>
+              <p class="text-sm text-text-body">
+                <%= safe_join([ years, (t("workspaces.people.person.guest") if membership.guest?) ].compact, " · ") %>
+              </p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+</div>

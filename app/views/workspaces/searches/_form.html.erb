@@ -1,0 +1,12 @@
+<%# locals: (workspace:, query: "") -%>
+<%# A GET form, so a search is an address that can be kept and reloaded. -%>
+<%= form_with url: workspace_search_path(workspace), method: :get, class: "max-w-xl", role: "search",
+      aria: { label: t("workspaces.searches.form.label") } do %>
+  <label for="search-query" class="block text-base font-medium text-text-heading"><%= t("workspaces.searches.form.label") %></label>
+  <p id="search-query-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.searches.form.hint") %></p>
+  <div class="mt-2 flex flex-wrap gap-3">
+    <input type="search" id="search-query" name="q" value="<%= query %>" autocomplete="off" spellcheck="false"
+           aria-describedby="search-query-hint" class="form-input min-w-0 flex-1">
+    <%= ui :button, t("workspaces.searches.form.submit"), type: "submit", variant: :outline, tone: :neutral %>
+  </div>
+<% end %>

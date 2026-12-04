@@ -1,7 +1,4 @@
 module PeopleFilterHelper
-  # From this many people a list gets a search box above it; a shorter one reads at a glance.
-  SEARCH_FROM = 8
-
   # Each person's name as a list of choices shows it, told apart by their role and the year they joined when two
   # share a name.
   def person_labels(people, community)

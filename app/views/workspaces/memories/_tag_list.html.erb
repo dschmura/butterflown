@@ -1,9 +1,15 @@
-<%# locals: (tags:, label:) -%>
-<%# A memory's or a reflection's tags, in a line under it. Nothing when it has none. -%>
+<%# locals: (tags:, label:, workspace:) -%>
+<%# A memory's, a reflection's or a photo's tags, in a line under it, each leading to the memories tagged with it.
+    Nothing when it has none. -%>
 <% if tags.any? %>
   <ul role="list" class="mt-6 flex flex-wrap gap-2" aria-label="<%= label %>" data-memory-tags>
     <% tags.each do |tag| %>
-      <li class="rounded-full border border-border px-3 py-1 text-sm text-text-body"><%= tag.name %></li>
+      <li>
+        <%= link_to workspace_path(workspace, tag: tag.id),
+              class: "inline-flex min-h-input items-center rounded-full border border-border px-3 text-sm text-text-body hover:border-interactive hover:text-interactive-hover focus-ring" do %>
+          <%= tag.name %><span class="sr-only"> <%= t("workspaces.memories.tag_list.leads_to") %></span>
+        <% end %>
+      </li>
     <% end %>
   </ul>
 <% end %>

@@ -167,6 +167,13 @@ Rails.application.routes.draw do
         end
       end
       resources :flags, only: %i[new create]
+      # Finding people and memories: the community's people and each person's page, browsing its tags, and searching
+      # its memories' words, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
+      resources :people, only: %i[index show]
+      resource :browse, only: :show
+      resource :search, only: :show
+      # The memories "This follows from…" offers, narrowed by what the author types. /docs/developer/memories
+      resources :follow_choices, only: :index
       resources :projects, param: :slug do
         scope module: :projects do
           resource :archival, only: [ :create, :destroy ]

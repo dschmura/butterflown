@@ -10,6 +10,14 @@ module TakingPartHelpers
       visibility: "community", **attrs).tap(&:save!)
   end
 
+  # A community memory carrying one tag, added by its author.
+  def tagged_memory(community, author, name, **attrs)
+    community_memory(community, author, **attrs).tap { |memory| memory.tag_with(name, by: author) }
+  end
+
+  # The memories a page lists as cards, in order, by id.
+  def memories_listed = parsed_page.css("[data-memory-card]").map { |card| card["data-memory-card"].to_i }
+
   # A memory of `by` that follows `to`, saved through the author's own form attribute.
   def following_memory(community, by:, to:, body: "What came after.", **attrs)
     community_memory(community, by, body: body, **attrs).tap do |memory|
