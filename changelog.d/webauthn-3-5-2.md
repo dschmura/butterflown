@@ -1,1 +1,0 @@
-- The passkey library moves to webauthn 3.5.2, which fixes an origin check that matched on a substring.
