@@ -61,7 +61,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/tag.rb" => "lists a community's words on memories read through visible_to, through Tagging.visible_to",
     "app/models/exit_page.rb" => "the exit page, the other door: a former member's own memories and parts through on_exit_page_of",
     "app/views/exits/show.html.erb" => "lists the exit page's memories and the person's own parts, read through on_exit_page_of",
-    "app/views/exits/downloads/show.html.erb" => "the exit page's memories and own parts as a file, read through on_exit_page_of"
+    "app/views/exits/downloads/show.html.erb" => "the exit page's memories and own parts as a file, read through on_exit_page_of",
+    "app/helpers/exits_helper.rb" => "names the exit page's memories and reflections, already read through on_exit_page_of"
   }
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.

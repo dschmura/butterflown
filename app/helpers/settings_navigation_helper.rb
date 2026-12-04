@@ -58,7 +58,7 @@ module SettingsNavigationHelper
       { label: t("settings.sidebar.items.exits"), href: exits_path,
         icon: :folder, active: current_page?(exits_path) },
       { label: t("settings.sidebar.items.account_deletion"), href: new_settings_account_deletion_path,
-        icon: :trash, active: current_page?(new_settings_account_deletion_path) }
+        separated: true, active: current_page?(new_settings_account_deletion_path) }
     ]
   end
 end

@@ -4,8 +4,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title><%= t(".title", community: page.workspace.name) %></title>
   <style>
+    :root { color-scheme: light; }
     body { font-family: Georgia, serif; line-height: 1.6; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; color: #1c1917; background: #fff; }
     .meta { font-family: system-ui, sans-serif; font-size: 0.875rem; color: #57534e; }
     article { border-top: 1px solid #d6d3d1; padding: 1rem 0; }
@@ -20,7 +22,7 @@
     <% page.memories.each do |memory| %>
       <article>
         <p class="meta"><%= l(memory.created_at.to_date, format: :long) %> · <%= t("exits.show.audience.#{memory.visibility}") %><%= " · #{t('exits.show.anonymous')}" if memory.anonymous? %></p>
-        <%= render "exits/downloads/parts", parts: page.own_parts(memory) %>
+        <%= render "exits/downloads/parts", parts: page.parts_on(memory.id) %>
       </article>
     <% end %>
   <% end %>
@@ -30,7 +32,7 @@
     <% page.reflections.each do |reflection| %>
       <article>
         <p class="meta"><%= l(reflection.created_at.to_date, format: :long) %></p>
-        <%= render "exits/downloads/parts", parts: [ reflection ] %>
+        <%= render "exits/downloads/parts", parts: page.parts_on(reflection.memory_id) %>
       </article>
     <% end %>
   <% end %>

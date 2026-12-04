@@ -17,6 +17,10 @@ RSpec.describe "A pending deletion is asked about first" do
     expect(skipping.map { |path| path.delete_prefix("#{root}/") }).to match_array(skips_allowed.keys)
   end
 
+  it "lets signing out past the question, and nothing else sessions do" do
+    expect(File.read(root.join("sessions_controller.rb"))).to match(/^\s*skip_deletion_question only: :destroy$/)
+  end
+
   it "asks on every controller through ApplicationController" do
     expect(ApplicationController.ancestors).to include(AsksAboutPendingDeletion)
     expect(ApplicationController._process_action_callbacks.map(&:filter)).to include(:ask_about_pending_deletion)

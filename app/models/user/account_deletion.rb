@@ -19,6 +19,9 @@ class User
 
     def deletion_pending? = deletion_requested_at.present? && !deleted?
 
+    # The day a pending deletion completes, as the screens tell it.
+    def deletion_due_on = (deletion_requested_at + DELETION_HELD_FOR).to_date
+
     # Every sign-in and session guard asks suspended?, so a sign-in racing the deletion can't land.
     def suspended? = super || deleted?
 

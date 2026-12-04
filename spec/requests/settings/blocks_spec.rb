@@ -54,6 +54,17 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
     expect(Block.count).to eq(0)
   end
 
+  it "keeps a deleted account that kept its name listed by that name" do
+    Block.create!(workspace: community, blocker: viewer, blocked: ben)
+    ben.request_deletion!
+    ben.complete_deletion!(now: 31.days.from_now)
+    sign_in(viewer)
+
+    get settings_blocks_path
+
+    expect(rows.map(&:first)).to eq([ "Ben Okafor" ])
+  end
+
   it "says so when there's nobody blocked, and where blocking starts" do
     sign_in(viewer)
 

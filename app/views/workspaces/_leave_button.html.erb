@@ -4,8 +4,4 @@
 <% return unless policy(membership).leave? %>
 <%= link_to t("workspaces.index.row.leave"), new_workspace_leaving_path(membership.workspace),
       "aria-label": t("workspaces.index.row.leave_named", workspace_name: membership.workspace.name),
-      class: "btn-touch-target inline-flex items-center px-3 py-2 rounded-md
-              text-sm font-medium text-text-body
-              bg-surface-raised border border-border
-              hover:bg-surface-sunken hover:text-text-heading
-              focus-ring" %>
+      class: "btn-secondary btn-touch-target text-sm" %>

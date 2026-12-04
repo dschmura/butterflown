@@ -29,8 +29,11 @@ class ExitPage
 
   def days_left = [ (ends_on - @now.to_date).to_i, 0 ].max
 
-  # Removed for cause: they keep a copy, but only the admins delete. See MemoryPolicy#destroy?.
-  def deleting_allowed? = !membership.departure_removed_for_cause?
+  # Removed for cause, they keep a copy but only the admins delete (MemoryPolicy#destroy?); an archived community is
+  # read-only for everyone, so its page is for downloading.
+  def deleting_allowed? = !membership.departure_removed_for_cause? && !workspace.archived?
+
+  def removed_for_cause? = membership.departure_removed_for_cause?
 
   def memories
     @memories ||= Memory.on_exit_page_of(user, now: @now).where(workspace: workspace).order(created_at: :desc, id: :desc).to_a
@@ -38,7 +41,7 @@ class ExitPage
 
   def reflections
     @reflections ||= MemoryResource.on_exit_page_of(user, now: @now).joins(:memory).where(memories: { workspace_id: workspace.id })
-      .includes(:rich_text_words).order(created_at: :desc, id: :desc).to_a
+      .order(created_at: :desc, id: :desc).to_a
   end
 
   # One of theirs by id, read on its own for deleting; anything else is not found.
@@ -46,15 +49,16 @@ class ExitPage
 
   def reflection(id) = MemoryResource.on_exit_page_of(user, now: @now).joins(:memory).where(memories: { workspace_id: workspace.id }).find(id)
 
-  # Only the parts they made: on their own memory, someone else's reflection stays with its writer.
-  def own_parts(memory) = parts_by_memory.fetch(memory.id, [])
+  # Only the parts they made on a memory: on their own, someone else's reflection stays with its writer; beside their
+  # reflection on someone else's, the photos they added, which go with it when it's deleted.
+  def parts_on(memory_id) = parts_by_memory.fetch(memory_id, [])
 
   def empty? = memories.empty? && reflections.empty?
 
   private
 
   def parts_by_memory
-    @parts_by_memory ||= MemoryResource.where(memory_id: memories.map(&:id), contributor_id: user.id)
+    @parts_by_memory ||= MemoryResource.where(memory_id: memories.map(&:id) + reflections.map(&:memory_id), contributor_id: user.id)
       .includes(:rich_text_words).order(:id).group_by(&:memory_id)
   end
 end

@@ -5,5 +5,11 @@ class FarewellsController < ApplicationController
   skip_deletion_question
   skip_onboarding_requirement
 
-  def show; end
+  # The day it completes, carried in the link from the page that asked: shown only if it could be one.
+  def show
+    date = Date.iso8601(params[:on].to_s)
+    @deletes_on = date if date.between?(Date.current, Date.current + User::AccountDeletion::DELETION_HELD_FOR)
+  rescue Date::Error
+    @deletes_on = nil
+  end
 end

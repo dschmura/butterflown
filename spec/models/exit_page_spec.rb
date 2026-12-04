@@ -16,17 +16,33 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
     expect(described_class.all_for(ana, now: Time.zone.local(2026, 12, 1, 9) + 90.days).map(&:workspace)).to eq([ choir ])
   end
 
-  it "has none for a community they're still in, a closed or suspended one, or someone else's leaving" do
-    choir = community_with(ana)
-    archived = community_with(ana, name: "Riverside Band")
-    [ choir, archived ].each { |other| membership_of(ana, other).leave! }
-    choir.update!(suspended_at: Time.current)
-    archived.discard!
+  it "has none for a community they're still in, only for the person who left it" do
     membership_of(ben, community).leave!
 
     expect(described_class.all_for(ana)).to be_empty
     expect { described_class.find(ana, community.slug) }.to raise_error(ActiveRecord::RecordNotFound)
     expect(described_class.find(ben, community.slug).workspace).to eq(community)
+  end
+
+  it "has none for a suspended community" do
+    membership_of(ana, community).leave!
+    community.update!(suspended_at: Time.current)
+
+    expect(described_class.all_for(ana)).to be_empty
+  end
+
+  it "has none for a deleted community" do
+    membership_of(ana, community).leave!
+    community.discard!
+
+    expect(described_class.all_for(ana)).to be_empty
+  end
+
+  it "keeps an archived community's page, for downloading only" do
+    membership_of(ana, community).leave!
+    community.archive!
+
+    expect(described_class.find(ana, community.slug).deleting_allowed?).to be(false)
   end
 
   it "has none for a place that ended before departures were recorded" do
@@ -46,7 +62,7 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
 
   it "holds their own memories and their reflections, and only their own parts of each" do
     shared = community_memory(community, ana, body: "The boathouse at dawn.")
-    private_one = community.post_memory(author: ana, resources: [ { kind: "written_reflection", body: "A draft." } ], visibility: "only_me").tap(&:save!)
+    private_one = private_memory(community, ana)
     theirs = community_memory(community, ben, body: "The regatta.")
     create(:memory_resource, memory: theirs, contributor: ana, body: "I rowed that day.")
     create(:memory_resource, memory: shared, contributor: ben, body: "So did I.")
@@ -56,7 +72,7 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
 
     expect(page.memories).to contain_exactly(shared, private_one)
     expect(page.reflections.map(&:contributor)).to eq([ ana ])
-    expect(page.own_parts(page.memories.find { |memory| memory == shared }).map(&:body)).to eq([ "The boathouse at dawn." ])
+    expect(page.parts_on(shared.id).map(&:body)).to eq([ "The boathouse at dawn." ])
   end
 
   it "lets them delete unless they were removed for cause" do

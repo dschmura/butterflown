@@ -18,8 +18,10 @@ class DeletionQuestionsController < ApplicationController
       Current.user.cancel_deletion!
       redirect_to authenticated_home_path, notice: t(".cancelled"), status: :see_other
     when "keep"
-      terminate_session
-      redirect_to farewell_path, status: :see_other
+      due_on = Current.user.deletion_due_on
+      Current.user.sessions.destroy_all
+      cookies.delete(:session_id)
+      redirect_to farewell_path(on: due_on.iso8601), status: :see_other
     else
       redirect_to deletion_question_path, status: :see_other
     end

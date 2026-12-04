@@ -29,10 +29,10 @@
       <%= link_to t(".your_memories"), home_path, class: quiet_link_classes(flush: true, class: "mt-2") %>
     </div>
 
-    <%= form_with url: workspace_leaving_path(@workspace), method: :post, scope: :leaving, class: "mt-10 max-w-prose space-y-8" do |f| %>
+    <%= form_with url: workspace_leaving_path(@workspace), method: :post, scope: :leaving, class: "mt-12 max-w-prose space-y-8" do |f| %>
       <%= f.check_box :remove_name, label: t(".remove_name"), help: t(".remove_name_hint") %>
       <div class="flex flex-wrap items-center gap-4">
-        <%= f.submit t(".submit", community: community), class: "btn-danger btn-touch-target" %>
+        <%= f.submit t(".submit", community: community), class: "btn-outline-danger btn-touch-target" %>
         <%= link_to t(".cancel"), workspace_path(@workspace), class: quiet_link_classes %>
       </div>
     <% end %>

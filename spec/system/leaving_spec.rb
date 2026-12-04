@@ -4,7 +4,7 @@ require "rails_helper"
 # in whether to cancel. /docs/developer/leaving
 RSpec.describe "Leaving and deleting an account", type: :system, community_members: true, taking_part: true do
   let(:community) { lakeside }
-  let!(:pat) { person_in(community, "Pat", "Lee", :owner) }
+  let!(:pat) { owner_in(community) }
   let(:ana) { person_in(community, "Ana", "Ruiz") }
 
   it "leaves from the communities list, then finds their memories waiting on their own page" do
@@ -44,6 +44,26 @@ RSpec.describe "Leaving and deleting an account", type: :system, community_membe
     expect(Memory.kept.where(author: ana)).to be_empty
   end
 
+  it "shows a community's only owner why they can't leave yet" do
+    sign_in_via_form(pat)
+    visit new_workspace_leaving_path(community)
+
+    expect(page).to have_css("[data-only-owner] h2", text: I18n.t("workspaces.leavings.new.only_owner_heading"))
+    expect_aaa_in_both_themes
+  end
+
+  it "shows someone removed for cause their memories to download, with nothing to delete" do
+    community_memory(community, ana, body: "The boathouse at dawn.")
+    membership_of(ana, community).remove_for_cause!(by: pat, reason: "Harassment.")
+    sign_in_via_form(ana)
+    visit exit_path(community)
+
+    expect(page).to have_css("h1", text: I18n.t("exits.show.heading", community: "Lakeside School"))
+    expect(page).to have_text("The boathouse at dawn.")
+    expect(page).to have_no_css("[data-exit-delete]")
+    expect_aaa_in_both_themes
+  end
+
   it "asks to delete the account, then on signing in again asks whether to cancel, and cancels" do
     sign_in_via_form(ana)
     visit new_settings_account_deletion_path
@@ -52,6 +72,7 @@ RSpec.describe "Leaving and deleting an account", type: :system, community_membe
     expect_aaa_in_both_themes
     click_button I18n.t("settings.account_deletions.new.submit")
     expect(page).to have_css("#account_deletion_understood:invalid")
+    expect(page).to have_css("h1", text: I18n.t("settings.account_deletions.new.heading"))
     check I18n.t("settings.account_deletions.new.understood", days: 30)
     expect(page).to have_checked_field(I18n.t("settings.account_deletions.new.understood", days: 30))
     click_button I18n.t("settings.account_deletions.new.submit")

@@ -9,7 +9,7 @@ module Settings
     rate_limit to: REQUESTS_AN_HOUR, within: 1.hour, only: :create, name: "account_deletions", by: -> { Current.user.id },
       with: -> { redirect_to new_settings_account_deletion_path, alert: t("settings.account_deletions.rate_limited") }
 
-    before_action :require_reauthentication!
+    before_action -> { require_reauthentication!(force: true) }
 
     def new
       authorize Current.user, policy_class: Settings::AccountDeletionPolicy
@@ -23,7 +23,7 @@ module Settings
       return render(:new, status: :unprocessable_content) if @missing_understanding
 
       Current.user.request_deletion!(remove_name: params.dig(:account_deletion, :remove_name) == "1")
-      redirect_to farewell_path, status: :see_other
+      redirect_to farewell_path(on: Current.user.deletion_due_on.iso8601), status: :see_other
     rescue Membership::LastOwner
       render :new, status: :unprocessable_content
     end

@@ -49,15 +49,17 @@ en:
         removed: "You were removed on %{date}."
         removed_for_cause: "You were removed on %{date}."
       until:
-        one: "Until %{date} (1 day), you can download them or delete them here."
-        other: "Until %{date} (%{count} days), you can download them or delete them here."
+        one: "They’re kept here until %{date} (1 day left) for you to download or delete. Deleting here is for good. After that, memories only you could see are deleted, and what you shared stays with the community."
+        other: "They’re kept here until %{date} (%{count} days left) for you to download or delete. Deleting here is for good. After that, memories only you could see are deleted, and what you shared stays with the community."
+      until_archived:
+        one: "They’re kept here until %{date} (1 day left) for you to download. The community is archived, so nothing in it can be deleted now. After that, memories only you could see are deleted."
+        other: "They’re kept here until %{date} (%{count} days left) for you to download. The community is archived, so nothing in it can be deleted now. After that, memories only you could see are deleted."
       until_keep_only:
-        one: "Until %{date} (1 day), you can download them here. Only the community’s admins can delete them."
-        other: "Until %{date} (%{count} days), you can download them here. Only the community’s admins can delete them."
-      after: "After that, memories only you could see are deleted. What you shared stays with the community."
+        one: "They’re kept here until %{date} (1 day left) for you to download. Only the community’s admins can delete them. After that, memories only you could see are deleted."
+        other: "They’re kept here until %{date} (%{count} days left) for you to download. Only the community’s admins can delete them. After that, memories only you could see are deleted."
       empty: "There’s nothing of yours left here."
-      download: "Download your words"
-      download_hint: "One page with your memories and reflections from here, to keep. Download each photo below."
+      download: "Download your words as a web page"
+      download_hint: "One page with your memories and reflections from here, to save and open in any browser. Download each photo below."
       memories_heading:
         one: "Your memory"
         other: "Your memories (%{count})"
@@ -71,14 +73,14 @@ en:
         specific_people: "people you chose"
         community: "the community"
       photo: "Photo: %{description}"
-      photo_download: "Download"
-      photo_download_named: "Download the photo: %{description}"
+      photo_download: "Download original photo"
       item_named: "“%{opening}”"
+      item_numbered: "%{name}, %{number}"
       item_dated: "your memory from %{date}"
       delete: "Delete"
-      delete_named: "Delete %{item}"
       delete_title: "Delete it for good?"
-      delete_question: "This deletes %{item} for good. It can’t be undone."
+      delete_question: "This deletes %{item} for good, with any photos in it. It can’t be undone."
+      delete_reflection_question: "This deletes your reflection %{item} for good, with any photos you added beside it. It can’t be undone."
       delete_confirm: "Delete it"
     memories:
       destroy:
@@ -103,7 +105,7 @@ en:
         title: "Delete your account"
         title_with_error: "Error: Delete your account"
         heading: "Delete your account"
-        lede: "Your account is deleted after %{days} days. Until then, signing in asks whether you want to cancel."
+        lede: "If you ask today, your account is deleted on %{date}. Until then, signing in asks whether you want to cancel."
         effects_heading: "What happens"
         effects:
           now: "You’re signed out everywhere, now."
@@ -144,7 +146,8 @@ en:
       title: "Your account will be deleted"
       heading: "Your account will be deleted"
       lede: "You’re signed out, and your account will be deleted in %{days} days."
-      change_your_mind: "If you change your mind, sign in within %{days} days and choose to cancel."
+      lede_on: "You’re signed out, and your account will be deleted on %{date}."
+      change_your_mind: "If you change your mind, sign in before then and choose to cancel."
       sign_in: "Sign in"
 
   homes:

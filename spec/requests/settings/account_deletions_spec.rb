@@ -4,7 +4,7 @@ require "rails_helper"
 # proof of who you are, and a successor first for a community you alone own. /docs/developer/leaving
 RSpec.describe "Deleting your account", type: :request, community_members: true, taking_part: true do
   let(:community) { lakeside }
-  let!(:owner) { person_in(community, "Pat", "Lee", :owner) }
+  let!(:owner) { owner_in(community) }
   let(:ana) { person_in(community, "Ana", "Ruiz") }
 
   def ask(understood: "1", remove_name: "0")
@@ -21,8 +21,8 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
 
     ask
 
-    expect(response).to redirect_to(farewell_path)
-    expect(ana.reload).to have_attributes(deletion_pending?: true, deletion_removes_name: false)
+    expect(response).to redirect_to(farewell_path(on: ana.reload.deletion_due_on.iso8601))
+    expect(ana).to have_attributes(deletion_pending?: true, deletion_removes_name: false)
     expect(ana.sessions).to be_empty
     expect(membership_of(ana, community).departure).to eq("left")
     expect(memory.reload.credit).to have_attributes(name: "Ana Ruiz", former_member?: true)
@@ -66,9 +66,18 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
     expect(membership_of(owner, community).kept?).to be(true)
   end
 
+  it "goes ahead on a proof of who they are given just inside the window" do
+    sign_in(ana)
+    ana.sessions.update_all(reauthenticated_at: Session.reauth_window.ago + 1.minute)
+
+    ask
+
+    expect(response).to redirect_to(farewell_path(on: ana.reload.deletion_due_on.iso8601))
+  end
+
   it "needs a recent proof of who they are" do
     sign_in(ana)
-    ana.sessions.update_all(reauthenticated_at: 1.day.ago)
+    ana.sessions.update_all(reauthenticated_at: Session.reauth_window.ago - 1.minute)
 
     get new_settings_account_deletion_path
     expect(response).to redirect_to(new_settings_reauthentication_path)
@@ -76,6 +85,20 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
     ask
     expect(response).to redirect_to(new_settings_reauthentication_path)
     expect(ana.reload.deletion_pending?).to be(false)
+  end
+
+  it "needs that proof even where reauthentication is turned off" do
+    enabled = Rails.configuration.x.session.reauth_enabled
+    Rails.configuration.x.session.reauth_enabled = false
+    sign_in(ana)
+    ana.sessions.update_all(reauthenticated_at: Session.reauth_window.ago - 1.minute)
+
+    ask
+
+    expect(response).to redirect_to(new_settings_reauthentication_path)
+    expect(ana.reload.deletion_pending?).to be(false)
+  ensure
+    Rails.configuration.x.session.reauth_enabled = enabled
   end
 
   it "asks a signed-out visitor to sign in" do
@@ -96,5 +119,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
     expect(response).to redirect_to(new_settings_account_deletion_path)
     expect(flash[:alert]).to eq(I18n.t("settings.account_deletions.rate_limited"))
     expect(ana.reload.deletion_pending?).to be(false)
+
+    ben = person_in(community, "Ben", "Okafor")
+    sign_in(ben)
+    ask
+    expect(ben.reload.deletion_pending?).to be(true)
   end
 end

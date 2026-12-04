@@ -4,14 +4,19 @@ require "rails_helper"
 # out. Nothing else is reachable until they answer. /docs/developer/leaving
 RSpec.describe "The question signing in asks during a deletion's 30 days", type: :request, community_members: true, taking_part: true do
   let(:community) { lakeside }
+  let(:choir) { community_with(ana) }
   let(:ana) { person_in(community, "Ana", "Ruiz") }
 
-  before { ana.request_deletion! }
+  it "doesn't cancel on a real sign-in, and sends every page to the question" do
+    choir
+    ana.request_deletion!
 
-  it "doesn't cancel on signing in, and sends every page to the question" do
-    sign_in(ana)
+    post session_path, params: { email_address: ana.email_address, password: "SecureP@ssw0rd123!" }
+    follow_redirect!
 
+    expect(response).to redirect_to(deletion_question_path)
     expect(ana.reload.deletion_pending?).to be(true)
+    expect([ membership_of(ana, community), membership_of(ana, choir) ].map(&:kept?)).to eq([ false, false ])
     [ home_path, workspace_path(community), edit_settings_profile_path, exits_path ].each do |path|
       get path
       expect(response).to redirect_to(deletion_question_path)
@@ -23,10 +28,19 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
     expect(parsed_page.at_css("[data-deletes-on]").text.squish).to eq(I18n.t("deletion_questions.show.lede", date: deletes_on))
   end
 
-  it "refuses anything but a page visit until they answer" do
+  it "refuses every request but a page visit until they answer, changing nothing, and sends Turbo's visits to the question" do
+    draft = private_memory(community, ana)
+    ana.request_deletion!
     sign_in(ana)
 
-    post workspace_leaving_path(community)
+    delete exit_memory_path(community, draft)
+    expect(response).to have_http_status(:forbidden)
+    expect(draft.reload.discarded_at).to be_nil
+
+    get home_path, headers: { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+    expect(response).to redirect_to(deletion_question_path)
+
+    get exits_path, as: :json
     expect(response).to have_http_status(:forbidden)
 
     patch settings_profile_path, params: { user: { first_name: "Changed" } }
@@ -34,30 +48,38 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
     expect(ana.reload.first_name).to eq("Ana")
   end
 
-  it "cancels the deletion and brings them back to the communities it took them out of" do
+  it "cancels and brings back everything the request took: every community, and the name" do
+    choir
+    ana.request_deletion!(remove_name: true)
     sign_in(ana)
 
     post deletion_question_path, params: { answer: "cancel" }
 
     expect(response).to redirect_to(home_path)
     expect(flash[:notice]).to eq(I18n.t("deletion_questions.create.cancelled"))
-    expect(ana.reload.deletion_pending?).to be(false)
-    expect(membership_of(ana, community).kept?).to be(true)
+    expect(ana.reload).to have_attributes(deletion_requested_at: nil, deletion_removes_name: false)
+    [ community, choir ].each do |place|
+      expect(membership_of(ana, place)).to have_attributes(kept?: true, name_removed: false, departure: nil)
+    end
   end
 
-  it "keeps the deletion going and signs them out" do
+  it "keeps the deletion going and ends every session, on other devices too" do
+    ana.request_deletion!
     sign_in(ana)
+    other_device = ana.sessions.create!(user_agent: "Another phone", ip_address: "127.0.0.2", last_active_at: Time.current)
 
     post deletion_question_path, params: { answer: "keep" }
 
-    expect(response).to redirect_to(farewell_path)
-    expect(ana.reload.deletion_pending?).to be(true)
+    expect(response).to redirect_to(farewell_path(on: ana.reload.deletion_due_on.iso8601))
+    expect(ana.deletion_pending?).to be(true)
+    expect(Session.exists?(other_device.id)).to be(false)
     expect(ana.sessions).to be_empty
     get home_path
     expect(response).to redirect_to(new_session_path)
   end
 
   it "asks again when the answer is neither" do
+    ana.request_deletion!
     sign_in(ana)
 
     post deletion_question_path, params: { answer: "maybe" }
@@ -68,6 +90,7 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "lets them sign out instead" do
+    ana.request_deletion!
     sign_in(ana)
 
     delete session_path
@@ -80,20 +103,30 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
     get deletion_question_path
     expect(response).to redirect_to(new_session_path)
 
-    other = person_in(community, "Ben", "Okafor")
-    sign_in(other)
+    sign_in(ana)
     get deletion_question_path
     expect(response).to redirect_to(home_path)
 
     post deletion_question_path, params: { answer: "keep" }
     expect(response).to redirect_to(home_path)
-    expect(other.sessions).not_to be_empty
+    expect(ana.sessions).not_to be_empty
   end
 
-  it "shows the goodbye to a signed-out visitor" do
-    get farewell_path
+  describe "the goodbye" do
+    it "shows the day it completes, when the link carries one it could be" do
+      on = 30.days.from_now.to_date
 
-    expect(response).to have_http_status(:ok)
-    expect(parsed_page.at_css("h1").text).to eq(I18n.t("farewells.show.heading"))
+      get farewell_path(on: on.iso8601)
+
+      expect(parsed_page.at_css("[data-deletes-on]").text.squish).to eq(I18n.t("farewells.show.lede_on", date: I18n.l(on, format: :long)))
+    end
+
+    it "falls back to the days when the date is missing, malformed or one it couldn't be" do
+      fallback = I18n.t("farewells.show.lede", days: 30)
+      [ nil, "soon", 1.year.from_now.to_date.iso8601, 1.day.ago.to_date.iso8601 ].each do |on|
+        get farewell_path(on: on)
+        expect(parsed_page.at_css("[data-deletes-on]").text.squish).to eq(fallback)
+      end
+    end
   end
 end

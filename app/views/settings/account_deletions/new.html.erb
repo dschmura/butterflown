@@ -1,6 +1,6 @@
 <% content_for(:title) { @missing_understanding ? t(".title_with_error") : t(".title") } %>
 <div class="page-container max-w-prose">
-  <%= render "shared/settings_page_header", title: t(".heading"), description: t(".lede", days: User::AccountDeletion::DELETION_HELD_FOR.in_days.to_i) %>
+  <%= render "shared/settings_page_header", title: t(".heading"), description: t(".lede", date: l((Time.current + User::AccountDeletion::DELETION_HELD_FOR).to_date, format: :long)) %>
 
   <% if @sole_owned.any? %>
     <div role="note" class="<%= notice_card_classes %>" data-sole-owner>
@@ -46,7 +46,7 @@
         <% end %>
       </div>
       <div class="flex flex-wrap items-center gap-4">
-        <%= f.submit t(".submit"), class: "btn-danger btn-touch-target" %>
+        <%= f.submit t(".submit"), class: "btn-outline-danger btn-touch-target" %>
         <%= link_to t(".cancel"), edit_settings_profile_path, class: quiet_link_classes %>
       </div>
     <% end %>

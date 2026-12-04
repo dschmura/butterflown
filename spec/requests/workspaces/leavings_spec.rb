@@ -4,7 +4,7 @@ require "rails_helper"
 # memories wait. A community's only owner is told why they can't go yet. /docs/developer/leaving
 RSpec.describe "Leaving a community", type: :request, community_members: true, taking_part: true do
   let(:community) { lakeside }
-  let!(:owner) { person_in(community, "Pat", "Lee", :owner) }
+  let!(:owner) { owner_in(community) }
   let(:ana) { person_in(community, "Ana", "Ruiz") }
 
   it "says what leaving does, then leaves, keeping the name on what they shared" do
@@ -47,6 +47,19 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
     expect(membership_of(owner, community).kept?).to be(true)
   end
 
+  it "counts only an owner who is still there: one who left, or whose account waits to be deleted, doesn't" do
+    gone = person_in(community, "Sam", "Hale", :owner)
+    pending = person_in(community, "Rosa", "Diaz", :owner)
+    membership_of(gone, community).leave!
+    pending.request_deletion!
+    sign_in(owner)
+
+    post workspace_leaving_path(community)
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(membership_of(owner, community).kept?).to be(true)
+  end
+
   it "lets an owner go when the community has another" do
     person_in(community, "Sam", "Hale", :owner)
     sign_in(owner)
@@ -81,8 +94,14 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
 
     post workspace_leaving_path(community)
 
+    expect(communities.map { |club| membership_of(ana, club).kept? }).to all(be(false))
     expect(response).to redirect_to(new_workspace_leaving_path(community))
     expect(flash[:alert]).to eq(I18n.t("workspaces.leavings.rate_limited"))
     expect(membership_of(ana, community).kept?).to be(true)
+
+    ben = person_in(community, "Ben", "Okafor")
+    sign_in(ben)
+    post workspace_leaving_path(community)
+    expect(membership_of(ben, community).kept?).to be(false)
   end
 end

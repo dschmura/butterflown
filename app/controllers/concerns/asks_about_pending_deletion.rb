@@ -17,7 +17,8 @@ module AsksAboutPendingDeletion
 
   def ask_about_pending_deletion
     return unless Current.user&.deletion_pending?
-    return head(:forbidden) unless request.format.html? && (request.get? || request.head?)
+    # A page visit, Turbo's own included (it asks for a stream when following a form's redirect), goes to the question.
+    return head(:forbidden) unless (request.get? || request.head?) && !request.format.json?
 
     redirect_to deletion_question_path
   end
