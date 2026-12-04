@@ -16,6 +16,9 @@ class Block < ApplicationRecord
       .merge(where(workspace: workspace).or(where(everywhere: true)))
   }
 
+  # Blocks that hold in a community: made there, or made for every community.
+  scope :covering, ->(workspace) { where(workspace: workspace).or(where(everywhere: true)) }
+
   # Telling the admins is the blocker's choice, made after blocking.
   def report!(reason:, note: nil)
     BlockReport.create!(workspace: workspace, reporter: blocker, reported: blocked, reason: reason, note: note)

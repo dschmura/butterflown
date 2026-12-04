@@ -1,7 +1,7 @@
 ---
 title: Blocks
 description: How one member blocks another — what a block hides, where it applies, and why nobody else ever sees it
-keywords: block blocks blocker blocked everywhere silent feed hide visibility memory moderation unblock
+keywords: block blocks blocker blocked everywhere silent feed hide visibility memory moderation unblock report prompt settings
 ---
 
 # Blocks
@@ -27,11 +27,13 @@ In the community where it was made. With `everywhere`, it applies in every commu
 
 Only the blocker. `BlockPolicy` lets any current member create a block for themselves, and lets only its blocker see, widen to everywhere, or lift it; admins and the owner are refused. Seeing and lifting don't depend on still being a member, so someone who has left the community where they made a block can still lift it. `BlockPolicy::Scope` returns only the viewer's own blocks. `Block` is not `Trackable`, because the activity feed would tell the community.
 
-## Not yet built, in the order to build them
+## The screens
 
-1. **The moderation exemption.** A member who blocks the only admin hides their content from that admin. Moderation must read flagged content through its own sanctioned path, scoped to items in the queue, never through `visible_to` with the block in it. Until it exists nothing is hidden from oversight that oversight could otherwise see, because there is no moderation path at all.
-2. **The optional report and the pattern signal.** The report goes to the queue with the blocker's name; the signal shows a count of three or more blockers, never their names, and never to the admin it is about.
-3. **The private prompt** when a blocked person turns up in another community, and the screens that show mentions going unnamed.
+- **Blocking from a person's page.** `Workspaces::People::BlocksController`: the person's page offers "Block", which opens a page saying what changes, that they won't be told, and a tick box for every community they share. It asks no reason. Blocking yourself, someone who has left, someone from another community or an unknown id all get the app's one not-found answer. An archived community still takes blocks: a block protects the blocker and posts nothing. Blocking and unblocking share a limit of 20 an hour, counted together with changes made in Settings.
+- **Telling the admins, afterwards.** `Workspaces::People::BlockReportsController`: straight after blocking, the blocker is told they blocked them and asked "Do you want the admins to know?". "Tell the admins" and "No, don't tell them" are two buttons of the same weight in one form; no stores nothing. A yes needs a reason and may carry a note, and the report goes to the moderation queue under the blocker's name ([Moderation](moderation#block-reports)). One open report per person, held by a unique index on open reports, so two arriving together get the same "already" answer; it is offered again from the person's page until the admins have one. Reports are limited to 10 an hour.
+- **Only the blocker sees a block.** The person's page tells the blocker "You blocked them", with Unblock and Tell the admins; the People list marks them "Blocked by you". Someone who was blocked sees the blocker's page and the list exactly as anyone else does.
+- **Settings.** `Settings::BlocksController` lists the viewer's own blocks in every community, including ones they have left, and widens a block to every community, narrows it back, or lifts it.
+- **The private prompt.** `BlockPrompt`: when someone the viewer blocked in another community (not everywhere) is a member here, the community's home asks the viewer once whether to block them here too. Either answer is saved, so it isn't asked again, even after an unblock. Nobody else sees the prompt.
 
 ## Comments
 

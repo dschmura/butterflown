@@ -56,6 +56,7 @@ RSpec.describe SettingsNavigationHelper, type: :helper do
         I18n.t("settings.sidebar.items.profile"),
         I18n.t("settings.sidebar.items.notifications"),
         I18n.t("settings.sidebar.items.mentions"),
+        I18n.t("settings.sidebar.items.blocks"),
         I18n.t("settings.sidebar.items.security"),
         I18n.t("settings.sidebar.items.passkeys"),
         I18n.t("settings.sidebar.items.invitation_blocks"),

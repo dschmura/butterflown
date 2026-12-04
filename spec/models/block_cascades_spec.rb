@@ -1,0 +1,57 @@
+require "rails_helper"
+
+# What happens to blocks, block reports and the elsewhere prompt's answers when the people or the community they
+# belong to go. /docs/developer/blocks
+RSpec.describe "Blocks when people and communities go", type: :model, community_members: true do
+  let(:community) { lakeside }
+  let(:ana) { person_in(community, "Ana", "Ruiz") }
+  let(:ben) { person_in(community, "Ben", "Okafor") }
+  let(:choir) { community_with(ana, ben) }
+
+  def rows = [ Block.count, BlockReport.count, BlockPrompt.count ]
+
+  def block_both_ways_with_a_prompt
+    Block.create!(workspace: choir, blocker: ana, blocked: ben)
+    Block.create!(workspace: community, blocker: ben, blocked: ana)
+    BlockPrompt.answer!(user: ana, workspace: community, blocked: ben, block: false)
+  end
+
+  it "takes a destroyed person's blocks and prompt answers with them, whichever side they were on" do
+    block_both_ways_with_a_prompt
+
+    ben.destroy!
+
+    expect(rows).to eq([ 0, 0, 0 ])
+  end
+
+  it "takes a prompt answer with the person it was about, and with the one asked" do
+    BlockPrompt.create!(workspace: community, user: ana, blocked: ben)
+    BlockPrompt.create!(workspace: community, user: ben, blocked: ana)
+
+    ana.destroy!
+
+    expect(BlockPrompt.count).to eq(0)
+  end
+
+  it "takes a destroyed community's blocks, reports and prompt answers with it, and leaves the other community's" do
+    block_both_ways_with_a_prompt
+    BlockReport.create!(workspace: community, reporter: ben, reported: ana, reason: "other")
+
+    community.destroy!
+
+    expect(rows).to eq([ 1, 0, 0 ])
+    expect(Block.sole.workspace).to eq(choir)
+  end
+
+  it "keeps every row when an account is deleted, since the account stays as a tombstone" do
+    block_both_ways_with_a_prompt
+    BlockReport.create!(workspace: community, reporter: ben, reported: ana, reason: "other")
+    ben.request_deletion!
+    travel 31.days
+
+    ben.complete_deletion!
+
+    expect(ben.reload).to be_deleted
+    expect(rows).to eq([ 2, 1, 1 ])
+  end
+end

@@ -16,6 +16,10 @@
     <% end %>
   </header>
 
+  <% if @blocks %>
+    <%= render "workspaces/people/blocking", person: @person, blocks: @blocks, reported: @reported, workspace: @workspace %>
+  <% end %>
+
   <section class="mt-10" aria-labelledby="person-memories-heading" data-person-memories>
     <h2 id="person-memories-heading" class="font-serif text-2xl text-text-heading"><%= t(".memories_heading", name: name) %></h2>
     <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".memories_lede", name: name) %></p>

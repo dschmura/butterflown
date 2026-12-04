@@ -7,11 +7,6 @@ RSpec.describe "People in a community", type: :request, community_members: true,
 
   def mention_on(memory, by:, person:) = memory.resources.first.mention(by: by, person: person).tap(&:save!)
 
-  def answer_of(path)
-    get path
-    [ response.status, response.location, flash[:alert] ]
-  end
-
   describe "the directory" do
     it "lists the community's current members and guests by name, guests marked, with the years they were there" do
       community = lakeside

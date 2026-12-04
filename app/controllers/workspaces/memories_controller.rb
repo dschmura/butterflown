@@ -14,6 +14,8 @@ module Workspaces
       @pagy, page = pagy(feed, limit: 20)
       @feed = Memory::Feed.new(page, viewer: Current.user)
       @may_share = policy(@workspace.draft_memory(by: Current.user)).create?
+      @block_prompts = policy(:person).index? ? BlockPrompt.due_for(Current.user, @workspace).to_a : []
+      @blocked_in = BlockPrompt.blocked_in(Current.user, @block_prompts.map(&:user), except: @workspace) if @block_prompts.any?
     end
 
     def show

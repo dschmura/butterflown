@@ -47,6 +47,14 @@ RSpec.describe BlockReport, type: :model do
     expect(report.handlers).to contain_exactly(sage)
   end
 
+  it "is open once per person at a time, which the database holds to; a closed one makes room for another" do
+    first = report
+    expect { report(reason: "other") }.to raise_error(ActiveRecord::RecordNotUnique)
+
+    first.resolve!(by: admin)
+    expect { report(reason: "other") }.to change(described_class, :count).by(1)
+  end
+
   it "resolves once, and logs it where only admins read it" do
     record = report
     record.resolve!(by: admin)

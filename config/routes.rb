@@ -77,6 +77,8 @@ Rails.application.routes.draw do
     resource :notification_preferences, only: [ :edit, :update ]
     # How you appear when mentioned, chosen for each community you belong to. /docs/developer/mentions
     resource :mention_settings, only: [ :edit, :update ]
+    # The people you blocked, in every community: widen a block, narrow it, or lift it. /docs/developer/blocks
+    resources :blocks, only: [ :index, :update, :destroy ]
     namespace :preferences do
       resource :timezone, only: [ :update ]
     end
@@ -169,7 +171,15 @@ Rails.application.routes.draw do
       resources :flags, only: %i[new create]
       # Finding people and memories: the community's people and each person's page, browsing its tags, and searching
       # its memories' words, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
-      resources :people, only: %i[index show]
+      resources :people, only: %i[index show] do
+        # Blocking them, then telling the admins only if the blocker wants to. /docs/developer/blocks
+        scope module: :people do
+          resource :block, only: %i[new create destroy]
+          resource :block_report, only: %i[new create]
+        end
+      end
+      # Someone blocked in another community, met again here: block them here too, or not. /docs/developer/blocks
+      resources :block_prompts, only: :create
       resource :browse, only: :show
       resource :search, only: :show
       # The memories "This follows from…" offers, narrowed by what the author types. /docs/developer/memories

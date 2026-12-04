@@ -13,13 +13,15 @@
       <ul role="list" class="divide-y divide-border border-y border-border" aria-label="<%= t("workspaces.people.index.list_label", community: @workspace.name) %>">
         <% @people.each do |membership| %>
           <% years = membership_years(membership) %>
+          <% blocked = @blocked_ids.include?(membership.user_id) %>
           <li class="py-3" data-person="<%= membership.id %>" data-filter-row>
             <%= link_to workspace_person_path(@workspace, membership), class: quiet_link_classes(flush: true) do %>
               <span data-person-name data-filter-text><%= membership.user.full_name %></span>
             <% end %>
-            <% if years || membership.guest? %>
+            <% if years || membership.guest? || blocked %>
               <p class="text-sm text-text-body">
-                <%= safe_join([ years, (t("workspaces.people.person.guest") if membership.guest?) ].compact, " · ") %>
+                <%= safe_join([ years, (t("workspaces.people.person.guest") if membership.guest?),
+                                (tag.span(t("workspaces.people.person.blocked"), class: "text-text-muted", data: { person_blocked: true }) if blocked) ].compact, " · ") %>
               </p>
             <% end %>
           </li>

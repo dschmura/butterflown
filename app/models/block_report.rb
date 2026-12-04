@@ -5,6 +5,7 @@ class BlockReport < ApplicationRecord
   include Moderation::Handled
 
   REASONS = %w[harassment unwanted_contact something_they_posted other].freeze
+  NOTE_LIMIT = 2_000
 
   belongs_to :reporter, class_name: "User"
   belongs_to :reported, class_name: "User"
@@ -13,6 +14,7 @@ class BlockReport < ApplicationRecord
 
   enum :reason, REASONS.index_by(&:itself), validate: true
 
+  validates :note, length: { maximum: NOTE_LIMIT }
   validate :a_block_behind_it, on: :create
 
   def involved = [ reporter, reported ]

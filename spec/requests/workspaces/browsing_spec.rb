@@ -189,8 +189,7 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       community = lakeside
       viewer = member_in(community)
       sign_in(viewer)
-      counts = ActiveSupport::Cache::MemoryStore.new
-      allow(Rails.cache).to receive(:increment).and_wrap_original { |_original, *args, **options| counts.increment(*args, **options) }
+      with_real_rate_limits
       half = Workspaces::SearchesController::SEARCHES_A_MINUTE / 2
 
       answered = Array.new(half) { get(workspace_search_path(community, q: "regatta")) && response.status } +

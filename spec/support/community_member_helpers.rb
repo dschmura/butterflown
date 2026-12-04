@@ -18,6 +18,16 @@ module CommunityMemberHelpers
 
   def membership_of(user, community) = community.memberships.find_by!(user: user)
 
+  # Another community the given people all belong to.
+  def community_with(*people, name: "Northside Choir")
+    create(:workspace, name: name).tap { |other| people.each { |person| create(:membership, workspace: other, user: person) } }
+  end
+
+  # A block made in another community both belong to, ticked for every community they share.
+  def block_in_every_community(blocker, blocked)
+    Block.create!(workspace: community_with(blocker, blocked), blocker: blocker, blocked: blocked, everywhere: true)
+  end
+
   # A community with room, anonymous posting on and an accent of its own.
   def lakeside(**attrs)
     create(:workspace, name: "Lakeside School", max_members: 30, anonymous_posting: true, primary_color: 160, **attrs)
