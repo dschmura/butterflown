@@ -18,6 +18,13 @@ RSpec.describe CodeOfConductAcceptance, community_members: true do
     expect(user.reload.code_of_conduct_accepted_at).to be_nil
   end
 
+  it "always names the community it was given in" do
+    acceptance = described_class.new(user: create(:user))
+
+    expect(acceptance).not_to be_valid
+    expect(acceptance.errors).to be_added(:workspace, :blank)
+  end
+
   it "goes with the account and with the community" do
     user = create(:user)
     community = lakeside

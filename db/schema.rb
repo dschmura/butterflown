@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_05_120000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_05_130000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -175,7 +175,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_05_120000) do
 
   create_table "code_of_conduct_acceptances", force: :cascade do |t|
     t.integer "user_id", null: false
-    t.integer "workspace_id"
+    t.integer "workspace_id", null: false
     t.string "version", null: false
     t.datetime "created_at", null: false
     t.index ["user_id", "workspace_id", "version"], name: "index_code_of_conduct_acceptances_on_who_where_which"

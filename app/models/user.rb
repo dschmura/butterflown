@@ -70,10 +70,6 @@ class User < ApplicationRecord
     "#{first_name} #{last_name}"
   end
 
-  # The sign-up form's tick box. Nil (any other way an account is made) skips the check; "0" fails it.
-  attribute :code_of_conduct, :string
-  validates :code_of_conduct, acceptance: true, on: :create
-
   # Agreeing again on joining a community; the agreement on signing in is code_of_conduct_accepted_at.
   def accept_code_of_conduct_in!(workspace)
     code_of_conduct_acceptances.create!(workspace: workspace)
