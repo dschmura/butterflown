@@ -5,13 +5,8 @@ require_relative "../../db/migrate/20261125160000_add_client_to_invitations"
 
 # Runs down then up inside the example's rollback, as the join-links migration spec does.
 RSpec.describe AddClientToInvitations do
-  let(:raw_invitations) { Class.new(ActiveRecord::Base) { self.table_name = "invitations" } }
-  let(:migration) { described_class.new }
-  let(:project) { create(:project) }
-  let(:inviter) { create(:user) }
-
   before do
-    ActiveRecord::Migration.suppress_messages { migration.down }
+    ActiveRecord::Migration.suppress_messages { described_class.new.down }
     # The backfill reads company_name, which a later migration drops.
     connection = ActiveRecord::Base.connection
     connection.add_column(:invitations, :company_name, :string) unless connection.column_exists?(:invitations, :company_name)
@@ -22,8 +17,8 @@ RSpec.describe AddClientToInvitations do
     Invitation.reset_column_information
   end
 
-  def raw_invitation(company_name:, role_id:)
-    raw_invitations.create!(
+  def insert_raw_invitation(model, project:, inviter:, company_name:, role_id:)
+    model.create!(
       invitable_type: "Project", invitable_id: project.id, invited_by_id: inviter.id,
       role_id: role_id, company_name: company_name, token: SecureRandom.hex,
       status: "pending", expires_at: 7.days.from_now
@@ -31,8 +26,12 @@ RSpec.describe AddClientToInvitations do
   end
 
   it "flags the invitations that carried a company name, then reverses" do
-    client = raw_invitation(company_name: "ciphertext", role_id: nil)
-    member = raw_invitation(company_name: nil, role_id: Role.system_default!("member").id)
+    migration = described_class.new
+    raw_invitations = Class.new(ActiveRecord::Base) { self.table_name = "invitations" }
+    project = create(:project)
+    inviter = create(:user)
+    client = insert_raw_invitation(raw_invitations, project:, inviter:, company_name: "ciphertext", role_id: nil)
+    member = insert_raw_invitation(raw_invitations, project:, inviter:, company_name: nil, role_id: Role.system_default!("member").id)
 
     ActiveRecord::Migration.suppress_messages { migration.up }
     raw_invitations.reset_column_information

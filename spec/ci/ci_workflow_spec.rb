@@ -2,10 +2,11 @@ require "rails_helper"
 require "yaml"
 
 RSpec.describe "the CI workflow" do
-  let(:workflow) { YAML.safe_load_file(Rails.root.join(".github/workflows/ci.yml"), aliases: true) }
-  let(:triggers) { workflow[true] || workflow["on"] }
+  def workflow = load_workflow("ci.yml")
 
   it "checks every pull request, and next and main again after every merge" do
+    triggers = workflow_triggers(workflow)
+
     expect(triggers.keys).to contain_exactly("pull_request", "push")
     expect(triggers.dig("push", "branches")).to contain_exactly("next", "main")
   end
@@ -16,13 +17,16 @@ RSpec.describe "the CI workflow" do
   end
 
   it "has no workflow-level path filters, so required checks always report" do
+    triggers = workflow_triggers(workflow)
+
     expect(triggers.dig("pull_request", "paths")).to be_nil
     expect(triggers.dig("pull_request", "paths-ignore")).to be_nil
   end
 
   describe "change lanes" do
-    let(:jobs) { workflow["jobs"] }
-    let(:full) { "needs.changes.outputs.full == 'true'" }
+    def jobs = workflow["jobs"]
+
+    def full = "needs.changes.outputs.full == 'true'"
 
     def step_running(job, command)
       jobs.dig(job, "steps").find { |step| step["run"].to_s.include?(command) }
@@ -69,22 +73,33 @@ RSpec.describe "the CI workflow" do
       test = jobs["test"]
       guard = test["steps"].first
 
-      expect(Array(test["needs"])).to include("changes", "test_shard", "lane_specs")
+      expect(Array(test["needs"])).to include("changes", "test_shard", "lane_specs", "fork_shaped_specs")
       expect(guard["env"]).to include(
         "FULL" => "${{ needs.changes.outputs.full }}",
         "SKIP" => "${{ needs.changes.outputs.skip }}",
         "SHARDS" => "${{ needs.test_shard.result }}",
-        "LANE" => "${{ needs.lane_specs.result }}"
+        "LANE" => "${{ needs.lane_specs.result }}",
+        "FORK" => "${{ needs.fork_shaped_specs.result }}"
       )
       expect(guard["run"]).to include(
         'if [ "$SKIP" = true ]; then want=success; elif [ "$FULL" = true ]; then want="$SHARDS"; else want="$LANE"; fi'
       )
+      expect(guard["run"]).to include('[ "$SKIP" = true ] || [ "$FORK" = success ]')
       expect(guard["run"]).to include("exit 1")
     end
 
+    it "runs the deploy specs in a fresh fork on every change but a changelog-only one" do
+      job = jobs["fork_shaped_specs"]
+
+      expect(job["needs"]).to eq("changes")
+      expect(job["if"]).to eq("needs.changes.outputs.skip != 'true'")
+      expect(step_running("fork_shaped_specs", "bin/fork-shaped-specs")).to be_present
+    end
+
     describe "a commit that differs from a green parent only in the changelog" do
-      let(:changes) { jobs["changes"] }
-      let(:green) { step_running("changes", "bin/test-plan --green-skip") }
+      def changes = jobs["changes"]
+
+      def green = step_running("changes", "bin/test-plan --green-skip")
 
       it "is looked up on every pull request and push, before the lanes, and a failed lookup falls back to them" do
         steps = changes["steps"]
@@ -124,15 +139,16 @@ RSpec.describe "the CI workflow" do
   end
 
   describe "system packages" do
-    let(:steps) { workflow["jobs"].values.flat_map { |job| job["steps"].to_a } }
-    let(:package_steps) { steps.select { |step| step["uses"] == "./.github/actions/apt-packages" } }
-    let(:action) { YAML.safe_load_file(Rails.root.join(".github/actions/apt-packages/action.yml")) }
-    let(:action_steps) { action.dig("runs", "steps") }
+    def steps = workflow["jobs"].values.flat_map { |job| job["steps"].to_a }
+
+    def package_steps = steps.select { |step| step["uses"] == "./.github/actions/apt-packages" }
+
+    def action_steps = YAML.safe_load_file(Rails.root.join(".github/actions/apt-packages/action.yml")).dig("runs", "steps")
 
     it "come through the cached action, so an Ubuntu mirror outage doesn't fail every job" do
       expect(steps.map { |step| step["run"].to_s }.grep(/apt-get/)).to be_empty
       expect(package_steps.map { |step| step.dig("with", "packages") }).to contain_exactly(
-        "libvips42t64", "libvips42t64 libheif-plugin-libde265", "libvips42t64 libheif-plugin-libde265"
+        "libvips42t64", "libvips42t64", "libvips42t64 libheif-plugin-libde265", "libvips42t64 libheif-plugin-libde265"
       )
       expect(package_steps.map { |step| step["timeout-minutes"] }).to all(eq(5))
     end
