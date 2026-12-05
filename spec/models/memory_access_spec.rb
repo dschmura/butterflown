@@ -1,15 +1,17 @@
 require "rails_helper"
 
 RSpec.describe MemoryAccess, type: :model do
-  let(:memory) { create(:memory, visibility: "specific_people") }
-
   it "names a current member of the memory's community" do
+    memory = create(:memory, visibility: "specific_people")
+
     person = create(:membership, workspace: memory.workspace).user
 
     expect(MemoryAccess.new(memory: memory, user: person)).to be_valid
   end
 
   it "refuses someone outside the community, or who has left it" do
+    memory = create(:memory, visibility: "specific_people")
+
     outsider = create(:user)
     leaver = create(:membership, :deactivated, workspace: memory.workspace).user
 
@@ -19,6 +21,8 @@ RSpec.describe MemoryAccess, type: :model do
   end
 
   it "tells the author only that someone isn't a member, even someone they blocked" do
+    memory = create(:memory, visibility: "specific_people")
+
     membership = create(:membership, workspace: memory.workspace)
     leaver = membership.user
     Block.create!(workspace: memory.workspace, blocker: memory.author, blocked: leaver)
@@ -28,6 +32,8 @@ RSpec.describe MemoryAccess, type: :model do
   end
 
   it "names a person once per memory, in the database too" do
+    memory = create(:memory, visibility: "specific_people")
+
     person = create(:membership, workspace: memory.workspace).user
     MemoryAccess.create!(memory: memory, user: person)
 
@@ -36,6 +42,8 @@ RSpec.describe MemoryAccess, type: :model do
   end
 
   it "goes with the memory" do
+    memory = create(:memory, visibility: "specific_people")
+
     person = create(:membership, workspace: memory.workspace).user
     MemoryAccess.create!(memory: memory, user: person)
 

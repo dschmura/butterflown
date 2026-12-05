@@ -1,17 +1,15 @@
 require "rails_helper"
 
 RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-  let(:writer) { member_in(community) }
-  let(:memory) do
-    community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
-  end
-
-  def reflecting = described_class.new(memory: memory, writer: writer)
+  def reflecting(writer:, memory:) = described_class.new(memory: memory, writer: writer)
 
   it "saves the writer's words and photos together, credited to them" do
-    draft = reflecting
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
+    draft = reflecting(writer:, memory:)
     draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "I steered." },
                                        "1" => { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "The cox's seat" },
                                        "2" => { "kind" => "photo", "body" => "", "alt_text" => "" } }
@@ -24,7 +22,12 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
   end
 
   it "needs words, and keeps nothing when any part is refused" do
-    draft = reflecting
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
+    draft = reflecting(writer:, memory:)
     draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "" },
                                        "1" => { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "The boathouse" } }
 
@@ -34,7 +37,12 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
   end
 
   it "refuses more than ten photos at once" do
-    draft = reflecting
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
+    draft = reflecting(writer:, memory:)
     photos = (1..11).to_h { |n| [ n.to_s, { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "Photo #{n}" } ] }
     draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "So many." }, **photos }
 
@@ -43,11 +51,16 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
   end
 
   it "changes only the writer's own parts, never the author's or another writer's" do
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
     other = member_in(community)
     theirs = memory.add_reflection(by: other, body: "Someone else's.")
     mine = memory.add_reflection(by: writer, body: "Mine.")
     authors = memory.own_parts.first
-    draft = reflecting
+    draft = reflecting(writer:, memory:)
     draft.own_resources_attributes = { "0" => { "id" => mine.id.to_s, "words" => "Mine, better." },
                                        "1" => { "id" => theirs.id.to_s, "_destroy" => "1" },
                                        "2" => { "id" => authors.id.to_s, "words" => "Taken over." } }
@@ -59,16 +72,21 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
   end
 
   it "removes a photo of theirs, and on delete takes their words, their photos and the comments under it" do
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
     mine = memory.add_reflection(by: writer, body: "Mine.")
     photo = photo_on(memory, by: writer)
     Comment.create!(commentable: mine, author: author, body: "Lovely.")
-    draft = reflecting
+    draft = reflecting(writer:, memory:)
     draft.own_resources_attributes = { "1" => { "id" => photo.id.to_s, "_destroy" => "1" } }
     expect(draft.save).to be(true)
     expect(MemoryResource.exists?(photo.id)).to be(false)
 
     photo_on(memory, by: writer)
-    reflecting.destroy!
+    reflecting(writer:, memory:).destroy!
 
     expect(memory.resources.where(contributor: writer)).to be_empty
     expect(Comment.where(commentable: mine)).to be_empty
@@ -76,17 +94,27 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
   end
 
   it "reads as new until the writer has words on the memory" do
-    expect(reflecting).not_to be_persisted
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
+    expect(reflecting(writer:, memory:)).not_to be_persisted
     memory.add_reflection(by: writer, body: "Mine.")
 
-    expect(reflecting).to be_persisted
-    expect(reflecting.words.body).to eq("Mine.")
+    expect(reflecting(writer:, memory:)).to be_persisted
+    expect(reflecting(writer:, memory:).words.body).to eq("Mine.")
   end
 
   it "removes nothing when saving the rest fails part way" do
+    community = lakeside
+    author = member_in(community)
+    writer = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+
     mine = memory.add_reflection(by: writer, body: "Mine.")
     photo = photo_on(memory, by: writer)
-    draft = reflecting
+    draft = reflecting(writer:, memory:)
     draft.own_resources_attributes = { "0" => { "id" => mine.id.to_s, "body" => "Changed." }, "1" => { "id" => photo.id.to_s, "_destroy" => "1" } }
     allow(draft.words).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(draft.words))
 

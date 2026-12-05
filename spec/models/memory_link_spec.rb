@@ -1,12 +1,7 @@
 require "rails_helper"
 
 RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:upstream_author) { member_in(community) }
-  let(:writer) { member_in(community) }
-  let(:upstream) { community_memory(community, upstream_author, body: "The regatta.") }
-
-  def follow(memory = community_memory(community, writer, body: "What came after."), to: upstream)
+  def follow(memory, to:)
     memory.follows_memory_id = to&.id
     memory.save
     memory
@@ -14,8 +9,13 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
 
   describe "linking" do
     it "lets a member link a memory of theirs to one they can see, and many to one" do
-      first = follow
-      second = follow(community_memory(community, member_in(community), body: "Another."))
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      first = follow(community_memory(community, writer, body: "What came after."), to: upstream)
+      second = follow(community_memory(community, member_in(community), body: "Another."), to: upstream)
 
       expect(first.reload.follows_memory_id).to eq(upstream.id)
       expect(second.reload.follows_memory_id).to eq(upstream.id)
@@ -23,7 +23,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "links a memory to one upstream at most, and changes or clears it on the author's word" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       other = community_memory(community, upstream_author, body: "Other.")
 
       follow(memory, to: other)
@@ -34,6 +39,11 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "refuses an upstream the author can't see, from another community, itself, or one that follows it" do
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
       private_one = community_memory(community, upstream_author, visibility: "only_me")
       other_community = lakeside
       elsewhere = community_memory(other_community, member_in(other_community))
@@ -52,6 +62,9 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "refuses a memory from another community even when the author belongs to both" do
+      community = lakeside
+      writer = member_in(community)
+
       other_community = lakeside
       create(:membership, workspace: other_community, user: writer)
       there = community_memory(other_community, member_in(other_community))
@@ -63,6 +76,9 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "answers the same for an upstream that doesn't exist as for one they can't see" do
+      community = lakeside
+      writer = member_in(community)
+
       memory = community_memory(community, writer)
       memory.follows_memory_id = Memory.maximum(:id) + 100
 
@@ -73,6 +89,10 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
 
   describe "what can't be linked, which all reads the same" do
     it "answers :not_visible alike for an upstream they can't see, deleted, elsewhere, by someone they blocked, or missing" do
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+
       blocked_author = member_in(community)
       Block.create!(workspace: community, blocker: writer, blocked: blocked_author)
       other_community = lakeside
@@ -102,6 +122,11 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "refuses a loop at any depth, without saying how the memories are related" do
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
       top = upstream
       middle = community_memory(community, writer, body: "Middle.")
       bottom = community_memory(community, writer, body: "Bottom.")
@@ -116,6 +141,11 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "finds a loop four memories deep" do
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
       chain_of = Array.new(3) { |n| community_memory(community, writer, body: "Hop #{n}.") }
       chain(*chain_of, upstream)
 
@@ -125,6 +155,11 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "answers :not_visible when the way back passes through a memory the author can't see" do
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
       top = upstream
       hidden_middle = community_memory(community, member_in(community), body: "Hidden middle.")
       bottom = community_memory(community, writer, body: "Bottom.")
@@ -140,7 +175,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
 
   describe "the link the form keeps" do
     it "reads the link afresh after a failed save, a reload and a second save" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       memory.follows_memory_id = community_memory(community, upstream_author, visibility: "only_me").id
       expect(memory.save).to be(false)
 
@@ -150,9 +190,14 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "lets the downstream author clear and follow the same upstream again, while an upstream removal is for good" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       follow(memory, to: nil)
-      expect(follow(memory).reload.follows_memory_id).to eq(upstream.id)
+      expect(follow(memory, to: upstream).reload.follows_memory_id).to eq(upstream.id)
 
       MemoryLink.active.sole.remove!(by: upstream_author)
       memory.reload.follows_memory_id = upstream.id
@@ -162,7 +207,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "reads a removed pair as :not_visible once the upstream is out of the author's sight" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       MemoryLink.active.sole.remove!(by: upstream_author)
       upstream.update!(visibility: "only_me")
 
@@ -173,10 +223,7 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
   end
 
   describe "each end, for every reason it is out of sight" do
-    let(:viewer) { member_in(community) }
-    let(:admin) { member_in(community, :admin) }
-
-    def hide(memory, reason)
+    def hide(memory, reason, admin:, community:, viewer:)
       case reason
       when :blocked then Block.create!(workspace: community, blocker: memory.author, blocked: viewer)
       when :personally_hidden then memory.hide_for!(viewer)
@@ -188,16 +235,30 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
 
     %i[blocked personally_hidden moderated removed_for_cause deleted].each do |reason|
       it "hides the link at both ends when the upstream is out of sight because #{reason}" do
-        memory = follow
-        hide(upstream, reason)
+        community = lakeside
+        upstream_author = member_in(community)
+        writer = member_in(community)
+        upstream = community_memory(community, upstream_author, body: "The regatta.")
+        viewer = member_in(community)
+        admin = member_in(community, :admin)
+
+        memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
+        hide(upstream, reason, admin:, community:, viewer:)
 
         expect(memory.follows_for(viewer)).to be_nil
         expect(upstream.related_for(viewer)).to eq([])
       end
 
       it "hides the link at both ends when the following memory is out of sight because #{reason}" do
-        memory = follow
-        hide(memory, reason)
+        community = lakeside
+        upstream_author = member_in(community)
+        writer = member_in(community)
+        upstream = community_memory(community, upstream_author, body: "The regatta.")
+        viewer = member_in(community)
+        admin = member_in(community, :admin)
+
+        memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
+        hide(memory, reason, admin:, community:, viewer:)
 
         expect(upstream.related_for(viewer)).to eq([])
         expect(memory.follows_for(viewer)).to be_nil
@@ -207,7 +268,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
 
   describe "removing a link" do
     it "lets the upstream author remove it, keeps the downstream, and refuses that pair again" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       link = MemoryLink.active.sole
 
       link.remove!(by: upstream_author)
@@ -221,7 +287,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "lets nobody else remove it" do
-      follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      follow(community_memory(community, writer, body: "What came after."), to: upstream)
       link = MemoryLink.active.sole
 
       expect { link.remove!(by: writer) }.to raise_error(MemoryLink::NotTheirs)
@@ -231,7 +302,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
 
   describe "reading a link" do
     it "shows each end only to a viewer who can see both" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       viewer = member_in(community)
       outsider_to_upstream = member_in(community)
       upstream.update!(visibility: "specific_people", person_ids: [ viewer.id, writer.id ])
@@ -247,7 +323,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "lists no memory whose link its upstream author took off" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       viewer = member_in(community)
       MemoryLink.active.sole.remove!(by: upstream_author)
 
@@ -256,7 +337,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "lets the link go when the upstream is deleted and purged, and the downstream stands alone" do
-      memory = follow
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, upstream_author, body: "The regatta.")
+
+      memory = follow(community_memory(community, writer, body: "What came after."), to: upstream)
       upstream.discard!
       expect(memory.follows_for(member_in(community))).to be_nil
 
@@ -267,8 +353,12 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
     end
 
     it "never folds or names the author of an anonymous end through the link" do
+      community = lakeside
+      upstream_author = member_in(community)
+      writer = member_in(community)
+
       anonymous = community_memory(community, upstream_author, anonymous: true)
-      memory = follow(to: anonymous)
+      memory = follow(community_memory(community, writer, body: "What came after."), to: anonymous)
 
       expect(memory.follows_for(member_in(community)).credit).to be_anonymous
       expect(MemoryLink.column_names).not_to include("author_id", "upstream_author_id", "downstream_author_id")

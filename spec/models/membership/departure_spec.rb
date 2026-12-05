@@ -1,43 +1,59 @@
 require "rails_helper"
 
 RSpec.describe Membership, type: :model do
-  let(:community) { create(:workspace, max_members: 20) }
-  let(:admin) { create(:membership, :admin, workspace: community).user }
-  let(:membership) { create(:membership, workspace: community) }
-  let(:person) { membership.user }
-
   describe "how someone left" do
     it "records leaving, with their name kept unless they ask otherwise" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+
       membership.leave!
 
       expect(membership.reload).to have_attributes(discarded?: true, departure: "left", name_removed?: false)
     end
 
     it "records the choice to remove their name" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+
       membership.leave!(remove_name: true)
 
       expect(membership.reload).to have_attributes(departure: "left", name_removed?: true)
     end
 
     it "records removal when someone else ends the membership" do
+      community = create(:workspace, max_members: 20)
+      admin = create(:membership, :admin, workspace: community).user
+      membership = create(:membership, workspace: community)
+
       membership.deactivate!(removed_by: admin)
 
       expect(membership.reload).to have_attributes(departure: "removed", name_removed?: false)
     end
 
     it "records leaving when the template's own door is used by the member themselves" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+      person = membership.user
+
       membership.deactivate!(removed_by: person)
 
       expect(membership.reload.departure).to eq("left")
     end
 
     it "treats an ending with no one named as a removal" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+
       membership.deactivate!
 
       expect(membership.reload.departure).to eq("removed")
     end
 
     it "clears how they left, and their name choice, when they come back" do
+      community = create(:workspace, max_members: 20)
+      admin = create(:membership, :admin, workspace: community).user
+      membership = create(:membership, workspace: community)
+
       membership.leave!(remove_name: true)
 
       membership.reactivate!(granted_by: admin)
@@ -46,6 +62,10 @@ RSpec.describe Membership, type: :model do
     end
 
     it "keeps how they left, and their name choice, out of the community's activity feed" do
+      community = create(:workspace, max_members: 20)
+      admin = create(:membership, :admin, workspace: community).user
+      membership = create(:membership, workspace: community)
+
       membership.leave!(remove_name: true)
       membership.reactivate!(granted_by: admin)
 
@@ -55,6 +75,9 @@ RSpec.describe Membership, type: :model do
     end
 
     it "changes nothing when someone already gone leaves again" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+
       membership.leave!
 
       membership.leave!(remove_name: true)
@@ -70,10 +93,16 @@ RSpec.describe Membership, type: :model do
     end
 
     it "refuses, in the database, a departure on someone still a member" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+
       expect { membership.update_column(:departure, "left") }.to raise_error(ActiveRecord::StatementInvalid, /departure/)
     end
 
     it "refuses, in the database, a departure it doesn't know" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+
       membership.leave!
 
       expect { membership.update_column(:departure, "vanished") }.to raise_error(ActiveRecord::StatementInvalid, /departure/)
@@ -81,10 +110,13 @@ RSpec.describe Membership, type: :model do
   end
 
   describe "mentions naming the person, when they go" do
-    let(:author) { create(:membership, workspace: community).user }
-    let(:resource) { create(:memory, workspace: community, author: author, visibility: "community").resources.first }
-
     it "turns their pending mentions in this community unnamed, as of when they left" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+      person = membership.user
+      author = create(:membership, workspace: community).user
+      resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
       mention = resource.mention(person: person, by: author)
       expect(mention.expires_at).to be_present
 
@@ -95,6 +127,13 @@ RSpec.describe Membership, type: :model do
     end
 
     it "does the same when an admin removes them" do
+      community = create(:workspace, max_members: 20)
+      admin = create(:membership, :admin, workspace: community).user
+      membership = create(:membership, workspace: community)
+      person = membership.user
+      author = create(:membership, workspace: community).user
+      resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
       mention = resource.mention(person: person, by: author)
 
       membership.deactivate!(removed_by: admin)
@@ -103,6 +142,12 @@ RSpec.describe Membership, type: :model do
     end
 
     it "leaves their approved mentions approved" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+      person = membership.user
+      author = create(:membership, workspace: community).user
+      resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
       mention = resource.mention(person: person, by: author)
       mention.approve!
 
@@ -112,6 +157,10 @@ RSpec.describe Membership, type: :model do
     end
 
     it "leaves their pending mentions in another community alone" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+      person = membership.user
+
       elsewhere = create(:workspace)
       create(:membership, workspace: elsewhere, user: person)
       other_author = create(:membership, workspace: elsewhere).user
@@ -124,6 +173,11 @@ RSpec.describe Membership, type: :model do
     end
 
     it "leaves other people's pending mentions alone" do
+      community = create(:workspace, max_members: 20)
+      membership = create(:membership, workspace: community)
+      author = create(:membership, workspace: community).user
+      resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
       someone = create(:membership, workspace: community).user
       mention = resource.mention(person: someone, by: author)
 

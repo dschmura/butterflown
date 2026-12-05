@@ -1,13 +1,13 @@
 require "rails_helper"
 
 RSpec.describe Tagging, type: :model, community_members: true do
-  let(:community) { create(:workspace, max_members: 20, anonymous_posting: true) }
-  let(:author) { community_member }
-  let(:viewer) { community_member }
-  let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
-
   describe "#tag_with" do
     it "puts a community's word on a memory or one of its resources" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       on_memory = memory.tag_with("Spring Musical", by: author)
       on_resource = memory.resources.first.tag_with("1998", by: viewer)
 
@@ -17,6 +17,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "reuses the community's tag rather than making a second one" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       memory.tag_with("Spring Musical", by: author)
       other = create(:memory, workspace: community, author: author, visibility: "community")
 
@@ -26,6 +30,11 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "puts a tag on a memory once, whatever case it is typed in" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       memory.tag_with("Spring Musical", by: author)
 
       expect(memory.tag_with("SPRING MUSICAL", by: viewer)).not_to be_persisted
@@ -33,6 +42,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "answers an over-long name with an error, and plants nothing" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       tagging = memory.tag_with("x" * 61, by: author)
 
       expect(tagging).not_to be_persisted
@@ -41,6 +54,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "takes the word someone else saved a moment before, when both save the same new word at once" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       raced = false
       allow(Tag).to receive(:for).and_wrap_original do |original, *args, **options|
         original.call(*args, **options).tap do |tag|
@@ -62,6 +79,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "takes the word someone else saved between finding none and checking the new one" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       raced = false
       allow(Tag).to receive(:for).and_wrap_original do |original, *args, **options|
         original.call(*args, **options).tap do |tag|
@@ -80,6 +101,11 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "answers as already there when the same tag lands on it at the same moment" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       create(:tag, workspace: community, name: "1998")
       raced = false
       allow(Tag).to receive(:for).and_wrap_original do |original, *args, **options|
@@ -99,6 +125,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "holds up to #{Tagging::PER_ITEM} tags on a memory or a resource, and says so past that" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       Tagging::PER_ITEM.times { |n| memory.tag_with("Word #{n}", by: author) }
 
       over = memory.tag_with("One more", by: author)
@@ -109,6 +139,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "plants no tag in the vocabulary when the tagging itself is refused" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       memory.tag_with("Spring Musical", by: author)
       foreign = create(:memory, workspace: create(:workspace), visibility: "community")
 
@@ -120,19 +154,29 @@ RSpec.describe Tagging, type: :model, community_members: true do
   end
 
   it "keeps a tag to its own community's memories" do
+    community = create(:workspace, max_members: 20, anonymous_posting: true)
+    author = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+
     foreign = create(:tag, workspace: create(:workspace), name: "Spring Musical")
 
     expect(Tagging.new(tag: foreign, taggable: memory, added_by: author)).not_to be_valid
   end
 
   it "takes only a memory or a resource" do
+    community = create(:workspace, max_members: 20, anonymous_posting: true)
+    author = member_in(community)
+
     expect(Tagging.new(tag: create(:tag, workspace: community), taggable: author, added_by: author)).not_to be_valid
   end
 
   describe "and who can see" do
-    let(:outsider) { community_member }
-
     it "never lets anyone see a memory shared with specific people they aren't among" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      outsider = member_in(community)
+
       named = create(:memory, workspace: community, author: author, visibility: "specific_people")
       named.accesses.create!(user: viewer)
       named.tag_with("Spring Musical", by: author)
@@ -143,6 +187,11 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "never keeps a memory in sight once its author narrows it" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       memory.tag_with("Spring Musical", by: viewer)
 
       memory.update!(visibility: "only_me")
@@ -152,6 +201,11 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "is read only where its memory or resource can be seen" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       shown = memory.tag_with("Spring Musical", by: author)
       memory.resources.first.tag_with("1998", by: author)
       memory.resources.first.hide_for!(viewer)
@@ -162,6 +216,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
 
   describe "when what it is on goes" do
     it "goes with its memory, and with its memory's resources" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       memory.tag_with("Spring Musical", by: author)
       memory.resources.first.tag_with("1998", by: author)
 
@@ -169,6 +227,10 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "goes with a resource destroyed on its own" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       extra = create(:memory_resource, memory: memory, contributor: author)
       extra.tag_with("1998", by: author)
 
@@ -176,12 +238,21 @@ RSpec.describe Tagging, type: :model, community_members: true do
     end
 
     it "goes with its community's vocabulary when the community is deleted" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       memory.tag_with("Spring Musical", by: author)
 
       expect { Tag.where(workspace: community).delete_all }.to change(described_class, :count).by(-1)
     end
 
     it "stays out of sight while its memory is discarded, and answers safely without one" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+
       tagging = memory.tag_with("Spring Musical", by: author)
       memory.discard!
 
@@ -194,6 +265,11 @@ RSpec.describe Tagging, type: :model, community_members: true do
   end
 
   it "may go on an anonymous memory, without saying that its author added it" do
+    community = create(:workspace, max_members: 20, anonymous_posting: true)
+    author = member_in(community)
+    viewer = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+
     anonymous = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true)
 
     by_author = anonymous.tag_with("Spring Musical", by: author)

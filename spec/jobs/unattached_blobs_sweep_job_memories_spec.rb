@@ -5,18 +5,19 @@ RSpec.describe UnattachedBlobsSweepJob, "with this app's attachments", community
   include ActiveJob::TestHelper
   include PhotoHelpers
 
-  let(:community) { create(:workspace, max_members: 10) }
-  let(:grace) { described_class::GRACE_PERIOD }
-
   def orphan(filename) = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("data"), filename: filename, content_type: "image/png")
 
   def sweep = perform_enqueued_jobs { described_class.perform_now }
 
   it "has a grace of 2 days" do
+    grace = described_class::GRACE_PERIOD
+
     expect(grace).to eq(2.days)
   end
 
   it "purges an unattached blob exactly at the end of its grace, its file included, and not a second sooner" do
+    grace = described_class::GRACE_PERIOD
+
     now = Time.current.change(usec: 0)
     due = travel_to(now - grace) { orphan("due.png") }
     not_yet = travel_to(now - grace + 1.second) { orphan("not-yet.png") }
@@ -54,6 +55,9 @@ RSpec.describe UnattachedBlobsSweepJob, "with this app's attachments", community
     }
   }.each do |kind, attach|
     it "never touches an old blob attached as #{kind}, row or file" do
+      community = create(:workspace, max_members: 10)
+      grace = described_class::GRACE_PERIOD
+
       blob = travel_to((grace + 1.day).ago) { attach.call(community) }
       expect(blob.attachments).to exist
 

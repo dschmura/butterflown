@@ -2,11 +2,10 @@ require "rails_helper"
 
 # A former member's own page, one per community they left or were removed from, for 90 days. /docs/developer/leaving
 RSpec.describe ExitPage, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-
   it "is one page per community they left, newest first, until 90 days have passed" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     choir = community_with(ana)
     travel_to(Time.zone.local(2026, 12, 1, 9)) { membership_of(ana, community).leave! }
     travel_to(Time.zone.local(2026, 12, 2, 9)) { membership_of(ana, choir).leave! }
@@ -17,6 +16,10 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "has none for a community they're still in, only for the person who left it" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     membership_of(ben, community).leave!
 
     expect(described_class.all_for(ana)).to be_empty
@@ -25,6 +28,9 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "has none for a suspended community" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     membership_of(ana, community).leave!
     community.update!(suspended_at: Time.current)
 
@@ -32,6 +38,9 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "has none for a deleted community" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     membership_of(ana, community).leave!
     community.discard!
 
@@ -39,6 +48,9 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "keeps an archived community's page, for downloading only" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     membership_of(ana, community).leave!
     community.archive!
 
@@ -46,12 +58,18 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "has none for a place that ended before departures were recorded" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     membership_of(ana, community).update_columns(discarded_at: 1.day.ago, departure: nil)
 
     expect(described_class.all_for(ana)).to be_empty
   end
 
   it "counts the days left down to the last one" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     travel_to(Time.zone.local(2026, 12, 1, 9)) { membership_of(ana, community).leave! }
 
     page = described_class.find(ana, community.slug, now: Time.zone.local(2026, 12, 4, 9))
@@ -61,6 +79,10 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "holds their own memories and their reflections, and only their own parts of each" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     shared = community_memory(community, ana, body: "The boathouse at dawn.")
     private_one = private_memory(community, ana)
     theirs = community_memory(community, ben, body: "The regatta.")
@@ -76,6 +98,10 @@ RSpec.describe ExitPage, community_members: true, taking_part: true do
   end
 
   it "lets them delete unless they were removed for cause" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     membership_of(ana, community).leave!
     expect(described_class.find(ana, community.slug).deleting_allowed?).to be(true)
 

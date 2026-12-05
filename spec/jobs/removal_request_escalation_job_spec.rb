@@ -1,18 +1,18 @@
 require "rails_helper"
 
 RSpec.describe RemovalRequestEscalationJob, type: :job, community_members: true do
-  let(:community) { create(:workspace, max_members: 20) }
-  let(:admin) { community_member(:admin) }
-  let(:author) { community_member }
-  let(:resource) { create(:memory, workspace: community, author: author, visibility: "community").resources.first }
-
-  def ask(to: "author", by: community_member)
+  def ask(to: "author", by:, resource:)
     RemovalRequest.create!(memory_resource: resource, requester: by, recipients: to, reason: "Please take it down")
   end
 
   it "passes an author-route request the author left unanswered for 3 days to the admins" do
+    community = create(:workspace, max_members: 20)
+    admin = member_in(community, :admin)
+    author = member_in(community)
+    resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
     admin
-    silent = ask
+    silent = ask(by: member_in(community), resource:)
 
     travel(3.days + 1.minute) { described_class.perform_now }
 
@@ -23,9 +23,13 @@ RSpec.describe RemovalRequestEscalationJob, type: :job, community_members: true 
   end
 
   it "leaves requests still inside their 3 days, already answered, or already with the admins" do
-    waiting = ask
-    answered = ask.tap { |request| request.decide!("kept", by: author) }
-    with_admins = ask(to: "admins")
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
+    waiting = ask(by: member_in(community), resource:)
+    answered = ask(by: member_in(community), resource:).tap { |request| request.decide!("kept", by: author) }
+    with_admins = ask(to: "admins", by: member_in(community), resource:)
 
     travel(1.day) { described_class.perform_now }
     travel(4.days) { described_class.perform_now }
@@ -36,7 +40,11 @@ RSpec.describe RemovalRequestEscalationJob, type: :job, community_members: true 
   end
 
   it "re-checks each request under its lock, so an answer landing first wins" do
-    request = ask
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
+    request = ask(by: member_in(community), resource:)
     stale = RemovalRequest.find(request.id)
     request.decide!("removed", by: author)
 
@@ -46,8 +54,12 @@ RSpec.describe RemovalRequestEscalationJob, type: :job, community_members: true 
   end
 
   it "leaves a request with the admins, or one still inside its 3 days, even when asked directly" do
-    with_admins = ask(to: "admins")
-    waiting = ask
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
+    with_admins = ask(to: "admins", by: member_in(community), resource:)
+    waiting = ask(by: member_in(community), resource:)
 
     travel(4.days) { with_admins.escalate_overdue! }
     waiting.escalate_overdue!
