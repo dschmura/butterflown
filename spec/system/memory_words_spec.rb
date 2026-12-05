@@ -3,11 +3,6 @@ require "rails_helper"
 # A memory's words in the browser: a short toolbar of words worked from the keyboard, nothing to upload, and a draft
 # kept only in the tab, with no photo in it, until the memory is saved or the member signs out.
 RSpec.describe "Writing a memory's words", :photos, type: :system, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:label) { I18n.t("workspaces.memories.form.words_label") }
-  let(:draft_key) { "workspace_#{community.id}:new_memory" }
-
   def editor_text(key) = I18n.t("workspaces.memories.editor.#{key}")
 
   def focused = page.evaluate_script("document.activeElement.textContent.trim()")
@@ -16,7 +11,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
   def stored(kind) = page.evaluate_script("Object.keys(#{kind}Storage).filter(k => k.startsWith('draft:v1:'))")
 
-  def wait_for_session_draft = wait_for_draft(draft_key, store: "session")
+  def wait_for_session_draft(draft_key:) = wait_for_draft(draft_key, store: "session")
 
   def sign_out
     find("#user-menu-button, [aria-controls='user-menu']", match: :first).click
@@ -36,6 +31,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "formats with a toolbar of words, reached and worked from the keyboard, and keeps the formats" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
 
@@ -62,6 +61,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "adds a link from the keyboard, through a labelled dialog, that opens without a referrer" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "The club"
@@ -83,12 +86,17 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "keeps a draft of the words in this tab only, never a photo, and lets it go on save" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     attach_file I18n.t("workspaces.memories.form.add_photo"), jpeg_tempfile
     fill_in I18n.t("workspaces.memories.form.alt_label"), with: "Two canoes on a pebble beach"
     write_words label, with: "The island before breakfast."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
 
     expect(stored("local")).to be_empty
     expect(form_draft_fields.grep(/own_resources_attributes\]\[(?!0\])/)).to be_empty
@@ -104,10 +112,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "lets the tab's drafts go when the member signs out" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "Half a thought."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
 
     sign_out
 
@@ -115,6 +128,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "says how to reach the formatting, labels the link's address, and marks focus and pressed without colour" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
 
@@ -141,6 +158,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "presses and lets go of every format, and opens and closes the link dialog" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "We rowed"
@@ -159,10 +180,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "offers a draft with a visible notice and buttons, and scrubs both keys from the page" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "Half a thought."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
     visit new_workspace_memory_path(community)
 
     notice = find("[data-form-draft-target='notice']")
@@ -172,10 +198,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "lets a draft go after 48 hours" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "Half a thought."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
 
     cdp_add_init_script("const realNow = Date.now.bind(Date); Date.now = () => realNow() + 49 * 60 * 60 * 1000")
     visit new_workspace_memory_path(community)
@@ -185,10 +216,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "keeps a draft to its tab: a new tab finds none" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "Half a thought."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
 
     within_window(open_new_window) do
       visit new_workspace_memory_path(community)
@@ -199,10 +235,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "clears a tab's draft once another tab signs out, and a new sign-in never reads it" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "Half a thought."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
     other_tab = open_new_window
 
     within_window(other_tab) do
@@ -218,10 +259,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "clears a tab's draft on its next page once another tab signed out, though no draft form loads" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    draft_key = "workspace_#{community.id}:new_memory"
+
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "Half a thought."
-    wait_for_session_draft
+    wait_for_session_draft(draft_key:)
 
     within_window(open_new_window) do
       visit workspace_path(community)
@@ -234,6 +280,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
   end
 
   it "still saves the words when the browser blocks tab storage" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+
     sign_in_via_form(author)
     cdp_add_init_script(<<~JS)
       Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError") } })

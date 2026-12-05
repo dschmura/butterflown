@@ -4,14 +4,14 @@ require "rails_helper"
 
 # Signing out leaves no draft on the device: not the tab's, and not one another form kept in localStorage.
 RSpec.describe "Form drafts on sign-out", type: :system do
-  let(:user) { create(:user) }
-  let(:workspace) { user.workspaces.sole }
-  let(:project) { create(:project, workspace: workspace, created_by: user) }
-  let(:draft_key) { "project_#{project.id}:new_resource:document" }
-
   def drafts(store) = page.evaluate_script("Object.keys(#{store}Storage).filter(k => k.startsWith('draft:v1:'))")
 
   it "clears a draft another form kept on the device" do
+    user = create(:user)
+    workspace = user.workspaces.sole
+    project = create(:project, workspace: workspace, created_by: user)
+    draft_key = "project_#{project.id}:new_resource:document"
+
     sign_in_via_form(user)
     visit new_workspace_project_resource_path(workspace, project)
     fill_in I18n.t("workspaces.projects.resources.new.title_label"), with: "Kickoff notes"

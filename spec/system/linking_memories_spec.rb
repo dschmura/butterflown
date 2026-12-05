@@ -1,11 +1,11 @@
 require "rails_helper"
 
 RSpec.describe "Linking memories", type: :system, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:upstream_author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:upstream) { community_memory(community, upstream_author, body: "The spring regatta, in the rain.") }
-
   it "writes a memory that follows from another, and finds each from the other" do
+    community = lakeside
+    upstream_author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    upstream = community_memory(community, upstream_author, body: "The spring regatta, in the rain.")
+
     writer = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
     sign_in_via_form(writer)
     visit workspace_memory_path(community, upstream)
@@ -23,6 +23,10 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
   end
 
   it "asks before taking a link off, and lands on the list, or on the memory once the list is empty" do
+    community = lakeside
+    upstream_author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    upstream = community_memory(community, upstream_author, body: "The spring regatta, in the rain.")
+
     following_memory(community, by: member_in(community), to: upstream, body: "The dinner after.")
     following_memory(community, by: member_in(community), to: upstream, body: "The bus home.")
     sign_in_via_form(upstream_author)
@@ -46,6 +50,8 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
   end
 
   it "never lets the phone's save bar cover the field being written in" do
+    community = lakeside
+
     sign_in_via_form(member_in(community))
     with_viewport(390, 844) do
       visit new_workspace_memory_path(community)

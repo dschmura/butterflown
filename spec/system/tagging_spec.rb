@@ -1,17 +1,17 @@
 require "rails_helper"
 
 RSpec.describe "Tagging memories", type: :system, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:memory) { community_memory(community, author, body: "The spring regatta, in the rain.") }
-  let(:ben) { member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor")) }
-
-  def community_words(*names)
+  def community_words(*names, author:, community:)
     names.each { |name| community_memory(community, author).tag_with(name, by: author) }
   end
 
   it "finds one of the community's tags by typing, adds it, and sees it on the memory" do
-    community_words("1998", "Boathouse", "Harbor Day", "Jones Hall", "Prom", "Spring Musical", "Senior Trip", "Winter Fair")
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author, body: "The spring regatta, in the rain.")
+    ben = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
+    community_words("1998", "Boathouse", "Harbor Day", "Jones Hall", "Prom", "Spring Musical", "Senior Trip", "Winter Fair", author:, community:)
     sign_in_via_form(ben)
     visit workspace_memory_path(community, memory)
 
@@ -34,6 +34,11 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
   end
 
   it "types a new tag, shows a refusal in plain words, and takes a tag off again" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author, body: "The spring regatta, in the rain.")
+    ben = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     sign_in_via_form(ben)
     visit workspace_memory_tags_path(community, memory)
 
@@ -53,7 +58,12 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
   end
 
   it "after choosing a word and typing one, comes back with none chosen, so sending again adds the typed one" do
-    community_words("1998")
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author, body: "The spring regatta, in the rain.")
+    ben = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
+    community_words("1998", author:, community:)
     sign_in_via_form(ben)
     visit workspace_memory_tags_path(community, memory)
 
@@ -71,6 +81,11 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
   end
 
   it "tags a reflection from its own actions" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author, body: "The spring regatta, in the rain.")
+    ben = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     reflection = memory.add_reflection(by: ben, body: "I was in the second boat.")
     sign_in_via_form(ben)
     visit workspace_memory_path(community, memory)
