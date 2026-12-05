@@ -1,7 +1,7 @@
 ---
 title: Joining a community
 description: Inviting someone with a name and a note, the invitation page, signing up with the code of conduct, a new member's four joining steps (welcome, code of conduct, mentions, profile), the gate that holds them there, the community's welcome, and the code of conduct page with its version and contact
-keywords: joining onboarding invitation invite note invitee_name code of conduct CodeOfConduct CodeOfConductAcceptance version OPERATOR_CONTACT welcome joining_step Membership::Joining arrived_year left_year approximate mention setting sign up registration
+keywords: joining onboarding invitation invite note invitee_name code of conduct CODE_OF_CONDUCT revised_on CodeOfConduct CodeOfConductAcceptance version OPERATOR_CONTACT welcome joining_step Membership::Joining arrived_year left_year approximate mention setting sign up registration
 ---
 
 # Joining a community
@@ -24,18 +24,19 @@ An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one pe
 
 ## The code of conduct
 
-`/code-of-conduct` (`CodeOfConductsController`) shows the code to anyone, signed in or not, so an invitee can read it first. Its words are in `config/locales/en/code_of_conduct.en.yml`, rendered by `code_of_conducts/_text`, which the joining step renders too.
+`/code-of-conduct` is the template's page (`CodeOfConductsController`, the `CODE_OF_CONDUCT` option; see [Code of conduct](users-and-workspaces#code-of-conduct)). Butterflown turns the option on in `config/initializers/code_of_conduct.rb`, so it's on unless `CODE_OF_CONDUCT` is set off; tests keep the template's default, off, and turn it on where they need it. Anyone can read the page, signed in or not, so an invitee can read it first. Its words are in `config/locales/en/code_of_conduct.en.yml`, rendered by `code_of_conducts/_text`, which the joining step renders too.
 
-- **The version.** `CodeOfConduct::VERSION` names the wording; `TOOK_EFFECT_ON` is the date the page shows. Changing the words means a new version: every agreement on record keeps the version it was made under.
+- **The revision date.** `code_of_conduct.revised_on` in that file is the date the words last changed. Anyone who agreed before it is asked again on their next page, by the template's gate.
 - **The contact.** The Contact section shows `OPERATOR_CONTACT`, an email address (linked with `mailto:`) or a web address (`http` or `https`). Anything else shows as words, never as a link. With nothing set, the page says a contact will be listed there. The address is never written into the code.
-- **Agreements.** `CodeOfConductAcceptance` records who agreed, to which version, and where: at sign-up (no community) or on joining a community. They go with the account and with the community.
+- **Agreements.** Signing in: `users.code_of_conduct_accepted_at`, the template's. Joining a community: a `CodeOfConductAcceptance` naming the community and `CodeOfConduct.version`, the revision date of the words agreed to. Rows with no community are sign-ups from before the template's column; `CarrySignUpAgreementsToUsers` copied them across. They go with the account and with the community.
+- **Before the gate.** The question a pending deletion asks comes first (`DeletionQuestionsController` skips the gate), so someone leaving needn't agree in order to say so.
 - **Links to it.** The sign-up form, the invitation page, the joining step, and the moderation screens (flagging, asking for removal, answering a request) link to the page.
 
 ## Signing up
 
-The magic-link registration form has a tick box: "I agree to the Butterflown code of conduct", with the code linked above it. Without it no account is made and the link stays usable. The agreement is recorded in the same transaction that makes the account.
+The magic-link registration form has a tick box: "I agree to the Butterflown code of conduct", with the code linked above it. Without it no account is made and the link stays usable. Ticking it sets `code_of_conduct_accepted_at` in the same transaction that makes the account, so the template's gate asks nothing more.
 
-The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on create. Any other way an account is made (OAuth, the operator, factories) leaves it nil and skips the check. Those people agree when they join a community.
+The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on create. Any other way an account is made (OAuth, passkeys, the operator, factories) leaves it nil and skips the check. Those people meet the template's page on their first visit.
 
 ## The joining steps
 

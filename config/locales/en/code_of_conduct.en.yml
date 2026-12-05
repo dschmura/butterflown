@@ -1,10 +1,15 @@
-# The words of the code of conduct. Changing them means a new CodeOfConduct::VERSION.
+# The words of the code of conduct. Change revised_on whenever you change them: everyone who agreed before that
+# date is asked again.
 en:
+  code_of_conduct:
+    revised_on: "2026-11-30"
   code_of_conducts:
     show:
       title: "Code of Conduct"
       heading: "%{app_name} Code of Conduct"
-      version: "This version took effect on %{date}."
+      revised: "This version took effect on %{date}."
+      agree: "I agree"
+      sign_out: "Sign out instead"
       intro:
         - "%{app_name} communities hold shared memories of a school, a program, a place or a time. Those memories belong to the people who lived them. This code of conduct is about how we treat each other as we look after those memories together."
         - "It asks more of you than not causing harm. Keeping a community healthy is everyone’s job, not only the admins’."
@@ -69,3 +74,5 @@ en:
       credit:
         heading: "Credit"
         body: "This code grows from the Dev Bootcamp Code of Conduct."
+    update:
+      agreed: "Thanks for agreeing to the code of conduct."

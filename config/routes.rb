@@ -21,6 +21,7 @@ Rails.application.routes.draw do
       resource :lookup, only: [ :create ]
     end
   end
+  resource :access_request, only: %i[new create]
   resource :email_verification, only: [ :new, :show, :create ]
 
   # A WebAuthn ceremony is two creates on two nouns (#1007): the challenge the
@@ -270,6 +271,8 @@ Rails.application.routes.draw do
   # own invitation email; the token travels as a query parameter (#951/#916).
   resource :invitation_block, only: [ :show, :create ]
 
+  resource :code_of_conduct, only: %i[show update], path: "code-of-conduct"
+
   resource :onboarding, only: %i[show update]
   namespace :onboarding do
     resource :workspace, only: %i[new create]
@@ -302,6 +305,12 @@ Rails.application.routes.draw do
     end
     resources :activity_logs, only: :index
     resources :operatorships, only: %i[index create destroy]
+    resources :access_requests, only: :index do
+      scope module: :access_requests do
+        resource :admission, only: :create
+        resource :decline,   only: :create
+      end
+    end
   end
 
   # Fork seam: product routes (root, marketing pages, your features) live in

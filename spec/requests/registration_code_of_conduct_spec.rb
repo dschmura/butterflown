@@ -23,10 +23,15 @@ RSpec.describe "Agreeing to the code of conduct at sign-up", type: :request, tak
     expect(MagicLinkToken.find_valid(token)).to be_present
   end
 
-  it "records the agreement with the new account, outside any community" do
+  it "records the agreement on the new account, so signing in asks nothing more" do
+    allow(Rails.configuration.x.code_of_conduct).to receive(:required).and_return(true)
+
     post magic_link_callback_path(token: token), params: { user: { first_name: "Rosa", last_name: "Lind", code_of_conduct: "1" } }
+    follow_redirect!
 
     rosa = User.find_by!(email_address: "rosa@example.com")
-    expect(rosa.code_of_conduct_acceptances.sole).to have_attributes(workspace: nil, version: CodeOfConduct::VERSION)
+    expect(rosa).to be_accepted_code_of_conduct
+    expect(rosa.code_of_conduct_acceptances).to be_empty
+    expect(response).not_to redirect_to(code_of_conduct_path)
   end
 end

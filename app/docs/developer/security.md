@@ -500,6 +500,12 @@ and update the literal cross-check hash in
 until you do, which is the point: double-entry bookkeeping on a
 security-relevant value.
 
+### Access request form
+
+The form answers every address the same way and sends no email, so its one
+remaining signal is timing: a new address costs an INSERT and a known one an
+`exists?`. The per-IP rate limit bounds how much of that anyone can measure.
+
 ### Activity Tracking
 
 The `Trackable` concern logs workspace-domain model changes to `ActivityLog` on a **best-effort** guarantee — the write rescues rather than failing the operation it describes. Sensitive attributes are automatically stripped from metadata:

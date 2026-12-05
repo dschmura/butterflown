@@ -34,7 +34,7 @@ class Membership
     def accept_guidelines!
       transaction do
         advance_from!("guidelines")
-        user.accept_code_of_conduct!(workspace: workspace)
+        user.accept_code_of_conduct_in!(workspace)
       end
     end
 

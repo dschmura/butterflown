@@ -4,6 +4,7 @@ require "rails_helper"
 # an ARIA error; every audit now waits for the page to settle first, as teardown's always has.
 RSpec.describe "An axe audit waits for Turbo to settle", type: :system do
   it "audits the page once a visit in flight has finished, not the busy moment before" do
+    allow(Rails.configuration.x.code_of_conduct).to receive(:required).and_return(true)
     visit code_of_conduct_path
     page.execute_script(<<~JS)
       document.documentElement.setAttribute("aria-busy", "true")

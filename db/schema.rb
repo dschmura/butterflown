@@ -10,7 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_04_170000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_05_120000) do
+  create_table "access_requests", force: :cascade do |t|
+    t.string "email_address", null: false
+    t.string "note"
+    t.datetime "admitted_at"
+    t.integer "admitted_by_id"
+    t.datetime "declined_at"
+    t.datetime "digested_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["admitted_by_id"], name: "index_access_requests_on_admitted_by_id"
+    t.index ["digested_at"], name: "index_access_requests_on_digested_at"
+    t.index ["email_address"], name: "index_access_requests_on_email_address", unique: true
+  end
+
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -634,6 +648,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_04_170000) do
     t.datetime "deleted_at"
     t.datetime "deletion_requested_at"
     t.boolean "deletion_removes_name", default: false, null: false
+    t.datetime "code_of_conduct_accepted_at"
     t.index ["deletion_requested_at"], name: "index_users_on_deletion_requested_at", where: "deletion_requested_at IS NOT NULL AND deleted_at IS NULL"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["pending_email_token"], name: "index_users_on_pending_email_token", unique: true
@@ -710,6 +725,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_04_170000) do
     t.check_constraint "default_member_preset IN ('contributor','participant','reader')", name: "workspaces_default_member_preset_valid"
   end
 
+  add_foreign_key "access_requests", "users", column: "admitted_by_id", on_delete: :nullify
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activity_logs", "workspaces"

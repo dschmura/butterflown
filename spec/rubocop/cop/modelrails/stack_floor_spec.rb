@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::StackFloor, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/StackFloor" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/StackFloor" => { "Enabled" => true })
 
   it "flags the gems the stack replaces, naming what replaces each" do
     expect_offense(<<~RUBY, "Gemfile")

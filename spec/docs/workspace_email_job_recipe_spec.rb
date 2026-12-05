@@ -3,10 +3,9 @@
 require "rails_helper"
 
 RSpec.describe "the recipe for a job that emails a workspace's members" do
-  let(:docs) { Rails.root.join("app/docs/developer") }
-  let(:recipe) { docs.join("background-jobs.md").read[/^## A job that emails a workspace's members\n.*?(?=^## )/m] }
-
   it "sends through a notifier whose recipients block reads the workspace's kept memberships" do
+    recipe = guide_page_source("developer/background-jobs")[/^## A job that emails a workspace's members\n.*?(?=^## )/m]
+
     expect(recipe).to include("< ApplicationNotifier", "recipients do", "permitted_in_app(", "memberships.kept", ".deliver(nil)")
   end
 
@@ -19,7 +18,7 @@ RSpec.describe "the recipe for a job that emails a workspace's members" do
   it "is linked from Extending's jobs section and from Common Tasks" do
     anchor = "](/docs/developer/background-jobs#a-job-that-emails-a-workspaces-members)"
 
-    expect(docs.join("extending.md").read).to include(anchor)
-    expect(docs.join("common-tasks.md").read).to include(anchor)
+    expect(guide_page_source("developer/extending")).to include(anchor)
+    expect(guide_page_source("developer/common-tasks")).to include(anchor)
   end
 end

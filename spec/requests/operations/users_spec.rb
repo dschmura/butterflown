@@ -141,7 +141,7 @@ RSpec.describe "Operations users", type: :request do
 
   describe "a deleted account, or one waiting to be" do
     # Asked on March 5, deleted 30 days on, on April 4.
-    let(:asked_at) { Time.zone.local(2026, 3, 5, 12) }
+    def asked_at = Time.zone.local(2026, 3, 5, 12)
 
     def pending_target = travel_to(asked_at) { create_target.tap(&:request_deletion!) }
 
@@ -164,9 +164,8 @@ RSpec.describe "Operations users", type: :request do
 
     def suspension_buttons_in(html) = html.all("form[action='#{operations_user_suspension_path(@shown)}'] button").map(&:text).map(&:strip)
 
-    before { sign_in(create(:user, :operator)) }
-
     it "labels a deleted account Deleted in the list, not Suspended" do
+      sign_in(create(:user, :operator))
       deleted = deleted_target
       get operations_users_path
 
@@ -176,6 +175,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "labels an account with its deletion pending in the list" do
+      sign_in(create(:user, :operator))
       pending = pending_target
 
       get operations_users_path(q: pending.email_address)
@@ -185,6 +185,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "says on a pending account's page when it was asked and when it completes, with no Suspended badge, and offers Suspend" do
+      sign_in(create(:user, :operator))
       @shown = pending_target
       html = page_of(@shown)
 
@@ -194,6 +195,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "shows a suspended account with its deletion pending as both, and offers Reinstate" do
+      sign_in(create(:user, :operator))
       @shown = pending_target.tap { |user| user.suspend!(by: create(:user, :operator)) }
       html = page_of(@shown)
 
@@ -202,6 +204,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "shows a deleted account's page with its label and when, and neither Suspend nor Reinstate" do
+      sign_in(create(:user, :operator))
       @shown = deleted_target
       html = page_of(@shown)
 
@@ -213,6 +216,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "shows a deleted account that had been suspended as deleted only: no Suspended badge or since line" do
+      sign_in(create(:user, :operator))
       @shown = deleted_target(suspended: true)
       html = page_of(@shown)
 
@@ -223,6 +227,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "refuses to suspend a deleted account" do
+      sign_in(create(:user, :operator))
       deleted = deleted_target
 
       post operations_user_suspension_path(deleted)
@@ -232,6 +237,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "refuses to reinstate a deleted account, leaving its suspension as it was" do
+      sign_in(create(:user, :operator))
       deleted = deleted_target(suspended: true)
       suspended_at = deleted.reload.suspended_at
 
@@ -242,6 +248,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "refuses to unlock a deleted account, and doesn't offer to" do
+      sign_in(create(:user, :operator))
       deleted = deleted_target.tap { |user| user.update_columns(locked_at: Time.current) }
       expect(page_of(deleted)).to have_no_button(I18n.t("operations.users.show.clear_lockout"))
 
@@ -252,6 +259,7 @@ RSpec.describe "Operations users", type: :request do
     end
 
     it "still labels an operator's suspension Suspended" do
+      sign_in(create(:user, :operator))
       suspended = create_target.tap { |user| user.suspend!(by: create(:user, :operator)) }
 
       get operations_users_path(q: suspended.email_address)

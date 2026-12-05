@@ -1,9 +1,10 @@
-# The code of conduct. Changing its words (config/locales/en/code_of_conduct.en.yml) means a new
-# VERSION, so each agreement on record names the words agreed to. See /docs/developer/joining.
+# The code of conduct's words are in config/locales/en/code_of_conduct.en.yml, with the date they were last
+# revised; see /docs/developer/joining.
 module CodeOfConduct
-  # The second wording of 2026-11-30: the mention line now says each person chooses how mentions work.
-  VERSION = "2026-11-30.2".freeze
-  TOOK_EFFECT_ON = Date.new(2026, 11, 30)
+  # The wording an agreement names: the date the words were last revised.
+  def self.version
+    User.code_of_conduct_revised_on.iso8601
+  end
 
   # How to reach the people who run Butterflown, from OPERATOR_CONTACT: an email address or a web address.
   def self.contact

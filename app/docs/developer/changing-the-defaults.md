@@ -1,7 +1,7 @@
 ---
 title: Changing the Defaults
 description: Every default a fork starts with, where it's set, and how to change it
-keywords: defaults change switch setting configure preset signup open password mail provider backups bucket registry ghcr host hardware kamal ci deploy staging automatic release branch rules approval
+keywords: defaults change switch setting configure preset signup open password code of conduct mail provider backups bucket registry ghcr host hardware kamal ci deploy staging automatic release branch rules approval
 ---
 
 # Changing the defaults
@@ -18,6 +18,8 @@ linked section has the details.
 | Tenancy preset | `personal`: every new user gets their own workspace | `bin/fork --preset shared` or `--preset none`, which records it in `.fork.yml`. Choose before launch: changing it later is a data migration. `WORKSPACE_ON_SIGNUP` overrides the recorded choice. | [Presets](presets) |
 | Creating more workspaces | `enabled` | `TENANCY_WORKSPACE_CREATION: disabled` under `env.clear` in `config/deploy.yml`, for an app with one shared workspace | [Single-tenant](presets-single-tenant) |
 | Sign-up | `invite_only`: an address with no account gets no email | `SIGNUP_MODE: open` under `env.clear` in `config/deploy.yml` | [Open sign-up](deployment#open-sign-up) |
+| Asking for access | Off: an invite-only instance has no request form | `ACCESS_REQUESTS: "on"` under `env.clear` in `config/deploy.yml`; needs `invite_only` sign-up | [Access requests](users-and-workspaces#access-requests) |
+| Code of conduct | Off: nobody is asked to agree to anything | `CODE_OF_CONDUCT: "on"` under `env.clear` in `config/deploy.yml`; make the words yours first | [Code of conduct](users-and-workspaces#code-of-conduct) |
 | Password sign-in | Off: the password routes aren't drawn | `AUTH_PASSWORDS: enabled` | [Password sign-in](security#password-sign-in) |
 
 ## Where it runs

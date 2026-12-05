@@ -65,7 +65,7 @@ RSpec.describe Membership::Joining, community_members: true do
       membership.welcomed!
 
       expect { membership.accept_guidelines! }.to change(CodeOfConductAcceptance, :count).by(1)
-      expect(CodeOfConductAcceptance.sole).to have_attributes(user: newcomer, workspace: community, version: CodeOfConduct::VERSION)
+      expect(CodeOfConductAcceptance.sole).to have_attributes(user: newcomer, workspace: community, version: CodeOfConduct.version)
     end
 
     it "refuses a step that isn't the current one, so a replayed form can't skip the code" do

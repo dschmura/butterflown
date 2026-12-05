@@ -4,8 +4,7 @@ require "rails_helper"
 
 # Phrases a literal reader couldn't parse in the 2026-11 findability test, retired for plain words.
 RSpec.describe "plain words in the developer docs" do
-  let(:docs) { Rails.root.join("app/docs/developer") }
-  let(:retired) do
+  def retired_phrases
     {
       "how-code-ships" => [ "practice server", "every switch on", "can pause here", "carries on by itself",
                             "carry on by themselves", "has moved on", "drift apart", "Once the release is named" ],
@@ -20,8 +19,8 @@ RSpec.describe "plain words in the developer docs" do
   end
 
   it "keeps the retired phrases out" do
-    found = retired.flat_map do |page, phrases|
-      text = docs.join("#{page}.md").read
+    found = retired_phrases.flat_map do |page, phrases|
+      text = guide_page_source("developer/#{page}")
       phrases.select { |phrase| text.include?(phrase) }.map { |phrase| "#{page}: #{phrase}" }
     end
 
@@ -29,17 +28,17 @@ RSpec.describe "plain words in the developer docs" do
   end
 
   it "names the switches a team setup turns on, where it used to say every switch" do
-    intro = docs.join("how-code-ships.md").read[/^This page shows a team setup.*?\n\n/m]
+    intro = guide_page_source("developer/how-code-ships")[/^This page shows a team setup.*?\n\n/m]
 
     %w[AUTO_RELEASE DEPLOY_STAGING DEPLOY_PRODUCTION].each { |switch| expect(intro).to include(switch) }
   end
 
   it "says how to tell a release is named, in step 5's changelog rule" do
-    expect(docs.join("how-code-ships.md").read).to include("has a <code>## v2026.11.18</code> heading")
+    expect(guide_page_source("developer/how-code-ships")).to include("has a <code>## v2026.11.18</code> heading")
   end
 
   it "glosses the release metaphor with the git word beside each image" do
-    metaphor = docs.join("releasing.md").read[/^Every PR is a story\..*?\n\n/m]
+    metaphor = guide_page_source("developer/releasing")[/^Every PR is a story\..*?\n\n/m]
 
     expect(metaphor).to include("(`next`)", "(the release branch)")
   end
