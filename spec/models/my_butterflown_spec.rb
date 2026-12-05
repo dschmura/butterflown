@@ -1,10 +1,6 @@
 require "rails_helper"
 
 RSpec.describe MyButterflown, type: :model, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-  let(:admin) { member_in(community, :admin) }
-
   def lists(person)
     mine = described_class.new(person)
     # Each request read as the page reads it, with its community's name.
@@ -14,6 +10,10 @@ RSpec.describe MyButterflown, type: :model, community_members: true, taking_part
   end
 
   it "lists only what belongs to communities they are still a member of" do
+    community = lakeside
+    author = member_in(community)
+    admin = member_in(community, :admin)
+
     asker = member_in(community)
     memory = community_memory(community, author)
     reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")

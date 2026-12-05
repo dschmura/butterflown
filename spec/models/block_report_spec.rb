@@ -1,31 +1,40 @@
 require "rails_helper"
 
 RSpec.describe BlockReport, type: :model do
-  let(:community) { create(:workspace, max_members: 20) }
-  let(:admin) { create(:membership, :admin, workspace: community).user }
-  let(:blocker) { create(:membership, workspace: community).user }
-  let(:blocked) { create(:membership, workspace: community).user }
-  let!(:block) { Block.create!(workspace: community, blocker: blocker, blocked: blocked) }
-
-  def report(reason: "harassment", note: "Messages after I asked them to stop", from: block)
+  def report(reason: "harassment", note: "Messages after I asked them to stop", from:)
     from.report!(reason: reason, note: note)
   end
 
   it "is made from a block, naming who blocked whom" do
-    expect(report).to have_attributes(workspace: community, reporter: blocker, reported: blocked, reason: "harassment")
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
+    expect(report(from: block)).to have_attributes(workspace: community, reporter: blocker, reported: blocked, reason: "harassment")
   end
 
   it "takes one of the four reasons" do
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
     %w[harassment unwanted_contact something_they_posted other].each do |reason|
       BlockReport.delete_all
 
-      expect(report(reason: reason)).to be_persisted
+      expect(report(reason: reason, from: block)).to be_persisted
     end
-    expect { report(reason: "spite") }.to raise_error(ActiveRecord::RecordInvalid)
+    expect { report(reason: "spite", from: block) }.to raise_error(ActiveRecord::RecordInvalid)
   end
 
   it "keeps the note optional, and encrypted at rest" do
-    record = report
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
+    record = report(from: block)
 
     expect(report(note: nil, from: Block.create!(workspace: community, blocker: blocked, blocked: blocker))).to be_persisted
     raw = BlockReport.connection.select_value("SELECT note FROM block_reports WHERE id = #{record.id}")
@@ -33,7 +42,12 @@ RSpec.describe BlockReport, type: :model do
   end
 
   it "stays when the block is lifted, since the admins were told" do
-    record = report
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
+    record = report(from: block)
 
     block.destroy!
 
@@ -41,22 +55,40 @@ RSpec.describe BlockReport, type: :model do
   end
 
   it "is handled around an admin with a block involving either of them" do
+    community = create(:workspace, max_members: 20)
+    admin = create(:membership, :admin, workspace: community).user
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
     sage = create(:membership, :admin, workspace: community).user
     Block.create!(workspace: community, blocker: blocked, blocked: admin)
 
-    expect(report.handlers).to contain_exactly(sage)
+    expect(report(from: block).handlers).to contain_exactly(sage)
   end
 
   it "is open once per person at a time, which the database holds to; a closed one makes room for another" do
-    first = report
-    expect { report(reason: "other") }.to raise_error(ActiveRecord::RecordNotUnique)
+    community = create(:workspace, max_members: 20)
+    admin = create(:membership, :admin, workspace: community).user
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
+    first = report(from: block)
+    expect { report(reason: "other", from: block) }.to raise_error(ActiveRecord::RecordNotUnique)
 
     first.resolve!(by: admin)
-    expect { report(reason: "other") }.to change(described_class, :count).by(1)
+    expect { report(reason: "other", from: block) }.to change(described_class, :count).by(1)
   end
 
   it "resolves once, and logs it where only admins read it" do
-    record = report
+    community = create(:workspace, max_members: 20)
+    admin = create(:membership, :admin, workspace: community).user
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    block = Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
+    record = report(from: block)
     record.resolve!(by: admin)
 
     expect(record.reload).to have_attributes(open?: false, resolved_by: admin)
@@ -65,10 +97,20 @@ RSpec.describe BlockReport, type: :model do
   end
 
   it "keeps the block silent until reported: no activity row for blocking" do
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
     expect(ActivityLog.where(action: [ "block.created", "block_report.created" ])).to be_empty
   end
 
   it "needs a block from the reporter to the person reported, in that community" do
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
     stranger = create(:membership, workspace: community).user
 
     [ [ blocked, blocker ], [ blocker, stranger ] ].each do |reporter, reported|
@@ -77,6 +119,11 @@ RSpec.describe BlockReport, type: :model do
   end
 
   it "accepts a block made in every community they share" do
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
     Block.delete_all
     Block.create!(workspace: create(:workspace).tap { |w| [ blocker, blocked ].each { |u| create(:membership, workspace: w, user: u) } },
       blocker: blocker, blocked: blocked, everywhere: true)
@@ -85,6 +132,11 @@ RSpec.describe BlockReport, type: :model do
   end
 
   it "needs both of them to be members of that community still" do
+    community = create(:workspace, max_members: 20)
+    blocker = create(:membership, workspace: community).user
+    blocked = create(:membership, workspace: community).user
+    Block.create!(workspace: community, blocker: blocker, blocked: blocked)
+
     Block.delete_all
     elsewhere = create(:workspace)
     [ blocker, blocked ].each { |user| create(:membership, workspace: elsewhere, user: user) }

@@ -1,15 +1,15 @@
 require "rails_helper"
 
 RSpec.describe Workspace, "#post_memory", type: :model do
-  let(:workspace) { create(:workspace) }
-  let(:author) { create(:membership, workspace: workspace).user }
-  let(:reflection) { { kind: "written_reflection", body: "The lake froze the winter I arrived." } }
-
   def photo
     { kind: "photo", photo: fixture_file_upload("avatar.png", "image/png"), alt_text: "The cast on stage" }
   end
 
   it "saves a memory and its resources together, credited to the author" do
+    workspace = create(:workspace)
+    author = create(:membership, workspace: workspace).user
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     memory = workspace.post_memory(author: author, resources: [ reflection, photo ])
 
     expect(memory).to be_persisted
@@ -19,6 +19,10 @@ RSpec.describe Workspace, "#post_memory", type: :model do
   end
 
   it "keeps a new memory to its author until they share it" do
+    workspace = create(:workspace)
+    author = create(:membership, workspace: workspace).user
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     memory = workspace.post_memory(author: author, resources: [ reflection ])
 
     expect(memory).to have_attributes(
@@ -28,6 +32,10 @@ RSpec.describe Workspace, "#post_memory", type: :model do
   end
 
   it "saves nothing when a resource is invalid" do
+    workspace = create(:workspace)
+    author = create(:membership, workspace: workspace).user
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     memory = nil
 
     expect {
@@ -38,12 +46,18 @@ RSpec.describe Workspace, "#post_memory", type: :model do
   end
 
   it "refuses a memory with nothing in it" do
+    workspace = create(:workspace)
+    author = create(:membership, workspace: workspace).user
+
     memory = workspace.post_memory(author: author, resources: [])
 
     expect(memory.errors).to be_added(:base, :needs_a_resource)
   end
 
   it "refuses an author who isn't a member of the community" do
+    workspace = create(:workspace)
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     stranger = create(:user)
 
     memory = workspace.post_memory(author: stranger, resources: [ reflection ])
@@ -52,12 +66,19 @@ RSpec.describe Workspace, "#post_memory", type: :model do
   end
 
   it "refuses an author who has left the community" do
+    workspace = create(:workspace)
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     left = create(:membership, :deactivated, workspace: workspace).user
 
     expect(workspace.post_memory(author: left, resources: [ reflection ]).errors).to be_added(:author, :not_a_member)
   end
 
   it "refuses new memories in an archived community" do
+    workspace = create(:workspace)
+    author = create(:membership, workspace: workspace).user
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     workspace.update_columns(archived_at: Time.current)
 
     memory = workspace.post_memory(author: author, resources: [ reflection ])
@@ -66,6 +87,8 @@ RSpec.describe Workspace, "#post_memory", type: :model do
   end
 
   it "refuses new memories in a suspended or deleted community" do
+    reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
     [ { suspended_at: Time.current }, { discarded_at: Time.current } ].each do |state|
       community = create(:workspace).tap { |w| w.update_columns(state) }
       member = create(:membership, workspace: community).user
@@ -78,6 +101,10 @@ RSpec.describe Workspace, "#post_memory", type: :model do
 
   describe "anonymous posts" do
     it "accepts one where the community allows anonymous posting" do
+      workspace = create(:workspace)
+      author = create(:membership, workspace: workspace).user
+      reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
       workspace.update!(anonymous_posting: true)
 
       memory = workspace.post_memory(author: author, anonymous: true, resources: [ reflection ])
@@ -87,6 +114,10 @@ RSpec.describe Workspace, "#post_memory", type: :model do
     end
 
     it "refuses one where the community does not" do
+      workspace = create(:workspace)
+      author = create(:membership, workspace: workspace).user
+      reflection = { kind: "written_reflection", body: "The lake froze the winter I arrived." }
+
       memory = workspace.post_memory(author: author, anonymous: true, resources: [ reflection ])
 
       expect(memory.errors).to be_added(:anonymous, :not_allowed_here)

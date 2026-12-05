@@ -54,34 +54,40 @@ RSpec.describe Membership, type: :model do
   end
 
   describe "what each preset may do" do
-    let(:workspace) { create(:workspace) }
-
-    def member(preset)
+    def member(preset, workspace:)
       create(:membership, workspace: workspace, preset: preset)
     end
 
     it "lets a contributor post, reflect, comment, tag, collect and suggest" do
-      expect(member("contributor")).to have_attributes(
+      workspace = create(:workspace)
+
+      expect(member("contributor", workspace:)).to have_attributes(
         may_post_memories?: true, may_reflect?: true, may_comment?: true,
         may_tag?: true, may_create_collections?: true, may_suggest_invites?: true
       )
     end
 
     it "lets a participant join in on others' memories but not post or collect" do
-      expect(member("participant")).to have_attributes(
+      workspace = create(:workspace)
+
+      expect(member("participant", workspace:)).to have_attributes(
         may_post_memories?: false, may_reflect?: true, may_comment?: true,
         may_tag?: true, may_create_collections?: false, may_suggest_invites?: true
       )
     end
 
     it "lets a reader only read" do
-      expect(member("reader")).to have_attributes(
+      workspace = create(:workspace)
+
+      expect(member("reader", workspace:)).to have_attributes(
         may_post_memories?: false, may_reflect?: false, may_comment?: false,
         may_tag?: false, may_create_collections?: false, may_suggest_invites?: false
       )
     end
 
     it "gives a guest nothing, whatever preset their row carries" do
+      workspace = create(:workspace)
+
       guest = create(:membership, :viewer, workspace: workspace, preset: "contributor")
 
       expect(guest).to be_guest
@@ -92,6 +98,8 @@ RSpec.describe Membership, type: :model do
     end
 
     it "gives admins and the owner everything a contributor has, whatever their row says" do
+      workspace = create(:workspace)
+
       admin = create(:membership, :admin, workspace: workspace, preset: "reader")
       owner = create(:membership, :owner, workspace: workspace, preset: "reader")
 
@@ -104,6 +112,8 @@ RSpec.describe Membership, type: :model do
     end
 
     it "loses every permission once the membership is deactivated, admins included" do
+      workspace = create(:workspace)
+
       member = create(:membership, :deactivated, workspace: workspace, preset: "contributor")
       admin = create(:membership, :admin, :deactivated, workspace: workspace)
 
@@ -116,7 +126,9 @@ RSpec.describe Membership, type: :model do
     end
 
     it "does not call a member a guest" do
-      expect(member("reader")).not_to be_guest
+      workspace = create(:workspace)
+
+      expect(member("reader", workspace:)).not_to be_guest
     end
   end
 

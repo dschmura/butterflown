@@ -1,13 +1,13 @@
 require "rails_helper"
 
 RSpec.describe MentionLapseSweepJob, type: :job, community_members: true do
-  let(:community) { create(:workspace, max_members: 20) }
-  let(:author) { community_member }
-  let(:resource) { create(:memory, workspace: community, author: author, visibility: "community").resources.first }
-
   it "turns pending mentions unnamed once their 14 days are up, and leaves the rest" do
-    overdue = resource.mention(person: community_member, by: author)
-    recent = travel(10.days) { resource.mention(person: community_member, by: author) }
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    resource = create(:memory, workspace: community, author: author, visibility: "community").resources.first
+
+    overdue = resource.mention(person: member_in(community), by: author)
+    recent = travel(10.days) { resource.mention(person: member_in(community), by: author) }
 
     travel(14.days + 1.minute) { described_class.perform_now }
 

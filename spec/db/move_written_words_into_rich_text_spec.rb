@@ -2,8 +2,6 @@ require "rails_helper"
 require Rails.root.join("db/migrate/20261130120000_move_written_words_into_rich_text")
 
 RSpec.describe MoveWrittenWordsIntoRichText, community_members: true do
-  let(:migration) { described_class.new.tap { |m| m.verbose = false } }
-
   # A part as the app stored written words before rich text: plain, encrypted, in body.
   def legacy_part(memory, body)
     MemoryResource.where(memory: memory).delete_all
@@ -12,6 +10,8 @@ RSpec.describe MoveWrittenWordsIntoRichText, community_members: true do
   end
 
   it "moves written words into encrypted rich text, leaves captions, and puts the words back on the way down" do
+    migration = described_class.new.tap { |m| m.verbose = false }
+
     community = lakeside
     author = member_in(community)
     memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -35,11 +35,7 @@ RSpec.describe MoveWrittenWordsIntoRichText, community_members: true do
 end
 
 RSpec.describe MoveWrittenWordsIntoRichText, "edges", community_members: true do
-  let(:migration) { described_class.new.tap { |m| m.verbose = false } }
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-
-  def legacy_part(body)
+  def legacy_part(body, author:, community:)
     memory = create(:memory, workspace: community, author: author, visibility: "community")
     MemoryResource.where(memory: memory).delete_all
     described_class::Part.create!(memory_id: memory.id, contributor_id: author.id, kind: "written_reflection", body: body,
@@ -49,7 +45,11 @@ RSpec.describe MoveWrittenWordsIntoRichText, "edges", community_members: true do
   def raw(sql) = ActiveRecord::Base.connection.select_value(sql)
 
   it "leaves the old column empty and only ciphertext in the new one, and runs twice to the same end" do
-    part = legacy_part("The regatta.")
+    migration = described_class.new.tap { |m| m.verbose = false }
+    community = lakeside
+    author = member_in(community)
+
+    part = legacy_part("The regatta.", author:, community:)
 
     migration.up
     migration.up
@@ -62,7 +62,11 @@ RSpec.describe MoveWrittenWordsIntoRichText, "edges", community_members: true do
   end
 
   it "leaves a blank body as it was, with no empty words made from it" do
-    part = legacy_part("")
+    migration = described_class.new.tap { |m| m.verbose = false }
+    community = lakeside
+    author = member_in(community)
+
+    part = legacy_part("", author:, community:)
 
     migration.up
 
@@ -71,7 +75,11 @@ RSpec.describe MoveWrittenWordsIntoRichText, "edges", community_members: true do
   end
 
   it "flattens formatting on the way down, keeping the words and their paragraphs, and drops words whose part is gone" do
-    part = legacy_part("unused")
+    migration = described_class.new.tap { |m| m.verbose = false }
+    community = lakeside
+    author = member_in(community)
+
+    part = legacy_part("unused", author:, community:)
     migration.up
     MemoryResource.find(part.id).update!(words: "<p>The <strong>regatta</strong>, <a href='https://club.example/'>photos</a>.</p>" \
                                                 "<ul><li>Oars</li><li>Soup</li></ul><blockquote><p>Square blades.</p></blockquote>")

@@ -1,55 +1,76 @@
 require "rails_helper"
 
 RSpec.describe RemovalRequest, type: :model do
-  let(:community) { create(:workspace, max_members: 20, anonymous_posting: true) }
-  let(:admin) { create(:membership, :admin, workspace: community).user }
-  let(:author) { create(:membership, workspace: community, user: create(:user, first_name: "Juniper")).user }
-  let(:requester) { create(:membership, workspace: community).user }
-  let(:onlooker) { create(:membership, workspace: community).user }
-  let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
-  let(:resource) { memory.resources.first }
+  # A shared memory by Juniper, someone who will ask(about: resource, by: requester) for its removal, an onlooker and an admin.
+  def cast
+    community = create(:workspace, max_members: 20, anonymous_posting: true)
+    admin = create(:membership, :admin, workspace: community).user
+    author = create(:membership, workspace: community, user: create(:user, first_name: "Juniper")).user
+    requester = create(:membership, workspace: community).user
+    onlooker = create(:membership, workspace: community).user
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+    { community:, admin:, author:, requester:, onlooker:, memory:, resource: memory.resources.first }
+  end
 
-  def ask(to: "admins", about: resource, by: requester, reason: "It shows my house number", hide_from_me: true)
+  def anonymous_resource(community, author)
+    create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first
+  end
+
+  def ask(about:, by:, to: "admins", reason: "It shows my house number", hide_from_me: true)
     RemovalRequest.create!(memory_resource: about, requester: by, recipients: to, reason: reason, hide_from_me: hide_from_me)
   end
 
   describe "asking" do
     it "starts a 3-day clock" do
+      cast => { requester:, resource: }
+
       freeze_time do
-        expect(ask.due_at).to eq(3.days.from_now)
+        expect(ask(about: resource, by: requester).due_at).to eq(3.days.from_now)
       end
     end
 
     it "needs a reason" do
-      expect { ask(reason: " ") }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors).to be_added(:reason, :blank) }
+      cast => { requester:, resource: }
+
+      expect { ask(about: resource, by: requester, reason: " ") }.to raise_error(ActiveRecord::RecordInvalid) { |error| expect(error.record.errors).to be_added(:reason, :blank) }
     end
 
     it "is open to anyone who can see the resource, and no one else" do
+      cast => { community:, author:, requester: }
+
       private_resource = create(:memory, workspace: community, author: author, visibility: "only_me").resources.first
 
-      expect { ask(about: private_resource) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect { ask(by: requester, about: private_resource) }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
     it "isn't for your own resource; you change or remove it yourself" do
-      expect { ask(by: author) }.to raise_error(ActiveRecord::RecordInvalid)
+      cast => { author:, resource: }
+
+      expect { ask(about: resource, by: author) }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
     it "is one request per person per resource" do
-      ask(hide_from_me: false)
+      cast => { author:, requester:, resource: }
 
-      expect { ask(to: "author") }.to raise_error(ActiveRecord::RecordInvalid)
+      ask(about: resource, by: requester, hide_from_me: false)
+
+      expect { ask(about: resource, by: requester, to: "author") }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
     it "sends a request about an anonymous memory through the admins, whoever the requester picked" do
+      cast => { community:, author:, requester: }
+
       anonymous = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true)
 
-      request = ask(to: "author", about: anonymous.resources.first)
+      request = ask(by: requester, to: "author", about: anonymous.resources.first)
 
       expect(request).to have_attributes(recipients: "admins", reaches_author?: false)
     end
 
     it "keeps its reason encrypted at rest" do
-      request = ask
+      cast => { requester:, resource: }
+
+      request = ask(about: resource, by: requester)
 
       raw = RemovalRequest.connection.select_value("SELECT reason FROM removal_requests WHERE id = #{request.id}")
       expect(raw).not_to include("house number")
@@ -58,20 +79,26 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "the requester" do
     it "stops seeing the resource at once, while everyone else still sees it" do
-      ask
+      cast => { requester:, onlooker:, resource: }
+
+      ask(about: resource, by: requester)
 
       expect(MemoryResource.visible_to(requester)).not_to include(resource)
       expect(MemoryResource.visible_to(onlooker)).to include(resource)
     end
 
     it "still doesn't see it once the request is answered" do
-      ask(to: "admins").decide!("kept", by: admin)
+      cast => { admin:, requester:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").decide!("kept", by: admin)
 
       expect(MemoryResource.visible_to(requester)).not_to include(resource)
     end
 
     it "finds the outcome among their own requests" do
-      ask(to: "admins").decide!("changed", by: admin)
+      cast => { admin:, requester:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").decide!("changed", by: admin)
 
       expect(RemovalRequest.made_by(requester).sole).to have_attributes(outcome: "changed")
     end
@@ -79,26 +106,34 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "who sees \"removal requested\"" do
     it "shows a request to the admins to the admins and the author, and to nobody else" do
-      ask(to: "admins")
+      cast => { admin:, author:, requester:, onlooker:, resource: }
+
+      ask(about: resource, by: requester, to: "admins")
 
       expect([ author, admin, onlooker ].map { |viewer| resource.removal_requested_for?(viewer) }).to eq([ true, true, false ])
     end
 
     it "shows a request to the author only to the author" do
-      ask(to: "author")
+      cast => { admin:, author:, requester:, resource: }
+
+      ask(about: resource, by: requester, to: "author")
 
       expect([ author, admin ].map { |viewer| resource.removal_requested_for?(viewer) }).to eq([ true, false ])
     end
 
     it "stops showing it once answered" do
-      ask(to: "admins").decide!("kept", by: admin)
+      cast => { admin:, requester:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").decide!("kept", by: admin)
 
       expect(resource.removal_requested_for?(admin)).to be(false)
     end
 
     it "shows an anonymous memory's request to its author only once an admin relays it" do
+      cast => { community:, admin:, author:, requester: }
+
       anonymous = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first
-      request = ask(about: anonymous)
+      request = ask(by: requester, about: anonymous)
       expect(anonymous.removal_requested_for?(author)).to be(false)
 
       request.relay!(by: admin)
@@ -108,17 +143,26 @@ RSpec.describe RemovalRequest, type: :model do
   end
 
   describe "a relayed request, answered by the anonymous author" do
-    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first }
-    let(:request) { ask(about: anonymous).tap { |asked| asked.relay!(by: admin) } }
+    # A request about an anonymous memory, relayed by an admin to its author.
+    def relayed
+      cast.tap do |relayed|
+        relayed[:anonymous] = anonymous_resource(relayed[:community], relayed[:author])
+        relayed[:request] = ask(about: relayed[:anonymous], by: relayed[:requester]).tap { |asked| asked.relay!(by: relayed[:admin]) }
+      end
+    end
 
     it "awaits the author's answer only once relayed, and only until they give it" do
-      waiting = ask(about: anonymous)
+      cast => { community:, admin:, author:, requester: }
+
+      waiting = ask(about: anonymous_resource(community, author), by: requester)
       expect(waiting).not_to be_awaiting_relayed_answer
       waiting.relay!(by: admin)
       expect(waiting).to be_awaiting_relayed_answer
     end
 
     it "removes it at the author's word, without naming them on the request or in the log" do
+      relayed => { author:, anonymous:, request: }
+
       request.answer_relayed!("removed", by: author)
 
       expect(request.reload).to have_attributes(outcome: "removed", decided_by: nil, recipients: "admins")
@@ -127,6 +171,8 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "keeps it with a note and hands it back to the admins, who still decide" do
+      relayed => { admin:, author:, request: }
+
       request.answer_relayed!("kept", by: author, note: "It's my own family.")
 
       expect(request.reload).to have_attributes(outcome: nil, decided_at: nil, recipients: "admins", author_note: "It's my own family.")
@@ -139,9 +185,11 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "takes an answer from nobody but the author, and nothing but keep or remove" do
+      relayed => { community:, author:, requester:, onlooker:, request: }
+
       expect { request.answer_relayed!("removed", by: onlooker) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
       expect { request.answer_relayed!("changed", by: author) }.to raise_error(ArgumentError)
-      unrelayed = ask(about: create(:memory, workspace: community, author: author, visibility: "community", anonymous: true).resources.first)
+      unrelayed = ask(about: anonymous_resource(community, author), by: requester)
       expect { unrelayed.answer_relayed!("removed", by: author) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
       expect(request.reload.outcome).to be_nil
     end
@@ -149,20 +197,26 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "the two routes" do
     it "takes only the author or the admins" do
-      expect { ask(to: "both") }.to raise_error(ActiveRecord::RecordInvalid)
+      cast => { requester:, resource: }
+
+      expect { ask(about: resource, by: requester, to: "both") }.to raise_error(ActiveRecord::RecordInvalid)
     end
   end
 
   describe "the 3-day clock, at its edge" do
     it "lets the requester take it on from the moment the 3 days are up, not a second before" do
-      request = ask(to: "author")
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author")
       due = request.due_at
 
       expect([ due - 1.second, due, due + 1.second ].map { |moment| request.escalatable?(now: moment) }).to eq([ false, true, true ])
     end
 
     it "counts a request overdue from the moment the 3 days are up" do
-      request = ask(to: "admins")
+      cast => { requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       due = request.due_at
 
       expect([ due - 1.second, due, due + 1.second ].map { |moment| RemovalRequest.overdue(now: moment).include?(request) })
@@ -171,20 +225,27 @@ RSpec.describe RemovalRequest, type: :model do
   end
 
   describe "an anonymous memory's hidden author" do
-    let(:anonymous) { create(:memory, workspace: community, author: author, visibility: "community", anonymous: true) }
-    let(:perspective) { create(:memory_resource, memory: anonymous, contributor: onlooker) }
+    # Someone else's perspective on an anonymous memory.
+    def perspective_on_anonymous
+      cast.tap do |cast|
+        cast[:anonymous] = create(:memory, workspace: cast[:community], author: cast[:author], visibility: "community", anonymous: true)
+        cast[:perspective] = create(:memory_resource, memory: cast[:anonymous], contributor: cast[:onlooker])
+      end
+    end
 
     it "is part of a request about someone else's perspective on it, so an admin they blocked is routed around" do
+      perspective_on_anonymous => { community:, admin:, author:, requester:, perspective: }
       sage = create(:membership, :admin, workspace: community).user
       Block.create!(workspace: community, blocker: author, blocked: admin)
 
-      request = ask(about: perspective)
+      request = ask(about: perspective, by: requester)
 
       expect([ admin, sage ].map { |user| request.handled_by?(user) }).to eq([ false, true ])
     end
 
     it "stays part of it once the memory is gone" do
-      request = ask(about: perspective)
+      perspective_on_anonymous => { author:, requester:, anonymous:, perspective: }
+      request = ask(about: perspective, by: requester)
 
       anonymous.destroy!
 
@@ -194,7 +255,9 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "taking it to the admins" do
     it "lets the requester take it on once the author answers kept" do
-      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+      cast => { admin:, author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author").tap { |r| r.decide!("kept", by: author) }
 
       freeze_time do
         request.escalate!(by: requester)
@@ -206,7 +269,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "lets the requester take it on once the author has been silent for 3 days" do
-      request = ask(to: "author")
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author")
 
       travel(3.days + 1.minute) { request.escalate!(by: requester) }
 
@@ -214,8 +279,10 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "waits out the 3 days, and doesn't reopen a removed or changed answer" do
-      waiting = ask(to: "author")
-      removed = ask(to: "author", by: onlooker).tap { |r| r.decide!("removed", by: author) }
+      cast => { author:, requester:, onlooker:, resource: }
+
+      waiting = ask(about: resource, by: requester, to: "author")
+      removed = ask(about: resource, to: "author", by: onlooker).tap { |r| r.decide!("removed", by: author) }
 
       expect(waiting.escalatable?).to be(false)
       travel(4.days) { expect(removed.escalatable?).to be(false) }
@@ -223,13 +290,17 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "is the requester's step alone" do
-      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author").tap { |r| r.decide!("kept", by: author) }
 
       expect { request.escalate!(by: author) }.to raise_error(RemovalRequest::NotEscalatable)
     end
 
     it "keeps the author's kept, its date and their note, for the admins to read as its history" do
-      request = ask(to: "author")
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author")
       asked_at = request.created_at
       kept_at = travel(1.day) do
         request.decide!("kept", by: author, note: "It's my own front door, not theirs")
@@ -243,7 +314,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "shows the author's silence when the 3 days ran out, with no answer and no note" do
-      request = ask(to: "author")
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author")
 
       travel(3.days + 1.minute) { RemovalRequest.find(request.id).escalate_overdue! }
 
@@ -252,11 +325,15 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "has no author history when it went straight to the admins" do
-      expect(ask.author_history).to be_nil
+      cast => { requester:, resource: }
+
+      expect(ask(about: resource, by: requester).author_history).to be_nil
     end
 
     it "keeps the author's note encrypted at rest" do
-      request = ask(to: "author").tap { |r| r.decide!("kept", by: author, note: "My own front door") }
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author").tap { |r| r.decide!("kept", by: author, note: "My own front door") }
 
       raw = RemovalRequest.connection.select_value("SELECT author_note FROM removal_requests WHERE id = #{request.id}")
       expect(raw).to be_present
@@ -265,7 +342,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "keeps no note with the author's removed, or with an admin's kept" do
-      removed = ask(to: "author").tap { |r| r.decide!("removed", by: author, note: "Fine, gone") }
+      cast => { community:, admin:, author:, requester:, onlooker:, resource: }
+
+      removed = ask(about: resource, by: requester, to: "author").tap { |r| r.decide!("removed", by: author, note: "Fine, gone") }
       other = create(:memory, workspace: community, author: author, visibility: "community").resources.first
       by_admins = ask(about: other, by: onlooker).tap { |r| r.decide!("kept", by: admin, note: "Nothing wrong") }
 
@@ -273,7 +352,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "happens once, and is logged where only admins read it" do
-      request = ask(to: "author").tap { |r| r.decide!("kept", by: author) }
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author").tap { |r| r.decide!("kept", by: author) }
       request.escalate!(by: requester)
 
       expect(request.escalatable?).to be(false)
@@ -283,31 +364,39 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "the requester's own hide" do
     it "is on unless they untick it" do
-      ask(to: "admins")
-      followed = ask(to: "admins", by: onlooker, hide_from_me: false)
+      cast => { requester:, onlooker:, resource: }
+
+      ask(about: resource, by: requester, to: "admins")
+      followed = ask(about: resource, to: "admins", by: onlooker, hide_from_me: false)
 
       expect(MemoryResource.visible_to(requester)).not_to include(resource)
       expect(MemoryResource.visible_to(onlooker)).to include(followed.memory_resource)
     end
 
     it "lasts past a kept answer, until they take it off" do
-      ask(to: "admins").decide!("kept", by: admin)
+      cast => { admin:, requester:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").decide!("kept", by: admin)
 
       resource.show_again_to!(requester)
 
       expect(MemoryResource.visible_to(requester)).to include(resource)
     end
 
-    it "lets someone who already hid it for themselves still ask" do
+    it "lets someone who already hid it for themselves still ask(about: resource, by: requester)" do
+      cast => { requester:, resource: }
+
       resource.hide_for!(requester)
 
-      expect { ask(to: "admins") }.not_to raise_error
+      expect { ask(about: resource, by: requester, to: "admins") }.not_to raise_error
     end
   end
 
   describe "#decide!" do
     it "records who answered, when, and how" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
 
       freeze_time do
         request.decide!("removed", by: admin)
@@ -317,14 +406,18 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "takes a removed resource out of everyone's sight but its author's" do
-      ask(to: "admins").decide!("removed", by: admin)
+      cast => { admin:, author:, requester:, onlooker:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").decide!("removed", by: admin)
 
       expect(MemoryResource.visible_to(onlooker)).not_to include(resource)
       expect(MemoryResource.visible_to(author)).to include(resource)
     end
 
     it "brings back a resource hidden urgently when the answer is kept" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, onlooker:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       request.hide_now!(by: admin)
       expect(MemoryResource.visible_to(onlooker)).not_to include(resource)
 
@@ -334,8 +427,10 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "doesn't bring back a resource another request had removed" do
-      first = ask(to: "admins")
-      second = ask(to: "admins", by: onlooker)
+      cast => { admin:, requester:, onlooker:, resource: }
+
+      first = ask(about: resource, by: requester, to: "admins")
+      second = ask(about: resource, to: "admins", by: onlooker)
       second.hide_now!(by: admin)
       first.decide!("removed", by: admin)
 
@@ -345,7 +440,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "logs the decision where only admins read it, without the reason" do
-      ask(to: "admins").decide!("removed", by: admin)
+      cast => { community:, admin:, requester:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").decide!("removed", by: admin)
 
       entry = ActivityLog.find_by!(action: "removal_request.decided")
       expect(entry).to have_attributes(visibility: "admin", workspace_id: community.id)
@@ -354,7 +451,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "refuses the author's answer once the request was taken to the admins, even from a copy read before" do
-      request = ask(to: "author")
+      cast => { author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author")
       stale = RemovalRequest.find(request.id)
       travel(3.days + 1.second) { request.escalate!(by: requester) }
 
@@ -363,8 +462,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "refuses an answer, hide or relay from anyone it isn't routed to" do
-      request = ask(to: "admins")
-      [ admin, onlooker, author ]
+      cast => { admin:, author:, requester:, onlooker:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
 
       expect { request.decide!("removed", by: onlooker) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
       expect { request.decide!("kept", by: author) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
@@ -374,26 +474,34 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "refuses an admin's answer to a request sent only to the author" do
-      request = ask(to: "author")
+      cast => { admin:, author:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "author")
 
       expect { request.decide!("removed", by: admin) }.to raise_error(RemovalRequest::NotTheirsToAnswer)
     end
 
     it "answers only once" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       request.decide!("kept", by: admin)
 
       expect { request.decide!("removed", by: admin) }.to raise_error(RemovalRequest::AlreadyDecided)
     end
 
     it "refuses an outcome that isn't removed, changed or kept" do
-      expect { ask(to: "admins").decide!("ignored", by: admin) }.to raise_error(ActiveRecord::RecordInvalid)
+      cast => { admin:, requester:, resource: }
+
+      expect { ask(about: resource, by: requester, to: "admins").decide!("ignored", by: admin) }.to raise_error(ActiveRecord::RecordInvalid)
     end
   end
 
   describe "#hide_now!" do
     it "hides the resource from everyone but its author at once, and logs it" do
-      ask(to: "admins").hide_now!(by: admin)
+      cast => { admin:, author:, requester:, onlooker:, resource: }
+
+      ask(about: resource, by: requester, to: "admins").hide_now!(by: admin)
 
       expect(MemoryResource.visible_to(onlooker)).not_to include(resource)
       expect(MemoryResource.visible_to(author)).to include(resource)
@@ -403,8 +511,10 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe ".overdue" do
     it "finds open requests past their 3 days" do
-      late = ask(to: "admins")
-      answered = ask(to: "admins", by: onlooker).tap { |request| request.decide!("kept", by: admin) }
+      cast => { admin:, requester:, onlooker:, resource: }
+
+      late = ask(about: resource, by: requester, to: "admins")
+      answered = ask(about: resource, to: "admins", by: onlooker).tap { |request| request.decide!("kept", by: admin) }
 
       expect(RemovalRequest.overdue(now: 3.days.from_now + 1.minute)).to contain_exactly(late)
       expect(RemovalRequest.overdue(now: 2.days.from_now)).to be_empty
@@ -414,6 +524,8 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "what it can be about" do
     it "takes its community from the resource, whatever it was given" do
+      cast => { community:, requester:, resource: }
+
       request = RemovalRequest.create!(memory_resource: resource, requester: requester, recipients: "admins",
         reason: "x", workspace: create(:workspace))
 
@@ -421,6 +533,8 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "answers a resource that doesn't exist exactly as one they can't see, so ids can't be probed" do
+      cast => { community:, author:, requester: }
+
       unseen = create(:memory, workspace: community, author: author, visibility: "only_me").resources.first
       errors = [ unseen.id, MemoryResource.maximum(:id) + 1 ].map do |id|
         RemovalRequest.new(memory_resource_id: id, requester: requester, recipients: "admins", reason: "x")
@@ -433,7 +547,9 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "hiding, once decided" do
     it "refuses an urgent hide once the request is answered, even from a copy read before" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       stale = RemovalRequest.find(request.id)
       request.decide!("kept", by: admin)
 
@@ -442,7 +558,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "refuses a relay once the request is answered" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       stale = RemovalRequest.find(request.id)
       request.decide!("kept", by: admin)
 
@@ -450,7 +568,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "keeps a resource hidden while another open request still hides it" do
-      first = ask(to: "admins")
+      cast => { admin:, requester:, onlooker:, resource: }
+
+      first = ask(about: resource, by: requester, to: "admins")
       second = RemovalRequest.create!(memory_resource: resource, requester: onlooker, recipients: "admins", reason: "x")
       [ first, second ].each { |request| request.hide_now!(by: admin) }
 
@@ -462,7 +582,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "keeps a resource hidden while an open flag still hides it" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, onlooker:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       flag = Flag.create!(flaggable: resource, flagger: onlooker, reason: "x")
       [ request, flag ].each { |item| item.hide_now!(by: admin) }
 
@@ -474,7 +596,9 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "bringing back" do
     it "isn't held back by an open flag that never hid it" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, onlooker:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       Flag.create!(flaggable: resource, flagger: onlooker, reason: "x")
       request.hide_now!(by: admin)
 
@@ -486,7 +610,9 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "the audit row" do
     it "rolls the decision back when its audit row can't be written" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
 
       expect { request.decide!("removed", by: admin) }.to raise_error(ActiveRecord::ActiveRecordError)
@@ -495,7 +621,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "rolls an urgent hide back when its audit row can't be written" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       allow(ActivityLog).to receive(:create!).and_raise(ActiveRecord::ActiveRecordError)
 
       expect { request.hide_now!(by: admin) }.to raise_error(ActiveRecord::ActiveRecordError)
@@ -505,7 +633,9 @@ RSpec.describe RemovalRequest, type: :model do
 
   describe "when its resource is gone" do
     it "stays, still knowing whose resource it was and whether anonymously" do
-      request = ask(to: "admins").tap { |r| r.decide!("removed", by: admin) }
+      cast => { admin:, author:, requester:, memory:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins").tap { |r| r.decide!("removed", by: admin) }
 
       memory.destroy!
 
@@ -513,7 +643,9 @@ RSpec.describe RemovalRequest, type: :model do
     end
 
     it "can still be answered" do
-      request = ask(to: "admins")
+      cast => { admin:, requester:, memory:, resource: }
+
+      request = ask(about: resource, by: requester, to: "admins")
       memory.destroy!
 
       expect { request.reload.decide!("kept", by: admin) }.to change { request.reload.open? }.to(false)
