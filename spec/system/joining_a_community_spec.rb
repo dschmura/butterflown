@@ -5,16 +5,13 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
 
   def app_name = t("application.name")
 
-  let(:community) { lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.") }
-  let(:admin) { create(:user, first_name: "Pat", last_name: "Moreno") }
-
-  before do
+  it "takes an invitee from the invitation, through sign-up and the four steps, to the feed" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
     allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
     allow(Rails.configuration.x.operator).to receive(:contact).and_return("conduct@example.com")
     create(:membership, :admin, user: admin, workspace: community)
-  end
 
-  it "takes an invitee from the invitation, through sign-up and the four steps, to the feed" do
     allow(Rails.configuration.x.code_of_conduct).to receive(:required).and_return(true)
     invitation = community.invitations.create!(email: "rosa@example.com", role: Role.system_default!("member"), invited_by: admin,
                                                invitee_name: "Rosa Lind", note: "You rowed with us in 1996.")
@@ -71,6 +68,12 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
   end
 
   it "tells a new member why they were sent back to the steps" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
+    allow(Rails.configuration.x.operator).to receive(:contact).and_return("conduct@example.com")
+    create(:membership, :admin, user: admin, workspace: community)
+
     newcomer = create(:user)
     community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
     sign_in_via_form(newcomer)
@@ -82,6 +85,12 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
   end
 
   it "lets an admin write the welcome new members read first" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
+    allow(Rails.configuration.x.operator).to receive(:contact).and_return("conduct@example.com")
+    create(:membership, :admin, user: admin, workspace: community)
+
     sign_in_via_form(admin)
     visit edit_workspace_settings_path(community)
 
@@ -99,6 +108,12 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
   end
 
   it "reads the code of conduct to anyone, in both themes" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
+    allow(Rails.configuration.x.operator).to receive(:contact).and_return("conduct@example.com")
+    create(:membership, :admin, user: admin, workspace: community)
+
     allow(Rails.configuration.x.code_of_conduct).to receive(:required).and_return(true)
     visit code_of_conduct_path
 

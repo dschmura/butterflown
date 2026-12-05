@@ -3,11 +3,11 @@ require "rails_helper"
 # Leaving a community and finding your memories on your own page; deleting an account, and being asked on signing
 # in whether to cancel. /docs/developer/leaving
 RSpec.describe "Leaving and deleting an account", type: :system, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let!(:pat) { owner_in(community) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-
   it "leaves from the communities list, then finds their memories waiting on their own page" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     community_memory(community, ana, body: "The boathouse at dawn.")
     sign_in_via_form(ana)
     visit workspaces_path
@@ -26,6 +26,10 @@ RSpec.describe "Leaving and deleting an account", type: :system, community_membe
   end
 
   it "deletes a memory from their own page, after a dialog that names it" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     community_memory(community, ana, body: "The boathouse at dawn.")
     membership_of(ana, community).leave!
     sign_in_via_form(ana)
@@ -45,6 +49,9 @@ RSpec.describe "Leaving and deleting an account", type: :system, community_membe
   end
 
   it "shows a community's only owner why they can't leave yet" do
+    community = lakeside
+    pat = owner_in(community)
+
     sign_in_via_form(pat)
     visit new_workspace_leaving_path(community)
 
@@ -53,6 +60,10 @@ RSpec.describe "Leaving and deleting an account", type: :system, community_membe
   end
 
   it "shows someone removed for cause their memories to download, with nothing to delete" do
+    community = lakeside
+    pat = owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     community_memory(community, ana, body: "The boathouse at dawn.")
     membership_of(ana, community).remove_for_cause!(by: pat, reason: "Harassment.")
     sign_in_via_form(ana)
@@ -65,6 +76,10 @@ RSpec.describe "Leaving and deleting an account", type: :system, community_membe
   end
 
   it "asks to delete the account, then on signing in again asks whether to cancel, and cancels" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     sign_in_via_form(ana)
     visit new_settings_account_deletion_path
 

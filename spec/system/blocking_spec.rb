@@ -3,11 +3,11 @@ require "rails_helper"
 # Blocking someone from their page, choosing whether the admins should know, and lifting it from Settings; and being
 # asked once about someone blocked elsewhere. /docs/developer/blocks
 RSpec.describe "Blocking", type: :system, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-
   it "blocks someone in every community from their page, then declines to tell the admins" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     choir = community_with(ana, ben)
     sign_in_via_form(ana)
     visit workspace_person_path(community, membership_of(ben, community))
@@ -33,6 +33,10 @@ RSpec.describe "Blocking", type: :system, community_members: true, taking_part: 
   end
 
   it "keeps the blocked person's memories out of the feed, and unblocks from Settings" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     community_memory(community, ben, body: "The boathouse at dawn.")
     community_memory(community, person_in(community, "Cleo", "Marsh"), body: "The regatta, in the rain.")
     Block.create!(workspace: community, blocker: ana, blocked: ben)
@@ -53,6 +57,10 @@ RSpec.describe "Blocking", type: :system, community_members: true, taking_part: 
   end
 
   it "tells the admins after blocking, choosing a reason, and is told to choose one first" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     person_in(community, "Pat", "Lind", :admin)
     Block.create!(workspace: community, blocker: ana, blocked: ben)
     sign_in_via_form(ana)
@@ -72,14 +80,15 @@ RSpec.describe "Blocking", type: :system, community_members: true, taking_part: 
   end
 
   describe "asked once on the community's home about someone blocked elsewhere" do
-    before do
+    it "blocks them here too" do
+      community = lakeside
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
       Block.create!(workspace: community_with(ana, ben), blocker: ana, blocked: ben)
       sign_in_via_form(ana)
       visit workspace_path(community)
       expect(page).to have_css("[data-block-prompt] h2", text: I18n.t("workspaces.memories.block_prompts.heading", name: "Ben Okafor"))
-    end
 
-    it "blocks them here too" do
       expect_aaa_in_both_themes
       click_button I18n.t("workspaces.memories.block_prompts.block", name: "Ben Okafor")
 
@@ -89,6 +98,14 @@ RSpec.describe "Blocking", type: :system, community_members: true, taking_part: 
     end
 
     it "leaves them unblocked here, and doesn't ask again" do
+      community = lakeside
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      Block.create!(workspace: community_with(ana, ben), blocker: ana, blocked: ben)
+      sign_in_via_form(ana)
+      visit workspace_path(community)
+      expect(page).to have_css("[data-block-prompt] h2", text: I18n.t("workspaces.memories.block_prompts.heading", name: "Ben Okafor"))
+
       click_button I18n.t("workspaces.memories.block_prompts.keep")
 
       expect(page).to have_text(I18n.t("workspaces.block_prompts.create.kept", name: "Ben Okafor"))

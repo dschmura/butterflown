@@ -50,19 +50,7 @@ RSpec.describe "Specs set up inside the example" do
     found
   end
 
-  def spec_paths = Dir[Rails.root.join("spec/**/*_spec.rb"), Rails.root.join("spec/support/**/*.rb")].sort - written_before_the_rule
-
-  # Butterflown's specs from before this rule; each converts and leaves the list.
-  def written_before_the_rule
-    Rails.root.join("spec/code_smells/setup_written_before_the_rule.txt").readlines(chomp: true)
-      .reject { |line| line.empty? || line.start_with?("#") }.map { |path| Rails.root.join(path).to_s }
-  end
-
-  it "lists only specs that still break the rule, so a converted one leaves the list" do
-    clean = written_before_the_rule.reject { |path| File.exist?(path) && violations_in(relative(path)).any? }
-
-    expect(clean.map { |path| relative(path) }).to be_empty
-  end
+  def spec_paths = Dir[Rails.root.join("spec/**/*_spec.rb"), Rails.root.join("spec/support/**/*.rb")].sort
 
   def relative(path) = path.to_s.delete_prefix("#{Rails.root}/")
 

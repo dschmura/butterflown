@@ -1,19 +1,19 @@
 require "rails_helper"
 
 RSpec.describe "Mentioning people", type: :system, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:memory) { community_memory(community, author, body: "The spring regatta, in the rain.") }
-  let!(:cleo) { member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park")) }
-
-  def more_members(count)
+  def more_members(count, community:)
     %w[Ben Dev Pat Rosa Sam Tess Uma Vik].first(count).each do |name|
       member_in(community, user: create(:user, first_name: name, last_name: "Lund"))
     end
   end
 
   it "mentions someone found by name, and the person approves it from My Butterflown" do
-    more_members(8)
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author, body: "The spring regatta, in the rain.")
+    cleo = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+
+    more_members(8, community:)
     sign_in_via_form(author)
     visit workspace_memory_path(community, memory)
 
@@ -48,6 +48,10 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
   end
 
   it "asks before an author's mention lets someone see a memory, and shows a refusal in plain words" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+
     named = community_memory(community, author, body: "Just us two.", visibility: "specific_people", person_ids: [ member_in(community).id ])
     sign_in_via_form(author)
     visit workspace_memory_mentions_path(community, named)
@@ -65,6 +69,9 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
   end
 
   it "chooses how mentions work, community by community" do
+    community = lakeside
+    cleo = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+
     sign_in_via_form(cleo)
     visit edit_settings_mention_settings_path
 
@@ -77,7 +84,11 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
   end
 
   it "searches the people a memory is shared with, keeping a ticked person ticked" do
-    more_members(8)
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+
+    more_members(8, community:)
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     choose I18n.t("workspaces.memories.form.visibility.specific_people")
