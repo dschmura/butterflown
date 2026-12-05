@@ -1,22 +1,5 @@
 # Butterflown's specs written before the template's rule that setup lives inside each example
 # (spec/code_smells/specs_set_up_inside_the_example_spec.rb). Each one converts and leaves this list; nothing joins it.
-spec/policies/admin_tools_policy_spec.rb
-spec/policies/block_policy_spec.rb
-spec/policies/block_report_policy_spec.rb
-spec/policies/comment_policy_spec.rb
-spec/policies/flag_policy_spec.rb
-spec/policies/leaving_policies_spec.rb
-spec/policies/membership_policy_preset_spec.rb
-spec/policies/membership_policy_removal_for_cause_spec.rb
-spec/policies/memory_link_policy_spec.rb
-spec/policies/memory_policy_spec.rb
-spec/policies/memory_policy_visibility_spec.rb
-spec/policies/mention_policy_spec.rb
-spec/policies/operations/user_policy_spec.rb
-spec/policies/personal_hide_policy_spec.rb
-spec/policies/reflection_policy_spec.rb
-spec/policies/removal_request_policy_spec.rb
-spec/policies/tagging_policy_spec.rb
 spec/requests/active_storage/memory_photo_blobs_spec.rb
 spec/requests/blocking_is_silent_spec.rb
 spec/requests/blocking_scope_spec.rb
