@@ -2,16 +2,16 @@ require "rails_helper"
 
 # How someone appears when mentioned, chosen for each community they belong to. /docs/developer/mentions
 RSpec.describe "Settings::MentionSettings", type: :request, community_members: true do
-  let(:community) { lakeside }
-  let(:other_community) { create(:workspace, name: "Hillcrest Camp") }
-  let(:member) { member_in(community) }
-
   it "asks a signed-out visitor to sign in" do
     get edit_settings_mention_settings_path
     expect(response).to redirect_to(new_session_path)
   end
 
   it "offers the choice once for each community they belong to, with the one they chose already picked" do
+    community = lakeside
+    other_community = create(:workspace, name: "Hillcrest Camp")
+    member = member_in(community)
+
     create(:membership, user: member, workspace: other_community, mention_setting: "okay")
     sign_in(member)
 
@@ -27,6 +27,10 @@ RSpec.describe "Settings::MentionSettings", type: :request, community_members: t
   end
 
   it "leaves out a community they've left" do
+    community = lakeside
+    other_community = create(:workspace, name: "Hillcrest Camp")
+    member = member_in(community)
+
     create(:membership, :deactivated, user: member, workspace: other_community)
     sign_in(member)
 
@@ -36,6 +40,10 @@ RSpec.describe "Settings::MentionSettings", type: :request, community_members: t
   end
 
   it "saves each community's choice and says so" do
+    community = lakeside
+    other_community = create(:workspace, name: "Hillcrest Camp")
+    member = member_in(community)
+
     membership = create(:membership, user: member, workspace: other_community)
     sign_in(member)
 
@@ -48,6 +56,10 @@ RSpec.describe "Settings::MentionSettings", type: :request, community_members: t
   end
 
   it "never changes the choice of anyone else, or in a community they don't belong to" do
+    community = lakeside
+    other_community = create(:workspace, name: "Hillcrest Camp")
+    member = member_in(community)
+
     someone_else = create(:membership, workspace: other_community)
     sign_in(member)
 
@@ -60,6 +72,9 @@ RSpec.describe "Settings::MentionSettings", type: :request, community_members: t
   end
 
   it "refuses a choice that isn't one of the two, and keeps what was there" do
+    community = lakeside
+    member = member_in(community)
+
     sign_in(member)
 
     patch settings_mention_settings_path, params: { mention_settings: { community.id => "everyone" } }

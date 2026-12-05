@@ -3,18 +3,13 @@ require "rails_helper"
 # Every way in that should be shut: who may not act, what changed since the page was read, and ids that belong
 # to someone else. Each is refused, and nothing changes.
 RSpec.describe "Taking part, refused", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-  let(:memory) { community_memory(community, author) }
-  let(:reflection) { memory.add_reflection(by: member_in(community), body: "Theirs.") }
-
-  def attempt_all(person)
+  def attempt_all(person, memory:, community:, reflection:)
     sign_in(person)
-    flag_for_admins("Memory", memory.id)
-    flag_for_admins("MemoryResource", reflection.id)
+    flag_for_admins(community, "Memory", memory.id)
+    flag_for_admins(community, "MemoryResource", reflection.id)
     post workspace_memory_hide_path(community, memory)
     post workspace_memory_resource_hide_path(community, reflection)
-    ask_to_remove(memory.own_parts.first)
+    ask_to_remove(community, memory.own_parts.first)
     post workspace_memory_comments_path(community, memory), params: { comment: { body: "Hello." } }
   end
 
@@ -23,42 +18,60 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
   end
 
   describe "who may not act" do
-    before { reflection }
-
     it "refuses someone who isn't a member here" do
-      attempt_all(member_in(lakeside))
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+      reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
+
+      attempt_all(member_in(lakeside), memory:, community:, reflection:)
       expect(flash[:alert]).to eq(I18n.t("workspaces.not_found"))
       nothing_changed
     end
 
     it "refuses someone the author blocked" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+      reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
+
       blocked = member_in(community)
       Block.create!(workspace: community, blocker: author, blocked: blocked)
       Block.create!(workspace: community, blocker: reflection.contributor, blocked: blocked)
-      attempt_all(blocked)
+      attempt_all(blocked, memory:, community:, reflection:)
       nothing_changed
     end
 
     it "refuses someone removed for cause, and anyone in a suspended community" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+      reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
+
       removed = member_in(community)
       community.memberships.find_by!(user: removed).remove_for_cause!(by: member_in(community, :admin), reason: "Harassment.")
-      attempt_all(removed)
+      attempt_all(removed, memory:, community:, reflection:)
       nothing_changed
 
       viewer = member_in(community)
       community.update!(suspended_at: Time.current)
-      attempt_all(viewer)
+      attempt_all(viewer, memory:, community:, reflection:)
       expect(flash[:alert]).to eq(I18n.t("workspaces.locked_notice"))
       nothing_changed
     end
 
     it "refuses asking about, hiding or flagging what moderation took out of sight" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+      reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
+
       viewer = member_in(community)
       admin = member_in(community, :admin)
       # A hide of the whole memory takes its reflection with it.
       Flag.hide_directly!(memory, by: admin, reason: "harassment")
 
-      attempt_all(viewer)
+      attempt_all(viewer, memory:, community:, reflection:)
 
       # The memory itself stays in sight, so another flag on it is still taken; its hidden parts are not.
       expect(Flag.where(flagger: viewer).map(&:flaggable)).to eq([ memory ])
@@ -68,6 +81,10 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
 
   describe "what changed after the page was read" do
     it "refuses a comment once the author blocked them, once they hid the memory, or once the community is archived" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+
       viewer = member_in(community)
       sign_in(viewer)
       get workspace_memory_path(community, memory)
@@ -88,6 +105,11 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
 
   describe "ids that belong to someone else" do
     it "takes off only the person's own hide, never someone else's" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+      reflection = memory.add_reflection(by: member_in(community), body: "Theirs.")
+
       viewer = member_in(community)
       other = member_in(community)
       memory.hide_for!(other)
@@ -101,6 +123,10 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
     end
 
     it "lets nobody but the author answer, nor anyone but the requester escalate, someone else's request" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+
       requester = member_in(community)
       request = RemovalRequest.create!(memory_resource: memory.own_parts.first, requester: requester, recipients: "author", reason: "Please.")
       bystander = member_in(community)
@@ -116,6 +142,10 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
     end
 
     it "never reaches a comment through another memory's address" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author)
+
       elsewhere = community_memory(community, author)
       comment = Comment.create!(commentable: elsewhere, author: member_in(community), body: "Elsewhere.")
       sign_in(author)
@@ -128,6 +158,9 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
   end
 
   it "keeps a crafted author-route request on an anonymous memory from its author, and never names who asked" do
+    community = lakeside
+    author = member_in(community)
+
     anonymous = community_memory(community, author, anonymous: true)
     requester = member_in(community, user: create(:user, first_name: "Dev", last_name: "Mehta"))
     sign_in(requester)

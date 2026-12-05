@@ -4,11 +4,11 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   # Bodies are encrypted, so a comment is found by reading them.
   def comment_saying(words) = Comment.all.find { |comment| comment.body == words }
 
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-  let(:memory) { community_memory(community, author) }
-
   it "comments under a memory and under a reflection, and shows each where it was left" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     reflection = memory.add_reflection(by: writer, body: "I steered.")
     commenter = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
@@ -27,6 +27,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "never takes a reflection from another memory, or someone else's name" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     other_memory = community_memory(community, author)
     elsewhere = other_memory.add_reflection(by: member_in(community), body: "Elsewhere.")
     sign_in(member_in(community))
@@ -40,6 +44,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "names every repeated action after its item, the visible words first" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community, user: create(:user, first_name: "Dev", last_name: "Mehta"))
     reflection = memory.add_reflection(by: writer, body: "I steered.")
     Comment.create!(commentable: reflection, author: author, body: "Yes.")
@@ -57,6 +65,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "keeps the words and says what's missing when a comment is empty" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     sign_in(member_in(community))
 
     post workspace_memory_comments_path(community, memory), params: { comment: { body: " " } }
@@ -66,6 +78,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "shows the composer only where the comment rule and the preset allow" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     closed = community_memory(community, author, comment_rule: "author")
     reader = member_in(community, preset: "reader")
 
@@ -87,6 +103,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "lets its writer change their words, and nobody else" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     commenter = member_in(community)
     comment = Comment.create!(commentable: memory, author: commenter, body: "Cool memory.")
 
@@ -102,6 +122,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "lets the writer, the memory's author and the reflection's writer take a comment down, and nobody else" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     reflection = memory.add_reflection(by: writer, body: "I steered.")
     commenter = member_in(community)
@@ -126,6 +150,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
   end
 
   it "offers the author a take-down page that reads the comment and changes none of it" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     commenter = member_in(community)
     comment = Comment.create!(commentable: memory, author: commenter, body: "Hm.")
     sign_in(author)

@@ -6,11 +6,11 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   # Width and height of the element a selector finds, as the browser lays it out.
   def size_of(selector) = page.evaluate_script("(() => { const r = document.querySelector(#{selector.to_json}).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)] })()")
 
-  let(:community) { lakeside }
-  let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:memory) { community_memory(community, author) }
-
   it "reflects with words and a photo, then comments on the reflection, from the memory page" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     writer = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
     sign_in_via_form(writer)
     visit workspace_memory_path(community, memory)
@@ -35,6 +35,10 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   end
 
   it "keeps the quiet actions under More, at 44px, and hides a reflection at once with Undo first in the page" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     reflection = memory.add_reflection(by: member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park")), body: "Not for me.")
     sign_in_via_form(member_in(community))
     visit workspace_memory_path(community, memory)
@@ -66,6 +70,10 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   end
 
   it "moves focus into the composer from its Comment link" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     sign_in_via_form(member_in(community))
     visit workspace_memory_path(community, memory)
 
@@ -75,6 +83,10 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   end
 
   it "asks before hiding a whole memory, and brings it back from My Butterflown" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     sign_in_via_form(member_in(community))
     visit workspace_memory_path(community, memory)
 
@@ -95,6 +107,10 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   end
 
   it "asks the author to remove something, and the author answers from My Butterflown without learning who asked" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     requester = member_in(community, user: create(:user, first_name: "Dev", last_name: "Mehta"))
     sign_in_via_form(requester)
     visit workspace_memory_path(community, memory)
@@ -121,6 +137,10 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   end
 
   it "flags a comment for the admins with a reason" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     Comment.create!(commentable: memory, author: member_in(community), body: "Unkind words.")
     sign_in_via_form(member_in(community))
     visit workspace_memory_path(community, memory)
@@ -143,6 +163,10 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
   end
 
   it "keeps a reflection as the writer's own once the original is gone" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     memory.add_reflection(by: writer, body: "I steered, badly.")
     memory.discard!

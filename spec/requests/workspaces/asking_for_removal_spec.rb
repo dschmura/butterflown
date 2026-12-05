@@ -1,19 +1,19 @@
 require "rails_helper"
 
 RSpec.describe "Asking for something to be removed", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:memory) { community_memory(community, author) }
-  let(:requester) { member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor")) }
-
   it "asks the author, with a reason, and hides it for the requester meanwhile unless they untick that" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     words = memory.own_parts.first
     sign_in(requester)
 
     get new_workspace_removal_request_path(community, memory_id: memory.id)
     expect(parsed_page.at_css("input[type=radio][value='author']")).to be_present
     expect(parsed_page.at_css("input[type=checkbox][name='removal_request[hide_from_me]']")["checked"]).to be_present
-    ask_to_remove(words)
+    ask_to_remove(community, words)
 
     request = RemovalRequest.sole
     expect(request).to have_attributes(requester: requester, memory_resource: words, recipients: "author")
@@ -24,6 +24,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "takes the request only through the allowed fields" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     words = memory.own_parts.first
     sign_in(requester)
 
@@ -36,18 +41,26 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "sends a request about an anonymous memory to the admins, and never offers the author route" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     anonymous = community_memory(community, author, anonymous: true)
     sign_in(requester)
 
     get new_workspace_removal_request_path(community, memory_id: anonymous.id)
     expect(parsed_page.at_css("input[type=radio][value='author']")).to be_nil
     expect(parsed_page.text).to include(I18n.t("workspaces.removal_requests.form.anonymous_to_admins"))
-    ask_to_remove(anonymous.own_parts.first, recipients: "author")
+    ask_to_remove(community, anonymous.own_parts.first, recipients: "author")
 
     expect(RemovalRequest.sole.recipients).to eq("admins")
   end
 
   it "shows the author an anonymous memory's request only once an admin relays it, to read, never who asked" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     anonymous = community_memory(community, author, anonymous: true)
     admin = member_in(community, :admin)
     request = RemovalRequest.create!(memory_resource: anonymous.own_parts.first, requester: requester, recipients: "author", reason: "It names my brother.")
@@ -70,13 +83,14 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   describe "a relayed request, answered by the anonymous author" do
-    let(:anonymous) { community_memory(community, author, anonymous: true) }
-    let(:request) do
-      RemovalRequest.create!(memory_resource: anonymous.own_parts.first, requester: requester, recipients: "admins", reason: "It names my brother.")
-        .tap { |asked| asked.relay!(by: member_in(community, :admin)) }
-    end
-
     it "keeps it with a note, handing it back to the admins, who decide; the author never sees who asked" do
+      community = lakeside
+      author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+      requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+      anonymous = community_memory(community, author, anonymous: true)
+      request = RemovalRequest.create!(memory_resource: anonymous.own_parts.first, requester: requester, recipients: "admins", reason: "It names my brother.")
+        .tap { |asked| asked.relay!(by: member_in(community, :admin)) }
+
       sign_in(author)
       post workspace_removal_request_answer_path(community, request), params: { answer: "kept", note: "It's my own family." }
 
@@ -91,6 +105,13 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
     end
 
     it "removes it at the author's word, which settles it" do
+      community = lakeside
+      author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+      requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+      anonymous = community_memory(community, author, anonymous: true)
+      request = RemovalRequest.create!(memory_resource: anonymous.own_parts.first, requester: requester, recipients: "admins", reason: "It names my brother.")
+        .tap { |asked| asked.relay!(by: member_in(community, :admin)) }
+
       sign_in(author)
       post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
 
@@ -99,6 +120,13 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
     end
 
     it "takes an answer from nobody else" do
+      community = lakeside
+      author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+      requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+      anonymous = community_memory(community, author, anonymous: true)
+      request = RemovalRequest.create!(memory_resource: anonymous.own_parts.first, requester: requester, recipients: "admins", reason: "It names my brother.")
+        .tap { |asked| asked.relay!(by: member_in(community, :admin)) }
+
       [ requester, member_in(community) ].each do |person|
         sign_in(person)
         post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
@@ -110,6 +138,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "tells the person asking who will see their reason, on each route" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     sign_in(requester)
 
     get new_workspace_removal_request_path(community, memory_id: memory.id)
@@ -118,9 +151,14 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "keeps the reason and says what's missing when it is left out" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     sign_in(requester)
 
-    ask_to_remove(memory.own_parts.first, reason: "")
+    ask_to_remove(community, memory.own_parts.first, reason: "")
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(parsed_page.at_css("[data-slot='error-summary']")).to be_present
@@ -128,6 +166,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "lets the author answer: keep with a note, or remove; and never shows them who asked" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     words = memory.own_parts.first
     request = RemovalRequest.create!(memory_resource: words, requester: requester, recipients: "author", reason: "It names my brother.")
     sign_in(author)
@@ -144,6 +187,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "removes it when the author says so" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     words = memory.own_parts.first
     request = RemovalRequest.create!(memory_resource: words, requester: requester, recipients: "author", reason: "Please.", hide_from_me: false)
     sign_in(author)
@@ -156,6 +204,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "answers only with keep or remove, and only by the author while it is theirs" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     words = memory.own_parts.first
     request = RemovalRequest.create!(memory_resource: words, requester: requester, recipients: "author", reason: "Please.")
 
@@ -173,6 +226,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "starts the answer with nothing chosen, and asks for a choice when none is made, keeping the note" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     request = RemovalRequest.create!(memory_resource: memory.own_parts.first, requester: requester, recipients: "author", reason: "Please.")
     sign_in(author)
     get workspace_removal_request_path(community, request)
@@ -187,6 +245,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "shows the requester their request and its outcome, and lets them take a kept one to the admins" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     words = memory.own_parts.first
     request = RemovalRequest.create!(memory_resource: words, requester: requester, recipients: "author", reason: "Please.")
     request.decide!("kept", by: author, note: "Mine to keep.")
@@ -203,6 +266,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "says in words when an unanswered request goes to the admins" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     request = RemovalRequest.create!(memory_resource: memory.own_parts.first, requester: requester, recipients: "author", reason: "Please.")
     sign_in(requester)
 
@@ -212,6 +280,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "shows a request only to the person who made it and the author it went to" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     request = RemovalRequest.create!(memory_resource: memory.own_parts.first, requester: requester, recipients: "author", reason: "Please.")
     sign_in(member_in(community))
 
@@ -222,9 +295,13 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "refuses asking about your own words" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+
     sign_in(author)
 
-    ask_to_remove(memory.own_parts.first)
+    ask_to_remove(community, memory.own_parts.first)
 
     expect_refused(community)
     expect(RemovalRequest.count).to eq(0)
@@ -232,6 +309,11 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
 
   # Answering and escalating re-check under the request's lock; another answer landing first is said plainly.
   it "says so when an answer or an escalation arrives after another one already settled it" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     request = RemovalRequest.create!(memory_resource: memory.own_parts.first, requester: requester, recipients: "author", reason: "Please.")
     sign_in(author)
     post workspace_removal_request_answer_path(community, request), params: { answer: "kept" }
@@ -247,9 +329,14 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
   end
 
   it "asks the author when a crafted request names some other route" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    memory = community_memory(community, author)
+    requester = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
+
     sign_in(requester)
 
-    ask_to_remove(memory.own_parts.first, recipients: "everyone")
+    ask_to_remove(community, memory.own_parts.first, recipients: "everyone")
 
     expect(RemovalRequest.sole.recipients).to eq("author")
   end

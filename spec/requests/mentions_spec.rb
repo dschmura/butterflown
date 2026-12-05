@@ -3,12 +3,7 @@ require "rails_helper"
 # My mentions: every mention of the signed-in person, by state, to approve, take their name off, or put it back.
 # /docs/developer/mentions
 RSpec.describe "My mentions", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz")) }
-  let(:me) { member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park")) }
-  let(:memory) { community_memory(community, author, body: "The spring regatta.") }
-
-  def mention_me(on: memory) = on.resources.first.mention(by: author, person: me).tap { |mention| expect(mention).to be_persisted }
+  def mention_me(on:, me:, author:) = on.resources.first.mention(by: author, person: me).tap { |mention| expect(mention).to be_persisted }
 
   def section(key) = parsed_page.at_css("[data-mentions-section='#{key}']")
 
@@ -18,9 +13,14 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "lists each mention under its state, saying whose memory and where" do
-    waiting = mention_me
-    shown = mention_me(on: community_memory(community, author, body: "The bus home.")).tap(&:approve!)
-    taken_off = mention_me(on: community_memory(community, author, body: "Prom night.")).tap(&:unname!)
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
+    waiting = mention_me(on: memory, me:, author:)
+    shown = mention_me(on: community_memory(community, author, body: "The bus home."), me:, author:).tap(&:approve!)
+    taken_off = mention_me(on: community_memory(community, author, body: "Prom night."), me:, author:).tap(&:unname!)
     sign_in(me)
 
     get mentions_path
@@ -31,9 +31,14 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "leaves out a mention by someone they blocked, and it can't be answered" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
     adder = member_in(community, user: create(:user, first_name: "Dev", last_name: "Shah"))
     by_adder = memory.resources.first.mention(by: adder, person: me)
-    kept = mention_me(on: community_memory(community, author, body: "The bus home."))
+    kept = mention_me(on: community_memory(community, author, body: "The bus home."), me:, author:)
     Block.create!(workspace: community, blocker: me, blocked: adder)
     sign_in(me)
 
@@ -49,6 +54,9 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "says so when nobody has mentioned them" do
+    community = lakeside
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+
     sign_in(me)
 
     get mentions_path
@@ -57,7 +65,12 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "leaves out a mention on a memory they can no longer see" do
-    mention = mention_me
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
+    mention = mention_me(on: memory, me:, author:)
     memory.update!(visibility: "only_me")
     sign_in(me)
 
@@ -67,7 +80,12 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "approves a mention, takes the name off, and puts it back" do
-    mention = mention_me
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
+    mention = mention_me(on: memory, me:, author:)
     sign_in(me)
 
     patch mention_path(mention), params: { answer: "approve" }
@@ -87,7 +105,12 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "refuses an answer that isn't one of the three" do
-    mention = mention_me
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
+    mention = mention_me(on: memory, me:, author:)
     sign_in(me)
 
     patch mention_path(mention), params: { answer: "delete" }
@@ -97,7 +120,12 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "never answers someone else's mention, and says no more than for one that doesn't exist" do
-    mention = mention_me
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
+    mention = mention_me(on: memory, me:, author:)
     sign_in(member_in(community))
 
     patch mention_path(mention), params: { answer: "unname" }
@@ -107,8 +135,13 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
   end
 
   it "shows the mentions waiting for them on My Butterflown, with the way to answer" do
-    mention_me
-    mention_me(on: community_memory(community, author, body: "The bus home."))
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
+    memory = community_memory(community, author, body: "The spring regatta.")
+
+    mention_me(on: memory, me:, author:)
+    mention_me(on: community_memory(community, author, body: "The bus home."), me:, author:)
     sign_in(me)
 
     get home_path

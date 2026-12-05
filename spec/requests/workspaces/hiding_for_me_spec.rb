@@ -1,12 +1,12 @@
 require "rails_helper"
 
 RSpec.describe "Hiding something for yourself", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-  let(:memory) { community_memory(community, author) }
-  let(:viewer) { member_in(community) }
-
   it "asks first for a whole memory, saying what goes with it, then hides it for them alone with a way back" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    viewer = member_in(community)
+
     sign_in(viewer)
 
     get new_workspace_memory_hide_path(community, memory)
@@ -26,6 +26,11 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
   end
 
   it "hides a reflection at once, from the memory page, and brings it back" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    viewer = member_in(community)
+
     reflection = memory.add_reflection(by: member_in(community), body: "Someone else's.")
     sign_in(viewer)
 
@@ -42,6 +47,11 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
   end
 
   it "puts Undo first in the page, in a polite status, focused, until it is closed" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    viewer = member_in(community)
+
     sign_in(viewer)
 
     post workspace_memory_hide_path(community, memory)
@@ -57,6 +67,11 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
   end
 
   it "never hides your own memory or your own reflection, and offers neither" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    viewer = member_in(community)
+
     mine = memory.add_reflection(by: viewer, body: "Mine.")
     sign_in(author)
     get workspace_memory_path(community, memory)
@@ -70,6 +85,11 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
   end
 
   it "lists what they hid on My Butterflown, with a way to show each again" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    viewer = member_in(community)
+
     reflection = memory.add_reflection(by: member_in(community), body: "Someone else's.")
     other = community_memory(community, author)
     reflection.hide_for!(viewer)

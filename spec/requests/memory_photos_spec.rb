@@ -1,26 +1,25 @@
 require "rails_helper"
 
 RSpec.describe "Memory photos", :photos, type: :request, community_members: true do
-  let(:community) { create(:workspace, max_members: 20) }
-  let(:author) { community_member }
-  let(:viewer) { community_member }
-  let(:admin) { community_member(:admin) }
-  let(:memory) { create(:memory, workspace: community, author: author, visibility: "community") }
-  let(:photo) { photo_on(memory, by: author) }
-
-  def fetch = get(memory_photo_path(photo)).then { response.status }
+  def fetch(photo:) = get(memory_photo_path(photo)).then { response.status }
 
   # The same URL answers 200 first, so each 404 below is the filter's doing.
-  def refused_after(&change)
+  def refused_after(viewer:, photo:, &change)
     sign_in(viewer)
-    expect(fetch).to eq(200)
+    expect(fetch(photo:)).to eq(200)
 
     change.call
 
-    expect(fetch).to eq(404)
+    expect(fetch(photo:)).to eq(404)
   end
 
   it "serves a cleaned photo to someone who can see it, as a JPEG, sniffing off, cached by nobody" do
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    viewer = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+    photo = photo_on(memory, by: author)
+
     sign_in(viewer)
 
     get memory_photo_path(photo)
@@ -36,39 +35,94 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
 
   describe "every hard filter, on a URL that worked a moment before" do
     it "takes a block by the author" do
-      refused_after { Block.create!(workspace: community, blocker: author, blocked: viewer) }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { Block.create!(workspace: community, blocker: author, blocked: viewer) }
     end
 
     it "takes the viewer hiding it for themselves" do
-      refused_after { photo.hide_for!(viewer) }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { photo.hide_for!(viewer) }
     end
 
     it "takes moderation hiding it" do
-      refused_after { photo.hide! }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { photo.hide! }
     end
 
     it "takes the author narrowing the memory" do
-      refused_after { memory.update!(visibility: "only_me") }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { memory.update!(visibility: "only_me") }
     end
 
     it "takes the community being suspended" do
-      refused_after { community.update_column(:suspended_at, Time.current) }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { community.update_column(:suspended_at, Time.current) }
     end
 
     it "takes the author being removed for cause" do
-      refused_after { community.memberships.find_by!(user: author).remove_for_cause!(by: admin, reason: "Threats") }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      admin = member_in(community, :admin)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { community.memberships.find_by!(user: author).remove_for_cause!(by: admin, reason: "Threats") }
     end
 
     it "takes the photo being deleted" do
-      refused_after { photo.destroy! }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { photo.destroy! }
     end
 
     it "takes the viewer being partway through joining, as every community page does" do
-      refused_after { community.memberships.find_by!(user: viewer).update!(joining_step: "guidelines") }
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo = photo_on(memory, by: author)
+
+      refused_after(viewer:, photo:) { community.memberships.find_by!(user: viewer).update!(joining_step: "guidelines") }
     end
   end
 
   it "answers someone who can't see it exactly as for one that doesn't exist" do
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    viewer = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+    photo = photo_on(memory, by: author)
+
     photo
     memory.update!(visibility: "only_me")
     sign_in(viewer)
@@ -81,6 +135,10 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
   end
 
   it "serves nothing that isn't a photo" do
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+
     sign_in(author)
 
     get memory_photo_path(memory.resources.first)
@@ -89,6 +147,11 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
   end
 
   it "asks someone signed out to sign in" do
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community")
+    photo = photo_on(memory, by: author)
+
     get memory_photo_path(photo)
 
     expect(response).to redirect_to(new_session_path)

@@ -5,11 +5,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
     { reflection: { own_resources_attributes: { "0" => { kind: "written_reflection", words: words }, "1" => { kind: "photo", **photo } } } }
   end
 
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-  let(:memory) { community_memory(community, author) }
-
   it "lets a member reflect with words and a photo, credited by name even on an anonymous memory" do
+    community = lakeside
+    author = member_in(community)
+
     anonymous = community_memory(community, author, anonymous: true)
     writer = member_in(community, user: create(:user, first_name: "Ben", last_name: "Okafor"))
     sign_in(writer)
@@ -31,6 +30,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
   end
 
   it "keeps what was typed and names the problem when the words are missing" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     sign_in(member_in(community))
 
     post workspace_memory_reflection_path(community, memory), params: reflection_form("", photo: { alt_text: "The boathouse" })
@@ -41,6 +44,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
   end
 
   it "offers reflecting only where the policy allows, and refuses a crafted request" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     reader = member_in(community, preset: "reader")
     closed = community_memory(community, author, reflect_rule: "author")
 
@@ -61,6 +68,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
   end
 
   it "takes nothing in an archived community" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     memory
     community.update!(archived_at: Time.current)
@@ -72,6 +83,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
   end
 
   it "lets the writer change their words and remove a photo, and nobody else" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     words = memory.add_reflection(by: writer, body: "Mine.")
     photo = photo_on(memory, by: writer)
@@ -94,6 +109,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
   end
 
   it "refuses changes while moderation holds the reflection, and still lets the writer delete it" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     words = memory.add_reflection(by: writer, body: "Mine.")
     words.hide!
@@ -111,6 +130,10 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
   end
 
   it "deletes the writer's reflection and only theirs" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+
     writer = member_in(community)
     other = memory.add_reflection(by: member_in(community), body: "Someone else's.")
     memory.add_reflection(by: writer, body: "Mine.")

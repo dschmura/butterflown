@@ -3,15 +3,15 @@ require "rails_helper"
 # Asking to delete your account from Settings: what happens, the name choice, a tick that you understand, a recent
 # proof of who you are, and a successor first for a community you alone own. /docs/developer/leaving
 RSpec.describe "Deleting your account", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let!(:owner) { owner_in(community) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-
   def ask(understood: "1", remove_name: "0")
     post settings_account_deletion_path, params: { account_deletion: { understood: understood, remove_name: remove_name } }
   end
 
   it "says what happens, then asks: they leave every community, are signed out, and see the goodbye" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     memory = community_memory(community, ana)
     sign_in(ana)
 
@@ -32,6 +32,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "takes their name off what they shared when they ask" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     sign_in(ana)
 
     ask(remove_name: "1")
@@ -41,6 +45,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "asks again, changing nothing, until they tick that they understand" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     sign_in(ana)
 
     ask(understood: "0")
@@ -53,6 +61,9 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "tells a community's only owner to choose someone first, and changes nothing" do
+    community = lakeside
+    owner = owner_in(community)
+
     sign_in(owner)
 
     get new_settings_account_deletion_path
@@ -67,6 +78,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "goes ahead on a proof of who they are given just inside the window" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     sign_in(ana)
     ana.sessions.update_all(reauthenticated_at: Session.reauth_window.ago + 1.minute)
 
@@ -76,6 +91,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "needs a recent proof of who they are" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     sign_in(ana)
     ana.sessions.update_all(reauthenticated_at: Session.reauth_window.ago - 1.minute)
 
@@ -88,6 +107,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "needs that proof even where reauthentication is turned off" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     enabled = Rails.configuration.x.session.reauth_enabled
     Rails.configuration.x.session.reauth_enabled = false
     sign_in(ana)
@@ -102,6 +125,9 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "asks a signed-out visitor to sign in" do
+    community = lakeside
+    owner_in(community)
+
     get new_settings_account_deletion_path
     expect(response).to redirect_to(new_session_path)
 
@@ -110,6 +136,10 @@ RSpec.describe "Deleting your account", type: :request, community_members: true,
   end
 
   it "keeps asking to a sensible number an hour" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     with_real_rate_limits
     sign_in(ana)
     Settings::AccountDeletionsController::REQUESTS_AN_HOUR.times { ask(understood: "0") }

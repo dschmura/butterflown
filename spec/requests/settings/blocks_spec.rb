@@ -3,17 +3,16 @@ require "rails_helper"
 # The people you blocked, in every community, kept in Settings: widen a block to every community you share, narrow it
 # back, or lift it. Nobody is told either way. /docs/developer/blocks
 RSpec.describe "Blocked people in Settings", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:choir) { create(:workspace, name: "Northside Choir") }
-  let(:viewer) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-  let(:cleo) { person_in(choir, "Cleo", "Marsh") }
-
-  before { create(:membership, workspace: choir, user: viewer) }
-
   def rows = parsed_page.css("[data-block]").map { |row| row.css("[data-block-name], [data-block-where]").map { |cell| cell.text.squish } }
 
   it "lists only the viewer's blocks, by name and where each holds, never anyone's block of them" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    cleo = person_in(choir, "Cleo", "Marsh")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     Block.create!(workspace: choir, blocker: viewer, blocked: cleo, everywhere: true)
     Block.create!(workspace: community, blocker: ben, blocked: viewer)
@@ -29,6 +28,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "keeps a block made in a community the viewer has left, so it can still be lifted" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     membership_of(viewer, community).leave!
     sign_in(viewer)
@@ -41,6 +46,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "keeps a block on an account deleted with its name off, listed as a former member, so it can still be lifted" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     ben.request_deletion!(remove_name: true)
     ben.complete_deletion!(now: 31.days.from_now)
@@ -55,6 +66,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "keeps a deleted account that kept its name listed by that name" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     ben.request_deletion!
     ben.complete_deletion!(now: 31.days.from_now)
@@ -66,6 +83,11 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "says so when there's nobody blocked, and where blocking starts" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    create(:membership, workspace: choir, user: viewer)
+
     sign_in(viewer)
 
     get settings_blocks_path
@@ -76,6 +98,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "lists them under a heading, with buttons that start with what they show" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -87,6 +115,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "shows each of two people who blocked each other only their own row, and one unblock leaves the other's block" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     bens = Block.create!(workspace: community, blocker: ben, blocked: viewer)
     sign_in(viewer)
@@ -103,6 +137,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "widens a block to every community they share, and narrows it back, telling nobody" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     block = Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -117,6 +157,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "lifts a block" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     block = Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -127,6 +173,12 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "answers someone else's block, a block of the viewer and an unknown id alike: not found, nothing changed" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    create(:membership, workspace: choir, user: viewer)
+
     theirs = Block.create!(workspace: community, blocker: ben, blocked: person_in(community, "Dev", "Patel"))
     of_viewer = Block.create!(workspace: community, blocker: ben, blocked: viewer)
     sign_in(viewer)
@@ -144,6 +196,13 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "asks the database the same number of questions for many blocks as for one, everywhere and left-behind ones among them" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    cleo = person_in(choir, "Cleo", "Marsh")
+    create(:membership, workspace: choir, user: viewer)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
     one = selects_for(settings_blocks_path)
@@ -158,6 +217,11 @@ RSpec.describe "Blocked people in Settings", type: :request, community_members: 
   end
 
   it "is on the settings menu" do
+    community = lakeside
+    choir = create(:workspace, name: "Northside Choir")
+    viewer = person_in(community, "Ana", "Ruiz")
+    create(:membership, workspace: choir, user: viewer)
+
     sign_in(viewer)
 
     get settings_blocks_path

@@ -3,11 +3,14 @@ require "rails_helper"
 # An admin's view of one member: their moderation record, routed like the queue; their preset; removing them for
 # cause; and clearing what they posted afterwards. /docs/developer/moderation
 RSpec.describe "A member's record", type: :request, community_members: true, taking_part: true do
-  include_context "with a moderation cast"
-  let(:ana_here) { membership_of(ana, community) }
-
-
   it "lists the flags against what they posted, upheld requests and block reports, each linking to its page" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ana_here = membership_of(ana, community)
+
     memory = community_memory(community, ana, body: "The regatta.")
     flag = Flag.create!(flaggable: memory, flagger: ben, reason: "x")
     request = RemovalRequest.create!(memory_resource: memory.resources.first, requester: ben, recipients: "admins", reason: "x")
@@ -24,6 +27,13 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "leaves out what they posted anonymously" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ana_here = membership_of(ana, community)
+
     Flag.create!(flaggable: community_memory(community, ana, body: "The boathouse.", anonymous: true), flagger: ben, reason: "x")
     sign_in(pat)
 
@@ -33,6 +43,13 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "is never an admin's own, and closed to members" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ana_here = membership_of(ana, community)
+
     sign_in(pat)
     get workspace_member_record_path(community, membership_of(pat, community))
     expect_refused(community)
@@ -43,6 +60,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "moves them to another preset, logged for the admins" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     sign_in(pat)
 
     patch workspace_member_preset_path(community, ana_here), params: { membership: { preset: "reader" } }
@@ -54,6 +77,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "refuses a preset that isn't one, a role's name included" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     sign_in(pat)
 
     %w[owner admin].each do |preset|
@@ -65,6 +94,10 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "refuses an admin acting on the owner: preset, removal for cause and clearing, the owner unchanged" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+
     owner_here = membership_of(person_in(community, "Lee", "Park", :owner), community)
     sign_in(pat)
 
@@ -79,6 +112,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "steps an admin with a block either way with the member past removing and clearing, the answer an unknown member gets" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     Block.create!(workspace: community, blocker: ana, blocked: pat)
     sign_in(pat)
 
@@ -95,6 +134,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "doesn't step an admin past a member whose anonymous memory they flagged, which would name its author" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     flag_on(community_memory(community, ana, body: "The boathouse.", anonymous: true), by: pat)
     sign_in(pat)
 
@@ -104,6 +149,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "refuses removing for cause in an archived community" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     community.archive!
     sign_in(pat)
 
@@ -114,6 +165,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "steps an admin past removing someone they are in an open named item with" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     flag_on(community_memory(community, ana, body: "The regatta."), by: pat)
     sign_in(pat)
 
@@ -122,6 +179,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
 
   describe "removing for cause" do
     it "asks for a reason, then removes them, keeping the reason for the admins" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ana_here = membership_of(ana, community)
+
       sign_in(pat)
 
       post workspace_member_removal_for_cause_path(community, ana_here), params: { removal: { removal_reason: "  " } }
@@ -137,6 +200,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
     end
 
     it "then clears everything they posted here, anonymous memories too" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      sam = person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ana_here = membership_of(ana, community)
+
       named = community_memory(community, ana, body: "Named.")
       anonymous = community_memory(community, ana, body: "Unnamed.", anonymous: true)
       ana_here.remove_for_cause!(by: sam, reason: "x")
@@ -161,6 +230,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
     end
 
     it "refuses clearing before a removal for cause, and removing an admin's own place" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ana_here = membership_of(ana, community)
+
       sign_in(pat)
 
       post workspace_member_memory_clearing_path(community, ana_here), params: { clearing: { understood: "1" } }
@@ -173,6 +248,10 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "finds nobody for a membership elsewhere or an id that never was" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+
     elsewhere = member_in(create(:workspace))
     sign_in(pat)
 
@@ -182,6 +261,12 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
   end
 
   it "links each member's record from the People screen, never the admin's own" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     ana
     sign_in(pat)
 

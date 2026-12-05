@@ -1,15 +1,12 @@
 require "rails_helper"
 
 RSpec.describe "Inviting someone to a community", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:admin) { create(:user, first_name: "Pat", last_name: "Moreno") }
-
-  before do
+  it "asks for a name, an email, what they can do and an optional note" do
+    community = lakeside
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
     create(:membership, :admin, user: admin, workspace: community)
     sign_in(admin)
-  end
 
-  it "asks for a name, an email, what they can do and an optional note" do
     get new_workspace_invitation_path(community)
 
     expect(parsed_page.at_css("h1").text).to include(I18n.t("workspaces.invitations.new.title"))
@@ -20,6 +17,11 @@ RSpec.describe "Inviting someone to a community", type: :request, community_memb
   end
 
   it "keeps the name and note with the invitation, encrypted, and shows the name on the People screen" do
+    community = lakeside
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    create(:membership, :admin, user: admin, workspace: community)
+    sign_in(admin)
+
     role = Role.system_default!("member")
 
     post workspace_invitations_path(community), params: {
@@ -36,6 +38,11 @@ RSpec.describe "Inviting someone to a community", type: :request, community_memb
   end
 
   it "shows the invitee who invited them, to which community, and the note, before they choose" do
+    community = lakeside
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    create(:membership, :admin, user: admin, workspace: community)
+    sign_in(admin)
+
     invitation = community.invitations.create!(email: "cleo@example.com", role: Role.system_default!("member"), invited_by: admin,
                                                invitee_name: "Cleo Hart", note: "You were in the 1996 rowing crew with me.")
     reset!
@@ -52,6 +59,11 @@ RSpec.describe "Inviting someone to a community", type: :request, community_memb
   end
 
   it "lets the name and note go once the invitation is accepted" do
+    community = lakeside
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    create(:membership, :admin, user: admin, workspace: community)
+    sign_in(admin)
+
     invitation = community.invitations.create!(email: "cleo@example.com", role: Role.system_default!("member"), invited_by: admin,
                                                invitee_name: "Cleo Hart", note: "You were in the 1996 rowing crew with me.")
 
@@ -61,6 +73,11 @@ RSpec.describe "Inviting someone to a community", type: :request, community_memb
   end
 
   it "comes back with an error summary, keeping what was typed, when the form is missing an address or runs long" do
+    community = lakeside
+    admin = create(:user, first_name: "Pat", last_name: "Moreno")
+    create(:membership, :admin, user: admin, workspace: community)
+    sign_in(admin)
+
     post workspace_invitations_path(community), params: {
       invitation: { invitee_name: "C" * 101, emails: "", role_id: Role.system_default!("member").id, note: "We rowed together." }
     }

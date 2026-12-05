@@ -3,11 +3,11 @@ require "rails_helper"
 # Signing in while an account waits to be deleted asks first: cancel and come back, or keep it going and be signed
 # out. Nothing else is reachable until they answer. /docs/developer/leaving
 RSpec.describe "The question signing in asks during a deletion's 30 days", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:choir) { community_with(ana) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-
   it "doesn't cancel on a real sign-in, and sends every page to the question" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    choir = community_with(ana)
+
     choir
     ana.request_deletion!
 
@@ -29,6 +29,9 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "refuses every request but a page visit until they answer, changing nothing, and sends Turbo's visits to the question" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     draft = private_memory(community, ana)
     ana.request_deletion!
     sign_in(ana)
@@ -49,6 +52,10 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "cancels and brings back everything the request took: every community, and the name" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    choir = community_with(ana)
+
     choir
     ana.request_deletion!(remove_name: true)
     sign_in(ana)
@@ -64,6 +71,9 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "keeps the deletion going and ends every session, on other devices too" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     ana.request_deletion!
     sign_in(ana)
     other_device = ana.sessions.create!(user_agent: "Another phone", ip_address: "127.0.0.2", last_active_at: Time.current)
@@ -79,6 +89,9 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "asks again when the answer is neither" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     ana.request_deletion!
     sign_in(ana)
 
@@ -90,6 +103,9 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "lets them sign out instead" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     ana.request_deletion!
     sign_in(ana)
 
@@ -100,6 +116,9 @@ RSpec.describe "The question signing in asks during a deletion's 30 days", type:
   end
 
   it "sends someone with nothing pending home, and a signed-out visitor to sign in" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     get deletion_question_path
     expect(response).to redirect_to(new_session_path)
 
