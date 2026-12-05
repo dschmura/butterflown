@@ -1,15 +1,15 @@
 require "rails_helper"
 
 RSpec.describe "Admin moderation tools", type: :policy do
-  let(:community) { create(:workspace, max_members: 20, anonymous_posting: true).tap { |w| Current.workspace = w } }
-  let(:admin) { create(:membership, :admin, workspace: community).user }
-  let(:member) { create(:membership, workspace: community).user }
-  let(:author) { create(:membership, workspace: community).user }
-
   after { Current.workspace = nil }
 
   describe MembershipPolicy do
     it "lets an admin open a member's moderation history, but never their own" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true).tap { |w| Current.workspace = w }
+      admin = create(:membership, :admin, workspace: community).user
+      member = create(:membership, workspace: community).user
+      author = create(:membership, workspace: community).user
+
       target = community.memberships.find_by!(user: member)
       own = community.memberships.find_by!(user: admin)
 
@@ -19,6 +19,11 @@ RSpec.describe "Admin moderation tools", type: :policy do
     end
 
     it "lets an admin clear the memories of someone removed for cause, and only then" do
+      community = create(:workspace, max_members: 20, anonymous_posting: true).tap { |w| Current.workspace = w }
+      admin = create(:membership, :admin, workspace: community).user
+      member = create(:membership, workspace: community).user
+      author = create(:membership, workspace: community).user
+
       target = community.memberships.find_by!(user: member)
       expect(MembershipPolicy.new(admin, target).clear_memories_for_cause?).to be(false)
 
