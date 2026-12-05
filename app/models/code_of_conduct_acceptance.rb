@@ -1,8 +1,7 @@
-# One person agreeing to the code of conduct on joining one community. Rows with no community are sign-ups from
-# before that agreement moved to users.code_of_conduct_accepted_at.
+# One person agreeing to the code of conduct on joining one community. Signing in is users.code_of_conduct_accepted_at.
 class CodeOfConductAcceptance < ApplicationRecord
   belongs_to :user
-  belongs_to :workspace, optional: true
+  belongs_to :workspace
 
   attribute :version, :string, default: -> { CodeOfConduct.version }
   validates :version, presence: true

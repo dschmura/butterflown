@@ -78,7 +78,6 @@ spec/requests/exits_spec.rb
 spec/requests/memory_photo_originals_spec.rb
 spec/requests/memory_photos_spec.rb
 spec/requests/mentions_spec.rb
-spec/requests/registration_code_of_conduct_spec.rb
 spec/requests/settings/account_deletions_spec.rb
 spec/requests/settings/blocks_spec.rb
 spec/requests/settings/mention_settings_spec.rb

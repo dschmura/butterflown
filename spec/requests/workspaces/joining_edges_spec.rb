@@ -6,7 +6,7 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
   let(:member_role) { Role.system_default!("member") }
 
   def register(token, **user)
-    post magic_link_callback_path(token: token), params: { user: { first_name: "Rosa", last_name: "Lind", code_of_conduct: "1", **user } }
+    post magic_link_callback_path(token: token), params: { user: { first_name: "Rosa", last_name: "Lind", **user } }
   end
 
   def finished(membership)

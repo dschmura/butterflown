@@ -26,9 +26,10 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
     click_link t("invitation_accepts.show.continue_with_email")
 
     visit magic_link_callback_path(token: request_magic_link("rosa@example.com"))
-    expect(find_link(t("magic_link_callbacks.new_registration.code_of_conduct_link"), href: code_of_conduct_path)[:target]).to eq("_blank")
     expect_aaa_in_both_themes
     register_through_form(first_name: "Rosa", last_name: "Lind")
+    expect(page).to have_selector(:element, "h1", text: t("code_of_conducts.show.title"))
+    click_button t("code_of_conducts.show.agree")
 
     expect(page).to have_css("h1", text: t("workspaces.joinings.welcome.heading", community: "Lakeside School"))
     expect(page).to have_css("blockquote", text: "We keep the lake's stories here.")
