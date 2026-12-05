@@ -28,15 +28,13 @@ An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one pe
 
 - **The revision date.** `code_of_conduct.revised_on` in that file is the date the words last changed. Anyone who agreed before it is asked again on their next page, by the template's gate.
 - **The contact.** The Contact section shows `OPERATOR_CONTACT`, an email address (linked with `mailto:`) or a web address (`http` or `https`). Anything else shows as words, never as a link. With nothing set, the page says a contact will be listed there. The address is never written into the code.
-- **Agreements.** Signing in: `users.code_of_conduct_accepted_at`, the template's. Joining a community: a `CodeOfConductAcceptance` naming the community and `CodeOfConduct.version`, the revision date of the words agreed to. Rows with no community are sign-ups from before the template's column; `CarrySignUpAgreementsToUsers` copied them across. They go with the account and with the community.
+- **Agreements.** Signing in: `users.code_of_conduct_accepted_at`, the template's. Joining a community: a `CodeOfConductAcceptance` naming the community and `CodeOfConduct.version`, the revision date of the words agreed to. Every row names its community: the sign-up rows from before the template's column were copied to it and dropped (`DropSignUpAgreementRows`). They go with the account and with the community.
 - **Before the gate.** The question a pending deletion asks comes first (`DeletionQuestionsController` skips the gate), so someone leaving needn't agree in order to say so.
 - **Links to it.** The sign-up form, the invitation page, the joining step, and the moderation screens (flagging, asking for removal, answering a request) link to the page.
 
 ## Signing up
 
-The magic-link registration form has a tick box: "I agree to the Butterflown code of conduct", with the code linked above it. Without it no account is made and the link stays usable. Ticking it sets `code_of_conduct_accepted_at` in the same transaction that makes the account, so the template's gate asks nothing more.
-
-The tick box is a virtual `User#code_of_conduct` checked with `acceptance` on create. Any other way an account is made (OAuth, passkeys, the operator, factories) leaves it nil and skips the check. Those people meet the template's page on their first visit.
+"Complete your account" asks only for a name. Every new account, however it was made, meets the template's page on its first visit, and agreeing there goes on to the page the gate turned it away from (`require_code_of_conduct` keeps it as the return location), so an invitee carries on into their community.
 
 ## The joining steps
 

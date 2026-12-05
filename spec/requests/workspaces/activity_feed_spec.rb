@@ -64,7 +64,7 @@ RSpec.describe "Workspace activity feed", type: :request do
     def register!(email)
       token = MagicLinkToken.create_for_email(email)
       post magic_link_callback_path(token: token),
-           params: { user: { first_name: "Nell", last_name: "Ramirez", code_of_conduct: "1" } }
+           params: { user: { first_name: "Nell", last_name: "Ramirez" } }
     end
 
     it "names the user, not System, on their personal workspace (:personal)" do

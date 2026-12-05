@@ -41,7 +41,7 @@ RSpec.describe "An invitation parked before sign-in", type: :request do
       invitation = create(:invitation, invitable: workspace, email: email)
       get accept_invitation_path(token: invitation.token)
       token = MagicLinkToken.create_for_email(email)
-      post magic_link_callback_path(token: token), params: { user: { first_name: "New", last_name: "Comer", code_of_conduct: "1" } }
+      post magic_link_callback_path(token: token), params: { user: { first_name: "New", last_name: "Comer" } }
 
       expect(response).to redirect_to(workspace_path(workspace))
       expect(invitation.reload.accepted_by).to eq(User.find_by(email_address: email))

@@ -61,9 +61,7 @@ class MagicLinkCallbacksController < ApplicationController
     @user = User.new(
       email_address: token_record.email,
       first_name: params[:user][:first_name],
-      last_name: params[:user][:last_name],
-      # Absent means not ticked: "0" is what the acceptance validation refuses.
-      code_of_conduct: params[:user][:code_of_conduct] || "0"
+      last_name: params[:user][:last_name]
     )
 
     token_consumed = false
@@ -78,7 +76,6 @@ class MagicLinkCallbacksController < ApplicationController
         provider: "email",
         verified_at: Time.current
       )
-      user.accept_code_of_conduct!
       AccessRequest.where(email_address: user.email_address).delete_all
     end
 
