@@ -3,15 +3,18 @@ require "rails_helper"
 # What admins did, for the admins: answers, hides, reveals, removals, role and preset changes, archiving. Moderation
 # rows are routed like their items; leaving on one's own isn't an admin's act. /docs/developer/moderation
 RSpec.describe "The audit log", type: :request, community_members: true, taking_part: true do
-  include_context "with a moderation cast"
-
   def sentences = parsed_page.css("[data-audit-entry] > p:first-child").map { |line| line.text.squish }
 
-  let(:now) { Time.zone.local(2026, 12, 2, 10) }
-
-  before { travel_to(now) }
-
   it "says who answered, hid and revealed, newest first under each day, linking each item" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     flag = flag_on(memory, by: ben)
     travel_to(now - 1.day)
     flag.hide_now!(by: sam)
@@ -31,6 +34,13 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "keeps a member's removal and its reason from an admin with a block either way with them" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     Block.create!(workspace: community, blocker: ana, blocked: pat)
     sign_in(sam)
     post workspace_member_removal_for_cause_path(community, membership_of(ana, community)), params: { removal: { removal_reason: "Threats to Ben." } }
@@ -42,6 +52,12 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "always shows an admin the changes to their own place" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     sign_in(sam)
     patch workspace_member_path(community, membership_of(pat, community)), params: { membership: { role_id: Role.system_default!("member").id } }
     patch workspace_member_path(community, membership_of(pat, community)), params: { membership: { role_id: Role.system_default!("admin").id } }
@@ -53,6 +69,14 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "reads on past a batch of rows routed past the reader to fill the page" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     stub_const("Moderation::AuditLog::BATCH", 2)
     flag_on(community_memory(community, person_in(community, "Cleo", "Marsh"), body: "The choir."), by: ben).hide_now!(by: sam)
     travel_to(now + 1.minute)
@@ -66,6 +90,14 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "pages through older entries a page at a time, never saying how many there are" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     flags = Array.new(Moderation::AuditLog::PAGE + 1) do |n|
       travel_to(now - n.minutes)
       flag_on(community_memory(community, ana, body: "Year #{n}."), by: ben).tap { |flag| flag.hide_now!(by: sam) }
@@ -83,6 +115,14 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "reads the same number of queries for a few rows of each kind as for many" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     make = lambda do |count|
       count.times do |n|
         flag_on(community_memory(community, ana, body: "Year #{n}."), by: ben).hide_now!(by: sam)
@@ -104,6 +144,14 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "shows a reveal with its reason, never whose memory it was" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     anonymous = community_memory(community, ana, body: "The boathouse.", anonymous: true)
     flag = Flag.create!(flaggable: anonymous, flagger: ben, reason: "x")
     anonymous.reveal_author_to!(sam, reason: "To ask them to change it.", through: flag)
@@ -117,6 +165,14 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "shows preset changes and removals for cause with their reason; not someone leaving" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     ana_here = membership_of(ana, community)
     sign_in(ben)
     delete workspace_member_path(community, membership_of(ben, community))
@@ -136,6 +192,14 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "leaves out what was done about an item routed past the reader" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     Block.create!(workspace: community, blocker: ben, blocked: pat)
     Flag.create!(flaggable: community_memory(community, ana, body: "x"), flagger: ben, reason: "x").resolve!("kept", by: sam)
     sign_in(pat)
@@ -147,6 +211,12 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "lists archiving and restoring, not other changes to the community" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     [ { "archived_at" => [ nil, 1.day.ago.iso8601 ] }, { "name" => [ "Lakeside", "Lakeside School" ] } ].each do |changes|
       ActivityLog.create!(action: "workspace.updated", actor: sam, trackable: community, workspace: community, metadata: { "changes" => changes })
     end
@@ -158,6 +228,12 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
   end
 
   it "is for admins only" do
+    community = lakeside
+    person_in(community, "Sam", "Hale", :admin)
+    ben = person_in(community, "Ben", "Okafor")
+    now = Time.zone.local(2026, 12, 2, 10)
+    travel_to(now)
+
     sign_in(ben)
 
     get workspace_audit_log_path(community)

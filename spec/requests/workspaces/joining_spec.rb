@@ -1,16 +1,15 @@
 require "rails_helper"
 
 RSpec.describe "Joining a community", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.") }
-  let(:admin) { member_in(community, :admin) }
-  let(:newcomer) { create(:user, first_name: "Rosa", last_name: "Lind") }
-  let!(:membership) { community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin) }
-
   def t(key, **options) = I18n.t("workspaces.joinings.#{key}", **options)
 
-  before { sign_in(newcomer) }
-
   it "sends a new member to the steps from anywhere in the community until they finish" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = member_in(community, :admin)
+    newcomer = create(:user, first_name: "Rosa", last_name: "Lind")
+    community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in(newcomer)
+
     get workspace_path(community)
     expect(response).to redirect_to(workspace_joining_path(community))
 
@@ -23,12 +22,24 @@ RSpec.describe "Joining a community", type: :request, community_members: true, t
   end
 
   it "still lets a new member leave" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = member_in(community, :admin)
+    newcomer = create(:user, first_name: "Rosa", last_name: "Lind")
+    membership = community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in(newcomer)
+
     delete workspace_member_path(community, membership)
 
     expect(membership.reload).to be_discarded
   end
 
   it "walks through the welcome, the code of conduct, mentions and the profile, then lands on the feed" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = member_in(community, :admin)
+    newcomer = create(:user, first_name: "Rosa", last_name: "Lind")
+    membership = community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in(newcomer)
+
     get workspace_joining_path(community)
     expect(parsed_page.css("h1").text).to include(t("welcome.heading", community: "Lakeside School"))
     expect(parsed_page.text).to include("We keep the lake's stories here.")
@@ -74,6 +85,12 @@ RSpec.describe "Joining a community", type: :request, community_members: true, t
   end
 
   it "answers a stale step by going to the current one, not by skipping the code" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = member_in(community, :admin)
+    newcomer = create(:user, first_name: "Rosa", last_name: "Lind")
+    membership = community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in(newcomer)
+
     patch workspace_joining_path(community), params: { step: "mentions", mention_setting: "okay" }
 
     expect(response).to redirect_to(workspace_joining_path(community))
@@ -81,6 +98,12 @@ RSpec.describe "Joining a community", type: :request, community_members: true, t
   end
 
   it "sends someone who has finished to the feed" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = member_in(community, :admin)
+    newcomer = create(:user, first_name: "Rosa", last_name: "Lind")
+    membership = community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in(newcomer)
+
     membership.update!(joining_step: nil)
 
     get workspace_joining_path(community)
@@ -89,6 +112,12 @@ RSpec.describe "Joining a community", type: :request, community_members: true, t
   end
 
   it "shows a community without a welcome of its own a plain one" do
+    community = lakeside(welcome: "We keep the lake's stories here. Be gentle with each other.")
+    admin = member_in(community, :admin)
+    newcomer = create(:user, first_name: "Rosa", last_name: "Lind")
+    community.admit(newcomer, role: Role.system_default!("member"), granted_by: admin)
+    sign_in(newcomer)
+
     community.update!(welcome: nil)
 
     get workspace_joining_path(community)

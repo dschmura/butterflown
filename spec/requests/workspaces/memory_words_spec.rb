@@ -3,9 +3,6 @@ require "rails_helper"
 # A memory's words are rich text with nothing in them but words: no upload reaches them, from the editor or from a
 # hand-built request, and what is kept is only the editor's own formats.
 RSpec.describe "A memory's words", :photos, type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:author) { member_in(community) }
-
   def memory_form(words)
     { memory: { visibility: "community", person_ids: [ "" ],
                 own_resources_attributes: { "0" => { kind: "written_reflection", words: words } } } }
@@ -25,6 +22,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "gives the editor nowhere to upload to: no direct-upload or blob address, and the memory preset" do
+    community = lakeside
+    author = member_in(community)
+
     sign_in(author)
 
     get new_workspace_memory_path(community)
@@ -36,6 +36,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "refuses a hand-built attachment of a blob the member uploaded, and keeps nothing of it" do
+    community = lakeside
+    author = member_in(community)
+
     sign_in(author)
     blob = uploaded_blob
 
@@ -49,6 +52,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "refuses a remote image, on a new memory and on an edit that leaves the kept words as they were" do
+    community = lakeside
+    author = member_in(community)
+
     memory = community_memory(community, author, body: "The regatta.")
     sign_in(author)
 
@@ -63,6 +69,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "takes no plain body for written words, so it can neither replace them nor hide their refusal" do
+    community = lakeside
+    author = member_in(community)
+
     memory = community_memory(community, author, body: "The regatta.")
     words = memory.resources.find_by(kind: "written_reflection")
     sign_in(author)
@@ -78,6 +87,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "refuses an attachment in a reflection's words too" do
+    community = lakeside
+    author = member_in(community)
+
     memory = community_memory(community, author)
     writer = member_in(community)
     sign_in(writer)
@@ -92,6 +104,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "reads as plain words wherever words are excerpted: the feed, the read-more label, the follow picker, the removal request" do
+    community = lakeside
+    author = member_in(community)
+
     memory = community_memory(community, author, body: "unused")
     memory.resources.first.update!(words: "<p><strong>The</strong> regatta &amp; the <em>oars</em>.</p>")
     sign_in(author)
@@ -112,6 +127,9 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
   end
 
   it "keeps the editor's formats and nothing else, and opens links without a referrer" do
+    community = lakeside
+    author = member_in(community)
+
     sign_in(author)
 
     post workspace_memories_path(community), params: memory_form(

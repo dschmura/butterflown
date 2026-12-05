@@ -3,13 +3,19 @@ require "rails_helper"
 # Each moderation item's page and what its handlers may do there: answer it, hide what it is about at once, pass a
 # request to an anonymous author. Routed as the queue routes it. /docs/developer/moderation
 RSpec.describe "Handling a moderation item", type: :request, community_members: true, taking_part: true do
-  include_context "with a moderation cast"
-
-  def admin_request = admin_request_on(words, by: ben)
+  def admin_request(ben:, words:) = admin_request_on(words, by: ben)
 
   describe "a removal request's page" do
     it "shows what it is about, the reason and who asked, to an admin handling it" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       sign_in(pat)
 
       get workspace_moderation_removal_request_path(community, request)
@@ -26,7 +32,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "keeps an answered request's record, not what it was about" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      sam = person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       request.decide!("kept", by: sam)
       sign_in(pat)
 
@@ -38,7 +52,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "says in the heading when what it is about is hidden, and that a hide can be undone" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      sam = person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       request.hide_now!(by: sam)
       sign_in(pat)
 
@@ -49,6 +71,12 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "shows what it is about even when the admin can't otherwise see the memory" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       private_memory = community_memory(community, ana, body: "Only Ben and me.", visibility: "specific_people", person_ids: [ ben.id ])
       request = RemovalRequest.create!(memory_resource: private_memory.resources.first, requester: ben, recipients: "admins", reason: "x")
       sign_in(pat)
@@ -59,6 +87,11 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "shows the admin it is about what it is, but not why or who asked, and nothing to answer" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ben = person_in(community, "Ben", "Okafor")
+
       own = community_memory(community, pat, body: "My own year.")
       request = RemovalRequest.create!(memory_resource: own.resources.first, requester: ben, recipients: "admins", reason: "It names my brother.")
       sign_in(pat)
@@ -72,8 +105,16 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "is not found by an admin it is routed past, the same as an id that never was or a request to the author" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
       Block.create!(workspace: community, blocker: ben, blocked: pat)
-      routed_past = admin_request
+      routed_past = admin_request(ben:, words:)
       to_author = RemovalRequest.create!(memory_resource: memory.resources.first, requester: person_in(community, "Cleo", "Marsh"),
         recipients: "author", reason: "x")
       sign_in(pat)
@@ -86,7 +127,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "is not found from another community, whatever the admin is there" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       elsewhere = create(:workspace)
       create(:membership, :admin, workspace: elsewhere, user: pat)
       sign_in(pat)
@@ -98,14 +147,18 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
   end
 
   describe "an admin of two communities" do
-    let(:choir) { community_with(pat, ben, ana, name: "Northside Choir") }
-    let(:choir_flag) do
+    it "reads each community's queue and log alone, and finds another community's item through none of this one's routes" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      choir = community_with(pat, ben, ana, name: "Northside Choir")
       membership_of(pat, choir).update!(role: Role.system_default!("admin"))
       create(:membership, :admin, workspace: choir)
-      flag_on(community_memory(choir, ana, body: "The choir trip."), by: ben)
-    end
+      choir_flag = flag_on(community_memory(choir, ana, body: "The choir trip."), by: ben)
 
-    it "reads each community's queue and log alone, and finds another community's item through none of this one's routes" do
       here = flag_on(memory, by: ben)
       choir_flag.resolve!("kept", by: choir.memberships.where.not(user: [ pat, ben, ana ]).first.user)
       other = flag_on(community_memory(choir, ana, body: "The choir bus."), by: ben)
@@ -128,6 +181,11 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
   end
 
   it "is not found by an admin whose own words a request sent only to them is about" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ben = person_in(community, "Ben", "Okafor")
+
     own = community_memory(community, pat, body: "My own year.")
     request = RemovalRequest.create!(memory_resource: own.resources.first, requester: ben, recipients: "author", reason: "x")
     sign_in(pat)
@@ -137,7 +195,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
 
   describe "answering a request" do
     it "records the answer and the audit row, and hides what was removed" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       sign_in(pat)
 
       post workspace_moderation_removal_request_decision_path(community, request), params: { outcome: "removed" }
@@ -150,7 +216,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "asks again without an answer, keeping the request open" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       sign_in(pat)
 
       post workspace_moderation_removal_request_decision_path(community, request), params: { outcome: "gone" }
@@ -161,7 +235,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "says someone else answered first when it is already closed" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      sam = person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       request.decide!("kept", by: sam)
       sign_in(pat)
 
@@ -172,6 +254,11 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "refuses the admin it is about" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ben = person_in(community, "Ben", "Okafor")
+
       own = community_memory(community, pat, body: "My own year.")
       request = RemovalRequest.create!(memory_resource: own.resources.first, requester: ben, recipients: "admins", reason: "x")
       sign_in(pat)
@@ -183,6 +270,12 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "hides at once, and passes a request about an anonymous memory to its author" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       anonymous = community_memory(community, ana, body: "The boathouse.", anonymous: true)
       request = RemovalRequest.create!(memory_resource: anonymous.resources.first, requester: ben, reason: "x")
       sign_in(pat)
@@ -204,6 +297,12 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "never shows the anonymous author who asked, once the request is passed to them" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       anonymous = community_memory(community, ana, body: "The boathouse.", anonymous: true)
       request = RemovalRequest.create!(memory_resource: anonymous.resources.first, requester: ben, reason: "It names my brother.")
       request.relay!(by: pat)
@@ -221,7 +320,15 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "offers no relay for a request about a named memory" do
-      request = admin_request
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
+      request = admin_request(ben:, words:)
       sign_in(pat)
 
       post workspace_moderation_removal_request_relay_path(community, request)
@@ -233,6 +340,14 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
 
   describe "a flag" do
     it "shows the flag and resolves it, bringing back what an urgent hide took" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+      words = memory.resources.first
+
       flag = Flag.create!(flaggable: memory, flagger: ben, reason: "It mocks a teacher by name.")
       sign_in(pat)
 
@@ -249,6 +364,11 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "shows the admin it is about what it is, but not why, and nothing to answer" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ben = person_in(community, "Ben", "Okafor")
+
       flag = Flag.create!(flaggable: community_memory(community, pat, body: "My own year."), flagger: ben, reason: "It mocks a teacher by name.")
       sign_in(pat)
 
@@ -261,6 +381,13 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "shows only the author's own parts of a flagged memory, not the reflections on it" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
       memory.add_reflection(by: person_in(community, "Cleo", "Marsh"), body: "I remember it differently.")
       flag = Flag.create!(flaggable: memory, flagger: ben, reason: "x")
       sign_in(pat)
@@ -271,6 +398,13 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "shows a flagged comment's words" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
       comment = Comment.create!(commentable: memory, author: ben, body: "Nobody liked that teacher.")
       flag = Flag.create!(flaggable: comment, flagger: person_in(community, "Cleo", "Marsh"), reason: "x")
       sign_in(pat)
@@ -281,6 +415,13 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "says when what it flagged is gone" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
       flag = Flag.create!(flaggable: memory, flagger: ben, reason: "x")
       flag.update_columns(flaggable_id: nil)
       sign_in(pat)
@@ -293,6 +434,12 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
 
   describe "a block report" do
     it "shows who reported whom and why, and closes" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       report = Block.create!(workspace: community, blocker: ben, blocked: ana).report!(reason: "harassment", note: "Keeps writing to me.")
       sign_in(pat)
 
@@ -306,6 +453,11 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
     end
 
     it "is not found by the admin it is about" do
+      community = lakeside
+      pat = person_in(community, "Pat", "Lind", :admin)
+      person_in(community, "Sam", "Hale", :admin)
+      ben = person_in(community, "Ben", "Okafor")
+
       report = Block.create!(workspace: community, blocker: ben, blocked: pat).report!(reason: "harassment")
       sign_in(pat)
 
@@ -314,7 +466,14 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
   end
 
   it "is closed to a member, the author it is about and a guest the same way as an item that never was" do
-    request = admin_request
+    community = lakeside
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+    words = memory.resources.first
+
+    request = admin_request(ben:, words:)
     guest = member_in(community, :viewer)
     answers = [ ben, ana, guest ].flat_map do |person|
       sign_in(person)
@@ -327,6 +486,12 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
   end
 
   it "keeps changes to a sensible number an hour, across items" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     with_real_rate_limits
     flags = Array.new(ModerationItems::CHANGES_AN_HOUR + 1) do |n|
       Flag.create!(flaggable: community_memory(community, ana, body: "Year #{n}."), flagger: ben, reason: "x")

@@ -1,12 +1,11 @@
 require "rails_helper"
 
 RSpec.describe "A community's invitation message", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:admin) { create(:user, first_name: "Ana", last_name: "Rivera") }
-
-  before { create(:membership, :admin, user: admin, workspace: community) }
-
   it "lets an admin write it beside the welcome, and previews the email with them inviting" do
+    community = lakeside
+    admin = create(:user, first_name: "Ana", last_name: "Rivera")
+    create(:membership, :admin, user: admin, workspace: community)
+
     sign_in(admin)
 
     patch workspace_settings_path(community), params: { workspace: { invitation_message: "%{inviter} saved you a seat at %{community}." } }
@@ -21,6 +20,10 @@ RSpec.describe "A community's invitation message", type: :request, community_mem
   end
 
   it "refuses a placeholder it doesn't know, and says which" do
+    community = lakeside
+    admin = create(:user, first_name: "Ana", last_name: "Rivera")
+    create(:membership, :admin, user: admin, workspace: community)
+
     sign_in(admin)
 
     patch workspace_settings_path(community), params: { workspace: { invitation_message: "Hi %{first_name}" } }
@@ -34,6 +37,10 @@ RSpec.describe "A community's invitation message", type: :request, community_mem
   end
 
   it "is the admins' to write, not a member's" do
+    community = lakeside
+    admin = create(:user, first_name: "Ana", last_name: "Rivera")
+    create(:membership, :admin, user: admin, workspace: community)
+
     sign_in(member_in(community))
 
     patch workspace_settings_path(community), params: { workspace: { invitation_message: "Come along." } }

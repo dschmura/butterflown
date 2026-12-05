@@ -5,16 +5,15 @@ require "rails_helper"
 RSpec.describe "Exit pages", type: :request, community_members: true, taking_part: true do
   include PhotoHelpers
 
-  let(:community) { lakeside }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-  let(:pat) { person_in(community, "Pat", "Lee", :admin) }
-
   def listed(kind) = parsed_page.css("[data-exit-#{kind}]").map { |row| row["data-exit-#{kind}"].to_i }
 
   def reflection_by(writer, on:, body: "I rowed that day.") = create(:memory_resource, memory: on, contributor: writer, body: body)
 
   it "lists the communities they left, and shows their own memories and reflections from each" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     shared = community_memory(community, ana, body: "The boathouse at dawn.")
     draft = private_memory(community, ana, body: "A draft about the dock.")
     community_memory(community, ben, body: "Ben's own memory.")
@@ -35,6 +34,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "lists the photos they added beside a reflection, with their originals, since deleting it takes them too" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     theirs = community_memory(community, ben)
     reflection_by(ana, on: theirs)
     photo = photo_on(theirs, by: ana, alt_text: "The cox's seat")
@@ -52,6 +55,9 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "names every item uniquely, numbering two that would read the same" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     2.times { community_memory(community, ana, body: "The regatta.") }
     membership_of(ana, community).leave!
     sign_in(ana)
@@ -63,6 +69,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "deletes one of their memories, and one of their reflections, then lands on the page's heading" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     draft = private_memory(community, ana)
     reflection = reflection_by(ana, on: community_memory(community, ben))
     membership_of(ana, community).leave!
@@ -83,6 +93,11 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "lets someone removed for cause download but not delete, and offers no delete" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    pat = person_in(community, "Pat", "Lee", :admin)
+
     draft = private_memory(community, ana)
     reflection = reflection_by(ana, on: community_memory(community, ben), body: "Mine.")
     membership_of(ana, community).remove_for_cause!(by: pat, reason: "Harassment.")
@@ -104,6 +119,9 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "keeps an archived community's page for downloading only, since nothing there can change" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     draft = private_memory(community, ana)
     membership_of(ana, community).leave!
     community.archive!
@@ -119,6 +137,9 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "keeps the page on the 89th day after leaving" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     draft = private_memory(community, ana)
     travel_to(89.days.ago) { membership_of(ana, community).leave! }
     sign_in(ana)
@@ -129,6 +150,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "answers a page past its 90 days, in a closed or suspended community, someone else's, or a current member's as one that never was" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     bens = private_memory(community, ben, body: "Ben's draft.")
     membership_of(ben, community).leave!
     old = community_with(ana, name: "Riverside Band")
@@ -150,6 +175,11 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "never deletes someone else's memory or reflection through their own page" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    pat = person_in(community, "Pat", "Lee", :admin)
+
     membership_of(ana, community).leave!
     bens = private_memory(community, ben, body: "Ben's draft.")
     bens_reflection = reflection_by(ben, on: community_memory(community, pat), body: "His.")
@@ -163,6 +193,8 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "asks a signed-out visitor to sign in" do
+    community = lakeside
+
     [ exits_path, exit_path(community), exit_download_path(community) ].each do |path|
       get path
       expect(response).to redirect_to(new_session_path)
@@ -170,6 +202,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "downloads their own words from one community as a page to keep, never anyone else's" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     shared = community_memory(community, ana, body: "The boathouse at dawn.")
     reflection_by(ben, on: shared, body: "Ben was there too.")
     photo_on(shared, by: ana, alt_text: "The dock in fog")
@@ -186,6 +222,9 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "keeps markup out of the downloaded page: words scrubbed, descriptions escaped" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     memory = community_memory(community, ana, body: "Fish & chips <script>alert(1)</script>")
     photo_on(memory, by: ana, alt_text: "<img src=x onerror=alert(2)> & more")
     membership_of(ana, community).leave!
@@ -198,6 +237,9 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "links each of their photos to its original, unless moderation has it hidden" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+
     shared = community_memory(community, ana)
     shown = photo_on(shared, by: ana, alt_text: "The dock in fog")
     hidden = photo_on(shared, by: ana, alt_text: "The boathouse")
@@ -213,6 +255,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
   end
 
   it "reads the same number of queries however many memories the page holds" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     community_memory(community, ana, body: "Memory.")
     reflection_by(ana, on: community_memory(community, ben), body: "Reflection.")
     membership_of(ana, community).leave!
@@ -231,6 +277,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
     before { with_real_rate_limits }
 
     it "keeps deleting to a sensible number an hour, without stopping anyone else" do
+      community = lakeside
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       drafts = Array.new(ExitPageScoped::DELETIONS_AN_HOUR + 1) { |i| private_memory(community, ana, body: "Draft #{i}.") }
       bens = private_memory(community, ben, body: "Ben's draft.")
       [ ana, ben ].each { |person| membership_of(person, community).leave! }
@@ -248,6 +298,10 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
     end
 
     it "keeps downloading to a sensible number an hour, without stopping anyone else" do
+      community = lakeside
+      ana = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       [ ana, ben ].each { |person| membership_of(person, community).leave! }
       sign_in(ana)
 

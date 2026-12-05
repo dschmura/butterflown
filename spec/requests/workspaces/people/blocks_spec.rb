@@ -3,15 +3,15 @@ require "rails_helper"
 # Blocking someone from their page, and lifting it there. One step, no reason asked, and the person blocked is never
 # told. /docs/developer/blocks
 RSpec.describe "Blocking someone", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:viewer) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-  let(:ben_here) { membership_of(ben, community) }
-
   describe "on their page and the list of people" do
     def actions = parsed_page.at_css("[data-person-blocking]")
 
     it "offers to block them, and nothing on the viewer's own page" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       sign_in(viewer)
 
       get workspace_person_path(community, ben_here)
@@ -23,6 +23,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "tells the blocker they blocked them, with unblock and tell-the-admins, and marks them on the list for the blocker only" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       Block.create!(workspace: community, blocker: viewer, blocked: ben)
       sign_in(viewer)
 
@@ -44,6 +49,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "says when the block holds in every community, and drops tell-the-admins once they have the report" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       block_in_every_community(viewer, ben)
       BlockReport.create!(workspace: community, reporter: viewer, reported: ben, reason: "other")
       sign_in(viewer)
@@ -55,6 +65,10 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "asks the database the same number of questions for the People list with many blocked people as with one" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+
       Block.create!(workspace: community, blocker: viewer, blocked: ben)
       sign_in(viewer)
       one = selects_for(workspace_people_path(community))
@@ -68,6 +82,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
 
   describe "the block page" do
     it "says what a block does, that they aren't told, and offers every community they share, its hint described" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       sign_in(viewer)
 
       get new_workspace_person_block_path(community, ben_here)
@@ -82,6 +101,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "sends someone already blocked, here or for every community, back to the person's page" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       Block.create!(workspace: community, blocker: viewer, blocked: ben)
       sign_in(viewer)
       get new_workspace_person_block_path(community, ben_here)
@@ -96,6 +120,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
 
   describe "blocking" do
     it "blocks them here, asks no reason, tells nobody, and then asks whether the admins should know" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       ben_here
       sign_in(viewer)
 
@@ -112,6 +141,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "enqueues nothing: no mail, no notice, no job" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       ben_here
       sign_in(viewer)
 
@@ -120,6 +154,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "blocks them in every community they share when the box is ticked" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       sign_in(viewer)
 
       post workspace_person_block_path(community, ben_here), params: { block: { everywhere: "1" } }
@@ -128,6 +167,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "answers a second block the same as the first, keeping one" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       sign_in(viewer)
       post workspace_person_block_path(community, ben_here), params: { block: { everywhere: "0" } }
 
@@ -138,6 +182,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "adds nothing when a block made for every community already holds here" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       block_in_every_community(viewer, ben)
       sign_in(viewer)
 
@@ -148,6 +197,9 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "lets a member block an admin, and an admin block a member" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+
       admin = person_in(community, "Pat", "Lind", :admin)
       sign_in(viewer)
       post workspace_person_block_path(community, membership_of(admin, community))
@@ -158,6 +210,9 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "answers yourself, someone who left, another community's member and an unknown id alike: not found" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+
       sign_in(viewer)
       left_here = membership_of(person_in(community, "Cleo", "Marsh"), community)
       left_here.leave!
@@ -173,7 +228,7 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
   end
 
   describe "who may reach the blocking pages at all" do
-    def requests(person)
+    def requests(person, community:)
       [
         -> { get new_workspace_person_block_path(community, person) },
         -> { post workspace_person_block_path(community, person) },
@@ -184,36 +239,46 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
       ]
     end
 
-    def answers(person) = requests(person).map { |request| answer_of { instance_exec(&request) } }
+    def answers(person, community:) = requests(person, community:).map { |request| answer_of { instance_exec(&request) } }
 
     it "turns a guest away with the community's refusal, as the people pages do" do
+      community = lakeside
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       guest = person_in(community, "Dev", "Patel", :viewer)
       sign_in(guest)
       people_answer = answer_of(workspace_people_path(community))
 
-      expect(answers(ben_here).uniq).to eq([ people_answer ])
+      expect(answers(ben_here, community:).uniq).to eq([ people_answer ])
       expect(Block.count + BlockReport.count + BlockPrompt.count).to eq(0)
     end
 
     it "answers someone who isn't in the community as for a community that isn't there" do
+      community = lakeside
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       ben_here
       sign_in(create(:membership, workspace: create(:workspace)).user)
 
-      expect(answers(ben_here).uniq).to eq([ [ 302, workspaces_url, I18n.t("workspaces.not_found") ] ])
+      expect(answers(ben_here, community:).uniq).to eq([ [ 302, workspaces_url, I18n.t("workspaces.not_found") ] ])
     end
 
     it "asks someone signed out to sign in" do
+      community = lakeside
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       ben_here
 
-      expect(answers(ben_here).map { |answer| answer.first(2) }.uniq).to eq([ [ 302, new_session_url ] ])
+      expect(answers(ben_here, community:).map { |answer| answer.first(2) }.uniq).to eq([ [ 302, new_session_url ] ])
       expect(Block.count).to eq(0)
     end
   end
 
   describe "limits" do
-    let(:limit) { Workspaces::People::BlocksController::CHANGES_AN_HOUR }
-
-    def block_and_unblock(times)
+    def block_and_unblock(times, ben_here:, community:)
       Array.new(times) do |i|
         i.even? ? post(workspace_person_block_path(community, ben_here)) : delete(workspace_person_block_path(community, ben_here))
         flash[:alert]
@@ -221,11 +286,17 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "keeps blocks and unblocks to a sensible number an hour for each person, Settings counting too, and lets them go on later" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+      limit = Workspaces::People::BlocksController::CHANGES_AN_HOUR
+
       with_real_rate_limits
       cleo = person_in(community, "Cleo", "Marsh")
       sign_in(viewer)
 
-      expect(block_and_unblock(limit - 1).compact).to be_empty
+      expect(block_and_unblock(limit - 1, ben_here:, community:).compact).to be_empty
       patch settings_block_path(Block.create!(workspace: community, blocker: viewer, blocked: cleo)), params: { block: { everywhere: "1" } }
       post workspace_person_block_path(community, ben_here)
       expect(flash[:alert]).to eq(I18n.t("workspaces.people.blocks.rate_limited"))
@@ -245,6 +316,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
 
   describe "unblocking from their page" do
     it "lifts the block here, telling nobody" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       Block.create!(workspace: community, blocker: viewer, blocked: ben)
       sign_in(viewer)
 
@@ -256,6 +332,11 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
     end
 
     it "lifts a block made for every community from any of them, and never someone else's block" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+
       block_in_every_community(viewer, ben)
       theirs = Block.create!(workspace: community, blocker: ben, blocked: viewer)
       cleos = Block.create!(workspace: community, blocker: person_in(community, "Cleo", "Marsh"), blocked: ben)
@@ -269,19 +350,29 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
   end
 
   describe "in an archived community" do
-    before do
+    it "still blocks: a block protects the blocker, it posts nothing" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
       ben_here
       community.archive!
       sign_in(viewer)
-    end
 
-    it "still blocks: a block protects the blocker, it posts nothing" do
       post workspace_person_block_path(community, ben_here)
 
       expect(Block.where(blocker: viewer, blocked: ben)).to exist
     end
 
     it "still offers Unblock on their page, and unblocks" do
+      community = lakeside
+      viewer = person_in(community, "Ana", "Ruiz")
+      ben = person_in(community, "Ben", "Okafor")
+      ben_here = membership_of(ben, community)
+      ben_here
+      community.archive!
+      sign_in(viewer)
+
       Block.create!(workspace: community, blocker: viewer, blocked: ben)
 
       get workspace_person_path(community, ben_here)

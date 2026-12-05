@@ -3,11 +3,16 @@ require "rails_helper"
 # The admins' moderation queue: what one admin has to handle in one community, read through Moderation::Queue, so
 # it routes exactly as the model does. /docs/developer/moderation
 RSpec.describe "The moderation queue", type: :request, community_members: true, taking_part: true do
-  include_context "with a moderation cast"
-
   def items_listed(kind) = parsed_page.css("[data-queue='#{kind}'] [data-queue-item]").map { |item| item["data-queue-item"].to_i }
 
   it "lists the open removal requests, flags and block reports routed to the admin, each linking to its page" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
     sam
     request = RemovalRequest.create!(memory_resource: memory.resources.first, requester: ben, recipients: "admins", reason: "It names my brother.")
     flag = Flag.create!(flaggable: memory, flagger: ben, reason: "It mocks a teacher by name.")
@@ -26,6 +31,13 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "leaves out a request sent only to the author, and anything already answered" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
     sam
     RemovalRequest.create!(memory_resource: memory.resources.first, requester: ben, recipients: "author", reason: "Please.")
     Flag.create!(flaggable: memory, flagger: ben, reason: "x").resolve!("kept", by: sam)
@@ -39,6 +51,13 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "words the 3-day clock in the link's description: due, due today, then overdue, the oldest first" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
     sam
     request = RemovalRequest.create!(memory_resource: memory.resources.first, requester: ben, recipients: "admins", reason: "x")
     newer = travel_to(1.day.from_now) do
@@ -60,6 +79,11 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "shows an item about what the admin wrote, saying they can't act on it, and never who raised it" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ben = person_in(community, "Ben", "Okafor")
+
     sam
     own = community_memory(community, pat, body: "My own year.")
     flag = Flag.create!(flaggable: own, flagger: ben, reason: "x")
@@ -73,6 +97,11 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "never shows an admin a block report about them" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ben = person_in(community, "Ben", "Okafor")
+
     sam
     Block.create!(workspace: community, blocker: ben, blocked: pat).report!(reason: "harassment")
     sign_in(pat)
@@ -83,6 +112,12 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "says how many members block someone from three up, never who" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     sam
     blockers = [ ben, person_in(community, "Cleo", "Marsh"), person_in(community, "Dev", "Shah") ]
     blockers.each { |blocker| Block.create!(workspace: community, blocker: blocker, blocked: ana) }
@@ -97,6 +132,12 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "shows the other admins' reveals with who, when and why, never whose memory it was" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     anonymous = community_memory(community, ana, body: "What happened in the boathouse.", anonymous: true)
     flag = Flag.create!(flaggable: anonymous, flagger: ben, reason: "It accuses someone.")
     anonymous.reveal_author_to!(sam, reason: "To ask them to take the name out.", through: flag)
@@ -110,6 +151,10 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "answers a member, a guest and someone from another community as the app refuses anything they can't do" do
+    community = lakeside
+    person_in(community, "Sam", "Hale", :admin)
+    ben = person_in(community, "Ben", "Okafor")
+
     guest = member_in(community, :viewer)
     outsider = member_in(create(:workspace), :admin)
     answers = [ ben, guest ].map do |person|
@@ -124,6 +169,10 @@ RSpec.describe "The moderation queue", type: :request, community_members: true, 
   end
 
   it "reads the same number of queries for a few items as for many" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+
     sam
     make = lambda do |count|
       Array.new(count) do |n|

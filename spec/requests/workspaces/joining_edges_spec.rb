@@ -1,10 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Joining a community, at its edges", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:admin) { member_in(community, :admin) }
-  let(:member_role) { Role.system_default!("member") }
-
   def register(token, **user)
     post magic_link_callback_path(token: token), params: { user: { first_name: "Rosa", last_name: "Lind", **user } }
   end
@@ -19,6 +15,10 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
 
   describe "an invitation that can't be used by the time they sign up" do
     it "makes the account but no membership, when the invitation expired between its page and the sign-up" do
+      community = lakeside
+      admin = member_in(community, :admin)
+      member_role = Role.system_default!("member")
+
       invitation = community.invitations.create!(email: "rosa@example.com", role: member_role, invited_by: admin)
       get accept_invitation_path(token: invitation.token)
       token = MagicLinkToken.create_for_email("rosa@example.com")
@@ -29,6 +29,10 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
     end
 
     it "turns a used invitation away at its page, before any sign-up" do
+      community = lakeside
+      admin = member_in(community, :admin)
+      member_role = Role.system_default!("member")
+
       invitation = community.invitations.create!(email: "rosa@example.com", role: member_role, invited_by: admin)
       invitation.accept!(create(:user, email_address: "rosa@example.com"))
 
@@ -40,6 +44,10 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
   end
 
   it "admits nobody through an invitation meant for another address, so there are no steps to take" do
+    community = lakeside
+    admin = member_in(community, :admin)
+    member_role = Role.system_default!("member")
+
     invitation = community.invitations.create!(email: "rosa@example.com", role: member_role, invited_by: admin)
     someone_else = create(:user, email_address: "ben@example.com")
     sign_in(someone_else)
@@ -53,12 +61,14 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
   end
 
   describe "replays" do
-    let(:newcomer) { create(:user) }
-    let(:membership) { community.admit(newcomer, role: member_role, granted_by: admin) }
-
-    before { sign_in(newcomer) }
-
     it "records the code of conduct once, however often the agreement is sent" do
+      community = lakeside
+      admin = member_in(community, :admin)
+      member_role = Role.system_default!("member")
+      newcomer = create(:user)
+      membership = community.admit(newcomer, role: member_role, granted_by: admin)
+      sign_in(newcomer)
+
       membership.welcomed!
 
       2.times { patch workspace_joining_path(community), params: { step: "guidelines", agree: "1" } }
@@ -68,6 +78,13 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
     end
 
     it "changes nothing when a step is sent again after they finished" do
+      community = lakeside
+      admin = member_in(community, :admin)
+      member_role = Role.system_default!("member")
+      newcomer = create(:user)
+      membership = community.admit(newcomer, role: member_role, granted_by: admin)
+      sign_in(newcomer)
+
       finished(membership)
 
       patch workspace_joining_path(community), params: { step: "welcome" }
@@ -81,17 +98,17 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
   end
 
   describe "the gate" do
-    let(:author) { member_in(community) }
-    let(:memory) { community_memory(community, author) }
-    let(:newcomer) { create(:user) }
-
-    before do
+    it "says why it sent them to the steps, unless a notice on its way already does" do
+      community = lakeside
+      admin = member_in(community, :admin)
+      member_role = Role.system_default!("member")
+      author = member_in(community)
+      memory = community_memory(community, author)
+      newcomer = create(:user)
       memory
       community.admit(newcomer, role: member_role, granted_by: admin)
       sign_in(newcomer)
-    end
 
-    it "says why it sent them to the steps, unless a notice on its way already does" do
       get workspace_path(community)
       expect(flash[:notice]).to eq(I18n.t("sessions.create.success"))
       expect(flash[:finish_joining]).to be_nil
@@ -106,6 +123,16 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
     end
 
     it "holds every kind of page and request in the community" do
+      community = lakeside
+      admin = member_in(community, :admin)
+      member_role = Role.system_default!("member")
+      author = member_in(community)
+      memory = community_memory(community, author)
+      newcomer = create(:user)
+      memory
+      community.admit(newcomer, role: member_role, granted_by: admin)
+      sign_in(newcomer)
+
       requests = {
         "edit" => -> { get edit_workspace_memory_path(community, memory) },
         "flag" => -> { get new_workspace_flag_path(community, flaggable_type: "Memory", flaggable_id: memory.id) },
@@ -125,28 +152,32 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
   end
 
   describe "Save as draft" do
-    let(:author) { member_in(community) }
-
-    before { sign_in(author) }
-
-    def draft_with(visibility:, person_ids: [])
+    def draft_with(visibility:, person_ids: [], community:)
       post workspace_memories_path(community), params: { draft: "1", memory: { visibility: visibility, person_ids: [ "", *person_ids ],
         own_resources_attributes: { "0" => { kind: "written_reflection", words: "The cedar boathouse." } } } }
     end
 
     it "keeps a memory meant for the whole community to its author" do
-      draft_with(visibility: "community")
+      community = lakeside
+      author = member_in(community)
+      sign_in(author)
+
+      draft_with(visibility: "community", community:)
 
       expect(Memory.unscoped.sole.visibility).to eq("only_me")
       expect(Memory.visible_to(member_in(community))).to be_empty
     end
 
     it "saves the draft whatever people were chosen, someone hidden or no member at all among them" do
+      community = lakeside
+      author = member_in(community)
+      sign_in(author)
+
       stranger = create(:user)
       blocked = member_in(community)
       Block.create!(workspace: community, blocker: author, blocked: blocked)
 
-      draft_with(visibility: "specific_people", person_ids: [ blocked.id.to_s, stranger.id.to_s ])
+      draft_with(visibility: "specific_people", person_ids: [ blocked.id.to_s, stranger.id.to_s ], community:)
 
       memory = Memory.unscoped.sole
       expect(memory).to have_attributes(visibility: "only_me", person_ids: [])

@@ -3,11 +3,11 @@ require "rails_helper"
 # Leaving a community from its leave page: what happens, the choice to take your name off, and where your own
 # memories wait. A community's only owner is told why they can't go yet. /docs/developer/leaving
 RSpec.describe "Leaving a community", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let!(:owner) { owner_in(community) }
-  let(:ana) { person_in(community, "Ana", "Ruiz") }
-
   it "says what leaving does, then leaves, keeping the name on what they shared" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     memory = community_memory(community, ana, body: "The boathouse at dawn.")
     sign_in(ana)
 
@@ -25,6 +25,10 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
   end
 
   it "takes their name off what they shared when they ask" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     memory = community_memory(community, ana)
     sign_in(ana)
 
@@ -35,6 +39,9 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
   end
 
   it "tells a community's only owner to choose someone first, and keeps them" do
+    community = lakeside
+    owner = owner_in(community)
+
     sign_in(owner)
 
     get new_workspace_leaving_path(community)
@@ -48,6 +55,9 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
   end
 
   it "counts only an owner who is still there: one who left, or whose account waits to be deleted, doesn't" do
+    community = lakeside
+    owner = owner_in(community)
+
     gone = person_in(community, "Sam", "Hale", :owner)
     pending = person_in(community, "Rosa", "Diaz", :owner)
     membership_of(gone, community).leave!
@@ -61,6 +71,9 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
   end
 
   it "lets an owner go when the community has another" do
+    community = lakeside
+    owner = owner_in(community)
+
     person_in(community, "Sam", "Hale", :owner)
     sign_in(owner)
 
@@ -71,6 +84,9 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
   end
 
   it "answers someone outside the community as for a community that never was" do
+    community = lakeside
+    owner_in(community)
+
     sign_in(create(:user))
     expected = answer_of(new_workspace_leaving_path("no-such-place"))
 
@@ -81,12 +97,19 @@ RSpec.describe "Leaving a community", type: :request, community_members: true, t
   end
 
   it "asks a signed-out visitor to sign in" do
+    community = lakeside
+    owner_in(community)
+
     get new_workspace_leaving_path(community)
 
     expect(response).to redirect_to(new_session_path)
   end
 
   it "keeps leaving to a sensible number an hour" do
+    community = lakeside
+    owner_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+
     with_real_rate_limits
     sign_in(ana)
     communities = Array.new(Workspaces::LeavingsController::LEAVES_AN_HOUR) { |i| community_with(ana, name: "Club #{i}") }

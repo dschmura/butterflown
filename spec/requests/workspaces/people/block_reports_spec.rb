@@ -3,16 +3,15 @@ require "rails_helper"
 # After blocking, the blocker is asked whether the admins should know. Only a yes stores a reason.
 # /docs/developer/blocks, /docs/developer/moderation
 RSpec.describe "Telling the admins about a block", type: :request, community_members: true, taking_part: true do
-  let(:community) { lakeside }
-  let(:viewer) { person_in(community, "Ana", "Ruiz") }
-  let(:ben) { person_in(community, "Ben", "Okafor") }
-  let(:ben_here) { membership_of(ben, community) }
-
-  before { person_in(community, "Pat", "Lind", :admin) }
-
-  def send_report(**fields) = post(workspace_person_block_report_path(community, ben_here), params: { block_report: fields })
+  def send_report(ben_here:, community:, **fields) = post(workspace_person_block_report_path(community, ben_here), params: { block_report: fields })
 
   it "says they blocked them first, then asks, saying they never have to and that a report carries their name" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -29,6 +28,12 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "offers sending and declining as two buttons of the same weight in the one form" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -43,6 +48,12 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "stores nothing when they decline, whatever the form held, and says so" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -55,6 +66,12 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "sends the report to the admins with the reason and note, and the blocker's name" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
@@ -69,19 +86,31 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "covers a block made for every community, from another one" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     block_in_every_community(viewer, ben)
     sign_in(viewer)
 
-    send_report(reason: "harassment")
+    send_report(reason: "harassment", ben_here:, community:)
 
     expect(BlockReport.sole.workspace).to eq(community)
   end
 
   it "asks again for a reason when none is chosen, keeping the note, the error linked to the first reason" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
-    send_report(note: "Keeps writing.")
+    send_report(note: "Keeps writing.", ben_here:, community:)
 
     expect(response).to have_http_status(:unprocessable_content)
     summary = parsed_page.at_css("[data-slot='error-summary']")
@@ -92,10 +121,16 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "keeps a note to a sensible length" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
 
-    send_report(reason: "other", note: "a" * (BlockReport::NOTE_LIMIT + 1))
+    send_report(reason: "other", note: "a" * (BlockReport::NOTE_LIMIT + 1), ben_here:, community:)
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(parsed_page.text).to include(I18n.t("activerecord.errors.models.block_report.attributes.note.too_long", count: BlockReport::NOTE_LIMIT))
@@ -103,25 +138,37 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "keeps one open report about a person: a second says the admins already have it" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     sign_in(viewer)
-    send_report(reason: "harassment")
+    send_report(reason: "harassment", ben_here:, community:)
 
     get new_workspace_person_block_report_path(community, ben_here)
 
     expect(response).to redirect_to(workspace_person_path(community, ben_here))
     expect(flash[:notice]).to eq(I18n.t("workspaces.people.block_reports.already", name: "Ben Okafor"))
-    send_report(reason: "other")
+    send_report(reason: "other", ben_here:, community:)
     expect(BlockReport.count).to eq(1)
   end
 
   it "answers two reports arriving together the same way, the database keeping one" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     Block.create!(workspace: community, blocker: viewer, blocked: ben)
     BlockReport.create!(workspace: community, reporter: viewer, reported: ben, reason: "harassment")
     allow(BlockReport).to receive(:open).and_return(BlockReport.none)
     sign_in(viewer)
 
-    send_report(reason: "other")
+    send_report(reason: "other", ben_here:, community:)
 
     expect(response).to redirect_to(workspace_person_path(community, ben_here))
     expect(flash[:notice]).to eq(I18n.t("workspaces.people.block_reports.already", name: "Ben Okafor"))
@@ -129,6 +176,12 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "answers no block, someone else's block, yourself and an unknown person alike: not found" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    ben_here = membership_of(ben, community)
+    person_in(community, "Pat", "Lind", :admin)
+
     cleo = person_in(community, "Cleo", "Marsh")
     Block.create!(workspace: community, blocker: cleo, blocked: ben)
     sign_in(viewer)
@@ -143,6 +196,10 @@ RSpec.describe "Telling the admins about a block", type: :request, community_mem
   end
 
   it "keeps reports to a sensible number an hour" do
+    community = lakeside
+    viewer = person_in(community, "Ana", "Ruiz")
+    person_in(community, "Pat", "Lind", :admin)
+
     with_real_rate_limits
     sign_in(viewer)
     people = Array.new(Workspaces::People::BlockReportsController::REPORTS_AN_HOUR + 1) do |i|

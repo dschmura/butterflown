@@ -3,11 +3,14 @@ require "rails_helper"
 # An admin's day: the queue, an item, finding out who wrote an anonymous memory, a member's record and the audit
 # log, each AAA in both themes. /docs/developer/moderation
 RSpec.describe "Moderating", type: :system, community_members: true, taking_part: true do
-  include_context "with a moderation cast"
-
-  let(:ana_here) { membership_of(ana, community) }
-
   it "answers a flag from the queue, and finds it in the audit log" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
     flag = flag_on(memory, by: ben)
     sign_in_via_form(pat)
     visit workspace_path(community)
@@ -30,6 +33,12 @@ RSpec.describe "Moderating", type: :system, community_members: true, taking_part
   end
 
   it "asks for a reason before finding out who wrote an anonymous memory, then shows the name on the item alone" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+
     anonymous = community_memory(community, ana, body: "What happened in the boathouse.", anonymous: true)
     flag = flag_on(anonymous, by: ben)
     sign_in_via_form(pat)
@@ -49,6 +58,13 @@ RSpec.describe "Moderating", type: :system, community_members: true, taking_part
   end
 
   it "opens a member's record from the People screen" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    memory = community_memory(community, ana, body: "The regatta, the year it rained.")
+
     flag_on(memory, by: ben)
     sign_in_via_form(pat)
     visit workspace_members_path(community)
@@ -60,6 +76,12 @@ RSpec.describe "Moderating", type: :system, community_members: true, taking_part
   end
 
   it "moves a member to another preset, landing on the record with the change said" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     sign_in_via_form(pat)
     visit workspace_member_record_path(community, ana_here)
 
@@ -73,6 +95,12 @@ RSpec.describe "Moderating", type: :system, community_members: true, taking_part
   end
 
   it "asks for a reason before removing for cause, then removes them" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     sign_in_via_form(pat)
     visit new_workspace_member_removal_for_cause_path(community, ana_here)
 
@@ -88,6 +116,12 @@ RSpec.describe "Moderating", type: :system, community_members: true, taking_part
   end
 
   it "asks the admin to tick that they understand before deleting everything someone posted" do
+    community = lakeside
+    pat = person_in(community, "Pat", "Lind", :admin)
+    sam = person_in(community, "Sam", "Hale", :admin)
+    ana = person_in(community, "Ana", "Ruiz")
+    ana_here = membership_of(ana, community)
+
     community_memory(community, ana, body: "The boathouse.", anonymous: true)
     ana_here.remove_for_cause!(by: sam, reason: "Threats to Ben.")
     sign_in_via_form(pat)
