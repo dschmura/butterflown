@@ -16,6 +16,12 @@
   </td>
   <td class="py-3 px-2">
     <div class="action-group">
+    <% if policy(membership).moderation_history? %>
+      <%= link_to t("workspaces.members.index.record"), workspace_member_record_path(workspace, membership),
+            aria: { label: t("workspaces.members.index.record_aria", name: membership.user.full_name) },
+            data: { turbo_frame: "_top" },
+            class: quiet_link_classes %>
+    <% end %>
     <% if policy(membership).update? %>
       <%= link_to t("workspaces.members.index.edit_role"),
             edit_workspace_member_path(workspace, membership),

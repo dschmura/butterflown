@@ -1,0 +1,24 @@
+<% content_for(:title) { t(".title") } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [ { label: t("exits.show.home", app_name: t("application.name")), href: home_path }, { label: t(".heading") } ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <% if @exit_pages.empty? %>
+    <div class="mt-8"><%= render "shared/empty_state", message: t(".empty") %></div>
+  <% else %>
+    <ul role="list" class="<%= moderation_list_classes %>">
+      <% @exit_pages.each do |page| %>
+        <li class="py-4" data-exit-page="<%= page.workspace.slug %>">
+          <%= link_to page.workspace.name, exit_path(page.workspace), class: quiet_link_classes(flush: true, class: "text-lg"),
+                "aria-describedby": "exit-until-#{page.workspace.id}" %>
+          <p id="exit-until-<%= page.workspace.id %>" class="text-sm text-text-muted"><%= t(".until", date: l(page.ends_on, format: :long), count: page.days_left) %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</div>

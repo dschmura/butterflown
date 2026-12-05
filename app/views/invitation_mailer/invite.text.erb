@@ -1,6 +1,6 @@
 <%= t("invitation_mailer.invite.greeting") %>
 
-<%= t("invitation_mailer.invite.body", inviter: @inviter.email_address, app_name: t("application.name"), role: @role.name) %>
+<%= @workspace.invitation_message_for(inviter: @inviter) %>
 
 <%= t("invitation_mailer.invite.accept_action") %>: <%= @accept_url %>
 

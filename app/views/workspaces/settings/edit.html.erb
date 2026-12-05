@@ -12,6 +12,14 @@
         description: t("settings.pages.workspace_limits_and_plan.description") %>
 
   <div class="mt-8">
+    <%= render "workspaces/settings/welcome_section", workspace: @workspace %>
+  </div>
+
+  <div class="mt-8">
+    <%= render "workspaces/settings/invitation_message_section", workspace: @workspace %>
+  </div>
+
+  <div class="mt-8">
     <%= render "workspaces/settings/capacity_section", workspace: @workspace %>
   </div>
 

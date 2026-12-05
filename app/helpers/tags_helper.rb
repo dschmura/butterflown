@@ -1,0 +1,41 @@
+# The words on a memory's Tags page and in its form. See /docs/developer/tags.
+module TagsHelper
+  Choice = Data.define(:id, :name)
+
+  # What a tag is on, as a heading: the memory itself, or whose reflection.
+  def tag_target_heading(target)
+    return t("workspaces.memories.tags.target.memory") if target.is_a?(Memory)
+    return t("workspaces.memories.tags.target.photo", description: photo_description(target)) if target.kind_photo?
+
+    t("workspaces.memories.tags.target.reflection", credit: credit_label(target.credit))
+  end
+
+  def photo_description(photo) = photo.alt_text.to_s.truncate(60, separator: " ")
+
+  # The same, inside a sentence.
+  def tag_target_name(target)
+    return t("workspaces.memories.tags.target.this_memory") if target.is_a?(Memory)
+
+    tag_target_heading(target)
+  end
+
+  # The community's words, after a first choice that picks none of them, so someone who means to type a new
+  # one is never stuck with a word they chose.
+  def tag_choices(tags) = [ Choice.new(id: "", name: t("workspaces.memories.tags.index.form.none")), *tags.choices ]
+
+  # The word to show chosen: theirs when it was offered, otherwise none.
+  def tag_choice_checked(tags, chosen_id)
+    tags.choices.any? { |tag| tag.id.to_s == chosen_id.to_s } ? chosen_id.to_s : ""
+  end
+
+  # Each refusal links to the field it is about.
+  def tag_form_errors(tagging, tags)
+    tagging.errors.map do |error|
+      href = case error.attribute
+      when :name then "#tagging_name"
+      when :tag_id then tags.choices.any? ? "#tagging_tag_id_#{tags.choices.first.id}" : "#tagging_name"
+      end
+      { message: error.full_message, href: href }
+    end
+  end
+end

@@ -24,7 +24,7 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
     click_button I18n.t("navigation.mobile_menu.open")
     within("[data-mobile-menu-target='menu']") do
       expect(page).to have_link(I18n.t("navigation.all_workspaces"))    # global chrome
-      expect(page).to have_no_link(I18n.t("workspaces.sidebar.projects")) # sub-nav lives in the in-page strip
+      expect(page).to have_no_link(I18n.t("workspaces.sidebar.memories")) # sub-nav lives in the in-page strip
     end
   end
 

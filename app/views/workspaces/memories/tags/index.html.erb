@@ -1,0 +1,80 @@
+<% credit = credit_label(@memory.credit) %>
+<% content_for(:title) { title_with_error_count(t(".title", credit: credit, community: @workspace.name), @tagging) } %>
+<% link = quiet_link_classes %>
+<% may_tag = @tags.targets.any? { |target| may_tag?(target) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit), href: workspace_memory_path(@workspace, @memory) },
+          { label: t(".heading") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <% @tags.targets.each do |target| %>
+    <% key = @tags.key_for(target) %>
+    <% focused = flash[:focus] == "tags-on-#{key}" %>
+    <% heading = tag_target_heading(target) %>
+    <% item = tag_target_name(target) %>
+    <section class="mt-10" aria-labelledby="tags-on-<%= key %>-heading" data-tags-on="<%= key %>">
+      <%= tag.h2 heading, id: "tags-on-#{key}-heading", class: "text-lg font-medium text-text-heading",
+            tabindex: ("-1" if focused), autofocus: focused %>
+      <% taggings = @tags.on(target) %>
+      <% if taggings.empty? %>
+        <p class="mt-2 text-base text-text-body"><%= t(".none") %></p>
+      <% else %>
+        <ul role="list" class="mt-3 divide-y divide-border border-y border-border">
+          <% taggings.each do |tagging| %>
+            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3" data-tagging="<%= tagging.id %>">
+              <p class="text-base text-text-heading" data-tag-name><%= tagging.tag.name %></p>
+              <% if part_policy(tagging).destroy? %>
+                <%= button_to workspace_memory_tag_path(@workspace, @memory, tagging), method: :delete, class: link do %>
+                  <%= t(".remove") %><span class="sr-only"> <%= t(".remove_what", name: tagging.tag.name, item: item) %></span>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if may_tag %>
+    <section class="mt-14" aria-labelledby="add-a-tag-heading">
+      <h2 id="add-a-tag-heading" class="font-serif text-2xl text-text-heading"><%= t(".form.heading") %></h2>
+      <%= form_with model: @tagging, scope: :tagging, url: workspace_memory_tags_path(@workspace, @memory),
+            class: "mt-6 space-y-8", data: { tag_form: "", controller: "server-choice", action: "turbo:morph@document->server-choice#sync" } do |f| %>
+        <%= render UI::ErrorSummaryComponent.new(items: tag_form_errors(@tagging, @tags)) %>
+        <% chosen_target = @tagging.taggable %>
+        <% if @tags.targets.size > 1 %>
+          <%= f.collection_radio_buttons :on, @tags.targets, ->(target) { @tags.key_for(target) }, ->(target) { tag_target_heading(target) },
+                { label: t(".form.target_legend"), checked: @tags.key_for(chosen_target) } %>
+        <% else %>
+          <%= f.hidden_field :on, value: @tags.key_for(@tags.targets.first) %>
+        <% end %>
+        <% if @tags.choices.any? %>
+          <%= render layout: "workspaces/memories/people_filter",
+                locals: { id: "tag-filter", words: "workspaces.memories.tag_filter" } do %>
+            <%= f.collection_radio_buttons :tag_id, tag_choices(@tags), :id, :name,
+                  { label: t("workspaces.memories.tags.index.form.choices_legend"), help: t("workspaces.memories.tags.index.form.choices_hint"),
+                    checked: tag_choice_checked(@tags, @chosen_tag_id) } %>
+          <% end %>
+        <% end %>
+        <%= f.text_field :name, label: (@tags.choices.any? ? t(".form.new_label") : t(".form.first_label")), help: t(".form.new_hint"),
+              maxlength: Tag::NAME_LIMIT, autocomplete: "off", value: @typed_name %>
+        <div class="flex flex-wrap items-center gap-4">
+          <%= f.submit t(".form.submit") %>
+          <%= link_to t(".back"), workspace_memory_path(@workspace, @memory), class: link %>
+        </div>
+      <% end %>
+    </section>
+  <% else %>
+    <p class="mt-14">
+      <%= link_to t(".back"), workspace_memory_path(@workspace, @memory), class: link %>
+    </p>
+  <% end %>
+</div>

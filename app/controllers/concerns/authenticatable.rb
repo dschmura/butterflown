@@ -106,6 +106,7 @@ module Authenticatable
         user_agent: request.user_agent, ip_address: request.remote_ip,
         last_active_at: Time.current, reauthenticated_at: Time.current
       ).tap do |session|
+        # A pending deletion isn't cancelled here: the first page asks (AsksAboutPendingDeletion).
         Current.session = session
         cookies.signed[:session_id] = {
           value: session.id, httponly: true, same_site: :lax,

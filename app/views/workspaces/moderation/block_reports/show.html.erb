@@ -1,0 +1,38 @@
+<% report = @item %>
+<% reported_here = @workspace.memberships.find_by(user: report.reported) %>
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.moderations.show.heading"), href: workspace_moderation_path(@workspace) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", reporter: report.reporter.full_name, reported: report.reported.full_name) %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede", date: l(report.created_at.to_date, format: :long), reported: report.reported.full_name) %></p>
+    <%= render "workspaces/moderation/status", item: report %>
+  </header>
+
+  <section class="mt-10" aria-labelledby="item-reason">
+    <h2 id="item-reason" class="text-xl font-medium text-text-heading"><%= t(".reason_heading") %></h2>
+    <p class="mt-2 text-base text-text-heading" data-reason><%= t("workspaces.people.block_reports.new.reasons.#{report.reason}") %></p>
+    <% if report.note.present? %>
+      <p class="mt-2 max-w-prose text-base leading-relaxed text-text-heading" data-note><%= report.note %></p>
+    <% end %>
+    <% if reported_here && policy(reported_here).moderation_history? %>
+      <%= link_to t(".record", name: report.reported.full_name), workspace_member_record_path(@workspace, reported_here),
+            class: quiet_link_classes(flush: true, class: "mt-4") %>
+    <% end %>
+  </section>
+
+  <% if policy(report).resolve? %>
+    <section class="mt-10" aria-labelledby="item-close">
+      <h2 id="item-close" class="text-xl font-medium text-text-heading"><%= t(".close_heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body" id="close-hint"><%= t(".close_hint") %></p>
+      <%= button_to t(".close"), workspace_moderation_block_report_resolution_path(@workspace, report),
+            class: "btn-primary btn-touch-target mt-4", "aria-describedby": "close-hint" %>
+    </section>
+  <% end %>
+</div>

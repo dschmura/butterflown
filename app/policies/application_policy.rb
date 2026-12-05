@@ -45,6 +45,12 @@ class ApplicationPolicy
     role.permissions.to_h.all? { |permission, enabled| !enabled || can?(permission) }
   end
 
+  # A page asking many policies about one viewer hands over the membership it already found, so it is read
+  # once. Only that user's own, in the current community; the workspace guard in #membership still runs.
+  def known_membership=(found)
+    @membership = found if found&.user_id == user&.id && found&.workspace_id == Current.workspace&.id
+  end
+
   private
 
   def membership

@@ -34,7 +34,7 @@ en:
       aria_label: "%{Workspace} navigation"
       section_label: "%{Workspace}"
       strip_heading: "%{Workspace}"
-      overview: "Overview"
+      memories: "Memories"
       projects: "%{Projects}"
       settings: "Settings"
     plans:
@@ -57,7 +57,6 @@ en:
       row:
         switch: "Switch"
         leave: "Leave"
-        leave_confirm: "Leave %{workspace_name}? You'll lose access to its %{projects} and members. This can be reversed only by being re-invited."
         member:
           one: "1 member"
           other: "%{count} members"

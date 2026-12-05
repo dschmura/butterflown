@@ -1,0 +1,44 @@
+---
+title: Browsing and search
+description: Finding memories in a community — Browse, the feed filtered by tags, a memory's tags as links, searching words that are encrypted at rest, and the follow picker's search
+keywords: browse search find filter feed tag tags words encrypted query follow picker older memories rate limit
+---
+
+# Browsing and search
+
+Every way of finding memories starts from `Memory.visible_to(viewer)` and only narrows it, so nothing found is anything the viewer couldn't already open. Each page leaves out memories by people the viewer blocked, as the feed does.
+
+## Browse
+
+`/workspaces/:slug/browse` (`Workspaces::BrowsesController`), for anyone who may read the feed, guests too:
+
+- **Search**, a GET form to the search page below.
+- **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200), shown by name), each a link to the feed filtered by it. A word only on what they can't see isn't listed ([Tags](tags)). A word only on memories by someone they blocked is listed, since they can still open those memories, and its feed shows none of them, as the feed never does. A "Find a tag" box narrows them.
+- **People**, a link to [People](people), for members only.
+
+## The feed, filtered by tags
+
+`/workspaces/:slug?tag=ID` (or `tag[]=` for several, all needed) is the feed through `Memory.browse_for(viewer, tags:)`. A box above it says what it is filtered by, with "Show every memory".
+
+A tag the viewer doesn't know (on nothing they can see, another community's, or one that never was), or more than `Tagging::PER_ITEM` at once, is answered as not found, alike, and the answer never names it. So a guessed id never says that a word exists or what it is.
+
+## A memory's tags
+
+On a memory's page each tag, on the memory, a reflection or a photo, is a link to the feed filtered by it. Its name is the word followed by "(memories with this tag)", visually hidden, so the link says where it leads out of context (WCAG 2.4.9).
+
+## Searching words
+
+`/workspaces/:slug/search?q=` (`Workspaces::SearchesController`, `Memory::Search`).
+
+- **What it matches:** the words of each part the viewer can see (the memory's, and reflections), a photo's caption and description, and the tags on them, ignoring case, accents and spacing. Never a name: a name would let a search say who wrote an anonymous memory. A part by someone the viewer blocked, which the memory's page folds away, isn't matched either, except an anonymous memory's own words, whose leaving out would say who wrote it.
+- **How:** words are encrypted at rest, so no index can hold them. A search reads the viewer's memories here, newest first, `BATCH` at a time, decrypts and matches, and shows up to `SHOWN` (50) matches, reading no more than `READS` (1,000) memories. It reads one match past a page, so it says older memories may match too only when it found more than it shows or left memories unread, and then suggests a narrower word or a tag. What was typed is read up to `LONGEST` (200) characters.
+- **Shorter than `SHORTEST` (2) letters** finds nothing and says to type more, as a polite status.
+- **After a search** focus lands on the results heading, which says how many matched, or that none did.
+- **Limited:** `SEARCHES_A_MINUTE` (20) a minute a person, counted together with the follow picker's searches (one `SEARCH_SCOPE`); past it, back to Browse with a plain line.
+- The page asks the database the same number of questions for many matches as for one (`spec/requests/workspaces/browsing_spec.rb`).
+
+## The follow picker's search
+
+On the memory form, "This follows from…" lists the newest `Memory::Linking::PICKER_LIMIT` memories the author may follow. With script, a "Find a memory" box above it asks `/workspaces/:slug/follow_choices?q=` (`Workspaces::FollowChoicesController`) once typing pauses, and the list is replaced in its Turbo Frame by the memories whose words match, older ones too, through the same `Memory::Search`, keeping the one already chosen while it stays in sight. A polite status says how many match, emptied first so the same count is announced again. Without script the newest are offered, as before.
+
+The endpoint answers only the form's frame, to whoever may write that memory (`MemoryPolicy#create?` for a new one, `#update?` for their own), on the same allowance as the search page. Once it is spent, the frame goes back to the newest memories and the status says why, so the form never loses its field. Another author's memory, one that never was and a malformed id are all not found. Saving still checks the choice against `Memory.followable_by` ([Memories](memories)), so the list is never the rule.

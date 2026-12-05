@@ -44,10 +44,13 @@ class Invitation < ApplicationRecord
           accept_workspace_invitation!(user)
         end
 
+        # The name and note did their job once the invitee read them; they aren't kept past that.
         update!(
           status: "accepted",
           accepted_by: user,
-          accepted_at: Time.current
+          accepted_at: Time.current,
+          invitee_name: nil,
+          note: nil
         )
       end
     end
@@ -63,6 +66,8 @@ class Invitation < ApplicationRecord
 
     def accept_client_invitation!(user)
       raise NotAcceptable, "Invitation no longer acceptable" unless invitable.kept?
+      # No invitation of any kind brings back someone removed for cause. See /docs/developer/leaving.
+      raise NotAcceptable, "Invitation no longer acceptable" if invitable.workspace.memberships.exists?(user: user, departure: "removed_for_cause")
       raise NotAcceptable, "Clientside is disabled for this project" unless invitable.clientside_enabled?
 
       access = invitable.client_accesses.find_by(user: user)

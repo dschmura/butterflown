@@ -1,0 +1,23 @@
+<% deletes_on = l(Current.user.deletion_due_on, format: :long) %>
+<% content_for(:title) { t(".title") } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-deletes-on><%= t(".lede", date: deletes_on) %></p>
+  </header>
+
+  <div class="mt-8 max-w-prose divide-y divide-border border-y border-border">
+    <section aria-labelledby="cancel-deletion-heading" class="py-6">
+      <h2 id="cancel-deletion-heading" class="text-lg font-medium text-text-heading"><%= t(".cancel_heading") %></h2>
+      <p id="cancel-deletion-hint" class="mt-2 text-base leading-relaxed text-text-body"><%= t(".cancel_hint") %></p>
+      <%= button_to t(".cancel"), deletion_question_path, params: { answer: "cancel" }, class: "btn-primary btn-touch-target mt-4",
+            form: { "aria-describedby": "cancel-deletion-hint" } %>
+    </section>
+    <section aria-labelledby="keep-deletion-heading" class="py-6">
+      <h2 id="keep-deletion-heading" class="text-lg font-medium text-text-heading"><%= t(".keep_heading") %></h2>
+      <p id="keep-deletion-hint" class="mt-2 text-base leading-relaxed text-text-body"><%= t(".keep_hint", date: deletes_on) %></p>
+      <%= button_to t(".keep"), deletion_question_path, params: { answer: "keep" }, class: "btn-secondary btn-touch-target mt-4",
+            form: { "aria-describedby": "keep-deletion-hint" } %>
+    </section>
+  </div>
+</div>

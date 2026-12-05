@@ -32,10 +32,8 @@ module WorkspaceNavHelper
   def workspace_shell_nav_items
     workspace = Current.workspace
     items = [
-      { label: t("workspaces.sidebar.overview"), href: workspace_path(workspace),
-        icon: :home, active: current_page?(workspace_path(workspace)) },
-      { label: t("workspaces.sidebar.projects"), href: workspace_projects_path(workspace),
-        icon: :folder, active: current_page?(workspace_projects_path(workspace)) }
+      { label: t("workspaces.sidebar.memories"), href: workspace_path(workspace),
+        icon: :home, active: current_page?(workspace_path(workspace)) }
     ]
     # The first sub-nav item this user can open, so Settings never refuses (#1153).
     settings = workspace_settings_nav_items

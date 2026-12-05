@@ -1,0 +1,48 @@
+<% credit = credit_label(@memory.credit) %>
+<% own = @comment.author_id == Current.user.id %>
+<% content_for(:title) { title_with_error_count((own ? t(".title_change", community: @workspace.name) : t(".title_take_down", community: @workspace.name)), @comment) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.memories.show.heading", credit: credit), href: workspace_memory_path(@workspace, @memory) },
+          { label: (own ? t(".heading_change") : t(".heading_take_down")) }
+        ] %>
+  </div>
+  <header class="mt-6 mb-10">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= (own ? t(".heading_change") : t(".heading_take_down")) %></h1>
+  </header>
+
+  <% if policy(@comment).update? %>
+    <%= form_with model: @comment, url: workspace_memory_comment_path(@workspace, @memory, @comment), scope: :comment,
+          class: "space-y-6 [&_[data-slot=description]]:text-base" do |f| %>
+      <%= render UI::ErrorSummaryComponent.new(items: @comment.errors.map { |error| { message: error.full_message, href: "#comment_#{error.attribute}" } }) %>
+      <%= f.text_area :body, label: t("workspaces.memories.comments.form.label"), rows: 4, maxlength: 2000 %>
+      <div class="flex flex-wrap items-center gap-4">
+        <%= f.submit t(".save") %>
+        <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(@workspace, @memory, anchor: "comment-#{@comment.id}"),
+              class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+      </div>
+    <% end %>
+  <% else %>
+    <figure class="rounded-lg border border-border bg-surface-raised p-4 sm:p-6">
+      <figcaption class="text-sm font-medium text-text-heading"><%= credit_label(@comment.credit) %></figcaption>
+      <blockquote class="mt-2 max-w-prose font-serif text-lg text-text-heading"><%= @comment.body %></blockquote>
+    </figure>
+  <% end %>
+
+  <% if policy(@comment).destroy? %>
+    <section class="mt-12 border-t border-border pt-8" aria-labelledby="comment-take-down-heading">
+      <h2 id="comment-take-down-heading" class="font-serif text-2xl text-text-heading"><%= (own ? t(".delete_heading") : t(".take_down_heading")) %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= (own ? t(".delete_lede") : t(".take_down_lede")) %></p>
+      <div class="mt-4 flex flex-wrap items-center gap-4">
+        <%= button_to (own ? t(".delete") : t(".take_down")), workspace_memory_comment_path(@workspace, @memory, @comment),
+              method: :delete, class: "btn-outline-danger btn-touch-target" %>
+        <% unless own %>
+          <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(@workspace, @memory, anchor: "comment-#{@comment.id}"),
+                class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+</div>

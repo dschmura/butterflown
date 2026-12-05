@@ -16,6 +16,10 @@
           first connect (import-once, non-extractable). The scope meta stays. %>
       <meta name="form-draft-key" content="<%= Base64.strict_encode64(FormDraftKey.for(Current.user)) %>">
       <meta name="form-draft-scope" content="<%= FormDraftKey.scope_for(Current.user) %>">
+      <% if Current.session %>
+        <meta name="form-draft-session-key" content="<%= Base64.strict_encode64(FormDraftKey.for_session(Current.session)) %>">
+        <meta name="form-draft-session-scope" content="<%= FormDraftKey.session_scope_for(Current.session) %>">
+      <% end %>
     <% end %>
     <%= stylesheet_link_tag "biscuit/biscuit", "data-turbo-track": "reload" %>
     <%# Before :app, whose --lexxy-* token mapping must win. %>

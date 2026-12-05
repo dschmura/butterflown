@@ -1,0 +1,13 @@
+<%# locals: (memory:, workspace:, query: nil, spent: false) -%>
+<%# "This follows from…": the newest memories the author sees, or those matching their search, in a frame the form's
+    search replaces. Its fields belong to the memory form around it. -%>
+<% found = follow_choices(memory, workspace, query: query) %>
+<% chosen = found.choices.find { |_label, value| value == memory.follows_memory_id }&.first %>
+<%= turbo_frame_tag "follow-choices", data: { follow_search_target: "frame", action: "turbo:frame-load->follow-search#loaded" } do %>
+  <%= fields_for :memory, memory do |f| %>
+    <%= f.select :follows_memory_id, found.choices,
+          { include_blank: t("workspaces.memories.form.follows.none"), label: t("workspaces.memories.form.follows.label"),
+            help: chosen ? t("workspaces.memories.form.follows.chosen", choice: chosen) : t("workspaces.memories.form.follows.hint") } %>
+  <% end %>
+  <span hidden data-follow-status="<%= spent ? t("workspaces.follow_choices.rate_limited") : follow_status(query, found.matched) %>"></span>
+<% end %>

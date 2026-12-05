@@ -31,7 +31,7 @@ RSpec.describe "Passwordless-first auth", type: :system do
 
       fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: "New"
       fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"),  with: "Bie"
-      click_button I18n.t("magic_link_callbacks.new_registration.submit")
+      register_through_form
 
       # Wait for registration to complete before querying the DB.
       expect(page).to have_text(I18n.t("magic_link_callbacks.create.registered"))
@@ -64,7 +64,7 @@ RSpec.describe "Passwordless-first auth", type: :system do
       fill_in I18n.t("sessions.passwords.new.password_label"), with: "SecureP@ssw0rd123!"
       click_button I18n.t("sessions.passwords.new.submit")
 
-      expect(page).to have_current_path(root_path)
+      expect(page).to have_current_path(home_path)
     end
 
     it "keeps the address after a wrong password and puts focus on the error summary" do
@@ -76,9 +76,9 @@ RSpec.describe "Passwordless-first auth", type: :system do
       fill_in I18n.t("sessions.passwords.new.password_label"), with: "wrongpassword"
       click_button I18n.t("sessions.passwords.new.submit")
 
-      summary = find("[data-slot='error-summary']", text: I18n.t("sessions.create.failure"))
+      expect(page).to have_css("[data-slot='error-summary']", text: I18n.t("sessions.create.failure"))
       expect(page).to have_field(I18n.t("sessions.new.email_label"), with: user.email_address)
-      expect(summary).to match_selector(":focus")
+      expect_error_summary_focused
     end
   end
 

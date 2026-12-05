@@ -43,6 +43,11 @@ Rails.application.routes.draw do
 
   resource :email_verification_resend, only: [ :create ]
 
+  # Memory photos are served only here, through visibility; see MemoryPhotosController.
+  resources :memory_photos, only: :show do
+    resource :original, only: :show, module: :memory_photos
+  end
+
   resource :magic_link, only: [ :create ]
   resource :password_reset, only: [ :create ] if passwords
   # GET only renders a confirmation; the session is a nested resource whose
@@ -63,13 +68,32 @@ Rails.application.routes.draw do
   # dismiss it (destroy). Both act only on the signed-in user's own session.
   resource :pending_join, only: [ :create, :destroy ]
 
+  # Leaving and deleting an account. /docs/developer/leaving
+  # A former member's own memories and reflections in each community they went from, for 90 days: download or delete.
+  resources :exits, only: %i[index show], param: :slug do
+    scope module: :exits do
+      resources :memories, only: :destroy
+      resources :reflections, only: :destroy
+      resource :download, only: :show
+    end
+  end
+  # Signing in while an account waits to be deleted asks first whether to cancel; then the goodbye.
+  resource :deletion_question, only: %i[show create]
+  resource :farewell, only: :show
+
   namespace :settings do
+    # Deleting your account, after 30 days in which signing in asks whether to cancel.
+    resource :account_deletion, only: %i[new create]
     resource :profile, only: [ :edit, :update ]
     resource :password, only: [ :new, :create, :edit, :update, :destroy ] if passwords
     # show is the picker hub the profile page lazy-loads (#1007).
     resource :avatar, only: [ :show, :update, :destroy ]
     resource :theme_preference, only: [ :edit, :update ]
     resource :notification_preferences, only: [ :edit, :update ]
+    # How you appear when mentioned, chosen for each community you belong to. /docs/developer/mentions
+    resource :mention_settings, only: [ :edit, :update ]
+    # The people you blocked, in every community: widen a block, narrow it, or lift it. /docs/developer/blocks
+    resources :blocks, only: [ :index, :update, :destroy ]
     namespace :preferences do
       resource :timezone, only: [ :update ]
     end
@@ -101,7 +125,11 @@ Rails.application.routes.draw do
     resource :notification_readings, only: :create
   end
 
-  resources :workspaces, param: :slug do
+  # A community's home is its memories: workspace_path opens the feed, not the template's Overview. /docs/developer/screens
+  get "workspaces/:slug", to: "workspaces/memories#index", constraints: { slug: /(?!new\z)[^\/]+/ }
+  # The template's Overview (its activity feed) stays reachable by address, out of the sidebar.
+  get "workspaces/:slug/overview", to: "workspaces#show", as: :workspace_overview
+  resources :workspaces, param: :slug, except: :show do
     scope module: :workspaces do
       # Archived is a state, so it is a singular resource: POST archives, DELETE restores (#1007).
       resource :archival, only: [ :create, :destroy ]
@@ -112,8 +140,44 @@ Rails.application.routes.draw do
         scope module: :members do
           resource :reactivation, only: :create
           resource :ownership_transfer, only: :create
+          # An admin's view of one member: their moderation record, their preset, removing them for cause and
+          # clearing what they posted afterwards. /docs/developer/moderation
+          resource :record, only: :show
+          resource :preset, only: :update
+          resource :removal_for_cause, only: %i[new create]
+          resource :memory_clearing, only: %i[new create]
         end
       end
+      # The admins' side: what they have to handle, each item and what may be done about it, and what admins
+      # did. /docs/developer/moderation
+      resource :moderation, only: :show
+      namespace :moderation do
+        resources :removal_requests, only: :show do
+          scope module: :removal_requests do
+            resource :decision, only: :create
+            resource :hide, only: :create
+            resource :relay, only: %i[new create]
+            resource :reveal, only: %i[new create]
+          end
+        end
+        resources :flags, only: :show do
+          scope module: :flags do
+            resource :resolution, only: :create
+            resource :hide, only: :create
+            resource :reveal, only: %i[new create]
+          end
+        end
+        resources :block_reports, only: :show do
+          scope module: :block_reports do
+            resource :resolution, only: :create
+          end
+        end
+        # A photo an item is about, for those who handle it, whoever else may see it.
+        resources :photos, only: :show
+      end
+      resource :audit_log, only: :show
+      # An admin hiding what they came across, at once, with a reason; another admin decides.
+      resources :direct_hides, only: %i[new create]
       resources :invitations, only: [ :new, :create, :destroy ] do
         scope module: :invitations do
           resource :resend, only: :create
@@ -126,6 +190,53 @@ Rails.application.routes.draw do
       get  "joins/:token", to: "joins#show",   as: :join
       post "joins/:token", to: "joins#create"
       resource :settings, only: [ :edit, :update ]
+      # A new member's first steps: the welcome, the code of conduct, mentions, their profile. /docs/developer/joining
+      resource :joining, only: %i[show update]
+      # Leaving this community, with the choice to take your name off what you shared. /docs/developer/leaving
+      resource :leaving, only: %i[new create]
+      resources :memories, only: %i[show new create edit update destroy] do
+        # Taking part: reflecting, commenting, and hiding a whole memory for yourself. /docs/developer/screens
+        scope module: :memories do
+          resource :reflection, only: %i[new create edit update destroy]
+          resources :comments, only: %i[create edit update destroy]
+          resource :hide, only: %i[new create destroy]
+          # The people mentioned on its parts, and mentioning someone. /docs/developer/mentions
+          resources :mentions, only: %i[index new create destroy]
+          # Its tags and a reflection's: adding one of the community's words or a new one, taking one off. /docs/developer/tags
+          resources :tags, only: %i[index create destroy]
+          # A memory that follows this one, which its upstream author can take off. /docs/developer/memories
+          resources :links, only: :destroy
+        end
+      end
+      # One part of a memory, or a reflection: hiding it for yourself, and keeping your reflection as your own.
+      resources :memory_resources, only: [] do
+        scope module: :memory_resources do
+          resource :hide, only: %i[create destroy]
+          resource :keeping, only: %i[new create]
+        end
+      end
+      resources :removal_requests, only: %i[new create show] do
+        scope module: :removal_requests do
+          resource :answer, only: :create
+          resource :escalation, only: :create
+        end
+      end
+      resources :flags, only: %i[new create]
+      # Finding people and memories: the community's people and each person's page, browsing its tags, and searching
+      # its memories' words, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
+      resources :people, only: %i[index show] do
+        # Blocking them, then telling the admins only if the blocker wants to. /docs/developer/blocks
+        scope module: :people do
+          resource :block, only: %i[new create destroy]
+          resource :block_report, only: %i[new create]
+        end
+      end
+      # Someone blocked in another community, met again here: block them here too, or not. /docs/developer/blocks
+      resources :block_prompts, only: :create
+      resource :browse, only: :show
+      resource :search, only: :show
+      # The memories "This follows from…" offers, narrowed by what the author types. /docs/developer/memories
+      resources :follow_choices, only: :index
       resources :projects, param: :slug do
         scope module: :projects do
           resource :archival, only: [ :create, :destroy ]
@@ -197,7 +308,7 @@ Rails.application.routes.draw do
   # the fork-owned config/routes/app.rb. See /docs/developer/forking.
   draw(:app)
 
-  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
-  # Can be used by load balancers and uptime monitors to verify that the app is live.
-  get "up" => "rails/health#show", as: :rails_health_check
+  # /up: Rails' health check for Kamal and uptime monitors (200 once booted, else 500), also 503 while a photo
+  # original's key is gone (HealthController, /docs/developer/memories).
+  get "up" => "health#show", as: :rails_health_check
 end

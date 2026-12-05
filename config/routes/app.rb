@@ -8,3 +8,12 @@
 # and its name to PAGES.
 root to: "pages#show", defaults: { id: "home" }
 resources :pages, only: :show, path: "", constraints: { id: /about|privacy|contact/ }
+
+# The code of conduct, open to anyone so an invitee can read it before they have an account. /docs/developer/joining
+resource :code_of_conduct, only: :show, path: "code-of-conduct"
+
+# My Butterflown: the signed-in home outside any community. /docs/developer/screens
+resource :home, only: :show
+
+# My mentions: every mention of you, to approve, take your name off or put it back. /docs/developer/mentions
+resources :mentions, only: %i[index update]

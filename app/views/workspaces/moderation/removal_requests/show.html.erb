@@ -1,0 +1,69 @@
+<% request_item = @item %>
+<% item_policy = policy(request_item) %>
+<% whose = moderation_whose(request_item.anonymous? ? nil : request_item.resource_author) %>
+<% content_for(:title) { title_with_error_count(t(".title", community: @workspace.name), request_item) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [
+          { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
+          { label: t("workspaces.moderations.show.heading"), href: workspace_moderation_path(@workspace) },
+          { label: t(".crumb") }
+        ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading">
+      <%= t(".heading", whose: whose) %><% if request_item.open? && request_item.hid_at %><span class="block text-xl text-text-body"><%= t("workspaces.moderation.hidden_now") %></span><% end %>
+    </h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body">
+      <% if request_item.open? %>
+        <%= t(".asked", date: l(request_item.created_at.to_date, format: :long)) %> <%= clock_words(request_item) %>.
+      <% else %>
+        <%= t(".asked_on", date: l(request_item.created_at.to_date, format: :long)) %>
+      <% end %>
+    </p>
+    <%= render "workspaces/moderation/status", item: request_item %>
+  </header>
+
+  <%= render "workspaces/moderation/subject", item: request_item %>
+
+  <% if request_item.handled_by?(Current.user) %>
+    <section class="mt-10" aria-labelledby="item-reason">
+      <h2 id="item-reason" class="text-xl font-medium text-text-heading"><%= t(".reason_heading") %></h2>
+      <p class="mt-2 max-w-prose text-base leading-relaxed text-text-heading" data-reason><%= request_item.reason %></p>
+      <% if item_policy.see_who_raised? %>
+        <p class="mt-2 text-base text-text-body" data-raised-by><%= t(".asked_by", name: request_item.requester.full_name) %></p>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if item_policy.see_author_history? && (history = request_item.author_history) %>
+    <section class="mt-10" aria-labelledby="item-history" data-author-history>
+      <h2 id="item-history" class="text-xl font-medium text-text-heading"><%= t(".history_heading") %></h2>
+      <p class="mt-2 max-w-prose text-base text-text-body">
+        <%= history.answer == "kept" ?
+              t(".history_kept", asked: l(history.asked_at.to_date, format: :long), answered: l(history.answered_at.to_date, format: :long)) :
+              t(".history_silent", asked: l(history.asked_at.to_date, format: :long)) %>
+      </p>
+      <% if history.note.present? %>
+        <p class="mt-2 max-w-prose text-base text-text-heading"><%= t(".history_note", note: history.note) %></p>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if request_item.relayed_at %>
+    <p class="mt-6 max-w-prose text-base text-text-body" data-relayed>
+      <%= request_item.awaiting_relayed_answer? ? t(".relayed_waiting", date: l(request_item.relayed_at.to_date, format: :long)) :
+            t(".relayed", date: l(request_item.relayed_at.to_date, format: :long)) %>
+    </p>
+  <% end %>
+
+  <% if item_policy.decide? %>
+    <%= render "workspaces/moderation/outcome_form", item: request_item,
+          url: workspace_moderation_removal_request_decision_path(@workspace, request_item) %>
+  <% end %>
+
+  <%= render "workspaces/moderation/other_steps",
+        hide_url: (workspace_moderation_removal_request_hide_path(@workspace, request_item) if item_policy.hide_now? && request_item.hid_at.nil?),
+        relay_url: (new_workspace_moderation_removal_request_relay_path(@workspace, request_item) if item_policy.relay?),
+        reveal_url: (new_workspace_moderation_removal_request_reveal_path(@workspace, request_item) if item_policy.reveal? && my_reveal_through(request_item).nil?) %>
+</div>

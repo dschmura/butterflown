@@ -16,7 +16,10 @@
 #   2. Merged coverage floor — workers skip the minimum (each sees ~1/N of
 #      the suite); SimpleCov.collate enforces it on the merged result.
 #
-# Worker count: PARALLEL_TEST_PROCESSORS or the machine's core count.
+# Worker count: PARALLEL_TEST_PROCESSORS when set (CI sets it). Otherwise the
+# core count, less what the machine is already busy with (the 1-minute load
+# average), never under a quarter of the cores: every worker drives its own
+# headless Chrome, and Chromes starved of CPU die mid-run.
 # Plain `bundle exec rspec` remains the single-process reference path.
 #
 # CI sharding (#495): with CI_SHARD_INDEX + CI_SHARD_TOTAL set, this runner
@@ -35,12 +38,14 @@ require_relative "../spec/coverage_config"
 require "json"
 require "fileutils"
 require "pathname"
+require "etc"
 
 class ParallelRspecRunner
   COUNTS_DIR = "tmp/parallel_example_counts"
   DRY_RUN_JSON = "tmp/parallel_rspec_dry_run.json"
   RUNTIME_LOG = "tmp/parallel_runtime_rspec.log"
   SHARD_FILES_LIST = "tmp/shard_files.txt"
+  BROWSER_RECOVERY_DIR = "tmp/browser_recovery"
 
   # Deterministic greedy bin-pack: heaviest file first into the lightest
   # shard. Weight = recorded runtime when present, file size otherwise (the
@@ -57,6 +62,21 @@ class ParallelRspecRunner
       bin[:total] += weight.call(f)
     end
     bins.fetch(index)[:files].sort
+  end
+
+  # nil means "leave it to parallel_tests", which reads PARALLEL_TEST_PROCESSORS itself.
+  def self.worker_count(cores:, load:, override:)
+    return nil unless override.to_s.empty?
+    return cores if load.nil?
+
+    (cores - load.floor).clamp([ cores / 4, 1 ].max, cores)
+  end
+
+  def self.load_average
+    text = File.exist?("/proc/loadavg") ? File.read("/proc/loadavg") : `sysctl -n vm.loadavg 2>/dev/null`
+    text[/\d+(\.\d+)?/]&.to_f
+  rescue StandardError
+    nil
   end
 
   def initialize(counts_dir: COUNTS_DIR, dry_run_json: DRY_RUN_JSON)
@@ -79,6 +99,31 @@ class ParallelRspecRunner
     else
       enforce_coverage!
     end
+  end
+
+  # This run's worker count, the parallel_tests flag that sets it, and why. With
+  # PARALLEL_TEST_PROCESSORS set there is no flag: parallel_tests reads it itself.
+  def workers
+    cores = Etc.nprocessors
+    override = ENV["PARALLEL_TEST_PROCESSORS"]
+    load = self.class.load_average
+    count = self.class.worker_count(cores: cores, load: load, override: override)
+    return [ Integer(override), [], "PARALLEL_TEST_PROCESSORS" ] unless count
+
+    [ count, [ "-n", count.to_s ], "#{cores} cores, load #{load ? format('%.1f', load) : 'unknown'}" ]
+  end
+
+  # Every browser restart and retry the workers made (spec/support/browser_recovery.rb), in one place,
+  # so a run that needed them says so.
+  # The proof spec's deliberate deaths stay in the logs but not here, so this block always means a real one.
+  def report_browser_recovery(dir = BROWSER_RECOVERY_DIR)
+    events = Dir[File.join(dir, "*.log")].sort
+      .flat_map { |file| File.readlines(file, chomp: true).map { |line| JSON.parse(line) } }
+      .reject { |event| event["note"] == "deliberate" }
+    return if events.empty?
+
+    puts "==> Browser recovery: #{events.size} event(s) (#{dir})"
+    events.each { |event| puts "    #{event.values_at('kind', 'spec', 'error', 'outcome').compact.join(' | ')}" }
   end
 
   def shard?
@@ -134,6 +179,7 @@ class ParallelRspecRunner
     FileUtils.rm_rf(@counts_dir)
     FileUtils.rm_rf("coverage") # stale worker resultsets would pollute the merge
     FileUtils.rm_f(@dry_run_json)
+    FileUtils.rm_rf(BROWSER_RECOVERY_DIR) # each run reports only its own restarts and retries
   end
 
   # nil = the whole suite (local path); an array = this shard's file slice.
@@ -216,12 +262,17 @@ class ParallelRspecRunner
     # Plain Ruby: this script runs outside Rails, so no ActiveSupport here.
     replaying = !ENV["SEED"].to_s.empty?
     seed = replaying ? ENV["SEED"] : rand(100_000).to_s
-    puts "==> Ordering seed: #{seed}  (replay with SEED=#{seed} bin/parallel-rspec"          " — reproduces ordering, not necessarily data)"
+    # The worker count is part of the replay: grouping by file size only reproduces with the same count.
+    count, worker_args, reason = workers
+    puts "==> Workers: #{count} (#{reason}; set PARALLEL_TEST_PROCESSORS to choose)"
+    puts "==> Ordering seed: #{seed}  (replay with SEED=#{seed} PARALLEL_TEST_PROCESSORS=#{count} " \
+         "bin/parallel-rspec — reproduces ordering and grouping, not necessarily data)"
 
     grouping = replaying ? [ "--group-by", "filesize" ] : []
-    system("bundle", "exec", "parallel_rspec", *targets, *grouping,
-           "--test-options", "-f progress --seed #{seed}") ||
-      abort("parallel-rspec: spec failures (see output above; SEED=#{seed})")
+    passed = system("bundle", "exec", "parallel_rspec", *targets, *grouping, *worker_args,
+                    "--test-options", "-f progress --seed #{seed}")
+    report_browser_recovery
+    abort("parallel-rspec: spec failures (see output above; SEED=#{seed})") unless passed
   end
 
   def enforce_coverage!

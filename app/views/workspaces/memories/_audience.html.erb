@@ -1,0 +1,6 @@
+<%# locals: (memory:) -%>
+<% label = { "only_me" => t("workspaces.memories.audience.only_me"),
+             "specific_people" => t("workspaces.memories.audience.specific_people") }[memory.visibility] %>
+<% if label %>
+  <%= ui :badge, label, variant: :soft, tone: :neutral %>
+<% end %>

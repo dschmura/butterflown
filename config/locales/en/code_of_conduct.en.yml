@@ -1,0 +1,71 @@
+# The words of the code of conduct. Changing them means a new CodeOfConduct::VERSION.
+en:
+  code_of_conducts:
+    show:
+      title: "Code of Conduct"
+      heading: "%{app_name} Code of Conduct"
+      version: "This version took effect on %{date}."
+      intro:
+        - "%{app_name} communities hold shared memories of a school, a program, a place or a time. Those memories belong to the people who lived them. This code of conduct is about how we treat each other as we look after those memories together."
+        - "It asks more of you than not causing harm. Keeping a community healthy is everyone’s job, not only the admins’."
+      commitments:
+        heading: "What we commit to"
+        items_html:
+          - "<strong>Respect everyone, and stand up to bigotry.</strong> Everyone belongs here, whatever their identity, background, ability, appearance or personal characteristics. Racism, sexism, homophobia, transphobia and other bigotry don’t. Don’t post it, and when you see it, flag it."
+          - "<strong>Make room for other people’s memories.</strong> Different people will remember the same day differently. Add your reflection beside someone else’s memory; don’t mock it, and don’t try to correct it or argue with it."
+          - "<strong>Give feedback that is specific, constructive and kind.</strong> Settle disagreements by talking, not by sarcasm, threats, or shaming someone in front of the community."
+          - "<strong>Keep sexual content in context.</strong> Sexuality is part of life, and some memories involve it: who you loved, coming out, or harm you lived through. Those stories belong here. Explicit sexual descriptions or images don’t, and neither do sexual comments about other people. Never sexualize anyone who was a minor at the time. Telling what was done to you is not that."
+          - "<strong>Listen to people whose experience was different from yours,</strong> even of the same time and place. A place that was good to you may have been hard for someone else, and both can be true. Ask questions to understand, not to argue."
+          - "<strong>Notice your own blind spots</strong> and work to correct them."
+          - "<strong>Look after the community, not only your own stories.</strong> Welcome new members, notice who’s quiet or missing, and help keep this a place people want to come back to."
+      stories:
+        heading: "Other people’s stories"
+        items_html:
+          - "<strong>A mention is a question.</strong> When you mention someone in a memory, you’re asking them to be part of it. Each person chooses how mentions work for them: they can approve each one before their name shows, or let their name show straight away. Either way, they can take their name off later."
+          - "<strong>Don’t share private things about other people, now or from the past:</strong> where they live, how to reach them, their health, or anything told to you in confidence."
+          - "<strong>Respect the choices people make about themselves and what they share.</strong> That includes “remove my name”, a withdrawn mention, a block, and a memory shared only with a few people. Don’t work around them, whether with another account or by asking someone else to pass things along."
+          - "<strong>Answer a removal request in good faith.</strong> It’s a request, not an attack."
+      anonymity:
+        heading: "Anonymity"
+        paragraphs:
+          - "You can post anonymously so that you can share what’s hard to share under your own name. Anonymity is not cover for attacking, outing or harassing anyone, and anonymous posts follow every rule in this code."
+          - "An admin can find out who posted something anonymously only when it has been flagged, or someone has asked the admins to remove it, and only while that is still open. They must record a reason for the decision. Each time it happens, it’s logged and the other admins can see it."
+      admins:
+        heading: "What we expect of admins"
+        lede: "Admins are trusted with a lot: sensitive reports, the reasons people get removed, and sometimes who posted something anonymously. They are also members, sharing their own memories like everyone else. We ask them to:"
+        items_html:
+          - "<strong>Use the power of their role for the benefit of the community,</strong> never for themselves, and only as far as the situation requires."
+          - "<strong>Keep confidences.</strong> Reports, removal reasons and who posted something anonymously stay with the admins, and are used only to handle the matter they came from."
+          - "<strong>Step back from anything they are part of,</strong> and leave it to the other admins without trying to sway them. When there are no other admins, the people who run %{app_name} handle it."
+          - "<strong>Handle disagreements in a way people can trust,</strong> even when they don’t like the outcome. Hear everyone involved before acting, treat people the same whoever they are, and explain decisions as far as confidences allow."
+        recorded: "Every admin action that affects someone’s place in the community, or reveals who someone is, is recorded."
+      wrong:
+        heading: "When something is wrong"
+        lede: "If you see something that hurts or worries you, here’s what you can do, from the quietest step to the most formal:"
+        items_html:
+          - "<strong>Hide it from your own view.</strong> You stop seeing it, and everyone else still can. Nobody is told, and you can bring it back whenever you like."
+          - "<strong>Ask the author</strong> to change or remove it. If they keep it, you can take your request to the admins. If the author doesn’t answer within 3 days, your request goes to the admins on its own. Meanwhile, you can hide the post from your own view."
+          - "<strong>Ask the admins to remove it</strong> when you’d rather have someone neutral decide."
+          - "<strong>Flag it</strong> if it breaks this code, so the admins can review it."
+        block_html: "If the problem is a person, not a post, you can <strong>block them</strong>. They aren’t told. Afterwards you’ll be asked whether you want the admins to know, and why. You never have to say."
+        answer: "Admins aim to answer within 3 days, and can hide something straight away while they look into it."
+      consequences:
+        heading: "What can happen"
+        lede: "What happens depends on the harm done. Serious harm may skip steps."
+        members_label: "Members:"
+        members:
+          - "An admin talks with you about it."
+          - "An admin asks you to change something you posted, or removes it."
+          - "An admin removes you from the community. You can be invited back later."
+          - "An admin removes you for cause. Your memories that carry your name are hidden, the admins may delete what you posted, and only an admin can bring you back, not an invitation."
+        admins_html: "<strong>Admins:</strong> when an admin breaks this code, and especially when they are the community’s only admin, the people who run %{app_name} step in. They may appoint another member as admin and remove the one who broke the code, or suspend or close the community. If a report about an anonymous post reaches them, they may also find out who posted it."
+      applies:
+        heading: "Where this applies"
+        body: "This code applies everywhere in %{app_name}, including anonymous posts."
+      contact:
+        heading: "Contact"
+        lede: "To reach the people who run %{app_name}:"
+      no_contact: "A way to reach the people who run %{app_name} directly will be listed here."
+      credit:
+        heading: "Credit"
+        body: "This code grows from the Dev Bootcamp Code of Conduct."

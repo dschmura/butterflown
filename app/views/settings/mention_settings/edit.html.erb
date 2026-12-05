@@ -1,0 +1,36 @@
+<% content_for(:title) { t(".title") } %>
+<% control = "mt-1 size-5 shrink-0 border-border-strong text-interactive focus-ring" %>
+<% row = "flex min-h-input cursor-pointer items-start gap-3 text-text-heading" %>
+<% hint = "ms-8 mt-1 max-w-prose text-base text-text-body" %>
+<div class="page-container">
+  <%= render "shared/settings_page_header", title: t(".title"), description: t(".description") %>
+
+  <% if @memberships.empty? %>
+    <%= ui :empty_state, variant: :outlined, class: "mt-8", title: t(".none") %>
+  <% else %>
+    <%= form_with url: settings_mention_settings_path, method: :patch, class: "max-w-prose space-y-10" do |form| %>
+      <% @memberships.each do |membership| %>
+        <fieldset class="space-y-5" data-mention-setting="<%= membership.workspace_id %>">
+          <legend class="text-lg font-semibold text-text-heading"><%= membership.workspace.name %></legend>
+          <% %w[approve okay].each do |setting| %>
+            <% id = "mention-setting-#{membership.workspace_id}-#{setting}" %>
+            <div>
+              <label class="<%= row %>">
+                <%= radio_button_tag "mention_settings[#{membership.workspace_id}]", setting, membership.mention_setting == setting,
+                      id: id, class: control, "aria-describedby": "#{id}-hint" %>
+                <span class="font-medium"><%= t(".#{setting}") %></span>
+              </label>
+              <p id="<%= id %>-hint" class="<%= hint %>"><%= t(".#{setting}_hint", app_name: t("application.name")) %></p>
+            </div>
+          <% end %>
+        </fieldset>
+      <% end %>
+      <p class="max-w-prose text-base text-text-body"><%= t(".photo_note") %></p>
+      <div class="flex flex-wrap items-center gap-4">
+        <%= form.submit t(".save") %>
+        <%= link_to t(".your_mentions"), mentions_path,
+              class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+      </div>
+    <% end %>
+  <% end %>
+</div>

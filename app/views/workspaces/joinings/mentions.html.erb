@@ -1,0 +1,33 @@
+<% control = "mt-1 size-5 shrink-0 border-border-strong text-interactive focus-ring" %>
+<% row = "flex min-h-input cursor-pointer items-start gap-3 text-text-heading" %>
+<% hint = "ms-8 mt-1 max-w-prose text-base text-text-body" %>
+<%= render layout: "workspaces/joinings/step",
+      locals: { membership: @membership, heading: t("workspaces.joinings.mentions.heading") } do %>
+  <p class="mt-4 max-w-prose text-lg text-text-body"><%= t("workspaces.joinings.mentions.lede", community: @workspace.name) %></p>
+
+  <%= form_with url: workspace_joining_path(@workspace), method: :patch, class: "mt-8 max-w-prose space-y-8" do |form| %>
+    <%= hidden_field_tag :step, "mentions", id: nil %>
+    <fieldset class="space-y-5">
+      <legend class="text-base font-medium text-text-heading"><%= t("workspaces.joinings.mentions.legend") %></legend>
+      <% %w[approve okay].each do |setting| %>
+        <div>
+          <label class="<%= row %>">
+            <%= radio_button_tag :mention_setting, setting, @membership.mention_setting == setting,
+                  id: "joining-mention-#{setting}", class: control, "aria-describedby": "joining-mention-#{setting}-hint" %>
+            <span class="font-medium"><%= t("workspaces.joinings.mentions.#{setting}") %></span>
+          </label>
+          <p id="joining-mention-<%= setting %>-hint" class="<%= hint %>"><%= t("workspaces.joinings.mentions.#{setting}_hint", app_name: t("application.name")) %></p>
+        </div>
+      <% end %>
+    </fieldset>
+    <ul role="list" class="space-y-2 ps-6 list-disc text-base text-text-body">
+      <% t("workspaces.joinings.mentions.notes").each do |note| %>
+        <li><%= note %></li>
+      <% end %>
+      <li><%= t("workspaces.joinings.mentions.later_html",
+                link: link_to(t("workspaces.joinings.mentions.settings"), edit_settings_mention_settings_path,
+                  target: "_blank", rel: "noopener", class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded")) %></li>
+    </ul>
+    <%= form.submit t("workspaces.joinings.continue") %>
+  <% end %>
+<% end %>

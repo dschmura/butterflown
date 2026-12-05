@@ -106,7 +106,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       visit workspaces_path
       pinned = page.find("[data-test='current-workspace-row']")
       within(pinned) do
-        expect(page).to have_no_button(I18n.t("workspaces.index.row.leave"))
+        expect(page).to have_no_link(I18n.t("workspaces.index.row.leave"))
       end
     end
 
@@ -115,7 +115,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       visit workspaces_path
       others = page.find("[data-test='other-workspaces-list']")
       within(others) do
-        expect(page).to have_button(I18n.t("workspaces.index.row.leave"))
+        expect(page).to have_link(I18n.t("workspaces.index.row.leave"))
       end
     end
 
@@ -131,7 +131,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       personal_row = page.all("li, [data-test='current-workspace-row']")
                           .find { |el| el.text.include?("Personal") }
       within(personal_row) do
-        expect(page).to have_no_button(I18n.t("workspaces.index.row.leave"))
+        expect(page).to have_no_link(I18n.t("workspaces.index.row.leave"))
       end
     end
 
@@ -140,16 +140,13 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       visit workspaces_path
       others = page.find("[data-test='other-workspaces-list']")
 
-      # Click Leave on the Older workspace. Confirm pattern uses turbo confirm.
-      within(others) do
-        accept_confirm do
-          click_button I18n.t("workspaces.index.row.leave")
-        end
-      end
+      # Leave opens the leave page, which says what leaving does before it happens.
+      within(others) { click_link I18n.t("workspaces.index.row.leave") }
+      expect(page).to have_css("h1", text: I18n.t("workspaces.leavings.new.heading", community: "Older"))
+      click_button I18n.t("workspaces.leavings.new.submit", community: "Older")
 
-      expect(page).to have_current_path(workspaces_path)
-      expect(page).to have_text(I18n.t("workspaces.members.destroy.left", workspace_name: "Older"))
-      # Scoped to main: the flash banner also says "You left Older.".
+      expect(page).to have_text(I18n.t("workspaces.leavings.create.left", community: "Older"))
+      visit workspaces_path
       within("main") do
         expect(page).to have_no_selector("[data-test='other-workspaces-list']", text: "Older")
       end

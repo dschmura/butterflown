@@ -14,14 +14,14 @@ export function draftKeyFor(form, keyValue) {
 // Serializes only DESCENDANT controls (spec: form=-attribute outsiders are
 // excluded from save AND recover). Hidden values are kept — the Rails
 // checkbox hidden-"0" pair is what makes unchecking recoverable — but
-// password fields and data-form-draft-ignore fields are skipped entirely.
+// password fields and data-form-draft-ignore fields (or containers) are skipped.
 export function serializeForm(form) {
   const descendantNames = new Set(
     Array.from(form.querySelectorAll("[name]"), (el) => el.name)
   )
   const skipped = new Set(IGNORED_NAMES)
   form
-    .querySelectorAll("input[type=password], [data-form-draft-ignore]")
+    .querySelectorAll("input[type=password], [data-form-draft-ignore], [data-form-draft-ignore] [name]")
     .forEach((el) => el.name && skipped.add(el.name))
 
   // A named control INSIDE another named control belongs to that control, not
@@ -68,25 +68,30 @@ export function expired(draft, expiresInHours) {
 // re-deliver it, and it must never linger (view-source / Save-Page-As /
 // snapshot / session-replay leak surface).
 
-let keyPromise = null
-let keyDigest = null
+export const KEY_PREFIXES = ["form-draft", "form-draft-session"]
+const keys = Object.fromEntries(KEY_PREFIXES.map((prefix) => [prefix, { promise: null, digest: null }]))
 
-function resolveKey(scopeDigest) {
-  const meta = document.querySelector('meta[name="form-draft-key"]')
+export function scopeFor(prefix) {
+  return document.querySelector(`meta[name="${prefix}-scope"]`)?.content
+}
+
+function resolveKey(prefix, scopeDigest) {
+  const cached = keys[prefix]
+  const meta = document.querySelector(`meta[name="${prefix}-key"]`)
   if (meta) {
     const b64 = meta.content
     meta.remove()
     // Re-import on a scope-digest change (key rotation): the cached key
     // belongs to the OLD digest, and encrypting new-digest drafts with it
     // would strand them — no fresh page load could ever decrypt them.
-    if (!keyPromise || keyDigest !== scopeDigest) {
-      keyPromise = importKey(b64)
-      keyDigest = scopeDigest
+    if (!cached.promise || cached.digest !== scopeDigest) {
+      cached.promise = importKey(b64)
+      cached.digest = scopeDigest
     }
   }
   // Digest changed but no fresh key meta: fail closed (feature off) rather
   // than encrypt under a key the next page load won't have.
-  return keyDigest === scopeDigest ? keyPromise : null
+  return cached.digest === scopeDigest ? cached.promise : null
 }
 
 async function importKey(b64) {
@@ -121,14 +126,15 @@ export default class extends Controller {
   static targets = ["notice", "status"]
   static values = {
     key: String,
-    expiresInHours: { type: Number, default: 48 }
+    expiresInHours: { type: Number, default: 48 },
+    storage: { type: String, default: "local" }
   }
 
   connect() {
     this.disarmed = false
     this.pendingSave = null
-    this.scopeDigest = document.querySelector('meta[name="form-draft-scope"]')?.content
-    resolveKey(this.scopeDigest) // scrub + warm the key cache even if this instance no-ops
+    this.scopeDigest = scopeFor(this.keyPrefix)
+    KEY_PREFIXES.forEach((prefix) => resolveKey(prefix, scopeFor(prefix))) // scrub + warm both keys, even on a no-op
 
     this.boundStorage = this.onStorage.bind(this)
     this.boundFlush = this.flush.bind(this)
@@ -158,6 +164,16 @@ export default class extends Controller {
 
   get enabled() {
     return Boolean(this.scopeDigest) && Boolean(window.crypto?.subtle)
+  }
+
+  // "session" keeps a draft to this tab: it ends when the tab closes, and sign-out sweeps it.
+  // Read lazily, inside the callers' try blocks, because a blocked store throws on access.
+  get store() {
+    return this.storageValue === "session" ? window.sessionStorage : window.localStorage
+  }
+
+  get keyPrefix() {
+    return this.storageValue === "session" ? "form-draft-session" : "form-draft"
   }
 
   get storageKey() {
@@ -234,7 +250,7 @@ export default class extends Controller {
   discard(event) {
     event.preventDefault()
     this.cancelPendingSave()
-    this.safely(() => localStorage.removeItem(this.storageKey))
+    this.safely(() => this.store.removeItem(this.storageKey))
     this.announce(this.statusText("discarded"))
     this.hideNotice()
     this.focusFirstField()
@@ -248,7 +264,7 @@ export default class extends Controller {
       // the draft (zombie-draft panel finding).
       this.cancelPendingSave()
       this.disarmed = true
-      this.safely(() => localStorage.removeItem(this.storageKey))
+      this.safely(() => this.store.removeItem(this.storageKey))
       this.hideNotice()
     } else {
       // 422 re-render already shows the submitted values — suppress the
@@ -290,7 +306,7 @@ export default class extends Controller {
 
   async persist() {
     this.pendingSave = null
-    const key = await resolveKey(this.scopeDigest)
+    const key = await resolveKey(this.keyPrefix, this.scopeDigest)
     if (!key || this.disarmed) return
     const payload = JSON.stringify({ savedAt: Date.now(), data: serializeForm(this.element) })
     const blob = await this.encrypt(key, payload)
@@ -300,23 +316,23 @@ export default class extends Controller {
 
   writeWithQuotaRetry(blob) {
     try {
-      localStorage.setItem(this.storageKey, blob)
+      this.store.setItem(this.storageKey, blob)
     } catch {
       // One sweep-and-retry; a failed write must never leave a STALE draft
       // standing, so on second failure delete this form's entry.
       this.safely(() => this.housekeep())
       try {
-        localStorage.setItem(this.storageKey, blob)
+        this.store.setItem(this.storageKey, blob)
       } catch {
-        this.safely(() => localStorage.removeItem(this.storageKey))
+        this.safely(() => this.store.removeItem(this.storageKey))
       }
     }
   }
 
   async readDraft() {
-    const key = await resolveKey(this.scopeDigest)
+    const key = await resolveKey(this.keyPrefix, this.scopeDigest)
     if (!key) return null
-    const blob = this.safely(() => localStorage.getItem(this.storageKey))
+    const blob = this.safely(() => this.store.getItem(this.storageKey))
     if (!blob) return null
     try {
       const draft = JSON.parse(await this.decrypt(key, blob))
@@ -333,8 +349,8 @@ export default class extends Controller {
   // landed while a stale blob was being rejected. Only delete what we read.
   deleteIfUnchanged(blob) {
     this.safely(() => {
-      if (localStorage.getItem(this.storageKey) === blob) {
-        localStorage.removeItem(this.storageKey)
+      if (this.store.getItem(this.storageKey) === blob) {
+        this.store.removeItem(this.storageKey)
       }
     })
   }
@@ -396,13 +412,13 @@ export default class extends Controller {
   housekeep() {
     this.safely(() => {
       const foreign = []
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const key = localStorage.key(i)
+      for (let i = 0; i < this.store.length; i += 1) {
+        const key = this.store.key(i)
         if (key?.startsWith("draft:v1:") && !key.startsWith(`draft:v1:${this.scopeDigest}:`)) {
           foreign.push(key)
         }
       }
-      foreign.forEach((key) => localStorage.removeItem(key))
+      foreign.forEach((key) => this.store.removeItem(key))
     })
   }
 

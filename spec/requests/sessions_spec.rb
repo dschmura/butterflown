@@ -44,10 +44,10 @@ RSpec.describe "Sessions", type: :request do
     end
 
     context "when the visitor is already signed in" do
-      it "redirects to root with an already-signed-in notice" do
+      it "redirects to My Butterflown with an already-signed-in notice" do
         sign_in(user)
         get new_session_path
-        expect(response).to redirect_to(root_path)
+        expect(response).to redirect_to(home_path)
         expect(flash[:notice]).to eq(I18n.t("authentication.already_signed_in"))
       end
     end
@@ -78,7 +78,7 @@ RSpec.describe "Sessions", type: :request do
           email_address: user.email_address,
           password: "SecureP@ssw0rd123!"
         }
-        expect(response).to redirect_to(root_path)
+        expect(response).to redirect_to(home_path)
         expect(flash[:notice]).to eq(I18n.t("sessions.create.success"))
       end
     end

@@ -1,0 +1,162 @@
+en:
+  activity:
+    kinds:
+      removal_request: "Removal requests"
+      flag: "Flags"
+      block_report: "Block reports"
+      author_reveal: "Author reveals"
+      operator_intervention: "Operator interventions"
+    actions:
+      flag:
+        created: "flagged something"
+        updated: "updated a flag"
+        hidden: "hid something that was flagged"
+        resolved: "resolved a flag"
+      author_reveal:
+        created: "revealed who wrote an anonymous memory"
+        updated: "updated an author reveal"
+      operator_intervention:
+        created: "changed roles here as an operator"
+      membership:
+        memories_cleared: "deleted the memories of someone removed for cause"
+      block_report:
+        created: "reported a block"
+        updated: "updated a block report"
+        resolved: "resolved a block report"
+      removal_request:
+        created: "asked for something to be removed"
+        updated: "updated a removal request"
+        decided: "answered a removal request"
+        hidden: "hid something while a removal request is open"
+        relayed: "passed a removal request on to its author"
+  users:
+    deleted_account:
+      workspace_name: "A deleted account"
+  operator_interventions:
+    removal_reason: "Removed for cause by an operator"
+  activerecord:
+    attributes:
+      memory:
+        anonymous: "Post anonymously"
+        author: "Author"
+        person_ids: "The people you share it with"
+        visibility: "Who can see it"
+      memory/own_resources: &memory_parts
+        alt_text: "The photo's description"
+        body: "Your words"
+        content_warning: "The content warning"
+        photo: "The photo"
+        place: "Where"
+        taken_on: "When"
+      memory/resources: *memory_parts
+      memory_resource:
+        alt_text: "The photo's description"
+        body: "Words"
+        photo: "Photo"
+        content_warning: "Content warning"
+        place: "Where"
+        taken_on: "When"
+    errors:
+      models:
+        memory:
+          attributes:
+            author:
+              not_a_member: "must be a member of this community"
+            anonymous:
+              not_allowed_here: "isn't allowed in this community"
+              has_mentions: "can't be chosen once people are mentioned in this memory"
+            base:
+              community_read_only: "This community is read-only, so new memories can't be added"
+              needs_a_resource: "A memory needs some words or a photo"
+              too_many_photos: "Add up to %{count} photos at a time; save, then add the rest."
+            person_ids:
+              blank: "needs at least one person: choose who to share it with"
+        block:
+          attributes:
+            blocked:
+              yourself: "can't be yourself"
+              not_a_member: "must be a member of this community"
+            blocker:
+              not_a_member: "must be a member of this community"
+        mention:
+          attributes:
+            base:
+              person_or_name: "Mention a person or type a name, not both"
+              anonymous_memory: "Anonymous memories can't mention anyone"
+            mentioned_user:
+              not_mentionable: "can't be mentioned here"
+        membership:
+          attributes:
+            base:
+              removal_reason_required: "Give a reason for removing someone for cause"
+              removed_for_cause: "Someone removed for cause can come back only when an admin reactivates them"
+        memory_access:
+          attributes:
+            user:
+              blocked_by_you: "One of the people you chose is someone you blocked."
+              not_a_member: "One of the people you chose isn’t a member of this community."
+              the_author: "You don’t need to choose yourself: your memory is always yours."
+        comment:
+          attributes:
+            commentable:
+              not_commentable: "must be a memory, or someone's reflection on it"
+            memory:
+              hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added under it"
+        personal_hide:
+          attributes:
+            base:
+              one_target: "must hide one memory or one resource"
+            memory_resource:
+              not_visible: "isn't one you can see"
+            memory:
+              not_visible: "isn't one you can see"
+              your_own: "is yours; you can't hide your own memory from yourself"
+        memory_resource:
+          attributes:
+            memory:
+              hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
+            photo:
+              # A photo's refusal names the photo itself, on the field and in the summary alike.
+              format: "%{message}"
+              content_type_invalid: "The photo isn’t a kind of picture that can be kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
+              file_size_not_less_than: "The photo is over 20 MB, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
+              only_on_a_photo: "A photo belongs on a photo part, not on written words."
+              not_cleaned: "The photo couldn’t be cleaned of its hidden details, so it wasn’t kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
+              too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
+            photo_original:
+              not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
+              must_be_uploaded: "must be uploaded with the memory"
+        removal_request:
+          attributes:
+            memory_resource:
+              not_visible: "isn't one you can see"
+              your_own: "is yours; change or remove it yourself"
+        author_reveal:
+          attributes:
+            memory:
+              not_anonymous: "has its author's name on it already"
+            revealed_by:
+              not_an_admin: "isn't an admin of this community"
+            moderation_item:
+              no_open_item: "must be an open flag or removal request about this memory that reaches you"
+              raised_it: "can't be one you raised yourself"
+        block_report:
+          attributes:
+            base:
+              no_block: "There is no block to report"
+        operator_intervention:
+          attributes:
+            operator:
+              not_an_operator: "isn't an operator"
+              a_member_here: "is a member of this community, so another operator steps in"
+            appointed_as:
+              not_a_promotion: "must be a higher role than the one they have"
+            appointed:
+              not_a_member_here: "must be another current member of this community"
+            removed:
+              not_an_admin_here: "must be a current admin or owner of this community"
+        flag:
+          attributes:
+            flaggable:
+              not_visible: "isn't one you can see"
+              your_own: "is yours; change or remove it yourself"

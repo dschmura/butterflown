@@ -51,7 +51,7 @@ RSpec.describe "Invite-only signup flow", type: :system do
     # New-user registration form: fill in name and submit.
     fill_in I18n.t("magic_link_callbacks.new_registration.first_name_label"), with: "Invited"
     fill_in I18n.t("magic_link_callbacks.new_registration.last_name_label"),  with: "User"
-    click_button I18n.t("magic_link_callbacks.new_registration.submit")
+    register_through_form
 
     expect(page).to have_text(I18n.t("magic_link_callbacks.create.registered"))
 
@@ -118,8 +118,8 @@ RSpec.describe "Invite-only signup flow", type: :system do
     # browser performs a standard POST to /auth/google_oauth2.
     click_button I18n.t("oauth.sign_in_with", provider: "Google")
 
-    # The OAuth callback completes the flow and redirects to root.
-    expect(page).to have_current_path(root_path, wait: 10)
+    # The OAuth callback completes the flow and redirects to My Butterflown.
+    expect(page).to have_current_path(home_path, wait: 10)
 
     new_user = User.find_by(email_address: "oauthinvitee@example.com")
     expect(new_user).to be_present

@@ -6,7 +6,8 @@ class Invitation < ApplicationRecord
     extend ActiveSupport::Concern
 
     # Payload is `status`, so accept/decline/block/revoke kill the token; a resend rotates the bearer token, not this (#951).
-    BLOCK_TOKEN_LIFETIME = 7.days
+    # As long as an invitation lasts (Invitation::LIFETIME), so the email's last link works to its end.
+    BLOCK_TOKEN_LIFETIME = 14.days
 
     included do
       scope :unsuppressed, -> { where(suppressed_at: nil) }

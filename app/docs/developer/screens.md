@@ -1,0 +1,143 @@
+---
+title: Screens
+description: The community's memory feed and the page of one memory, how they read only what the viewer may see, sharing a memory, taking part in one (reflecting, commenting, hiding, asking for removal, flagging, keeping a reflection), My Butterflown, the community accent colour, and the Lakeside School seeds
+keywords: screens feed memory page reading Memory::Feed Memory::Reading credit accent colour theme stone serif seeds Lakeside School development sign in content warning reflect reflection comment take down hide for me undo toast removal request ask to remove answer escalate flag keep as my own Memory::Reflecting MyButterflown SeenThrough actions
+---
+
+# Screens
+
+The pages members use to read and share their community's memories, and My Butterflown, their home outside any community. Reflecting, commenting and the other actions arrive in later slices.
+
+## The feed
+
+A community's home, `/workspaces/:slug` (`workspace_path`), is its memories feed. It lists the memories the viewer may see, newest first, twenty to a page.
+
+The template's Overview and Projects are gone from the community's sidebar, which holds Memories and Settings. Every link and redirect that leads to `workspace_path` now lands on the feed. The Overview page itself (`WorkspacesController#show`, its activity feed) stays reachable by address at `/workspaces/:slug/overview`, so its code and specs keep working; the Projects pages keep their routes.
+
+Inside a community the footer is one quiet line: Privacy, Contact and the copyright. About, Docs and Cookie settings stay in the footer outside communities. Every cookie the app sets is necessary (`config/initializers/biscuit.rb`), so no consent control is needed on these pages; the consent banner still shows wherever Biscuit asks for it.
+
+- It reads `Memory.visible_to(viewer)`, then `hiding_authors_blocked_by(viewer)`: someone you blocked drops out of your feed, but an anonymous memory stays, or the block would say who wrote it. See [memory visibility](/docs/developer/memory-visibility).
+- `Memory::Feed` builds each card from one page of memories: the author's own first written words and first photo the viewer may see, and how many reflections and comments the viewer may see. Every count reads through `MemoryResource.reflections_for` and `Comment.visible_to`, so a number never counts something hidden from the reader.
+- A resource with a content warning shows only its label in the feed. The words and photo wait for the memory's page.
+- A card says "Only you" or "Specific people" when the memory isn't shared with the whole community, so an author can tell a draft at a glance.
+- A card shows its counts only when there is something to count, read as a phrase ("1 reflection, 2 comments").
+- Its "Read the memory" link carries the rest of its name for a screen reader, after the visible words: who it's from, the date, and any content warning.
+- A thin rule in the community's accent tops each card, so each community's feed looks its own.
+
+## A memory's page
+
+`/workspaces/:slug/memories/:id` shows one memory. A memory the viewer can't see answers exactly as one that doesn't exist: the redirect and "not found" message every missing record gets, so the answer never says one is there.
+
+`Memory::Reading` loads what the page shows, all through what the viewer may see:
+
+| On the page | Read through |
+| --- | --- |
+| The author's own words and photos | `MemoryResource.visible_to` |
+| Reflections, each standing on its own with its writer's photos and its comments | `MemoryResource.visible_to`, then `reflection?` |
+| Comments under the memory | `Comment.visible_to` |
+| Names on a resource | `Mention.visible_to`, approved, and only where `name_shown?` |
+| Tags on the memory and on each reflection | `Tagging.visible_to`, shown under each, inside any fold |
+
+- Photos load only from `memory_photo_path`, the photo controller that asks `visible_to` on every request. See [memories](/docs/developer/memories#photos).
+- A photo's date and place show only when its contributor shared them (`details_shown_to?`). The caption sits under the photo; the alt text describes it to someone who can't see it.
+- A resource with a content warning is folded in a `details` element, closed until the reader opens it. No script is involved, so it works with the keyboard and a screen reader as the browser provides.
+- What the viewer blocked is folded behind one line only they see, "Hidden because you blocked this person · Show", a native `details` they can open (`Memory::Reading#folded?`):
+  - the whole body of a memory whose author they blocked;
+  - a blocked person's reflection, with the comments under it;
+  - a blocked person's comment.
+
+  Nothing credited anonymously is ever folded, since the fold would say who wrote it. Only the viewer's own block folds: a block by the writer against the viewer already hides everything through `visible_to`.
+
+### Credits
+
+Every name on these pages comes from a model's `credit` (`Memory::Credit`), shown by `credit_label`: a name, "Name (former member)", "A former member" when they removed their name, or "A community member" for an anonymous memory. A page reads every credit from the community's memberships loaded once, so naming twenty people costs one query, not twenty.
+
+## Sharing a memory
+
+Someone whose preset may post (`MemoryPolicy#create?`) sees a question above the feed, from the list under `workspaces.memories.prompt.questions`, chosen by the day of the year, with a "Share a memory" button. It leads to the form at `/workspaces/:slug/memories/new`; the author changes or deletes a memory from `/workspaces/:slug/memories/:id/edit`, linked from its page.
+
+The form writes through the models, never around them:
+
+- **A new memory** goes through `Workspace#post_memory`, credited to the signed-in author. **A change** goes through `Memory#update`, after `MemoryPolicy#update?`, which only the author passes, whatever their preset has become since: their words and audience stay theirs. Adding a part asks `MemoryPolicy#add_parts?`, which also wants a preset that may post. In an archived or suspended community nobody changes or deletes anything.
+- **While moderation holds it** (a hide in force, or any of the author's parts hidden), the form refuses with a plain line; deleting still works, as deleting settles it.
+- **The author's own parts only.** `Memory::Composing` adds `own_resources`, the author's resources alone, and the form's nested attributes go through it. A part is one of the author's resources: their words, or one photo. An id belonging to someone else's resource, such as their [reflection](/docs/developer/memories#reflections) on the memory, is not found, so the form can never reach it. A memory keeps at least one of the author's parts: removing the last is refused (`needs_a_resource`).
+- **Strong parameters** take the visibility, the guests choice, who may comment and who may reflect, the content warning, the people named, and each part's words or photo fields; a part's kind only when it is added. They never take the author, the community, anything moderation or deletion sets, or `kept_as_memory_id`. In a community that doesn't allow anonymous posting, `anonymous` is dropped from the parameters, and the model would refuse it even if it got through.
+- **Private by default.** A new memory starts "Only me", and the form says so. Each choice of audience explains itself in a sentence.
+- **Save as draft**, beside "Save memory" on a new memory only, saves it as Only me whatever audience was picked (which lets any people chosen go); a hint under the buttons says so. The draft shows under "Your drafts" on My Butterflown, and sharing it later is a change of audience.
+- **Specific people.** The checklist, shown under "Specific people" once it is chosen, is `Workspace#people_to_name(by:)`: the community's current members, less the author and anyone the author blocked. Someone who blocked the author stays listed, as they are on the community's member list, so the list never tells; naming them gives them nothing their block doesn't already fold away. `MemoryAccess` refuses the author themselves, anyone missing or not a member, and anyone the author blocked. A "Find a person" box above the checklist narrows it by name, ignoring case and accents (`people_filter_controller.js`); the rows that don't match step out of view and stay in the form, so someone ticked stays ticked, the count goes to a polite status, and Enter in the box never sends the form. Choosing "Specific people" with nobody ticked asks for someone. Sharing any other way lets the names go, so they never come back on their own; withdrawing from people is changing who can see it.
+- **Who may comment, and who may add a reflection,** are under "More choices": everyone who can see it (the default), or only the author. `CommentPolicy` and `ReflectionPolicy` hold them.
+- **Anonymous**, offered only where the community allows it, explains itself in the code of conduct's words: an admin can find out who posted it only while a flag or a removal request about it is open, with a reason, logged where the other admins can see it.
+- **Photos.** Up to ten at a time (`Memory::Composing::PHOTOS_AT_A_TIME`): "Add another photo" adds a numbered block, announces it and moves to its file field; without script one photo can still be added each save. Each photo's description is needed with it. The caption, when and where sit under "About the photo", and when and where stay private unless "Show when and where with the photo" is ticked. Every photo is cleaned on the server like any upload, so a refusal (over 20 MB, over 100 megapixels, or one that can't be cleaned) comes back on that photo and in the summary as "Photo 3: …", with everything else the author typed kept and nothing stored; only the files must be chosen again, since a browser never refills a file field. A photo's refusals read as whole sentences through a `format` key (`config/initializers/error_messages.rb`).
+- **Words** are written in a Lexxy editor with the `memory` preset (`app/javascript/memory_editor.js`). It has no uploads, remote images, tables, code, headings or Markdown. Its toolbar is written out in `_words_editor.html.erb` as words, not icons: Bold, Italic, Link, Quote, Bullets, Numbers. The element is built directly, not with `rich_text_area`, so it never carries a direct-upload or blob address. The toolbar is one tab stop, and a hint under the words (tied to them by `aria-describedby`) says so: "Shift+Tab from here reaches Bold, Italic and the other formatting." The arrow keys move along the toolbar. Each button says whether it's on (`aria-pressed`), shown in heavier type on a filled background as well as colour, with a visible focus ring. A rule separates the inline marks from the blocks. Tab goes back to the words with the format kept. Link opens a labelled dialog: a visible "Web or email address" label, with the hint below it, and the field takes focus. The writing area is 12rem tall, so it stays a reachable target under that dialog. What's kept is in [Words](/docs/developer/memories#words).
+- **A draft of the words** is kept in the tab (`sessionStorage`), under a key for this sign-in ([Drafts of the words](/docs/developer/memories#drafts-of-the-words)). It's tab-only and unreadable after you sign out, but not protected from code running on the page. It ends when the tab closes, after 48 hours, when the memory is saved, or on sign-out, in this tab or another. The notice offering it is a visible chip with Recover and Discard buttons, not a live region alone. It never holds photos: the photos section is left out of the draft, so neither files nor their descriptions are kept.
+- **What a member writes stays out of the logs:** words, descriptions, when and where, the content warning and the people named are filtered parameters.
+- **One content warning** over everything of the author's (`Memory#content_warning=`), previewed as the feed shows it while it's typed. On the memory's page, parts that share one warning fold together behind it.
+- **Deleting** asks first, in plain words: it leaves everyone's view at once, and is gone for good after 90 days, the purge in [memories](/docs/developer/memories). It calls `discard!`, which starts that clock.
+
+## Taking part
+
+Below a memory, each reflection and each comment sits a quiet row of actions: the everyday ones as links (Write a reflection, Comment, Change), the rest under a native "More…" disclosure, each with one sentence from the code of conduct's "When something is wrong": Hide for me, Ask to remove, Flag. Every name starts with its visible words and ends with the item it acts on, visually hidden ("Comment on Dev Mehta's reflection from November 30, 2026"), so a list of links never repeats a name. The disclosure closes on Escape, returning focus to "More…", and on a click elsewhere (`disclosure` controller); "Comment" moves focus into the composer (`field-jump`). On wider screens a comment's row appears on hover or focus, and always on touch. `TakingPartHelper` offers an action only when its policy allows it, so an empty row renders nothing; the action itself is authorized again when it runs. Everything works without script, and nothing is broadcast: each action answers the person who took it, and every state survives a reload.
+
+A page asks a policy about every item it shows. Two things keep that from costing a query per item: `TakingPartHelper#part_policy` hands each policy the viewer's membership, found once (`ApplicationPolicy#known_membership=`, only that user's own, in this community); and a record `Memory::Reading` read through `visible_to` for the viewer remembers it (`SeenThrough#seen_by?`), which the policies accept before asking the database. While it does, a question about it is asked once (`SeenThrough#answer_once`): moderation's hold on the memory, and who has blocked the viewer. A record found any other way, as when an action runs, is checked in full. The open removal requests are read once for the page. `spec/requests/workspaces/memory_page_queries_spec.rb` keeps one reflection and five at the same count.
+
+- **Reflecting** (`/memories/:id/reflection`): the writer's words and photos, written, changed or deleted together through `Memory::Reflecting`, which reaches only the writer's own parts on the memory. It reuses the memory form's photo pieces: up to ten photos, each with its description, refused photos named. `ReflectionPolicy#create?`, `#update?` and `#destroy?` decide; a reflection is always credited by name, even on an anonymous memory. While moderation holds the memory or hides a part of theirs, changing is refused in a plain line and deleting still works. Deleting takes their words, their photos and the comments under it.
+- **Commenting**: a composer under the memory and under each reflection, shown only when `CommentPolicy#create?` allows (the memory's comment rule, the preset, a block by the reflection's writer, moderation's hold). A comment goes under a reflection only if that reflection is on this memory and in sight. Its writer changes it; its writer, the memory's author or the reflection's writer takes it down, from a page that shows it and asks once (`CommentPolicy#edit?`).
+- **Hide for me** (`PersonalHidePolicy`): a reflection goes at once; a whole memory asks first, saying its reflections and comments go with it, including later ones. Either way the next page starts with a notice in a polite status region, "Undo" focused, which stays until closed (`shared/_undo_notice`), and "Hidden by you" on My Butterflown lists each with "Show again", so closing it loses nothing.
+- **Ask to remove** (`RemovalRequest`): about the memory's words or one photo, or a reflection; to the author or to the admins, each route explained in a sentence; with a reason; with "also hide it from me" ticked unless they untick it. A request about an anonymous memory's own part goes to the admins only, and the form never offers the author route. The author finds it under "Asked of you", reads the reason (never who asked: `RemovalRequestPolicy#show?`), sees the deadline as a date, and answers "Keep it", with an optional note, or "Remove it", with nothing chosen until they choose; changing it stays theirs to do on their own form. A request about an anonymous memory reaches its author only once an admin relays it, and then only to read: the admins decide it. On the resource, "Someone asked for this to be removed" links to the request when the viewer may read it, and otherwise says the admins have it. The requester sees each request and where it stands under "Your removal requests", and takes a kept or unanswered one to the admins.
+- **Flag** (`Flag`): a memory, a reflection or a comment, with a reason, for the admins. Nothing changes for anyone else. Only a kind `Flag::FLAGGABLE_TYPES` names, and only one the flagger can see, is found; anything else is refused like something they can't see.
+- **Keep as my own memory**: "Reflections you can keep" on My Butterflown lists the writer's reflections whose original is out of their sight, as `keepable_by?` decides. The page shows only their own words, says what comes along (their words and their photos) and what doesn't (nothing of the original author's), and says in general terms that a deleted memory, with its reflections, is gone for good 90 days later. It never gives a date or a reason, which would say whether the original was deleted, withdrawn or blocked. They choose "Only me" (the default) or the whole community.
+- **Tags** (`/memories/:id/tags`): see [tags](/docs/developer/tags#screens).
+- **Read-only communities**: in an archived or suspended community nobody reflects or comments, changes or takes down.
+- **Strong parameters** never take who acted, the author, the requester, a recipient beyond the two routes, an outcome, a clock or a hide. An answer is "kept" or "removed", nothing else. Reasons, notes and comment and reflection words are filtered from the logs (`:reason`, `:note`, `:body`).
+- **After a refused form** the page renders at the same address, where Turbo may morph it; `navigation_focus.js` then moves focus to the error summary, only after a refused submission and while focus is parked, as it does after a morphing redirect.
+- **While moderation holds a memory**, a comment under it can't be changed, though its writer can still take it down.
+
+### Linked memories
+
+A memory's page offers "Write a memory that follows from this" to anyone who may post here; it opens the form with that memory chosen under "Follows from". A following memory names what it follows under its heading ("Follows from a memory by …"), and the memory it follows lists "Related memories" as feed cards, each only for a viewer who can see both ([memories](/docs/developer/memories#linked-memories)). Its author can take a link off from there. `Memory::Reading#follows` and `#related` read them, credits preloaded, so five following memories cost what one does.
+
+## My Butterflown
+
+`/home` is where signing in lands for anyone in a community (`ApplicationController#authenticated_home_path`; a deep link still returns the person where they were, and someone in no community yet goes on to set one up), the signed-in home outside any community, twenty memories to a page: the person's drafts (their "Only me" memories) and what they've shared, grouped by community, read through `Memory.visible_to`, so a community they've left drops out. The feed links to it. Taking part adds to it (`MyButterflown`), only from communities the person still belongs to: "Needs you" first, only when it has something ("Mentions", a count of the mentions waiting for their answer with a link to [their mentions](/docs/developer/mentions#screens); "Asked of you"; "Reflections you can keep"); then "Yours" (drafts and shared); then a closed "Set aside" ("Your removal requests", "Hidden by you"). Activity arrives with its slice.
+
+## Colour and type
+
+The direction is quiet, warm and archival, so photos and words carry the page.
+
+- **Warm neutrals.** `_brand.css` maps the neutral tokens to Tailwind's stone family, sets the light page to a warm paper, and puts the dark page and its cards a step apart so a card lifts off the page. Every surface, border and body text colour follows, in both themes.
+- **Memory text in a serif.** Memory words, reflections and page headings use `font-serif`, the system serif stack; interface text stays sans-serif. No web font is loaded.
+- **A community's accent.** Each community has a hue, `primary_color` (0–360), picked on its profile. `Workspace::Accent` turns it into the two OKLCH shades the branded layout cascade reads, `--ws-primary-light` and `--ws-primary-dark`:
+  - It searches for the lightest shade in the light theme, and the darkest in the dark theme, that still reads at 7.2:1 (AAA's 7:1, with room for renderers) as text on the page, on a card, on its own subtle tint, and as a fill under the text it carries.
+  - It lowers chroma until the shade is in sRGB, so what renders is what was measured, never a browser's gamut mapping.
+  - Hues differ in perceived lightness, which is why a fixed lightness failed AAA for greens and yellow-greens. `spec/models/workspace/accent_spec.rb` checks every hue, in both themes.
+  - It measures against the surfaces `_brand.css` paints (`Workspace::Accent::PAPER`, `DARK_PAGE`, `DARK_CARD`); a spec fails if the two drift apart. The focus ring is the accent itself, so it clears 3:1 wherever the text clears 7:1.
+
+A setting screen for the hue comes with community settings.
+
+## Looking around: the Lakeside School seeds
+
+In development, `bin/rails db:seed` plants Lakeside School, a made-up community, from `db/seeds/lakeside.rb`. It plants once; running it again changes nothing. It never runs in test or production.
+
+To sign in as one of them, enter their email at `/session/new` and open the link from `/letter_opener`, where development mail lands. With `AUTH_PASSWORDS=enabled` in `.env`, each also signs in by password with `Lakeside-memories-2026`.
+
+| Person | Email | Role | Preset |
+| --- | --- | --- | --- |
+| Ana Ruiz | `ana@lakeside.test` | Owner | |
+| Ben Okafor | `ben@lakeside.test` | Admin | |
+| Cleo Park | `cleo@lakeside.test` | Member | Contributor |
+| Pat Lindqvist | `pat@lakeside.test` | Member | Participant |
+| Dev Mehta | `dev@lakeside.test` | Member | Reader |
+| Rosa Alvarez | `rosa@lakeside.test` | Guest | |
+| Sam Whitfield | `sam@lakeside.test` | Left the community | |
+
+What they planted:
+
+- Ana's frozen-lake memory with a photo, Ben's reflection on it, and comments under both.
+- Ben's regatta photo with its date and place shared, and Cleo named on it.
+- Cleo's porch memory naming Ben, and an anonymous memory with a content warning.
+- Pat's letter shared with Ana alone, and Ana's private draft.
+- Sam's memory, credited to a former member since Sam left.
+
+Signing in as different people shows the rules at work: Ana sees Pat's letter and her own draft, Rosa sees nothing until a memory is opened to guests, and nobody sees who wrote the anonymous memory.
+
+The photos are soft gradients made when the seeds run, uploaded through the same cleaning as any photo, so no image file ships with the repo.

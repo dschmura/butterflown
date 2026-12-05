@@ -1,0 +1,48 @@
+<%# locals: (entry:, workspace:, plain: false, footer: nil) -%>
+<% memory = entry.memory %>
+<% credit = credit_label(memory.credit) %>
+<% counts = [
+     (t("workspaces.memories.counts.reflections", count: entry.reflection_count) if entry.reflection_count.positive?),
+     (t("workspaces.memories.counts.comments", count: entry.comment_count) if entry.comment_count.positive?)
+   ].compact %>
+<article class="rounded-lg border border-border bg-surface-raised <%= "border-t-[3px] border-t-interactive" unless plain %>"
+         data-memory-card="<%= memory.id %>" aria-labelledby="memory-card-<%= memory.id %>">
+  <div class="p-6">
+    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <h3 id="memory-card-<%= memory.id %>" class="text-base font-medium text-text-heading"><%= credit %></h3>
+      <span class="text-sm text-text-body"><%= posted_on(memory) %></span>
+      <%= render "workspaces/memories/audience", memory: memory %>
+    </div>
+
+    <% if entry.warning %>
+      <p class="mt-5 rounded-md bg-surface-sunken px-4 py-3 text-sm text-text-body" data-content-warning>
+        <%= t("workspaces.memories.content_warning", label: entry.warning) %>
+      </p>
+    <% else %>
+      <% if entry.words %>
+        <p class="mt-5 max-w-prose font-serif text-lg leading-relaxed text-text-heading">
+          <%= truncate(entry.words.body, length: 320, separator: " ") %>
+        </p>
+      <% end %>
+      <% if entry.photo %>
+        <div class="mt-5 rounded-md bg-surface p-1.5 ring-1 ring-black/5">
+          <%= image_tag memory_photo_path(entry.photo), alt: entry.photo.alt_text, loading: "lazy",
+                class: "aspect-[4/3] max-h-72 w-full rounded-md bg-surface-sunken object-cover" %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+      <% if counts.any? %>
+        <p class="text-text-body" data-memory-counts><%= counts.join(", ") %></p>
+      <% end %>
+      <%= link_to workspace_memory_path(workspace, memory),
+            class: "-mr-2 ml-auto inline-flex min-h-input items-center rounded-md px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" do %>
+        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(memory.created_at.to_date, format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: entry.words.body.truncate(48, separator: " ")) if entry.words && !entry.warning %></span>
+      <% end %>
+    </div>
+    <% if footer %>
+      <div class="mt-4 border-t border-border pt-3"><%= footer %></div>
+    <% end %>
+  </div>
+</article>

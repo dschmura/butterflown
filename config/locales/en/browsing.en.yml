@@ -1,0 +1,52 @@
+en:
+  workspaces:
+    browses:
+      show:
+        title: "Browse %{community}"
+        heading: "Browse and search"
+        lede: "Find memories by their words, by a tag, or by the people in them. You only ever find what someone chose to share with you."
+        search_heading: "Search"
+        tags_heading: "Tags"
+        tags_lede: "Years, places, events and topics people have tagged memories with. Choose one to see its memories."
+        no_tags: "No tags on anything you can see yet."
+        people_heading: "People"
+        people_lede: "Everyone here, and the memories each of them shared or is named in."
+        people_link: "See everyone"
+      tag_filter:
+        label: "Find a tag"
+        hint: "Type part of the word. The list shows only the tags that match."
+        shown_one: "1 tag shown"
+        shown_other: "__COUNT__ tags shown"
+        empty: "No tag like that. Clear the search to see them all, or search the memories’ words above."
+    follow_choices:
+      label: "Find a memory"
+      hint: "Type words from it, its caption or a tag. The list then shows the memories you can see that have them, older ones too."
+      newest: "Showing the newest memories you can see."
+      too_short:
+        one: "Type at least %{count} letter to find a memory."
+        other: "Type at least %{count} letters to find a memory."
+      none: "No memories you can see have those words."
+      rate_limited: "That’s a lot of searches at once. Wait a minute, then type again. Showing the newest memories."
+      found:
+        one: "1 memory matches."
+        other: "%{count} memories match."
+    searches:
+      form:
+        label: "Search memories"
+        hint: "Words from a memory, a reflection, a photo’s caption or description, or a tag. Names aren’t searched."
+        submit: "Search"
+      show:
+        title: "Search %{community}"
+        title_with_query: "“%{query}”, search %{community}"
+        heading: "Search"
+        lede: "Searching finds only memories you can see."
+        results: "Results"
+        found:
+          one: "1 memory with “%{query}”"
+          other: "%{count} memories with “%{query}”"
+        none: "No memories you can see have “%{query}” in them."
+        too_short:
+          one: "Type at least %{count} letter to search."
+          other: "Type at least %{count} letters to search."
+        stopped_early: "These are the newest matches. Older memories may match too: add a word to narrow it, or choose a tag on Browse."
+        rate_limited: "That’s a lot of searches at once. Wait a minute, then search again."

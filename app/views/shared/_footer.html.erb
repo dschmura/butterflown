@@ -1,3 +1,19 @@
+<% if Current.workspace %>
+  <%# Inside a community the footer is one quiet line; every cookie set is necessary, so consent needs no
+      control here (config/initializers/biscuit.rb). /docs/developer/screens %>
+  <footer class="bg-surface border-t border-border mt-auto">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-3 text-sm text-text-muted sm:px-6 lg:px-8">
+      <nav aria-label="<%= t("footer.aria.legal") %>" class="flex items-center gap-2">
+        <%= link_to t("footer.privacy"), main_app.page_path(:privacy),
+              class: "inline-flex items-center min-h-input px-2 hover:text-interactive-hover focus-ring rounded" %>
+        <%= link_to t("footer.contact"), main_app.page_path(:contact),
+              class: "inline-flex items-center min-h-input px-2 hover:text-interactive-hover focus-ring rounded" %>
+      </nav>
+      <p>&copy; <%= Date.current.year %> <%= t("footer.copyright") %></p>
+      <%= render "shared/a11y_sim" %>
+    </div>
+  </footer>
+<% else %>
 <footer data-controller="footer"
         data-footer-cookie-name-value="<%= Biscuit.configuration.cookie_name %>"
         class="bg-surface border-t border-border mt-auto">
@@ -85,3 +101,4 @@
     </p>
   </div>
 </footer>
+<% end %>

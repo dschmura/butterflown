@@ -14,7 +14,7 @@ class Invitation < ApplicationRecord
   include Issuance
   include Acceptance
 
-  LIFETIME = 7.days
+  LIFETIME = 14.days
 
   enum :status, { pending: "pending", accepted: "accepted", declined: "declined", revoked: "revoked" }, default: "pending"
 
@@ -32,6 +32,10 @@ class Invitation < ApplicationRecord
   # digest; deterministic keeps find_by/the index working (#953). No downcase: base64.
   encrypts :token, deterministic: true
   validates :email, format: { with: User::EMAIL_FORMAT }, allow_nil: true
+  # Who the admin is inviting and why; the invitee reads them on the invitation page. Never in the email.
+  encrypts :invitee_name, :note
+  validates :invitee_name, length: { maximum: 100 }
+  validates :note, length: { maximum: 1000 }
 
   before_create :generate_token
 

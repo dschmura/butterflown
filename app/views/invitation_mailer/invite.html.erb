@@ -1,6 +1,7 @@
 <h1><%= t("invitation_mailer.invite.greeting") %></h1>
 
-<p><%= t("invitation_mailer.invite.body", inviter: @inviter.email_address, app_name: t("application.name"), role: @role.name) %></p>
+<%# The admins' words, as plain text; the links and the expiry note below are fixed. See /docs/developer/joining. %>
+<%= plain_paragraphs(@workspace.invitation_message_for(inviter: @inviter)) %>
 
 <p><%= link_to t("invitation_mailer.invite.accept_action"), @accept_url %></p>
 

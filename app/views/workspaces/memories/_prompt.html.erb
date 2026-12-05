@@ -1,0 +1,8 @@
+<%# locals: (workspace:) -%>
+<% questions = t("workspaces.memories.prompt.questions") %>
+<aside class="mt-10 border-l-2 border-accent pl-4" aria-labelledby="memory-prompt-heading">
+  <h2 id="memory-prompt-heading" class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.prompt.heading") %></h2>
+  <p class="mt-2 font-serif text-xl italic text-text-heading"><%= questions[Date.current.yday % questions.size] %></p>
+  <%= link_to t("workspaces.memories.prompt.share"), new_workspace_memory_path(workspace),
+        class: "btn-primary btn-touch-target mt-4 inline-flex" %>
+</aside>

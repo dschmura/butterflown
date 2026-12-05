@@ -1,0 +1,39 @@
+<% content_for(:title) { t(".title") } %>
+<div class="page-container">
+  <%= render "shared/settings_page_header", title: t(".title"), description: t(".description") %>
+
+  <% if @blocks.empty? %>
+    <%= ui :empty_state, variant: :outlined, class: "mt-8", title: t(".none"), description: t(".none_description") %>
+  <% else %>
+    <section class="mt-8 max-w-prose" aria-labelledby="blocked-people-heading">
+      <h2 id="blocked-people-heading" class="text-lg font-medium text-text-heading"><%= t(".list_heading") %></h2>
+      <ul role="list" class="mt-4 divide-y divide-border border-y border-border">
+        <% @blocks.each do |block| %>
+          <% name = name_or_former_member(block.blocked) %>
+          <% community = block.workspace.name %>
+          <li class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3" data-block="<%= block.id %>">
+            <div>
+              <p class="font-medium text-text-heading" data-block-name><%= name %></p>
+              <p class="text-sm text-text-body" data-block-where>
+                <%= block.everywhere ? t(".everywhere") : t(".in_community", community: community) %>
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-2">
+              <% if block.everywhere %>
+                <%= button_to t(".narrow", community: community), settings_block_path(block), method: :patch,
+                      params: { "block[everywhere]" => "0" }, aria: { label: t(".narrow_label", name: name, community: community) },
+                      class: quiet_link_classes, form: { class: "inline" } %>
+              <% else %>
+                <%= button_to t(".widen"), settings_block_path(block), method: :patch,
+                      params: { "block[everywhere]" => "1" }, aria: { label: t(".widen_label", name: name) },
+                      class: quiet_link_classes, form: { class: "inline" } %>
+              <% end %>
+              <%= button_to t(".unblock"), settings_block_path(block), method: :delete,
+                    aria: { label: t(".unblock_label", name: name) }, class: quiet_link_classes, form: { class: "inline" } %>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+</div>

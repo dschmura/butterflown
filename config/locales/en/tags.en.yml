@@ -1,0 +1,64 @@
+en:
+  activerecord:
+    attributes:
+      tagging:
+        name: "The new tag"
+        tag_id: "The tag"
+    errors:
+      models:
+        tagging:
+          attributes:
+            name:
+              format: "%{message}"
+            tag_id:
+              format: "%{message}"
+              taken: "It already has that tag. Choose another, or a different part."
+              too_many: "It has %{count} tags, as many as one memory or reflection holds. Take one off to add another."
+
+  workspaces:
+    memories:
+      actions:
+        tag: "Tags"
+      tag_list:
+        on_memory: "Tags on this memory"
+        on_reflection: "Tags on %{credit}’s reflection"
+        on_photo: "Tags on the photo “%{description}”"
+        leads_to: "(memories with this tag)"
+      tag_filter:
+        label: "Find a tag"
+        hint: "Type part of the word. The list shows only the tags that match."
+        shown_one: "1 tag shown"
+        shown_other: "__COUNT__ tags shown"
+        empty: "No tag like that. Clear the search to see them all, or type it as a new tag below."
+      tags:
+        target:
+          memory: "The memory"
+          this_memory: "this memory"
+          reflection: "%{credit}’s reflection"
+          photo: "The photo “%{description}”"
+        index:
+          title: "Tags on %{credit}’s memory, %{community}"
+          heading: "Tags"
+          lede: "Tags help people find memories. A tag is never a person’s name. Tagging a memory doesn’t change who can see it."
+          none: "No tags yet."
+          remove: "Remove"
+          remove_what: "the tag %{name} on %{item}"
+          back: "Back to the memory"
+          form:
+            heading: "Add a tag"
+            target_legend: "Add the tag to"
+            choices_legend: "Choose one of this community’s tags"
+            choices_hint: "The tags already on memories you can see, the most used first."
+            none: "None. I’ll type a new tag"
+            new_label: "Or type a new tag"
+            first_label: "Type a tag"
+            new_hint: "A few words, up to 60 characters. Capitals and spacing don’t make a new tag: “spring musical” is “Spring Musical”."
+            submit: "Add tag"
+        create:
+          added: "%{name} is added."
+          choose_a_tag: "Choose a tag from the list, or type a new one."
+          one_at_a_time: "Choose a tag from the list or type a new one, not both."
+          too_long: "A tag can be up to %{count} characters."
+          rate_limited: "That’s a lot of tags at once. Wait a few minutes, then carry on."
+        destroy:
+          removed: "%{name} is removed."

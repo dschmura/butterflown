@@ -1,0 +1,17 @@
+<%# locals: (memory:, link_id:, entry:) -%>
+<%# Taking a link off is for good, so it asks once, in place: a disclosure that Escape or Cancel closes. -%>
+<% credit = credit_label(entry.memory.credit) %>
+<% quiet = "inline-flex min-h-input min-w-11 items-center rounded px-2 -ms-2 text-sm font-medium text-text-body hover:text-text-heading focus-ring" %>
+<details data-controller="disclosure" data-action="keydown.esc->disclosure#close" data-remove-link="<%= link_id %>">
+  <summary class="<%= quiet %> cursor-pointer list-none [&::-webkit-details-marker]:hidden" data-disclosure-target="summary">
+    <%= t("workspaces.memories.show.remove_link") %><span class="sr-only"><%= t("workspaces.memories.actions.about.default", item: item_name(entry.memory)) %></span>
+  </summary>
+  <div class="mt-2 space-y-3 border-s-2 border-border ps-3" role="group" aria-labelledby="remove-link-<%= link_id %>-question">
+    <p id="remove-link-<%= link_id %>-question" class="text-base text-text-heading"><%= t("workspaces.memories.show.remove_link_question", credit: credit) %></p>
+    <div class="flex flex-wrap items-center gap-3">
+      <%= button_to t("workspaces.memories.show.remove_link_confirm"), workspace_memory_link_path(memory.workspace, memory, link_id),
+            method: :delete, class: "btn-outline-danger btn-touch-target text-sm" %>
+      <button type="button" class="<%= quiet %>" data-action="disclosure#dismiss"><%= t("workspaces.memories.form.cancel") %></button>
+    </div>
+  </div>
+</details>

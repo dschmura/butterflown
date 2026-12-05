@@ -1,0 +1,6 @@
+<%# The moderation screens' pointer to the code of conduct, which their decisions answer to. -%>
+<p class="mt-3 max-w-prose text-base leading-relaxed text-text-body">
+  <%= t("shared.code_of_conduct_link.lede_html",
+        link: link_to(t("shared.code_of_conduct_link.link", app_name: t("application.name")), code_of_conduct_path,
+                      class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded")) %>
+</p>

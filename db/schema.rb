@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_04_170000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -87,6 +87,67 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.index ["user_id"], name: "index_authentications_on_user_id"
   end
 
+  create_table "author_reveals", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "memory_id"
+    t.integer "revealed_by_id", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "moderation_item_type"
+    t.integer "moderation_item_id"
+    t.integer "revealed_author_id"
+    t.boolean "by_operator", default: false, null: false
+    t.index ["memory_id"], name: "index_author_reveals_on_memory_id"
+    t.index ["moderation_item_type", "moderation_item_id"], name: "index_author_reveals_on_moderation_item"
+    t.index ["revealed_author_id"], name: "index_author_reveals_on_revealed_author_id"
+    t.index ["revealed_by_id"], name: "index_author_reveals_on_revealed_by_id"
+    t.index ["workspace_id"], name: "index_author_reveals_on_workspace_id"
+  end
+
+  create_table "block_prompts", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "user_id", null: false
+    t.integer "blocked_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_block_prompts_on_blocked_id"
+    t.index ["user_id"], name: "index_block_prompts_on_user_id"
+    t.index ["workspace_id", "user_id", "blocked_id"], name: "index_block_prompts_on_workspace_id_and_user_id_and_blocked_id", unique: true
+  end
+
+  create_table "block_reports", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "reporter_id", null: false
+    t.integer "reported_id", null: false
+    t.string "reason", null: false
+    t.text "note"
+    t.integer "resolved_by_id"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reported_id"], name: "index_block_reports_on_reported_id"
+    t.index ["reporter_id"], name: "index_block_reports_on_reporter_id"
+    t.index ["resolved_by_id"], name: "index_block_reports_on_resolved_by_id"
+    t.index ["workspace_id", "reporter_id", "reported_id"], name: "index_block_reports_one_open_per_person", unique: true, where: "resolved_at IS NULL"
+    t.index ["workspace_id"], name: "index_block_reports_on_workspace_id"
+    t.index ["workspace_id"], name: "index_block_reports_open", where: "resolved_at IS NULL"
+    t.check_constraint "reason IN ('harassment','unwanted_contact','something_they_posted','other')", name: "block_reports_reason_valid"
+  end
+
+  create_table "blocks", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "blocker_id", null: false
+    t.integer "blocked_id", null: false
+    t.boolean "everywhere", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "index_blocks_on_blocked_id"
+    t.index ["blocker_id"], name: "index_blocks_on_blocker_id"
+    t.index ["workspace_id", "blocker_id", "blocked_id"], name: "index_blocks_on_workspace_id_and_blocker_id_and_blocked_id", unique: true
+    t.check_constraint "blocker_id <> blocked_id", name: "blocks_not_yourself"
+  end
+
   create_table "client_accesses", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "user_id", null: false
@@ -98,9 +159,62 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.index ["user_id"], name: "index_client_accesses_on_user_id"
   end
 
+  create_table "code_of_conduct_acceptances", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "workspace_id"
+    t.string "version", null: false
+    t.datetime "created_at", null: false
+    t.index ["user_id", "workspace_id", "version"], name: "index_code_of_conduct_acceptances_on_who_where_which"
+    t.index ["workspace_id"], name: "index_code_of_conduct_acceptances_on_workspace_id"
+  end
+
+  create_table "comments", force: :cascade do |t|
+    t.integer "memory_id", null: false
+    t.string "commentable_type", null: false
+    t.integer "commentable_id", null: false
+    t.integer "author_id", null: false
+    t.text "body", null: false
+    t.datetime "hidden_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_comments_on_author_id"
+    t.index ["commentable_type", "commentable_id"], name: "index_comments_on_commentable"
+    t.index ["memory_id"], name: "index_comments_on_memory_id"
+    t.check_constraint "commentable_type IN ('Memory','MemoryResource')", name: "comments_commentable_type_valid"
+  end
+
   create_table "documents", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "flags", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "flaggable_type"
+    t.integer "flaggable_id"
+    t.integer "flagger_id", null: false
+    t.text "reason", null: false
+    t.string "outcome"
+    t.integer "resolved_by_id"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "hid_at"
+    t.integer "flagged_author_id"
+    t.boolean "anonymous", default: false, null: false
+    t.integer "hidden_author_id"
+    t.boolean "hidden_directly", default: false, null: false
+    t.index ["flaggable_type", "flaggable_id", "flagger_id"], name: "index_flags_one_per_flagger", unique: true
+    t.index ["flaggable_type", "flaggable_id"], name: "index_flags_on_flaggable"
+    t.index ["flagged_author_id"], name: "index_flags_on_flagged_author_id"
+    t.index ["flagger_id"], name: "index_flags_on_flagger_id"
+    t.index ["hidden_author_id"], name: "index_flags_on_hidden_author_id"
+    t.index ["resolved_by_id"], name: "index_flags_on_resolved_by_id"
+    t.index ["workspace_id"], name: "index_flags_on_workspace_id"
+    t.index ["workspace_id"], name: "index_flags_open", where: "resolved_at IS NULL"
+    t.check_constraint "(outcome IS NULL) = (resolved_at IS NULL)", name: "flags_resolved_with_outcome"
+    t.check_constraint "flaggable_type IN ('Memory','MemoryResource','Comment')", name: "flags_flaggable_type_valid"
+    t.check_constraint "outcome IS NULL OR outcome IN ('removed','changed','kept')", name: "flags_outcome_valid"
   end
 
   create_table "invitation_blocks", force: :cascade do |t|
@@ -130,6 +244,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.string "project_role"
     t.datetime "suppressed_at"
     t.boolean "client", default: false, null: false
+    t.text "invitee_name"
+    t.text "note"
     t.index ["accepted_by_id"], name: "index_invitations_on_accepted_by_id"
     t.index ["email", "invitable_type", "invitable_id", "invited_by_id"], name: "index_invitations_pending_ghosts", unique: true, where: "status = 'pending' AND suppressed_at IS NOT NULL"
     t.index ["email", "invitable_type", "invitable_id"], name: "index_invitations_pending_live", unique: true, where: "status = 'pending' AND suppressed_at IS NULL"
@@ -160,11 +276,112 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "last_accessed_at"
+    t.string "preset", default: "contributor", null: false
+    t.string "mention_setting", default: "approve", null: false
+    t.string "departure"
+    t.boolean "name_removed", default: false, null: false
+    t.string "joining_step"
+    t.integer "arrived_year"
+    t.boolean "arrived_year_approximate", default: false, null: false
+    t.integer "left_year"
+    t.boolean "left_year_approximate", default: false, null: false
     t.index ["discarded_at"], name: "index_memberships_on_discarded_at"
     t.index ["role_id"], name: "index_memberships_on_role_id"
     t.index ["user_id", "last_accessed_at"], name: "index_memberships_on_user_id_and_last_accessed_at"
     t.index ["user_id", "workspace_id"], name: "index_memberships_on_user_id_and_workspace_id", unique: true
     t.index ["workspace_id"], name: "index_memberships_on_workspace_id"
+    t.check_constraint "departure IN ('left','removed','removed_for_cause')", name: "memberships_departure_valid"
+    t.check_constraint "departure IS NULL OR discarded_at IS NOT NULL", name: "memberships_departure_only_when_gone"
+    t.check_constraint "joining_step IN ('welcome','guidelines','mentions','profile')", name: "memberships_joining_step_valid"
+    t.check_constraint "mention_setting IN ('approve','okay')", name: "memberships_mention_setting_valid"
+    t.check_constraint "preset IN ('contributor','participant','reader')", name: "memberships_preset_valid"
+  end
+
+  create_table "memories", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "author_id", null: false
+    t.boolean "anonymous", default: false, null: false
+    t.string "visibility", default: "only_me", null: false
+    t.string "comment_rule", default: "viewers", null: false
+    t.string "reflect_rule", default: "viewers", null: false
+    t.string "tag_rule", default: "viewers", null: false
+    t.boolean "visible_to_guests", default: false, null: false
+    t.datetime "discarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_memories_on_author_id"
+    t.index ["discarded_at"], name: "index_memories_on_discarded_at"
+    t.index ["workspace_id", "visibility"], name: "index_memories_on_workspace_id_and_visibility"
+    t.index ["workspace_id"], name: "index_memories_on_workspace_id"
+    t.check_constraint "comment_rule IN ('viewers','author')", name: "memories_comment_rule_valid"
+    t.check_constraint "reflect_rule IN ('viewers','author')", name: "memories_reflect_rule_valid"
+    t.check_constraint "tag_rule IN ('viewers','author')", name: "memories_tag_rule_valid"
+    t.check_constraint "visibility IN ('only_me','specific_people','community')", name: "memories_visibility_valid"
+  end
+
+  create_table "memory_accesses", force: :cascade do |t|
+    t.integer "memory_id", null: false
+    t.integer "user_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["memory_id", "user_id"], name: "index_memory_accesses_on_memory_id_and_user_id", unique: true
+    t.index ["user_id"], name: "index_memory_accesses_on_user_id"
+  end
+
+  create_table "memory_links", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "downstream_id", null: false
+    t.integer "upstream_id", null: false
+    t.datetime "removed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["downstream_id", "upstream_id"], name: "index_memory_links_on_downstream_id_and_upstream_id", unique: true
+    t.index ["downstream_id"], name: "index_memory_links_one_upstream", unique: true, where: "removed_at IS NULL"
+    t.index ["upstream_id"], name: "index_memory_links_on_upstream_id"
+    t.index ["workspace_id"], name: "index_memory_links_on_workspace_id"
+  end
+
+  create_table "memory_resources", force: :cascade do |t|
+    t.integer "memory_id", null: false
+    t.integer "contributor_id", null: false
+    t.string "kind", null: false
+    t.text "body"
+    t.string "content_warning"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "hidden_at"
+    t.text "alt_text"
+    t.string "taken_on"
+    t.string "place"
+    t.boolean "share_details", default: false, null: false
+    t.datetime "photo_cleaned_at"
+    t.integer "kept_as_memory_id"
+    t.string "original_content_type"
+    t.string "original_key_fingerprint"
+    t.index ["contributor_id"], name: "index_memory_resources_on_contributor_id"
+    t.index ["kept_as_memory_id"], name: "index_memory_resources_on_kept_as_memory_id"
+    t.index ["memory_id"], name: "index_memory_resources_on_memory_id"
+    t.index ["original_key_fingerprint"], name: "index_memory_resources_on_original_key_fingerprint"
+    t.check_constraint "kind IN ('written_reflection','photo')", name: "memory_resources_kind_valid"
+  end
+
+  create_table "mentions", force: :cascade do |t|
+    t.integer "memory_resource_id", null: false
+    t.integer "mentioned_user_id"
+    t.string "typed_name"
+    t.integer "mentioned_by_id", null: false
+    t.string "state", null: false
+    t.datetime "state_changed_at", null: false
+    t.datetime "expires_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["memory_resource_id", "mentioned_user_id"], name: "index_mentions_on_memory_resource_id_and_mentioned_user_id", unique: true, where: "\"mentioned_user_id\" IS NOT NULL"
+    t.index ["memory_resource_id"], name: "index_mentions_on_memory_resource_id"
+    t.index ["mentioned_by_id"], name: "index_mentions_on_mentioned_by_id"
+    t.index ["mentioned_user_id"], name: "index_mentions_on_mentioned_user_id"
+    t.index ["state", "expires_at"], name: "index_mentions_on_state_and_expires_at"
+    t.check_constraint "(mentioned_user_id IS NULL) <> (typed_name IS NULL)", name: "mentions_person_or_name"
+    t.check_constraint "state IN ('pending','approved','unnamed')", name: "mentions_state_valid"
   end
 
   create_table "noticed_events", force: :cascade do |t|
@@ -195,6 +412,24 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.check_constraint "recipient_type = 'User'", name: "recipient_type_user_only_v1"
   end
 
+  create_table "operator_interventions", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "operator_id", null: false
+    t.integer "appointed_id", null: false
+    t.integer "removed_id", null: false
+    t.string "appointed_as", null: false
+    t.string "removal", null: false
+    t.text "reason", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["appointed_id"], name: "index_operator_interventions_on_appointed_id"
+    t.index ["operator_id"], name: "index_operator_interventions_on_operator_id"
+    t.index ["removed_id"], name: "index_operator_interventions_on_removed_id"
+    t.index ["workspace_id"], name: "index_operator_interventions_on_workspace_id"
+    t.check_constraint "appointed_as IN ('admin','owner')", name: "operator_interventions_appointed_as_valid"
+    t.check_constraint "removal IN ('removed','removed_for_cause')", name: "operator_interventions_removal_valid"
+  end
+
   create_table "operatorships", force: :cascade do |t|
     t.integer "user_id", null: false
     t.integer "granted_by_id"
@@ -205,6 +440,20 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.index ["granted_by_id"], name: "index_operatorships_on_granted_by_id"
     t.index ["user_id"], name: "index_operatorships_on_user_id"
     t.index ["user_id"], name: "index_operatorships_on_user_id_where_kept", unique: true, where: "discarded_at IS NULL"
+  end
+
+  create_table "personal_hides", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "memory_resource_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "memory_id"
+    t.index ["memory_id"], name: "index_personal_hides_on_memory_id"
+    t.index ["memory_resource_id"], name: "index_personal_hides_on_memory_resource_id"
+    t.index ["user_id", "memory_id"], name: "index_personal_hides_on_user_id_and_memory_id", unique: true, where: "memory_id IS NOT NULL"
+    t.index ["user_id", "memory_resource_id"], name: "index_personal_hides_on_user_id_and_memory_resource_id", unique: true
+    t.index ["user_id"], name: "index_personal_hides_on_user_id"
+    t.check_constraint "(memory_id IS NULL) <> (memory_resource_id IS NULL)", name: "personal_hides_one_target"
   end
 
   create_table "project_memberships", force: :cascade do |t|
@@ -248,6 +497,39 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.index ["user_id"], name: "index_reauthentication_challenges_on_user_id"
   end
 
+  create_table "removal_requests", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "memory_resource_id"
+    t.integer "requester_id", null: false
+    t.string "recipients", null: false
+    t.text "reason", null: false
+    t.datetime "due_at", null: false
+    t.datetime "relayed_at"
+    t.string "outcome"
+    t.integer "decided_by_id"
+    t.datetime "decided_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "hid_at"
+    t.integer "resource_author_id"
+    t.boolean "anonymous", default: false, null: false
+    t.datetime "escalated_at"
+    t.integer "hidden_author_id"
+    t.datetime "author_kept_at"
+    t.text "author_note"
+    t.index ["decided_by_id"], name: "index_removal_requests_on_decided_by_id"
+    t.index ["hidden_author_id"], name: "index_removal_requests_on_hidden_author_id"
+    t.index ["memory_resource_id", "requester_id"], name: "index_removal_requests_on_memory_resource_id_and_requester_id", unique: true
+    t.index ["memory_resource_id"], name: "index_removal_requests_on_memory_resource_id"
+    t.index ["requester_id"], name: "index_removal_requests_on_requester_id"
+    t.index ["resource_author_id"], name: "index_removal_requests_on_resource_author_id"
+    t.index ["workspace_id", "due_at"], name: "index_removal_requests_open_by_due", where: "decided_at IS NULL"
+    t.index ["workspace_id"], name: "index_removal_requests_on_workspace_id"
+    t.check_constraint "(outcome IS NULL) = (decided_at IS NULL)", name: "removal_requests_decided_with_outcome"
+    t.check_constraint "outcome IS NULL OR outcome IN ('removed','changed','kept')", name: "removal_requests_outcome_valid"
+    t.check_constraint "recipients IN ('author','admins')", name: "removal_requests_recipients_valid"
+  end
+
   create_table "resources", force: :cascade do |t|
     t.integer "project_id", null: false
     t.string "resourceable_type", null: false
@@ -289,6 +571,30 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "taggings", force: :cascade do |t|
+    t.integer "tag_id", null: false
+    t.string "taggable_type", null: false
+    t.integer "taggable_id", null: false
+    t.integer "added_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["added_by_id"], name: "index_taggings_on_added_by_id"
+    t.index ["tag_id", "taggable_type", "taggable_id"], name: "index_taggings_on_tag_id_and_taggable_type_and_taggable_id", unique: true
+    t.index ["tag_id"], name: "index_taggings_on_tag_id"
+    t.index ["taggable_type", "taggable_id"], name: "index_taggings_on_taggable"
+    t.check_constraint "taggable_type IN ('Memory','MemoryResource')", name: "taggings_taggable_type_valid"
+  end
+
+  create_table "tags", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.string "name", null: false
+    t.string "normalized_name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["workspace_id", "normalized_name"], name: "index_tags_on_workspace_id_and_normalized_name", unique: true
+    t.index ["workspace_id"], name: "index_tags_on_workspace_id"
+  end
+
   create_table "user_preferences", force: :cascade do |t|
     t.integer "user_id", null: false
     t.string "theme", default: "system"
@@ -325,6 +631,10 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.string "webauthn_handle"
     t.datetime "passkey_prompt_seen_at"
     t.datetime "suspended_at"
+    t.datetime "deleted_at"
+    t.datetime "deletion_requested_at"
+    t.boolean "deletion_removes_name", default: false, null: false
+    t.index ["deletion_requested_at"], name: "index_users_on_deletion_requested_at", where: "deletion_requested_at IS NOT NULL AND deleted_at IS NULL"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["pending_email_token"], name: "index_users_on_pending_email_token", unique: true
     t.index ["personal_workspace_id"], name: "index_users_on_personal_workspace_id"
@@ -388,19 +698,47 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
     t.string "join_policy", default: "invite", null: false
     t.datetime "archived_at"
     t.datetime "suspended_at"
+    t.string "default_member_preset", default: "contributor", null: false
+    t.boolean "anonymous_posting", default: false, null: false
+    t.text "welcome"
+    t.text "invitation_message"
     t.index ["archived_at"], name: "index_workspaces_on_archived_at"
     t.index ["discarded_at"], name: "index_workspaces_on_discarded_at"
     t.index ["join_policy"], name: "index_workspaces_on_join_policy"
     t.index ["slug"], name: "index_workspaces_on_slug", unique: true
     t.index ["suspended_at"], name: "index_workspaces_on_suspended_at"
+    t.check_constraint "default_member_preset IN ('contributor','participant','reader')", name: "workspaces_default_member_preset_valid"
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activity_logs", "workspaces"
   add_foreign_key "authentications", "users"
+  add_foreign_key "author_reveals", "memories", on_delete: :nullify
+  add_foreign_key "author_reveals", "users", column: "revealed_author_id", on_delete: :restrict
+  add_foreign_key "author_reveals", "users", column: "revealed_by_id", on_delete: :restrict
+  add_foreign_key "author_reveals", "workspaces", on_delete: :cascade
+  add_foreign_key "block_prompts", "users", column: "blocked_id", on_delete: :cascade
+  add_foreign_key "block_prompts", "users", on_delete: :cascade
+  add_foreign_key "block_prompts", "workspaces", on_delete: :cascade
+  add_foreign_key "block_reports", "users", column: "reported_id", on_delete: :restrict
+  add_foreign_key "block_reports", "users", column: "reporter_id", on_delete: :restrict
+  add_foreign_key "block_reports", "users", column: "resolved_by_id", on_delete: :restrict
+  add_foreign_key "block_reports", "workspaces", on_delete: :cascade
+  add_foreign_key "blocks", "users", column: "blocked_id", on_delete: :cascade
+  add_foreign_key "blocks", "users", column: "blocker_id", on_delete: :cascade
+  add_foreign_key "blocks", "workspaces", on_delete: :cascade
   add_foreign_key "client_accesses", "projects"
   add_foreign_key "client_accesses", "users"
+  add_foreign_key "code_of_conduct_acceptances", "users"
+  add_foreign_key "code_of_conduct_acceptances", "workspaces"
+  add_foreign_key "comments", "memories", on_delete: :cascade
+  add_foreign_key "comments", "users", column: "author_id", on_delete: :restrict
+  add_foreign_key "flags", "users", column: "flagged_author_id", on_delete: :restrict
+  add_foreign_key "flags", "users", column: "flagger_id", on_delete: :restrict
+  add_foreign_key "flags", "users", column: "hidden_author_id", on_delete: :restrict
+  add_foreign_key "flags", "users", column: "resolved_by_id", on_delete: :restrict
+  add_foreign_key "flags", "workspaces", on_delete: :cascade
   add_foreign_key "invitation_blocks", "users", column: "inviter_id"
   add_foreign_key "invitations", "roles"
   add_foreign_key "invitations", "users", column: "accepted_by_id"
@@ -408,18 +746,47 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_25_180000) do
   add_foreign_key "memberships", "roles"
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"
+  add_foreign_key "memories", "users", column: "author_id", on_delete: :restrict
+  add_foreign_key "memories", "workspaces"
+  add_foreign_key "memory_accesses", "memories", on_delete: :cascade
+  add_foreign_key "memory_accesses", "users", on_delete: :cascade
+  add_foreign_key "memory_links", "memories", column: "downstream_id", on_delete: :cascade
+  add_foreign_key "memory_links", "memories", column: "upstream_id", on_delete: :cascade
+  add_foreign_key "memory_links", "workspaces"
+  add_foreign_key "memory_resources", "memories"
+  add_foreign_key "memory_resources", "memories", column: "kept_as_memory_id", on_delete: :nullify
+  add_foreign_key "memory_resources", "users", column: "contributor_id", on_delete: :restrict
+  add_foreign_key "mentions", "memory_resources", on_delete: :cascade
+  add_foreign_key "mentions", "users", column: "mentioned_by_id", on_delete: :cascade
+  add_foreign_key "mentions", "users", column: "mentioned_user_id", on_delete: :cascade
   add_foreign_key "noticed_notifications", "noticed_events", column: "event_id", on_delete: :cascade
+  add_foreign_key "operator_interventions", "users", column: "appointed_id", on_delete: :restrict
+  add_foreign_key "operator_interventions", "users", column: "operator_id", on_delete: :restrict
+  add_foreign_key "operator_interventions", "users", column: "removed_id", on_delete: :restrict
+  add_foreign_key "operator_interventions", "workspaces", on_delete: :cascade
   add_foreign_key "operatorships", "users"
   add_foreign_key "operatorships", "users", column: "granted_by_id"
+  add_foreign_key "personal_hides", "memories", on_delete: :cascade
+  add_foreign_key "personal_hides", "memory_resources", on_delete: :cascade
+  add_foreign_key "personal_hides", "users", on_delete: :cascade
   add_foreign_key "project_memberships", "projects"
   add_foreign_key "project_memberships", "users"
   add_foreign_key "projects", "users", column: "created_by_id"
   add_foreign_key "projects", "workspaces"
   add_foreign_key "reauthentication_challenges", "users"
+  add_foreign_key "removal_requests", "memory_resources", on_delete: :nullify
+  add_foreign_key "removal_requests", "users", column: "decided_by_id", on_delete: :restrict
+  add_foreign_key "removal_requests", "users", column: "hidden_author_id", on_delete: :restrict
+  add_foreign_key "removal_requests", "users", column: "requester_id", on_delete: :restrict
+  add_foreign_key "removal_requests", "users", column: "resource_author_id", on_delete: :restrict
+  add_foreign_key "removal_requests", "workspaces", on_delete: :cascade
   add_foreign_key "resources", "projects"
   add_foreign_key "resources", "users", column: "created_by_id"
   add_foreign_key "roles", "workspaces"
   add_foreign_key "sessions", "users"
+  add_foreign_key "taggings", "tags", on_delete: :cascade
+  add_foreign_key "taggings", "users", column: "added_by_id", on_delete: :restrict
+  add_foreign_key "tags", "workspaces", on_delete: :cascade
   add_foreign_key "user_preferences", "users"
   add_foreign_key "users", "workspaces", column: "personal_workspace_id", on_delete: :nullify
   add_foreign_key "webauthn_challenges", "users"

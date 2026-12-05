@@ -62,6 +62,39 @@ RSpec.describe DeployCheck do
     expect(check.warnings).to be_empty
   end
 
+  describe "photo originals under a key the app no longer has" do
+    def check_with(count) = described_class.new(root: @root, unreadable_originals: -> { count })
+
+    before do
+      deploy
+      credentials
+    end
+
+    it "fails the deploy, loudly, saying how many and what to do" do
+      refusals = check_with(3).refusals
+
+      expect(refusals).to contain_exactly(
+        "Photo originals encrypted with a key this app no longer has: 3. They cannot be read again. " \
+        "Restore the old key to active_record_encryption.primary_key before deploying."
+      )
+      expect(check_with(3).run(StringIO.new)).to eq(1)
+    end
+
+    it "passes when every original's key is still held" do
+      expect(check_with(0).refusals).to be_empty
+    end
+
+    it "counts this environment's originals by default" do
+      allow(MemoryResource::Photo::Original).to receive(:unreadable_count).and_return(2)
+
+      expect(check.refusals.join).to include("no longer has: 2.")
+    end
+
+    it "passes over a database it can't read, which holds nothing to lose" do
+      expect(described_class.new(root: @root, unreadable_originals: -> { raise ActiveRecord::NoDatabaseError }).refusals).to be_empty
+    end
+  end
+
   it "lists every refusal at once: the boot guard's, and each input the guard hasn't reached yet" do
     deploy(env: { "OBJECT_STORAGE_BUCKET" => "app-backups" })
     credentials({})

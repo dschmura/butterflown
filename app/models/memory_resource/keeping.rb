@@ -1,0 +1,83 @@
+class MemoryResource < ApplicationRecord
+  # A reflection whose original was deleted or withdrawn, kept by its writer as a memory of their own: their
+  # words and the photos they added, nothing of the original author's. See /docs/developer/memories.
+  module Keeping
+    extend ActiveSupport::Concern
+
+    class NotKeepable < StandardError; end
+
+    included do
+      belongs_to :kept_as_memory, class_name: "Memory", optional: true
+    end
+
+    # Once the original is out of their sight, whatever the reason, so the offer never says why; never while
+    # it is in sight; not while moderation holds it. While they see the reflection, may post there, and once.
+    def keepable_by?(user)
+      reflection? && user.present? && contributor_id == user.id && not_kept_yet? && hidden_at.nil? &&
+        may_post_there?(user) && MemoryResource.visible_to(user).exists?(id) && !held_by_moderation? &&
+        original_out_of_sight_for?(user)
+    end
+
+    # Returns the new memory; the reflection stays with the original until that is gone.
+    def keep_as_memory!(visibility: "only_me")
+      transaction do
+        lock!
+        raise NotKeepable unless keepable_by?(contributor)
+
+        memory.workspace.post_memory(author: contributor, resources: [ written_part, *photo_parts ], visibility: visibility).tap do |kept|
+          kept.save! unless kept.persisted?
+          update!(kept_as_memory: kept)
+          follow_the_original(kept)
+        end
+      end
+    end
+
+    private
+
+    # The kept memory follows the original it came from. Linked directly, since the original is out of the writer's
+    # sight by now; each end still shows only to a viewer who can see both.
+    def follow_the_original(kept)
+      MemoryLink.create!(downstream: kept, upstream: memory, workspace: memory.workspace)
+    end
+
+    # A kept memory its writer deleted, as the app deletes or for good, offers it again.
+    def not_kept_yet? = kept_as_memory.nil? || kept_as_memory.discarded?
+
+    def may_post_there?(user)
+      return false unless memory.workspace.accepts_new_memories?
+
+      memory.workspace.memberships.kept.find_by(user: user)&.may_post_memories? == true
+    end
+
+    # As their feed shows it: their own block of a named author hides it too, never an anonymous one, which
+    # stays in sight so that blocking someone can't say who wrote it. A hide of their own isn't the original going.
+    def original_out_of_sight_for?(user)
+      !Memory.visible_to(user, counting_hidden_for_me: true).hiding_authors_blocked_by(user).exists?(memory_id)
+    end
+
+    # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.
+    def held_by_moderation? = memory.resources.where(contributor_id: memory.author_id).where.not(hidden_at: nil).exists?
+
+    def written_part = { kind: "written_reflection", words: words.body.to_html }
+
+    # Their own photos on the original, out of moderation's reach, re-uploaded so each is cleaned like any new one.
+    def photo_parts
+      memory.resources.where(contributor_id: contributor_id, kind: "photo", hidden_at: nil).filter_map do |photo|
+        next unless photo.photo.attached?
+
+        { kind: "photo", alt_text: photo.alt_text, taken_on: photo.taken_on, place: photo.place, share_details: photo.share_details,
+          photo: upload_of_photo(photo) }
+      end
+    end
+
+    # From its original when it has one, so the copy is cleaned from it and keeps it, newly encrypted.
+    def upload_of_photo(photo)
+      if photo.photo_original.attached?
+        { io: StringIO.new(photo.original_bytes), filename: "#{photo.photo.filename.base}.#{Photo::Original::EXTENSIONS.fetch(photo.original_content_type, 'bin')}",
+          content_type: photo.original_content_type }
+      else
+        { io: StringIO.new(photo.photo.download), filename: photo.photo.filename.to_s, content_type: photo.photo.content_type }
+      end
+    end
+  end
+end

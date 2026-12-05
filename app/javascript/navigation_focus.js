@@ -35,13 +35,7 @@ document.addEventListener("turbo:load", () => {
   // Same filter as Turbo's own queryAutofocusableElement, so the morph path picks the
   // element the non-morph path would have picked: the first [autofocus] that is not
   // inert, disabled, hidden, or inside a closed details/dialog.
-  const autofocused = Array.from(document.querySelectorAll("[autofocus]")).find((el) =>
-    el.closest("[inert], :disabled, [hidden], details:not([open]), dialog:not([open])") === null &&
-    typeof el.focus === "function")
-  if (autofocused) {
-    autofocused.focus({ preventScroll: true })
-    if (document.activeElement === autofocused) return
-  }
+  if (focusAutofocused()) return
 
   const target = document.getElementById("main-content")
   // preventScroll: a fresh navigation already renders at the top, and the
@@ -49,6 +43,33 @@ document.addEventListener("turbo:load", () => {
   // viewports (surfaced as a transparent-over-media audit failure).
   if (target) target.focus({ preventScroll: true })
 })
+
+// A refused form re-rendered by a morph has no visit and skips autofocus, so its
+// error summary is focused here, only after a refused submission and while focus is parked.
+let refusedSubmission = false
+
+document.addEventListener("turbo:submit-end", (event) => {
+  refusedSubmission = event.detail?.success === false
+})
+
+document.addEventListener("turbo:render", (event) => {
+  const refused = refusedSubmission
+  refusedSubmission = false
+  if (!refused || event.detail?.renderMethod !== "morph") return
+  if (document.activeElement !== document.body && document.activeElement !== null) return
+
+  focusAutofocused()
+})
+
+function focusAutofocused() {
+  const autofocused = Array.from(document.querySelectorAll("[autofocus]")).find((el) =>
+    el.closest("[inert], :disabled, [hidden], details:not([open]), dialog:not([open])") === null &&
+    typeof el.focus === "function")
+  if (!autofocused) return false
+
+  autofocused.focus({ preventScroll: true })
+  return document.activeElement === autofocused
+}
 
 // Focus return for controls that must navigate the whole page (a sort, a page
 // size, a pager link, a date-range preset, a pivot into the search box). A

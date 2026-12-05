@@ -13,7 +13,9 @@
 </div>
 
 <% suspendable = policy([ :operations, @user ]).suspend? %>
-<% if @user.locked? || @user.suspended? || !suspendable %>
+<%# An operator's suspension, apart from a deleted account, which can't sign in either but has no suspended_at. %>
+<% suspended_by_operator = @user.suspended_at.present? && !@user.deleted? %>
+<% if @user.locked? || @user.suspended? || @user.deletion_pending? || !suspendable %>
   <div class="space-y-2 text-sm text-text-body">
     <% if @user.locked? %>
       <p>
@@ -22,12 +24,21 @@
               time: distance_of_time_in_words(Time.current, @user.locked_at + User::LOCK_DURATION)) %>
       </p>
     <% end %>
-    <% if @user.suspended? %>
+    <% if @user.deleted? %>
+      <p><%= t("operations.users.show.deleted_on", date: l(@user.deleted_at.to_date, format: :long)) %></p>
+    <% elsif @user.deletion_pending? %>
+      <p>
+        <%= t("operations.users.show.deletion_pending_since",
+              requested: l(@user.deletion_requested_at.to_date, format: :long),
+              completes: l((@user.deletion_requested_at + User::DELETION_HELD_FOR).to_date, format: :long)) %>
+      </p>
+    <% end %>
+    <% if suspended_by_operator %>
       <p>
         <%= t("operations.users.show.suspended_since_html",
               time: tag.time(viewer_local_timestamp(@user.suspended_at), datetime: @user.suspended_at.iso8601)) %>
       </p>
-    <% elsif !suspendable %>
+    <% elsif !suspendable && !@user.deleted? %>
       <%# The policy refuses operators; the sentence says why, with an in-prose
           link (not .btn-text, which only reads as a control beside a button). %>
       <p>
@@ -45,13 +56,15 @@
     class: repeats ButtonComponent::COMBOS' two AAA-proven cells
     (btn-secondary, btn-danger). Lockout first — the transient state an
     operator is most often here for — and the destructive control last. %>
-<% if @user.locked? || @user.suspended? || suspendable %>
+<% reinstatable = suspended_by_operator && policy([ :operations, @user ]).unsuspend? %>
+<% unlockable = @user.locked? && policy([ :operations, @user ]).unlock? %>
+<% if unlockable || reinstatable || suspendable %>
   <div class="mt-4 flex flex-wrap items-center gap-3">
-    <% if @user.locked? %>
+    <% if unlockable %>
       <%= button_to t("operations.users.show.clear_lockout"), operations_user_lock_path(@user),
             method: :delete, class: "btn-secondary" %>
     <% end %>
-    <% if @user.suspended? %>
+    <% if reinstatable %>
       <%= button_to t("operations.users.show.reinstate"), operations_user_suspension_path(@user),
             method: :delete, class: "btn-secondary" %>
     <% elsif suspendable %>

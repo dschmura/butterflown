@@ -43,8 +43,8 @@ RSpec.describe "Deactivated member workspace access", type: :request do
       sign_in(visitor)
       # Nothing real refuses a kept member on this page any more (that was the
       # bug), so the refusal is stubbed to reach the handler branch.
-      allow(WorkspacePolicy).to receive(:new)
-        .and_return(instance_double(WorkspacePolicy, show?: false))
+      allow(MemoryPolicy).to receive(:new)
+        .and_return(instance_double(MemoryPolicy, index?: false))
     end
 
     it "redirects to the workspace index rather than to the refused page" do

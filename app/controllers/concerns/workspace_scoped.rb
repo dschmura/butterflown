@@ -1,12 +1,27 @@
 module WorkspaceScoped
   extend ActiveSupport::Concern
+  include JoiningGate
 
   included do
     before_action :set_workspace
+    before_action :require_finished_joining
     before_action :touch_membership_last_accessed
   end
 
   private
+
+  # A new member takes the joining steps, the code of conduct among them, before anything else in the
+  # community. Every skip is listed in spec/code_smells/community_reads_are_joining_gated_spec.rb.
+  def require_finished_joining
+    return unless joining_unfinished_in?(@workspace)
+
+    # A notice on its way (just signed up, just joined) goes on to the steps and says enough; otherwise say why.
+    flash.keep
+    return redirect_to(workspace_joining_path(@workspace)) if flash.any?
+
+    flash[:finish_joining] = t("workspaces.joinings.finish_first")
+    redirect_to workspace_joining_path(@workspace)
+  end
 
   def set_workspace
     slug = params[:workspace_slug] || params[:slug]

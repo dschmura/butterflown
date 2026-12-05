@@ -1,0 +1,147 @@
+<%# locals: (memory:, workspace:, people:) -%>
+<% parts = memory.own_parts %>
+<% words = parts.find(&:kind_written_reflection?) || memory.new_part("written_reflection") %>
+<% photos = parts.select { |part| part.kind_photo? && part.persisted? } %>
+<% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ memory.new_part("photo") ] %>
+<% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
+<% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>
+<% optional_open = [ memory.content_warning ].any?(&:present?) || memory.anonymous? || memory.errors.include?(:anonymous) ||
+     memory.comment_rule == "author" || memory.reflect_rule == "author" %>
+<% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
+<% control = UI::FormBuilder::CHECKBOX_CLASSES %>
+<% hint = "ps-8 text-base leading-relaxed text-text-muted" %>
+<% labels = person_labels(people, workspace) %>
+<% draft_key = memory.persisted? ? dom_id(memory, :draft) : "#{dom_id(workspace)}:new_memory" %>
+<% rule = Struct.new(:value, :text, :hint) %>
+<%= form_with model: memory, url: memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_memories_path(workspace),
+      scope: :memory, multipart: true,
+      id: "memory-draft-form",
+      data: { controller: "memory-form form-draft", form_draft_storage_value: "session", form_draft_key_value: draft_key,
+              action: "turbo:morph@document->memory-form#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
+              memory_form_added_value: t("workspaces.memories.form.photo_added", number: "%{number}") },
+      class: "group/form space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+  <%= render "shared/form_draft_notice" %>
+  <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(memory, indexed_parts, people)) %>
+
+  <section aria-labelledby="memory-words-heading" class="space-y-4">
+    <h2 id="memory-words-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.words_heading") %></h2>
+    <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
+      <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
+      <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
+      <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"),
+            hint: t("workspaces.memories.form.words_hint") %>
+    <% end %>
+  </section>
+
+  <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered %>
+
+  <section aria-labelledby="memory-audience-heading" class="space-y-4">
+    <h2 id="memory-audience-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.audience_heading") %></h2>
+    <fieldset class="space-y-3">
+      <legend class="sr-only"><%= t("workspaces.memories.form.visibility.legend") %></legend>
+      <% %w[only_me specific_people community].each do |audience| %>
+        <div>
+          <label class="<%= row %>">
+            <%= f.radio_button :visibility, audience, class: control, "aria-describedby": "memory_visibility_#{audience}_hint",
+                  data: { memory_form_target: "audience", action: "change->memory-form#audienceChosen" } %>
+            <span><%= t("workspaces.memories.form.visibility.#{audience}") %></span>
+          </label>
+          <p id="memory_visibility_<%= audience %>_hint" class="<%= hint %>"><%= t("workspaces.memories.form.visibility.#{audience}_hint") %></p>
+          <% if audience == "specific_people" %>
+            <div class="ms-2.5 mt-3 border-l-2 border-border ps-6" data-memory-form-target="people">
+              <% if people.any? %>
+                <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
+                <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter" } do %>
+                  <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
+                        label: t("workspaces.memories.form.people_legend"), help: t("workspaces.memories.form.people_hint") %>
+                <% end %>
+              <% else %>
+                <p class="text-base text-text-body"><%= t("workspaces.memories.form.no_people") %></p>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </fieldset>
+    <div data-memory-form-target="guests">
+      <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label"), help: t("workspaces.memories.form.guests_hint") %>
+    </div>
+  </section>
+
+  <section aria-labelledby="memory-follows-heading" class="space-y-4" data-memory-follows>
+    <h2 id="memory-follows-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.follows.heading") %></h2>
+    <%= tag.div data: { controller: "follow-search",
+                        follow_search_url_value: workspace_follow_choices_path(workspace, memory_id: (memory.id if memory.persisted?)) } do %>
+      <div class="mb-4 max-w-sm" data-follow-search-target="search" hidden>
+        <label for="follow-search" class="block text-base font-medium text-text-heading"><%= t("workspaces.follow_choices.label") %></label>
+        <p id="follow-search-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.follow_choices.hint") %></p>
+        <input type="search" id="follow-search" autocomplete="off" spellcheck="false" aria-describedby="follow-search-hint"
+               class="form-input mt-2 w-full" data-follow-search-target="input"
+               data-action="input->follow-search#search keydown.enter->follow-search#stay">
+      </div>
+      <p class="sr-only" role="status" data-follow-search-target="status"></p>
+      <%= render "workspaces/memories/follow_choices", memory: memory, workspace: workspace %>
+    <% end %>
+  </section>
+
+  <%= tag.details class: "rounded-lg border border-border bg-surface-raised", open: optional_open, data: { memory_details: "" } do %>
+    <summary class="flex min-h-input cursor-pointer items-center px-4 font-medium text-text-heading focus-ring sm:px-6">
+      <%= t("workspaces.memories.form.details_summary") %>
+    </summary>
+    <div class="space-y-10 px-4 pt-2 pb-6 sm:px-6">
+      <div class="space-y-3">
+        <%= f.text_field :content_warning, label: t("workspaces.memories.form.warning_label"), help: t("workspaces.memories.form.warning_hint"),
+              maxlength: 60, "aria-describedby": "memory-warning-preview",
+              data: { memory_form_target: "warning", action: "input->memory-form#previewSoon change->memory-form#preview" } %>
+        <div class="space-y-2">
+          <p class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.form.warning_preview") %></p>
+          <p id="memory-warning-preview" class="rounded-md border border-border bg-surface-raised px-4 py-3 text-sm text-text-body"
+             data-memory-form-target="preview" data-template="<%= t("workspaces.memories.content_warning", label: "%{label}") %>"
+             data-empty="<%= t("workspaces.memories.form.warning_preview_empty") %>"><%= memory.content_warning ? t("workspaces.memories.content_warning", label: memory.content_warning) : t("workspaces.memories.form.warning_preview_empty") %></p>
+        </div>
+      </div>
+
+      <% if workspace.anonymous_posting? %>
+        <div class="space-y-2">
+          <%= f.checkbox :anonymous, label: t("workspaces.memories.form.anonymous_label"), help: t("workspaces.memories.form.anonymous_hint") %>
+          <details class="ps-8">
+            <summary class="inline-flex min-h-input cursor-pointer items-center text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
+              <%= t("workspaces.memories.form.anonymous_how") %>
+            </summary>
+            <p class="mt-1 max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.anonymous_promise") %></p>
+          </details>
+        </div>
+      <% end %>
+
+      <%= tag.details open: memory.comment_rule == "author" || memory.reflect_rule == "author", data: { memory_more_choices: "" } do %>
+        <summary class="inline-flex min-h-input cursor-pointer items-center font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
+          <%= t("workspaces.memories.form.more_choices") %>
+        </summary>
+        <div class="mt-4 space-y-6">
+          <%= f.collection_radio_buttons :comment_rule,
+                [ rule.new("viewers", t("workspaces.memories.form.comment_rule.viewers"), t("workspaces.memories.form.comment_rule.viewers_hint")),
+                  rule.new("author", t("workspaces.memories.form.comment_rule.author"), t("workspaces.memories.form.comment_rule.author_hint")) ],
+                :value, :text, label: t("workspaces.memories.form.comment_rule.legend"), description_method: :hint %>
+          <%= f.collection_radio_buttons :reflect_rule,
+                [ rule.new("viewers", t("workspaces.memories.form.reflect_rule.viewers"), t("workspaces.memories.form.reflect_rule.viewers_hint")),
+                  rule.new("author", t("workspaces.memories.form.reflect_rule.author"), t("workspaces.memories.form.reflect_rule.author_hint")) ],
+                :value, :text, label: t("workspaces.memories.form.reflect_rule.legend"), description_method: :hint %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+              sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
+    <%= f.submit t("workspaces.memories.form.save") %>
+    <% unless memory.persisted? %>
+      <%= f.submit t("workspaces.memories.form.save_draft"), name: "draft", class: "btn-outline-primary",
+            "aria-describedby": "memory-save-draft-hint" %>
+    <% end %>
+    <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
+          class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+    <% unless memory.persisted? %>
+      <p id="memory-save-draft-hint" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.save_draft_hint") %></p>
+    <% end %>
+  </div>
+<% end %>

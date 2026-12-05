@@ -101,7 +101,7 @@ class ActivityLog < ApplicationRecord
 
   # One entry per action family (activity_log_filters_spec). The prefix filter walks
   # the created_at index; re-EXPLAIN past ~5M rows, in-memory measure (#1165).
-  KINDS = %w[workspace membership invitation project resource user operatorship].freeze
+  KINDS = %w[workspace membership invitation project resource user operatorship removal_request flag block_report author_reveal operator_intervention].freeze
 
   scope :of_kind, ->(kind) { where(arel_table[:action].matches("#{kind}.%")) }
   # Actor, User trackable, or a Membership of theirs; widening on purpose, since a rule-out

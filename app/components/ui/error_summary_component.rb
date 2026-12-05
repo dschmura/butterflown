@@ -44,7 +44,8 @@ module UI
     end
 
     def item_list
-      content_tag(:ul, class: "mt-2 list-disc list-inside text-sm text-danger") do
+      # Markers outside, so a message long enough to wrap keeps its bullet beside it, not on a line of its own.
+      content_tag(:ul, class: "mt-2 list-disc ps-5 text-sm text-danger") do
         safe_join(@items.map { |item| list_item(item) })
       end
     end

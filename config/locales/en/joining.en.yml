@@ -1,0 +1,125 @@
+en:
+  activerecord:
+    attributes:
+      membership:
+        arrived_year: "The year you arrived"
+        left_year: "The year you left"
+      user:
+        code_of_conduct: "Code of conduct"
+    errors:
+      models:
+        invitation:
+          attributes:
+            emails:
+              format: "%{message}"
+              blank: "Give their email address, so the invitation has somewhere to go."
+            invitee_name:
+              format: "%{message}"
+              too_long: "Their name can be up to %{count} characters."
+            note:
+              format: "%{message}"
+              too_long: "The note can be up to %{count} characters."
+        workspace:
+          attributes:
+            invitation_message:
+              format: "%{message}"
+              unknown_placeholder: "The invitation message can fill in only %{community} and %{inviter}; take out %{placeholders}."
+              too_long: "The invitation message can be up to %{count} characters."
+        membership:
+          attributes:
+            arrived_year:
+              format: "%{message}"
+              blank: "Give the year you arrived, even a rough one."
+            left_year:
+              format: "%{message}"
+              before_arriving: "The year you left can’t be before the year you arrived."
+        user:
+          attributes:
+            code_of_conduct:
+              format: "%{message}"
+              accepted: "Tick the box to agree to the code of conduct, or you can’t make an account."
+  magic_link_callbacks:
+    new_registration:
+      code_of_conduct_lede_html: "Everyone here agrees to treat each other with care. Read the %{link} before you agree."
+      code_of_conduct_link: "code of conduct (opens in a new tab)"
+      code_of_conduct_label: "I agree to the %{app_name} code of conduct"
+  shared:
+    code_of_conduct_link:
+      lede_html: "Decisions here answer to the %{link}."
+      link: "%{app_name} code of conduct"
+  workspaces:
+    joinings:
+      continue: "Continue"
+      finish_first: "Finish joining first. These few steps come before anything else in the community."
+      steps:
+        label: "Joining %{community}"
+        count: "Step %{number} of %{total}"
+        welcome: "Welcome"
+        guidelines: "Code of conduct"
+        mentions: "Mentions"
+        profile: "Profile"
+      welcome:
+        heading: "Welcome to %{community}"
+        from_admins: "From the admins"
+        no_welcome: "You’re joining %{community}, a place to keep memories together."
+        next: "Next you’ll read the code of conduct, choose how you appear in other people’s memories, and tell us when you were here. It takes a few minutes."
+      guidelines:
+        heading: "Our code of conduct"
+        lede: "Everyone in %{community} agrees to the %{app_name} code of conduct. Read it through before you agree."
+        own_page: "Open the code of conduct on its own page"
+        agree: "I’ve read it, and I agree to the %{app_name} code of conduct"
+        must_agree: "Tick the box to agree to the code of conduct before you go on."
+      mentions:
+        heading: "How you appear in others’ memories"
+        lede: "When someone in %{community} mentions you in a memory, you choose what happens. This choice is for this community only."
+        legend: "When someone mentions you"
+        approve: "Approve my mentions"
+        approve_hint: "Your name stays hidden until you approve it. Mentions waiting for you show on My %{app_name}, and you can say no."
+        okay: "Okay appearing"
+        okay_hint: "Your name shows as soon as you’re mentioned. You can still take it off later."
+        notes:
+          - "A mention never hides a photo. To have a photo taken down, ask its author or the admins to remove it."
+        later_html: "You can change this later in %{link}."
+        settings: "your mention settings (opens in a new tab)"
+      profile:
+        heading: "About you"
+        lede: "This is how other people in %{community} will know you."
+        name_legend: "Your name"
+        first_name: "First name"
+        last_name: "Last name"
+        years_legend: "When you were at %{community}"
+        years_hint: "Not sure? Give your best guess and tick the box under it. Still there, or rather not say when you left? Leave that year empty."
+        arrived_year: "The year you arrived"
+        left_year: "The year you left (optional)"
+        arrived_year_approximate: "The year I arrived is approximate"
+        left_year_approximate: "The year I left is approximate"
+        later_html: "You can add a photo on your %{photo}, and choose which emails you get on %{emails}, whenever you like."
+        photo_link: "profile"
+        emails_link: "email settings"
+        finish: "Join %{community}"
+      update:
+        joined: "You’ve joined %{community}."
+    invitation_message:
+      default: "%{inviter} has invited you to join %{community} on %{app_name}."
+    memories:
+      index:
+        just_joined:
+          heading: "You’re in. Welcome to %{community}."
+          share_or_browse: "Share a first memory with the prompt below, or read what others have shared."
+          browse: "Read what others have shared below."
+    settings:
+      edit:
+        sections:
+          welcome_title: "Welcome for new members"
+          invitation_message_title: "The invitation email"
+        invitation_message_label: "Your message"
+        invitation_message_hint: "The first lines of every invitation from this community. Plain text; %{community} becomes its name and %{inviter} the name of whoever invites. Leave it empty for the message shown."
+        invitation_message_submit: "Save message"
+        invitation_preview:
+          caption: "How the email reads, with you inviting"
+          subject: "Subject"
+          message: "Your message"
+          always: "Always under it"
+        welcome_label: "Your welcome"
+        welcome_hint: "The first thing a new member reads when they join. A few warm lines about what this community is for."
+        welcome_submit: "Save welcome"

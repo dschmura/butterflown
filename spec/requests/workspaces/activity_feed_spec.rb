@@ -21,7 +21,7 @@ RSpec.describe "Workspace activity feed", type: :request do
   end
 
   it "renders the feed without lazily loading each row's member" do
-    get workspace_path(workspace)
+    get workspace_overview_path(workspace)
 
     expect(response).to have_http_status(:ok)
   end
@@ -31,7 +31,7 @@ RSpec.describe "Workspace activity feed", type: :request do
   it "names the member each removal row is about" do
     workspace.memberships.kept.where.not(user: owner).find_each { |m| m.deactivate!(removed_by: owner) }
 
-    get workspace_path(workspace)
+    get workspace_overview_path(workspace)
     page = Capybara.string(response.body)
 
     expect(page).to have_text("deactivated Bea", normalize_ws: true)
@@ -45,7 +45,7 @@ RSpec.describe "Workspace activity feed", type: :request do
     ActivityLog.where(trackable_type: "Membership").delete_all
     3.times { |i| create(:project, workspace: workspace, name: "Proj #{i}") }
 
-    get workspace_path(workspace)
+    get workspace_overview_path(workspace)
 
     expect(response).to have_http_status(:ok)
   end
@@ -62,14 +62,14 @@ RSpec.describe "Workspace activity feed", type: :request do
     def register!(email)
       token = MagicLinkToken.create_for_email(email)
       post magic_link_callback_path(token: token),
-           params: { user: { first_name: "Nell", last_name: "Ramirez" } }
+           params: { user: { first_name: "Nell", last_name: "Ramirez", code_of_conduct: "1" } }
     end
 
     it "names the user, not System, on their personal workspace (:personal)" do
       register!("nell-personal@example.test")
       user = User.find_by!(email_address: "nell-personal@example.test")
 
-      get workspace_path(user.workspaces.kept.sole)
+      get workspace_overview_path(user.workspaces.kept.sole)
       page = Capybara.string(response.body)
 
       expect(page).to have_text("Nell Ramirez #{I18n.t("activity.actions.membership.created")}", normalize_ws: true)
@@ -83,7 +83,7 @@ RSpec.describe "Workspace activity feed", type: :request do
 
       register!("nell-shared@example.test")
 
-      get workspace_path(shared)
+      get workspace_overview_path(shared)
       page = Capybara.string(response.body)
 
       expect(page).to have_text("Nell Ramirez #{I18n.t("activity.actions.membership.created")}", normalize_ws: true)

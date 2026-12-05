@@ -1,0 +1,44 @@
+module MemoriesHelper
+  # The words a credit reads as: a name, a former member with or without one, or a community member.
+  def credit_label(credit)
+    return t("memories.credit.anonymous") if credit.anonymous?
+    return t("memories.credit.former_member") if credit.name.nil?
+
+    credit.former_member? ? t("memories.credit.former_member_named", name: credit.name) : credit.name
+  end
+
+  def posted_on(record)
+    time_tag record.created_at, l(record.created_at.to_date, format: :long)
+  end
+
+  # A memory's or a reflection's form summary: each error once, in plain words, linked to its field, a part's
+  # errors at the index the form gave it. A reflection's form passes its own scope, and names no people.
+  def memory_form_errors(memory, indexed_parts, people, scope: "memory")
+    own = memory.errors.reject { |error| error.attribute.to_s.start_with?("resources.", "own_resources.", "accesses.") }.map do |error|
+      { message: error.full_message, href: memory_error_anchor(error.attribute, people) }
+    end
+    # A named person's error is a whole sentence of its own, about the person rather than a field.
+    accesses = memory.respond_to?(:accesses) ? memory.accesses : []
+    named = accesses.flat_map { |access| access.errors.map(&:message) }.uniq.map do |message|
+      { message: message, href: memory_error_anchor(:person_ids, people) }
+    end
+    parts = indexed_parts.flat_map do |part, index, number|
+      part.errors.map do |error|
+        message = number ? t("workspaces.memories.form.photo_error", number: number, message: error.full_message) : error.full_message
+        { message: message, href: "##{scope}_own_resources_attributes_#{index}_#{error.attribute}" }
+      end
+    end
+    own + named + parts
+  end
+
+  private
+
+  def memory_error_anchor(attribute, people)
+    case attribute.to_sym
+    when :base then nil
+    when :person_ids then people.any? ? "#memory_person_ids_#{people.first.id}" : "#memory_visibility_specific_people"
+    when :visibility then "#memory_visibility_only_me"
+    else "#memory_#{attribute}"
+    end
+  end
+end

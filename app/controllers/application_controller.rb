@@ -2,6 +2,7 @@ class ApplicationController < ActionController::Base
   include Authenticatable
   include Reauthenticatable
   include RequiresOnboarding
+  include AsksAboutPendingDeletion
   include Pundit::Authorization
   include Toastable
   include Pagy::Method
@@ -45,6 +46,13 @@ class ApplicationController < ActionController::Base
   end
 
   private
+
+  # A member lands on My Butterflown; deep links still return, and someone in no community yet sets one up.
+  # See /docs/developer/screens.
+  def authenticated_home_path
+    landing = super
+    landing == root_path && Current.user&.memberships&.kept&.exists? ? home_path : landing
+  end
 
   def resolve_pending_join_link
     return nil unless Current.user

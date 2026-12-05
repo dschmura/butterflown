@@ -8,6 +8,10 @@ class Membership < ApplicationRecord
   include Provenance
   include Ownership
   include Announcements
+  include Preset
+  include MentionSetting
+  include Departure
+  include Joining
 
   # Removal has one door: bare discard!/undiscard! skip their guards (#1120).
   private :discard!, :undiscard!
@@ -84,13 +88,14 @@ class Membership < ApplicationRecord
   # because it shortcuts a same-instance replay, not a racer. `next`, not `return`: an early exit
   # commits nothing. Called inside Workspace#admit's transaction, this one joins it. See
   # /docs/developer/architecture (Concurrency).
-  def reactivate!(granted_by: nil, self_join: false)
+  def reactivate!(granted_by: nil, self_join: false, rejoining: false)
     self.class.reject_conflicting_provenance!(granted_by: granted_by, self_join: self_join)
     transaction do
       lock!
       next if kept?
       self.granted_by = granted_by
       self.self_join = self_join
+      self.joining_step = Joining::STEPS.first if rejoining
       undiscard!
     end
   end
@@ -139,6 +144,7 @@ class Membership < ApplicationRecord
   # SEC-1 audit: a role change is a privilege event. Record the role slugs by
   # value (not the mutable role_id FK) and route it to the admin-only feed.
   def enrich_tracked_changes(changes)
+    changes = changes.except("departure", "name_removed") # how someone left, and their name choice, are not the community's
     return changes unless changes.key?("role_id")
     from_id, to_id = changes["role_id"]
     slugs = Role.where(id: [ from_id, to_id ].compact).pluck(:id, :slug).to_h
@@ -146,7 +152,10 @@ class Membership < ApplicationRecord
   end
 
   def activity_visibility(action)
-    (action == "membership.updated" && saved_change_to_role_id?) ? "admin" : "workspace"
+    return "admin" if action == "membership.removed_for_cause"
+
+    privilege_change = saved_change_to_role_id? || saved_change_to_preset?
+    (action == "membership.updated" && privilege_change) ? "admin" : "workspace"
   end
 
   # Discarded → kept. Direction matters: the same column change in the other

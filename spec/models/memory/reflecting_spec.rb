@@ -1,0 +1,97 @@
+require "rails_helper"
+
+RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: true, taking_part: true do
+  let(:community) { lakeside }
+  let(:author) { member_in(community) }
+  let(:writer) { member_in(community) }
+  let(:memory) do
+    community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ], visibility: "community").tap(&:save!)
+  end
+
+  def reflecting = described_class.new(memory: memory, writer: writer)
+
+  it "saves the writer's words and photos together, credited to them" do
+    draft = reflecting
+    draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "I steered." },
+                                       "1" => { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "The cox's seat" },
+                                       "2" => { "kind" => "photo", "body" => "", "alt_text" => "" } }
+
+    expect(draft.save).to be(true)
+    parts = memory.resources.where(contributor: writer).order(:id)
+    expect(parts.map(&:kind)).to eq(%w[written_reflection photo])
+    expect(parts.first).to be_reflection
+    expect(parts.second.alt_text).to eq("The cox's seat")
+  end
+
+  it "needs words, and keeps nothing when any part is refused" do
+    draft = reflecting
+    draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "" },
+                                       "1" => { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "The boathouse" } }
+
+    expect(draft.save).to be(false)
+    expect(draft.words.errors).to be_added(:words, :blank)
+    expect(memory.resources.where(contributor: writer)).to be_empty
+  end
+
+  it "refuses more than ten photos at once" do
+    draft = reflecting
+    photos = (1..11).to_h { |n| [ n.to_s, { "kind" => "photo", "photo" => jpeg_upload, "alt_text" => "Photo #{n}" } ] }
+    draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "So many." }, **photos }
+
+    expect(draft.save).to be(false)
+    expect(draft.errors).to be_added(:base, :too_many_photos, count: Memory::Composing::PHOTOS_AT_A_TIME)
+  end
+
+  it "changes only the writer's own parts, never the author's or another writer's" do
+    other = member_in(community)
+    theirs = memory.add_reflection(by: other, body: "Someone else's.")
+    mine = memory.add_reflection(by: writer, body: "Mine.")
+    authors = memory.own_parts.first
+    draft = reflecting
+    draft.own_resources_attributes = { "0" => { "id" => mine.id.to_s, "words" => "Mine, better." },
+                                       "1" => { "id" => theirs.id.to_s, "_destroy" => "1" },
+                                       "2" => { "id" => authors.id.to_s, "words" => "Taken over." } }
+
+    expect(draft.save).to be(true)
+    expect(mine.reload.body).to eq("Mine, better.")
+    expect(theirs.reload.body).to eq("Someone else's.")
+    expect(authors.reload.body).to eq("The regatta.")
+  end
+
+  it "removes a photo of theirs, and on delete takes their words, their photos and the comments under it" do
+    mine = memory.add_reflection(by: writer, body: "Mine.")
+    photo = photo_on(memory, by: writer)
+    Comment.create!(commentable: mine, author: author, body: "Lovely.")
+    draft = reflecting
+    draft.own_resources_attributes = { "1" => { "id" => photo.id.to_s, "_destroy" => "1" } }
+    expect(draft.save).to be(true)
+    expect(MemoryResource.exists?(photo.id)).to be(false)
+
+    photo_on(memory, by: writer)
+    reflecting.destroy!
+
+    expect(memory.resources.where(contributor: writer)).to be_empty
+    expect(Comment.where(commentable: mine)).to be_empty
+    expect(memory.reload.own_parts.map(&:body)).to eq([ "The regatta." ])
+  end
+
+  it "reads as new until the writer has words on the memory" do
+    expect(reflecting).not_to be_persisted
+    memory.add_reflection(by: writer, body: "Mine.")
+
+    expect(reflecting).to be_persisted
+    expect(reflecting.words.body).to eq("Mine.")
+  end
+
+  it "removes nothing when saving the rest fails part way" do
+    mine = memory.add_reflection(by: writer, body: "Mine.")
+    photo = photo_on(memory, by: writer)
+    draft = reflecting
+    draft.own_resources_attributes = { "0" => { "id" => mine.id.to_s, "body" => "Changed." }, "1" => { "id" => photo.id.to_s, "_destroy" => "1" } }
+    allow(draft.words).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(draft.words))
+
+    expect(draft.save).to be(false)
+    expect(MemoryResource.exists?(photo.id)).to be(true)
+    expect(mine.reload.body).to eq("Mine.")
+  end
+end
