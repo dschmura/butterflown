@@ -47,11 +47,12 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
 
   it "never lets the phone's save bar cover the field being written in" do
     sign_in_via_form(member_in(community))
-    page.driver.resize(390, 844)
-    visit new_workspace_memory_path(community)
+    with_viewport(390, 844) do
+      visit new_workspace_memory_path(community)
 
-    words_editor(I18n.t("workspaces.memories.form.words_label")).find("[contenteditable='true']").click
+      words_editor(I18n.t("workspaces.memories.form.words_label")).find("[contenteditable='true']").click
 
-    expect(page.evaluate_script("getComputedStyle(document.querySelector('form [class*=\"sticky\"]')).position")).to eq("static")
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('form [class*=\"sticky\"]')).position")).to eq("static")
+    end
   end
 end

@@ -15,6 +15,7 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
   end
 
   it "takes an invitee from the invitation, through sign-up and the four steps, to the feed" do
+    allow(Rails.configuration.x.code_of_conduct).to receive(:required).and_return(true)
     invitation = community.invitations.create!(email: "rosa@example.com", role: Role.system_default!("member"), invited_by: admin,
                                                invitee_name: "Rosa Lind", note: "You rowed with us in 1996.")
 
@@ -64,7 +65,8 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
     expect(page).to have_css("h2", text: t("workspaces.memories.index.just_joined.heading", community: "Lakeside School"))
     rosa = User.find_by!(email_address: "rosa@example.com")
     expect(rosa.memberships.find_by!(workspace: community)).to have_attributes(joining_step: nil, mention_setting: "okay", arrived_year: 1994, arrived_year_approximate: true)
-    expect(rosa.code_of_conduct_acceptances.pluck(:workspace_id)).to contain_exactly(nil, community.id)
+    expect(rosa).to be_accepted_code_of_conduct
+    expect(rosa.code_of_conduct_acceptances.pluck(:workspace_id)).to contain_exactly(community.id)
   end
 
   it "tells a new member why they were sent back to the steps" do
@@ -96,6 +98,7 @@ RSpec.describe "Joining a community", type: :system, community_members: true do
   end
 
   it "reads the code of conduct to anyone, in both themes" do
+    allow(Rails.configuration.x.code_of_conduct).to receive(:required).and_return(true)
     visit code_of_conduct_path
 
     expect(page).to have_css("h1", text: t("code_of_conducts.show.heading", app_name: app_name))

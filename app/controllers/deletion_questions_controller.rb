@@ -3,6 +3,8 @@
 class DeletionQuestionsController < ApplicationController
   skip_deletion_question
   skip_onboarding_requirement
+  # Asked before the code of conduct: someone leaving shouldn't have to agree to stay long enough to say so.
+  skip_before_action :require_code_of_conduct
 
   before_action :require_a_pending_deletion
 

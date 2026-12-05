@@ -74,7 +74,7 @@ module BrowserRecovery
     def alive?(browser)
       return false unless browser.client
 
-      browser.client.command("Browser.getVersion")
+      browser.client.command("Browser.getVersion", timeout: 5)
       true
     rescue Ferrum::Error
       false

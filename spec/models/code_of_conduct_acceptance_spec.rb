@@ -1,32 +1,30 @@
 require "rails_helper"
 
 RSpec.describe CodeOfConductAcceptance, community_members: true do
-  let(:user) { create(:user) }
-
-  it "records the current version when none is given" do
-    acceptance = described_class.create!(user: user)
-
-    expect(acceptance.version).to eq(CodeOfConduct::VERSION)
-    expect(acceptance.workspace).to be_nil
-  end
-
-  it "answers whether someone has agreed to this version, at sign-up or in a community" do
+  it "records the words agreed to on joining a community: the date they were last revised" do
+    user = create(:user)
     community = lakeside
 
-    expect(user.accepted_code_of_conduct?).to be(false)
-    described_class.create!(user: user, workspace: community, version: "2025-01-01")
-    expect(user.accepted_code_of_conduct?).to be(false)
+    acceptance = user.accept_code_of_conduct_in!(community)
 
-    user.accept_code_of_conduct!
-    expect(user.accepted_code_of_conduct?).to be(true)
+    expect(acceptance).to have_attributes(workspace: community, version: "2026-11-30")
+    expect(CodeOfConduct.version).to eq(User.code_of_conduct_revised_on.iso8601)
+  end
+
+  it "leaves the agreement on signing in to the account itself" do
+    user = create(:user)
+    user.accept_code_of_conduct_in!(lakeside)
+
+    expect(user.reload.code_of_conduct_accepted_at).to be_nil
   end
 
   it "goes with the account and with the community" do
+    user = create(:user)
     community = lakeside
     described_class.create!(user: user, workspace: community)
 
     expect { community.destroy! }.to change(described_class, :count).by(-1)
-    described_class.create!(user: user)
+    described_class.create!(user: user, workspace: lakeside)
     expect { user.destroy! }.to change(described_class, :count).by(-1)
   end
 end

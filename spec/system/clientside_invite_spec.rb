@@ -3,18 +3,18 @@
 require "rails_helper"
 
 RSpec.describe "Client invite flow", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let(:owner) { create(:user) }
-  let(:workspace) { owner.workspaces.sole }
-  let(:project) do
-    create(:project, workspace: workspace, created_by: owner, clientside_enabled: true)
+  def create_clientside_project(owner)
+    create(:project, workspace: owner.workspaces.sole, created_by: owner, clientside_enabled: true)
   end
 
   # Confirms the team-owner path: the invite form renders AAA-clean and
   # a submitted client invite creates an invitation record.
   it "team owner opens the client invite form (AAA) and sends a client invite" do
+    owner = create(:user)
+    project = create_clientside_project(owner)
     sign_in_via_form(owner)
-    visit new_workspace_project_client_invitation_path(workspace, project)
+
+    visit new_workspace_project_client_invitation_path(owner.workspaces.sole, project)
 
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
       "AAA violations on invite form: #{axe_violations_in_both_themes(axe_options).join("\n")}"
@@ -32,6 +32,8 @@ RSpec.describe "Client invite flow", type: :system do
   # Confirms the client accept path: the accept page renders AAA-clean
   # and the client framing (title heading + project name in body) is present.
   it "accept page renders AAA-clean for a client invite token" do
+    owner = create(:user)
+    project = create_clientside_project(owner)
     invitation = Invitation.invite_client!(
       project: project,
       email: "dana@bigco.com",

@@ -74,13 +74,9 @@ class User < ApplicationRecord
   attribute :code_of_conduct, :string
   validates :code_of_conduct, acceptance: true, on: :create
 
-  # Agreeing to the code of conduct, at sign-up (no community) or on joining a community.
-  def accept_code_of_conduct!(workspace: nil)
+  # Agreeing again on joining a community; the agreement on signing in is code_of_conduct_accepted_at.
+  def accept_code_of_conduct_in!(workspace)
     code_of_conduct_acceptances.create!(workspace: workspace)
-  end
-
-  def accepted_code_of_conduct?
-    code_of_conduct_acceptances.current.exists?
   end
 
   def initials
@@ -149,6 +145,20 @@ class User < ApplicationRecord
 
   def passkey_prompt_eligible?
     passkey_prompt_seen_at.nil? && webauthn_credentials.kept.none?
+  end
+
+  # to_date takes the date quoted or not, since YAML reads an unquoted one as a Date.
+  def self.code_of_conduct_revised_on
+    I18n.t("code_of_conduct.revised_on").to_date
+  end
+
+  # Asked again once the words are revised; see config/locales/en/code_of_conduct.en.yml.
+  def accepted_code_of_conduct?
+    code_of_conduct_accepted_at.present? && code_of_conduct_accepted_at.to_date >= self.class.code_of_conduct_revised_on
+  end
+
+  def accept_code_of_conduct!
+    update!(code_of_conduct_accepted_at: Time.current)
   end
 
   # Opaque, stable WebAuthn user handle — never the integer PK (FIDO guidance).

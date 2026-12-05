@@ -13,7 +13,9 @@ RSpec.describe "Invitation Accepts", type: :request do
     it "shows the accept page" do
       workspace = create(:workspace)
       invitation = pending_invitation(workspace)
+
       get accept_invitation_path(token: invitation.token)
+
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(CGI.escapeHTML(workspace.name))
     end
@@ -41,7 +43,9 @@ RSpec.describe "Invitation Accepts", type: :request do
     # One door for the invitee, new or not: the email-first page makes the account or signs them in.
     it "renders one primary way on, to the email-first page" do
       invitation = pending_invitation
+
       get accept_invitation_path(token: invitation.token)
+
       expect(Capybara.string(response.body)).to have_css("a.btn-primary.w-full[href='#{new_session_path}']",
         text: I18n.t("invitation_accepts.show.continue_with_email"))
     end
@@ -49,13 +53,16 @@ RSpec.describe "Invitation Accepts", type: :request do
     it "shows error for expired invitation" do
       invitation = pending_invitation
       invitation.update!(expires_at: 1.day.ago)
+
       get accept_invitation_path(token: invitation.token)
+
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("invitation_accepts.expired_or_used"))
     end
 
     it "shows error for invalid token" do
       get accept_invitation_path(token: "invalid")
+
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("invitation_accepts.invalid_token"))
     end
@@ -67,6 +74,7 @@ RSpec.describe "Invitation Accepts", type: :request do
   describe "POST /invitations/:token/accept (rejected tokens)" do
     it "shows error for invalid token" do
       post accept_invitation_path(token: "invalid")
+
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("invitation_accepts.invalid_token"))
     end
@@ -74,7 +82,9 @@ RSpec.describe "Invitation Accepts", type: :request do
     it "shows error for expired invitation" do
       invitation = pending_invitation
       invitation.update!(expires_at: 1.day.ago)
+
       post accept_invitation_path(token: invitation.token)
+
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("invitation_accepts.expired_or_used"))
     end
@@ -91,6 +101,7 @@ RSpec.describe "Invitation Accepts", type: :request do
 
     it "accepts the invitation and creates membership" do
       _workspace, invitation = sign_in_with_invitation
+
       expect {
         post accept_invitation_path(token: invitation.token)
       }.to change(Membership, :count).by(1)
@@ -98,7 +109,9 @@ RSpec.describe "Invitation Accepts", type: :request do
 
     it "redirects to the workspace and confirms acceptance" do
       workspace, invitation = sign_in_with_invitation
+
       post accept_invitation_path(token: invitation.token)
+
       expect(response).to redirect_to(workspace_path(workspace))
       expect(flash[:notice]).to eq(I18n.t("invitation_accepts.create.success"))
     end
@@ -106,7 +119,9 @@ RSpec.describe "Invitation Accepts", type: :request do
     it "rejects an already-accepted invitation" do
       _workspace, invitation = sign_in_with_invitation
       invitation.accept!(create(:user))
+
       post accept_invitation_path(token: invitation.token)
+
       expect(response).to redirect_to(root_path)
       # Caught by find_valid_invitation, NOT the NotAcceptable rescue; only the
       # message distinguishes them (acceptance_failed is a different path).
@@ -131,18 +146,17 @@ RSpec.describe "Invitation Accepts", type: :request do
     # just the redirect.
     it "stores token in session and redirects to new_session_path" do
       invitation = pending_invitation
+
       post accept_invitation_path(token: invitation.token)
+
       expect(response).to redirect_to(new_session_path)
       expect(flash[:notice]).to eq(I18n.t("invitation_accepts.create.register_first"))
     end
   end
 
   describe "signup with a pending invitation via magic-link (atomic acceptance)" do
-    before do
-      allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
-    end
-
     it "parks the invitation token in session, then accepts it atomically on magic-link signup" do
+      stub_signup_mode(:invite_only)
       workspace = create(:workspace)
       invitation = pending_invitation(workspace, email: "newuser@example.com")
       # Unauthenticated POST to accept → stashes token in session, redirects to sign-in.
@@ -166,11 +180,8 @@ RSpec.describe "Invitation Accepts", type: :request do
   end
 
   describe "project invitation signup via magic-link (atomic acceptance)" do
-    before do
-      allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
-    end
-
     it "unauthenticated user accepts invite, signs up via magic-link, joins workspace + project atomically" do
+      stub_signup_mode(:invite_only)
       workspace = create(:workspace)
       owner = create(:user)
       create(:membership, :owner, user: owner, workspace: workspace)

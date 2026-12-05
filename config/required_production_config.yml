@@ -93,6 +93,24 @@ inputs:
     set_with: "config/deploy.yml → env.clear"
     regenerable: "Yes, any time"
     step: 6
+  ACCESS_REQUESTS:
+    home: env
+    required: optional
+    secret: false
+    purpose: "Whether visitors can ask to be let in; off by default, and only valid with invite_only sign-up"
+    where: "on or true to enable, off, false or blank to disable (default off); requires SIGNUP_MODE=invite_only"
+    set_with: "config/deploy.yml → env.clear"
+    regenerable: "Yes, any time; redeploy"
+    step: 6
+  ACCESS_REQUEST_DIGEST_SCHEDULE:
+    home: env
+    required: optional
+    secret: false
+    purpose: "When operators get the daily email counting new access requests"
+    where: "A Solid Queue schedule such as every day at 9am (the default); only matters with ACCESS_REQUESTS=on"
+    set_with: "config/deploy.yml → env.clear"
+    regenerable: "Yes, any time; redeploy"
+    step: 6
   APP_HOST:
     home: env
     required: optional
@@ -117,6 +135,15 @@ inputs:
     secret: false
     purpose: "Which join links a workspace may offer; the default is invite, so open_link is a deliberate choice"
     where: "A comma-separated list such as invite,open_link (default invite); see app/docs/developer/presets.md"
+    set_with: "config/deploy.yml → env.clear"
+    regenerable: "Yes, any time; redeploy"
+    step: 6
+  CODE_OF_CONDUCT:
+    home: env
+    required: optional
+    secret: false
+    purpose: "Whether everyone who signs in must agree to the code of conduct before using the app; off by default"
+    where: "on or true to require it, off, false or blank not to (default off)"
     set_with: "config/deploy.yml → env.clear"
     regenerable: "Yes, any time; redeploy"
     step: 6
