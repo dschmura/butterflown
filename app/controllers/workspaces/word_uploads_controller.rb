@@ -11,12 +11,12 @@ module Workspaces
 
     private
 
-    def allowed_content_types = MemoryResource::Words::FILE_TYPES
+    def allowed_content_types = WrittenWords::FILE_TYPES
 
-    def max_byte_size = MemoryResource::Words.max_bytes_for(blob_args[:content_type])
+    def max_byte_size = WrittenWords.max_bytes_for(blob_args[:content_type])
 
     def blob_args
-      @word_blob_args ||= super.then { |args| args.merge(metadata: args.fetch(:metadata, {}).merge(MemoryResource::Words::UPLOADED_BY => Current.user.id)) }
+      @word_blob_args ||= super.then { |args| args.merge(metadata: args.fetch(:metadata, {}).merge(WrittenWords::UPLOADED_BY => Current.user.id)) }
     end
   end
 end

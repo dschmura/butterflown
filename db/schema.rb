@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_05_130000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_06_120000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -187,7 +187,6 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_05_130000) do
     t.string "commentable_type", null: false
     t.integer "commentable_id", null: false
     t.integer "author_id", null: false
-    t.text "body", null: false
     t.datetime "hidden_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

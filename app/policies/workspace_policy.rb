@@ -35,7 +35,7 @@ class WorkspacePolicy < ApplicationPolicy
   def upload_into_words?
     return false unless membership && record.accepts_new_memories?
 
-    membership.may_post_memories? || membership.may_reflect?
+    membership.may_post_memories? || membership.may_reflect? || membership.may_comment?
   end
 
   private

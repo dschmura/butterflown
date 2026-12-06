@@ -17,7 +17,7 @@
     <%= form_with model: @comment, url: workspace_memory_comment_path(@workspace, @memory, @comment), scope: :comment,
           class: "space-y-6 [&_[data-slot=description]]:text-base" do |f| %>
       <%= render UI::ErrorSummaryComponent.new(items: @comment.errors.map { |error| { message: error.full_message, href: "#comment_#{error.attribute}" } }) %>
-      <%= f.text_area :body, label: t("workspaces.memories.comments.form.label"), rows: 4, maxlength: 2000 %>
+      <%= render "workspaces/memories/words_editor", form: f, part: @comment, label: t("workspaces.memories.comments.form.label") %>
       <div class="flex flex-wrap items-center gap-4">
         <%= f.submit t(".save") %>
         <%= link_to t("workspaces.memories.form.cancel"), workspace_memory_path(@workspace, @memory, anchor: "comment-#{@comment.id}"),
@@ -27,7 +27,7 @@
   <% else %>
     <figure class="rounded-lg border border-border bg-surface-raised p-4 sm:p-6">
       <figcaption class="text-sm font-medium text-text-heading"><%= credit_label(@comment.credit) %></figcaption>
-      <blockquote class="mt-2 max-w-prose font-serif text-lg text-text-heading"><%= @comment.body %></blockquote>
+      <div class="mt-2 max-w-prose font-serif text-lg text-text-heading" data-comment-words><%= @comment.words %></div>
     </figure>
   <% end %>
 

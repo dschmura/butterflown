@@ -1,5 +1,5 @@
-<%# locals: (form:, part:, label:, hint:) -%>
-<% id = "#{form.object_name.gsub(/\]\[|\[|\]/, '_').delete_suffix('_')}_words" %>
+<%# locals: (form:, part:, label:, hint: nil, id: nil) -%>
+<% id ||= "#{form.object_name.to_s.gsub(/\]\[|\[|\]/, '_').delete_suffix('_')}_words" %>
 <%= render UI::FormFieldComponent.new(label: label, hint: hint, error: part.errors.full_messages_for(:words).first, id: id) do |field| %>
   <% attrs = field.html_input_attrs %>
   <% attrs["aria-describedby"] = [ attrs["aria-describedby"], "#{id}-keys" ].compact.join(" ") %>

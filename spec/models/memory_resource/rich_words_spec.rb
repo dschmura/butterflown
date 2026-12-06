@@ -114,7 +114,7 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
       part = write("<p>Words.</p><#{tag}></#{tag}>", memory: community_memory(community, author))
       expect(part.save).to be(false), tag
     end
-    expect(MemoryResource::Words::REFUSED.split(", ")).to match_array(refused)
+    expect(WrittenWords::REFUSED.split(", ")).to match_array(refused)
   end
 
   it "never lets a plain body replace words, or hide their refusal" do

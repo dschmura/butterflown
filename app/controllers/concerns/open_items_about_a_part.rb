@@ -1,5 +1,5 @@
-# The open item about a part that this admin's queue shows them, if any: an open flag on the part, or on its whole
-# memory when the part is the author's own, or an open request about the part. See /docs/developer/moderation.
+# The open item about a part or a comment that this admin's queue shows them, if any: an open flag on it, on a part's
+# whole memory when the part is the author's own, or an open request about a part. See /docs/developer/moderation.
 module OpenItemsAboutAPart
   private
 
@@ -8,6 +8,8 @@ module OpenItemsAboutAPart
   end
 
   def open_items_about(resource)
+    return Flag.open.where(workspace: @workspace, flaggable: resource).to_a if resource.is_a?(Comment)
+
     flags = Flag.open.where(workspace: @workspace, flaggable: resource)
     flags = flags.or(Flag.open.where(workspace: @workspace, flaggable: resource.memory)) if resource.contributor_id == resource.memory.author_id
     flags.to_a + RemovalRequest.open.where(workspace: @workspace, memory_resource: resource).to_a

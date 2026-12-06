@@ -42,8 +42,6 @@ RSpec.describe MoveWrittenWordsIntoRichText, "edges", community_members: true do
       created_at: Time.current, updated_at: Time.current)
   end
 
-  def raw(sql) = ActiveRecord::Base.connection.select_value(sql)
-
   it "leaves the old column empty and only ciphertext in the new one, and runs twice to the same end" do
     migration = described_class.new.tap { |m| m.verbose = false }
     community = lakeside
@@ -54,9 +52,9 @@ RSpec.describe MoveWrittenWordsIntoRichText, "edges", community_members: true do
     migration.up
     migration.up
 
-    expect(raw("SELECT body FROM memory_resources WHERE id = #{part.id}")).to be_nil
-    expect(raw("SELECT COUNT(*) FROM action_text_rich_texts WHERE record_type = 'MemoryResource' AND record_id = #{part.id}")).to eq(1)
-    stored = raw("SELECT body FROM action_text_rich_texts WHERE record_type = 'MemoryResource' AND record_id = #{part.id}")
+    expect(stored_value("SELECT body FROM memory_resources WHERE id = #{part.id}")).to be_nil
+    expect(stored_value("SELECT COUNT(*) FROM action_text_rich_texts WHERE record_type = 'MemoryResource' AND record_id = #{part.id}")).to eq(1)
+    stored = stored_value("SELECT body FROM action_text_rich_texts WHERE record_type = 'MemoryResource' AND record_id = #{part.id}")
     expect(stored).not_to include("regatta")
     expect(JSON.parse(stored)).to include("p", "h")
   end

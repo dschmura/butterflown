@@ -68,7 +68,7 @@ RSpec.describe Comment, type: :model, community_members: true do
       expect { comment(body: "x" * 2001, on: memory, by: commenter) }.to raise_error(ActiveRecord::RecordInvalid)
 
       record = comment(body: "Do you remember Coach Ellery?", on: memory, by: commenter)
-      raw = Comment.connection.select_value(Comment.sanitize_sql([ "SELECT body FROM comments WHERE id = ?", record.id ]))
+      raw = Comment.connection.select_value(Comment.sanitize_sql([ "SELECT body FROM action_text_rich_texts WHERE record_type = 'Comment' AND record_id = ?", record.id ]))
       expect(raw).not_to include("Ellery")
     end
 

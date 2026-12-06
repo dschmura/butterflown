@@ -2,6 +2,7 @@
 # memory, so it hides when the memory is withdrawn and returns when it is shared again. See /docs/developer/comments.
 class Comment < ApplicationRecord
   include SeenThrough
+  include WrittenWords
   COMMENTABLE_TYPES = %w[Memory MemoryResource].freeze
 
   belongs_to :memory
@@ -11,11 +12,11 @@ class Comment < ApplicationRecord
   # Nullified, not deleted: what was flagged stays on the admins' record.
   has_many :flags, as: :flaggable, dependent: :nullify
 
-  encrypts :body
+  MAX_LENGTH = 2000
 
   before_validation :take_the_memory
 
-  validates :body, presence: true, length: { maximum: 2000 }
+  validate :words_present, :words_hold_no_attachments, :words_short_enough
   validate :on_a_memory_or_reflection
   validate :memory_open_to_additions, on: :create
 
@@ -79,7 +80,22 @@ class Comment < ApplicationRecord
 
   def hidden? = hidden_at.present?
 
+  # Its plain words, wherever a comment is excerpted or compared.
+  def body = plain_words
+
+  # The seeds and older callers hand a new comment plain text, which becomes its words.
+  def body=(plain)
+    self.words = WrittenWords.from_plain(plain.to_s)
+  end
+
   private
+
+  def words_writer_id = author_id
+
+  # Counted on the words, not their formatting.
+  def words_short_enough
+    errors.add(:words, :too_long, count: MAX_LENGTH) if body.length > MAX_LENGTH
+  end
 
   def take_the_memory
     self.memory = commentable.is_a?(Memory) ? commentable : commentable.memory if COMMENTABLE_TYPES.include?(commentable_type) && commentable

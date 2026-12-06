@@ -7,8 +7,8 @@
     <%= render UI::ErrorSummaryComponent.new(items: comment.errors.map { |error| { message: error.full_message, href: "##{anchor}-body" } }) %>
   <% end %>
   <%= f.hidden_field :reflection_id, value: reflection.id, id: nil if reflection %>
-  <%= f.text_area :body, id: "#{anchor}-body", rows: 3, maxlength: 2000,
+  <%= render "workspaces/memories/words_editor", form: f, part: comment, id: "#{anchor}-body",
         label: reflection ? t("workspaces.memories.comments.form.label_on_reflection") : t("workspaces.memories.comments.form.label"),
-        help: t("workspaces.memories.comments.form.hint") %>
+        hint: t("workspaces.memories.comments.form.hint") %>
   <%= f.submit t("workspaces.memories.comments.form.post"), class: "btn-secondary btn-touch-target" %>
 <% end %>
