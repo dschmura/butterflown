@@ -1,0 +1,19 @@
+<%# locals: (blob:, path:) -%>
+<%# Never the file's own name: it could say who uploaded it, and an anonymous author must stay unnamed. -%>
+<% caption = blob.try(:caption).presence %>
+<% size = number_to_human_size(blob.byte_size) %>
+<% if blob.image? %>
+  <figure class="attachment attachment--preview">
+    <%= image_tag path, alt: blob.try(:alt).presence || "" %>
+    <% if caption %><figcaption class="attachment__caption"><%= caption %></figcaption><% end %>
+  </figure>
+<% elsif blob.audio? %>
+  <figure class="attachment attachment--file">
+    <audio controls preload="none" src="<%= path %>"></audio>
+    <figcaption class="attachment__caption"><%= caption || t("active_storage.blobs.word_file.audio", size: size) %></figcaption>
+  </figure>
+<% else %>
+  <figure class="attachment attachment--file">
+    <a href="<%= path %>"><%= caption || t("active_storage.blobs.word_file.pdf", size: size) %></a>
+  </figure>
+<% end %>

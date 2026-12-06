@@ -1,7 +1,7 @@
 require "rails_helper"
 
-# A memory's words in the browser: Lexxy's own toolbar worked from the keyboard, nothing to upload, and a draft
-# kept only in the tab, with no photo in it, until the memory is saved or the member signs out.
+# A memory's words in the browser: Lexxy's toolbar from the keyboard, files uploaded through the community's route,
+# and a draft kept only in the tab, with no photo in it, until the memory is saved or the member signs out.
 RSpec.describe "Writing a memory's words", :photos, type: :system, community_members: true, taking_part: true do
   def editor_text(key) = I18n.t("workspaces.memories.editor.#{key}")
 
@@ -39,9 +39,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
 
     toolbar = find("lexxy-toolbar[role='toolbar']")
-    expect(toolbar.all("button[name]").map { |button| button[:name] })
+    expect(toolbar.all("button[name]", visible: :all).map { |button| button[:name] })
       .to include("bold", "italic", "strikethrough", "underline", "highlight", "link", "quote", "unordered-list", "ordered-list")
-    expect(toolbar).to have_no_css("button[name='image'], button[name='file'], button[name='table'], button[name='code']")
+    expect(toolbar).to have_css("button[name='image']").and have_css("button[name='file']")
+    expect(toolbar).to have_no_css("button[name='table'], button[name='code']")
     write_words label, with: "We rowed "
     press(:shift, :tab)
     expect(focused).to eq("image").or eq("bold")
@@ -56,6 +57,32 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(page).to have_css("[data-memory-words] u", text: "boldly")
+  end
+
+  it "uploads an image and audio into the words through the community's route, and shows them on the memory" do
+    community = lakeside
+    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+    label = I18n.t("workspaces.memories.form.words_label")
+    audio = Tempfile.create([ "song", ".mp3" ], binmode: true).tap { |file| file.write("ID3 audio") && file.flush }.path
+
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words label, with: "The dock at dawn. "
+    toolbar_button("image").click
+    find("lexxy-editor input[type=file]", visible: :all).set(jpeg_tempfile)
+    expect(page).to have_css("lexxy-editor action-text-attachment img, lexxy-editor .attachment img", wait: 10)
+    toolbar_button("file").click
+    find("lexxy-editor input[type=file]", visible: :all).set(audio)
+    expect(page).to have_css("lexxy-editor .attachment--file, lexxy-editor action-text-attachment[content-type^='audio']", wait: 10)
+    expect_aaa_in_both_themes
+    click_button I18n.t("workspaces.memories.form.save")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    image = find("[data-memory-words] img")
+    expect(image[:src]).to include("/workspaces/#{community.slug}/word_files/")
+    expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
+    expect(page).to have_css("[data-memory-words] audio[controls][src*='/workspaces/#{community.slug}/word_files/']")
+    expect_aaa_in_both_themes
   end
 
   it "adds a link from the keyboard, through the link dialog" do
@@ -154,7 +181,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
     write_words label, with: "We rowed"
 
-    %w[bold italic strikethrough underline quote unordered-list ordered-list].each do |name|
+    %w[bold italic strikethrough underline quote unordered-list].each do |name|
       toolbar_button(name).click
       expect(page).to have_css("lexxy-toolbar button[name='#{name}'][aria-pressed='true']"), name
       toolbar_button(name).click

@@ -4,6 +4,7 @@ module Workspaces
     # they can't decide what they can't see. Anyone else finds nothing. See /docs/developer/moderation.
     class PhotosController < ApplicationController
       include WorkspaceScoped
+      include OpenItemsAboutAPart
 
       # Generous for a page of photos; a scraper waits.
       PHOTOS_AN_HOUR = 600
@@ -15,7 +16,7 @@ module Workspaces
 
       def show
         resource = MemoryResource.joins(:memory).where(memories: { workspace_id: @workspace.id }).find_by(id: params[:id])
-        item = resource && open_items_about(resource).find { |candidate| reviewable?(candidate) }
+        item = resource && reviewable_item_about(resource)
         return head(:not_found) unless resource&.kind_photo? && resource.ready_to_serve? && item
 
         authorize item, :review?
@@ -23,18 +24,6 @@ module Workspaces
       end
 
       private
-
-      # An open flag on the photo, or on its whole memory when the photo is the author's own part, as an item's page
-      # shows it; or an open request about the photo.
-      def open_items_about(resource)
-        flags = Flag.open.where(workspace: @workspace, flaggable: resource)
-        flags = flags.or(Flag.open.where(workspace: @workspace, flaggable: resource.memory)) if resource.contributor_id == resource.memory.author_id
-        flags.to_a + RemovalRequest.open.where(workspace: @workspace, memory_resource: resource).to_a
-      end
-
-      def reviewable?(item) = policy(item).tap { |found| found.routing = routing }.review?
-
-      def routing = @routing ||= ::Moderation::Routing.new(@workspace)
 
       # A generic name: the file's own could say who uploaded it, and an anonymous author must stay unnamed.
       def send_photo(resource)
