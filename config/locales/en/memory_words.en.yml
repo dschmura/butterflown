@@ -2,18 +2,7 @@ en:
   workspaces:
     memories:
       editor:
-        toolbar: "Formatting"
-        bold: "Bold"
-        italic: "Italic"
-        link: "Link"
-        link_url: "Web or email address"
-        link_hint: "A web address starting https:// or an email address starting mailto:"
-        keys_hint: "Shift+Tab from here reaches Bold, Italic and the other formatting."
-        add_link: "Add link"
-        remove_link: "Remove link"
-        quote: "Quote"
-        bullets: "Bullets"
-        numbers: "Numbers"
+        keys_hint: "Shift+Tab from here reaches the formatting toolbar."
   activerecord:
     attributes:
       memory_resource:

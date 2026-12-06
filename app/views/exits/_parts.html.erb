@@ -2,7 +2,7 @@
 <%# Their own parts only: words as they wrote them, a photo by its description with its original to download. -%>
 <% parts.each do |part| %>
   <% if part.kind_written_reflection? %>
-    <div class="mt-2 max-w-prose font-serif text-lg leading-relaxed text-text-body"><%= part.words_html %></div>
+    <div class="mt-2 max-w-prose font-serif text-lg leading-relaxed text-text-body"><%= part.words %></div>
   <% elsif part.kind_photo? %>
     <div class="mt-2 flex flex-wrap items-center gap-x-3" data-exit-photo="<%= part.id %>">
       <p class="text-sm text-text-muted"><%= t("exits.show.photo", description: part.alt_text) %></p>

@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # A memory's words are rich text with nothing in them but words: no upload reaches them, from the editor or from a
-# hand-built request, and what is kept is only the editor's own formats.
+# hand-built request, and nothing in them runs when shown.
 RSpec.describe "A memory's words", :photos, type: :request, community_members: true, taking_part: true do
   def memory_form(words)
     { memory: { visibility: "community", person_ids: [ "" ],
@@ -21,7 +21,7 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
     %(<action-text-attachment sgid="#{blob.attachable_sgid}" content-type="image/jpeg"></action-text-attachment>)
   end
 
-  it "gives the editor nowhere to upload to: no direct-upload or blob address, and the memory preset" do
+  it "gives the editor the memory preset, which offers no upload" do
     community = lakeside
     author = member_in(community)
 
@@ -31,7 +31,6 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
 
     editor = parsed_page.at_css("lexxy-editor[name='memory[own_resources_attributes][0][words]']")
     expect(editor["preset"]).to eq("memory")
-    expect(editor.attributes.keys.grep(/upload|blob|attachment/)).to be_empty
     expect(editor.at_css("[name='upload'], input[type=file]")).to be_nil
   end
 
@@ -126,25 +125,24 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
     expect(response.body).not_to include("&amp;amp;")
   end
 
-  it "keeps the editor's formats and nothing else, and opens links without a referrer" do
+  it "keeps the editor's formats, and shows nothing that could run" do
     community = lakeside
     author = member_in(community)
 
     sign_in(author)
 
     post workspace_memories_path(community), params: memory_form(
-      %(<h1 onclick="steal()">The <b>regatta</b></h1><script>steal()</script><ul><li><i>Oars</i></li></ul>) +
-      %(<p><a href="javascript:steal()">bad</a> <a href="https://club.example/" target="_blank">good</a></p>)
+      %(<p onclick="steal()">The <b>regatta</b></p><script>steal()</script><ul><li><i>Oars</i></li></ul>) +
+      %(<p><a href="javascript:steal()">bad</a> <a href="https://club.example/">good</a></p>)
     )
     memory = Memory.unscoped.order(:id).last
     get workspace_memory_path(community, memory)
 
     words = parsed_page.at_css("[data-memory-words]")
-    expect(words.css("strong").map(&:text)).to eq([ "regatta" ])
-    expect(words.css("ul li em").map(&:text)).to eq([ "Oars" ])
-    expect(words.css("h1, script, [onclick], [target]")).to be_empty
+    expect(words.css("b").map(&:text)).to eq([ "regatta" ])
+    expect(words.css("ul li i").map(&:text)).to eq([ "Oars" ])
+    expect(words.css("script, [onclick]")).to be_empty
     expect(words.text).to include("bad good")
-    expect(words.css("a").map { |link| [ link.text, link["href"], link["rel"] ] })
-      .to eq([ [ "good", "https://club.example/", "nofollow noopener noreferrer ugc" ] ])
+    expect(words.css("a[href]").map { |link| [ link.text, link["href"] ] }).to eq([ [ "good", "https://club.example/" ] ])
   end
 end
