@@ -9,7 +9,7 @@ module Workspaces
       before_action :set_comment, only: %i[edit update destroy]
 
       def create
-        @comment = Comment.new(commentable: commentable, author: Current.user, body: comment_params[:body])
+        @comment = Comment.new(commentable: commentable, author: Current.user, words: comment_params[:words])
         authorize @comment
         if @comment.save
           redirect_to after_path(@comment), notice: t(".posted")
@@ -25,7 +25,7 @@ module Workspaces
 
       def update
         authorize @comment
-        if @comment.update(body: comment_params[:body])
+        if @comment.update(words: comment_params[:words])
           redirect_to workspace_memory_path(@workspace, @memory, anchor: "comment-#{@comment.id}"), notice: t(".saved")
         else
           render :edit, status: :unprocessable_content
@@ -49,7 +49,7 @@ module Workspaces
       end
 
       # Words, and which reflection on this memory it goes under; never whose it is.
-      def comment_params = params.require(:comment).permit(:body, :reflection_id)
+      def comment_params = params.require(:comment).permit(:words, :reflection_id)
 
       def commentable
         return @memory if comment_params[:reflection_id].blank?

@@ -43,6 +43,14 @@ module WrittenWords
     prepend Assigning
   end
 
+  # The words alone, for excerpts: Action Text's plain text would name each file, and a file's name could name an
+  # anonymous author.
+  def plain_words
+    fragment = Nokogiri::HTML5.fragment(words.body&.to_html.to_s)
+    fragment.css(ActionText::Attachment.tag_name).each(&:remove)
+    ActionText::Content.new(fragment.to_html).to_plain_text
+  end
+
   private
 
   # Only the writer's own uploads: a file is never moved into someone else's words.

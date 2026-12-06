@@ -10,7 +10,7 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
     post workspace_memory_hide_path(community, memory)
     post workspace_memory_resource_hide_path(community, reflection)
     ask_to_remove(community, memory.own_parts.first)
-    post workspace_memory_comments_path(community, memory), params: { comment: { body: "Hello." } }
+    post workspace_memory_comments_path(community, memory), params: { comment: { words: "Hello." } }
   end
 
   def nothing_changed
@@ -91,13 +91,13 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
       expect(parsed_page.at_css("form[action='#{workspace_memory_comments_path(community, memory)}']")).to be_present
 
       memory.hide_for!(viewer)
-      post workspace_memory_comments_path(community, memory), params: { comment: { body: "After hiding." } }
+      post workspace_memory_comments_path(community, memory), params: { comment: { words: "After hiding." } }
       memory.show_again_to!(viewer)
       Block.create!(workspace: community, blocker: author, blocked: viewer)
-      post workspace_memory_comments_path(community, memory), params: { comment: { body: "After the block." } }
+      post workspace_memory_comments_path(community, memory), params: { comment: { words: "After the block." } }
       Block.delete_all
       community.update!(archived_at: Time.current)
-      post workspace_memory_comments_path(community, memory), params: { comment: { body: "After archiving." } }
+      post workspace_memory_comments_path(community, memory), params: { comment: { words: "After archiving." } }
 
       expect(Comment.count).to eq(0)
     end

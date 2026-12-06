@@ -138,8 +138,8 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
         "flag" => -> { get new_workspace_flag_path(community, flaggable_type: "Memory", flaggable_id: memory.id) },
         "reflect" => -> { get new_workspace_memory_reflection_path(community, memory) },
         "members" => -> { get workspace_members_path(community) },
-        "comment" => -> { post workspace_memory_comments_path(community, memory), params: { comment: { body: "Hello." } } },
-        "turbo stream" => -> { post workspace_memory_comments_path(community, memory), params: { comment: { body: "Hello." } }, as: :turbo_stream },
+        "comment" => -> { post workspace_memory_comments_path(community, memory), params: { comment: { words: "Hello." } } },
+        "turbo stream" => -> { post workspace_memory_comments_path(community, memory), params: { comment: { words: "Hello." } }, as: :turbo_stream },
         "json" => -> { get workspace_members_path(community), as: :json }
       }
 

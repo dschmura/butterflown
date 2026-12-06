@@ -17,7 +17,7 @@
     <div class="<%= notice_card_classes(class: "mt-4") %> space-y-6">
       <% case about %>
       <% when Comment %>
-        <div class="max-w-prose text-base text-text-heading" data-subject-comment><%= simple_format(about.body) %></div>
+        <div class="max-w-prose text-base text-text-heading" data-subject-comment><%= about.words %></div>
       <% else %>
         <% parts = about.is_a?(Memory) ? about.resources.where(contributor_id: about.author_id).order(:id) : [ about ] %>
         <% parts.each do |part| %>

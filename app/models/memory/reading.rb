@@ -94,7 +94,7 @@ class Memory
 
     # Each knows what it is on, from the memory and the reflections already read, without asking again.
     def all_comments
-      @all_comments ||= Comment.visible_to(@viewer).where(memory_id: memory.id).includes(:author, memory: { workspace: :memberships }).order(:created_at, :id).to_a.tap do |found|
+      @all_comments ||= Comment.visible_to(@viewer).where(memory_id: memory.id).with_rich_text_words.includes(:author, memory: { workspace: :memberships }).order(:created_at, :id).to_a.tap do |found|
         found.each { |comment| comment.seen_by!(@viewer) }
         ActiveRecord::Associations::Preloader.new(records: found, associations: :commentable, available_records: [ memory, *resources ]).call if found.any?
       end

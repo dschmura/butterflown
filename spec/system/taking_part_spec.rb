@@ -26,7 +26,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     within("[data-reflection]") do
       expect(page).to have_text("Ben Okafor")
       expect(page).to have_css("img[alt=\"The cox's seat, empty\"]")
-      fill_in I18n.t("workspaces.memories.comments.form.label_on_reflection"), with: "I remember the splash."
+      write_words I18n.t("workspaces.memories.comments.form.label_on_reflection"), with: "I remember the splash."
       click_button I18n.t("workspaces.memories.comments.form.post")
     end
     expect(page).to have_text(I18n.t("workspaces.memories.comments.create.posted"))
@@ -79,7 +79,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
 
     within("[data-actions='memory-#{memory.id}']") { click_link actions("comment") }
 
-    expect(page).to have_css("#comment-on-memory-body:focus")
+    expect(page).to have_css("#comment-on-memory-body:focus-within")
   end
 
   it "asks before hiding a whole memory, and brings it back from My Butterflown" do

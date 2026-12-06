@@ -1,5 +1,5 @@
 module Workspaces
-  # A file in a memory's words, for whoever can see the words or an admin reviewing them; an upload in no words yet,
+  # A file in a memory's or a comment's words, for whoever can see them or an admin reviewing them; an upload in no words yet,
   # for its uploader alone. Images go out with their metadata stripped. See /docs/developer/memories.
   class WordFilesController < ApplicationController
     include WorkspaceScoped
@@ -21,16 +21,21 @@ module Workspaces
     private
 
     def servable?(blob)
-      parts = parts_holding(blob)
-      return blob.attachments.none? && blob.metadata[WrittenWords::UPLOADED_BY] == Current.user.id if parts.empty?
+      parts = holding(blob, MemoryResource)
+      comments = holding(blob, Comment)
+      if parts.empty? && comments.empty?
+        return blob.attachments.none? && blob.metadata[WrittenWords::UPLOADED_BY] == Current.user.id
+      end
 
-      MemoryResource.visible_to(Current.user).exists?(id: parts.map(&:id)) || parts.any? { |part| reviewable_item_about(part) }
+      MemoryResource.visible_to(Current.user).exists?(id: parts.map(&:id)) || Comment.visible_to(Current.user).exists?(id: comments.map(&:id)) ||
+        (parts + comments).any? { |holder| reviewable_item_about(holder) }
     end
 
-    def parts_holding(blob)
+    # The written parts, or the comments, in this community whose words hold the file.
+    def holding(blob, model)
       rich_texts = ActiveStorage::Attachment.where(blob: blob, record_type: "ActionText::RichText", name: "embeds").select(:record_id)
-      words = ActionText::RichText.where(id: rich_texts, record_type: "MemoryResource", name: "words").select(:record_id)
-      MemoryResource.joins(:memory).where(memories: { workspace_id: @workspace.id }, id: words).to_a
+      words = ActionText::RichText.where(id: rich_texts, record_type: model.name, name: "words").select(:record_id)
+      model.joins(:memory).where(memories: { workspace_id: @workspace.id }, id: words).to_a
     end
 
     # A plain name: the file's own could say who uploaded it, and an anonymous author must stay unnamed.

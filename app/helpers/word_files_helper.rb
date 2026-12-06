@@ -12,7 +12,8 @@ module WordFilesHelper
 
   def workspace_holding(blob)
     rich_texts = ActiveStorage::Attachment.where(blob_id: blob.id, record_type: "ActionText::RichText", name: "embeds").select(:record_id)
-    words = ActionText::RichText.where(id: rich_texts, record_type: "MemoryResource").select(:record_id)
-    Workspace.joins(memories: :resources).find_by(memory_resources: { id: words })
+    words = ActionText::RichText.where(id: rich_texts)
+    Workspace.joins(memories: :resources).find_by(memory_resources: { id: words.where(record_type: "MemoryResource").select(:record_id) }) ||
+      Workspace.joins(memories: :comments).find_by(comments: { id: words.where(record_type: "Comment").select(:record_id) })
   end
 end

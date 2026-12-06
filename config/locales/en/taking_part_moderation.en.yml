@@ -172,7 +172,8 @@ en:
               blank: "Say what’s wrong, in a few words."
         comment:
           attributes:
-            body:
+            words:
               format: "%{message}"
               blank: "Write something before posting."
               too_long: "A comment can be up to 2,000 characters."
+              attachment: "A file in the comment couldn’t be kept. Add it again with the editor’s own buttons; your words are kept."

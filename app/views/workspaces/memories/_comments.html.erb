@@ -8,7 +8,7 @@
             <span class="font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
             <%= posted_on(comment) %>
           </p>
-          <p class="mt-1 max-w-prose font-serif text-base text-text-heading"><%= comment.body %></p>
+          <div class="mt-1 max-w-prose font-serif text-base text-text-heading" data-comment-words><%= comment.words %></div>
           <%= render "workspaces/memories/actions", id: "comment-#{comment.id}", item: item_name(comment), tight: true, reveal: true,
                 **comment_actions(comment, reading.memory) %>
         <% end %>

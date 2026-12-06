@@ -14,10 +14,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     commenter = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))
     sign_in(commenter)
 
-    post workspace_memory_comments_path(community, memory), params: { comment: { body: "Cool memory." } }
+    post workspace_memory_comments_path(community, memory), params: { comment: { words: "Cool memory." } }
     expect(response).to redirect_to(workspace_memory_path(community, memory, anchor: "comments-heading"))
     expect(flash[:notice]).to eq(I18n.t("workspaces.memories.comments.create.posted"))
-    post workspace_memory_comments_path(community, memory), params: { comment: { body: "Who was cox?", reflection_id: reflection.id } }
+    post workspace_memory_comments_path(community, memory), params: { comment: { words: "Who was cox?", reflection_id: reflection.id } }
 
     expect(comment_saying("Cool memory.")).to have_attributes(commentable: memory, author: commenter)
     expect(comment_saying("Who was cox?")).to have_attributes(commentable: reflection, memory: memory)
@@ -35,9 +35,9 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     elsewhere = other_memory.add_reflection(by: member_in(community), body: "Elsewhere.")
     sign_in(member_in(community))
 
-    post workspace_memory_comments_path(community, memory), params: { comment: { body: "Wrong place.", reflection_id: elsewhere.id } }
+    post workspace_memory_comments_path(community, memory), params: { comment: { words: "Wrong place.", reflection_id: elsewhere.id } }
     expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
-    post workspace_memory_comments_path(community, memory), params: { comment: { body: "As her.", author_id: author.id } }
+    post workspace_memory_comments_path(community, memory), params: { comment: { words: "As her.", author_id: author.id } }
 
     expect(comment_saying("As her.").author).not_to eq(author)
     expect(comment_saying("Wrong place.")).to be_nil
@@ -71,7 +71,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
 
     sign_in(member_in(community))
 
-    post workspace_memory_comments_path(community, memory), params: { comment: { body: " " } }
+    post workspace_memory_comments_path(community, memory), params: { comment: { words: " " } }
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(parsed_page.at_css("[data-slot='error-summary']")).to be_present
@@ -88,7 +88,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     sign_in(member_in(community))
     get workspace_memory_path(community, closed)
     expect(parsed_page.at_css("form[action='#{workspace_memory_comments_path(community, closed)}']")).to be_nil
-    post workspace_memory_comments_path(community, closed), params: { comment: { body: "Sneaking in." } }
+    post workspace_memory_comments_path(community, closed), params: { comment: { words: "Sneaking in." } }
     expect_refused(community)
 
     sign_in(author)
@@ -111,10 +111,10 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     comment = Comment.create!(commentable: memory, author: commenter, body: "Cool memory.")
 
     sign_in(author)
-    patch workspace_memory_comment_path(community, memory, comment), params: { comment: { body: "Changed by the author." } }
+    patch workspace_memory_comment_path(community, memory, comment), params: { comment: { words: "Changed by the author." } }
     expect_refused(community)
     sign_in(commenter)
-    patch workspace_memory_comment_path(community, memory, comment), params: { comment: { body: "A very cool memory." } }
+    patch workspace_memory_comment_path(community, memory, comment), params: { comment: { words: "A very cool memory." } }
 
     expect(response).to redirect_to(workspace_memory_path(community, memory, anchor: "comment-#{comment.id}"))
     expect(flash[:notice]).to eq(I18n.t("workspaces.memories.comments.update.saved"))

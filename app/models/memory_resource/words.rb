@@ -20,7 +20,7 @@ class MemoryResource < ApplicationRecord
 
     # A written part reads as its plain words wherever text is excerpted; a photo's caption is its body.
     def body
-      kind_written_reflection? && words.present? ? words.to_plain_text : super
+      kind_written_reflection? && words.present? ? plain_words : super
     end
 
     private
