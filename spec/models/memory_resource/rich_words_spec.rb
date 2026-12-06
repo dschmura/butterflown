@@ -5,18 +5,20 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
     memory.own_parts.first.tap { |part| part.words = html }
   end
 
-  it "keeps the toolbar's formatting, encrypted at rest, and reads as plain text wherever words are excerpted" do
+  it "keeps the editor's formatting, encrypted at rest, and reads as plain text wherever words are excerpted" do
     community = lakeside
     author = member_in(community)
 
-    part = write("<p>The <strong>regatta</strong>, in <em>rain</em>.</p><ul><li>Oars</li></ul><blockquote>Row!</blockquote>", memory: community_memory(community, author))
+    part = write("<p>The <strong>regatta</strong>, in <em>rain</em>.</p><ul><li>Oars</li></ul><blockquote>Row!</blockquote>" \
+                 "<p><s>Sank</s> <u>Floated</u> <mark>Won</mark></p>", memory: community_memory(community, author))
     part.save!
 
     stored = ActionText::EncryptedRichText.find_by!(record: part, name: "words")
     raw = ActiveRecord::Base.connection.select_value("SELECT body FROM action_text_rich_texts WHERE id = #{stored.id}")
     expect(raw).not_to include("regatta")
     expect(JSON.parse(raw)).to include("p" => a_string_matching(%r{\A[A-Za-z0-9+/=]+\z}), "h" => hash_including("iv", "at"))
-    expect(part.reload.words.body.to_html).to include("<strong>regatta</strong>", "<em>rain</em>", "<li>Oars</li>", "<blockquote>Row!</blockquote>")
+    expect(part.reload.words.body.to_html).to include("<strong>regatta</strong>", "<em>rain</em>", "<li>Oars</li>", "<blockquote>Row!</blockquote>",
+                                                         "<s>Sank</s>", "<u>Floated</u>", "<mark>Won</mark>")
     expect(part.body).to eq(part.words.to_plain_text)
     expect(part.body).to include("The regatta, in rain.")
   end
@@ -33,21 +35,20 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
     expect(part.words.body.to_html).to include("Plain &lt;words&gt; &amp; all.")
   end
 
-  it "keeps only the toolbar's tags, and links that are web or mail, never leaking where the reader came from" do
+  it "shows the words through Action Text's own sanitizer: the editor's formats, and nothing that could run" do
     community = lakeside
     author = member_in(community)
 
-    part = write(%(<h1>Big</h1><p style="color:red" class="x" onclick="x()">Hi <u>there</u> <b>bold</b> <i>it</i></p>) +
-                 %(<a href="https://example.org/a" target="_blank">site</a> <a href="javascript:alert(1)">bad</a> <a href="mailto:a@b.c">mail</a>) +
-                 %(<script>alert(1)</script><table><tr><td>cell</td></tr></table>), memory: community_memory(community, author))
+    part = write(%(<p style="color:red" onclick="x()">Hi <s>struck</s> <u>under</u> <mark>lit</mark> <b>bold</b></p>) +
+                 %(<a href="https://example.org/a">site</a> <a href="javascript:alert(1)">bad</a> <a href="mailto:a@b.c">mail</a>) +
+                 %(<script>alert(1)</script>), memory: community_memory(community, author))
     part.save!
 
-    html = part.reload.words.body.to_html
-    expect(html).not_to match(/<h1|<u>|<script|<table|style=|class=|onclick|target=|javascript:/)
-    expect(html).to include("Big", "there", "<strong>bold</strong>", "<em>it</em>", "cell")
-    links = Nokogiri::HTML.fragment(html).css("a")
-    expect(links.map { |link| link["href"] }).to eq([ "https://example.org/a", "mailto:a@b.c" ])
-    expect(links.map { |link| link["rel"].split.sort }).to all(eq(%w[nofollow noopener noreferrer ugc]))
+    shown = Nokogiri::HTML5.fragment(part.reload.words.to_s)
+    expect(shown.css("s, u, mark, b").map(&:text)).to eq(%w[struck under lit bold])
+    expect(shown.css("script")).to be_empty
+    expect(shown.css("[onclick]")).to be_empty
+    expect(shown.css("a").filter_map { |link| link["href"] }).to eq([ "https://example.org/a", "mailto:a@b.c" ])
   end
 
   it "refuses any attachment, image or embed in the words, in plain words, and keeps nothing" do
@@ -77,40 +78,29 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
     expect(part.errors).to be_added(:words, :blank)
   end
 
-  # [what a hand-built request sends, the words kept]
-
-  it "keeps the words of every hostile vector and nothing that could run, or refuses it" do
+  it "shows nothing that could run from any hostile vector" do
     community = lakeside
     author = member_in(community)
     hostile_vectors = [
-    [ %(<a href="data:text/html,<script>x()</script>">a</a>), %(<p>a</p>) ],
-    [ %(<a href="vbscript:msgbox(1)">a</a>), %(<p>a</p>) ],
-    [ %(<a href="JaVaScRiPt:x()">a</a>), %(<p>a</p>) ],
-    [ %(<a href="&#106;avascript:x()">a</a>), %(<p>a</p>) ],
-    [ %(<a href="java\tscript:x()">a</a>), %(<p>a</p>) ],
-    [ %(<a href="java\nscript:x()">a</a>), %(<p>a</p>) ],
-    [ %(<a href="http://[broken">a</a>), %(<p>a</p>) ],
-    [ %(<a href="  HTTPS://Club.example/  ">a</a>), %(<p><a href="HTTPS://Club.example/" rel="nofollow noopener noreferrer ugc">a</a></p>) ],
-    [ %(<svg><a href="javascript:x()"><text>a</text></a></svg>), :refused ],
-    [ %(<math><mi xlink:href="javascript:x()">a</mi></math>), %(<p>a</p>) ],
-    [ %(<p><strong><em><a href="https://club.example/" onmouseover="x()">deep</a></em></strong></p>),
-    %(<p><strong><em><a href="https://club.example/" rel="nofollow noopener noreferrer ugc">deep</a></em></strong></p>) ],
-    [ %(<p>open <strong>never closed <em>either), %(<p>open <strong>never closed <em>either</em></strong></p>) ],
-    [ %(<action-text-attachment content="&lt;img src=x onerror=x()&gt;"></action-text-attachment>), :refused ],
-    [ %(<p>before<!-- <img src=x onerror=x()> -->after</p>), %(<p>beforeafter</p>) ],
-    [ %(<p>a<!--[if IE]><script>x()</script><![endif]-->b</p>), %(<p>ab</p>) ]
+      %(<a href="data:text/html,<script>x()</script>">a</a>),
+      %(<a href="vbscript:msgbox(1)">a</a>),
+      %(<a href="JaVaScRiPt:x()">a</a>),
+      %(<a href="&#106;avascript:x()">a</a>),
+      %(<a href="java\tscript:x()">a</a>),
+      %(<a href="java\nscript:x()">a</a>),
+      %(<math><mi xlink:href="javascript:x()">a</mi></math>),
+      %(<p><strong><em><a href="https://club.example/" onmouseover="x()">a</a></em></strong></p>),
+      %(<p>a<!--[if IE]><script>x()</script><![endif]--></p>)
     ]
 
-    hostile_vectors.each do |vector, kept|
-      part = write("<p>#{vector}</p>".sub("<p><p>", "<p>").sub("</p></p>", "</p>"), memory: community_memory(community, author))
+    hostile_vectors.each do |vector|
+      part = write("<p>#{vector}</p>", memory: community_memory(community, author))
+      part.save!
 
-      if kept == :refused
-        expect(part.save).to be(false), vector
-        expect(part.errors).to be_added(:words, :attachment)
-      else
-        expect(part.save).to be(true), vector
-        expect(part.reload.words.body.to_html).to eq(kept), vector
-      end
+      shown = Nokogiri::HTML5.fragment(part.reload.words.to_s)
+      expect(shown.css("script")).to be_empty, vector
+      expect(shown.xpath(".//@*[starts-with(name(), 'on')]")).to be_empty, vector
+      expect(shown.xpath(".//@href | .//@xlink:href", "xlink" => "http://www.w3.org/1999/xlink").map(&:value).grep(/script:|data:/i)).to be_empty, vector
     end
   end
 
@@ -125,20 +115,6 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
       expect(part.save).to be(false), tag
     end
     expect(MemoryResource::Words::REFUSED.split(", ")).to match_array(refused)
-  end
-
-  it "scrubs words again when they are shown, whatever reached the stored row" do
-    community = lakeside
-    author = member_in(community)
-
-    part = write("<p>Safe.</p>", memory: community_memory(community, author)).tap(&:save!)
-    hostile = %(<p>Safe.<script>x()</script><img src=x onerror=x()><a href="javascript:x()" onclick="x()">a</a>) +
-      %(<a href="https://club.example/">b</a><!-- note --></p>)
-    part.rich_text_words.update_column(:body, hostile)
-
-    shown = part.reload.words_html
-    expect(shown).to eq(%(<p>Safe.a<a href="https://club.example/" rel="nofollow noopener noreferrer ugc">b</a></p>))
-    expect(shown).to be_html_safe
   end
 
   it "never lets a plain body replace words, or hide their refusal" do

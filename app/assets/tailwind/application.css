@@ -173,52 +173,6 @@ lexxy-editor[preset="memory"] .lexxy-editor__content {
   min-height: 12rem;
 }
 
-/* Its toolbar is words, not icons: Lexxy's square icon buttons would let the words spill into each other,
-   and with no overflow menu here the row wraps on a phone instead. Unlayered, so Lexxy's own rules lose. */
-lexxy-editor[preset="memory"] lexxy-toolbar {
-  flex-wrap: wrap;
-}
-
-lexxy-editor[preset="memory"] lexxy-toolbar .lexxy-editor__toolbar-button {
-  aspect-ratio: auto;
-  min-block-size: var(--form-input-height);
-  min-inline-size: var(--form-input-height);
-  padding-inline: 0.75rem;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 400;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-/* Muted text fails 7:1 on a fill, so any filled state darkens it. */
-lexxy-editor[preset="memory"] lexxy-toolbar .lexxy-editor__toolbar-button:is(:hover, :active, [aria-expanded="true"]) {
-  color: var(--color-text-heading);
-}
-
-lexxy-editor[preset="memory"] [data-dropdown-panel] input {
-  min-block-size: var(--form-input-height);
-}
-
-/* Pressed reads without colour too: heavier type on a filled background. */
-lexxy-editor[preset="memory"] lexxy-toolbar .lexxy-editor__toolbar-button[aria-pressed="true"] {
-  color: var(--color-text-heading);
-  font-weight: 700;
-  background-color: var(--color-surface-sunken);
-}
-
-lexxy-editor[preset="memory"] lexxy-toolbar .lexxy-editor__toolbar-button:focus-visible {
-  outline: 2px solid var(--color-interactive-focus);
-  outline-offset: 2px;
-}
-
-/* The inline marks, then a rule, then the blocks. */
-lexxy-editor[preset="memory"] lexxy-link-dropdown {
-  margin-inline-end: 0.25rem;
-  padding-inline-end: 0.25rem;
-  border-inline-end: 1px solid var(--color-border);
-}
-
 [data-memory-words] blockquote {
   background: transparent;
   border-inline-start: 3px solid var(--color-border);

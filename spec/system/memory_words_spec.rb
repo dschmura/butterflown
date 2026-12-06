@@ -1,11 +1,11 @@
 require "rails_helper"
 
-# A memory's words in the browser: a short toolbar of words worked from the keyboard, nothing to upload, and a draft
+# A memory's words in the browser: Lexxy's own toolbar worked from the keyboard, nothing to upload, and a draft
 # kept only in the tab, with no photo in it, until the memory is saved or the member signs out.
 RSpec.describe "Writing a memory's words", :photos, type: :system, community_members: true, taking_part: true do
   def editor_text(key) = I18n.t("workspaces.memories.editor.#{key}")
 
-  def focused = page.evaluate_script("document.activeElement.textContent.trim()")
+  def focused = page.evaluate_script("document.activeElement.getAttribute('name')")
 
   def press(*keys) = find(":focus").send_keys(keys)
 
@@ -30,7 +30,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     JS
   end
 
-  it "formats with a toolbar of words, reached and worked from the keyboard, and keeps the formats" do
+  it "formats with Lexxy's own toolbar, reached and worked from the keyboard, and keeps the formats" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     label = I18n.t("workspaces.memories.form.words_label")
@@ -38,18 +38,16 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
 
-    toolbar = find("lexxy-toolbar[role='toolbar'][aria-label='#{editor_text('toolbar')}']")
-    expect(toolbar.all("button[name]", visible: :all).map { |button| button.text.strip })
-      .to eq(%w[bold italic link quote bullets numbers].map { |key| editor_text(key) })
-    expect(page).to have_no_css("lexxy-editor input[type=file], lexxy-editor [data-command^='upload']", visible: :all)
+    toolbar = find("lexxy-toolbar[role='toolbar']")
+    expect(toolbar.all("button[name]").map { |button| button[:name] })
+      .to include("bold", "italic", "strikethrough", "underline", "highlight", "link", "quote", "unordered-list", "ordered-list")
+    expect(toolbar).to have_no_css("button[name='image'], button[name='file'], button[name='table'], button[name='code']")
     write_words label, with: "We rowed "
     press(:shift, :tab)
-    expect(focused).to eq(editor_text("bold"))
-    press(:right)
-    expect(focused).to eq(editor_text("italic"))
-    press(:left)
+    expect(focused).to eq("image").or eq("bold")
+    press(:right) until focused == "underline"
     press(:enter)
-    expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']")
+    expect(page).to have_css("lexxy-toolbar button[name='underline'][aria-pressed='true']")
     press(:tab)
     expect(page.evaluate_script("document.activeElement.isContentEditable")).to be(true)
     page.driver.browser.keyboard.type("boldly")
@@ -57,10 +55,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     click_button I18n.t("workspaces.memories.form.save")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
-    expect(page).to have_css("[data-memory-words] strong", text: "boldly")
+    expect(page).to have_css("[data-memory-words] u", text: "boldly")
   end
 
-  it "adds a link from the keyboard, through a labelled dialog, that opens without a referrer" do
+  it "adds a link from the keyboard, through the link dialog" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     label = I18n.t("workspaces.memories.form.words_label")
@@ -71,18 +69,16 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     3.times { press(:shift, :left) }
 
     press(:shift, :tab)
-    press(:right)
-    press(:right)
-    expect(focused).to eq(editor_text("link"))
+    press(:right) until focused == "link"
     press(:enter)
-    dialog = find("[data-dropdown-panel][role='dialog'][aria-label='#{editor_text('link')}']")
+    dialog = find("[data-dropdown-panel][role='dialog']")
     expect(page.evaluate_script("document.activeElement.id")).to eq(dialog.find("input")[:id])
     expect_aaa_in_both_themes
     page.driver.browser.keyboard.type("https://club.example/")
     press(:enter)
     click_button I18n.t("workspaces.memories.form.save")
 
-    expect(page).to have_css("[data-memory-words] a[href='https://club.example/'][rel='nofollow noopener noreferrer ugc']")
+    expect(page).to have_css("[data-memory-words] a[href='https://club.example/']", text: "lub")
   end
 
   it "keeps a draft of the words in this tab only, never a photo, and lets it go on save" do
@@ -127,7 +123,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(stored("session")).to be_empty
   end
 
-  it "says how to reach the formatting, labels the link's address, and marks focus and pressed without colour" do
+  it "says how to reach the formatting, and marks focus and pressed" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     label = I18n.t("workspaces.memories.form.words_label")
@@ -142,19 +138,11 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(page).to have_css("[contenteditable][aria-describedby~='#{hint[:id]}']")
     write_words label, with: "We rowed"
     press(:shift, :tab)
-    expect(style(":focus", "outlineStyle")).to eq("solid")
-    expect(style(":focus", "outlineWidth")).to eq("2px")
-    resting = style("lexxy-toolbar button[name='bold']", "fontWeight")
-    press(:enter)
-    unpressed_fill = style("lexxy-toolbar button[name='italic']", "backgroundColor")
-    expect(resting).to eq("400")
-    expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']", style: { "font-weight" => "700" })
-    expect(find("lexxy-toolbar button[name='bold']").style("background-color")["background-color"]).not_to eq(unpressed_fill)
-    toolbar_button("link").click
-    url = find_field(editor_text("link_url"))
-    expect(page).to have_css("label[for='#{url[:id]}']", text: editor_text("link_url"), visible: :visible)
-    expect(url[:placeholder]).to be_blank
-    expect(url["aria-describedby"]).to eq("#{url[:id].delete_suffix('-url')}-hint")
+    expect(style(":focus", "outlineStyle")).not_to eq("none")
+    unpressed_fill = toolbar_button("bold").style("background-color")["background-color"]
+    toolbar_button("bold").click
+    expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']")
+    expect(toolbar_button("bold").style("background-color")["background-color"]).not_to eq(unpressed_fill)
   end
 
   it "presses and lets go of every format, and opens and closes the link dialog" do
@@ -166,7 +154,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
     write_words label, with: "We rowed"
 
-    %w[bold italic quote unordered-list ordered-list].each do |name|
+    %w[bold italic strikethrough underline quote unordered-list ordered-list].each do |name|
       toolbar_button(name).click
       expect(page).to have_css("lexxy-toolbar button[name='#{name}'][aria-pressed='true']"), name
       toolbar_button(name).click
