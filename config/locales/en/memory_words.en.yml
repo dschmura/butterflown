@@ -14,4 +14,9 @@ en:
             words:
               format: "%{message}"
               blank: "Write something here, or add a photo instead."
-              attachment: "Photos and files can’t go in the words. Add a photo under Photos instead; your words are kept."
+              attachment: "A file in the words couldn’t be kept. Add it again with the editor’s own buttons; your words are kept."
+  active_storage:
+    blobs:
+      word_file:
+        audio: "Audio, %{size}"
+        pdf: "PDF, %{size}"

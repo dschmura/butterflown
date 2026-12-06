@@ -9,7 +9,11 @@ RSpec.describe "Code smell: memory photos are served through visibility" do
   generic_helper = /\b(url_for|image_tag|polymorphic_url|polymorphic_path)\b\s*\(?[^()]*?\b(photo|photo_original|memory_resource|resource\.photo)\b/m
 
   # The template's direct uploads hand a fresh blob's signed id back to the browser; nothing of a memory's.
-  allowed = { "app/controllers/direct_uploads_controller.rb" => "the template's direct-upload endpoint" }
+  allowed = {
+    "app/controllers/direct_uploads_controller.rb" => "the template's direct-upload endpoint",
+    "app/helpers/word_files_helper.rb" => "a file in a memory's words, by signed id on its community's checked route",
+    "app/views/workspaces/memories/_words_editor.html.erb" => "the editor's preview address, the community's checked route"
+  }
 
   offending = lambda do |source|
     [ stock_helper, generic_helper ].flat_map { |pattern| source.to_enum(:scan, pattern).map { Regexp.last_match.begin(0) } }

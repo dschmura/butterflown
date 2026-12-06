@@ -4,6 +4,7 @@
   <% attrs = field.html_input_attrs %>
   <% attrs["aria-describedby"] = [ attrs["aria-describedby"], "#{id}-keys" ].compact.join(" ") %>
   <%= form.rich_text_area :words, preset: "memory", class: "lexxy-content block w-full font-serif text-lg leading-relaxed",
-        data: { memory_words: "" }, **attrs %>
+        data: { memory_words: "", direct_upload_url: workspace_word_uploads_url(Current.workspace),
+                blob_url_template: workspace_word_file_url(Current.workspace, "SIGNED_ID").sub("SIGNED_ID", ":signed_id") }, **attrs %>
   <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.editor.keys_hint") %></p>
 <% end %>

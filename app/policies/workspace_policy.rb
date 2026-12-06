@@ -31,6 +31,13 @@ class WorkspacePolicy < ApplicationPolicy
     lifecycle_manageable?
   end
 
+  # A file for a memory's words: only someone who could put words there.
+  def upload_into_words?
+    return false unless membership && record.accepts_new_memories?
+
+    membership.may_post_memories? || membership.may_reflect?
+  end
+
   private
 
   # archive?/unarchive?/destroy? share one predicate so the three can't

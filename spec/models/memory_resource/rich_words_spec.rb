@@ -51,7 +51,7 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
     expect(shown.css("a").filter_map { |link| link["href"] }).to eq([ "https://example.org/a", "mailto:a@b.c" ])
   end
 
-  it "refuses any attachment, image or embed in the words, in plain words, and keeps nothing" do
+  it "refuses a file the community's upload route didn't make, an image or an embed, in plain words, and keeps nothing" do
     community = lakeside
     author = member_in(community)
 
@@ -104,11 +104,11 @@ RSpec.describe MemoryResource, "written words as rich text", type: :model, commu
     end
   end
 
-  it "refuses exactly the set it names: attachments, images and anything embedded" do
+  it "refuses exactly the set it names: images and anything embedded written straight into the words" do
     community = lakeside
     author = member_in(community)
 
-    refused = %w[action-text-attachment img picture figure video audio iframe object embed svg]
+    refused = %w[img picture figure video audio iframe object embed svg]
 
     refused.each do |tag|
       part = write("<p>Words.</p><#{tag}></#{tag}>", memory: community_memory(community, author))

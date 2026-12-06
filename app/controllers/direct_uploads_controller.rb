@@ -19,10 +19,10 @@ class DirectUploadsController < ApplicationController
     with: -> { render json: { error: t("direct_uploads.rate_limited") }, status: :too_many_requests }
 
   def create
-    unless ALLOWED_CONTENT_TYPES.include?(blob_args[:content_type])
+    unless allowed_content_types.include?(blob_args[:content_type])
       return render json: { error: t("direct_uploads.type_not_allowed") }, status: :unprocessable_content
     end
-    if blob_args[:byte_size].to_i > MAX_BYTE_SIZE
+    if blob_args[:byte_size].to_i > max_byte_size
       return render json: { error: t("direct_uploads.too_large", max: max_size_for_humans) },
                     status: :unprocessable_content
     end
@@ -32,6 +32,10 @@ class DirectUploadsController < ApplicationController
   end
 
   private
+
+  def allowed_content_types = ALLOWED_CONTENT_TYPES
+
+  def max_byte_size = MAX_BYTE_SIZE
 
   # Params/JSON shapes mirror ActiveStorage::DirectUploadsController exactly,
   # so the stock @rails/activestorage DirectUpload client (used by Lexxy)
@@ -49,6 +53,6 @@ class DirectUploadsController < ApplicationController
   end
 
   def max_size_for_humans
-    ActiveSupport::NumberHelper.number_to_human_size(MAX_BYTE_SIZE)
+    ActiveSupport::NumberHelper.number_to_human_size(max_byte_size)
   end
 end

@@ -10,6 +10,7 @@ RSpec.describe "active_storage/blobs/_blob.html.erb", type: :view do
       def byte_size = 2048
       def representable? = true
       def representation(**) = "/uploads/canoe.png"
+      def metadata = {}
     end
     attachment.new(alt: alt)
   end

@@ -223,6 +223,9 @@ Rails.application.routes.draw do
         end
       end
       resources :flags, only: %i[new create]
+      # Images, PDFs and audio in a memory's words: uploaded and served here only. /docs/developer/memories
+      resources :word_uploads, only: :create
+      resources :word_files, only: :show
       # Finding people and memories: the community's people and each person's page, browsing its tags, and searching
       # its memories' words, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
       resources :people, only: %i[index show] do
