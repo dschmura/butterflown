@@ -2,7 +2,7 @@ module WordFilesHelper
   # A file uploaded for a memory's words goes out through its community's route alone; any other blob keeps the
   # stock one. See /docs/developer/memories.
   def word_file_path_for(blob)
-    return if blob.metadata[MemoryResource::Words::UPLOADED_BY].blank?
+    return if blob.metadata[WrittenWords::UPLOADED_BY].blank?
 
     workspace = Current.workspace || workspace_holding(blob)
     workspace_word_file_path(workspace, blob.signed_id) if workspace

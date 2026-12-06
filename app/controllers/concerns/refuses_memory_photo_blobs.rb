@@ -10,7 +10,7 @@ module RefusesMemoryPhotoBlobs
   private
 
   def refuse_memory_photo_blob
-    head :not_found if @blob.metadata[MemoryResource::Words::UPLOADED_BY].present? ||
+    head :not_found if @blob.metadata[WrittenWords::UPLOADED_BY].present? ||
       ActiveStorage::Attachment.exists?(blob_id: @blob.id, record_type: "MemoryResource", name: %w[photo photo_original])
   end
 end

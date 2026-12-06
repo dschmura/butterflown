@@ -22,7 +22,7 @@ module Workspaces
 
     def servable?(blob)
       parts = parts_holding(blob)
-      return blob.attachments.none? && blob.metadata[MemoryResource::Words::UPLOADED_BY] == Current.user.id if parts.empty?
+      return blob.attachments.none? && blob.metadata[WrittenWords::UPLOADED_BY] == Current.user.id if parts.empty?
 
       MemoryResource.visible_to(Current.user).exists?(id: parts.map(&:id)) || parts.any? { |part| reviewable_item_about(part) }
     end

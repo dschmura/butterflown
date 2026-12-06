@@ -45,7 +45,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/controllers/concerns/refuses_memory_photo_blobs.rb" => "checks whether a blob is a memory photo, to refuse it; never shows",
     "app/controllers/workspaces/word_uploads_controller.rb" => "reads the words' upload rules; never reads a memory",
     "app/helpers/word_files_helper.rb" => "finds the community of words already shown, to address a file there; WordFilesController checks every request",
-    "app/models/memory_resource/words.rb" => "looks up a file being put into the writer's own words, to refuse it; never shows",
+    "app/models/concerns/written_words.rb" => "looks up a file being put into the writer's own words, to refuse it; never shows",
     "app/models/membership/departure.rb" => "unnames pending mentions when someone goes; writes, never shows",
     "app/models/mention.rb" => "defines the model and Mention.visible_to",
     "app/models/workspace/memories.rb" => "declares the association and builds new memories",

@@ -13,7 +13,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
   # A file as the editor leaves it once its upload has finished.
   def uploaded(by:, bytes: jpeg_with_location, content_type: "image/jpeg", filename: "dock.jpg")
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new(bytes), filename: filename, content_type: content_type,
-      metadata: { MemoryResource::Words::UPLOADED_BY => by.id })
+      metadata: { WrittenWords::UPLOADED_BY => by.id })
   end
 
   def attachment_of(blob, alt: nil)
@@ -62,9 +62,9 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     sign_in(ana)
 
     post workspace_word_uploads_path(community), params: { blob: { filename: "dock.jpg", byte_size: 100, checksum: "abc123==",
-      content_type: "image/jpeg", metadata: { MemoryResource::Words::UPLOADED_BY => ana.id + 1 } } }, as: :json
+      content_type: "image/jpeg", metadata: { WrittenWords::UPLOADED_BY => ana.id + 1 } } }, as: :json
 
-    expect(ActiveStorage::Blob.last.metadata[MemoryResource::Words::UPLOADED_BY]).to eq(ana.id)
+    expect(ActiveStorage::Blob.last.metadata[WrittenWords::UPLOADED_BY]).to eq(ana.id)
   end
 
   it "keeps an image, a PDF and audio its writer uploaded, and shows them only through the community's own route" do
@@ -94,7 +94,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     sign_in(ana)
     bens = uploaded(by: ben)
     unfinished = ActiveStorage::Blob.create_before_direct_upload!(filename: "x.jpg", byte_size: 10, checksum: "abc123==",
-      content_type: "image/jpeg", metadata: { MemoryResource::Words::UPLOADED_BY => ana.id })
+      content_type: "image/jpeg", metadata: { WrittenWords::UPLOADED_BY => ana.id })
     photo = photo_on(community_memory(community, ana), by: ana).photo.blob
 
     statuses = [ bens, unfinished, photo ].map do |blob|
