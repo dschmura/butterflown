@@ -38,17 +38,38 @@ module Workspaces
       model.joins(:memory).where(memories: { workspace_id: @workspace.id }, id: words).to_a
     end
 
-    # A plain name: the file's own could say who uploaded it, and an anonymous author must stay unnamed.
     def send_word_file(blob)
       response.headers["Cache-Control"] = "private, no-store"
       response.headers["X-Content-Type-Options"] = "nosniff"
-      bytes, type = blob.image? ? drawn(blob) : [ blob.download, blob.content_type ]
+      return send_bytes(blob, *drawn(blob)) if blob.image?
+
+      # Safari plays audio only from a server that answers ranges. Several ranges get the whole file, as HTTP allows.
+      response.headers["Accept-Ranges"] = "bytes"
+      case Rack::Utils.get_byte_ranges(request.headers["Range"], blob.byte_size)
+      in [] then refuse_range(blob)
+      in [ range ] then send_bytes(blob, blob.download_chunk(range), blob.content_type, range: range)
+      else send_bytes(blob, blob.download, blob.content_type)
+      end
+    end
+
+    # A plain name: the file's own could say who uploaded it, and an anonymous author must stay unnamed.
+    def send_bytes(blob, bytes, type, range: nil)
       disposition = blob.content_type == "application/pdf" ? "attachment" : "inline"
       extension = blob.image? ? ".#{image_extension(type)}" : blob.filename.extension_with_delimiter
       response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: disposition, filename: "file#{extension}")
+      if range
+        response.status = :partial_content
+        response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{blob.byte_size}"
+      end
+      response.headers["Content-Length"] = bytes.bytesize.to_s
       response.content_type = type
       response.charset = false
       self.response_body = Enumerator.new { |out| out << bytes }
+    end
+
+    def refuse_range(blob)
+      response.headers["Content-Range"] = "bytes */#{blob.byte_size}"
+      head :range_not_satisfiable
     end
 
     def drawn(blob)

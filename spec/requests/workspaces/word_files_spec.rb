@@ -151,6 +151,75 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     expect(response.headers["Content-Disposition"]).to start_with("inline").and include("file.mp3")
   end
 
+  def audio_in_words(community, ana, visibility: "community")
+    audio = uploaded(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
+    sign_in(ana)
+    post workspace_memories_path(community), params: memory_form("<p>The concert.</p>#{attachment_of(audio)}", visibility: visibility)
+    audio
+  end
+
+  it "plays audio from any point: answers a byte range with that part alone, under the same plain name" do
+    community = lakeside
+    audio = audio_in_words(community, member_in(community))
+
+    get workspace_word_file_path(community, audio.signed_id), headers: { "Range" => "bytes=0-2" }
+
+    expect(response).to have_http_status(:partial_content)
+    expect(response.body).to eq("ID3")
+    expect(response.headers.to_h).to include("content-range" => "bytes 0-2/9", "accept-ranges" => "bytes", "content-length" => "3",
+      "cache-control" => "private, no-store", "x-content-type-options" => "nosniff")
+    expect(response.media_type).to eq("audio/mpeg")
+    expect(response.headers["Content-Disposition"]).to start_with("inline").and include("file.mp3")
+    expect(response.headers["Content-Disposition"]).not_to include("ana-ruiz")
+  end
+
+  it "answers a range with no end with the rest of the file" do
+    community = lakeside
+    audio = audio_in_words(community, member_in(community))
+
+    get workspace_word_file_path(community, audio.signed_id), headers: { "Range" => "bytes=4-" }
+
+    expect([ response.status, response.body, response.headers["Content-Range"] ]).to eq([ 206, "audio", "bytes 4-8/9" ])
+  end
+
+  it "says it answers ranges when it sends the whole file" do
+    community = lakeside
+    audio = audio_in_words(community, member_in(community))
+
+    get workspace_word_file_path(community, audio.signed_id)
+
+    expect([ response.status, response.body, response.headers["Accept-Ranges"] ]).to eq([ 200, "ID3 audio", "bytes" ])
+  end
+
+  it "refuses a range past the end, naming the file's size" do
+    community = lakeside
+    audio = audio_in_words(community, member_in(community))
+
+    get workspace_word_file_path(community, audio.signed_id), headers: { "Range" => "bytes=20-30" }
+
+    expect([ response.status, response.headers["Content-Range"] ]).to eq([ 416, "bytes */9" ])
+  end
+
+  it "sends the whole file when asked for several ranges at once" do
+    community = lakeside
+    audio = audio_in_words(community, member_in(community))
+
+    get workspace_word_file_path(community, audio.signed_id), headers: { "Range" => "bytes=0-1,4-5" }
+
+    expect([ response.status, response.body ]).to eq([ 200, "ID3 audio" ])
+  end
+
+  it "serves no range of a file to someone who can't see the words" do
+    community = lakeside
+    ben = member_in(community)
+    audio = audio_in_words(community, member_in(community), visibility: "only_me")
+    sign_in(ben)
+
+    get workspace_word_file_path(community, audio.signed_id), headers: { "Range" => "bytes=0-2" }
+
+    expect(response).to have_http_status(:not_found)
+  end
+
   it "serves nothing to someone who can't see the words, or on Active Storage's own routes" do
     community = lakeside
     ana = member_in(community)
