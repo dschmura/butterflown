@@ -3,7 +3,7 @@ class StoredFilesSweepJob < ApplicationJob
   queue_as :low
 
   def perform
-    swept(unclaimed, &:sweep_unclaimed!)
+    swept(unclaimed, &:sweep_unclaimed)
     swept(StoredFile.stuck) { |stored_file| stored_file.fail_stuck!(stored_file.revision) }
     swept(StoredFile.where(state: "ready", updated_at: ...StoredFile::Processing::STUCK_AFTER.ago).joins(:upload_attachment)) { |stored_file| stored_file.upload.purge }
   end

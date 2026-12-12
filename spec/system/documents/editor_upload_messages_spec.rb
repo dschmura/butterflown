@@ -23,6 +23,23 @@ RSpec.describe "The document editor's upload messages", type: :system do
     find("lexxy-editor input[type='file']", visible: :all).set(paths)
   end
 
+  # The editor's value names an attachment by sgid only once its upload has finished.
+  def expect_editor_value_to_hold_an_uploaded_file
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "no uploaded file in the editor's value yet" unless page.evaluate_script("document.querySelector('lexxy-editor').value").to_s.include?("sgid=")
+    end
+  end
+
+  # Requests sent while a refusal showed and then a known-good control upload finished, so a late request is counted too.
+  def requests_after_refusal_of(path, message)
+    upload_requests do
+      add_files_through_editor(path)
+      expect(message_region).to have_text(message, exact: true)
+      add_files_through_editor(Rails.root.join("spec/fixtures/files/avatar.png").to_s)
+      expect_editor_value_to_hold_an_uploaded_file
+    end
+  end
+
   def with_file(name, bytes)
     Dir.mktmpdir do |dir|
       path = File.join(dir, name)
@@ -56,6 +73,79 @@ RSpec.describe "The document editor's upload messages", type: :system do
     expect(page).to have_no_css("lexxy-editor figure.attachment")
   end
 
+  it "refuses an SVG over the SVG limit with the SVG message, naming that limit, and sends nothing" do
+    new_document_form
+    limit = StoredFiles.config.svg[:size]
+    expected = I18n.t("stored_files.editor.too_large_svg", name: "diagram.svg", size: human_size(limit + 1.megabyte),
+                                                           limit: human_size(limit))
+
+    requests = with_file("diagram.svg", limit + 1.megabyte) { |path| requests_after_refusal_of(path, expected) }
+
+    expect(requests).to eq(1) # the control upload alone
+    expect(page).to have_css("lexxy-editor figure.attachment", count: 1)
+  end
+
+  {
+    "neither SVG value" => <<~JS,
+      element.removeAttribute("data-editor-messages-svg-limit-value")
+      element.removeAttribute("data-editor-messages-svg-limit-label-value")
+    JS
+    "a limit but no label" => 'element.removeAttribute("data-editor-messages-svg-limit-label-value")',
+    "a zero limit" => 'element.setAttribute("data-editor-messages-svg-limit-value", "0")'
+  }.each do |field, script|
+    it "holds an SVG to the image limit when a fork's field passes #{field}, and never writes a blank limit" do
+      new_document_form
+      page.execute_script("const element = document.querySelector(\"[data-controller~='editor-messages']\"); #{script}")
+      limit = StoredFiles.config.image[:size]
+      expected = I18n.t("stored_files.editor.too_large_image", name: "diagram.svg", size: human_size(limit + 1.megabyte),
+                                                               limit: human_size(limit))
+
+      requests = with_file("diagram.svg", limit + 1.megabyte) { |path| requests_after_refusal_of(path, expected) }
+
+      expect(requests).to eq(1) # the control upload alone
+    end
+  end
+
+  it "uploads an SVG under the SVG limit" do
+    new_document_form
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>'
+
+    requests = Dir.mktmpdir do |dir|
+      path = File.join(dir, "mark.svg")
+      File.write(path, svg)
+      upload_requests do
+        add_files_through_editor(path)
+        expect_editor_value_to_hold_an_uploaded_file
+        # The figure settles once the server's answer renames it, and only then is it read.
+        expect(page).to have_no_css("lexxy-editor figure .attachment__name", text: "mark.svg")
+        expect(page).to have_css("lexxy-editor figure.attachment--file[data-content-type='image/svg+xml'] .attachment__name", text: "upload", exact_text: true)
+        expect(page).to have_no_css("lexxy-editor figure img")
+      end
+    end
+
+    expect(requests).to eq(1)
+    expect(page.evaluate_script("performance.getEntriesByType('resource').map((entry) => entry.name)")).to all(satisfy { |url| !url.end_with?("/preview") })
+    expect(message_region.text(:all)).to eq("")
+  end
+
+  it "still uploads a PNG over the SVG limit, which only the image limit holds" do
+    new_document_form
+    bytes = File.binread(Rails.root.join("spec/fixtures/files/avatar.png"))
+    padded = bytes + ("\0" * (StoredFiles.config.svg[:size] + 1.kilobyte))
+
+    requests = Dir.mktmpdir do |dir|
+      path = File.join(dir, "large.png")
+      File.binwrite(path, padded)
+      upload_requests do
+        add_files_through_editor(path)
+        expect_editor_value_to_hold_an_uploaded_file
+      end
+    end
+
+    expect(requests).to eq(1)
+    expect(message_region.text(:all)).to eq("")
+  end
+
   it "never says a file just over the limit is the size of the limit" do
     new_document_form
     limit = StoredFiles.config.image[:size]
@@ -83,21 +173,71 @@ RSpec.describe "The document editor's upload messages", type: :system do
     expect(page).to have_no_css("lexxy-editor figure.attachment")
   end
 
-  it "keeps a refusal showing while an allowed file in the same batch uploads, and clears it when that upload succeeds" do
+  it "says every file refused in one batch, not only the last" do
     new_document_form
-    # A slow route holds the allowed file's upload open, so the refusal's survival is what is being observed.
-    allow_any_instance_of(Workspaces::Projects::StoredFileUploadsController).to receive(:max_byte_size).and_wrap_original do |original|
-      sleep 1 # holds the allowed file's upload open while the refusal is observed
-      original.call
+    limit = StoredFiles.config.image[:size]
+    too_large = I18n.t("stored_files.editor.too_large_image", name: "IMG_3001.jpeg", size: human_size(limit + 1.megabyte),
+                                                              limit: human_size(limit))
+    wrong_type = I18n.t("stored_files.editor.type_not_allowed", name: "notes.docx")
+
+    with_file("IMG_3001.jpeg", limit + 1.megabyte) do |big|
+      with_file("notes.docx", 1.kilobyte) do |doc|
+        add_files_through_editor(big, doc)
+        expect(message_region).to have_text(too_large)
+        expect(message_region).to have_text(wrong_type)
+        expect(message_region).to have_css("[data-slot='alert-description']", count: 2, visible: :all)
+      end
     end
+  end
+
+  it "replaces the refusals of an earlier drop when the next drop is refused" do
+    new_document_form
+    first = I18n.t("stored_files.editor.type_not_allowed", name: "first.docx")
+    second = I18n.t("stored_files.editor.type_not_allowed", name: "second.docx")
+
+    with_file("first.docx", 1.kilobyte) do |one|
+      with_file("second.docx", 1.kilobyte) do |two|
+        add_files_through_editor(one)
+        expect(message_region).to have_text(first)
+        add_files_through_editor(two)
+        expect(message_region).to have_text(second)
+        expect(message_region).to have_no_text(first)
+      end
+    end
+  end
+
+  it "still replaces an earlier drop's refusals after the messages reconnect in the middle of that drop" do
+    new_document_form
+    page.execute_script(<<~JS)
+      const messages = document.querySelector("[data-controller~='editor-messages']")
+      messages.addEventListener("lexxy:file-accept", () => {
+        messages.dataset.controller = ""
+        queueMicrotask(() => { messages.dataset.controller = "editor-messages" })
+      }, { once: true })
+    JS
+    first = I18n.t("stored_files.editor.type_not_allowed", name: "first.docx")
+    second = I18n.t("stored_files.editor.type_not_allowed", name: "second.docx")
+
+    with_file("first.docx", 1.kilobyte) do |one|
+      with_file("second.docx", 1.kilobyte) do |two|
+        add_files_through_editor(one)
+        expect(message_region).to have_text(first)
+        add_files_through_editor(two)
+        expect(message_region).to have_text(second)
+        expect(message_region).to have_no_text(first)
+      end
+    end
+  end
+
+  it "keeps a refusal showing after an allowed file in the same batch uploads" do
+    new_document_form
     expected = I18n.t("stored_files.editor.type_not_allowed", name: "notes.docx")
 
     with_file("notes.docx", 1.kilobyte) do |path|
       add_files_through_editor(path, Rails.root.join("spec/fixtures/files/avatar.png").to_s)
+      expect_editor_value_to_hold_an_uploaded_file
       expect(message_region).to have_text(expected, exact: true)
     end
-
-    expect(message_region).to have_no_css("[data-slot='alert-description']", visible: :all)
   end
 
   it "keeps its message region in the page from first render, and a showing message passes AAA in both themes" do

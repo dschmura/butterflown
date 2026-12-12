@@ -19,17 +19,14 @@ FROM ruby:${RUBY_VERSION}-slim
 # yet. It costs a layer and a little build time on every build.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
-# libvips and libheif's HEVC and AV1 decoders (named, so a missing one fails the build), and nothing else.
+# libvips and libheif's HEVC and AV1 decoders (named, so a missing one fails the build), exiftool to read a stored
+# file's details, and qpdf and librsvg2-2 to handle a PDF or SVG upload.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d && \
+    apt-get install -y --no-install-recommends libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf librsvg2-2 && \
     rm -rf /var/lib/apt/lists/*
 
 # A fork's own tools go on a RUN here, apart from the line above so upstream's changes to it merge cleanly.
 # RUN apt-get update && apt-get install -y --no-install-recommends <tools> && rm -rf /var/lib/apt/lists/*
-# exiftool reads a stored file's details, qpdf and librsvg2-2 are the tools a PDF or SVG upload is handled with.
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends libimage-exiftool-perl qpdf librsvg2-2 && \
-    rm -rf /var/lib/apt/lists/*
 
 # The cell's user: no home directory and no shell. Pick a uid your host does not also use for a person —
 # without user namespace remapping this uid is the host's uid, and Debian's own range runs to 60000, so
@@ -49,12 +46,14 @@ RUN mkdir -p /run/hotcell/cell /hotcell/operations && chown -R hotcell:hotcell /
 # `RLIMIT_DATA` charges those stacks, and libgomp calls `exit(1)` on the first `pthread_create` it cannot satisfy. Match
 # OMP_NUM_THREADS to the container's `cpus:`: the number follows the allocation rather than being 2.
 # OMP_THREAD_LIMIT bounds a library that raises the count itself, which is what ImageMagick does.
+# librsvg's Rust pool sizes from the host's cores the same way (9 threads under 2 CPUs), so RAYON_NUM_THREADS matches `cpus:` too.
 ENV HOME=/tmp \
     BUNDLE_PATH=/hotcell/bundle \
     BUNDLE_WITHOUT=development \
     BUNDLE_FROZEN=true \
     OMP_NUM_THREADS=2 \
     OMP_THREAD_LIMIT=8 \
+    RAYON_NUM_THREADS=2 \
     HOTCELL_OPERATIONS=/hotcell/operations \
     HOTCELL_DIR=/run/hotcell/cell
 
@@ -72,6 +71,9 @@ RUN bundle exec ruby -e 'require "vips"; abort("heifload missing") if Vips.type_
 # The loader existing is not decoding: each sample is the repo's own AVIF and HEIC fixture (spec/fixtures/files/hotcell), decoded
 # here, so an image without the AV1 or HEVC decoder fails the build rather than every upload of that type.
 RUN bundle exec ruby -e 'require "vips"; { "avif" => "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAARdtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABOwABAAAAAAAAACAAAgAAAAABWwABAAAAAAAAAL4AAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAQACAABFeGlmAAAAAA5waXRtAAAAAAABAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAABAAAAAQAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAaaXJlZgAAAAAAAAAOY2RzYwACAAEAAQAAAOZtZGF0EgAKCRgM/9ogIaDQgDIRGUeHhiGAAGgAAHWGTdrmUp8AAAAGRXhpZgAASUkqAAgAAAAGABIBAwABAAAAAQAAABoBBQABAAAAVgAAABsBBQABAAAAXgAAACgBAwABAAAAAgAAABMCAwABAAAAAQAAAGmHBAABAAAAZgAAAAAAAAA4YwAA6AMAADhjAADoAwAABgAAkAcABAAAADAyMTABkQcABAAAAAECAwAAoAcABAAAADAxMDABoAMAAQAAAP//AAACoAQAAQAAABAAAAADoAQAAQAAABAAAAAAAAAA", "heic" => "AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAaltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABzQABAAAAAAAAACsAAgAAAAAB+AABAAAAAAAAAL4AAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABodmMxAAAAABVpbmZlAgAAAQACAABFeGlmAAAAAA5waXRtAAAAAAABAAAA6GlwcnAAAADJaXBjbwAAAHVodmNDAQNwAAAAAAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAAAAMAAAMAHroCQGEAAQApQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbqrprm4CGgwIAAAAyAAAADAIRiAAEABkQBwXPBiQAAABRpc3BlAAAAAAAAAEAAAABAAAAAKGNsYXAAAAAQAAAAAQAAABAAAAAB////0AAAAAL////QAAAAAgAAABBwaXhpAAAAAAMICAgAAAAXaXBtYQAAAAAAAAABAAEEgQIEgwAAABppcmVmAAAAAAAAAA5jZHNjAAIAAQABAAAA8W1kYXQAAAAnKAGvEyExlvhOUKf//WeFzQyVTFq5T6Vz3QpQk3J+uP7yh5PFYoLgAAAABkV4aWYAAElJKgAIAAAABgASAQMAAQAAAAEAAAAaAQUAAQAAAFYAAAAbAQUAAQAAAF4AAAAoAQMAAQAAAAIAAAATAgMAAQAAAAEAAABphwQAAQAAAGYAAAAAAAAAOGMAAOgDAAA4YwAA6AMAAAYAAJAHAAQAAAAwMjEwAZEHAAQAAAABAgMAAKAHAAQAAAAwMTAwAaADAAEAAAD//wAAAqAEAAEAAAAQAAAAA6AEAAEAAAAQAAAAAAAAAA==" }.each { |type, sample| Vips::Image.new_from_buffer(sample.unpack1("m"), "").avg rescue abort("#{type} does not decode: #{$!.message}") }'
+
+# An SVG upload is drawn through librsvg: the build fails unless libvips registers its SVG loader.
+RUN bundle exec ruby -e 'require "vips"; abort("svgload missing") if Vips.type_find("VipsForeignLoad", "svgload_buffer").zero?'
 
 COPY config.rb /hotcell/config.rb
 COPY operations/ /hotcell/operations/

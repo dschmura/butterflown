@@ -70,7 +70,7 @@ RSpec.describe StoredFile::Cleaning do
   describe ".clean_image" do
     def clean_fixture(name)
       File.open(Rails.root.join("spec/fixtures/files/stored_files", name), "rb") do |file|
-        described_class.clean_image(file, filename: name)
+        described_class.clean_image(file)
       end
     end
 
@@ -123,31 +123,32 @@ RSpec.describe StoredFile::Cleaning do
 
     it "converts to sRGB" do
       cmyk = Vips::Image.xyz(16, 16).extract_band(0).cast(:uchar).bandjoin_const([ 0, 0, 0 ]).copy(interpretation: :cmyk)
-      cleaned = described_class.clean_image(StringIO.new(cmyk.write_to_buffer(".jpg")), filename: "cmyk.jpg")
+      cleaned = described_class.clean_image(StringIO.new(cmyk.write_to_buffer(".jpg")))
 
       expect(read_back(cleaned).interpretation).to eq(:srgb)
       expect(read_back(cleaned).bands).to eq(3)
     end
 
-    it "caps the longest side at 4096" do
-      wide = Vips::Image.xyz(5000, 40).extract_band(0).cast(:uchar).write_to_buffer(".png")
-      cleaned = described_class.clean_image(StringIO.new(wide), filename: "wide.png")
+    it "caps the longest side at the configured longest side" do
+      longest_side = StoredFiles.config.image.longest_side
+      wide = Vips::Image.xyz(longest_side * 2, 40).extract_band(0).cast(:uchar).write_to_buffer(".png")
+      cleaned = described_class.clean_image(StringIO.new(wide))
 
-      expect([ cleaned.width, cleaned.height ]).to eq([ 4096, 33 ])
+      expect([ cleaned.width, cleaned.height ]).to eq([ longest_side, 20 ])
     end
 
-    it "refuses bytes that are not an allowed image, whatever their name" do
+    it "refuses bytes that are not an allowed image" do
       pdf = StringIO.new("%PDF-1.7\n1 0 obj\n<< >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n")
 
-      expect { described_class.clean_image(pdf, filename: "holiday.jpg") }.to raise_error(described_class::Refused) { |error|
+      expect { described_class.clean_image(pdf) }.to raise_error(described_class::Refused) { |error|
         expect(error.reason).to eq(:not_allowed)
       }
     end
 
-    it "refuses unrecognisable bytes even when the name says image" do
+    it "refuses unrecognisable bytes" do
       noise = StringIO.new(Random.new(1).bytes(64))
 
-      expect { described_class.clean_image(noise, filename: "photo.jpg") }.to raise_error(described_class::Refused) { |error|
+      expect { described_class.clean_image(noise) }.to raise_error(described_class::Refused) { |error|
         expect(error.reason).to eq(:not_allowed)
       }
     end
@@ -155,7 +156,7 @@ RSpec.describe StoredFile::Cleaning do
     it "refuses an allowed type whose bytes will not decode" do
       truncated = StringIO.new(fixture_bytes("gps.jpg").byteslice(0, 40))
 
-      expect { described_class.clean_image(truncated, filename: "broken.jpg") }.to raise_error(described_class::Refused) { |error|
+      expect { described_class.clean_image(truncated) }.to raise_error(described_class::Refused) { |error|
         expect(error.reason).to eq(:not_cleaned)
       }
     end

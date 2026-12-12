@@ -1,9 +1,69 @@
 require "rails_helper"
 
 RSpec.describe StoredFile do
+  include StoredFileFixtures
+
   def attach_blob_as(stored_file, name, blob)
     stored_file.public_send(name).attach(blob)
     stored_file.save!
+  end
+
+  # A small blob whose recorded byte_size claims the size, so no example writes 50 MB.
+  def blob_declared_at(byte_size, content_type: "application/pdf")
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(fixture_bytes("sample.pdf")), filename: "upload", content_type:, identify: false)
+    blob.tap { it.update_column(:byte_size, byte_size) }
+  end
+
+  def configure_pdf_size(size)
+    config = StoredFiles.config.deep_dup.tap { it.pdf[:size] = size }
+    allow(StoredFiles).to receive(:config).and_return(config)
+  end
+
+  describe "the largest upload, file and original it keeps" do
+    it "keeps an upload between 50 MB and a fork's PDF size raised above it" do
+      configure_pdf_size(60.megabytes)
+      stored_file = build(:stored_file, kind: "pdf")
+
+      stored_file.upload.attach(blob_declared_at(55.megabytes))
+
+      expect(stored_file).to be_valid
+    end
+
+    it "refuses an upload one byte over the largest configured size" do
+      configure_pdf_size(60.megabytes)
+      stored_file = build(:stored_file, kind: "pdf")
+
+      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1))
+
+      expect(stored_file).not_to be_valid
+      expect(stored_file.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
+    end
+
+    it "keeps a cleaned file between 50 MB and a fork's PDF size raised above it" do
+      configure_pdf_size(60.megabytes)
+      stored_file = build(:stored_file, kind: "pdf")
+
+      stored_file.file.attach(blob_declared_at(55.megabytes))
+
+      expect(stored_file).to be_valid
+    end
+
+    it "keeps a sealed original of the largest upload, with room for what the sealer adds" do
+      configure_pdf_size(60.megabytes)
+      stored_file = build(:stored_file, kind: "pdf")
+
+      stored_file.original.attach(blob_declared_at(60.megabytes + 1.kilobyte - 1, content_type: "application/octet-stream"))
+
+      expect(stored_file).to be_valid
+    end
+
+    it "refuses an upload one byte over the largest size the app ships with" do
+      stored_file = build(:stored_file, kind: "pdf")
+
+      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1))
+
+      expect(stored_file).not_to be_valid
+    end
   end
 
   it "refuses a kind outside the list at the database" do
@@ -55,6 +115,22 @@ RSpec.describe StoredFile do
     expect(stored_file.reload.description).to eq("A secret caption")
   end
 
+  it "cleans a description however it is saved, as Details cleans a detail's text" do
+    stored_file = create(:stored_file)
+
+    stored_file.update!(description: "  A lighthouse‮ at\ndusk  ")
+
+    expect(stored_file.reload.description).to eq("A lighthouse  at dusk")
+  end
+
+  it "saves a blank description as none" do
+    stored_file = create(:stored_file, description: "A lighthouse")
+
+    stored_file.update!(description: "   ")
+
+    expect(stored_file.reload.description).to be_nil
+  end
+
   it "an unclaimed file belongs to its uploader" do
     stored_file = create(:stored_file)
     other = create(:user)
@@ -74,6 +150,37 @@ RSpec.describe StoredFile do
     expect(stored_file.visible_to?(member.user)).to be(true)
     expect(stored_file.visible_to?(create(:user))).to be(false)
     expect(stored_file.owner).to eq(stored_file.uploader)
+  end
+
+  describe "#details_link_for?" do
+    it "offers the link to the owner of a ready file" do
+      stored_file = ready_stored_file
+
+      expect(stored_file.details_link_for?(stored_file.uploader)).to be(true)
+    end
+
+    it "offers no link while the file is not ready" do
+      stored_file = create(:stored_file, state: "processing")
+
+      expect(stored_file.details_link_for?(stored_file.uploader)).to be(false)
+    end
+
+    it "offers no link to someone not signed in" do
+      expect(ready_stored_file.details_link_for?(nil)).to be(false)
+    end
+
+    it "offers no link to anyone but the uploader" do
+      stored_file = ready_stored_file(holder: create(:workspace))
+      member = add_member(stored_file.holder)
+
+      expect(stored_file.details_link_for?(member.user)).to be(false)
+    end
+
+    it "offers no link to an uploader who may no longer see the file" do
+      stored_file = ready_stored_file(holder: create(:workspace))
+
+      expect(stored_file.details_link_for?(stored_file.uploader)).to be(false)
+    end
   end
 
   it "hides every detail until its owner shows it" do
@@ -139,5 +246,17 @@ RSpec.describe StoredFile do
     create(:stored_file, holder: user, uploader: user)
 
     expect(user.destroy).to be_truthy
+  end
+
+  it "names the kind of each content type an upload may declare, and none for any other" do
+    kinds = %w[image/jpeg image/heic image/svg+xml application/pdf text/html].map { StoredFile.kind_for(it) }
+
+    expect(kinds).to eq([ "image", "image", "image", "pdf", nil ])
+  end
+
+  it "names the file type whose limits each content type an upload may declare falls under, and none for any other" do
+    file_types = %w[image/jpeg image/heic image/svg+xml application/pdf text/html].map { StoredFile.file_type_for(it) }
+
+    expect(file_types).to eq([ :image, :image, :svg, :pdf, nil ])
   end
 end

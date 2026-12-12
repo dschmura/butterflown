@@ -38,6 +38,10 @@ Configure capacity limits:
 
 These limits are enforced when creating new memberships or projects. The validation runs inside a database lock to prevent race conditions.
 
+### File limits
+
+On the same settings page, the **File limits** section lets an Owner or Admin turn images, SVG images or PDFs off, or lower the largest file size (in MB) the workspace accepts. Each size field shows the app's own limit under it ("up to 50 MB"); leave a field empty to use that limit, and a value above it is refused. These limits cover files in documents and rich text, not logos or avatars.
+
 ## Common People Tasks
 
 ### Invite a colleague

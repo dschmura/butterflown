@@ -13,6 +13,7 @@ class StoredFile < ApplicationRecord
     DECRYPT = %w[--decrypt --remove-restrictions].freeze
     STRUCTURE = %w[--json-output=2 --json-stream-data=none].freeze
     REWRITE = %w[--object-streams=generate --linearize].freeze
+    # A sentinel told apart by identity, so nothing a PDF holds can equal it.
     CUT = Object.new.freeze
 
     module_function
@@ -27,18 +28,20 @@ class StoredFile < ApplicationRecord
       end
     rescue Refused, ::HotCell::TransientFailure
       raise
+    # A hostile structure breaks the JSON walk in ways no list names, so any error refuses the file now, never leaving it stuck.
     rescue StandardError => error
       Rails.logger.warn("StoredFile PDF was not cleaned: #{error.class}")
+      Rails.error.report(error, handled: true)
       raise Refused.new(:not_cleaned)
     end
 
     # qpdf has no option that drops scripts or attachments, so they are cut from its JSON and the file rewritten from that.
     def rewritten(source)
       Dir.mktmpdir("pdf") do |directory|
-        decrypted, structure, scrubbed, cleaned, checked = %w[decrypted.pdf structure.json scrubbed.json cleaned.pdf checked.json].map { File.join(directory, it) }
+        decrypted, structure, scrubbed_json, cleaned, checked = %w[decrypted.pdf structure.json scrubbed.json cleaned.pdf checked.json].map { File.join(directory, it) }
         step("open", [ source ], [ decrypted, structure ])
-        File.write(scrubbed, JSON.generate(scrubbed(JSON.parse(File.read(structure)))))
-        step("rewrite", [ decrypted, scrubbed ], [ cleaned, checked ])
+        File.write(scrubbed_json, JSON.generate(scrubbed(JSON.parse(File.read(structure)))))
+        step("rewrite", [ decrypted, scrubbed_json ], [ cleaned, checked ])
         raise Refused.new(:not_cleaned) unless cleaned?(JSON.parse(File.read(checked)))
 
         File.binread(cleaned)
@@ -70,9 +73,9 @@ class StoredFile < ApplicationRecord
       qpdf!(*STRUCTURE, decrypted, structure)
     end
 
-    def rewrite(decrypted, scrubbed, cleaned, structure)
-      qpdf!(decrypted, "--update-from-json=#{scrubbed}", *REWRITE, cleaned)
-      qpdf!(*STRUCTURE, cleaned, structure)
+    def rewrite(decrypted, scrubbed_json, cleaned, checked)
+      qpdf!(decrypted, "--update-from-json=#{scrubbed_json}", *REWRITE, cleaned)
+      qpdf!(*STRUCTURE, cleaned, checked)
     end
 
     # qpdf exits 0 from --requires-password only when a password it was not given is needed to open the file.

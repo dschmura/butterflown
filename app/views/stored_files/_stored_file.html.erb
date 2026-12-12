@@ -1,4 +1,4 @@
-<%# The local is the document's attachment: alt and caption come from its node, the rest from the stored file. No file name, url or size. %>
+<%# Never render the file name, url or size. %>
 <% signed_id = stored_file.signed_id(purpose: :stored_file) %>
 <% pdf = stored_file.kind == "pdf" %>
 <figure class="attachment attachment--<%= stored_file.state == "ready" && !pdf ? "preview" : "file" %>">
@@ -6,14 +6,15 @@
   <% when "ready" %>
     <% if pdf %>
       <%# The caption joins the link's name, hidden since the figcaption shows it (WCAG 2.4.9); the readers' sanitizer drops aria-label. %>
-      <%= link_to stored_file_path(signed_id), class: "attachment__label inline-flex min-h-input items-center rounded-md border border-border bg-surface-raised px-4 text-text-heading underline focus-ring" do %>
-        <%= t(".download_pdf") %><% if stored_file.caption.present? %><span class="sr-only"><%= t(".download_pdf_caption", caption: stored_file.caption) %></span><% end %>
+      <%# Hand-rolled: the outline button fits a link in prose only with underline, wrap and width overrides, so it is not this link's primitive. %>
+      <%= link_to stored_file_path(signed_id), class: "attachment__label inline-flex min-h-input max-w-full items-center rounded-md border border-border bg-surface-raised px-4 text-text-heading underline wrap-anywhere focus-ring" do %>
+        <%= stored_file.description.present? ? t(".download_named", name: stored_file.description) : t(".download_pdf") %><% if stored_file.caption.present? %><span class="sr-only"><%= t(".download_pdf_caption", caption: stored_file.caption) %></span><% end %>
       <% end %>
     <% else %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::DOCUMENT_SIZE),
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),
             sizes: "(min-width: 43rem) 40rem, calc(100vw - 3rem)",
-            width: stored_file.width, height: stored_file.height, loading: :lazy, alt: stored_file.alt.to_s %>
+            width: stored_file.width, height: stored_file.height, loading: :lazy, alt: stored_file.alt.presence || stored_file.description.to_s %>
     <% end %>
   <% when "failed" %>
     <span class="attachment__label text-text-body"><%= t(".failed") %></span>
@@ -21,6 +22,15 @@
     <span class="attachment__label text-text-body"><%= pdf ? t(".preparing_pdf") : t(".preparing") %></span>
   <% end %>
 
+  <% if (taken_on = StoredFile::Details.date(stored_file.shown_details_hash["taken_at"])) %>
+    <p class="attachment__date text-sm text-text-body"><%= t(".taken_on_html", date: tag.time(l(taken_on, format: :long), datetime: taken_on.iso8601)) %></p>
+  <% end %>
+  <% if stored_file.details_link_for?(Current.user) %>
+    <%# Hand-rolled: the one text button cell, btn-text, is fenced to action rows and drops the underline an in-prose link keeps. %>
+    <%= link_to stored_file_details_path(signed_id), class: "attachment__details inline-flex min-h-input min-w-11 items-center justify-center px-2 text-sm text-text-heading underline focus-ring" do %>
+      <%= t(".details_link") %><% if (named = stored_file.caption.presence || stored_file.description.presence) %><span class="sr-only"><%= t(".details_link_name", name: named) %></span><% end %>
+    <% end %>
+  <% end %>
   <% if (caption = stored_file.caption).present? %>
     <figcaption class="attachment__caption"><%= caption %></figcaption>
   <% end %>

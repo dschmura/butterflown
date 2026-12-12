@@ -10,6 +10,18 @@ RSpec.describe StoredFilesSweepJob do
     stored_file
   end
 
+  def claimed_by_a_holder
+    stored_file = waiting_upload(holder: create(:user))
+    stored_file.begin_processing!
+    stored_file
+  end
+
+  def started_and_died(stored_file, started_at)
+    allow(StoredFile::Cleaning).to receive(:clean_image).and_raise("the worker died")
+    travel_to(started_at) { expect { stored_file.process(stored_file.revision) }.to raise_error("the worker died") }
+    stored_file
+  end
+
   it "destroys an unclaimed waiting file older than the grace period and purges its upload" do
     stored_file = travel_to(3.days.ago) { waiting_upload }
     blob = stored_file.upload.blob
@@ -39,16 +51,42 @@ RSpec.describe StoredFilesSweepJob do
     expect(StoredFile.exists?(stored_file.id)).to be(true)
   end
 
-  it "marks a stuck processing file failed as stuck" do
-    stored_file = travel_to(1.hour.ago) { create(:stored_file, state: "processing") }
+  it "leaves a claimed file whose job has not started, 31 minutes after the claim" do
+    stored_file = travel_to(31.minutes.ago) { claimed_by_a_holder }
+
+    described_class.perform_now
+
+    expect(stored_file.reload).to have_attributes(state: "processing", processing_started_at: nil)
+    expect(stored_file.upload).to be_attached
+  end
+
+  it "fails as stuck a file whose processing started 31 minutes ago and never finished, and purges its upload" do
+    stored_file = started_and_died(travel_to(40.minutes.ago) { claimed_by_a_holder }, 31.minutes.ago)
+
+    described_class.perform_now
+
+    expect(stored_file.reload).to have_attributes(state: "failed", failure: "stuck")
+    expect(stored_file.upload).not_to be_attached
+  end
+
+  it "leaves a file whose processing started 29 minutes ago" do
+    stored_file = started_and_died(travel_to(40.minutes.ago) { claimed_by_a_holder }, 29.minutes.ago)
+
+    described_class.perform_now
+
+    expect(stored_file.reload.state).to eq("processing")
+  end
+
+  it "fails as stuck a file whose job never started, once it was claimed more than sweep_after ago" do
+    stored_file = travel_to(StoredFiles.config.sweep_after.ago - 1.minute) { claimed_by_a_holder }
 
     described_class.perform_now
 
     expect(stored_file.reload).to have_attributes(state: "failed", failure: "stuck")
   end
 
-  it "leaves a processing file younger than the stuck threshold" do
-    stored_file = travel_to(10.minutes.ago) { create(:stored_file, state: "processing") }
+  it "leaves a file whose job never started, claimed a little less than sweep_after ago" do
+    stored_file = travel_to(StoredFiles.config.sweep_after.ago + 1.minute) { claimed_by_a_holder }
 
     described_class.perform_now
 
@@ -82,7 +120,7 @@ RSpec.describe StoredFilesSweepJob do
   it "carries on past a row that fails and reports it" do
     failing, swept = travel_to(3.days.ago) { [ waiting_upload, waiting_upload ] }
     allow(Rails.error).to receive(:report)
-    allow_any_instance_of(StoredFile).to receive(:sweep_unclaimed!).and_wrap_original do |original, *arguments|
+    allow_any_instance_of(StoredFile).to receive(:sweep_unclaimed).and_wrap_original do |original, *arguments|
       raise "storage is down" if original.receiver.id == failing.id
 
       original.call(*arguments)

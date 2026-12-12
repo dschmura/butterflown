@@ -191,6 +191,9 @@ ignore_unused:
   # app/components/ui — same reasoning as modals.* above. Defined so the
   # breadcrumb nav landmark name is translatable (W1 CP3).
   - ui.breadcrumb.label
+  # Read by Workspace::FileLimits through a type and a kind or key looked up at run time;
+  # file_limits_spec proves every configured kind and key has one.
+  - stored_files.limits.*
   # Rendered by Settings::ConnectedAccountsController#verify through the
   # PendingClaims problems map (symbol -> key string in a constant hash),
   # a call form the static scanner cannot resolve. Both keys are exercised

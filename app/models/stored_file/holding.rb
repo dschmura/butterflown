@@ -17,7 +17,7 @@ class StoredFile < ApplicationRecord
     end
 
     # For the sweep: destroyed only if it is still waiting and unheld when the transaction takes it, so a claim that lands first wins.
-    def sweep_unclaimed!
+    def sweep_unclaimed
       transaction do
         next false unless StoredFile.exists?(id:, holder_id: nil, state: "waiting")
 
@@ -30,13 +30,14 @@ class StoredFile < ApplicationRecord
     def release! = destroy!
 
     # For another holder in this file's own workspace, from its original, which the job seals again under the copy's id.
+    # Nothing is shown: the source owner chose that for the source's readers.
     def copy_for(holder:, workspace:)
       raise NotCopyable, "stored file #{id} is not ready with an original" unless state == "ready" && original.attached?
       raise NotCopyable, "stored file #{id} is another workspace's" unless workspace && workspace_id == workspace.id
 
       bytes = opened_original
       StoredFile.transaction do
-        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, shown_details:, edits:, description:, original_content_type:,
+        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits:, description:, original_content_type:,
                            upload: { io: StringIO.new(bytes), filename: "upload", content_type: original_content_type })
         ProcessJob.perform_later(copy, copy.revision)
         copy

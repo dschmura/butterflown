@@ -12,6 +12,13 @@ module StoredFileFixtures
     stored_file.reload
   end
 
+  # identify: false keeps the declared type, so an example can declare one the bytes contradict.
+  def processing_upload(bytes = fixture_bytes("gps.jpg"), declared: "image/jpeg", **attributes)
+    stored_file = FactoryBot.create(:stored_file, **attributes)
+    stored_file.upload.attach(io: StringIO.new(bytes), filename: "upload", content_type: declared, identify: false)
+    [ stored_file, stored_file.begin_processing! ]
+  end
+
   def stored_nodes(document) = document.reload.body.body.fragment.find_all("action-text-attachment")
 
   # Request specs: the serving route for a stored file, by its signed id.

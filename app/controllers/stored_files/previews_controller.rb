@@ -9,7 +9,6 @@ module StoredFiles
       bytes, type = @stored_file.preview_upload
       return not_found unless bytes
 
-      response.headers["Content-Security-Policy"] = "sandbox"
       send_bytes(bytes, type, disposition: "inline", name: "file")
     end
 

@@ -4,13 +4,18 @@ class StoredFile < ApplicationRecord
     extend ActiveSupport::Concern
 
     class NotWaiting < StandardError; end
+    class SlowDrawing < StandardError; end
 
     STUCK_AFTER = 30.minutes
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
 
     included do
-      scope :stuck, -> { where(state: "processing", updated_at: ...STUCK_AFTER.ago) }
+      scope :stuck, -> {
+        processing = where(state: "processing")
+        processing.where(processing_started_at: ...STUCK_AFTER.ago)
+                  .or(processing.where(processing_started_at: nil, updated_at: ...StoredFiles.config.sweep_after.ago))
+      }
     end
 
     # The revision the job is enqueued with: it writes nothing once an edit has moved it on.
@@ -25,7 +30,7 @@ class StoredFile < ApplicationRecord
 
     # The raw upload and the type its bytes are, for an image still waiting or processing; else nil.
     def preview_upload
-      return unless upload.attached? && state.in?(%w[waiting processing])
+      return unless kind == "image" && upload.attached? && upload.content_type != "application/pdf" && state.in?(%w[waiting processing])
 
       bytes = upload.download
       type = Marcel::MimeType.for(StringIO.new(bytes))
@@ -34,9 +39,8 @@ class StoredFile < ApplicationRecord
       nil
     end
 
-    # The lowest of the kind's ceiling in config/stored_files.yml and the holder's own limit.
     def limit_for(key)
-      [ StoredFiles.config[kind.to_sym][key], holder&.stored_file_limits&.dig(kind.to_sym, key) ].compact.min
+      [ workspace_limit(kind_file_type, key) || 0, holder&.stored_file_limits&.dig(kind.to_sym, key) ].compact.min
     end
 
     def sized(width)
@@ -57,46 +61,106 @@ class StoredFile < ApplicationRecord
     # For the job, once its retries of a transient cell failure run out.
     def fail_unavailable!(revision) = refuse(revision, "cleaner_unavailable")
 
-    # Takes the row before opening any bytes.
+    def fail_too_large!(revision) = refuse(revision, "too_large")
+
     def process(revision)
-      return unless StoredFile.exists?(id:, state: "processing", revision:)
+      return unless start_attempt(revision)
       return refuse(revision, "no_upload") unless upload.attached?
+      return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
       Tempfile.create("stored_file", binmode: true) do |source|
         return refuse(revision, "too_large") unless copied_within(limit_for(:size), source)
 
-        original_content_type = Marcel::MimeType.for(rewound(source))
-        cleaned = cleaned_from(rewound(source))
-        # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
-        return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
-
-        found = details_from(rewound(source))
-        made = made_blobs(cleaned, rewound(source).read)
-        return purge_made(made) unless committed?(revision, made, state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
-                                                  original_content_type:, original_key_fingerprint: Original.fingerprint(Original.key))
+        process_copy(source, revision)
       end
-      upload.purge
-      refresh_holder
     rescue Cleaning::Refused => refusal
-      refuse(revision, refusal.reason.to_s)
+      return refuse(revision, refusal.reason.to_s) unless refusal.deadline?
+
+      end_attempt(revision)
+      raise SlowDrawing, "drawing stopped at its deadline"
+    rescue HotCell::TransientFailure
+      end_attempt(revision)
+      raise
     end
 
     private
 
-    def cleaned_from(source) = kind == "pdf" ? PdfCleaning.clean(source) : Cleaning.clean_image(source, filename: "upload")
+    def process_copy(source, revision)
+      file_type = processed_file_type(source)
+      reason = file_type_refusal(file_type, source)
+      return refuse(revision, reason) if reason
 
-    # Details reads image tags, which in a PDF mean something else: its Creator is the program that wrote it.
-    def details_from(source) = kind == "pdf" ? {} : Details.extract(source, filename: details&.dig("filename"))
+      cleaned = cleaned_from(rewound(source), file_type)
+      # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
+      return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
+
+      found = details_from(rewound(source), file_type)
+      made = made_blobs(cleaned, rewound(source).read)
+      return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
+
+      upload.purge
+      refresh_holder
+    end
+
+    # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
+    def processed_file_type(source)
+      return :pdf if kind == "pdf"
+
+      content_type_of(source) == SVG_CONTENT_TYPE ? :svg : :image
+    end
+
+    def file_type_refusal(file_type, source)
+      return unless file_type == :svg
+      return "file_type_turned_off" unless workspace_limit(:svg, :size)
+
+      "too_large" if source.size > workspace_limit(:svg, :size)
+    end
+
+    def cleaned_from(source, file_type)
+      case file_type
+      when :pdf then PdfCleaning.clean(source)
+      when :svg then SvgDrawing.draw(source)
+      when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
+      end
+    end
+
+    # A PDF's image tags mean something else (its Creator wrote it); an SVG's XML is never handed to exiftool.
+    def details_from(source, file_type)
+      case file_type
+      when :pdf then {}
+      when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
+      when :image then Details.extract(source, filename: details&.dig("filename"))
+      end
+    end
+
+    def ready_changes(cleaned, found, source)
+      { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
+        original_content_type: content_type_of(source), original_key_fingerprint: Original.fingerprint(Original.key) }
+    end
+
+    # An SVG is drawn as an image, so it takes the image file type too.
+    def kind_file_type = kind.to_sym
+
+    def workspace_limit(file_type, key)
+      return workspace.file_limit(file_type, key) if workspace && (holder.nil? || holder.workspace_file_limits_apply?)
+
+      StoredFiles.config[file_type.to_sym][key]
+    end
+
+    # Stamps when this attempt started and sets nothing else, so updated_at keeps the claim's time.
+    def start_attempt(revision) = StoredFile.where(id:, state: "processing", revision:).update_all(processing_started_at: Time.current) == 1
+
+    def end_attempt(revision) = StoredFile.where(id:, state: "processing", revision:).update_all(processing_started_at: nil)
 
     # Writes only while the row is still processing at this revision: a later edit always wins.
-    def concluded?(revision, **changes)
+    def conclude(revision, **changes)
       StoredFile.where(id:, state: "processing", revision:).update_all(**changes, updated_at: Time.current) == 1
     end
 
     # Attaches this run's blobs only in the transaction that wins the row, so a losing run never touches the winner's.
-    def committed?(revision, made, **changes)
+    def conclude_with(revision, made, **changes)
       StoredFile.transaction do
-        next false unless concluded?(revision, **changes)
+        next false unless conclude(revision, **changes)
 
         reload
         file.attach!(made.fetch(:file))
@@ -106,7 +170,7 @@ class StoredFile < ApplicationRecord
     end
 
     def refuse(revision, reason)
-      concluded?(revision, state: "failed", failure: reason).tap do |won|
+      conclude(revision, state: "failed", failure: reason).tap do |won|
         next unless won
 
         upload.purge
@@ -154,6 +218,8 @@ class StoredFile < ApplicationRecord
       source.flush
       source.tap(&:rewind)
     end
+
+    def content_type_of(source) = Marcel::MimeType.for(rewound(source))
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
     def made_blobs(cleaned, raw)

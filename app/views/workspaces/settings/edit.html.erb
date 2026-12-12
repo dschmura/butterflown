@@ -15,6 +15,10 @@
     <%= render "workspaces/settings/capacity_section", workspace: @workspace %>
   </div>
 
+  <div class="mt-8">
+    <%= render "workspaces/settings/file_limits_section", workspace: @workspace, file_types: file_types_with_limits %>
+  </div>
+
   <% unless TenancyConfig.shared? %>
     <div class="mt-8">
       <%= render "workspaces/settings/join_policy_section", workspace: @workspace %>

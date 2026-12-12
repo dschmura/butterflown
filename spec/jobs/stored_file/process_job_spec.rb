@@ -4,10 +4,15 @@ RSpec.describe StoredFile::ProcessJob do
   include ActiveJob::TestHelper
   include StoredFileFixtures
 
-  def processing_upload(bytes = fixture_bytes("gps.jpg"), content_type: "image/jpeg", **attributes)
-    stored_file = create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(bytes), filename: "upload", content_type:)
-    [ stored_file, stored_file.begin_processing! ]
+  it "pins enqueue_after_transaction_commit, even in an app whose jobs enqueue at once" do
+    app_default = ActiveJob::Base.enqueue_after_transaction_commit
+    ActiveJob::Base.enqueue_after_transaction_commit = false
+
+    after_commit = described_class.enqueue_after_transaction_commit
+
+    expect(after_commit).to be(true)
+  ensure
+    ActiveJob::Base.enqueue_after_transaction_commit = app_default
   end
 
   it "makes a waiting upload ready" do
@@ -38,7 +43,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   it "keeps a PNG with transparency as file.png" do
-    stored_file, revision = processing_upload(fixture_bytes("alpha.png"), content_type: "image/png")
+    stored_file, revision = processing_upload(fixture_bytes("alpha.png"), declared: "image/png")
 
     described_class.perform_now(stored_file, revision)
 
@@ -65,7 +70,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   it "refuses a stored file larger than its ceiling on the stored size, even when the declared size was smaller" do
-    stored_file, revision = processing_upload("\0" * (20.megabytes + 1))
+    stored_file, revision = processing_upload("\0" * (StoredFiles.config.image[:size] + 1))
     stored_file.upload.blob.update_column(:byte_size, 1)
     allow(StoredFile::Cleaning).to receive(:clean_image).and_call_original
 
@@ -78,7 +83,7 @@ RSpec.describe StoredFile::ProcessJob do
   describe "a PDF" do
     include QpdfHelpers
 
-    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, content_type: "application/pdf", kind: "pdf", **attributes)
+    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, declared: "application/pdf", kind: "pdf", **attributes)
 
     it "makes a waiting PDF ready as a cleaned file.pdf, with its original sealed and no sized copies" do
       stored_file, revision = processing_pdf
@@ -133,7 +138,7 @@ RSpec.describe StoredFile::ProcessJob do
 
     it "refuses a PDF past the PDF ceiling on the stored size, even when the declared size was smaller, without cleaning it" do
       stored_file, revision = processing_pdf
-      stored_file.upload.blob.upload(StringIO.new("%PDF-1.7\n" + ("\0" * 50.megabytes)))
+      stored_file.upload.blob.upload(StringIO.new("%PDF-1.7\n" + ("\0" * StoredFiles.config.pdf[:size])))
       allow(StoredFile::PdfCleaning).to receive(:clean).and_call_original
 
       described_class.perform_now(stored_file, revision)
@@ -254,6 +259,105 @@ RSpec.describe StoredFile::ProcessJob do
     expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "not_cleaned" ])
     expect(stored_file.upload).not_to be_attached
     expect(described_class).not_to have_been_enqueued
+  end
+
+  describe "an SVG whose drawing hits the deadline" do
+    def slow_svg_upload = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>), declared: "image/svg+xml")
+
+    def drawings_stopped_at_the_deadline
+      allow(StoredFile::SvgDrawing).to receive(:draw).and_raise(StoredFile::Cleaning::Refused.new(:too_large, deadline: true))
+    end
+
+    it "keeps the file processing with its upload, and retries once after five minutes, on the first deadline" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+
+      waits = []
+      ActiveSupport::Notifications.subscribed(->(*, payload) { waits << payload[:wait] }, "enqueue_retry.active_job") do
+        described_class.perform_now(stored_file, revision)
+      end
+
+      expect(waits.size).to eq(1)
+      expect(waits.first).to be_between(5.minutes.to_i, 6.minutes.to_i)
+      expect(described_class).to have_been_enqueued.with(stored_file, revision)
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "processing", nil ])
+      expect(stored_file.upload).to be_attached
+    end
+
+    it "makes the file ready when the retry draws within the deadline" do
+      stored_file, revision = slow_svg_upload
+      drawings = 0
+      allow(StoredFile::SvgDrawing).to receive(:draw).and_wrap_original do |draw, *arguments, **options|
+        raise StoredFile::Cleaning::Refused.new(:too_large, deadline: true) if (drawings += 1) == 1
+
+        draw.call(*arguments, **options)
+      end
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      expect(stored_file.reload.state).to eq("ready")
+    end
+
+    it "fails the file as too_large, purging its upload, at the second deadline, and never draws a third time" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      stored_file.reload
+      expect([ stored_file.state, stored_file.failure ]).to eq([ "failed", "too_large" ])
+      expect(stored_file.upload).not_to be_attached
+      expect(StoredFile::SvgDrawing).to have_received(:draw).twice
+    end
+
+    it "enqueues the retry behind every first run, and a fresh upload with no priority of its own" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+
+      described_class.perform_later(stored_file, revision)
+      fresh = enqueued_jobs.last
+      clear_enqueued_jobs
+      described_class.perform_now(stored_file, revision)
+
+      expect(fresh["priority"]).to be_nil
+      expect(enqueued_jobs.last["priority"]).to eq(10)
+    end
+
+    it "gives each error its own count: transient failures between deadlines draw at most six times, then fail too_large" do
+      stored_file, revision = slow_svg_upload
+      drawings = 0
+      allow(StoredFile::SvgDrawing).to receive(:draw) do
+        drawings += 1
+        raise StoredFile::Cleaning::Refused.new(:too_large, deadline: true) if [ 1, 6 ].include?(drawings)
+
+        raise HotCell::TransientFailure, "restarting"
+      end
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      expect([ stored_file.reload.state, stored_file.failure, drawings ]).to eq([ "failed", "too_large", 6 ])
+    end
+
+    it "reports the file's id, and nothing the uploader wrote, when the retries run out" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+      allow(Rails.error).to receive(:report)
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      expect(Rails.error).to have_received(:report)
+        .with(an_instance_of(StoredFile::Processing::SlowDrawing), handled: true, severity: :warning, context: { stored_file_id: stored_file.id }, source: "stored_file.process")
+    end
+
+    it "fails a drawing refused for its size at once, without a retry" do
+      stored_file, revision = slow_svg_upload
+      allow(StoredFile::SvgDrawing).to receive(:draw).and_raise(StoredFile::Cleaning::Refused.new(:too_large))
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "too_large" ])
+      expect(described_class).not_to have_been_enqueued
+    end
   end
 
   def editing_while_cleaning(stored_file)

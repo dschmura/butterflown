@@ -296,6 +296,35 @@ RSpec.describe HoldsFiles do
     expect(create(:workspace).stored_file_limits).to eq({})
   end
 
+  it "gives a file the app's limits under a holder that keeps the default, whatever its workspace lowered" do
+    workspace = create(:workspace, file_limits: { "image" => { "size" => 1_000 } })
+    stored_file = create(:stored_file, holder: workspace, workspace:)
+
+    expect([ workspace.workspace_file_limits_apply?, stored_file.limit_for(:size) ]).to eq([ false, StoredFiles.config.image[:size] ])
+  end
+
+  it "gives a file its workspace's limits under a holder that says they apply" do
+    workspace = create(:workspace, file_limits: { "image" => { "size" => 1_000 } })
+    workspace.define_singleton_method(:workspace_file_limits_apply?) { true }
+    stored_file = create(:stored_file, holder: workspace, workspace:)
+
+    expect(stored_file.limit_for(:size)).to eq(1_000)
+  end
+
+  it "says the workspace's limits apply to a holder that writes rich text" do
+    expect(create(:document).workspace_file_limits_apply?).to be(true)
+  end
+
+  it "says they apply to a rich-text writer that includes HoldsFiles after WritesRichTextFiles" do
+    holder = Class.new(ApplicationRecord) do
+      self.table_name = "documents"
+      include WritesRichTextFiles
+      include HoldsFiles
+    end
+
+    expect(holder.new.workspace_file_limits_apply?).to be(true)
+  end
+
   it "crops the public copy of a user's avatar and a workspace's logo, and of nothing else by default" do
     holders = [ create(:user), create(:workspace), create(:document) ]
 

@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# Shadows Active Storage's UNAUTHENTICATED direct-upload endpoint (SEC-7). Fork knobs: #allowed_content_types,
-# #max_byte_size; see /docs/developer/security (Rich-Text Direct Uploads).
+# Shadows Active Storage's UNAUTHENTICATED direct-upload endpoint (SEC-7) and takes no file. Rich text uploads through a
+# RichTextUploadsController subclass; see /docs/developer/security (Rich-Text Direct Uploads).
 class DirectUploadsController < ApplicationController
   # The engine's BaseController sets ActiveStorage::Current.url_options per
   # request; the disk service needs it to mint the signed upload URL.
   include ActiveStorage::SetCurrent
 
-  rate_limit to: 20, within: 3.minutes,
+  rate_limit to: StoredFile::NewFileBudget::LIMIT, within: StoredFile::NewFileBudget::WINDOW, scope: StoredFile::NewFileBudget::SCOPE,
     by: -> { Current.user&.id || request.remote_ip },
     with: -> { render json: { error: t("direct_uploads.rate_limited") }, status: :too_many_requests }
 

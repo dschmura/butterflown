@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_11_010000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -308,7 +308,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
     t.integer "workspace_id"
     t.string "holder_type"
     t.bigint "holder_id"
-    t.integer "uploader_id", null: false
+    t.integer "uploader_id"
     t.string "kind", null: false
     t.string "state", null: false
     t.string "failure"
@@ -323,6 +323,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
     t.integer "height"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "processing_started_at"
     t.index ["holder_type", "holder_id"], name: "index_stored_files_on_holder_type_and_holder_id"
     t.index ["state"], name: "index_stored_files_on_state"
     t.index ["uploader_id"], name: "index_stored_files_on_uploader_id"
@@ -432,6 +433,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
     t.string "join_policy", default: "invite", null: false
     t.datetime "archived_at"
     t.datetime "suspended_at"
+    t.json "file_limits", default: {}, null: false
     t.index ["archived_at"], name: "index_workspaces_on_archived_at"
     t.index ["discarded_at"], name: "index_workspaces_on_discarded_at"
     t.index ["join_policy"], name: "index_workspaces_on_join_policy"

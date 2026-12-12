@@ -12,16 +12,8 @@
       error: @resourceable.errors.messages_for(:body).first,
       id: "document_body"
     ) do |field| %>
-  <% limits = Workspaces::Projects::StoredFileUploadsController.editor_limits %>
   <%# Messages arrive in one polite live region that is in the page, empty, from first render. %>
-  <div data-controller="editor-messages"
-       data-action="lexxy:file-accept->editor-messages#refuse lexxy:upload-end->editor-messages#uploaded"
-       data-editor-messages-types-value="<%= limits[:types].to_json %>"
-       data-editor-messages-image-limit-value="<%= limits[:image] %>"
-       data-editor-messages-pdf-limit-value="<%= limits[:pdf] %>"
-       data-editor-messages-image-limit-label-value="<%= number_to_human_size(limits[:image]) %>"
-       data-editor-messages-pdf-limit-label-value="<%= number_to_human_size(limits[:pdf]) %>"
-       data-editor-messages-messages-value="<%= t("stored_files.editor").to_json %>">
+  <%= tag.div data: editor_messages_data(@workspace) do %>
     <%= fields_for :document, @resourceable do |document_form| %>
       <%= document_form.rich_text_area :body,
             **field.html_input_attrs,
@@ -33,5 +25,5 @@
     <template data-editor-messages-target="message">
       <%= render UI::AlertComponent.new(tone: :warning, description: " ", class: "mt-2") %>
     </template>
-  </div>
+  <% end %>
 <% end %>

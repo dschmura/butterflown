@@ -23,6 +23,19 @@ module CdpHelpers
     cdp_browser.evaluate("await new Promise(function (resolve) { (function () { #{js}\n }).call(null, resolve) })", timeout: wait)
   end
 
+  # The page's own request for a path, with its session: { "status", "type", "body" (the bytes) }.
+  def browser_fetch(path)
+    result = cdp_evaluate_async(<<~JS)
+      fetch(#{path.to_json}, { credentials: "same-origin" }).then(async (response) => {
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        let binary = ""
+        bytes.forEach((byte) => { binary += String.fromCharCode(byte) })
+        arguments[arguments.length - 1]({ status: response.status, body: btoa(binary), type: response.headers.get("content-type") })
+      })
+    JS
+    result.merge("body" => Base64.decode64(result["body"]))
+  end
+
   # Register a script that runs before page scripts on every SUBSEQUENT
   # navigation (Playwright's add_init_script). Call BEFORE `visit`.
   def cdp_add_init_script(source)

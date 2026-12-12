@@ -26,7 +26,8 @@ RSpec.describe "Uploading into the document editor", type: :system do
     visit new_workspace_project_resource_path(workspace, project)
     attach_through_editor("sample.pdf", "application/pdf")
 
-    expect(page).to have_css("lexxy-editor figure.attachment--file", text: "sample.pdf")
+    expect(page).to have_css("lexxy-editor figure.attachment--file .attachment__name", exact_text: "upload")
+    expect(StoredFile.where(uploader: user, workspace: workspace, kind: "pdf")).to exist
     expect(page).to have_no_text("Error uploading")
   end
 

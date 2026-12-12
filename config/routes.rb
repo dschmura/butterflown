@@ -168,6 +168,7 @@ Rails.application.routes.draw do
   resources :stored_files, path: "files", only: :show do
     resource :original, only: :show, module: :stored_files
     resource :preview, only: :show, module: :stored_files
+    resource :details, only: %i[show update], module: :stored_files
   end
 
   resource :onboarding, only: %i[show update]

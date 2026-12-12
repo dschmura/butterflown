@@ -12,6 +12,14 @@ Active Storage decodes uploaded images with libvips inside the Rails process, to
 
 The template ships Hot Cell **wired but off**. Nothing changes until a fork sets `HOTCELL_ROOT`; until then Active Storage processes images in the app exactly as before.
 
+## Run it in production
+
+A fork's production should run the cell. Every image or PDF a document takes, and every avatar or logo original, is untrusted bytes that [Stored Files](/docs/developer/stored-files) decodes to clean.
+
+With the cell off, the app still works, and production logs a warning at boot that uploads are processed in the web process. Image cleaning and sized copies (libvips), metadata reading (`exiftool`) and PDF cleaning (`qpdf`) then run in the app's own processes, wherever its job workers run (on the web host, under Puma, by default). An SVG is the one exception: the app's own processes never open libvips's SVG loader, so it is drawn in a child process (`bin/svg-rasterize`) that gets no environment, runs in its own process group, and is killed at a 10-second deadline.
+
+That child is not a sandbox. It runs as the app's user, in the app's container: it can read the app's files (the SQLite databases and the stored uploads), reach the network, and use whatever the container's user can. The cell has none of that: no network, no access to the app's filesystem or environment, no capabilities, a read-only root and memory and process limits, with a fresh worker for every request. The child bounds how long an SVG draws and keeps the loader out of the app's own processes; only the cell keeps a decoder exploit away from the app's data.
+
 ## What it protects, and what it doesn't yet
 
 | Decoding path | Off (default) | On |
@@ -20,11 +28,13 @@ The template ships Hot Cell **wired but off**. Nothing changes until a fork sets
 | Image analysis (width, height) | In the app | In the cell |
 | Stored file details (exiftool, see [Stored Files](/docs/developer/stored-files)) | In the app; the production image and the dev container install `exiftool`, and without it nothing is recorded | In the cell, as the `stored_files.details.exiftool` operation |
 | Stored image header (width, height and alpha, before cleaning) | In the app, with libvips | In the cell, as the `stored_files.images.header` operation |
+| Stored image cleaning and sized copies | In the app, with libvips | In the cell, through Active Storage's transformer; the app reads the cleaned output's width and height with libvips |
 | Stored PDF cleaning (qpdf, see [Stored Files](/docs/developer/stored-files)) | In the app; CI, the production image and the dev container install `qpdf`, and without it every PDF fails as `not_cleaned` | In the cell, as the `stored_files.pdf.qpdf` operation, in two steps (`open`, `rewrite`) |
+| Stored SVG drawing (librsvg through libvips) | In a child process with a 10-second deadline; the app's own processes never open the SVG loader | In the cell, as the `stored_files.svg.draw` operation; the app reads the PNG's width and height with libvips |
 | Previews (PDF, video) | Not installed | Off: `previewers = []`, so a tool later added to the app image can't start decoding there |
 | `active_storage_validations` `content_type:` and `size:` | Declared type only, no decoding | Same |
 
-**libvips stays in the app image.** While the cell is off, variants run in the app, so the library has to be there. A fork that has turned the cell on can remove `ruby-vips`, `image_processing` and the apt package from its own `Dockerfile`; Hot Cell's README calls that removal the security improvement. Until then, what the cell buys is that no untrusted byte is decoded in the app process.
+**libvips stays in the app image, even with the cell on.** While the cell is off, variants and stored-file cleaning run in the app, so the library has to be there. With the cell on, stored-file cleaning, sized copies, metadata, PDF cleaning and SVG drawing run in the cell, but the app still opens the cell's cleaned image or drawn PNG with `ruby-vips` to read its width and height (`app/models/stored_file/cleaning.rb` and `app/models/stored_file/svg_drawing.rb`, `Vips::Image.new_from_buffer`). So a fork can't remove `ruby-vips`, `image_processing` or the apt package yet, though Hot Cell's README calls that removal the security improvement; those two reads would have to change first. What the cell buys today is that libvips, `exiftool` and `qpdf` never open an upload's own bytes in the app (an SVG's XML checks still run there).
 
 The attachment guard (`spec/code_smells/attachments_are_validated_spec.rb`, see [Testing](/docs/developer/testing)) forbids validators that would decode an upload in the app to check it.
 
@@ -136,14 +146,14 @@ These steps are for a fork's production host. Run them in order.
 
 | Setting | Where | Default | Keep together with |
 |---|---|---|---|
-| `cpus` | accessory `options:` | 2 | `OMP_NUM_THREADS` in `hotcell/Dockerfile` (default 2): libvips sizes its thread pool from the host's cores, not the quota |
+| `cpus` | accessory `options:` | 2 | `OMP_NUM_THREADS` and `RAYON_NUM_THREADS` in `hotcell/Dockerfile` (both default 2): libvips and librsvg size their thread pools from the host's cores, not the quota |
 | `memory` | accessory `options:` | 2g | the tmpfs size, and `concurrency × peak worker memory`; above the cell's own `memory` limit |
 | `concurrency` | `hotcell/config.rb` | 4 | `pids-limit`, `memory` |
 | `deadline` | `hotcell/config.rb` | 20 s | the longest image you accept, and the app's `timeout` |
 | `queue_wait` | `hotcell/config.rb` | 5 s | the app's `timeout` |
 | `timeout` | `HotCell.register` in `config/initializers/hotcell.rb` | 30 s | stays above `queue_wait + deadline + 1`, or every boot warns and a slow request ends in the app's timeout instead of the cell's answer |
 
-A starting point for a small host (one vCPU, 2 GB RAM), not yet measured: `cpus: 1`, `memory: 1g` with `memory-swap: 1g`, `concurrency: 2`, `OMP_NUM_THREADS=1`. Hot Cell's [tuning guide](https://github.com/basecamp/hotcell/blob/master/docs/tuning.md) has the arithmetic.
+A starting point for a small host (one vCPU, 2 GB RAM), not yet measured: `cpus: 1`, `memory: 1g` with `memory-swap: 1g`, `concurrency: 2`, `OMP_NUM_THREADS=1`, `RAYON_NUM_THREADS=1`. Hot Cell's [tuning guide](https://github.com/basecamp/hotcell/blob/master/docs/tuning.md) has the arithmetic.
 
 ## Upgrade it
 
@@ -153,12 +163,26 @@ The app's `hotcell-client` and the cell's `hotcell-server` must run the same ver
 2. Compare the gem's `install/*.tt` templates between the two versions and apply what changed to `hotcell/`. Re-running `bin/rails hotcell:install` shows nothing: it skips files that exist.
 3. After the pull request merges, build and push the new tag, change the accessory's `image:`, and run `kamal accessory reboot active_storage`. `kamal deploy` never touches accessories.
 
+The same three steps follow any change under `hotcell/` (the `Dockerfile`, `config.rb`, an operation file), gem bump or not: the cell runs the image it was last rebooted with, so a deploy of the app alone leaves it on the old code. A release that adds an operation or an apt package says so in its changelog.
+
+If the app deploys before the cell is rebuilt, the cell answers a new operation with `unsupported`, which `hotcell-core` treats as transient. A stored file's `StoredFile::ProcessJob` retries it five times (about 13 minutes of waits), then marks the file failed with `cleaner_unavailable`. Rebuild and reboot the cell first, or right after the deploy.
+
 The cell's other gems (ruby-vips, ffi, …) are audited by `bin/bundler-audit check hotcell` on every push and CI run.
 
 ## Add to it
 
 - **An attachment.** Give it `content_type:` and `size:` validations; the attachment guard requires both. Nothing changes in the cell for images.
-- **A tool or a custom operation.** Add the apt packages on the reserved `RUN` line in `hotcell/Dockerfile`, not on the template's libvips line, so upstream changes to that line merge cleanly. Put each operation in its own file under `hotcell/operations/`. The operation-parity invariant covers the gem's operations that `config/initializers/hotcell.rb` names; a custom operation's client class lives in the app, as the stored files details one does in `app/lib/stored_files/hot_cell/details/exiftool.rb`. Keep `hotcell/Gemfile` short: every gem in it is inside the blast radius.
+- **A tool or a custom operation.** Add the apt packages on the reserved `RUN` placeholder in `hotcell/Dockerfile`, below the template's apt line and not on it, so upstream changes to that line merge cleanly. Put each operation in its own file under `hotcell/operations/`. The operation-parity invariant covers the gem's operations that `config/initializers/hotcell.rb` names; a custom operation's client class lives in the app, as the stored files details one does in `app/lib/stored_files/hot_cell/details/exiftool.rb`. Keep `hotcell/Gemfile` short: every gem in it is inside the blast radius.
+
+## Change stored-file limits
+
+The cell can't read the app's `config/stored_files.yml`, so `hotcell/operations/stored_files.rb` keeps its own copies of the numbers it enforces. A fork that changes those limits changes the cell too:
+
+- **SVG drawing.** `StoredFilesSvgDraw` holds `SIZE` (the SVG size, 1 MB), `PIXELS` (the image pixel cap, 100,000,000) and `LONGEST_SIDE` (4096). Change `svg.size`, `image.pixels` or `image.longest_side` and change the matching constant.
+- **The drawn PNG.** The same operation's `file_size` limit is 20 MB, the image size, so it can write the largest image the app keeps. Raise it with `image.size`.
+- **PDF cleaning.** `StoredFilesPdfQpdf`'s `file_size` limit is 64 MB. A PDF ceiling (`pdf.size`) above that needs it raised too.
+
+`spec/config/hot_cell_stored_files_operation_spec.rb` fails until the cell agrees with the app. Then rebuild and reboot the cell, as in [Upgrade it](#upgrade-it).
 
 ## Develop with it
 

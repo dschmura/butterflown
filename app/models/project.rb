@@ -7,6 +7,8 @@ class Project < ApplicationRecord
   include Sluggable
   include HoldsFiles
 
+  class NotAnImage < StandardError; end
+
   belongs_to :created_by, class_name: "User"
   has_many :project_memberships, dependent: :destroy
   has_many :users, through: :project_memberships
@@ -116,6 +118,20 @@ class Project < ApplicationRecord
   # Workspace-wide, because the workspace's project list draws every project's logo. See /docs/developer/stored-files.
   def stored_file_visible_to?(user, _stored_file)
     (kept? && workspace.opens_for?(user)) || reached_by_client?(user)
+  end
+
+  def logo_file = stored_files.take
+
+  def stored_file_limits = { image: { size: 5.megabytes } }
+
+  def upload_logo!(io, by:)
+    raise NotAnImage unless StoredFile::Cleaning.image_bytes?(io)
+
+    transaction do
+      stored_files.destroy_all
+      stored_files.create!(uploader: by, workspace:, kind: "image", state: "processing", upload: { io:, filename: "upload" })
+                  .tap { |logo| StoredFile::ProcessJob.perform_later(logo, logo.revision) }
+    end
   end
 
   private

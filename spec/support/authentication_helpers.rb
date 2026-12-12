@@ -108,6 +108,14 @@ module AuthenticationHelpers
     sign_in(user)
     user
   end
+
+  # System specs: a new user becomes the workspace's owner and signs in through the form.
+  def sign_in_new_owner_of(workspace)
+    user = create(:user)
+    create(:membership, :owner, user: user, workspace: workspace)
+    sign_in_via_form(user)
+    user
+  end
 end
 
 RSpec.configure do |config|

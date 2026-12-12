@@ -41,6 +41,8 @@ RSpec.describe "A saved document's PDF card", type: :system do
     name = "#{I18n.t("stored_files.stored_file.download_pdf")}#{I18n.t("stored_files.stored_file.download_pdf_caption", caption: "Minutes of the meeting")}"
     expect(page).to have_link(name, exact: true, href: stored_file_path(stored_file.signed_id(purpose: :stored_file)))
     expect(page).to have_css("figure figcaption", text: "Minutes of the meeting")
+    details = "#{I18n.t("stored_files.stored_file.details_link")}#{I18n.t("stored_files.stored_file.details_link_name", name: "Minutes of the meeting")}"
+    expect(page).to have_link(details, exact: true, href: stored_file_details_path(stored_file.signed_id(purpose: :stored_file)))
     expect_aaa_in_both_themes
   end
 end

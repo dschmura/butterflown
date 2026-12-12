@@ -94,9 +94,18 @@ RSpec.describe StoredFile do
 
         expect(copy).to have_attributes(
           uploader: source.uploader, holder:, workspace:, kind: source.kind, state: "processing",
-          details: source.details, shown_details: source.shown_details, edits: source.edits, description: "A figure", original_content_type: "image/jpeg"
+          details: source.details, edits: source.edits, description: "A figure", original_content_type: "image/jpeg"
         )
         expect(copy.id).not_to eq(source.id)
+      end
+
+      it "starts the copy with nothing shown, keeping the description and details" do
+        workspace = create(:workspace)
+        source = copyable(workspace)
+
+        copy = source.copy_for(holder: create(:user), workspace:)
+
+        expect(copy).to have_attributes(shown_details: [], description: "A figure", details: source.details)
       end
 
       it "gives the copy the source's decrypted original as its upload" do
@@ -183,11 +192,11 @@ RSpec.describe StoredFile do
       end
     end
 
-    describe "#sweep_unclaimed!" do
+    describe "#sweep_unclaimed" do
       it "destroys a waiting file nobody holds" do
         stored_file = waiting_upload
 
-        swept = stored_file.sweep_unclaimed!
+        swept = stored_file.sweep_unclaimed
 
         expect([ swept, described_class.exists?(stored_file.id) ]).to eq([ true, false ])
       end
@@ -196,7 +205,7 @@ RSpec.describe StoredFile do
         stored_file = waiting_upload
         described_class.find(stored_file.id).claim!(holder: create(:user))
 
-        swept = stored_file.sweep_unclaimed!
+        swept = stored_file.sweep_unclaimed
 
         expect([ swept, described_class.exists?(stored_file.id) ]).to eq([ false, true ])
       end

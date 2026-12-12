@@ -3,6 +3,7 @@
 class StoredFilesController < ApplicationController
   EXTENSIONS = { "image/jpeg" => "jpg", "image/png" => "png", "image/gif" => "gif", "image/webp" => "webp", "image/heic" => "heic",
                  "image/heif" => "heif", "image/avif" => "avif", "image/svg+xml" => "svg", "application/pdf" => "pdf" }.freeze
+  SANDBOX_POLICY = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'".freeze
 
   skip_after_action :prevent_authenticated_html_caching
   before_action :keep_private
@@ -59,11 +60,13 @@ class StoredFilesController < ApplicationController
   def signed_id = params[:id]
 
   # Written by hand, not through ActiveStorage::Streaming, which would send the file's own name and turn on ActionController::Live.
+  # Sandboxed whatever its type: no stored byte may run script from this origin.
   def send_bytes(bytes, type, disposition:, name:, range: nil, of: nil)
     if range
       response.status = :partial_content
       response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{of}"
     end
+    response.headers["Content-Security-Policy"] = SANDBOX_POLICY
     response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition:, filename: "#{name}.#{EXTENSIONS.fetch(type, "bin")}")
     response.headers["Content-Length"] = bytes.bytesize.to_s
     response.content_type = type

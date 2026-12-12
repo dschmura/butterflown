@@ -151,6 +151,16 @@ RSpec.describe StoredFile::PdfCleaning do
       expect(refusal_of(pdf)).to eq(:not_cleaned)
     end
 
+    it "reports the error behind a not cleaned refusal, so a host missing qpdf is seen" do
+      pdf = plain_pdf
+      allow(Open3).to receive(:popen3).and_raise(Errno::ENOENT)
+      allow(Rails.error).to receive(:report)
+
+      refusal_of(pdf)
+
+      expect(Rails.error).to have_received(:report).with(an_instance_of(Errno::ENOENT), handled: true)
+    end
+
     it "refuses with not cleaned a file that starts like a PDF but qpdf cannot read" do
       expect(refusal_of("%PDF-1.7\nnothing a reader could use")).to eq(:not_cleaned)
     end
