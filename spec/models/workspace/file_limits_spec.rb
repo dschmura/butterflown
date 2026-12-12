@@ -179,9 +179,9 @@ RSpec.describe Workspace, type: :model do
         { "image" => { "size" => 0 } } => "Images: the file size must be more than zero.",
         { "svg" => { "size" => "big" } } => "SVG images: the file size must be a number like 2 or 0.5.",
         { "pdf" => { "pixels" => 1 } } => "PDFs have no pixel count limit.",
-        { "video" => { "size" => 1 } } => "\"video\" isn't a kind of file we keep.",
+        { "video" => { "size" => 1 } } => "\"video\" isn't a file type we keep.",
         { "pdf" => { "enabled" => "no" } } => "PDFs: choose whether they are accepted or not.",
-        { "pdf" => 1 } => "File limits must be listed by kind of file."
+        { "pdf" => 1 } => "File limits must be set per file type."
       }
 
       rendered = messages.keys.map { |limits| build(:workspace, file_limits: limits).tap(&:valid?).errors.messages_for(:file_limits) }
