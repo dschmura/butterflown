@@ -126,6 +126,35 @@ RSpec.describe "Settings::Reauthentications", type: :request do
       expect(session_via_request.reload.reauthenticated?).to be(true)
     end
 
+    it "upgrades a BCrypt digest to Argon2 on the right password" do
+      user = sign_in_new_user
+      stale!(user)
+      user.update_column(:password_digest, BCrypt::Password.create("SecureP@ssw0rd123!", cost: BCrypt::Engine::MIN_COST))
+
+      post settings_reauthentication_path, params: { password: "SecureP@ssw0rd123!" }
+
+      expect(user.reload.password_digest).to start_with("$argon2")
+    end
+
+    it "leaves a BCrypt digest alone on a wrong password" do
+      user = sign_in_new_user
+      stale!(user)
+      user.update_column(:password_digest, BCrypt::Password.create("SecureP@ssw0rd123!", cost: BCrypt::Engine::MIN_COST))
+
+      post settings_reauthentication_path, params: { password: "wrong-password" }
+
+      expect(user.reload.password_digest).to start_with("$2")
+    end
+
+    it "answers a password sent as a list as a wrong password, not an error" do
+      user = sign_in_new_user
+      stale!(user)
+
+      post settings_reauthentication_path, params: { password: [ "SecureP@ssw0rd123!" ] }
+
+      expect(response).to redirect_to(new_settings_reauthentication_path)
+    end
+
     it "does not stamp on a wrong password" do
       user = sign_in_new_user
       stale!(user)

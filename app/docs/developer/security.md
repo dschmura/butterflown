@@ -175,9 +175,22 @@ returns is the same:
   and a locked account all re-render the password step with status 422 and
   one generic message in the error summary, the address kept read-only.
   The password field is never refilled.
-- **One duration.** A miss hashes the submitted password anyway, as Rails'
-  `authenticate_by` does; so does an account without a password.
+- **One duration.** Every attempt that signs no one in costs the same: an
+  unknown address, an account without a password, a wrong password and a
+  locked account's right password. While BCrypt digests remain, a BCrypt check
+  costs several Argon2 hashes, so each such attempt pays both
+  (`Argon2ReadingBcrypt#pay_for_failure`); otherwise the time taken would name
+  the accounts still on BCrypt.
 - **A blank password is not an attempt** and does not count toward the lock.
+- **Digests are Argon2.** `User::Password` hands `has_secure_password` the
+  `Argon2ReadingBcrypt` algorithm (`app/lib/argon2_reading_bcrypt.rb`): a new
+  or changed password hashes with Argon2, which reads the whole password, and
+  a BCrypt digest written before still verifies. A successful password sign-in
+  or re-authentication rewrites a BCrypt digest as Argon2
+  (`upgrade_password_digest`), only over the digest it checked, so a password
+  changed meanwhile stands. A password longer than the 72 bytes BCrypt read
+  is not upgraded: it matched, but may not be the one BCrypt stored. An
+  account that never signs in with its password keeps its BCrypt digest.
 - **The lookup step answers every address alike:** the same "check your
   email" page, with the password form offered inline for everyone, so no
   URL carries the address. With signups closed an unknown address gets that
