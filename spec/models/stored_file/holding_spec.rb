@@ -108,14 +108,19 @@ RSpec.describe StoredFile do
         expect(copy).to have_attributes(shown_details: [], description: "A figure", details: source.details)
       end
 
-      it "gives the copy the source's decrypted original as its upload" do
+      it "names its source and reads nothing, leaving the bytes to the job" do
         workspace = create(:workspace)
         source = copyable(workspace)
+        downloads = []
+        count_download = ->(*, payload) { downloads << payload[:key] }
 
-        copy = source.copy_for(holder: create(:user), workspace:)
+        copy = ActiveSupport::Notifications.subscribed(count_download, /\Aservice_(streaming_)?download\.active_storage\z/) do
+          source.copy_for(holder: create(:user), workspace:)
+        end
 
-        expect(copy.upload.download).to eq(fixture_bytes("gps.jpg"))
-        expect(copy.upload.content_type).to eq("image/jpeg")
+        expect(copy.reload.copied_from).to eq(source)
+        expect(copy.upload).not_to be_attached
+        expect(downloads).to be_empty
       end
 
       it "enqueues the job for the copy" do
@@ -174,15 +179,6 @@ RSpec.describe StoredFile do
         source.original.purge
 
         expect { source.reload.copy_for(holder: create(:user), workspace:) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
-      end
-
-      it "refuses a file whose original does not open, creating nothing" do
-        workspace = create(:workspace)
-        source = copyable(workspace)
-        sealed_elsewhere = StoredFile::Original.encrypt("bytes", stored_file_id: source.id + 1)
-        source.original.attach(io: StringIO.new(sealed_elsewhere), **StoredFile::Original::STORED_AS)
-
-        expect { source.copy_for(holder: create(:user), workspace:) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
       end
 
       it "refuses another workspace, creating nothing" do

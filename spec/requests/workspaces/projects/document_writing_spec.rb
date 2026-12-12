@@ -146,20 +146,21 @@ RSpec.describe "Writing a document in a project", type: :request do
 
   it "copies three files, each from a document in a different project of the workspace, in one save" do
     project = signed_in_project
-    one_copy, resource = Array.new(2) { create(:resource, project:, resourceable: create(:document)) }
-    project.workspace.update!(max_projects: 5)
-    lone, *sources = Array.new(4) do
+    resource = create(:resource, project:, resourceable: create(:document))
+    project.workspace.update!(max_projects: 4)
+    sources = Array.new(3) do
       elsewhere = create(:project, workspace: project.workspace, created_by: project.created_by)
       ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: create(:resource, project: elsewhere).resourceable)
     end
+    downloads = []
+    count_download = ->(*, payload) { downloads << payload[:key] }
 
-    # Bullet does not see an attachment's blob loaded one by one, so blob reads are compared with a one-copy save's.
-    one_copy_selects = count_selects_touching("active_storage_blobs") { update_document(one_copy, figure(lone)) }
-    clear_enqueued_jobs
-    blob_selects = count_selects_touching("active_storage_blobs") { update_document(resource, sources.map { |source| figure(source) }.join) }
+    ActiveSupport::Notifications.subscribed(count_download, /\Aservice_(streaming_)?download\.active_storage\z/) do
+      update_document(resource, sources.map { |source| figure(source) }.join)
+    end
 
     expect(response).to redirect_to(workspace_project_resource_path(project.workspace, project, resource))
-    expect(blob_selects).to eq(one_copy_selects)
+    expect(downloads).to be_empty
     expect(resource.resourceable.stored_files.count).to eq(3)
     expect(StoredFile::ProcessJob).to have_been_enqueued.exactly(3).times
   end
