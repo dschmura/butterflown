@@ -27,6 +27,8 @@ gem "tailwindcss-rails"
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 gem "bcrypt", "~> 3.1.7"
+# New password digests are Argon2; older BCrypt digests still verify: /docs/developer/security
+gem "argon2", "~> 2.3"
 
 # Auth: OAuth providers and password breach checking
 gem "webauthn", "~> 3.5"
