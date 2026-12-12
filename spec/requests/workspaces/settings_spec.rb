@@ -122,7 +122,7 @@ RSpec.describe "Workspace Settings", type: :request do
           sign_in_as_owner_of(workspace)
           patch workspace_settings_path(workspace), params: { workspace: { file_limits: value } }
           expect(response).to have_http_status(:unprocessable_entity)
-          expect(response.body).to include("File limits must be listed by kind of file.")
+          expect(response.body).to include("File limits must be set per file type.")
           expect(workspace.reload.file_limits).to eq({})
         end
       end

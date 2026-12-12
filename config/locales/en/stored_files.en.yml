@@ -18,11 +18,11 @@ en:
       errors:
         above_ceiling: "%{file_type} can be at most %{max}."
         below_minimum: "%{file_type}: the %{limit} must be more than zero."
-        invalid: "File limits must be listed by kind of file."
+        invalid: "File limits must be set per file type."
         not_a_boolean: "%{file_type}: choose whether they are accepted or not."
         not_an_integer: "%{file_type}: the %{limit} must be a number like 2 or 0.5."
         unknown_key: "%{file_type} have no %{limit} limit."
-        unknown_file_type: "\"%{file_type}\" isn't a kind of file we keep."
+        unknown_file_type: "\"%{file_type}\" isn't a file type we keep."
       file_types:
         image: "Images"
         pdf: "PDFs"
