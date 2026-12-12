@@ -13,9 +13,11 @@ class StoredFile < ApplicationRecord
       # Fails open, as Rails' rate_limit does: a store that is down or null answers nil, which lets the write through.
       return true if Rails.cache.increment(key, count, expires_in: WINDOW).to_i <= LIMIT
 
-      Rails.cache.decrement(key, count, expires_in: WINDOW)
+      give_back(user, count)
       false
     end
+
+    def self.give_back(user, count) = Rails.cache.decrement(key_for(user), count, expires_in: WINDOW)
 
     # The key Rails' rate_limit builds from a scope and the user's id.
     def self.key_for(user) = [ "rate-limit", SCOPE, user.id ].join(":")

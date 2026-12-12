@@ -23,10 +23,10 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     Array.new(count) { ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder:) }
   end
 
-  def save_copying(project, stored_files)
+  def save_copying(project, stored_files, title: "A chart")
     resource = create(:resource, project:, resourceable: create(:document))
     nodes = stored_files.map { |stored_file| %(<action-text-attachment sgid="#{stored_file.attachable_sgid}" content-type="image/jpeg" alt="A chart"></action-text-attachment>) }
-    patch workspace_project_resource_path(project.workspace, project, resource), params: { resource: { title: resource.title }, document: { body: nodes.join } }
+    patch workspace_project_resource_path(project.workspace, project, resource), params: { resource: { title: }, document: { body: nodes.join } }
     resource.resourceable
   end
 
@@ -89,6 +89,20 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     saved = save_copying(project, sources.drop(1))
 
     expect([ refused.stored_files.count, saved.stored_files.count ]).to eq([ 0, 1 ])
+  end
+
+  it "gives back what a save spent when the save then fails on its title, so every upload left still goes through" do
+    project = writing_project
+    limit = StoredFile::NewFileBudget::LIMIT
+    sources = ready_elsewhere(project, limit - 1)
+    count_new_files_in_memory
+
+    refused = save_copying(project, sources, title: "")
+    expect(response).to have_http_status(:unprocessable_entity)
+    limit.times { upload_into(project) }
+
+    expect(refused.stored_files.count).to eq(0)
+    expect(response).to have_http_status(:ok)
   end
 
   it "frees the budget once three minutes have passed" do

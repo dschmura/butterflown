@@ -27,6 +27,7 @@ module WritesRichTextFiles
     return self if refuse_before_writing(decided, legacy, by)
 
     transaction(requires_new: true) do
+      give_back_on_rollback(decided, by)
       save! if new_record?
       rehomed = rehome_legacy_blobs(legacy)
       name_by_sgid(legacy)
@@ -131,13 +132,21 @@ module WritesRichTextFiles
   # The budget is spent last, so a write another check refuses spends nothing.
   def refuse_before_writing(decided, legacy, by)
     refused = refusals(decided, legacy)
-    copying = decided.count { |_, verb| verb == :copy }
+    copying = copy_count(decided)
     if refused.any? then refuse(refused)
     elsif copying > StoredFile::MAX_COPIES_PER_WRITE then refuse_copying_too_many
     elsif !StoredFile::NewFileBudget.spend(by, copying) then refuse([ :new_files_spent ])
     else return false
     end
     true
+  end
+
+  def copy_count(decided) = decided.count { |_, verb| verb == :copy }
+
+  # A savepoint that commits hands this to the transaction around it, so a save refused after this write (a blank title) still gives back.
+  def give_back_on_rollback(decided, by)
+    copying = copy_count(decided)
+    self.class.current_transaction.after_rollback { StoredFile::NewFileBudget.give_back(by, copying) } if copying.positive?
   end
 
   def refusals(decided, legacy) = (decided.values & REFUSED_BEFORE_WRITING) | (pasted?(legacy) ? [ :file_pasted ] : [])
