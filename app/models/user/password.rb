@@ -6,6 +6,7 @@ class User < ApplicationRecord
 
     MAX_FAILED_ATTEMPTS = 5
     LOCK_DURATION = 1.hour
+    HASHING = Argon2ReadingBcrypt.new
 
     class_methods do
       def passwords_enabled?
@@ -14,7 +15,7 @@ class User < ApplicationRecord
     end
 
     included do
-      has_secure_password validations: false
+      has_secure_password validations: false, algorithm: HASHING
 
       validates :password, length: { minimum: 12 }, if: -> { password.present? && (password_digest_changed? || new_record?) }
       validates :password, confirmation: true, if: -> { password.present? }
@@ -86,6 +87,19 @@ class User < ApplicationRecord
 
     def has_password?
       password_digest.present?
+    end
+
+    # Call after the password has signed in. The same password rehashed is no change, so no audit row, notice or validation.
+    # Written only over the digest that was checked, so a password changed meanwhile stands.
+    def upgrade_password_digest(password)
+      return false unless HASHING.upgradable?(password_digest, password)
+
+      upgraded = HASHING.hash_password(password)
+      return false unless User.where(id:, password_digest:).update_all(password_digest: upgraded) == 1
+
+      self[:password_digest] = upgraded
+      clear_attribute_changes([ :password_digest ])
+      true
     end
 
     # Call between assign_attributes and save: the HIBP check must not run inside BEGIN IMMEDIATE (#674).
