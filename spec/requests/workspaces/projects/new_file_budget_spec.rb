@@ -108,9 +108,9 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
   it "gives back once what a save spent when a copy fails part way, so the uploads left are exactly the budget" do
     project = writing_project
     limit = StoredFile::NewFileBudget::LIMIT
-    unopenable = ready_elsewhere(project, 1).first
-    unopenable.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: unopenable.id + 1)), **StoredFile::Original::STORED_AS)
-    sources = ready_elsewhere(project, limit - 2) << unopenable
+    not_ready = ready_elsewhere(project, 1).first
+    not_ready.update_column(:state, "processing")
+    sources = ready_elsewhere(project, limit - 2) << not_ready
     count_new_files_in_memory
 
     save_copying(project, sources)
