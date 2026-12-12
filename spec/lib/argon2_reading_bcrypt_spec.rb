@@ -43,4 +43,58 @@ RSpec.describe Argon2ReadingBcrypt do
 
     expect(algorithm.verify_password("#{shared}two", digest)).to be(false)
   end
+
+  describe "#pay_for_failure" do
+    it "pays both hashes when there is no digest, so a missing account costs what an existing one does" do
+      algorithm = described_class.new
+      algorithm.pay_for_failure("warm", nil)
+      allow(Argon2::Password).to receive(:new).and_call_original
+      allow(BCrypt::Password).to receive(:new).and_call_original
+
+      algorithm.pay_for_failure("a guess", nil)
+
+      expect(Argon2::Password).to have_received(:new)
+      expect(BCrypt::Password).to have_received(:new)
+    end
+
+    it "pays the Argon2 hash a BCrypt digest's check skipped" do
+      algorithm = described_class.new
+      digest = bcrypt_digest("a long passphrase")
+      algorithm.pay_for_failure("warm", nil)
+      allow(Argon2::Password).to receive(:new).and_call_original
+      allow(BCrypt::Password).to receive(:new).and_call_original
+
+      algorithm.pay_for_failure("a guess", digest)
+
+      expect(Argon2::Password).to have_received(:new)
+      expect(BCrypt::Password).not_to have_received(:new)
+    end
+
+    it "pays the BCrypt check an Argon2 digest's check skipped" do
+      algorithm = described_class.new
+      digest = algorithm.hash_password("a long passphrase")
+      algorithm.pay_for_failure("warm", nil)
+      allow(Argon2::Password).to receive(:new).and_call_original
+      allow(BCrypt::Password).to receive(:new).and_call_original
+
+      algorithm.pay_for_failure("a guess", digest)
+
+      expect(Argon2::Password).not_to have_received(:new)
+      expect(BCrypt::Password).to have_received(:new)
+    end
+  end
+
+  describe "#upgradable?" do
+    it "upgrades a BCrypt digest, not an Argon2 one" do
+      algorithm = described_class.new
+
+      expect([ algorithm.upgradable?(bcrypt_digest("x"), "x"), algorithm.upgradable?(algorithm.hash_password("x"), "x") ]).to eq([ true, false ])
+    end
+
+    it "leaves a BCrypt digest alone for a password past the 72 bytes BCrypt read, which may not be the one it stored" do
+      algorithm = described_class.new
+
+      expect(algorithm.upgradable?(bcrypt_digest("a" * 72), "a" * 73)).to be(false)
+    end
+  end
 end
