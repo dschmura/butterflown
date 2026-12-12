@@ -73,6 +73,14 @@ SomeJob.set(queue: :low).perform_later(arg)
 
 `Mailer.deliver_later` jobs use the `mailers` queue (`config.action_mailer.deliver_later_queue_name` in `config/application.rb`). The worker claims `mailers` first, so a sign-in link goes ahead of backups and sweeps.
 
+## A job whose record is gone
+
+A job that takes a record (`CheckGravatarJob.perform_later(user)`) finds nothing to load if the record is deleted before it runs. `ApplicationJob` declares `discard_on ActiveJob::DeserializationError`, so such a job is dropped quietly instead of failing. A job for which a vanished record is itself the bug declares its own handler, which runs instead of the inherited one:
+
+```ruby
+rescue_from(ActiveJob::DeserializationError) { |error| raise error }
+```
+
 ## Recurring jobs
 
 Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Queue's scheduler. The template ships fourteen:
