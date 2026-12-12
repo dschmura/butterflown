@@ -23,10 +23,10 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     Array.new(count) { ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder:) }
   end
 
-  def save_copying(project, stored_files)
+  def save_copying(project, stored_files, title: "A chart")
     resource = create(:resource, project:, resourceable: create(:document))
     nodes = stored_files.map { |stored_file| %(<action-text-attachment sgid="#{stored_file.attachable_sgid}" content-type="image/jpeg" alt="A chart"></action-text-attachment>) }
-    patch workspace_project_resource_path(project.workspace, project, resource), params: { resource: { title: resource.title }, document: { body: nodes.join } }
+    patch workspace_project_resource_path(project.workspace, project, resource), params: { resource: { title: }, document: { body: nodes.join } }
     resource.resourceable
   end
 
@@ -89,6 +89,35 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     saved = save_copying(project, sources.drop(1))
 
     expect([ refused.stored_files.count, saved.stored_files.count ]).to eq([ 0, 1 ])
+  end
+
+  it "gives back what a save spent when the save then fails on its title, so every upload left still goes through" do
+    project = writing_project
+    limit = StoredFile::NewFileBudget::LIMIT
+    sources = ready_elsewhere(project, limit - 1)
+    count_new_files_in_memory
+
+    refused = save_copying(project, sources, title: "")
+    expect(response).to have_http_status(:unprocessable_entity)
+    statuses = Array.new(limit + 1) { upload_into(project).then { response.status } }
+
+    expect(refused.stored_files.count).to eq(0)
+    expect(statuses.last(2)).to eq([ 200, 429 ])
+  end
+
+  it "gives back once what a save spent when a copy fails part way, so the uploads left are exactly the budget" do
+    project = writing_project
+    limit = StoredFile::NewFileBudget::LIMIT
+    unopenable = ready_elsewhere(project, 1).first
+    unopenable.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: unopenable.id + 1)), **StoredFile::Original::STORED_AS)
+    sources = ready_elsewhere(project, limit - 2) << unopenable
+    count_new_files_in_memory
+
+    save_copying(project, sources)
+    expect(response).to have_http_status(:unprocessable_entity)
+    statuses = Array.new(limit + 1) { upload_into(project).then { response.status } }
+
+    expect(statuses.last(2)).to eq([ 200, 429 ])
   end
 
   it "frees the budget once three minutes have passed" do
