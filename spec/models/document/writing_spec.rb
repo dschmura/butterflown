@@ -150,9 +150,9 @@ RSpec.describe Document do
       gone = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: document)
       upload = waiting_upload(uploader: project.created_by, workspace: project.workspace)
       copyable = ready_stored_file(workspace: project.workspace, holder: document_in(project))
-      unopenable = ready_stored_file(workspace: project.workspace, holder: document_in(project))
-      unopenable.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: unopenable.id + 1)), **StoredFile::Original::STORED_AS)
-      html = [ upload, copyable, unopenable ].map { |stored_file| figure(stored_file.attachable_sgid) }.join
+      not_ready = ready_stored_file(workspace: project.workspace, holder: document_in(project))
+      not_ready.update_column(:state, "processing")
+      html = [ upload, copyable, not_ready ].map { |stored_file| figure(stored_file.attachable_sgid) }.join
       clear_enqueued_jobs
 
       document.write(html, by: project.created_by, workspace: project.workspace)
@@ -171,9 +171,9 @@ RSpec.describe Document do
       named = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: document)
       document.update!(body: figure(named.attachable_sgid))
       copyable = ready_stored_file(workspace: project.workspace, holder: document_in(project))
-      unopenable = ready_stored_file(workspace: project.workspace, holder: document_in(project))
-      unopenable.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: unopenable.id + 1)), **StoredFile::Original::STORED_AS)
-      html = [ copyable, unopenable ].map { |stored_file| figure(stored_file.attachable_sgid) }.join
+      not_ready = ready_stored_file(workspace: project.workspace, holder: document_in(project))
+      not_ready.update_column(:state, "processing")
+      html = [ copyable, not_ready ].map { |stored_file| figure(stored_file.attachable_sgid) }.join
 
       ActiveRecord::Base.transaction { document.write(html, by: project.created_by, workspace: project.workspace) }
 
