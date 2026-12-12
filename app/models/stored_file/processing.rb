@@ -65,7 +65,7 @@ class StoredFile < ApplicationRecord
 
     def process(revision)
       return unless start_attempt(revision)
-      return refuse(revision, "no_upload") unless upload.attached?
+      return refuse(revision, "no_upload") unless upload.attached? || copied_from&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
       Tempfile.create("stored_file", binmode: true) do |source|
@@ -81,6 +81,9 @@ class StoredFile < ApplicationRecord
     rescue HotCell::TransientFailure
       end_attempt(revision)
       raise
+    rescue Original::Unreadable => error
+      Rails.error.report(error, handled: true, severity: :warning, context: { stored_file_id: id }, source: "stored_file.process")
+      refuse(revision, "source_unreadable")
     end
 
     private
@@ -205,13 +208,20 @@ class StoredFile < ApplicationRecord
     # Counts the bytes storage holds, not the size the browser declared, and stops at the limit.
     def copied_within(limit, source)
       copied = 0
-      upload.download do |chunk|
+      each_chunk_to_process do |chunk|
         copied += chunk.bytesize
         return false if copied > limit
 
         source.write(chunk)
       end
       true
+    end
+
+    # A copy has no upload: its bytes are its source's original, opened here rather than in the save that made it.
+    def each_chunk_to_process(&)
+      return upload.download(&) if upload.attached?
+
+      yield Original.decrypt(copied_from.original.download, stored_file_id: copied_from.id)
     end
 
     def rewound(source)
