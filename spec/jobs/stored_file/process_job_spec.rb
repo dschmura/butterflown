@@ -461,6 +461,76 @@ RSpec.describe StoredFile::ProcessJob do
     expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "no_upload" ])
   end
 
+  describe "a copy" do
+    # As copy_for leaves it: processing, naming its source, with no upload of its own.
+    def processing_copy(source, holder: create(:user))
+      copy = create(:stored_file, state: "processing", copied_from: source, workspace: source.workspace, holder:, uploader: source.uploader, kind: source.kind)
+      [ copy, copy.revision ]
+    end
+
+    it "fails a copy whose source is gone" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      source.release!
+      copy.reload
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure, copy.copied_from_id ]).to eq([ "failed", "no_upload", nil ])
+    end
+
+    it "fails a copy whose source's original does not open, and reports it" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      source.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: source.id + 1)), **StoredFile::Original::STORED_AS)
+      allow(Rails.error).to receive(:report)
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure ]).to eq([ "failed", "source_unreadable" ])
+      expect(Rails.error).to have_received(:report).with(an_instance_of(StoredFile::Original::Unreadable), hash_including(context: { stored_file_id: copy.id }))
+    end
+
+    it "refuses a copy over the size limit at job time" do
+      workspace = create(:workspace)
+      copy, revision = processing_copy(ready_stored_file(workspace:), holder: create(:document))
+      workspace.update!(file_limits: { "image" => { "size" => fixture_bytes("gps.jpg").bytesize - 1 } })
+      copy.reload
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure ]).to eq([ "failed", "too_large" ])
+    end
+
+    it "re-reads its source when a retry at the same revision finds the cell back" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      cleanings = 0
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_wrap_original do |clean, *arguments, **options|
+        raise HotCell::TransientFailure, "restarting" if (cleanings += 1) == 1
+
+        clean.call(*arguments, **options)
+      end
+      allow(StoredFile::Original).to receive(:decrypt).and_call_original
+
+      perform_enqueued_jobs { described_class.perform_later(copy, revision) }
+
+      expect(copy.reload.state).to eq("ready")
+      expect(StoredFile::Original).to have_received(:decrypt).with(anything, stored_file_id: source.id).twice
+    end
+
+    it "makes a copy of a copy ready from its own source, sealed under its own id" do
+      first, first_revision = processing_copy(ready_stored_file(workspace: create(:workspace)))
+      described_class.perform_now(first, first_revision)
+      second, revision = processing_copy(first.reload)
+
+      described_class.perform_now(second, revision)
+
+      expect([ second.reload.state, second.copied_from ]).to eq([ "ready", first ])
+      expect(StoredFile::Original.decrypt(second.original.download, stored_file_id: second.id)).to eq(fixture_bytes("gps.jpg"))
+    end
+  end
+
   it "stores the four sized copies" do
     stored_file, revision = processing_upload
 
