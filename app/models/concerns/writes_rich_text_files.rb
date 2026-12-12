@@ -73,8 +73,8 @@ module WritesRichTextFiles
 
   def copies_by_source(decided, workspace:)
     sources = decided.filter_map { |stored_file, verb| stored_file if verb == :copy }
-    # Only a ready source gets past copy_for's first check to read these.
-    preload(sources.select { |stored_file| stored_file.state == "ready" }, [ :uploader, { original_attachment: :blob } ])
+    # For copy_for's uploader and original check, which only a ready source reaches.
+    preload(sources.select { |stored_file| stored_file.state == "ready" }, [ :uploader, :original_attachment ])
     sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:) ] }
   end
 
