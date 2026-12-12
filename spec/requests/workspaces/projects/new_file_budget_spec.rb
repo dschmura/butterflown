@@ -99,10 +99,25 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
 
     refused = save_copying(project, sources, title: "")
     expect(response).to have_http_status(:unprocessable_entity)
-    limit.times { upload_into(project) }
+    statuses = Array.new(limit + 1) { upload_into(project).then { response.status } }
 
     expect(refused.stored_files.count).to eq(0)
-    expect(response).to have_http_status(:ok)
+    expect(statuses.last(2)).to eq([ 200, 429 ])
+  end
+
+  it "gives back once what a save spent when a copy fails part way, so the uploads left are exactly the budget" do
+    project = writing_project
+    limit = StoredFile::NewFileBudget::LIMIT
+    unopenable = ready_elsewhere(project, 1).first
+    unopenable.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: unopenable.id + 1)), **StoredFile::Original::STORED_AS)
+    sources = ready_elsewhere(project, limit - 2) << unopenable
+    count_new_files_in_memory
+
+    save_copying(project, sources)
+    expect(response).to have_http_status(:unprocessable_entity)
+    statuses = Array.new(limit + 1) { upload_into(project).then { response.status } }
+
+    expect(statuses.last(2)).to eq([ 200, 429 ])
   end
 
   it "frees the budget once three minutes have passed" do

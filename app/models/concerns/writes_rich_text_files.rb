@@ -26,8 +26,8 @@ module WritesRichTextFiles
     decided = decide(named.values.uniq, by:, workspace:)
     return self if refuse_before_writing(decided, legacy, by)
 
-    transaction(requires_new: true) do
-      give_back_on_rollback(decided, by)
+    transaction(requires_new: true) do |transaction|
+      give_back_on_rollback(transaction, decided, by)
       save! if new_record?
       rehomed = rehome_legacy_blobs(legacy)
       name_by_sgid(legacy)
@@ -144,9 +144,9 @@ module WritesRichTextFiles
   def copy_count(decided) = decided.count { |_, verb| verb == :copy }
 
   # A savepoint that commits hands this to the transaction around it, so a save refused after this write (a blank title) still gives back.
-  def give_back_on_rollback(decided, by)
+  def give_back_on_rollback(transaction, decided, by)
     copying = copy_count(decided)
-    self.class.current_transaction.after_rollback { StoredFile::NewFileBudget.give_back(by, copying) } if copying.positive?
+    transaction.after_rollback { StoredFile::NewFileBudget.give_back(by, copying) } if copying.positive?
   end
 
   def refusals(decided, legacy) = (decided.values & REFUSED_BEFORE_WRITING) | (pasted?(legacy) ? [ :file_pasted ] : [])
