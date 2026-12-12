@@ -354,9 +354,13 @@ RSpec.describe "Identity#apply" do
       it "deletes the original it uploaded, so a failed save leaves no raw photo in storage" do
         user = create(:user)
         blobs = ActiveStorage::Blob.count
+        uploaded_keys = []
+        allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original { |upload, *args, **options| upload.call(*args, **options).tap { |blob| uploaded_keys << blob.key } }
 
         user.identity.apply(image: avatar_upload, image_original: avatar_upload, color: "999")
 
+        expect(uploaded_keys).not_to be_empty
+        expect(uploaded_keys.select { |key| ActiveStorage::Blob.service.exist?(key) }).to be_empty
         expect(ActiveStorage::Blob.count).to eq(blobs)
       end
 
