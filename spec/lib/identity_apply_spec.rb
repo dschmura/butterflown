@@ -351,6 +351,15 @@ RSpec.describe "Identity#apply" do
         expect(user.primary_color).not_to eq(999)
       end
 
+      it "deletes the original it uploaded, so a failed save leaves no raw photo in storage" do
+        user = create(:user)
+        blobs = ActiveStorage::Blob.count
+
+        user.identity.apply(image: avatar_upload, image_original: avatar_upload, color: "999")
+
+        expect(ActiveStorage::Blob.count).to eq(blobs)
+      end
+
       it "leaves a prior avatar intact when a replacement fails (single-save semantics)" do
         user = create(:user, :with_avatar)
         old_blob_id = user.avatar.blob.id
