@@ -3,6 +3,7 @@ require "rails_helper"
 # A video's way from upload to ready, through the real ffmpeg the video fixtures are made with.
 RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (on GitHub Actions their absence fails)") do
   include StoredFileFixtures
+  include ActiveJob::TestHelper
 
   before(:context) do
     @made_videos = Dir.mktmpdir("videos")
@@ -85,6 +86,64 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     stored_file.reload
     expect(stored_file.details["chapters"]).to eq([ { "start" => 0.0, "title" => "Opening" }, { "start" => 1.0, "title" => "Closing" } ])
     expect(stored_file.shown_details).to be_empty
+  end
+
+  # Each poster frame's seek, and the name of the file it was taken from, as processing asks ffmpeg for them.
+  def poster_seeks
+    seeks = []
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+      seeks << [ File.basename(source)[/\A[a-z]+/], args.each_cons(2).find { |flag, _| flag == "-ss" }&.last ] if args.include?("image2")
+      original.call(source, output, args)
+    end
+    seeks
+  end
+
+  it "makes a poster from the cleaned video's frame a second in, a child image cleaned through the image path" do
+    turn_video_on
+    holder = TestHolder.create!(workspace: create(:workspace))
+    stored_file, revision = processing_video("phone.mov", workspace: holder.workspace, holder:, slot: "recording")
+    seeks = poster_seeks
+    allow(StoredFile::Cleaning).to receive(:clean_image).and_call_original
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
+
+    poster = stored_file.reload.children.sole
+    expect(seeks).to eq([ %w[cleaned 1] ])
+    expect(poster).to have_attributes(kind: "image", slot: "poster", state: "ready", holder:, workspace: holder.workspace, uploader: stored_file.uploader, width: 64, height: 96)
+    expect(poster.file.blob.variant_records).not_to be_empty
+    expect(StoredFile::Cleaning).to have_received(:clean_image).once
+  end
+
+  it "takes the first frame of a video shorter than a second" do
+    turn_video_on
+    stored_file, revision = processing_video("uhd.mp4", workspace: create(:workspace))
+    seeks = poster_seeks
+
+    stored_file.process(revision)
+
+    expect(seeks).to eq([ %w[cleaned 0] ])
+    expect(stored_file.reload.children.sole).to have_attributes(kind: "image", slot: "poster", state: "processing")
+  end
+
+  it "makes no poster for a video it refuses" do
+    turn_video_on
+    stored_file, revision = processing_video("cover_only.mp4", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.children).to be_empty
+    expect(ActiveStorage::Blob.where(content_type: "image/png")).to be_empty
+  end
+
+  it "leaves no poster, and no poster frame in storage, when an edit moved the video on while it was cleaned" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    allow(StoredFile::VideoCleaning).to receive(:clean).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { stored_file.bump_revision! } }
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.children).to be_empty
+    expect(ActiveStorage::Blob.where(content_type: "image/png")).to be_empty
   end
 
   it "keeps the cleaned file's length, never the upload's claim" do
