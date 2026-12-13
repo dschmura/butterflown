@@ -1,5 +1,10 @@
 # frozen_string_literal: true
 
+# Both operations open only the release's container formats, so an HLS playlist, concat list or SVG never opens.
+module StoredFilesMediaInput
+  OPENS = %w[-protocol_whitelist file,pipe -format_whitelist mp3,mov,mp4,m4a,3gp,3g2,mj2,wav,aiff,flac,ogg,matroska,webm,amr,aac].freeze
+end
+
 # Reads a recording's format and streams; the cell answers only the fields cleaning reads, never ffprobe's whole report.
 class StoredFilesMediaProbe < ::HotCell::Operation
   operation "stored_files.media.probe"
@@ -16,7 +21,7 @@ class StoredFilesMediaProbe < ::HotCell::Operation
     source, = inputs
     raise ::HotCell::UnreadableInput, "this operation takes no options" unless options.empty?
 
-    result = run_tool("ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", source.fd_path,
+    result = run_tool("ffprobe", "-v", "error", *StoredFilesMediaInput::OPENS, "-print_format", "json", "-show_format", "-show_streams", source.fd_path,
                       pass: [ source.to_io ], capture: 1024**2)
     raise ::HotCell::UnreadableInput, "ffprobe exited #{result.status.exitstatus}" unless result.ok?
 
@@ -51,6 +56,8 @@ class StoredFilesMediaFfmpeg < ::HotCell::Operation
   FILTERS = %w[scale zscale tonemap format fps transpose setsar].freeze
   FORMATS = %w[mp4 ipod mp3 webvtt image2].freeze
   PROTOCOL = /(?:concat|file|pipe|subfile|data):/i
+  # Decoding and encoding threads, as the image cell's OMP_NUM_THREADS: ffmpeg sizes both from the host's cores.
+  THREADS = %w[-threads 2].freeze
 
   def perform(inputs, outputs, **options)
     source, = inputs
@@ -58,8 +65,8 @@ class StoredFilesMediaFfmpeg < ::HotCell::Operation
     raise ::HotCell::UnreadableInput, "the only option is args, an Array of Strings" unless options.keys == [ :args ]
 
     format, flags = checked(options[:args])
-    result = run_tool("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe",
-                      "-i", source.fd_path, *flags, "-f", format, "-y", output.fd_path, pass: [ source.to_io, output.to_io ])
+    result = run_tool("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", *StoredFilesMediaInput::OPENS, *THREADS,
+                      "-i", source.fd_path, *flags, *THREADS, "-f", format, "-y", output.fd_path, pass: [ source.to_io, output.to_io ])
     raise ::HotCell::UnreadableInput, "ffmpeg exited #{result.status.exitstatus}" unless result.ok?
 
     {}

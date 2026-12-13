@@ -19,6 +19,8 @@ RSpec.describe "The media cell's operations" do
     configured
   end
 
+  def media_demuxers = "mp3,mov,mp4,m4a,3gp,3g2,mj2,wav,aiff,flac,ogg,matroska,webm,amr,aac"
+
   def tool_answering(instance, output, success: true, commands: [])
     status = instance_double(Process::Status, success?: success, exitstatus: success ? 0 : 1)
     allow(instance).to receive(:run_tool) { |*command, **| commands << command && HotCell::Operation::ToolResult.new(status, output, "") }
@@ -55,7 +57,7 @@ RSpec.describe "The media cell's operations" do
       instance.perform([ instance_double(HotCell::Descriptor, fd_path: file.path, to_io: file) ], [])
     end
 
-    expect(commands.first).to eq([ "ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
+    expect(commands.first).to eq([ "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", media_demuxers, "-print_format", "json", "-show_format", "-show_streams", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
   end
 
   it "answers only the format and stream fields cleaning reads" do
@@ -112,7 +114,8 @@ RSpec.describe "The media cell's operations" do
   end
 
   def ffmpeg_command(*args, format:)
-    %W[ffmpeg -nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe -i /dev/fd/5] + args + %W[-f #{format} -y /dev/fd/6]
+    %W[ffmpeg -nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe -format_whitelist #{media_demuxers} -threads 2 -i /dev/fd/5] +
+      args + %W[-threads 2 -f #{format} -y /dev/fd/6]
   end
 
   def audio_cleaning_flags = %w[-map 0:a:0 -map_metadata -1 -map_chapters -1 -fflags +bitexact -c:a copy -movflags +faststart -t 1800]
@@ -190,6 +193,34 @@ RSpec.describe "The media cell's operations" do
 
     expect(answer["streams"]).to contain_exactly(include("codec_name" => "aac"))
     expect(answer["format"]["tags"].to_h.values).not_to include("Song")
+  end
+
+  def inputs_outside_the_demuxers
+    with_generated_tone do |_tone, directory|
+      playlist = File.join(directory, "list.m3u8")
+      File.write(playlist, "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n#{File.join(directory, "tone.m4a")}\n#EXT-X-ENDLIST\n")
+      drawing = File.join(directory, "drawing.svg")
+      File.write(drawing, %(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>))
+      yield({ "hls" => playlist, "svg_pipe" => drawing }, directory)
+    end
+  end
+
+  it "refuses an HLS playlist that names a local file, and an SVG, in both operations, though plain ffprobe opens both" do
+    inputs_outside_the_demuxers do |inputs, directory|
+      inputs.each do |demuxer, path|
+        plain, = Open3.capture2("ffprobe", "-v", "error", "-show_entries", "format=format_name", "-of", "csv=p=0", path)
+        written = File.join(directory, "cleaned-#{demuxer}")
+
+        expect(plain.strip).to eq(demuxer)
+        expect { File.open(path, "rb") { probe_operation.new.perform([ HotCell::Input.new(it) ], []) } }.to raise_error(HotCell::UnreadableInput)
+        expect do
+          File.open(path, "rb") do |source|
+            File.open(written, "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: [ *audio_cleaning_flags, "-f", "ipod" ]) }
+          end
+        end.to raise_error(HotCell::UnreadableInput)
+        expect(File.size(written)).to eq(0)
+      end
+    end
   end
 
   def media_dockerfile = Rails.root.join("hotcell/media/Dockerfile").read
