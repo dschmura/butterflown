@@ -1,0 +1,190 @@
+require "rails_helper"
+
+# The upload route every holder's slot shares, proven on TestHolder (spec/support/test_holders.rb).
+RSpec.describe "Uploading into a file slot", type: :request do
+  include ActiveJob::TestHelper
+  include StoredFileFixtures
+
+  def mp3_bytes = "ID3\x04\x00\x00\x00\x00\x00\x00#{"\x00" * 64}".b
+
+  def upload(bytes, type, name = "upload") = Rack::Test::UploadedFile.new(StringIO.new(bytes), type, original_filename: name)
+
+  def slot_path(workspace, holder, slot) = test_holder_slot_upload_path(workspace_slug: workspace.slug, test_holder_id: holder.id, slot:)
+
+  def back = { "HTTP_REFERER" => "http://www.example.com/somewhere" }
+
+  it "keeps an image uploaded into an image slot, waiting for the job, and goes back" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }, headers: back
+    }.to change { holder.stored_files.where(slot: "picture", state: "processing").count }.by(1)
+      .and have_enqueued_job(StoredFile::ProcessJob)
+
+    expect(response).to redirect_to("http://www.example.com/somewhere")
+    expect(response).to have_http_status(:see_other)
+    expect(holder.stored_files.last.upload.download).to eq(fixture_bytes("gps.jpg"))
+  end
+
+  it "keeps a recording uploaded into a recording slot" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+
+    expect {
+      post slot_path(workspace, holder, "recording"), params: { file: upload(mp3_bytes, "audio/mpeg") }, headers: back
+    }.to change { holder.stored_files.where(slot: "recording", kind: "audio").count }.by(1)
+  end
+
+  it "refuses a member the record's own edit permission does not reach, and keeps nothing" do
+    workspace = create(:workspace)
+    sign_in(add_member(workspace, role: :viewer).user)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+  end
+
+  it "answers 404 to a slot the holder does not declare, and keeps nothing" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "banner"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.not_to change { StoredFile.count }
+
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "refuses a holder in another workspace, and keeps nothing" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    foreign = TestHolder.create!(workspace: create(:workspace))
+
+    expect {
+      post slot_path(workspace, foreign, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
+  end
+
+  it "refuses bytes of a kind the slot does not take, whatever the file claims to be" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "recording"), params: { file: upload(fixture_bytes("gps.jpg"), "audio/mpeg", "song.mp3") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.type_not_allowed"))
+    expect(response).to have_http_status(:see_other)
+  end
+
+  it "names a wrong kind before it weighs the size" do
+    workspace = create(:workspace, file_limits: { "image" => { "size" => 1000 } })
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    post slot_path(workspace, holder, "recording"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.type_not_allowed"))
+  end
+
+  it "refuses a request that carries no file" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: "not a file" }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.type_not_allowed"))
+  end
+
+  it "refuses a file over its limit before anything is stored" do
+    workspace = create(:workspace, file_limits: { "image" => { "size" => 1000 } })
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(1000)))
+  end
+
+  it "holds an SVG to the SVG limit as well as the image limit" do
+    workspace = create(:workspace, file_limits: { "svg" => { "size" => 10 } })
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: upload(svg, "image/svg+xml") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(10)))
+  end
+
+  it "refuses a file type the workspace turned off, naming it" do
+    workspace = create(:workspace, file_limits: { "image" => { "enabled" => false } })
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.image")))
+  end
+
+  it "refuses recordings while the app has no cleaner for them" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+    expect {
+      post slot_path(workspace, holder, "recording"), params: { file: upload(mp3_bytes, "audio/mpeg") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("stored_files.media_unavailable"))
+  end
+
+  it "refuses video while the app has it turned off" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+    mp4 = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".b
+
+    expect {
+      post slot_path(workspace, holder, "recording"), params: { file: upload(mp4, "video/mp4") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.video")))
+  end
+
+  it "counts each upload against the per-user budget and refuses past it" do
+    workspace = create(:workspace)
+    user = sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    allow(Rails.cache).to receive(:increment).and_return(StoredFile::NewFileBudget::LIMIT + 1)
+
+    expect {
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.rate_limited"))
+    expect(Rails.cache).to have_received(:increment).with(StoredFile::NewFileBudget.key_for(user), 1, anything)
+  end
+end

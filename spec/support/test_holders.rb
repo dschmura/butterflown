@@ -8,6 +8,22 @@ class TestHolder < ApplicationRecord
 
   holds_file :recording, kinds: %i[audio video]
   holds_file :picture, kinds: %i[image]
+
+  def workspace_file_limits_apply? = true
+end
+
+class TestHolderPolicy < ApplicationPolicy
+  def update? = can?(:manage_projects)
+end
+
+# The route a fork's own holder would have: its controller finds the holder through the workspace and includes UploadsToSlot.
+class TestHolderSlotUploadsController < ApplicationController
+  include WorkspaceScoped
+  include UploadsToSlot
+
+  private
+
+  def slot_holder = TestHolder.where(workspace: @workspace).find(params[:test_holder_id])
 end
 
 # Made after the schema load, which would drop it, and dropped after the run, so no schema dump ever sees it.
