@@ -1,7 +1,8 @@
 <%# Never render the file name, url or size. %>
 <% signed_id = stored_file.signed_id(purpose: :stored_file) %>
 <% pdf = stored_file.kind == "pdf" %>
-<figure class="attachment attachment--<%= stored_file.state == "ready" && !pdf ? "preview" : "file" %>">
+<% audio = stored_file.kind == "audio" %>
+<figure class="attachment attachment--<%= stored_file.state == "ready" && !pdf && !audio ? "preview" : "file" %>">
   <% case stored_file.state %>
   <% when "ready" %>
     <% if pdf %>
@@ -10,6 +11,13 @@
       <%= link_to stored_file_path(signed_id), class: "attachment__label inline-flex min-h-input max-w-full items-center rounded-md border border-border bg-surface-raised px-4 text-text-heading underline wrap-anywhere focus-ring" do %>
         <%= stored_file.description.present? ? t(".download_named", name: stored_file.description) : t(".download_pdf") %><% if stored_file.caption.present? %><span class="sr-only"><%= t(".download_pdf_caption", caption: stored_file.caption) %></span><% end %>
       <% end %>
+    <% elsif audio %>
+      <%# The readers' sanitizer drops aria-label and ids, so the visible label and the title carry the name; never autoplay, never loop. %>
+      <% length = stored_file.recording_length %>
+      <% label = length ? t(".audio", duration: length) : t(".audio_unlengthed") %>
+      <% caption_suffix = stored_file.caption.present? ? t(".audio_caption", caption: stored_file.caption) : "" %>
+      <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
+      <audio controls preload="none" class="w-full max-w-full" src="<%= stored_file_path(signed_id) %>" title="<%= label + caption_suffix %>"></audio>
     <% else %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::DOCUMENT_SIZE),
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),
@@ -19,7 +27,7 @@
   <% when "failed" %>
     <span class="attachment__label text-text-body"><%= t(".failed") %></span>
   <% else %>
-    <span class="attachment__label text-text-body"><%= pdf ? t(".preparing_pdf") : t(".preparing") %></span>
+    <span class="attachment__label text-text-body"><%= pdf ? t(".preparing_pdf") : audio ? t(".preparing_audio") : t(".preparing") %></span>
   <% end %>
 
   <% if (taken_on = StoredFile::Details.date(stored_file.shown_details_hash["taken_at"])) %>

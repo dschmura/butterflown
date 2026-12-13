@@ -63,6 +63,9 @@ en:
         short_side: "%{count} pixels on the shorter side"
         frames_per_second: "%{count} frames per second"
     stored_file:
+      audio: "Audio, %{duration}"
+      audio_caption: ": %{caption}"
+      audio_unlengthed: "Audio"
       details_link: "Details"
       details_link_name: ": %{name}"
       download_named: "Download %{name}"
@@ -70,6 +73,7 @@ en:
       download_pdf_caption: ": %{caption}"
       failed: "This file could not be kept."
       preparing: "This image is being prepared."
+      preparing_audio: "This recording is being prepared."
       preparing_pdf: "This PDF is being prepared."
       taken_on_html: "Taken %{date}"
     editor:
