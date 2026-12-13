@@ -34,6 +34,17 @@ class StoredFile < ApplicationRecord
 
     module_function
 
+    # The same read for a file the caller has already typed: no filename, no gate on the upload types. A restarting cell is raised.
+    def read(path)
+      tags = raw_tags(path)
+      tags ? normalized(tags) : {}
+    rescue ::HotCell::TransientFailure
+      raise
+    rescue StandardError => error
+      Rails.logger.warn("StoredFile details were not read: #{error.class}")
+      {}
+    end
+
     # In the Hot Cell when it is on, here otherwise. Empty, never an error, when exiftool is missing, fails or finds a type not allowed.
     def extract(io, filename:)
       Tempfile.create("details", binmode: true) do |source|
@@ -47,8 +58,10 @@ class StoredFile < ApplicationRecord
       {}
     end
 
+    def raw_tags(path) = StoredFiles::HotCell::Details::Exiftool.enabled? ? tags_from_cell(path) : tags_here(path)
+
     def tags_of(path)
-      tags = StoredFiles::HotCell::Details::Exiftool.enabled? ? tags_from_cell(path) : tags_here(path)
+      tags = raw_tags(path)
       tags if StoredFile::UPLOAD_CONTENT_TYPES.include?(tags&.fetch("File:MIMEType", nil))
     end
 
@@ -142,7 +155,7 @@ class StoredFile < ApplicationRecord
       value.to_s.scrub("").gsub(/[[:cntrl:]\u202A-\u202E\u2066-\u2069]/, " ").strip.first(TEXT_LIMIT).presence
     end
 
-    private_class_method :tags_of, :tags_from_cell, :tags_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
+    private_class_method :raw_tags, :tags_of, :tags_from_cell, :tags_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
                          :orientation_from, :description_from, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
   end
 end
