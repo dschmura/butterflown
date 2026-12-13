@@ -202,6 +202,16 @@ RSpec.describe StoredFile::MediaTools do
       end
     end
 
+    it "gives the child the cell's open-file and memory limits" do
+      script = %q(printf '{"format":{"format_name":"%s %s"},"streams":[]}' "$(ulimit -n)" "$(ulimit -v)")
+
+      answer = with_tools("ffprobe" => script) { |directory| described_class.probe(blank_file(directory, "in.mp3")) }
+      files, memory = answer.dig("format", "format_name").split
+
+      expect(files).to eq("64")
+      expect(memory).to eq("2097152") if RUBY_PLATFORM.include?("linux")
+    end
+
     it "stops a local probe at the cell probe's deadline, not ffmpeg's" do
       stub_const("StoredFile::MediaTools::PROBE_DEADLINE", 1)
       stub_const("StoredFile::MediaTools::DEADLINE", 300)
