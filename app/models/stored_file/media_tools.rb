@@ -21,6 +21,22 @@ class StoredFile < ApplicationRecord
       StoredFiles::HotCell::Media::Probe.enabled? || (!Rails.env.production? && TOOLS.all? { executable(it) })
     end
 
+    # HDR video tonemaps through zscale, which needs an ffmpeg built with zimg: the cell's Debian one has it, Homebrew's
+    # default does not. A local ffmpeg is asked once per process. See /docs/developer/stored-files.
+    def tonemapping?
+      return true if StoredFiles::HotCell::Media::Ffmpeg.enabled?
+      return false if Rails.env.production?
+
+      binary = executable("ffmpeg") or return false
+      (@zscale ||= {}).fetch(binary) { @zscale[binary] = lists_zscale?(binary) }
+    end
+
+    def lists_zscale?(binary)
+      run(binary, %w[-hide_banner -filters], PROBE_DEADLINE).match?(/^\s*\S+\s+zscale\s/)
+    rescue Refused
+      false
+    end
+
     # The fields cleaning reads from ffprobe's report, as the cell answers them: a Hash with string keys.
     def probe(path)
       if StoredFiles::HotCell::Media::Probe.enabled?
@@ -126,6 +142,6 @@ class StoredFile < ApplicationRecord
       ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).map { File.join(it, tool) }.find { File.file?(it) && File.executable?(it) }
     end
 
-    private_class_method :in_cell, :local, :refuse_in_production, :loaded_command, :run, :drain, :join_or_kill, :kill, :executable
+    private_class_method :lists_zscale?, :in_cell, :local, :refuse_in_production, :loaded_command, :run, :drain, :join_or_kill, :kill, :executable
   end
 end

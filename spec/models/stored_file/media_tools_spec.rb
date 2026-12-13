@@ -54,6 +54,16 @@ RSpec.describe StoredFile::MediaTools do
 
       expect([ off, described_class.available? ]).to eq([ false, true ])
     end
+
+    it "cannot tonemap, and starts no process to find out" do
+      allow(Rails.env).to receive(:production?).and_return(true)
+      allow(Open3).to receive(:popen3)
+
+      tonemapping = described_class.tonemapping?
+
+      expect(tonemapping).to be(false)
+      expect(Open3).not_to have_received(:popen3)
+    end
   end
 
   describe "with the cell on" do
@@ -95,6 +105,16 @@ RSpec.describe StoredFile::MediaTools do
         clean_with_failing_cell(HotCell::TransientFailure, cause: "unavailable") { |source, output| described_class.ffmpeg(source, output, %w[-f ipod]) }
       end.to raise_error(HotCell::TransientFailure)
     end
+
+    it "tonemaps, as the cell's ffmpeg carries zimg, and starts no process to find out" do
+      allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:enabled?).and_return(true)
+      allow(Open3).to receive(:popen3)
+
+      tonemapping = with_tools({}) { described_class.tonemapping? }
+
+      expect(tonemapping).to be(true)
+      expect(Open3).not_to have_received(:popen3)
+    end
   end
 
   describe "with the cell off, outside production" do
@@ -102,6 +122,20 @@ RSpec.describe StoredFile::MediaTools do
       error = with_tools({}) { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) } }
 
       expect(error.reason).to eq(:media_tool_missing)
+    end
+
+    it "tonemaps only with an ffmpeg that lists zscale, asking each ffmpeg once" do
+      counted = %(echo asked >> "${0%/*}/asked")
+      with_zscale = "#{counted}\necho ' .SC zscale            V->V       Apply resizing.'"
+      without = "#{counted}\necho ' .S. tonemap           V->V       Conversion.'"
+
+      answers = [ with_zscale, without ].map do |script|
+        with_tools("ffmpeg" => script) { |directory| [ described_class.tonemapping?, described_class.tonemapping?, File.readlines(File.join(directory, "asked")).size ] }
+      end
+      missing = with_tools({}) { described_class.tonemapping? }
+
+      expect(answers).to eq([ [ true, true, 1 ], [ false, false, 1 ] ])
+      expect(missing).to be(false)
     end
 
     it "is available only when both binaries are on the PATH" do
