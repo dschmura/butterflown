@@ -33,7 +33,7 @@ RSpec.describe "The media command" do
 
     answer = in_bare_ruby("require 'json'; print JSON.generate(StoredFilesMediaCommand.answered(JSON.parse(%q(#{printed}))))")
 
-    expect(JSON.parse(answer)).to eq("format" => { "format_name" => "mp3" }, "streams" => [ { "index" => 0, "codec_type" => "audio" } ], "chapters" => [])
+    expect(JSON.parse(answer)).to eq("format" => { "format_name" => "mp3" }, "streams" => [ { "index" => 0, "codec_type" => "audio" } ])
   end
 
   it "keeps a stream's average frame rate and each chapter's times and tags, which name the uploader's own words" do

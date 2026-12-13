@@ -48,10 +48,9 @@ module StoredFilesMediaCommand
 
   def answered(probe)
     format, streams, chapters = probe.values_at("format", "streams", "chapters") if probe.is_a?(Hash)
-    chapters ||= []
-    refuse "ffprobe answered no format and streams" unless format.is_a?(Hash) && [ streams, chapters ].all? { it.is_a?(Array) && it.all?(Hash) }
+    refuse "ffprobe answered no format and streams" unless format.is_a?(Hash) && [ streams, chapters || [] ].all? { it.is_a?(Array) && it.all?(Hash) }
 
-    { "format" => format.slice(*FORMAT_FIELDS), "streams" => streams.map { it.slice(*STREAM_FIELDS) }, "chapters" => chapters.map { it.slice(*CHAPTER_FIELDS) } }
+    { "format" => format.slice(*FORMAT_FIELDS), "streams" => streams.map { it.slice(*STREAM_FIELDS) }, "chapters" => chapters&.map { it.slice(*CHAPTER_FIELDS) } }.compact
   end
 
   def checked(args)
