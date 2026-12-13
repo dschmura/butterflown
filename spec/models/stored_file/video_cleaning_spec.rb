@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # What a video keeps after cleaning: its picture upright in H.264 and one sound in AAC, in an MP4 bounded by frames, and nothing else.
-RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["CI"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (in CI their absence fails)") do
+RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (on GitHub Actions their absence fails)") do
   before(:context) do
     @clips = Dir.mktmpdir("clips")
     system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, @clips, out: File::NULL, exception: true)
@@ -113,13 +113,13 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(streams_of(cleaned.path)).to eq([ %w[video h264] ])
     end
 
-    it "tonemaps an HDR clip, and an HDR10 one carrying mastering and light-level metadata, to 8-bit bt709 wherever ffmpeg has zscale, and never skips that in CI" do
+    it "tonemaps an HDR clip, and an HDR10 one carrying mastering and light-level metadata, to 8-bit bt709 wherever ffmpeg has zscale, and never skips that on GitHub Actions" do
       ffmpeg_can_tonemap = StoredFile::MediaTools.tonemapping?
-      skip "this ffmpeg has no zscale (it was built without zimg); the cell's and CI's packaged ffmpeg have it" unless ffmpeg_can_tonemap || ENV["CI"].present?
+      skip "this ffmpeg has no zscale (it was built without zimg); the cell's and GitHub Actions' packaged ffmpeg have it" unless ffmpeg_can_tonemap || ENV["GITHUB_ACTIONS"].present?
 
       cleaned = ffmpeg_can_tonemap && %w[hdr.mp4 hdr10.mp4].map { clean(it) }
 
-      expect(ffmpeg_can_tonemap).to be(true), "CI's ffmpeg must have zscale, or HDR tonemapping goes unproven"
+      expect(ffmpeg_can_tonemap).to be(true), "GitHub Actions' ffmpeg must have zscale, or HDR tonemapping goes unproven"
       expect(cleaned.map { full_probe(it.path)["streams"].first.values_at("pix_fmt", "color_primaries", "color_transfer") }).to all(eq(%w[yuv420p bt709 bt709]))
     end
 
