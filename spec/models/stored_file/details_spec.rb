@@ -200,10 +200,35 @@ RSpec.describe StoredFile::Details do
       error.reason
     end
 
-    it "reads a file's fields as read does" do
-      details = described_class.read_checked(photo_path)
+    it "reads every place, maker and author tag, grouped by where exiftool found it, and the file's type" do
+      tags = described_class.read_checked(photo_path)
 
-      expect(details).to include("gps_latitude" => 12.5, "title" => "Harbour at dusk")
+      expect(tags).to include("File:MIMEType" => "image/jpeg", "Composite:GPSLatitude" => 12.5, "XMP-dc:Title" => "Harbour at dusk")
+      expect(tags.keys.map { it.split(":").last }).not_to include("DateTimeOriginal", "Keywords", "Copyright")
+    end
+
+    it "asks exiftool for the tags the media cell's own read asks for" do
+      require "hot_cell/server"
+      require Rails.root.join("hotcell/media/operations/stored_files_media.rb").to_s
+
+      expect(described_class::LEFTOVER_TAGS).to eq(StoredFilesMediaLeftovers::TAGS)
+    end
+
+    it "asks for every copy of a tag and every unknown one, as the cell does, so a second copy cannot hide behind the first" do
+      allow(Open3).to receive(:popen3).and_call_original
+
+      described_class.read_checked(photo_path)
+
+      expect(Open3).to have_received(:popen3).with("exiftool", "-j", "-n", "-a", "-u", "-G1", *described_class::LEFTOVER_TAGS.map { "-#{it}" }, photo_path)
+    end
+
+    it "refuses as not_cleaned a read in which exiftool stopped at an error, or named a tag twice" do
+      scripts = [ %(echo '[{"File:MIMEType": "video/mp4", "ExifTool:Error": "Truncated"}]'),
+                  %(echo '[{"File:MIMEType": "video/mp4", "Keys:Encoder": "Lavf", "Keys:Encoder": "Planted"}]') ]
+
+      reasons = scripts.map { |script| with_exiftool(script) { refusal_reason } }
+
+      expect(reasons).to all(eq(:not_cleaned))
     end
 
     it "refuses as media_tool_missing when there is no exiftool to read with" do
@@ -228,16 +253,25 @@ RSpec.describe StoredFile::Details do
       expect(reason).to eq(:not_cleaned)
     end
 
+    it "reads in the media cell when it is on" do
+      allow(StoredFiles::HotCell::Media::Leftovers).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Media::Leftovers).to receive(:perform_in_hotcell).and_return({ "File:MIMEType": "video/mp4", "Keys:Make": "Planted" })
+
+      tags = described_class.read_checked(photo_path)
+
+      expect(tags).to eq("File:MIMEType" => "video/mp4", "Keys:Make" => "Planted")
+    end
+
     it "refuses as not_cleaned a cell that could not read the file" do
-      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:enabled?).and_return(true)
-      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::PermanentFailure)
+      allow(StoredFiles::HotCell::Media::Leftovers).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Media::Leftovers).to receive(:perform_in_hotcell).and_raise(HotCell::PermanentFailure)
 
       expect(refusal_reason).to eq(:not_cleaned)
     end
 
     it "lets a restarting cell through, so the job retries" do
-      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:enabled?).and_return(true)
-      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::TransientFailure)
+      allow(StoredFiles::HotCell::Media::Leftovers).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Media::Leftovers).to receive(:perform_in_hotcell).and_raise(HotCell::TransientFailure)
 
       expect { described_class.read_checked(photo_path) }.to raise_error(HotCell::TransientFailure)
     end
