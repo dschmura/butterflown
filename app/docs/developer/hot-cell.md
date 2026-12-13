@@ -220,7 +220,7 @@ Do this after the image cell's steps above, on the same host. The sample below i
 
 After a change under `hotcell/media/`, build and push a new tag and run `kamal accessory reboot media`, as in [Upgrade it](#upgrade-it). An app deployed ahead of the media cell is refused the same way, with `cleaner_unavailable` once the retries are spent.
 
-**Deploy order for the release that adds `stored_files.media.leftovers`.** Rebuild and push the media image and run `kamal accessory reboot media` first, then deploy the app. Audio cleaning, not only video, now reads every cleaned recording through that operation, so an app deployed ahead of the cell gets `unsupported` (which Hot Cell treats as transient) for every recording, sound included, retries each five times and then fails it as `cleaner_unavailable`.
+**Deploy order for the release that adds `stored_files.media.leftovers`.** Rebuild and push the media image and run `kamal accessory reboot media` first, then deploy the app. Audio cleaning, not only video, now reads every cleaned recording through that operation, so an app deployed ahead of the cell gets `unsupported` (which Hot Cell treats as transient) for every recording, sound included, retries each five times and then fails it as `cleaner_unavailable`. Each of those attempts runs the whole clean again before it reaches the leftover read, up to 880 seconds of encoding for a video, so the media queues back up for as long as that window lasts: rebuild the cell first.
 
 ## Tune it
 
