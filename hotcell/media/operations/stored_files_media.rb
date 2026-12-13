@@ -35,3 +35,76 @@ class StoredFilesMediaProbe < ::HotCell::Operation
       { "format" => format.slice(*FORMAT_FIELDS), "streams" => streams.map { it.slice(*STREAM_FIELDS) } }
     end
 end
+
+# Cleans a recording with the flags the app passes, checked here against the flags cleaning uses; the cell supplies the
+# one input and the one output, so no argument may name a file, a protocol or a filter that opens one.
+class StoredFilesMediaFfmpeg < ::HotCell::Operation
+  operation "stored_files.media.ffmpeg"
+
+  limits deadline: 880, memory: 2048 * 1024**2, file_size: 600 * 1024**2, open_files: 64
+
+  FLAGS = %w[
+    -map -map_metadata -map_chapters -fflags -c:a -c:v -b:a -ac -ar -t -vf -r -pix_fmt -profile:v -crf -preset -movflags -frames:v
+    -ss -metadata -f
+  ].freeze
+  SWITCHES = %w[-dn -sn -an -vn].freeze
+  FILTERS = %w[scale zscale tonemap format fps transpose setsar].freeze
+  FORMATS = %w[mp4 ipod mp3 webvtt image2].freeze
+  PROTOCOL = /(?:concat|file|pipe|subfile|data):/i
+
+  def perform(inputs, outputs, **options)
+    source, = inputs
+    output, = outputs
+    raise ::HotCell::UnreadableInput, "the only option is args, an Array of Strings" unless options.keys == [ :args ]
+
+    format, flags = checked(options[:args])
+    result = run_tool("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "file,pipe",
+                      "-i", source.fd_path, *flags, "-f", format, "-y", output.fd_path, pass: [ source.to_io, output.to_io ])
+    raise ::HotCell::UnreadableInput, "ffmpeg exited #{result.status.exitstatus}" unless result.ok?
+
+    {}
+  end
+
+  private
+    def checked(args)
+      refuse "args must be an Array of Strings" unless args.is_a?(Array) && args.all?(String)
+
+      pairs = paired(args.dup)
+      formats = pairs.select { |flag, _| flag == "-f" }
+      refuse "args must name exactly one output format" unless formats.one?
+
+      [ formats.first.last, (pairs - formats).flatten ]
+    end
+
+    def paired(tokens)
+      pairs = []
+      until tokens.empty?
+        flag = tokens.shift
+        next pairs << [ flag ] if SWITCHES.include?(flag)
+        refuse "#{flag} is not a flag cleaning uses" unless FLAGS.include?(flag)
+
+        value = tokens.shift
+        refuse "#{flag} needs an allowed value" unless value && allowed?(flag, value)
+        pairs << [ flag, value ]
+      end
+      pairs
+    end
+
+    # A slash refuses a path and a URL alike; a value starts with "-" only as a negative number, like -map_metadata -1.
+    def allowed?(flag, value)
+      return false if value.match?(%r{[/\\]}) || value.match?(PROTOCOL) || value.match?(/\A-(?!\d+\z)/)
+
+      case flag
+      when "-f" then FORMATS.include?(value)
+      when "-vf" then filters?(value)
+      else true
+      end
+    end
+
+    # Unquoted, unlabelled and one chain, so the comma split below sees every filter ffmpeg will.
+    def filters?(graph)
+      !graph.match?(/['"\[\];]/) && graph.split(",", -1).all? { FILTERS.include?(it[/\A[^=]*/]) }
+    end
+
+    def refuse(reason) = raise(::HotCell::UnreadableInput, reason)
+end

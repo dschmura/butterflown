@@ -5,10 +5,12 @@ require "hot_cell/server"
 RSpec.describe "The media cell's operations" do
   def media_operations
     require Rails.root.join("hotcell/media/operations/stored_files_media.rb").to_s
-    [ StoredFilesMediaProbe ]
+    [ StoredFilesMediaProbe, StoredFilesMediaFfmpeg ]
   end
 
   def probe_operation = media_operations.first
+
+  def ffmpeg_operation = media_operations.last
 
   def media_cell_configuration
     configured = nil
@@ -17,8 +19,7 @@ RSpec.describe "The media cell's operations" do
     configured
   end
 
-  def tool_answering(instance, output, success: true)
-    commands = []
+  def tool_answering(instance, output, success: true, commands: [])
     status = instance_double(Process::Status, success?: success, exitstatus: success ? 0 : 1)
     allow(instance).to receive(:run_tool) { |*command, **| commands << command && HotCell::Operation::ToolResult.new(status, output, "") }
     commands
@@ -93,5 +94,101 @@ RSpec.describe "The media cell's operations" do
 
   it "takes no options" do
     expect { probed({ format: {}, streams: [] }.to_json, show_entries: "format") }.to raise_error(HotCell::UnreadableInput)
+  end
+
+  def ffmpeg_commands(options, success: true, commands: [])
+    instance = ffmpeg_operation.new
+    tool_answering(instance, "", success:, commands:)
+    source = instance_double(HotCell::Descriptor, fd_path: "/dev/fd/5", to_io: :source_io)
+    output = instance_double(HotCell::Descriptor, fd_path: "/dev/fd/6", to_io: :output_io)
+    instance.perform([ source ], [ output ], **options)
+    commands
+  end
+
+  def ffmpeg_refusal(args)
+    commands = []
+    expect { ffmpeg_commands({ args: }, commands:) }.to raise_error(HotCell::UnreadableInput)
+    commands
+  end
+
+  def ffmpeg_command(*args, format:)
+    %W[ffmpeg -nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe -i /dev/fd/5] + args + %W[-f #{format} -y /dev/fd/6]
+  end
+
+  def audio_cleaning_flags = %w[-map 0:a:0 -map_metadata -1 -map_chapters -1 -fflags +bitexact -c:a copy -movflags +faststart -t 1800]
+
+  def video_cleaning_flags
+    %w[-map 0:v:0 -map 0:a:0 -c:v libx264 -crf 23 -preset medium -pix_fmt yuv420p -vf scale=1280:720,fps=60 -c:a aac -b:a 160k -ac 2
+       -dn -sn -map_metadata -1 -map_chapters -1 -fflags +bitexact -movflags +faststart -t 600]
+  end
+
+  it "runs audio cleaning's flags between the one input it supplies and the output, in the format the flags name" do
+    commands = ffmpeg_commands({ args: [ *audio_cleaning_flags, "-f", "ipod" ] })
+
+    expect(commands).to eq([ ffmpeg_command(*audio_cleaning_flags, format: "ipod") ])
+  end
+
+  it "runs video cleaning's flags" do
+    commands = ffmpeg_commands({ args: [ "-f", "mp4", *video_cleaning_flags ] })
+
+    expect(commands).to eq([ ffmpeg_command(*video_cleaning_flags, format: "mp4") ])
+  end
+
+  it "accepts each filter, format and switch cleaning may use" do
+    filters = "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable,scale=640:-2,fps=30,transpose=1,setsar=1"
+
+    expect(ffmpeg_commands({ args: [ "-vf", filters, "-an", "-vn", "-f", "mp4" ] }).size).to eq(1)
+    %w[mp4 ipod mp3 webvtt image2].each { |format| expect(ffmpeg_commands({ args: [ "-f", format ] }).size).to eq(1) }
+  end
+
+  {
+    "an input of its own" => %w[-i x -f mp4],
+    "a URL" => %w[-metadata comment=http://x -f mp4],
+    "a concat list" => %w[-map concat:a|b -f mp4],
+    "a path" => %w[-map ../x -f mp4],
+    "a backslash" => [ "-metadata", "title=a\\b", "-f", "mp4" ],
+    "a protocol without a slash" => %w[-map file:x -f mp4],
+    "a protocol in capitals" => %w[-metadata comment=PIPE:1 -f mp4],
+    "a subfile or data protocol" => %w[-map subfile:x -metadata comment=data:x -f mp4],
+    "a value that is a flag" => %w[-map -vf movie=x -f mp4],
+    "a negative value that is not a number" => %w[-metadata -x -f mp4],
+    "an input format" => %w[-f lavfi],
+    "a filter that reads a file" => %w[-vf movie=x -f mp4],
+    "a disallowed filter after an allowed one" => %w[-vf scale=1:1,movie=x -f mp4],
+    "a quoted filter argument" => %w[-vf scale='1:1' -f mp4],
+    "a double-quoted filter argument" => %w[-vf scale="1:1" -f mp4],
+    "a second filter chain" => %w[-vf scale=1:1;movie=x -f mp4],
+    "a filter label" => %w[-vf scale=1:1[x] -f mp4],
+    "an unknown flag" => %w[-filter_complex x -f mp4],
+    "a second output" => %w[-f mp4 out.mp4],
+    "a flag with no value" => %w[-f mp4 -t],
+    "no output format" => %w[-t 5],
+    "two output formats" => %w[-f mp4 -f mp3]
+  }.each do |refused, args|
+    it "refuses #{refused} before running ffmpeg" do
+      expect(ffmpeg_refusal(args)).to be_empty
+    end
+  end
+
+  it "refuses args that are not an Array of Strings, and any option but args" do
+    [ { args: "-t 5 -f mp4" }, { args: [ "-t", 5, "-f", "mp4" ] }, {}, { args: %w[-f mp4], format: "mp4" } ].each do |options|
+      expect { ffmpeg_commands(options) }.to raise_error(HotCell::UnreadableInput)
+    end
+  end
+
+  it "answers unreadable input when ffmpeg fails" do
+    expect { ffmpeg_commands({ args: %w[-f mp4] }, success: false) }.to raise_error(HotCell::UnreadableInput)
+  end
+
+  it "cleans a real recording with the cell's own ffmpeg run, keeping none of its tags" do
+    answer = with_generated_tone do |source, directory|
+      File.open(File.join(directory, "cleaned"), "wb") do |cleaned|
+        ffmpeg_operation.new.perform([ source ], [ HotCell::Output.new(cleaned) ], args: [ *audio_cleaning_flags, "-f", "ipod" ])
+      end
+      File.open(File.join(directory, "cleaned"), "rb") { |cleaned| probe_operation.new.perform([ HotCell::Input.new(cleaned) ], []) }
+    end
+
+    expect(answer["streams"]).to contain_exactly(include("codec_name" => "aac"))
+    expect(answer["format"]["tags"].to_h.values).not_to include("Song")
   end
 end
