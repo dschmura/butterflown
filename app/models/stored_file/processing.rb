@@ -37,6 +37,17 @@ class StoredFile < ApplicationRecord
 
     def bump_revision! = increment!(:revision, touch: true)
 
+    # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
+    def opened_original
+      raise Original::Unreadable, "no original attached" unless original.attached?
+
+      opened = nil
+      original.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
+      opened
+    rescue ActiveStorage::IntegrityError
+      raise Original::Unreadable, "changed in storage"
+    end
+
     # The raw upload and the type its bytes are, for an image still waiting or processing; else nil.
     def preview_upload
       return unless kind == "image" && upload.attached? && upload.content_type != "application/pdf" && state.in?(%w[waiting processing])
@@ -257,15 +268,10 @@ class StoredFile < ApplicationRecord
     def each_chunk_to_process(&)
       return upload.download(&) if upload.attached?
 
-      copied_from.original.open do |sealed|
-        opened = Original.decrypt_file(sealed, stored_file_id: copied_from.id)
-        opened.each(nil, Original::CHUNK_BYTES, &)
-      ensure
-        opened&.close!
-      end
-    # Opening checks the stored bytes against their checksum first: a changed original is unreadable either way.
-    rescue ActiveStorage::IntegrityError
-      raise Original::Unreadable, "changed in storage"
+      opened = copied_from.opened_original
+      opened.each(nil, Original::CHUNK_BYTES, &)
+    ensure
+      opened&.close!
     end
 
     def rewound(source)

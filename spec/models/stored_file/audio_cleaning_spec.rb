@@ -59,9 +59,20 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
         file.flush
         carried = made(path: file.path)
 
-        expect(carried.size).to eq(4)
+        sized = carried.size
         carried.discard
+
+        expect(sized).to eq(4)
         expect(File.exist?(file.path)).to be(false)
+      end
+    end
+
+    it "gives a path to a reader as an open file, never as a copy of it held in memory" do
+      Tempfile.create("carried", binmode: true) do |file|
+        file.write("abcd")
+        file.flush
+
+        made(path: file.path).reading { |io| expect(io).to be_a(File) }
       end
     end
 
@@ -152,9 +163,9 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     end
 
     it "cleans a WAV as audio whatever it was named" do
-      renamed = File.join(@recordings, "notes.txt").tap { FileUtils.cp(recording_path("plain.wav"), it) }
+      FileUtils.cp(recording_path("plain.wav"), recording_path("notes.txt"))
 
-      cleaned = File.open(renamed, "rb") { described_class.clean(it, seconds: 1800) }
+      cleaned = clean("notes.txt")
 
       expect(cleaned).to have_attributes(content_type: "audio/mp4", extension: "m4a")
     end

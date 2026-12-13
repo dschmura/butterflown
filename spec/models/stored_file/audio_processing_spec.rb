@@ -65,6 +65,64 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
     expect(File.exist?(seen.fetch(:path))).to be(false)
   end
 
+  it "leaves no temporary file behind when storing the cleaned file fails" do
+    seen = watching_cleaned
+    stored_file, revision = processing_recording("tagged.m4a")
+    allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(IOError, "storage went away")
+
+    expect { stored_file.process(revision) }.to raise_error(IOError)
+
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
+  it "leaves no temporary file behind when the job is to be retried" do
+    seen = watching_cleaned
+    stored_file, revision = processing_recording("tagged.m4a")
+    allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(HotCell::TransientFailure, "cell restarting")
+
+    expect { stored_file.process(revision) }.to raise_error(HotCell::TransientFailure)
+
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
+  describe "#opened_original" do
+    it "opens the sealed original into a temporary file and answers its bytes" do
+      stored_file = ready_stored_file(workspace: create(:workspace))
+
+      opened = stored_file.opened_original
+
+      expect(opened.read).to eq(fixture_bytes("gps.jpg"))
+    ensure
+      opened&.close!
+    end
+
+    it "is unreadable when no original is attached" do
+      stored_file = ready_stored_file(workspace: create(:workspace))
+      stored_file.original.purge
+
+      expect { stored_file.reload.opened_original }.to raise_error(StoredFile::Original::Unreadable, /no original/)
+    end
+
+    it "is unreadable when the stored bytes no longer match their checksum" do
+      stored_file = ready_stored_file(workspace: create(:workspace))
+      stored = ActiveStorage::Blob.service.path_for(stored_file.original.key)
+      File.binwrite(stored, File.binread(stored).reverse)
+
+      expect { stored_file.opened_original }.to raise_error(StoredFile::Original::Unreadable, /changed in storage/)
+    end
+
+    it "is closed after a copy has read it" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy = create(:stored_file, state: "processing", copied_from: source, workspace: source.workspace, uploader: source.uploader, kind: source.kind)
+      opened = nil
+      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { opened = it } }
+
+      copy.send(:copied_within, 100.megabytes, StringIO.new)
+
+      expect(opened.path).to be_nil
+    end
+  end
+
   it "leaves no temporary file behind when a later edit wins the row" do
     stored_file, revision = processing_recording("tagged.m4a")
     seen = watching_cleaned { stored_file.bump_revision! }
