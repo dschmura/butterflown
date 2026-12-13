@@ -50,7 +50,7 @@ The attachment guard (`spec/code_smells/attachments_are_validated_spec.rb`, see 
 - `hotcell/` is the cell image: `Dockerfile`, `Gemfile` and `Gemfile.lock`, `config.rb` (limits) and `operations/` (what the cell serves). It installs libvips, libheif's HEVC and AV1 decoders, `exiftool`, `qpdf` and `librsvg2-2` by name and nothing else, and its build fails unless libvips registers its HEIF loader and decodes a sample AVIF and a sample HEIC.
 - `hotcell/media/` is the media cell's image, built from the same `hotcell/` context: its own `Dockerfile`, `config.rb` and `operations/` ([The media cell](#the-media-cell)).
 - A failed variant answers its image request instead of raising: a permanent failure redirects to a placeholder image, and a transient one (a cell restarting or unreachable) answers 503 `no-store`, so the next page view fetches it again ([Security](/docs/developer/security), Image Processing).
-- Gates: `hotcell_build` builds the image pre-push when `hotcell/` changes; `bundler-audit check hotcell` audits its gems pre-push and in CI; `hotcell_image_scan.yml` scans it with Trivy on pull requests that change `hotcell/`, and weekly once the `HOTCELL_SCAN` repository variable is `true`; template invariants keep the two lockfiles on one Hot Cell version and the cell's operations equal to what the initializer routes.
+- Gates: `hotcell_build` builds both images pre-push when `hotcell/` changes; `bundler-audit check hotcell` audits its gems pre-push and in CI; `hotcell_image_scan.yml` scans both with Trivy on pull requests that change `hotcell/`, and weekly once the `HOTCELL_SCAN` repository variable is `true`; template invariants keep the two lockfiles on one Hot Cell version and the cell's operations equal to what the initializer routes.
 
 ## The media cell
 
@@ -69,7 +69,7 @@ Both operations open their input only with the demuxers for the formats stored f
 
 Its limits are in `hotcell/media/config.rb`: two workers, an 880-second deadline, a 15-second queue wait, 2 GiB of memory and 600 MiB of writes per worker, with up to four requests queued (`queue_size: 4`). The cell answers within 896 seconds, under the 900 seconds the app will wait for it.
 
-The app does not use the media cell yet: a later change registers it in `config/initializers/hotcell.rb` and calls these operations. Until then, no deploy step on this page applies to it, and the pre-push `hotcell_build` and the image scan build only the image cell.
+The app does not use the media cell yet: a later change registers it in `config/initializers/hotcell.rb` and calls these operations. Until then, no deploy step on this page applies to it. The pre-push `hotcell_build` and `hotcell_image_scan.yml` already build both images from `hotcell/`, and the scan fails a pull request on a fixable HIGH or CRITICAL finding in either.
 
 ## Turn it on
 

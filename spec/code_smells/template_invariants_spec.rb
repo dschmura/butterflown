@@ -700,6 +700,8 @@ RSpec.describe "Template invariants" do
 
       expect(command["glob"].to_s).to include("hotcell/**")
       expect(command["run"].to_s).to include("docker build --pull hotcell")
+      expect(command["run"].to_s).to include("docker build --pull -f hotcell/media/Dockerfile hotcell"),
+        "the media cell's image is built from the same context and must break the push when it does not build"
       expect(command["files"].to_s).to eq("bin/branch-changes"),
         "diffed against main, like docker_build, so a rebase replay still builds the cell"
     end
@@ -2162,6 +2164,12 @@ RSpec.describe "Template invariants" do
     def trivy_step
       Array(scan_job["steps"]).find { |step| step["uses"].to_s.include?("aquasecurity/trivy-action") } || {}
     end
+    def media_build_step
+      Array(scan_job["steps"]).find { |step| step.dig("with", "file") == "hotcell/media/Dockerfile" } || {}
+    end
+    def media_trivy_step
+      Array(scan_job["steps"]).find { |step| step["uses"].to_s.include?("aquasecurity/trivy-action") && step.dig("with", "image-ref") == media_build_step.dig("with", "tags") } || {}
+    end
 
     it "runs on changes to the cell, and weekly only where a fork asks" do
       expect(triggers.dig("pull_request", "paths")).to include("hotcell/**", ".github/workflows/hotcell_image_scan.yml")
@@ -2181,6 +2189,21 @@ RSpec.describe "Template invariants" do
       expect(trivy_step.dig("with", "severity")).to eq("CRITICAL,HIGH")
       expect(trivy_step.dig("with", "exit-code")).to eq("1")
       expect(trivy_step.dig("with", "image-ref")).to eq(build_step.dig("with", "tags"))
+    end
+
+    it "builds the media cell's image from scratch with the same context and tag family" do
+      expect(media_build_step.dig("with", "context")).to eq("hotcell")
+      expect(media_build_step.dig("with", "load")).to be(true)
+      expect(media_build_step.dig("with", "no-cache")).to be(true)
+      expect(media_build_step.dig("with", "tags")).to start_with("modelrails_base-hotcell:"),
+        "bin/fork renames the tag by its modelrails_base-hotcell: prefix"
+      expect(media_build_step.dig("with", "tags")).not_to eq(build_step.dig("with", "tags"))
+    end
+
+    it "fails on a fixable HIGH or CRITICAL finding in the media cell's image too" do
+      expect(media_trivy_step.dig("with", "severity")).to eq(trivy_step.dig("with", "severity"))
+      expect(media_trivy_step.dig("with", "exit-code")).to eq("1")
+      expect(media_trivy_step.dig("with", "ignore-unfixed")).to be(true)
     end
   end
 
