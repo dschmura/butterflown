@@ -65,6 +65,7 @@ class StoredFile < ApplicationRecord
 
     def process(revision)
       return unless start_attempt(revision)
+      return refuse(revision, "not_allowed") unless kind.in?(%w[image pdf])
       return refuse(revision, "no_upload") unless upload.attached? || copied_from&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
