@@ -107,7 +107,7 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
 
     perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
 
-    poster = stored_file.reload.children.sole
+    poster = stored_file.reload.poster
     expect(seeks).to eq([ %w[cleaned 1] ])
     expect(poster).to have_attributes(kind: "image", slot: "poster", state: "ready", holder:, workspace: holder.workspace, uploader: stored_file.uploader, width: 64, height: 96)
     expect(poster.file.blob.variant_records).not_to be_empty
@@ -122,7 +122,92 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     stored_file.process(revision)
 
     expect(seeks).to eq([ %w[cleaned 0] ])
-    expect(stored_file.reload.children.sole).to have_attributes(kind: "image", slot: "poster", state: "processing")
+    expect(stored_file.reload.poster).to have_attributes(kind: "image", slot: "poster", state: "processing")
+  end
+
+  it "seeks a poster by the picture's own length, so a short picture under a longer sound gives its first frame" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    seeks = poster_seeks
+    allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
+      original.call(path).tap { |report| report["streams"].find { it["codec_type"] == "video" }["duration"] = "0.4" if File.basename(path).start_with?("cleaned") }
+    end
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details["duration"]).to be_within(0.2).of(2)
+    expect(seeks).to eq([ %w[cleaned 0] ])
+    expect(stored_file.poster.upload.blob.byte_size).to be_positive
+  end
+
+  # Unattached blobs, which no sweep but the daily one would ever remove.
+  def unattached_blobs = ActiveStorage::Blob.where.missing(:attachments)
+
+  it "leaves a cleaned video ready without a poster when its frame cannot be made, reporting why and keeping no blob" do
+    turn_video_on
+    failures = [ StoredFile::Cleaning::Refused.new(:not_allowed), HotCell::TransientFailure.new("cell restarting"), Errno::ENOSPC.new ]
+    allow(Rails.error).to receive(:report).and_call_original
+
+    states = failures.map do |failure|
+      stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original { |original, source, output, args| args.include?("image2") ? raise(failure) : original.call(source, output, args) }
+      stored_file.process(revision)
+      [ stored_file.reload.state, stored_file.poster, stored_file.file.attached? ]
+    end
+
+    expect(states).to all(eq([ "ready", nil, true ]))
+    expect(unattached_blobs).to be_empty
+    failures.each { |failure| expect(Rails.error).to have_received(:report).with(failure, hash_including(handled: true)) }
+  end
+
+  it "leaves a cleaned video ready without a poster when the poster's own record cannot be made, keeping no blob" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    allow(StoredFile::ProcessJob).to receive(:perform_later).and_wrap_original { |original, file, *rest| file.slot == "poster" ? raise(ActiveRecord::RecordInvalid) : original.call(file, *rest) }
+    allow(Rails.error).to receive(:report).and_call_original
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", poster: nil)
+    expect(unattached_blobs).to be_empty
+    expect(Rails.error).to have_received(:report).with(ActiveRecord::RecordInvalid, hash_including(handled: true))
+  end
+
+  it "purges what it made, and makes no poster, when an edit moves the video on after its poster frame failed" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+      next original.call(source, output, args) unless args.include?("image2")
+
+      stored_file.bump_revision!
+      raise StoredFile::Cleaning::Refused.new(:not_allowed)
+    end
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.poster).to be_nil
+    expect(unattached_blobs).to be_empty
+  end
+
+  it "makes no poster from a frame ffmpeg wrote empty" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original { |original, source, output, args| original.call(source, output, args) unless args.include?("image2") }
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", poster: nil)
+    expect(unattached_blobs).to be_empty
+  end
+
+  it "answers its poster, not another child it has" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    caption = stored_file.children.create!(kind: "caption", uploader: stored_file.uploader, workspace: stored_file.workspace, state: "waiting")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.poster).to have_attributes(kind: "image", slot: "poster").and(satisfy { it != caption })
   end
 
   it "makes no poster for a video it refuses" do

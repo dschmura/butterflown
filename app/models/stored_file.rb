@@ -28,6 +28,7 @@ class StoredFile < ApplicationRecord
   MAX_COPIES_PER_WRITE = 20
 
   include Processing
+  include Poster
   include Holding
   include Rehoming
   include ActionText::Attachable

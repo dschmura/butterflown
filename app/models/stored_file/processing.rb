@@ -125,7 +125,7 @@ class StoredFile < ApplicationRecord
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
       made = made_blobs(cleaned, rewound(source))
-      made[:poster] = Poster.frame_blob(cleaned.path, found["duration"]) if kind == "video"
+      made[:poster] = poster_frame_blob(cleaned.path) if kind == "video"
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
       upload.purge
@@ -215,7 +215,7 @@ class StoredFile < ApplicationRecord
         reload
         file.attach!(made.fetch(:file))
         original.attach!(made.fetch(:original))
-        Poster.attach_to(self, made[:poster]) if made[:poster]
+        attach_poster(made[:poster]) if made[:poster]
         release_replaced
         true
       end
@@ -255,7 +255,7 @@ class StoredFile < ApplicationRecord
 
     # Never attached, so purging them leaves every attachment as it was.
     def purge_made(made)
-      made.each_value do |blob|
+      made.compact.each_value do |blob|
         blob.variant_records.each { |record| record.image.purge }
         blob.purge
       end
