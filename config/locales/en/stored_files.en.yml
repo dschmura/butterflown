@@ -16,6 +16,7 @@ en:
     slot_field:
       submit: "Upload"
     media_unavailable: "Recordings can't be added right now."
+    videos_waiting: "You already have %{count} videos being prepared. Add another once one of them is ready."
     file_type_turned_off: "%{file_type} are turned off for this %{workspace}, so they can't be added. An admin can turn them back on."
     limits:
       errors:

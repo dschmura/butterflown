@@ -226,6 +226,26 @@ RSpec.describe "Uploading into a file slot", type: :request do
     expect(holder.recording_file.file.blob).to have_attributes(filename: ActiveStorage::Filename.new("file.mp4"), content_type: "video/mp4")
   end
 
+  it "keeps an uploader's second video still being prepared, refuses a third before storing it, and takes it once one is done" do
+    workspace = create(:workspace)
+    uploader = sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+    allow(StoredFiles.config.video).to receive(:[]).and_call_original
+    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+    elsewhere = create(:stored_file, uploader:, workspace: create(:workspace), kind: "video", state: "waiting")
+    create(:stored_file, uploader: create(:user), workspace:, kind: "video", state: "processing")
+    create(:stored_file, uploader:, workspace:, kind: "audio", state: "processing")
+    post_video = -> { post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }, headers: back }
+
+    expect(&post_video).to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
+    expect(&post_video).not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
+    expect(flash[:alert]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
+    elsewhere.update!(state: "failed")
+    expect(&post_video).to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
+    expect(StoredFile::VIDEOS_WAITING_LIMIT).to eq(2)
+  end
+
   it "refuses a caption slot's file, which nothing cleans" do
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)

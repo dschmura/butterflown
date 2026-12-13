@@ -26,6 +26,8 @@ class StoredFile < ApplicationRecord
   # Room over the largest upload for the nonce and tag the sealer adds.
   SEALING_ROOM = 1.kilobyte
   MAX_COPIES_PER_WRITE = 20
+  # One video can hold the one video worker for half an hour, so one uploader keeps at most this many waiting.
+  VIDEOS_WAITING_LIMIT = 2
 
   include Processing
   include Poster
@@ -66,6 +68,9 @@ class StoredFile < ApplicationRecord
   end
 
   def self.canonical_content_type(declared) = AUDIO_TYPE_ALIASES.fetch(declared, declared)
+
+  # In any workspace: the video queue is shared by them all. See /docs/developer/stored-files.
+  def self.videos_waiting_full?(uploader) = where(uploader:, kind: "video", state: %w[waiting processing]).count >= VIDEOS_WAITING_LIMIT
 
   def owner = holder ? holder.stored_file_owner(answered_as) : uploader
 

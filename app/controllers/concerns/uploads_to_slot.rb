@@ -39,7 +39,11 @@ module UploadsToSlot
     return t("direct_uploads.type_not_allowed") unless kind.in?(StoredFile::Processing::CLEANED_KINDS)
     return t("stored_files.media_unavailable") if kind.in?(StoredFile::Processing::RECORDING_KINDS) && !StoredFile::MediaTools.available?
 
-    size_refusal(holder, kind, type, file.size)
+    size_refusal(holder, kind, type, file.size) || waiting_videos_refusal(kind)
+  end
+
+  def waiting_videos_refusal(kind)
+    t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT) if kind == "video" && StoredFile.videos_waiting_full?(Current.user)
   end
 
   # A limit of zero is a file type turned off, for the app or the workspace; svg answers to its own limit as well as images'.
