@@ -106,6 +106,21 @@ RSpec.describe "Stored files", type: :request do
       expect(stored_file.file.blob.variant_records.where(variation_digest: stored_file.sized(640).variation.digest)).to be_empty
     end
 
+    describe "a recording" do
+      it "serves a cleaned recording as file.m4a, in the type the player asked for" do
+        uploader = create(:user)
+        stored_file = create(:stored_file, kind: "audio", state: "ready", uploader:)
+        stored_file.file.attach(io: StringIO.new("not really audio"), filename: "file.m4a", content_type: "audio/mp4")
+        sign_in(uploader)
+
+        get served_path(stored_file)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("audio/mp4")
+        expect(response.headers["Content-Disposition"]).to eq(%(inline; filename="file.m4a"; filename*=UTF-8''file.m4a))
+      end
+    end
+
     describe "a PDF" do
       include QpdfHelpers
 
