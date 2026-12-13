@@ -328,8 +328,16 @@ RSpec.describe StoredFile::Details do
 
       read = described_class.from_probe(probed(chapters:))
 
-      expect(read["chapters"]).to eq([ "0:00 Opening", "1:15 Mid dle", "1:02:05" ])
+      expect(read["chapters"]).to eq([ { "start" => 0.0, "title" => "Opening" }, { "start" => 75.5, "title" => "Mid dle" }, { "start" => 3725.0 } ])
       expect(described_class::FIELDS).to include("chapters")
+    end
+
+    it "labels a kept chapter by its start on the clock and its title, and reads nothing else as one" do
+      chapters = [ { "start" => 75.5, "title" => "Middle" }, { "start" => 3725.0 }, { "start" => "soon", "title" => "Planted" }, "0:00 Opening", nil ]
+
+      labels = chapters.map { described_class.chapter_label(it) }
+
+      expect(labels).to eq([ "1:15 Middle", "1:02:05", nil, nil, nil ])
     end
 
     it "keeps no chapter whose start is not a number of seconds, and at most the chapter limit" do
@@ -339,7 +347,7 @@ RSpec.describe StoredFile::Details do
       read = described_class.from_probe(probed(chapters:))
 
       expect(read["chapters"].size).to eq(described_class::CHAPTER_LIMIT)
-      expect(read["chapters"].first).to eq("0:00")
+      expect(read["chapters"].first).to eq("start" => 0.0)
     end
 
     it "reads a recording's day from a phone's creation date, else its creation time, where it names no date" do

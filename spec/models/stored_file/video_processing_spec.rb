@@ -83,7 +83,7 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     stored_file.process(revision)
 
     stored_file.reload
-    expect(stored_file.details["chapters"]).to eq([ "0:00 Opening", "0:01 Closing" ])
+    expect(stored_file.details["chapters"]).to eq([ { "start" => 0.0, "title" => "Opening" }, { "start" => 1.0, "title" => "Closing" } ])
     expect(stored_file.shown_details).to be_empty
   end
 

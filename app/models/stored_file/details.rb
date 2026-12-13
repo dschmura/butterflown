@@ -164,15 +164,23 @@ class StoredFile < ApplicationRecord
       [ latitude, longitude ] if latitude && longitude
     end
 
-    # "1:15 Title" for each chapter with a start, the title through the text rules.
+    # Each chapter with a start, as its start in seconds and its title through the text rules.
     def chapters(list)
       Array(list).filter_map do |chapter|
         start = Float(chapter["start_time"], exception: false) if chapter.is_a?(Hash)
         next unless start&.finite? && start >= 0
 
         title = text(chapter["tags"].to_h.transform_keys { it.to_s.downcase }["title"]) if chapter["tags"].is_a?(Hash)
-        [ clock(start.floor), title ].compact.join(" ")
+        { "start" => start, "title" => title }.compact
       end.first(CHAPTER_LIMIT)
+    end
+
+    # "1:15 Title", how a kept chapter is shown; nil for anything that is not one.
+    def chapter_label(chapter)
+      start = chapter["start"] if chapter.is_a?(Hash)
+      return unless start.is_a?(Numeric) && start.finite? && start >= 0
+
+      [ clock(start.floor), chapter["title"].presence ].compact.join(" ")
     end
 
     def clock(total)
