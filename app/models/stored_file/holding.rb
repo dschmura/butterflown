@@ -6,10 +6,19 @@ class StoredFile < ApplicationRecord
     class NotClaimable < StandardError; end
     class NotCopyable < StandardError; end
 
+    # A caption or poster has its recording's holder, so its recording's holder answers for it.
+    included do
+      belongs_to :parent, class_name: "StoredFile", optional: true, inverse_of: :children
+      has_many :children, class_name: "StoredFile", foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy
+
+      before_validation { self.holder ||= parent.holder if parent }
+      validate { errors.add(:holder, :invalid) if parent && holder != parent.holder }
+    end
+
     # One guarded write, so two saves can never both claim it; the job is enqueued once the surrounding transaction commits.
-    def claim!(holder:)
+    def claim!(holder:, slot: self.slot)
       claimed = StoredFile.where(id:, holder_id: nil, state: "waiting")
-                          .update_all(holder_type: holder.class.polymorphic_name, holder_id: holder.id, state: "processing", updated_at: Time.current)
+                          .update_all(holder_type: holder.class.polymorphic_name, holder_id: holder.id, slot:, state: "processing", updated_at: Time.current)
       raise NotClaimable, "stored file #{id} is held or not waiting" if claimed.zero?
 
       reload
@@ -37,7 +46,8 @@ class StoredFile < ApplicationRecord
       raise NotCopyable, "stored file #{id} is another workspace's" unless workspace && workspace_id == workspace.id
 
       StoredFile.transaction do
-        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits:, description:, original_content_type:, copied_from: self)
+        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits:, description:, original_content_type:, slot:, position:, label:,
+                                  copied_from: self)
         ProcessJob.perform_later(copy, copy.revision)
         copy
       end
