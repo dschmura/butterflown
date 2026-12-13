@@ -6,15 +6,18 @@ class RichTextUploadsController < DirectUploadsController
   CONTENT_TYPES = StoredFile::UPLOAD_CONTENT_TYPES
 
   def self.limits_for(workspace)
-    return StoredFiles.config.slice(:image, :pdf, :svg).transform_values { it[:size] } unless workspace
+    return StoredFiles.config.slice(:image, :pdf, :svg, :audio).transform_values { it[:size] } unless workspace
 
     image = workspace.file_limit(:image, :size)
-    { image:, pdf: workspace.file_limit(:pdf, :size), svg: image && workspace.file_limit(:svg, :size) }
+    { image:, pdf: workspace.file_limit(:pdf, :size), svg: image && workspace.file_limit(:svg, :size),
+      audio: workspace.file_limit(:audio, :size) }
   end
 
   def self.editor_limits(workspace = nil)
     limits = limits_for(workspace)
-    types = CONTENT_TYPES.select { |type| limits[StoredFile.file_type_for(type)] }
+    types = (CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys).select do |type|
+      limits[StoredFile.file_type_for(StoredFile.canonical_content_type(type))]
+    end
     { types:, **limits.transform_values { it || 0 } }
   end
 
@@ -46,7 +49,9 @@ class RichTextUploadsController < DirectUploadsController
 
   # The blob is identified and analyzed up front: attaching would otherwise read bytes the browser has not PUT yet.
   def blob_args
-    @stored_file_blob_args ||= super.merge(filename: "upload", metadata: { identified: true, analyzed: true })
+    declared = super
+    @stored_file_blob_args ||= declared.merge(filename: "upload", content_type: StoredFile.canonical_content_type(declared[:content_type]),
+                                              metadata: { identified: true, analyzed: true })
   end
 
   def direct_upload_json(blob)
