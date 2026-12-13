@@ -1,6 +1,6 @@
 class StoredFile < ApplicationRecord
   # Makes an uploaded video an upright H.264 and AAC MP4 within its limits, bounded by frames rather than its own
-  # timestamps. Nothing calls it yet. See /docs/developer/stored-files.
+  # timestamps; processing calls it once the app turns video on. See /docs/developer/stored-files.
   module VideoCleaning
     Refused = StoredFile::Cleaning::Refused
     Cleaned = StoredFile::Cleaning::Cleaned
