@@ -4,9 +4,11 @@ require "rails_helper"
 
 # The editor reads its types and limits from the upload route; see /docs/developer/stored-files.
 RSpec.describe "The document editor's upload messages", type: :system do
-  def new_document_form
+  def new_document_form(file_limits: {})
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
     user = create(:user)
     workspace = user.workspaces.sole
+    workspace.update!(file_limits:)
     project = create(:project, workspace: workspace, created_by: user)
     sign_in_via_form(user)
     visit new_workspace_project_resource_path(workspace, project)
@@ -14,6 +16,12 @@ RSpec.describe "The document editor's upload messages", type: :system do
   end
 
   def message_region = find("[data-controller~='editor-messages'] [role='status'][aria-live='polite']", visible: :all)
+
+  # The sentence names the kinds a workspace takes, here all of them.
+  def type_refusal(name, kinds: %w[image pdf audio])
+    phrase = kinds.map { I18n.t("stored_files.editor.kinds.#{it}") }.to_sentence(**I18n.t("stored_files.editor.kinds_sentence"))
+    I18n.t("stored_files.editor.type_not_allowed", name:, phrase:)
+  end
 
   def human_size(bytes) = ActiveSupport::NumberHelper.number_to_human_size(bytes)
 
@@ -83,6 +91,53 @@ RSpec.describe "The document editor's upload messages", type: :system do
 
     expect(requests).to eq(1) # the control upload alone
     expect(page).to have_css("lexxy-editor figure.attachment", count: 1)
+  end
+
+  it "takes a 25 MB recording, which only the audio limit holds, without the image message" do
+    new_document_form
+    path_requests = with_file("standup.mp3", 25.megabytes) do |path|
+      upload_requests do
+        add_files_through_editor(path)
+        expect(page).to have_css("lexxy-editor figure.attachment .attachment__name", text: "upload", exact_text: true)
+      end
+    end
+
+    expect(path_requests).to eq(1)
+    expect(message_region.text(:all)).to eq("")
+  end
+
+  # The limit is lowered to 1 MB so the file refused is small; the 100 MB default is the route's spec's to prove.
+  it "refuses a recording over the audio limit before it uploads, with the audio message" do
+    new_document_form(file_limits: { "audio" => { "size" => 1.megabyte } })
+    expected = I18n.t("stored_files.editor.too_large_audio", name: "standup.mp3", size: human_size(2.megabytes), limit: human_size(1.megabyte))
+
+    requests = with_file("standup.mp3", 2.megabytes) do |path|
+      upload_requests do
+        add_files_through_editor(path)
+        expect(message_region).to have_text(expected, exact: true)
+      end
+    end
+
+    expect(requests).to eq(0)
+    expect(page).to have_no_css("lexxy-editor figure.attachment")
+  end
+
+  it "refuses a recording a browser declares as audio/wav over the audio limit, since the route maps that type" do
+    new_document_form(file_limits: { "audio" => { "size" => 1.megabyte } })
+
+    with_file("take.wav", 2.megabytes) do |path|
+      add_files_through_editor(path)
+      expect(message_region).to have_text(I18n.t("stored_files.editor.too_large_audio", name: "take.wav", size: human_size(2.megabytes), limit: human_size(1.megabyte)), exact: true)
+    end
+  end
+
+  it "refuses a recording with its type's message when audio is turned off" do
+    new_document_form(file_limits: { "audio" => { "enabled" => false } })
+
+    with_file("standup.mp3", 1.kilobyte) do |path|
+      add_files_through_editor(path)
+      expect(message_region).to have_text(type_refusal("standup.mp3", kinds: %w[image pdf]), exact: true)
+    end
   end
 
   {
@@ -160,7 +215,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
 
   it "refuses a type the project route does not take, and sends nothing" do
     new_document_form
-    expected = I18n.t("stored_files.editor.type_not_allowed", name: "notes.docx")
+    expected = type_refusal("notes.docx")
 
     requests = with_file("notes.docx", 1.kilobyte) do |path|
       upload_requests do
@@ -178,7 +233,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
     limit = StoredFiles.config.image[:size]
     too_large = I18n.t("stored_files.editor.too_large_image", name: "IMG_3001.jpeg", size: human_size(limit + 1.megabyte),
                                                               limit: human_size(limit))
-    wrong_type = I18n.t("stored_files.editor.type_not_allowed", name: "notes.docx")
+    wrong_type = type_refusal("notes.docx")
 
     with_file("IMG_3001.jpeg", limit + 1.megabyte) do |big|
       with_file("notes.docx", 1.kilobyte) do |doc|
@@ -192,8 +247,8 @@ RSpec.describe "The document editor's upload messages", type: :system do
 
   it "replaces the refusals of an earlier drop when the next drop is refused" do
     new_document_form
-    first = I18n.t("stored_files.editor.type_not_allowed", name: "first.docx")
-    second = I18n.t("stored_files.editor.type_not_allowed", name: "second.docx")
+    first = type_refusal("first.docx")
+    second = type_refusal("second.docx")
 
     with_file("first.docx", 1.kilobyte) do |one|
       with_file("second.docx", 1.kilobyte) do |two|
@@ -215,8 +270,8 @@ RSpec.describe "The document editor's upload messages", type: :system do
         queueMicrotask(() => { messages.dataset.controller = "editor-messages" })
       }, { once: true })
     JS
-    first = I18n.t("stored_files.editor.type_not_allowed", name: "first.docx")
-    second = I18n.t("stored_files.editor.type_not_allowed", name: "second.docx")
+    first = type_refusal("first.docx")
+    second = type_refusal("second.docx")
 
     with_file("first.docx", 1.kilobyte) do |one|
       with_file("second.docx", 1.kilobyte) do |two|
@@ -231,7 +286,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
 
   it "keeps a refusal showing after an allowed file in the same batch uploads" do
     new_document_form
-    expected = I18n.t("stored_files.editor.type_not_allowed", name: "notes.docx")
+    expected = type_refusal("notes.docx")
 
     with_file("notes.docx", 1.kilobyte) do |path|
       add_files_through_editor(path, Rails.root.join("spec/fixtures/files/avatar.png").to_s)
@@ -247,7 +302,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
 
     with_file("notes.docx", 1.kilobyte) do |path|
       add_files_through_editor(path)
-      expect(message_region).to have_text(I18n.t("stored_files.editor.type_not_allowed", name: "notes.docx"))
+      expect(message_region).to have_text(type_refusal("notes.docx"))
       expect_aaa_in_both_themes
     end
   end

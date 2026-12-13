@@ -8,10 +8,22 @@ module EditorMessagesHelper
       editor_messages_image_limit_value: limits[:image],
       editor_messages_pdf_limit_value: limits[:pdf],
       editor_messages_svg_limit_value: limits[:svg],
+      editor_messages_audio_limit_value: limits[:audio],
       editor_messages_image_limit_label_value: number_to_human_size(limits[:image]),
       editor_messages_pdf_limit_label_value: number_to_human_size(limits[:pdf]),
       editor_messages_svg_limit_label_value: number_to_human_size(limits[:svg]),
-      editor_messages_messages_value: t("stored_files.editor")
+      editor_messages_audio_limit_label_value: number_to_human_size(limits[:audio]),
+      editor_messages_messages_value: editor_messages(limits)
     }
+  end
+
+  private
+
+  # The refusal for a type names only what the workspace takes; its `%{name}` is the editor's to fill.
+  def editor_messages(limits)
+    kinds = %i[image pdf audio].select { limits[it].to_i.positive? }
+    phrase = kinds.map { t("stored_files.editor.kinds.#{it}") }.to_sentence(**t("stored_files.editor.kinds_sentence"))
+    refusal = kinds.any? ? t("stored_files.editor.type_not_allowed", name: "%{name}", phrase:) : t("stored_files.editor.type_not_allowed_none", name: "%{name}")
+    t("stored_files.editor").merge(type_not_allowed: refusal)
   end
 end
