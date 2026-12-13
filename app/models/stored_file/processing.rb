@@ -7,6 +7,8 @@ class StoredFile < ApplicationRecord
     class SlowDrawing < StandardError; end
 
     STUCK_AFTER = 30.minutes
+    # Kinds with a cleaner; any other is refused before its bytes are read.
+    CLEANED_KINDS = %w[image pdf audio].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
 
@@ -65,7 +67,7 @@ class StoredFile < ApplicationRecord
 
     def process(revision)
       return unless start_attempt(revision)
-      return refuse(revision, "not_allowed") unless kind.in?(%w[image pdf])
+      return refuse(revision, "not_allowed") unless kind.in?(CLEANED_KINDS)
       return refuse(revision, "no_upload") unless upload.attached? || copied_from&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
@@ -99,6 +101,7 @@ class StoredFile < ApplicationRecord
       return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
 
       found = details_from(rewound(source), file_type)
+      found = found.merge("duration" => duration_of(cleaned)) if file_type == :audio
       made = made_blobs(cleaned, rewound(source).read)
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
@@ -109,6 +112,7 @@ class StoredFile < ApplicationRecord
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
     def processed_file_type(source)
       return :pdf if kind == "pdf"
+      return :audio if kind == "audio"
 
       content_type_of(source) == SVG_CONTENT_TYPE ? :svg : :image
     end
@@ -123,6 +127,7 @@ class StoredFile < ApplicationRecord
     def cleaned_from(source, file_type)
       case file_type
       when :pdf then PdfCleaning.clean(source)
+      when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds))
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
@@ -131,7 +136,7 @@ class StoredFile < ApplicationRecord
     # A PDF's image tags mean something else (its Creator wrote it); an SVG's XML is never handed to exiftool.
     def details_from(source, file_type)
       case file_type
-      when :pdf then {}
+      when :pdf, :audio then {}
       when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
       when :image then Details.extract(source, filename: details&.dig("filename"))
       end
@@ -140,6 +145,15 @@ class StoredFile < ApplicationRecord
     def ready_changes(cleaned, found, source)
       { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
         original_content_type: content_type_of(source), original_key_fingerprint: Original.fingerprint(Original.key) }
+    end
+
+    # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
+    def duration_of(cleaned)
+      Tempfile.create([ "cleaned", ".#{cleaned.extension}" ], binmode: true) do |file|
+        file.write(cleaned.bytes)
+        file.flush
+        AudioCleaning.duration(file.path)
+      end
     end
 
     # An SVG is drawn as an image, so it takes the image file type too.
