@@ -24,7 +24,7 @@ class TestHolderSlotUploadsController < ApplicationController
 
   private
 
-  def slot_holder = TestHolder.where(workspace: [ @workspace, nil ]).find(params[:test_holder_id])
+  def slot_holder = TestHolder.where(workspace: @workspace).find(params[:test_holder_id])
 end
 
 # Made after the schema load, which would drop it, and dropped after the run, so no schema dump ever sees it.
@@ -45,11 +45,21 @@ RSpec.configure do |config|
   config.after(:suite) { TestHolderTable.drop }
 end
 
+# A holder with no workspace, found by nothing but its id: the request's workspace only signs the user in.
+class TestLooseHolderSlotUploadsController < ApplicationController
+  include WorkspaceScoped
+  include UploadsToSlot
+
+  private
+
+  def slot_holder = TestHolder.where(workspace: nil).find(params[:test_loose_holder_id])
+end
+
 # A page with a form for each slot, so a system spec can audit what a holder's page renders.
 class TestHoldersController < ApplicationController
   include WorkspaceScoped
 
-  def show
+  def slots_page
     holder = TestHolder.where(workspace: @workspace).find(params[:id])
     forms = %w[picture recording].map do |slot|
       { url: test_holder_slot_upload_path(workspace_slug: @workspace.slug, test_holder_id: holder.id, slot:), label: "Upload a #{slot}" }

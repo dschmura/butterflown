@@ -223,14 +223,27 @@ RSpec.describe "Uploading into a file slot", type: :request do
     expect(response).to redirect_to(root_path)
   end
 
-  it "keeps a file for a holder that belongs to no workspace" do
+  it "keeps a file for a holder that belongs to no workspace, through a controller written for one" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace: nil)
+
+    expect {
+      post test_loose_holder_slot_upload_path(workspace_slug: workspace.slug, test_loose_holder_id: holder.id, slot: "picture"),
+           params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
+    }.to change { holder.stored_files.where(slot: "picture").count }.by(1)
+  end
+
+  it "never lets a workspace's owner fill the slot of a holder with no workspace through the workspace-scoped route" do
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace: nil)
 
     expect {
       post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }
-    }.to change { holder.stored_files.where(slot: "picture").count }.by(1)
+    }.not_to change { StoredFile.count }
+
+    expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
   end
 
   it "sends someone not signed in to sign in, and keeps nothing" do
