@@ -70,7 +70,7 @@ RSpec.describe "The media cell's operations" do
   end
 
   it "answers unreadable input, not a crash, when ffprobe fails or says something that is not its JSON" do
-    expect { probed("", success: false) }.to raise_error(HotCell::UnreadableInput)
+    expect { probed({ format: {}, streams: [] }.to_json, success: false) }.to raise_error(HotCell::UnreadableInput)
     [ "not json", "[]", { format: [], streams: [] }.to_json, { format: {}, streams: [ 1 ] }.to_json ].each do |output|
       expect { probed(output) }.to raise_error(HotCell::UnreadableInput)
     end
