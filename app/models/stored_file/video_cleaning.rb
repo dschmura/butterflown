@@ -24,7 +24,7 @@ class StoredFile < ApplicationRecord
       Tempfile.create("video", binmode: true) do |source|
         IO.copy_stream(io, source)
         source.flush
-        raise Refused.new(:not_allowed) unless SNIFFED_TYPES.include?(sniffed_type(source))
+        raise Refused.new(:not_allowed) unless SNIFFED_TYPES.include?(StoredFile::Cleaning.sniffed_type(source))
 
         report = StoredFile::MediaTools.probe(source.path)
         video = streams_of(report, "video").reject { it.dig("disposition", "attached_pic") == 1 }
@@ -122,12 +122,6 @@ class StoredFile < ApplicationRecord
       [ report.dig("format", "duration"), *streams.map { it["duration"] } ].filter_map { Float(it, exception: false) }.max || 0.0
     end
 
-    # What the bytes are, whatever they were named: the name is never given to Marcel, which would fall back to it.
-    def sniffed_type(source)
-      source.rewind
-      Marcel::MimeType.for(source)
-    end
-
-    private_class_method :encoded, :rate_for, :upright_size, :hdr?, :rotation_of, :verify!, :measure_sound!, :within?, :streams_of, :length_of, :sniffed_type
+    private_class_method :encoded, :rate_for, :upright_size, :hdr?, :rotation_of, :verify!, :measure_sound!, :within?, :streams_of, :length_of
   end
 end
