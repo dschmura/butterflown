@@ -9,9 +9,6 @@ RSpec.describe "Stored files", type: :request do
     [ ready_stored_file(holder: workspace, workspace:, uploader: member), member ]
   end
 
-  # The temporary files a response in flight leaves on disk: none once the server has closed the body.
-  def served_leftovers = Dir.glob(File.join(Dir.tmpdir, "stored_file_served*"))
-
   # A whole String of a stored file's bytes is what these specs forbid: only a download in pieces may happen.
   def refuse_whole_downloads
     allow_any_instance_of(ActiveStorage::Blob).to receive(:download).and_wrap_original do |original, *args, &block|
@@ -22,10 +19,11 @@ RSpec.describe "Stored files", type: :request do
   end
 
   # The headers the app itself sends: the test client rewrites Content-Length to the body it read.
-  def headers_the_app_sends(path)
+  def headers_the_app_sends(path, range: nil, &)
     cookie = cookies.to_hash.map { |name, value| "#{name}=#{value}" }.join("; ")
-    _status, headers, body = Rails.application.call(Rack::MockRequest.env_for(path, "HTTP_COOKIE" => cookie, "HTTP_HOST" => "www.example.com"))
-    body.each { }
+    env = { "HTTP_COOKIE" => cookie, "HTTP_HOST" => "www.example.com", "HTTP_RANGE" => range }.compact
+    _status, headers, body = Rails.application.call(Rack::MockRequest.env_for(path, env))
+    body.each { |piece| yield piece if block_given? }
     headers
   ensure
     body&.close
@@ -42,10 +40,21 @@ RSpec.describe "Stored files", type: :request do
       end
     end
 
-    it "serves a whole file in pieces, with the headers it always had, and leaves no temporary file" do
+    it "serves a whole file straight from storage, in pieces and through no temporary file" do
       stored_file, member = logo_with_member
       expected = stored_file.file.download
       refuse_whole_downloads
+      allow(Tempfile).to receive(:new).and_call_original
+      sign_in(member)
+
+      get served_path(stored_file)
+
+      expect(response.body.b).to eq(expected.b)
+      expect(Tempfile).not_to have_received(:new)
+    end
+
+    it "serves a whole file with the headers it always had" do
+      stored_file, member = logo_with_member
       sign_in(member)
 
       get served_path(stored_file)
@@ -57,12 +66,12 @@ RSpec.describe "Stored files", type: :request do
         expect(response.headers["Content-Disposition"]).to start_with("inline; filename=\"file.jpg\"")
         expect(response.headers["Cache-Control"]).to include("private", "no-store")
         expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
-        expect(response.body.b).to eq(expected.b)
-        expect(served_leftovers).to be_empty
+        expect(response.headers["Accept-Ranges"]).to eq("bytes")
+        expect(response.headers["Content-Range"]).to be_nil
       end
     end
 
-    it "serves several ranges as the whole file, in pieces" do
+    it "serves several ranges as the whole file, in pieces, under the same headers" do
       stored_file, member = logo_with_member
       expected = stored_file.file.download
       refuse_whole_downloads
@@ -70,9 +79,38 @@ RSpec.describe "Stored files", type: :request do
 
       get served_path(stored_file), headers: { "Range" => "bytes=0-9,20-29" }
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body.b).to eq(expected.b)
-      expect(served_leftovers).to be_empty
+      aggregate_failures do
+        expect(response).to have_http_status(:ok)
+        expect(response.body.b).to eq(expected.b)
+        expect(response.media_type).to eq("image/jpeg")
+        expect(response.headers["Content-Security-Policy"]).to eq(StoredFilesController::SANDBOX_POLICY)
+        expect(response.headers["Content-Disposition"]).to start_with("inline; filename=\"file.jpg\"")
+        expect(response.headers["Cache-Control"]).to include("private", "no-store")
+        expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+        expect(response.headers["Accept-Ranges"]).to eq("bytes")
+        expect(response.headers["Content-Range"]).to be_nil
+      end
+    end
+
+    it "reads a single range, even one covering the whole file, in pieces of a fixed size" do
+      stored_file, member = logo_with_member
+      expected = stored_file.file.download
+      stub_const("StoredFilesController::CHUNK_BYTES", 1000)
+      asked = []
+      allow_any_instance_of(ActiveStorage::Blob).to receive(:download_chunk).and_wrap_original { |original, range| original.call(range).tap { asked << range } }
+      sign_in(member)
+
+      get served_path(stored_file), headers: { "Range" => "bytes=0-" }
+
+      aggregate_failures do
+        expect(response).to have_http_status(:partial_content)
+        expect(response.headers["Content-Range"]).to eq("bytes 0-#{expected.bytesize - 1}/#{expected.bytesize}")
+        expect(response.body.b).to eq(expected.b)
+        expect(asked.size).to be > 1
+        expect(asked.map(&:size)).to all(be <= 1000)
+        expect(headers_the_app_sends(served_path(stored_file), range: "bytes=0-")["content-length"]).to eq(expected.bytesize.to_s)
+        expect(headers_the_app_sends(served_path(stored_file), range: "bytes=5-14")["content-length"]).to eq("10")
+      end
     end
 
     it "serves a ready file to someone the holder lets see it" do
@@ -314,11 +352,10 @@ RSpec.describe "Stored files", type: :request do
       expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(fixture_bytes("gps.jpg")))
     end
 
-    it "serves the original opened in pieces, never as one decrypted String, and leaves no temporary file" do
+    it "serves the original opened in pieces, never as one decrypted String" do
       stored_file, uploader = logo_with_member
       allow(StoredFile::Original).to receive(:decrypt).and_call_original
-      opened = nil
-      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { opened = it } }
+      allow(StoredFile::Original).to receive(:decrypt_file).and_call_original
       sign_in(uploader)
 
       get original_path_for(stored_file)
@@ -327,8 +364,19 @@ RSpec.describe "Stored files", type: :request do
         expect(StoredFile::Original).to have_received(:decrypt_file).once
         expect(StoredFile::Original).not_to have_received(:decrypt)
         expect(response.body.b).to eq(fixture_bytes("gps.jpg").b)
-        expect(opened.path).to be_nil
       end
+    end
+
+    it "keeps the decrypted original from having a name on disk while it is sent" do
+      stored_file, uploader = logo_with_member
+      named = nil
+      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { named = it.path } }
+      sign_in(uploader)
+      named_while_sent = []
+
+      headers_the_app_sends(original_path_for(stored_file)) { named_while_sent << File.exist?(named) }
+
+      expect(named_while_sent).to eq([ false ])
     end
 
     it "serves an SVG original's own bytes as original.svg" do
@@ -366,7 +414,22 @@ RSpec.describe "Stored files", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "answers not found, and logs a warning, for an original that no longer opens" do
+    it "answers not found, with no body, for an original whose sealed bytes fail their tag" do
+      stored_file, uploader = logo_with_member
+      sealed = StoredFile::Original.encrypt("bytes", stored_file_id: stored_file.id).b.tap { it.setbyte(-1, it.getbyte(-1) ^ 1) }
+      stored_file.original.blob.upload(StringIO.new(sealed))
+      stored_file.original.blob.update!(checksum: OpenSSL::Digest::MD5.base64digest(sealed), byte_size: sealed.bytesize)
+      allow(Rails.logger).to receive(:warn)
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).to be_empty
+      expect(Rails.logger).to have_received(:warn).with(/stored file #{stored_file.id}.*not ours, or changed/)
+    end
+
+    it "answers not found, with no body, for an original whose stored bytes changed after sealing" do
       stored_file, uploader = logo_with_member
       stored_file.original.blob.upload(StringIO.new("x" * 64))
       allow(Rails.logger).to receive(:warn)
@@ -375,7 +438,8 @@ RSpec.describe "Stored files", type: :request do
       get original_path_for(stored_file)
 
       expect(response).to have_http_status(:not_found)
-      expect(Rails.logger).to have_received(:warn).with(/stored file #{stored_file.id}/)
+      expect(response.body).to be_empty
+      expect(Rails.logger).to have_received(:warn).with(/stored file #{stored_file.id}.*changed in storage/)
     end
   end
 end

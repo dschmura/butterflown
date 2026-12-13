@@ -38,19 +38,26 @@ class StoredFilesController < ApplicationController
 
     case Rack::Utils.get_byte_ranges(request.headers["Range"], blob.byte_size)
     in [] then refuse_range(blob)
-    in [ range ] then send_bytes(blob.download_chunk(range), blob.content_type, disposition:, name: "file", range:, of: blob.byte_size)
+    in [ range ] then send_blob(blob, disposition:, range:)
     else send_blob(blob, disposition:)
     end
   end
 
-  # The whole file, a piece at a time through a temporary file, so a large one is never a String.
-  def send_blob(blob, disposition:)
-    served = Tempfile.new("stored_file_served", binmode: true)
-    blob.download { |piece| served.write(piece) }
-    send_tempfile(served, blob.content_type, disposition:, name: "file")
-  rescue StandardError
-    served&.close!
-    raise
+  # Straight from storage a piece at a time, so a large file or range is never one String.
+  def send_blob(blob, disposition:, range: nil)
+    length = range ? range.size : blob.byte_size
+    if range
+      response.status = :partial_content
+      response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{blob.byte_size}"
+    end
+    set_file_headers(blob.content_type, length, disposition:, name: "file")
+    self.response_body = Enumerator.new do |yielder|
+      if range
+        range.step(CHUNK_BYTES) { |from| yielder << blob.download_chunk(from..[ from + CHUNK_BYTES - 1, range.end ].min) }
+      else
+        blob.download { |piece| yielder << piece }
+      end
+    end
   end
 
   def refuse_range(blob)
@@ -73,24 +80,21 @@ class StoredFilesController < ApplicationController
 
   # Written by hand, not through ActiveStorage::Streaming, which would send the file's own name and turn on ActionController::Live.
   # Sandboxed whatever its type: no stored byte may run script from this origin.
-  def send_bytes(bytes, type, disposition:, name:, range: nil, of: nil)
-    if range
-      response.status = :partial_content
-      response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{of}"
-    end
+  def send_bytes(bytes, type, disposition:, name:)
     set_file_headers(type, bytes.bytesize, disposition:, name:)
     self.response_body = [ bytes ]
   end
 
-  # The body reads the tempfile in pieces, and the server's closing it deletes the file.
+  # The tempfile loses its name before a byte is sent, so a killed worker leaves no plaintext on disk.
   def send_tempfile(tempfile, type, disposition:, name:)
     tempfile.flush
+    tempfile.unlink
     set_file_headers(type, tempfile.size, disposition:, name:)
     pieces = Enumerator.new do |yielder|
       tempfile.rewind
       yielder << tempfile.read(CHUNK_BYTES) until tempfile.eof?
     end
-    self.response_body = Rack::BodyProxy.new(pieces) { tempfile.close! }
+    self.response_body = Rack::BodyProxy.new(pieces) { tempfile.close }
   end
 
   def set_file_headers(type, length, disposition:, name:)
