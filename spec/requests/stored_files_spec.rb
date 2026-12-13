@@ -18,17 +18,6 @@ RSpec.describe "Stored files", type: :request do
     end
   end
 
-  # The headers the app itself sends: the test client rewrites Content-Length to the body it read.
-  def headers_the_app_sends(path, range: nil, &)
-    cookie = cookies.to_hash.map { |name, value| "#{name}=#{value}" }.join("; ")
-    env = { "HTTP_COOKIE" => cookie, "HTTP_HOST" => "www.example.com", "HTTP_RANGE" => range }.compact
-    _status, headers, body = Rails.application.call(Rack::MockRequest.env_for(path, env))
-    body.each { |piece| yield piece if block_given? }
-    headers
-  ensure
-    body&.close
-  end
-
   describe "GET /files/:id" do
     it "tells the client the length of the file it sends, whole or as the original" do
       stored_file, member = logo_with_member
