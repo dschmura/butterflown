@@ -33,6 +33,107 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
     end
   end
 
+  # The cleaned file as the cleaner handed it, and the checksum of the file it wrote, taken before the caller discards it.
+  def watching_cleaned(&after)
+    seen = {}
+    allow(StoredFile::AudioCleaning).to receive(:clean).and_wrap_original do |original, *args, **options|
+      original.call(*args, **options).tap { |cleaned| seen.merge!(path: cleaned.path, checksum: Digest::MD5.file(cleaned.path).base64digest) }.tap { after&.call }
+    end
+    seen
+  end
+
+  it "uploads the cleaned file from its path, as the same bytes, and leaves no temporary file behind" do
+    seen = watching_cleaned
+    stored_file, revision = processing_recording("tagged.m4a")
+
+    stored_file.process(revision)
+
+    aggregate_failures do
+      expect(stored_file.reload.file.blob.checksum).to eq(seen.fetch(:checksum))
+      expect(File.exist?(seen.fetch(:path))).to be(false)
+    end
+  end
+
+  it "leaves no temporary file behind when the cleaned file is refused for its size" do
+    seen = watching_cleaned
+    workspace = create(:workspace, file_limits: { "audio" => { "size" => recording_bytes("tagged.m4a").bytesize } })
+    stored_file, revision = processing_recording("tagged.m4a", workspace:)
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", failure: "too_large")
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
+  it "leaves no temporary file behind when storing the cleaned file fails" do
+    seen = watching_cleaned
+    stored_file, revision = processing_recording("tagged.m4a")
+    allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(IOError, "storage went away")
+
+    expect { stored_file.process(revision) }.to raise_error(IOError)
+
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
+  it "leaves no temporary file behind when the job is to be retried" do
+    seen = watching_cleaned
+    stored_file, revision = processing_recording("tagged.m4a")
+    allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(HotCell::TransientFailure, "cell restarting")
+
+    expect { stored_file.process(revision) }.to raise_error(HotCell::TransientFailure)
+
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
+  describe "#opened_original" do
+    it "opens the sealed original into a temporary file and answers its bytes" do
+      stored_file = ready_stored_file(workspace: create(:workspace))
+
+      opened = stored_file.opened_original
+
+      expect(opened.read).to eq(fixture_bytes("gps.jpg"))
+    ensure
+      opened&.close!
+    end
+
+    it "is unreadable when no original is attached" do
+      stored_file = ready_stored_file(workspace: create(:workspace))
+      stored_file.original.purge
+
+      expect { stored_file.reload.opened_original }.to raise_error(StoredFile::Original::Unreadable, /no original/)
+    end
+
+    it "is unreadable when the stored bytes no longer match their checksum" do
+      stored_file = ready_stored_file(workspace: create(:workspace))
+      stored = ActiveStorage::Blob.service.path_for(stored_file.original.key)
+      File.binwrite(stored, File.binread(stored).reverse)
+
+      expect { stored_file.opened_original }.to raise_error(StoredFile::Original::Unreadable, /changed in storage/)
+    end
+
+    it "is closed after a copy has read it" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy = create(:stored_file, state: "processing", copied_from: source, workspace: source.workspace, uploader: source.uploader, kind: source.kind)
+      opened = nil
+      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { opened = it } }
+
+      copy.process(copy.revision)
+
+      expect(copy.reload.state).to eq("ready")
+      expect(opened.path).to be_nil
+    end
+  end
+
+  it "leaves no temporary file behind when a later edit wins the row" do
+    stored_file, revision = processing_recording("tagged.m4a")
+    seen = watching_cleaned { stored_file.bump_revision! }
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.state).to eq("processing")
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
   it "seals the recording's original as it was uploaded" do
     stored_file, revision = processing_recording("tagged.m4a")
 

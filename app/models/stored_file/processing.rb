@@ -37,6 +37,17 @@ class StoredFile < ApplicationRecord
 
     def bump_revision! = increment!(:revision, touch: true)
 
+    # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
+    def opened_original
+      raise Original::Unreadable, "no original attached" unless original.attached?
+
+      opened = nil
+      original.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
+      opened
+    rescue ActiveStorage::IntegrityError
+      raise Original::Unreadable, "changed in storage"
+    end
+
     # The raw upload and the type its bytes are, for an image still waiting or processing; else nil.
     def preview_upload
       return unless kind == "image" && upload.attached? && upload.content_type != "application/pdf" && state.in?(%w[waiting processing])
@@ -107,7 +118,7 @@ class StoredFile < ApplicationRecord
       recorded = details_from(rewound(source), file_type) if file_type == :audio
       cleaned = cleaned_from(rewound(source), file_type)
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
-      return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
+      return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if file_type == :audio
@@ -116,6 +127,8 @@ class StoredFile < ApplicationRecord
 
       upload.purge
       refresh_holder
+    ensure
+      cleaned&.discard
     end
 
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
@@ -165,13 +178,7 @@ class StoredFile < ApplicationRecord
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
-    def duration_of(cleaned)
-      Tempfile.create([ "cleaned", ".#{cleaned.extension}" ], binmode: true) do |file|
-        file.write(cleaned.bytes)
-        file.flush
-        AudioCleaning.duration(file.path)
-      end
-    end
+    def duration_of(cleaned) = AudioCleaning.duration(cleaned.path)
 
     # An SVG is drawn as an image, so it takes the image file type too.
     def kind_file_type = kind.to_sym
@@ -261,15 +268,10 @@ class StoredFile < ApplicationRecord
     def each_chunk_to_process(&)
       return upload.download(&) if upload.attached?
 
-      copied_from.original.open do |sealed|
-        opened = Original.decrypt_file(sealed, stored_file_id: copied_from.id)
-        opened.each(nil, Original::CHUNK_BYTES, &)
-      ensure
-        opened&.close!
-      end
-    # Opening checks the stored bytes against their checksum first: a changed original is unreadable either way.
-    rescue ActiveStorage::IntegrityError
-      raise Original::Unreadable, "changed in storage"
+      opened = copied_from.opened_original
+      opened.each(nil, Original::CHUNK_BYTES, &)
+    ensure
+      opened&.close!
     end
 
     def rewound(source)
@@ -282,8 +284,10 @@ class StoredFile < ApplicationRecord
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
     def made_blobs(cleaned, source)
       original = sealed_from(source)
-      file = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(cleaned.bytes), filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
-                                                    identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      file = cleaned.reading do |io|
+        ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
+                                               identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      end
       if kind == "image"
         SIZES.each { |width| file.variant(sized_to(width)).processed }
         cropped(file)&.then { |cropping| file.variant(cropping).processed }

@@ -52,16 +52,19 @@ class StoredFile < ApplicationRecord
 
     # No container is trusted: the sound is decoded to a WAV, whose length is its sample count, and encoded afresh from that.
     def encoded(path, index, seconds)
+      output = Tempfile.create([ "cleaned", ".m4a" ]).tap(&:close).path
+      cleaned = nil
       Dir.mktmpdir("recording") do |directory|
         decoded = File.join(directory, "decoded.wav")
-        output = File.join(directory, "file.m4a")
         StoredFile::MediaTools.ffmpeg(path, decoded, [ "-map", "0:a:#{index}", *STRIPPING, "-t", (seconds + MEASURE_SLACK).to_s, *DECODE ])
         raise Refused.new(:too_long) if duration(decoded) > seconds
 
         StoredFile::MediaTools.ffmpeg(decoded, output, [ "-map", "0:a:0", *STRIPPING, "-t", seconds.to_s, *ENCODE ])
         verify!(output, seconds)
-        Cleaned.new(bytes: File.binread(output), content_type: "audio/mp4", extension: "m4a", width: nil, height: nil)
+        cleaned = Cleaned.new(path: output, content_type: "audio/mp4", extension: "m4a", width: nil, height: nil)
       end
+    ensure
+      FileUtils.rm_f(output) unless cleaned
     end
 
     # The output is one audio stream within its length, with no tag the container did not write itself and none exiftool reads.
