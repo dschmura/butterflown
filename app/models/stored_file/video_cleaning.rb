@@ -64,7 +64,7 @@ class StoredFile < ApplicationRecord
       verify!(output, seconds:, short_side:, fps:)
       cleaned = Cleaned.new(path: output, content_type: "video/mp4", extension: "mp4", width:, height:)
     ensure
-      FileUtils.rm_f(output) unless cleaned
+      FileUtils.rm_f(output) if output && !cleaned
     end
 
     # The rate the clip claims, at most the limit; the limit when it claims none or under a frame a second.
