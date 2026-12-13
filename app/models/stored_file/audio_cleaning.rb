@@ -7,6 +7,8 @@ class StoredFile < ApplicationRecord
     KEPT_TAGS = %w[encoder major_brand minor_version compatible_brands handler_name vendor_id language].freeze
     # What exiftool must not find in the output: where it was made, who made it and what they wrote about it.
     LEFTOVER_DETAILS = %w[gps_latitude gps_longitude author title description location keywords copyright event].freeze
+    # What ffmpeg itself writes: its muxer, Lavf, or its codec library and encoder, Lavc libx264, each with a version or not.
+    FFMPEG_ENCODER = /\A(?:Lavf(?:\d+\.\d+\.\d+)?|Lavc(?:\d+\.\d+\.\d+)? \w+)\z/
     STRIPPING = %w[-map_metadata -1 -map_chapters -1 -fflags +bitexact].freeze
     DECODE = %w[-ac 2 -ar 48000 -c:a pcm_s16le -f wav].freeze
     ENCODE = %w[-c:a aac -b:a 160k -ac 2 -movflags +faststart -f ipod].freeze
@@ -87,7 +89,7 @@ class StoredFile < ApplicationRecord
       tags.nil? || (tags.is_a?(Hash) && tags.all? { |key, value| kept_tag?(key.to_s.downcase, value) })
     end
 
-    def kept_tag?(key, value) = KEPT_TAGS.include?(key) && (key != "encoder" || value.to_s.start_with?("Lav"))
+    def kept_tag?(key, value) = KEPT_TAGS.include?(key) && (key != "encoder" || FFMPEG_ENCODER.match?(value.to_s))
 
     def audio_streams(report)
       Array(report["streams"]).select { it["codec_type"] == "audio" }
