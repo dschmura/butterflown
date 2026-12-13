@@ -113,6 +113,14 @@ RSpec.describe Workspace, type: :model do
   end
 
   describe "file_limits validation" do
+    it "does not check what is stored for a file type the app turned off, so a hidden row cannot block a save" do
+      workspace = create(:workspace)
+      workspace.update_column(:file_limits, { "video" => { "size" => StoredFiles.config.video[:size] + 1 } })
+      workspace.file_limits = workspace.file_limits.merge("pdf" => { "size" => 1.megabyte })
+
+      expect(workspace).to be_valid
+    end
+
     it "accepts an empty hash, a lowered value and a file type turned off" do
       workspace = build(:workspace, file_limits: { "image" => { "size" => 1 }, "pdf" => { "enabled" => false } })
 

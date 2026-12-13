@@ -42,6 +42,7 @@ class Workspace < ApplicationRecord
       own_file_limits.each do |file_type, limits|
         ceilings = StoredFiles.config[file_type.to_sym]
         next file_limit_error(:unknown_file_type, file_type:) unless ceilings.is_a?(Hash)
+        next if ceilings[:enabled] == false
 
         limits.each { |key, value| check_file_limit(file_type, key, value, ceilings[key.to_sym]) }
       end
