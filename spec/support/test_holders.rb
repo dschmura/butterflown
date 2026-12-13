@@ -8,6 +8,7 @@ class TestHolder < ApplicationRecord
 
   holds_file :recording, kinds: %i[audio video]
   holds_file :picture, kinds: %i[image]
+  holds_file :caption, kinds: %i[caption]
 
   def workspace_file_limits_apply? = true
 end
@@ -23,7 +24,7 @@ class TestHolderSlotUploadsController < ApplicationController
 
   private
 
-  def slot_holder = TestHolder.where(workspace: @workspace).find(params[:test_holder_id])
+  def slot_holder = TestHolder.where(workspace: [ @workspace, nil ]).find(params[:test_holder_id])
 end
 
 # Made after the schema load, which would drop it, and dropped after the run, so no schema dump ever sees it.
