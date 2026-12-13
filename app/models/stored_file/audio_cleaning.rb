@@ -25,7 +25,7 @@ class StoredFile < ApplicationRecord
       Tempfile.create("recording", binmode: true) do |source|
         IO.copy_stream(io, source)
         source.flush
-        raise Refused.new(:not_allowed) unless StoredFile::CONTENT_TYPES_BY_KIND.fetch("audio").include?(sniffed_type(source))
+        raise Refused.new(:not_allowed) unless StoredFile::CONTENT_TYPES_BY_KIND.fetch("audio").include?(StoredFile::Cleaning.sniffed_type(source))
 
         report = StoredFile::MediaTools.probe(source.path)
         audio = audio_streams(report)
@@ -99,12 +99,6 @@ class StoredFile < ApplicationRecord
       [ report.dig("format", "duration"), *audio.map { it["duration"] } ].filter_map { Float(it, exception: false) }.max || 0.0
     end
 
-    # What the bytes are, whatever they were named: the name is never given to Marcel, which would fall back to it.
-    def sniffed_type(source)
-      source.rewind
-      Marcel::MimeType.for(source)
-    end
-
-    private_class_method :encoded, :verify!, :only_kept_tags?, :kept_tag?, :audio_streams, :length_of, :sniffed_type
+    private_class_method :encoded, :verify!, :only_kept_tags?, :kept_tag?, :audio_streams, :length_of
   end
 end
