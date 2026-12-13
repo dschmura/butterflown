@@ -343,13 +343,28 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(reasons).to all(eq(:not_cleaned))
     end
 
-    it "refuses as not_cleaned an output exiftool still finds a position in" do
-      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
+    # Writes an XMP position, which ffprobe never reads, into the given encodes' MP4s as ffmpeg finishes each; answers each planted file's tags.
+    def planting_a_position_in(*encodes)
+      count = 0
+      planted = []
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+        original.call(source, output, args).tap do
+          next unless output.end_with?(".mp4") && encodes.include?(count += 1)
+
+          system("exiftool", "-q", "-overwrite_original", "-XMP-exif:GPSLatitude=12.34", "-XMP-exif:GPSLatitudeRef=N", output, exception: true)
+          planted << exiftool_keys(output)
+        end
+      end
+      planted
+    end
+
+    it "refuses as not_cleaned an output exiftool still finds a position in, where ffprobe sees none" do
+      planted = planting_a_position_in(1)
 
       reason = refusal_reason("tracks.mov")
 
+      expect(planted).to match([ include("XMP-exif:GPSLatitude") ])
       expect(reason).to eq(:not_cleaned)
-      expect(StoredFile::Details).to have_received(:read_checked).with(end_with(".mp4"))
     end
 
     it "refuses as not_cleaned an output still carrying a tag the container did not write" do
@@ -397,7 +412,7 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
         original.call(*args, **options) { |file| made << file.path and block.call(file) }
       end
       allow(Dir).to receive(:mktmpdir).and_wrap_original { |original, *args, &block| original.call(*args) { |directory| made << directory and block.call(directory) } }
-      allow(StoredFile::Details).to receive(:read_checked).and_return({}, { "gps_latitude" => 12.34 }, {})
+      planting_a_position_in(2)
 
       cleaned = clean("tracks.mov")
       refused = [ refusal_reason("tracks.mov"), refusal_reason("squeezed.mp4", seconds: 3) ]

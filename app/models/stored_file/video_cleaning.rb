@@ -7,7 +7,7 @@ class StoredFile < ApplicationRecord
     # Marcel names Matroska bytes application/x-matroska unless it is given a .mkv name, which it never is here.
     SNIFFED_TYPES = (StoredFile::VIDEO_CONTENT_TYPES + %w[application/x-matroska]).freeze
     Media = StoredFile::MediaCleaning
-    # The rate cap holds ten minutes of 1080p60 under the 500 MiB limit; -a53cc 0 keeps a source's closed captions out.
+    # The rate cap holds ten minutes of 1080p60 under the 500 MiB limit; -a53cc 0 asks libx264 not to write a source's captions back.
     ENCODE = %w[
       -c:v libx264 -preset veryfast -crf 23 -maxrate 6M -bufsize 12M -profile:v high -pix_fmt yuv420p -a53cc 0 -c:a aac -b:a 160k -ac 2 -dn -sn
       -movflags +faststart -f mp4
