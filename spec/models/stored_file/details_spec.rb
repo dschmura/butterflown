@@ -142,6 +142,54 @@ RSpec.describe StoredFile::Details do
     end
   end
 
+  describe ".read" do
+    def id3_frame(id, text) = id.b + [ text.bytesize + 1 ].pack("N") + "\x00\x00\x00".b + text.b
+
+    def mp3_tagged_with(directory, artist:, title:)
+      frames = id3_frame("TPE1", artist) + id3_frame("TIT2", title)
+      File.join(directory, "tone.mp3").tap { File.binwrite(it, "ID3\x03\x00\x00".b + synchsafe(frames.bytesize) + frames + "\xFF\xFB\x90\x00".b + ("\x00".b * 413)) }
+    end
+
+    def synchsafe(number) = [ (number >> 21) & 0x7F, (number >> 14) & 0x7F, (number >> 7) & 0x7F, number & 0x7F ].pack("C4")
+
+    it "reads a photo's fields from its path, with no file name" do
+      details = described_class.read(Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s)
+
+      expect(details).to include("gps_latitude" => 12.5, "title" => "Harbour at dusk")
+      expect(details).not_to have_key("filename")
+    end
+
+    it "reads nothing from a file with no tag it keeps" do
+      Dir.mktmpdir do |directory|
+        path = File.join(directory, "notes.txt").tap { File.write(it, "plain words") }
+
+        expect(described_class.read(path)).to eq({})
+      end
+    end
+
+    it "reads the artist and title of a recording, a type extract does not take" do
+      Dir.mktmpdir do |directory|
+        path = mp3_tagged_with(directory, artist: "Planted_artist", title: "Planted_title")
+
+        expect(described_class.read(path)).to include("author" => "Planted_artist", "title" => "Planted_title")
+      end
+    end
+
+    it "lets a cell that is restarting through, so the job retries" do
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::TransientFailure)
+
+      expect { described_class.read(Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s) }.to raise_error(HotCell::TransientFailure)
+    end
+
+    it "records nothing, without raising, for any other failure" do
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::PermanentFailure)
+
+      expect(described_class.read(Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s)).to eq({})
+    end
+  end
+
   describe ".text" do
     it "turns a control character, an override and an isolate into spaces" do
       expect(described_class.text("Sales\u0007rose\u202Eslowly\u2066all\u202Ayear")).to eq("Sales rose slowly all year")
