@@ -575,10 +575,6 @@ RSpec.describe StoredFile::ProcessJob do
     expect(stored_file.reload.public_variant).to be_nil
   end
 
-  it "runs on the stored_files queue" do
-    expect(described_class.new.queue_name).to eq("stored_files")
-  end
-
   it "runs one job at a time for each stored file" do
     stored_file = create(:stored_file)
 
@@ -595,5 +591,21 @@ RSpec.describe StoredFile::ProcessJob do
     stored_file.destroy!
 
     expect { perform_enqueued_jobs(only: described_class) }.not_to raise_error
+  end
+
+  it "queues a recording on stored_files_media, and any other kind on stored_files" do
+    stored_files = %w[audio video image pdf].index_with { |kind| create(:stored_file, kind:) }
+
+    queued = stored_files.transform_values { |stored_file| described_class.perform_later(stored_file, 1).queue_name }
+
+    expect(queued).to eq("audio" => "stored_files_media", "video" => "stored_files", "image" => "stored_files", "pdf" => "stored_files")
+  end
+
+  it "has a worker of its own, one thread, polling stored_files_media in every environment" do
+    queue_config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))
+
+    polling = %w[development test production].map { |environment| queue_config.fetch(environment).fetch("workers").select { Array(it["queues"]).include?("stored_files_media") } }
+
+    expect(polling.map { |workers| workers.map { it.values_at("queues", "threads") } }).to all(eq([ [ [ "stored_files_media" ], 1 ] ]))
   end
 end
