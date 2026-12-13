@@ -100,14 +100,26 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(streams_of(cleaned.path)).to eq([ %w[video h264] ])
     end
 
-    it "tonemaps an HDR clip to 8-bit bt709 wherever ffmpeg has zscale, and never skips that in CI" do
-      zscale = StoredFile::MediaTools.tonemapping?
-      skip "this ffmpeg has no zscale (it was built without zimg); the cell's and CI's Debian ffmpeg have it" unless zscale || ENV["CI"]
+    it "tonemaps an HDR clip, and an HDR10 one carrying mastering and light-level metadata, to 8-bit bt709 wherever ffmpeg has zscale, and never skips that in CI" do
+      ffmpeg_can_tonemap = StoredFile::MediaTools.tonemapping?
+      skip "this ffmpeg has no zscale (it was built without zimg); the cell's and CI's packaged ffmpeg have it" unless ffmpeg_can_tonemap || ENV["CI"].present?
 
-      cleaned = zscale && clean("hdr.mp4")
+      cleaned = ffmpeg_can_tonemap && %w[hdr.mp4 hdr10.mp4].map { clean(it) }
 
-      expect(zscale).to be(true), "CI's ffmpeg must have zscale, or HDR tonemapping goes unproven"
-      expect(full_probe(cleaned.path)["streams"].first.values_at("pix_fmt", "color_primaries", "color_transfer")).to eq(%w[yuv420p bt709 bt709])
+      expect(ffmpeg_can_tonemap).to be(true), "CI's ffmpeg must have zscale, or HDR tonemapping goes unproven"
+      expect(cleaned.map { full_probe(it.path)["streams"].first.values_at("pix_fmt", "color_primaries", "color_transfer") }).to all(eq(%w[yuv420p bt709 bt709]))
+    end
+
+    it "keeps the mastering-display and light-level side data an encoder may carry over from HDR10, and refuses any other" do
+      kept = [ { "side_data_type" => "Mastering display metadata" }, { "side_data_type" => "Content light level metadata" } ]
+      other = [ { "side_data_type" => "Spherical Mapping" } ]
+
+      reasons = [ kept, other ].map do |side_data|
+        change_output_report { |report| output_video(report)["side_data_list"] = side_data }
+        refusal_reason("tracks.mov")
+      end
+
+      expect(reasons).to eq([ nil, :not_cleaned ])
     end
 
     it "refuses an HDR clip as media_tool_missing where ffmpeg cannot tonemap, encoding nothing" do

@@ -13,6 +13,8 @@ class StoredFile < ApplicationRecord
     LENGTH_SLACK = 1
     # "1080p" is a frame of 1920 by 1080 either way up: the long side is bound as well as the short one.
     WIDESCREEN = Rational(16, 9)
+    # Debian's ffmpeg carries an HDR10 source's display description into the output; nothing else, a rotation above all, may stay.
+    KEPT_SIDE_DATA = [ "Mastering display metadata", "Content light level metadata" ].freeze
     # PQ and HLG are HDR; zscale makes them linear light, tonemap brings them into SDR, and zscale writes bt709.
     HDR_TRANSFERS = %w[smpte2084 arib-std-b67].freeze
     TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv".freeze
@@ -116,7 +118,7 @@ class StoredFile < ApplicationRecord
       lengths = [ report.dig("format", "duration"), *report["streams"].map { it["duration"] } ].compact.map { Float(it) }
       sides = [ Integer(video["width"]), Integer(video["height"]) ]
       sides.min <= short_side && sides.max <= long_side(short_side) && Rational(video["r_frame_rate"]) <= fps &&
-        lengths.any? && lengths.all? { it <= seconds + LENGTH_SLACK } && Array(video["side_data_list"]).empty?
+        lengths.any? && lengths.all? { it <= seconds + LENGTH_SLACK } && Array(video["side_data_list"]).all? { it.is_a?(Hash) && KEPT_SIDE_DATA.include?(it["side_data_type"]) }
     end
 
     def streams_of(report, type)
