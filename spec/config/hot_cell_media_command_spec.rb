@@ -33,6 +33,32 @@ RSpec.describe "The media command" do
 
     answer = in_bare_ruby("require 'json'; print JSON.generate(StoredFilesMediaCommand.answered(JSON.parse(%q(#{printed}))))")
 
-    expect(JSON.parse(answer)).to eq("format" => { "format_name" => "mp3" }, "streams" => [ { "index" => 0, "codec_type" => "audio" } ])
+    expect(JSON.parse(answer)).to eq("format" => { "format_name" => "mp3" }, "streams" => [ { "index" => 0, "codec_type" => "audio" } ], "chapters" => [])
+  end
+
+  it "keeps a stream's average frame rate and each chapter's times and tags, which name the uploader's own words" do
+    printed = %q({"format":{},"streams":[{"avg_frame_rate":"30/1","r_frame_rate":"1000/1"}],"chapters":[{"id":1,"time_base":"1/1000","start_time":"0.000000","end_time":"1.000000","tags":{"title":"Opening"}}]})
+
+    answer = in_bare_ruby("require 'json'; print JSON.generate(StoredFilesMediaCommand.answered(JSON.parse(%q(#{printed}))))")
+
+    expect(JSON.parse(answer)).to eq("format" => {}, "streams" => [ { "avg_frame_rate" => "30/1", "r_frame_rate" => "1000/1" } ],
+                                     "chapters" => [ { "start_time" => "0.000000", "end_time" => "1.000000", "tags" => { "title" => "Opening" } } ])
+  end
+
+  it "refuses chapters that are not a list of objects" do
+    results = [ %q({"format":{},"streams":[],"chapters":{}}), %q({"format":{},"streams":[],"chapters":[1]}) ].map do |printed|
+      in_bare_ruby("require 'json'; begin; StoredFilesMediaCommand.answered(JSON.parse(%q(#{printed}))); print 'allowed'; rescue StoredFilesMediaCommand::Refusal; print 'refused'; end")
+    end
+
+    expect(results).to all(eq("refused"))
+  end
+
+  it "seeks only to a plain number of seconds, and turns off only the encoder's closed captions" do
+    allowed = [ %w[-ss 1], %w[-ss 0], %w[-ss 0.5], %w[-a53cc 0] ]
+    refused = [ %w[-ss -1], %w[-ss 00:00:01], %w[-ss 1e3], %w[-ss .5], %w[-ss 1.], %w[-ss 1s], %w[-ss +1], %w[-a53cc 1], %w[-a53cc -1] ]
+
+    results = (allowed + refused).map { |args| in_bare_ruby("begin; StoredFilesMediaCommand.ffmpeg('/in', '/out', #{(args + %w[-f mp4]).inspect}); print 'allowed'; rescue StoredFilesMediaCommand::Refusal; print 'refused'; end") }
+
+    expect(results).to eq(([ "allowed" ] * allowed.size) + ([ "refused" ] * refused.size))
   end
 end

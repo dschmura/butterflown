@@ -54,7 +54,7 @@ RSpec.describe "The media cell's operations" do
     media_operations.each { |operation| expect(operation.limits.clamped_to(ceiling).to_h).to eq(operation.limits.to_h) }
   end
 
-  it "probes with ffprobe's JSON of the format and streams, on the input's own descriptor" do
+  it "probes with ffprobe's JSON of the format, streams and chapters, on the input's own descriptor" do
     instance = probe_operation.new
     passes = []
     commands = tool_answering(instance, { format: {}, streams: [] }.to_json, passes:)
@@ -64,19 +64,21 @@ RSpec.describe "The media cell's operations" do
     end
 
     expect(commands.first).to eq([ "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", media_demuxers, "-codec_whitelist", media_decoders,
-                                    "-print_format", "json", "-show_format", "-show_streams", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
+                                    "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
     expect(passes).to eq([ [ descriptor ] ])
   end
 
-  it "answers only the format and stream fields cleaning reads" do
+  it "answers only the format, stream and chapter fields cleaning reads" do
     format = { format_name: "mov,mp4", duration: "2.0", bit_rate: "128000", tags: { title: "Song" }, filename: "/dev/fd/5", probe_score: 100 }
     stream = { index: 0, codec_type: "audio", codec_name: "aac", channels: 2, channel_layout: "stereo", duration: "2.0",
-               r_frame_rate: "0/0", disposition: { default: 1 }, tags: { handler_name: "Sound" }, extradata_size: 2, time_base: "1/44100" }
+               r_frame_rate: "0/0", avg_frame_rate: "0/0", disposition: { default: 1 }, tags: { handler_name: "Sound" }, extradata_size: 2, time_base: "1/44100" }
+    chapter = { id: 0, time_base: "1/1000", start: 0, start_time: "0.000000", end: 1000, end_time: "1.000000", tags: { title: "Opening" } }
 
-    answer = probed({ format:, streams: [ stream ] }.to_json)
+    answer = probed({ format:, streams: [ stream ], chapters: [ chapter ] }.to_json)
 
     expect(answer).to eq("format" => format.except(:filename, :probe_score).deep_stringify_keys,
-                         "streams" => [ stream.except(:extradata_size, :time_base).deep_stringify_keys ])
+                         "streams" => [ stream.except(:extradata_size, :time_base).deep_stringify_keys ],
+                         "chapters" => [ chapter.slice(:start_time, :end_time, :tags).deep_stringify_keys ])
   end
 
   it "reads ffprobe's JSON when a key is repeated, as a WAV naming its title twice makes it" do
@@ -106,6 +108,18 @@ RSpec.describe "The media cell's operations" do
 
     expect(answer["streams"]).to contain_exactly(include("codec_type" => "audio", "channels" => 2))
     expect(answer["format"]).to include("tags" => include("title" => "Song")).and(satisfy { (it.keys - StoredFilesMediaProbe::FORMAT_FIELDS).empty? })
+  end
+
+  it "probes a real video's chapters and average frame rate with the cell's own ffprobe run" do
+    answer = with_generated_tone do |_tone, directory|
+      chapters = File.join(directory, "chapters.txt")
+      File.write(chapters, ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=Opening\n")
+      video = generated(directory, "chapters.mp4", "-f", "lavfi", "-i", "testsrc=duration=1:size=16x16:rate=10", "-i", chapters, "-map", "0", "-map_chapters", "1")
+      File.open(video, "rb") { probe_operation.new.perform([ HotCell::Input.new(it) ], []) }
+    end
+
+    expect(answer["chapters"]).to match([ { "start_time" => "0.000000", "end_time" => "0.500000", "tags" => { "title" => "Opening" } } ])
+    expect(answer["streams"]).to include(include("codec_type" => "video", "avg_frame_rate" => "10/1"))
   end
 
   it "takes no options" do
@@ -158,7 +172,7 @@ RSpec.describe "The media cell's operations" do
   end
 
   it "accepts each filter, format and switch cleaning may use" do
-    filters = "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable,scale=640:-2,fps=30,transpose=1,setsar=1"
+    filters = "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable,scale=640:-2,fps=30,transpose=1,setsar=1,sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL"
 
     expect(ffmpeg_commands({ args: [ "-vf", filters, "-an", "-vn", "-f", "mp4" ] }).size).to eq(1)
     %w[mp4 ipod mp3 webvtt image2 wav].each { |format| expect(ffmpeg_commands({ args: [ "-f", format ] }).size).to eq(1) }
@@ -292,6 +306,22 @@ RSpec.describe "The media cell's operations" do
     expect(cleaned["streams"]).to match([ include("codec_name" => "h264", "width" => 1280, "height" => 720), include("codec_name" => "aac") ])
   end
 
+  it "takes one PNG frame a second into a video, the poster's seek" do
+    poster = with_generated_tone do |_tone, directory|
+      video = generated(directory, "video.mp4", "-f", "lavfi", "-i", "testsrc=duration=2:size=16x16:rate=10", "-c:v", "libx264")
+      File.open(video, "rb") do |source|
+        File.open(File.join(directory, "poster"), "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: %w[-ss 1 -frames:v 1 -c:v png -f image2]) }
+      end
+      File.binread(File.join(directory, "poster"))
+    end
+
+    expect(Marcel::MimeType.for(StringIO.new(poster))).to eq("image/png")
+  end
+
+  it "accepts the bit rate cap video cleaning encodes under" do
+    expect(ffmpeg_commands({ args: %w[-maxrate 6M -bufsize 12M -f mp4] }).size).to eq(1)
+  end
+
   def media_dockerfile = Rails.root.join("hotcell/media/Dockerfile").read
 
   it "builds an image that holds ffmpeg and exiftool, checks both, and copies only the media cell's own code" do
@@ -299,7 +329,8 @@ RSpec.describe "The media cell's operations" do
     installed = dockerfile.scan(/apt-get install -y --no-install-recommends ([^&]+)&&/).flatten.flat_map(&:split)
 
     expect(installed).to contain_exactly("ffmpeg", "libimage-exiftool-perl")
-    expect(dockerfile).to include("ffmpeg -version", "exiftool -ver", "-h encoder=libx264 | grep -q '^Encoder libx264 '", "-h encoder=aac | grep -q '^Encoder aac '")
+    expect(dockerfile).to include("ffmpeg -version", "exiftool -ver", "-h encoder=libx264 | grep -q '^Encoder libx264 '", "-h encoder=aac | grep -q '^Encoder aac '",
+                                  "-h filter=zscale | grep -q '^Filter zscale'")
     expect(dockerfile.scan(/^COPY .*/)).to eq([ "COPY --chown=hotcell:hotcell Gemfile* ./", "COPY media/config.rb /hotcell/config.rb",
                                                 "COPY media/operations/ /hotcell/operations/" ])
   end
