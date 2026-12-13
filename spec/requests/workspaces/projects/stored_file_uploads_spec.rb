@@ -209,9 +209,10 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
 
-    expect(limits[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf image/svg+xml])
-    expect(limits.slice(:image, :pdf, :svg)).to eq(image: StoredFiles.config.image[:size], pdf: StoredFiles.config.pdf[:size],
-                                                   svg: StoredFiles.config.svg[:size])
+    expect(limits[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf image/svg+xml] +
+                                        StoredFile::AUDIO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys)
+    expect(limits.slice(:image, :pdf, :svg, :audio)).to eq(image: StoredFiles.config.image[:size], pdf: StoredFiles.config.pdf[:size],
+                                                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size])
   end
 
   it "refuses a PDF one byte over the size it states to the editor" do
@@ -232,6 +233,106 @@ RSpec.describe "Project stored file uploads", type: :request do
     upload(project, content_type: "image/png", byte_size: stated + 1)
 
     expect(response).to have_http_status(:unprocessable_content)
+  end
+
+  describe "a recording" do
+    it "creates a waiting audio file for an MP3 declared audio/mpeg, named upload" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      upload(project, filename: "standup.mp3", content_type: "audio/mpeg", byte_size: 3.megabytes)
+
+      stored_file = StoredFile.last
+      expect(response).to have_http_status(:ok)
+      expect(stored_file).to have_attributes(state: "waiting", kind: "audio", uploader: user, workspace: project.workspace)
+      expect(stored_file.upload.blob.filename.to_s).to eq("upload")
+      expect(response.body).not_to include("standup")
+    end
+
+    it "creates a waiting audio file for a WAV declared audio/wav, stored under the type Marcel knows" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      upload(project, filename: "take.wav", content_type: "audio/wav", byte_size: 3.megabytes)
+
+      expect(response).to have_http_status(:ok)
+      expect(StoredFile.last).to have_attributes(kind: "audio", state: "waiting")
+      expect(StoredFile.last.upload.blob.content_type).to eq("audio/x-wav")
+    end
+
+    StoredFile::AUDIO_TYPE_ALIASES.each do |declared, canonical|
+      it "stores a recording a browser declares as #{declared} under #{canonical}" do
+        user, project = project_with(role: "editor")
+        sign_in(user)
+
+        upload(project, filename: "a", content_type: declared, byte_size: 1.kilobyte)
+
+        expect(StoredFile.last).to have_attributes(kind: "audio", state: "waiting")
+        expect(StoredFile.last.upload.blob.content_type).to eq(canonical)
+      end
+    end
+
+    it "accepts a recording declared at the configured audio size" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      upload(project, content_type: "audio/mpeg", byte_size: StoredFiles.config.audio[:size])
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "refuses a recording declared over 100 MB, creating nothing" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "audio/wav", byte_size: 100.megabytes + 1) }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.too_large", max: "100 MB"))
+    end
+
+    it "answers the turned-off refusal with the audio label when the workspace turned audio off" do
+      user, project = project_with(role: "editor")
+      project.workspace.update!(file_limits: { "audio" => { "enabled" => false } })
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "audio/x-m4a", byte_size: 1.kilobyte) }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: "Audio"))
+    end
+
+    it "takes a PNG still when audio alone is off" do
+      user, project = project_with(role: "editor")
+      project.workspace.update!(file_limits: { "audio" => { "enabled" => false } })
+      sign_in(user)
+
+      upload(project, byte_size: 1.kilobyte)
+
+      expect(StoredFile.last).to have_attributes(kind: "image")
+    end
+
+    it "leaves audio out of the editor's types and sizes it 0 when the workspace turned audio off" do
+      project = create(:project)
+      project.workspace.update!(file_limits: { "audio" => { "enabled" => false } })
+
+      limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
+
+      expect(limits[:types]).not_to include("audio/mpeg", "audio/wav")
+      expect(limits[:audio]).to eq(0)
+    end
+
+    it "states the workspace's lowered audio size to the editor, and the route refuses one byte over it" do
+      user, project = project_with(role: "editor")
+      project.workspace.update!(file_limits: { "audio" => { "size" => 2_000_000 } })
+      sign_in(user)
+
+      stated = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)[:audio]
+      upload(project, content_type: "audio/mpeg", byte_size: stated + 1)
+
+      expect(stated).to eq(2_000_000)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
   end
 
   describe "a workspace's own file limits" do
@@ -349,8 +450,9 @@ RSpec.describe "Project stored file uploads", type: :request do
     it "gives the editor the app's own limits when it is asked for none" do
       limits = Workspaces::Projects::StoredFileUploadsController.editor_limits
 
-      expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES, image: StoredFiles.config.image[:size],
-                           pdf: StoredFiles.config.pdf[:size], svg: StoredFiles.config.svg[:size])
+      expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys,
+                           image: StoredFiles.config.image[:size], pdf: StoredFiles.config.pdf[:size],
+                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size])
     end
 
     it "still says the type is not allowed for a type the route never takes, whatever is turned off" do
@@ -389,9 +491,10 @@ RSpec.describe "Project stored file uploads", type: :request do
       project.workspace.update!(file_limits: { "image" => { "enabled" => false } })
       image_off = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
 
-      expect(pdf_off[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[image/svg+xml])
+      audio = StoredFile::AUDIO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys
+      expect(pdf_off[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[image/svg+xml] + audio)
       expect(pdf_off[:pdf]).to eq(0)
-      expect(image_off[:types]).to eq(%w[application/pdf])
+      expect(image_off[:types]).to match_array(%w[application/pdf] + audio)
     end
   end
 end

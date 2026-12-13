@@ -117,10 +117,39 @@ RSpec.describe StoredFile do
     expect(image).not_to be_valid
   end
 
-  it "keeps audio, video and caption types out of what the document upload route takes" do
-    media = [ *StoredFile::AUDIO_CONTENT_TYPES, *StoredFile::VIDEO_CONTENT_TYPES, *StoredFile::CAPTION_CONTENT_TYPES ]
+  it "keeps video and caption types out of what the document upload route takes, and takes audio" do
+    media = [ *StoredFile::VIDEO_CONTENT_TYPES, *StoredFile::CAPTION_CONTENT_TYPES ]
 
     expect(StoredFile::UPLOAD_CONTENT_TYPES).not_to include(*media)
+    expect(StoredFile::UPLOAD_CONTENT_TYPES).to include(*StoredFile::AUDIO_CONTENT_TYPES)
+  end
+
+  it "says a recording's length as minutes and seconds" do
+    recording = build(:stored_file, kind: "audio", details: { "duration" => 191.6 })
+
+    expect(recording.recording_length).to eq("3:12")
+  end
+
+  it "says a recording's length in hours past an hour" do
+    recording = build(:stored_file, kind: "audio", details: { "duration" => 3725.4 })
+
+    expect(recording.recording_length).to eq("1:02:05")
+  end
+
+  it "says no length until processing has read one" do
+    recording = build(:stored_file, kind: "audio")
+
+    expect(recording.recording_length).to be_nil
+  end
+
+  it "tells the editor a recording with nothing attached is a file" do
+    recording = build(:stored_file, kind: "audio")
+
+    expect(recording.attachable_content_type).to eq("audio/*")
+  end
+
+  it "answers every declared audio alias with a type the audio kind holds" do
+    expect(StoredFile::AUDIO_TYPE_ALIASES.values).to all(satisfy { StoredFile::AUDIO_CONTENT_TYPES.include?(it) })
   end
 
   it "freezes the audio, video and caption type lists" do
@@ -339,14 +368,14 @@ RSpec.describe StoredFile do
   end
 
   it "names the kind of each content type an upload may declare, and none for any other" do
-    kinds = %w[image/jpeg image/heic image/svg+xml application/pdf text/html].map { StoredFile.kind_for(it) }
+    kinds = %w[image/jpeg image/heic image/svg+xml application/pdf audio/mpeg text/html].map { StoredFile.kind_for(it) }
 
-    expect(kinds).to eq([ "image", "image", "image", "pdf", nil ])
+    expect(kinds).to eq([ "image", "image", "image", "pdf", "audio", nil ])
   end
 
   it "names the file type whose limits each content type an upload may declare falls under, and none for any other" do
-    file_types = %w[image/jpeg image/heic image/svg+xml application/pdf text/html].map { StoredFile.file_type_for(it) }
+    file_types = %w[image/jpeg image/heic image/svg+xml application/pdf audio/mpeg text/html].map { StoredFile.file_type_for(it) }
 
-    expect(file_types).to eq([ :image, :image, :svg, :pdf, nil ])
+    expect(file_types).to eq([ :image, :image, :svg, :pdf, :audio, nil ])
   end
 end
