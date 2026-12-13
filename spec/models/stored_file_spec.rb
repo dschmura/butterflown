@@ -136,7 +136,9 @@ RSpec.describe StoredFile do
   end
 
   describe "an upload of video" do
-    it "is valid at 450 MB and refused one byte over the largest configured size" do
+    it "is valid at 450 MB and refused one byte over the largest configured size, once video is on" do
+      config = StoredFiles.config.deep_dup.tap { it.video[:enabled] = true }
+      allow(StoredFiles).to receive(:config).and_return(config)
       fits = build(:stored_file, kind: "video")
       fits.upload.attach(blob_declared_at(450.megabytes, content_type: "video/mp4"))
       over = build(:stored_file, kind: "video")
