@@ -18,6 +18,30 @@ RSpec.describe HoldsFiles do
       expect(TestHolder.recording_kinds).to eq(%i[audio video])
     end
 
+    it "answers a slot named either way" do
+      expect(TestHolder.create!.holds_one_file_in?(:picture)).to be(true)
+    end
+
+    it "refuses a slot declared twice" do
+      holder_class = Class.new(ApplicationRecord) do
+        self.table_name = "test_holders"
+        include HoldsFiles
+        holds_file :picture, kinds: %i[image]
+      end
+
+      expect { holder_class.holds_file(:picture, kinds: %i[image]) }.to raise_error(ArgumentError)
+    end
+
+    it "leaves the test-only holder out of a schema dump once its table is dropped after the run" do
+      dumped = StringIO.new
+      TestHolderTable.drop
+
+      ActiveRecord::SchemaDumper.dump(ActiveRecord::Base.connection_pool, dumped)
+
+      expect(dumped.string).to include('create_table "stored_files"')
+      expect(dumped.string).not_to include("test_holders")
+    end
+
     it "adds nothing to a holder that declares no slot" do
       expect(create(:user)).not_to respond_to(:recording_file)
       expect(create(:user).holds_one_file_in?("picture")).to be(false)
@@ -43,6 +67,21 @@ RSpec.describe HoldsFiles do
       expect(recording.reload).to have_attributes(holder:, slot: "recording", kind: "audio", state: "processing", uploader:, workspace:)
       expect(recording.upload).to be_attached
       expect(StoredFile::ProcessJob).to have_been_enqueued.with(recording, recording.revision)
+    end
+
+    it "never analyzes the upload here, leaving its bytes to the job" do
+      holder = TestHolder.create!
+      analyzed = []
+      count_analysis = ->(*, payload) { analyzed << payload[:analyzer] }
+
+      held = ActiveSupport::Notifications.subscribed(count_analysis, "analyze.active_storage") do
+        [ holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader: create(:user)),
+          holder.replace_recording!(upload: StringIO.new(silent_wav), uploader: create(:user)) ]
+      end
+
+      expect(analyzed).to be_empty
+      expect(held.map { |stored_file| stored_file.upload.blob.content_type }).to eq(%w[image/jpeg audio/x-wav])
+      held.each { |stored_file| expect(stored_file.upload.blob.metadata.keys).not_to include("width", "height", "duration", "bit_rate", "sample_rate") }
     end
   end
 
@@ -145,6 +184,28 @@ RSpec.describe HoldsFiles do
       ready_picture(holder)
 
       expect(StoredFile.exists?(cover.id)).to be(true)
+    end
+
+    it "releases nothing when a child named for the slot is ready" do
+      holder = TestHolder.create!
+      picture = ready_picture(holder)
+      recording = holder.replace_recording!(upload: StringIO.new(silent_wav), uploader: create(:user))
+
+      ready_stored_file(parent: recording, slot: "picture")
+
+      expect(StoredFile.exists?(picture.id)).to be(true)
+    end
+
+    it "releases nothing in the holder a slotted file is copied to" do
+      workspace = create(:workspace)
+      holder = TestHolder.create!(workspace:)
+      kept = ready_picture(holder)
+      copy = ready_picture(TestHolder.create!(workspace:)).copy_for(holder:, workspace:)
+
+      copy.process(copy.revision)
+
+      expect(copy.reload).to have_attributes(state: "ready", slot: nil)
+      expect(holder.picture_file).to eq(kept)
     end
 
     it "releases nothing in another holder's slot" do

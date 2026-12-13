@@ -21,11 +21,10 @@ class StoredFile < ApplicationRecord
     end
 
     class_methods do
-      # The kind the bytes are, whatever a browser declared; nil for bytes no kind takes.
-      def kind_of_bytes(io)
-        type = Marcel::MimeType.for(io)
-        CONTENT_TYPES_BY_KIND.find { |_kind, types| types.include?(type) }&.first
-      end
+      # What the bytes are, whatever a browser declared.
+      def content_type_of_bytes(io) = Marcel::MimeType.for(io)
+
+      def kind_of_type(type) = CONTENT_TYPES_BY_KIND.find { |_kind, types| types.include?(type) }&.first
     end
 
     # The revision the job is enqueued with: it writes nothing once an edit has moved it on.

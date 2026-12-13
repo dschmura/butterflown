@@ -14,6 +14,8 @@ module HoldsFiles
     # One file in a named slot, e.g. `holds_file :recording, kinds: %i[audio video]`; a replacement waits to be ready.
     def holds_file(slot, kinds:)
       slot = slot.to_s
+      raise ArgumentError, "#{name} already holds a file in #{slot}" if one_file_slots.include?(slot)
+
       kinds = kinds.map(&:to_sym).freeze
       self.one_file_slots += [ slot ]
       define_singleton_method(:"#{slot}_kinds") { kinds }
@@ -22,7 +24,7 @@ module HoldsFiles
     end
   end
 
-  def holds_one_file_in?(slot) = one_file_slots.include?(slot)
+  def holds_one_file_in?(slot) = one_file_slots.include?(slot.to_s)
 
   def stored_file_owner(stored_file) = stored_file.uploader
 
@@ -47,12 +49,14 @@ module HoldsFiles
     held.find_by(state: "ready") || held.first
   end
 
-  # Kind by the bytes, never a declared type; a holder that has a workspace puts the file in it.
+  # Kind by the bytes, never a declared type, and never analyzed here: the job is what opens them.
   def replace_held_file!(slot, kinds, upload:, uploader:)
-    kind = StoredFile.kind_of_bytes(upload)
+    type = StoredFile.content_type_of_bytes(upload)
+    kind = StoredFile.kind_of_type(type)
     raise WrongKind, "the #{slot} slot takes #{kinds.join(", ")}, not #{kind || "these bytes"}" unless kind&.to_sym.in?(kinds)
 
-    stored_files.create!(uploader:, workspace: try(:workspace), kind:, slot:, state: "processing", upload: { io: upload, filename: "upload" })
+    unanalyzed = { io: upload, filename: "upload", content_type: type, identify: false, metadata: { identified: true, analyzed: true } }
+    stored_files.create!(uploader:, workspace: try(:workspace), kind:, slot:, state: "processing", upload: unanalyzed)
                 .tap { |stored_file| StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision) }
   end
 end
