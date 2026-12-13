@@ -1,16 +1,15 @@
 require "rails_helper"
 
 RSpec.describe StoredFiles do
-  it "reads every file type's limits as positive whole numbers, the size through [:size]" do
-    config = described_class.config
-
-    limits = [ config.image[:size], config.image.pixels, config.image.longest_side, config.svg[:size], config.pdf[:size] ]
+  it "reads every file type's numeric limits as positive whole numbers, the size through [:size]" do
+    limits = described_class.config.values.grep(Hash).flat_map { |file_type| file_type.values.reject { [ true, false ].include?(it) } }
 
     expect(limits).to all(be_an(Integer).and(be_positive))
+    expect(described_class.config.pdf[:size]).to be_an(Integer)
   end
 
   it "answers the largest file type's size, whichever type a fork raised" do
-    config = described_class.config.deep_dup.tap { it.image[:size] = it.pdf[:size] + 1 }
+    config = described_class.config.deep_dup.tap { it.image[:size] = it.video[:size] + 1 }
     allow(described_class).to receive(:config).and_return(config)
 
     expect(described_class.largest_size).to eq(config.image[:size])

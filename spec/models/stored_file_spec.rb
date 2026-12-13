@@ -129,6 +129,37 @@ RSpec.describe StoredFile do
     expect(lists).to all(be_frozen)
   end
 
+  it "ships video off, with the limits the later steps read" do
+    expect(StoredFiles.config.video).to include(enabled: false, size: 500.megabytes, seconds: 600, short_side: 1080, frames_per_second: 60)
+    expect(StoredFiles.config.audio).to include(size: 100.megabytes, seconds: 1800)
+    expect(StoredFiles.config.caption).to include(size: 1.megabyte)
+  end
+
+  describe "an upload of video" do
+    it "is valid at 450 MB and refused one byte over the largest configured size" do
+      fits = build(:stored_file, kind: "video")
+      fits.upload.attach(blob_declared_at(450.megabytes, content_type: "video/mp4"))
+      over = build(:stored_file, kind: "video")
+      over.upload.attach(blob_declared_at(501.megabytes, content_type: "video/mp4"))
+
+      expect(fits).to be_valid
+      expect(over).not_to be_valid
+      expect(over.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
+    end
+  end
+
+  describe "a sealed original" do
+    it "may be the largest configured size plus the sealer's room, and no more" do
+      fits = build(:stored_file)
+      fits.original.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte - 1, content_type: "application/octet-stream"))
+      over = build(:stored_file)
+      over.original.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte, content_type: "application/octet-stream"))
+
+      expect(fits).to be_valid
+      expect(over).not_to be_valid
+    end
+  end
+
   it "refuses a state outside the list at the database" do
     stored_file = create(:stored_file)
 
