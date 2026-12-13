@@ -20,6 +20,11 @@ RSpec.describe StoredFile::MediaTools do
     ENV["PATH"] = saved
   end
 
+  def process_gone?(pid)
+    state = IO.popen([ "ps", "-o", "stat=", "-p", pid.to_s ], err: File::NULL, &:read).strip
+    state.empty? || state.start_with?("Z")
+  end
+
   def blank_file(directory, name) = File.join(directory, name).tap { File.write(it, "x") }
 
   def clean_with_failing_cell(error_class, cause: nil)
@@ -161,13 +166,35 @@ RSpec.describe StoredFile::MediaTools do
       end
 
       expect([ error.reason, error.deadline? ]).to eq([ :too_large, true ])
-      expect(20.times.any? { sleep 0.1 unless (gone = (Process.kill(0, child) && false rescue true)); gone }).to be(true)
+      expect(20.times.any? { process_gone?(child) || (sleep(0.1) && false) }).to be(true)
     end
 
-    it "stops a local run at the deadline the cell's ffmpeg operation has" do
-      cell_deadline = Rails.root.join("hotcell/media/operations/stored_files_media.rb").read[/StoredFilesMediaFfmpeg.*?limits deadline: (\d+)/m, 1].to_i
+    it "stops a local run at the deadlines the cell's operations have" do
+      source = Rails.root.join("hotcell/media/operations/stored_files_media.rb").read
+      cell = %w[StoredFilesMediaProbe StoredFilesMediaFfmpeg].map { |name| source[/#{name}.*?limits deadline: (\d+)/m, 1].to_i }
 
-      expect(described_class::DEADLINE).to eq(cell_deadline)
+      expect([ described_class::PROBE_DEADLINE, described_class::DEADLINE ]).to eq(cell)
+    end
+
+    it "kills a tool that prints past the read limit and refuses as not_allowed" do
+      stub_const("StoredFile::MediaTools::READ_LIMIT", 1024)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      reason = with_tools("ffmpeg" => "yes flood 1>&2") do |directory|
+        refusal { described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.m4a"), %w[-f ipod]) }.reason
+      end
+
+      expect(reason).to eq(:not_allowed)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 10
+    end
+
+    it "refuses as media_tool_missing when the cell's command file is not in the build" do
+      allow(Rails.root).to receive(:join).and_call_original
+      allow(Rails.root).to receive(:join).with(described_class::COMMAND).and_return(Pathname.new("/nonexistent/command.rb"))
+
+      reason = with_tools("ffprobe" => "exit 0") { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) }.reason }
+
+      expect(reason).to eq(:media_tool_missing)
     end
 
     it "refuses as not_allowed an ffmpeg that exits with a failure" do

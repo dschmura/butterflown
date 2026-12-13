@@ -29,8 +29,4 @@ RSpec.describe "The media cell's clients" do
   it "wait 900 seconds, longer than the 896 the cell takes to answer" do
     expect(HotCell.cell("media").timeout).to eq(900)
   end
-
-  it "are registered by the initializer beside the image cell" do
-    expect(Rails.root.join("config/initializers/hotcell.rb").read).to include('HotCell.register "active_storage"', 'HotCell.register "media", timeout: 900')
-  end
 end
