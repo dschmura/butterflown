@@ -23,8 +23,13 @@ class StoredFile < ApplicationRecord
     FIELDS = (SOURCES.keys + %w[album filename]).freeze
     OFFSETS = { "DateTimeOriginal" => "OffsetTimeOriginal", "CreateDate" => "OffsetTimeDigitized" }.freeze
     TAGS = (SOURCES.values.flatten + OFFSETS.values + %w[OffsetTime MIMEType]).uniq.freeze
-    # What a cleaned recording must not hold, for read_checked: the media cell's own list, which a spec keeps equal.
-    LEFTOVER_TAGS = %w[GPS* Location* *Make *Model Software Encoder Author Artist Creator Title Comment MIMEType Error].freeze
+    # What a cleaned recording must not hold, for leftovers: the media cell's own list, which a spec keeps equal.
+    LEFTOVER_TAGS = %w[
+      GPS* Location* *Make *Model Software Encoder Author Artist Creator Title Comment SoftwareVersion CreatorTool *Serial* ContentIdentifier
+      DisplayName Description Copyright MIMEType Error Warning
+    ].freeze
+    # exiftool warns, never errs, when it stops reading early; only a warning it marks minor leaves the read whole.
+    MINOR_WARNING = /\A\[minor\]/
     READERS = {
       "taken_at" => :taken_at_from, "gps_latitude" => :gps_latitude_from, "gps_longitude" => :gps_longitude_from,
       "orientation" => :orientation_from, "description" => :description_from, "keywords" => :keywords_from, "width" => :width_from, "height" => :height_from
@@ -50,11 +55,11 @@ class StoredFile < ApplicationRecord
       {}
     end
 
-    # Every LEFTOVER_TAGS tag a cleaned file holds, keyed group:name, for a check that must not pass it unread. No exiftool refuses
-    # as media_tool_missing; a read that failed, stopped at an error, named a tag twice or never named the type, as not_cleaned.
-    def read_checked(path)
+    # Every LEFTOVER_TAGS tag a cleaned file holds, keyed group:name, never passed unread. No exiftool refuses as media_tool_missing;
+    # a read that failed, erred, warned of more than a minor flaw, named a tag twice or never named the type, as not_cleaned.
+    def leftovers(path)
       tags = StoredFiles::HotCell::Media::Leftovers.enabled? ? leftovers_from_cell(path) : leftovers_here(path)
-      raise StoredFile::Cleaning::Refused.new(:not_cleaned) unless tags.is_a?(Hash) && tags["File:MIMEType"].present? && !tags.key?("ExifTool:Error")
+      raise StoredFile::Cleaning::Refused.new(:not_cleaned) unless read_whole?(tags)
 
       tags.except("SourceFile")
     rescue StoredFile::Cleaning::Refused, ::HotCell::TransientFailure
@@ -89,6 +94,10 @@ class StoredFile < ApplicationRecord
       File.open(path, "rb") do |source|
         StoredFiles::HotCell::Details::Exiftool.perform_in_hotcell([ source ], []).to_h.transform_keys(&:to_s)
       end
+    end
+
+    def read_whole?(tags)
+      tags.is_a?(Hash) && tags["File:MIMEType"].present? && !tags.key?("ExifTool:Error") && (!tags.key?("ExifTool:Warning") || MINOR_WARNING.match?(tags["ExifTool:Warning"].to_s))
     end
 
     def leftovers_from_cell(path)
@@ -203,7 +212,7 @@ class StoredFile < ApplicationRecord
       value.to_s.scrub("").gsub(/[[:cntrl:]\u202A-\u202E\u2066-\u2069\u2028\u2029]/, " ").gsub(INVISIBLE, "").strip.first(TEXT_LIMIT).presence
     end
 
-    private_class_method :raw_tags, :tags_of, :tags_from_cell, :tags_here, :leftovers_from_cell, :leftovers_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
+    private_class_method :raw_tags, :tags_of, :tags_from_cell, :tags_here, :read_whole?, :leftovers_from_cell, :leftovers_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
                          :orientation_from, :description_from, :recording_tags, :recorded_on, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
   end
 end

@@ -190,21 +190,21 @@ RSpec.describe StoredFile::Details do
     end
   end
 
-  describe ".read_checked" do
+  describe ".leftovers" do
     def photo_path = Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s
 
-    def refusal_reason
-      described_class.read_checked(photo_path)
+    def refusal_reason(path = photo_path)
+      described_class.leftovers(path)
       nil
     rescue StoredFile::Cleaning::Refused => error
       error.reason
     end
 
     it "reads every place, maker and author tag, grouped by where exiftool found it, and the file's type" do
-      tags = described_class.read_checked(photo_path)
+      tags = described_class.leftovers(photo_path)
 
       expect(tags).to include("File:MIMEType" => "image/jpeg", "Composite:GPSLatitude" => 12.5, "XMP-dc:Title" => "Harbour at dusk")
-      expect(tags.keys.map { it.split(":").last }).not_to include("DateTimeOriginal", "Keywords", "Copyright")
+      expect(tags.keys.map { it.split(":").last }).not_to include("DateTimeOriginal", "Keywords", "Orientation")
     end
 
     it "asks exiftool for the tags the media cell's own read asks for" do
@@ -217,7 +217,7 @@ RSpec.describe StoredFile::Details do
     it "asks for every copy of a tag and every unknown one, as the cell does, so a second copy cannot hide behind the first" do
       allow(Open3).to receive(:popen3).and_call_original
 
-      described_class.read_checked(photo_path)
+      described_class.leftovers(photo_path)
 
       expect(Open3).to have_received(:popen3).with("exiftool", "-j", "-n", "-a", "-u", "-G1", *described_class::LEFTOVER_TAGS.map { "-#{it}" }, photo_path)
     end
@@ -229,6 +229,32 @@ RSpec.describe StoredFile::Details do
       reasons = scripts.map { |script| with_exiftool(script) { refusal_reason } }
 
       expect(reasons).to all(eq(:not_cleaned))
+    end
+
+    it "refuses as not_cleaned a read exiftool warns it stopped short, and passes one whose warning is minor" do
+      scripts = [ %(echo '[{"File:MIMEType": "video/mp4", "ExifTool:Warning": "Invalid atom size"}]'),
+                  %(echo '[{"File:MIMEType": "video/mp4", "ExifTool:Warning": "Truncated minor box [minor]"}]'),
+                  %(echo '[{"File:MIMEType": "video/mp4", "ExifTool:Warning": "[minor] Skipping a few bytes"}]') ]
+
+      reasons = scripts.map { |script| with_exiftool(script) { refusal_reason } }
+
+      expect(reasons).to eq([ :not_cleaned, :not_cleaned, nil ])
+    end
+
+    it "refuses as not_cleaned an MP4 whose bogus atom stops exiftool before the software tag it holds" do
+      skip "ffmpeg and exiftool must be on the PATH (on GitHub Actions their absence fails)" unless %w[ffmpeg exiftool].all? { system(it, "-version", out: File::NULL, err: File::NULL) || system(it, "-ver", out: File::NULL, err: File::NULL) } || ENV["GITHUB_ACTIONS"].present?
+
+      reasons = Dir.mktmpdir("atoms") do |directory|
+        planted = File.join(directory, "planted.mp4")
+        system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x36:r=10:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", planted, exception: true)
+        system("exiftool", "-q", "-overwrite_original", "-Keys:Software=Planted_software", planted, exception: true)
+        bytes = File.binread(planted)
+        moov = bytes.index("moov") - 4
+        File.binwrite(File.join(directory, "bogus.mp4"), bytes.byteslice(0, moov) + "\x00\x00\x00\x02xx".b + bytes.byteslice(moov..))
+        [ described_class.leftovers(planted).keys, refusal_reason(File.join(directory, "bogus.mp4")) ]
+      end
+
+      expect(reasons).to match([ include("Keys:Software"), :not_cleaned ])
     end
 
     it "refuses as media_tool_missing when there is no exiftool to read with" do
@@ -257,7 +283,7 @@ RSpec.describe StoredFile::Details do
       allow(StoredFiles::HotCell::Media::Leftovers).to receive(:enabled?).and_return(true)
       allow(StoredFiles::HotCell::Media::Leftovers).to receive(:perform_in_hotcell).and_return({ "File:MIMEType": "video/mp4", "Keys:Make": "Planted" })
 
-      tags = described_class.read_checked(photo_path)
+      tags = described_class.leftovers(photo_path)
 
       expect(tags).to eq("File:MIMEType" => "video/mp4", "Keys:Make" => "Planted")
     end
@@ -273,7 +299,7 @@ RSpec.describe StoredFile::Details do
       allow(StoredFiles::HotCell::Media::Leftovers).to receive(:enabled?).and_return(true)
       allow(StoredFiles::HotCell::Media::Leftovers).to receive(:perform_in_hotcell).and_raise(HotCell::TransientFailure)
 
-      expect { described_class.read_checked(photo_path) }.to raise_error(HotCell::TransientFailure)
+      expect { described_class.leftovers(photo_path) }.to raise_error(HotCell::TransientFailure)
     end
   end
 

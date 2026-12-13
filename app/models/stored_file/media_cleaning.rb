@@ -32,7 +32,7 @@ class StoredFile < ApplicationRecord
 
     # A tag the container did not write itself, or any place, maker or author tag exiftool reads, left in a cleaned output.
     def metadata_left?(output, report)
-      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || StoredFile::Details.read_checked(output).any? { |tag, value| left_in?(tag, value) }
+      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || StoredFile::Details.leftovers(output).any? { |tag, value| left_in?(tag, value) }
     end
 
     def streams_of(report, type)

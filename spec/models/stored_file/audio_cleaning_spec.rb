@@ -110,7 +110,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     it "leaves no output file behind when it refuses a clean" do
       kept = []
       allow(StoredFile::AudioCleaning).to receive(:verify!).and_wrap_original { |original, output, seconds| kept << output and original.call(output, seconds) }
-      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
+      allow(StoredFile::Details).to receive(:leftovers).and_return({ "File:MIMEType" => "audio/mp4", "Composite:GPSLatitude" => 12.34 })
 
       reason = refused_for { clean("tagged.mp3") }
 
@@ -262,7 +262,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     end
 
     it "refuses a clean whose output exiftool still finds a position in, as not_cleaned" do
-      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
+      allow(StoredFile::Details).to receive(:leftovers).and_return({ "File:MIMEType" => "audio/mp4", "Composite:GPSLatitude" => 12.34 })
 
       reason = refused_for { clean("tagged.mp3") }
 
@@ -274,7 +274,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
                 { "ItemList:Encoder" => "Lavf62.3.100" }, {} ]
 
       reasons = found.map do |tags|
-        allow(StoredFile::Details).to receive(:read_checked).and_return({ "File:MIMEType" => "audio/mp4", **tags })
+        allow(StoredFile::Details).to receive(:leftovers).and_return({ "File:MIMEType" => "audio/mp4", **tags })
         refused_for { clean("tagged.mp3") }
       end
 
