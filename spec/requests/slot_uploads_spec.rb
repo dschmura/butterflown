@@ -189,17 +189,13 @@ RSpec.describe "Uploading into a file slot", type: :request do
       .and have_enqueued_job(StoredFile::ProcessJob).on_queue("stored_files_video")
   end
 
-  def turn_video_on
-    allow(StoredFiles.config.video).to receive(:[]).and_call_original
-    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
-  end
-
   it "refuses a video while the app has no cleaner for it" do
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace:)
     allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
-    turn_video_on
+    allow(StoredFiles.config.video).to receive(:[]).and_call_original
+    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
 
     expect {
       post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }
@@ -213,7 +209,8 @@ RSpec.describe "Uploading into a file slot", type: :request do
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace:)
-    turn_video_on
+    allow(StoredFiles.config.video).to receive(:[]).and_call_original
+    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
     mkv = Dir.mktmpdir("mkv") do |directory|
       path = File.join(directory, "clip.mkv")
       system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x36:r=10:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", path, exception: true)
@@ -225,8 +222,8 @@ RSpec.describe "Uploading into a file slot", type: :request do
     end
 
     expect(StoredFile.content_type_of_bytes(StringIO.new(mkv))).to eq("application/x-matroska")
-    expect(holder.stored_files.sole).to have_attributes(kind: "video", state: "ready", original_content_type: "application/x-matroska")
-    expect(holder.stored_files.sole.file.blob).to have_attributes(filename: ActiveStorage::Filename.new("file.mp4"), content_type: "video/mp4")
+    expect(holder.recording_file).to have_attributes(kind: "video", state: "ready", original_content_type: "application/x-matroska")
+    expect(holder.recording_file.file.blob).to have_attributes(filename: ActiveStorage::Filename.new("file.mp4"), content_type: "video/mp4")
   end
 
   it "refuses a caption slot's file, which nothing cleans" do
