@@ -199,6 +199,13 @@ RSpec.describe "Template invariants" do
       end
     end
 
+    it "installs ffmpeg in the dev container, as the media cell and CI do" do
+      setup_sh = File.read(root.join(".devcontainer/setup.sh"))
+
+      expect(setup_sh).to match(/^\s+ffmpeg \\$/),
+        "expected .devcontainer/setup.sh to apt-install ffmpeg: media cleaning runs it locally in dev"
+    end
+
     it "sets MALLOC_CONF for jemalloc tuning (tighter RSS on long-running Puma workers)" do
       expect(dockerfile).to match(/MALLOC_CONF=.*dirty_decay_ms:1000/),
         "expected Dockerfile ENV block to set MALLOC_CONF including dirty_decay_ms:1000"
