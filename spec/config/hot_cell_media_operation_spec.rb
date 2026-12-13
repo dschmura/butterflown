@@ -21,9 +21,14 @@ RSpec.describe "The media cell's operations" do
 
   def media_demuxers = "mp3,mov,mp4,m4a,3gp,3g2,mj2,wav,aiff,flac,ogg,matroska,webm,amr,aac"
 
-  def tool_answering(instance, output, success: true, commands: [])
+  def media_decoders
+    "mp3float,mp3,aac,aac_fixed,alac,flac,vorbis,opus,amrnb,amrwb,pcm_u8,pcm_s8,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le," \
+      "pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be,pcm_alaw,pcm_mulaw,h264,hevc,vp8,vp9,av1,libdav1d,mpeg4,mov_text,subrip,srt,webvtt,mjpeg,png"
+  end
+
+  def tool_answering(instance, output, success: true, commands: [], passes: [])
     status = instance_double(Process::Status, success?: success, exitstatus: success ? 0 : 1)
-    allow(instance).to receive(:run_tool) { |*command, **| commands << command && HotCell::Operation::ToolResult.new(status, output, "") }
+    allow(instance).to receive(:run_tool) { |*command, pass:, **| commands << command && passes << pass && HotCell::Operation::ToolResult.new(status, output, "") }
     commands
   end
 
@@ -51,13 +56,16 @@ RSpec.describe "The media cell's operations" do
 
   it "probes with ffprobe's JSON of the format and streams, on the input's own descriptor" do
     instance = probe_operation.new
-    commands = tool_answering(instance, { format: {}, streams: [] }.to_json)
+    passes = []
+    commands = tool_answering(instance, { format: {}, streams: [] }.to_json, passes:)
 
-    File.open(Rails.root.join("spec/fixtures/files/stored_files/details.jpg"), "rb") do |file|
-      instance.perform([ instance_double(HotCell::Descriptor, fd_path: file.path, to_io: file) ], [])
+    descriptor = File.open(Rails.root.join("spec/fixtures/files/stored_files/details.jpg"), "rb") do |file|
+      file.tap { instance.perform([ instance_double(HotCell::Descriptor, fd_path: file.path, to_io: file) ], []) }
     end
 
-    expect(commands.first).to eq([ "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", media_demuxers, "-print_format", "json", "-show_format", "-show_streams", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
+    expect(commands.first).to eq([ "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", media_demuxers, "-codec_whitelist", media_decoders,
+                                    "-print_format", "json", "-show_format", "-show_streams", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
+    expect(passes).to eq([ [ descriptor ] ])
   end
 
   it "answers only the format and stream fields cleaning reads" do
@@ -79,7 +87,7 @@ RSpec.describe "The media cell's operations" do
   end
 
   def with_generated_tone
-    skip "ffmpeg is not on this machine's PATH; the media cell's image carries it" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+    skip "ffmpeg or ffprobe is not on this machine's PATH; the media cell's image carries it" unless %w[ffmpeg ffprobe].all? { system(it, "-version", out: File::NULL, err: File::NULL) }
     Dir.mktmpdir("media") do |directory|
       path = File.join(directory, "tone.m4a")
       system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-ac", "2", "-metadata", "title=Song", path, exception: true)
@@ -98,9 +106,9 @@ RSpec.describe "The media cell's operations" do
     expect { probed({ format: {}, streams: [] }.to_json, show_entries: "format") }.to raise_error(HotCell::UnreadableInput)
   end
 
-  def ffmpeg_commands(options, success: true, commands: [])
+  def ffmpeg_commands(options, success: true, commands: [], passes: [])
     instance = ffmpeg_operation.new
-    tool_answering(instance, "", success:, commands:)
+    tool_answering(instance, "", success:, commands:, passes:)
     source = instance_double(HotCell::Descriptor, fd_path: "/dev/fd/5", to_io: :source_io)
     output = instance_double(HotCell::Descriptor, fd_path: "/dev/fd/6", to_io: :output_io)
     instance.perform([ source ], [ output ], **options)
@@ -114,7 +122,7 @@ RSpec.describe "The media cell's operations" do
   end
 
   def ffmpeg_command(*args, format:)
-    %W[ffmpeg -nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe -format_whitelist #{media_demuxers} -threads 2 -i /dev/fd/5] +
+    %W[ffmpeg -nostdin -hide_banner -loglevel error -protocol_whitelist file,pipe -format_whitelist #{media_demuxers} -codec_whitelist #{media_decoders} -threads 2 -i /dev/fd/5] +
       args + %W[-threads 2 -f #{format} -y /dev/fd/6]
   end
 
@@ -126,15 +134,21 @@ RSpec.describe "The media cell's operations" do
   end
 
   it "runs audio cleaning's flags between the one input it supplies and the output, in the format the flags name" do
-    commands = ffmpeg_commands({ args: [ *audio_cleaning_flags, "-f", "ipod" ] })
+    passes = []
+    commands = ffmpeg_commands({ args: [ *audio_cleaning_flags, "-f", "ipod" ] }, passes:)
 
     expect(commands).to eq([ ffmpeg_command(*audio_cleaning_flags, format: "ipod") ])
+    expect(passes).to eq([ %i[source_io output_io] ])
   end
 
   it "runs video cleaning's flags" do
     commands = ffmpeg_commands({ args: [ "-f", "mp4", *video_cleaning_flags ] })
 
     expect(commands).to eq([ ffmpeg_command(*video_cleaning_flags, format: "mp4") ])
+  end
+
+  it "accepts a value that mentions a protocol's name inside its words" do
+    expect(ffmpeg_commands({ args: [ "-metadata", "title=Profile: x", "-f", "mp4" ] }).size).to eq(1)
   end
 
   it "accepts each filter, format and switch cleaning may use" do
@@ -153,6 +167,9 @@ RSpec.describe "The media cell's operations" do
     "a protocol without a slash" => %w[-map file:x -f mp4],
     "a protocol in capitals" => %w[-metadata comment=PIPE:1 -f mp4],
     "a subfile or data protocol" => %w[-map subfile:x -metadata comment=data:x -f mp4],
+    "a protocol after an equals sign" => %w[-metadata x=file:y -f mp4],
+    "a protocol after a comma" => %w[-metadata comment=a,subfile:x -f mp4],
+    "a NUL byte" => [ "-metadata", "title=a\0b", "-f", "mp4" ],
     "a value that is a flag" => %w[-map -vf movie=x -f mp4],
     "a negative value that is not a number" => %w[-metadata -x -f mp4],
     "an input format" => %w[-f lavfi],
@@ -195,23 +212,32 @@ RSpec.describe "The media cell's operations" do
     expect(answer["format"]["tags"].to_h.values).not_to include("Song")
   end
 
-  def inputs_outside_the_demuxers
+  def generated(directory, name, *arguments)
+    File.join(directory, name).tap { system("ffmpeg", "-v", "error", *arguments, it, exception: true) }
+  end
+
+  # Each file names the demuxer or decoder plain ffprobe opens it with, which the cell's allowlists leave out.
+  def inputs_outside_the_allowlists
     with_generated_tone do |_tone, directory|
       playlist = File.join(directory, "list.m3u8")
       File.write(playlist, "#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n#{File.join(directory, "tone.m4a")}\n#EXT-X-ENDLIST\n")
+      list = File.join(directory, "list.ffconcat")
+      File.write(list, "ffconcat version 1.0\nfile tone.m4a\n")
       drawing = File.join(directory, "drawing.svg")
       File.write(drawing, %(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>))
-      yield({ "hls" => playlist, "svg_pipe" => drawing }, directory)
+      still = generated(directory, "still.jpg", "-f", "lavfi", "-i", "testsrc=size=16x16", "-frames:v", "1")
+      lossless = generated(directory, "lossless.mkv", "-f", "lavfi", "-i", "testsrc=duration=1:size=16x16:rate=5", "-c:v", "ffv1")
+      yield({ "hls" => playlist, "concat" => list, "svg_pipe" => drawing, "jpeg_pipe" => still, "ffv1" => lossless }, directory)
     end
   end
 
-  it "refuses an HLS playlist that names a local file, and an SVG, in both operations, though plain ffprobe opens both" do
-    inputs_outside_the_demuxers do |inputs, directory|
-      inputs.each do |demuxer, path|
-        plain, = Open3.capture2("ffprobe", "-v", "error", "-show_entries", "format=format_name", "-of", "csv=p=0", path)
-        written = File.join(directory, "cleaned-#{demuxer}")
+  it "refuses an HLS playlist, a concat list, an SVG, a still image and an FFV1 video in both operations, though plain ffprobe opens each" do
+    inputs_outside_the_allowlists do |inputs, directory|
+      inputs.each do |opened_with, path|
+        plain, = Open3.capture2("ffprobe", "-v", "error", "-show_entries", "format=format_name:stream=codec_name", "-of", "csv=p=0", path)
+        written = File.join(directory, "cleaned-#{opened_with}")
 
-        expect(plain.strip).to eq(demuxer)
+        expect(plain.split).to include(opened_with)
         expect { File.open(path, "rb") { probe_operation.new.perform([ HotCell::Input.new(it) ], []) } }.to raise_error(HotCell::UnreadableInput)
         expect do
           File.open(path, "rb") do |source|
@@ -223,6 +249,37 @@ RSpec.describe "The media cell's operations" do
     end
   end
 
+  def probed_and_cleaned(path, args)
+    cleaned = "#{path}.cleaned"
+    probe = File.open(path, "rb") { probe_operation.new.perform([ HotCell::Input.new(it) ], []) }
+    File.open(path, "rb") { |source| File.open(cleaned, "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args:) } }
+    [ probe, File.open(cleaned, "rb") { probe_operation.new.perform([ HotCell::Input.new(it) ], []) } ]
+  end
+
+  it "probes and cleans a recording with JPEG or PNG cover art, whose decoder ffprobe must open or refuse the whole file" do
+    answers = with_generated_tone do |_tone, directory|
+      %w[jpg png].map do |extension|
+        cover = generated(directory, "cover.#{extension}", "-f", "lavfi", "-i", "testsrc=size=16x16", "-frames:v", "1")
+        art = generated(directory, "art-#{extension}.m4a", "-i", File.join(directory, "tone.m4a"), "-i", cover, "-map", "0", "-map", "1", "-c", "copy", "-disposition:v", "attached_pic")
+        probed_and_cleaned(art, [ *audio_cleaning_flags, "-f", "ipod" ])
+      end
+    end
+
+    expect(answers.map { |probe, _| probe["streams"].map { it["codec_name"] } }).to eq([ %w[aac mjpeg], %w[aac png] ])
+    expect(answers.map { |_, cleaned| cleaned["streams"].map { it["codec_name"] } }).to eq([ %w[aac], %w[aac] ])
+  end
+
+  it "probes and cleans an H.264 video with video cleaning's flags" do
+    probe, cleaned = with_generated_tone do |_tone, directory|
+      video = generated(directory, "video.mp4", "-f", "lavfi", "-i", "testsrc=duration=1:size=64x64:rate=10", "-i", File.join(directory, "tone.m4a"),
+                        "-c:v", "libx264", "-c:a", "aac", "-shortest")
+      probed_and_cleaned(video, [ *video_cleaning_flags, "-f", "mp4" ])
+    end
+
+    expect(probe["streams"].map { it["codec_name"] }).to eq(%w[h264 aac])
+    expect(cleaned["streams"]).to match([ include("codec_name" => "h264", "width" => 1280, "height" => 720), include("codec_name" => "aac") ])
+  end
+
   def media_dockerfile = Rails.root.join("hotcell/media/Dockerfile").read
 
   it "builds an image that holds ffmpeg and exiftool, checks both, and copies only the media cell's own code" do
@@ -230,7 +287,7 @@ RSpec.describe "The media cell's operations" do
     installed = dockerfile.scan(/apt-get install -y --no-install-recommends ([^&]+)&&/).flatten.flat_map(&:split)
 
     expect(installed).to contain_exactly("ffmpeg", "libimage-exiftool-perl")
-    expect(dockerfile).to include("ffmpeg -version", "exiftool -ver")
+    expect(dockerfile).to include("ffmpeg -version", "exiftool -ver", "-h encoder=libx264 | grep -q '^Encoder libx264 '", "-h encoder=aac | grep -q '^Encoder aac '")
     expect(dockerfile.scan(/^COPY .*/)).to eq([ "COPY --chown=hotcell:hotcell Gemfile* ./", "COPY media/config.rb /hotcell/config.rb",
                                                 "COPY media/operations/ /hotcell/operations/" ])
   end

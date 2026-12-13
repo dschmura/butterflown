@@ -30,8 +30,10 @@ COPY --chown=hotcell:hotcell Gemfile* ./
 USER hotcell
 RUN bundle install
 
-# The build fails unless both tools run.
-RUN ffmpeg -version && exiftool -ver
+# The build fails unless both tools run and ffmpeg carries the encoders cleaning writes.
+RUN ffmpeg -version && exiftool -ver && \
+    ffmpeg -hide_banner -h encoder=libx264 | grep -q '^Encoder libx264 ' && \
+    ffmpeg -hide_banner -h encoder=aac | grep -q '^Encoder aac '
 
 COPY media/config.rb /hotcell/config.rb
 COPY media/operations/ /hotcell/operations/

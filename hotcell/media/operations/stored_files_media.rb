@@ -1,8 +1,14 @@
 # frozen_string_literal: true
 
-# Both operations open only the release's container formats, so an HLS playlist, concat list or SVG never opens.
+# Both operations open only the release's container formats and the decoders its kinds need, so a playlist, a concat
+# list, an SVG or an FFV1 stream never opens; ffprobe refuses a whole file whose cover art it cannot decode, so mjpeg and png stay.
 module StoredFilesMediaInput
-  OPENS = %w[-protocol_whitelist file,pipe -format_whitelist mp3,mov,mp4,m4a,3gp,3g2,mj2,wav,aiff,flac,ogg,matroska,webm,amr,aac].freeze
+  DEMUXERS = %w[mp3 mov mp4 m4a 3gp 3g2 mj2 wav aiff flac ogg matroska webm amr aac].freeze
+  DECODERS = %w[
+    mp3float mp3 aac aac_fixed alac flac vorbis opus amrnb amrwb pcm_u8 pcm_s8 pcm_s16le pcm_s16be pcm_s24le pcm_s24be pcm_s32le pcm_s32be
+    pcm_f32le pcm_f32be pcm_f64le pcm_f64be pcm_alaw pcm_mulaw h264 hevc vp8 vp9 av1 libdav1d mpeg4 mov_text subrip srt webvtt mjpeg png
+  ].freeze
+  OPENS = [ "-protocol_whitelist", "file,pipe", "-format_whitelist", DEMUXERS.join(","), "-codec_whitelist", DECODERS.join(",") ].freeze
 end
 
 # Reads a recording's format and streams; the cell answers only the fields cleaning reads, never ffprobe's whole report.
@@ -11,6 +17,7 @@ class StoredFilesMediaProbe < ::HotCell::Operation
 
   limits deadline: 60, memory: 1024 * 1024**2, file_size: 1024**2, open_files: 64
 
+  # tags and side_data_list are strings the uploader wrote; the app must treat every one as untrusted.
   FORMAT_FIELDS = %w[format_name duration bit_rate tags].freeze
   STREAM_FIELDS = %w[
     index codec_type codec_name channels channel_layout width height duration r_frame_rate disposition tags side_data_list
@@ -55,8 +62,8 @@ class StoredFilesMediaFfmpeg < ::HotCell::Operation
   SWITCHES = %w[-dn -sn -an -vn].freeze
   FILTERS = %w[scale zscale tonemap format fps transpose setsar].freeze
   FORMATS = %w[mp4 ipod mp3 webvtt image2].freeze
-  PROTOCOL = /(?:concat|file|pipe|subfile|data):/i
-  # Decoding and encoding threads, as the image cell's OMP_NUM_THREADS: ffmpeg sizes both from the host's cores.
+  PROTOCOL = /(?:\A|[=,])(?:concat|file|pipe|subfile|data):/i
+  # Fixes ffmpeg's decoding and encoding thread count whatever the host's cores; by default the count grows with them.
   THREADS = %w[-threads 2].freeze
 
   def perform(inputs, outputs, **options)
@@ -97,9 +104,10 @@ class StoredFilesMediaFfmpeg < ::HotCell::Operation
       pairs
     end
 
-    # A slash refuses a path and a URL alike; a value starts with "-" only as a negative number, like -map_metadata -1.
+    # A slash refuses a path and a URL alike; a protocol counts at a value's start or after = or a comma.
+    # A value starts with "-" only as a negative number, like -map_metadata -1.
     def allowed?(flag, value)
-      return false if value.match?(%r{[/\\]}) || value.match?(PROTOCOL) || value.match?(/\A-(?!\d+\z)/)
+      return false if value.include?("\0") || value.match?(%r{[/\\]}) || value.match?(PROTOCOL) || value.match?(/\A-(?!\d+\z)/)
 
       case flag
       when "-f" then FORMATS.include?(value)
