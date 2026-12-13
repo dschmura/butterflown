@@ -23,4 +23,16 @@ module StoredFileFixtures
 
   # Request specs: the serving route for a stored file, by its signed id.
   def served_path(stored_file, **params) = stored_file_path(stored_file.signed_id(purpose: :stored_file), **params)
+
+  # Request specs: the app called directly, its body read piece by piece (given to the block) and closed, and its headers
+  # answered as it sent them; the test client rewrites Content-Length and would hold the whole body.
+  def headers_the_app_sends(path, range: nil, &)
+    cookie = cookies.to_hash.map { |name, value| "#{name}=#{value}" }.join("; ")
+    env = { "HTTP_COOKIE" => cookie, "HTTP_HOST" => "www.example.com", "HTTP_RANGE" => range }.compact
+    _status, headers, body = Rails.application.call(Rack::MockRequest.env_for(path, env))
+    body.each { |piece| yield piece if block_given? }
+    headers
+  ensure
+    body&.close
+  end
 end
