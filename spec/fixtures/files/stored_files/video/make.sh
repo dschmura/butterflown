@@ -13,7 +13,7 @@ place="+12.3456-045.6789/"
 ffmpeg $quiet -f lavfi -i "testsrc2=s=96x64:r=15:d=2" -f lavfi -i "sine=frequency=440:duration=2:sample_rate=22050" $x264 -c:a aac -b:a 32k "$work/upright.mov"
 ffmpeg $quiet -display_rotation 90 -i "$work/upright.mov" -c copy -metadata location="$place" -metadata make=Planted_make -metadata model=Planted_model \
   -metadata title=Planted_title -metadata comment=Planted_comment phone.mov
-exiftool -q -overwrite_original "-Keys:GPSCoordinates=12.3456 -45.6789" -Keys:Make=Planted_make -Keys:Model=Planted_model -Keys:Software=Planted_software phone.mov
+exiftool -q -overwrite_original "-Keys:GPSCoordinates=12.3456, -45.6789" -Keys:Make=Planted_make -Keys:Model=Planted_model -Keys:Software=Planted_software phone.mov
 
 # Half a second of 4K at 120 frames a second.
 ffmpeg $quiet -f lavfi -i "color=c=gray:s=3840x2160:r=120:d=0.5" -f lavfi -i "sine=duration=0.5" $x264 -c:a aac -b:a 16k uhd.mp4
