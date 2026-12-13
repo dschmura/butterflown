@@ -69,7 +69,7 @@ Both operations open their input only with the demuxers for the formats stored f
 
 Its limits are in `hotcell/media/config.rb`: two workers, an 880-second deadline, a 15-second queue wait, 2 GiB of memory and 600 MiB of writes per worker, with up to four requests queued (`queue_size: 4`). The cell answers within 896 seconds, under the 900 seconds the app will wait for it.
 
-The app does not use the media cell yet: a later change registers it in `config/initializers/hotcell.rb` and calls these operations. Until then, no deploy step on this page applies to it. The pre-push `hotcell_build` and `hotcell_image_scan.yml` already build both images from `hotcell/`, and the scan fails a pull request on a fixable HIGH or CRITICAL finding in either.
+The app does not use the media cell yet: a later change registers it in `config/initializers/hotcell.rb` and calls these operations. Until then, no deploy step on this page applies to it. The pre-push `hotcell_build` and `hotcell_image_scan.yml` already build both images from `hotcell/`, and the scan fails a pull request on a fixable HIGH or CRITICAL finding in either. CI installs `ffmpeg` beside `qpdf`, so the real-ffmpeg examples in `spec/config/hot_cell_media_operation_spec.rb` run there instead of skipping.
 
 ## Turn it on
 
