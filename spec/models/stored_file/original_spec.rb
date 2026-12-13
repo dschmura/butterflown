@@ -99,6 +99,30 @@ RSpec.describe StoredFile::Original do
       [ sealed, opened ].compact.each(&:close!)
     end
 
+    # Reports, at each piece decryption reads, whether any file made since it began still has a name on disk.
+    def reading_while_named(sealed, made)
+      reader = SimpleDelegator.new(sealed)
+      named = []
+      reader.define_singleton_method(:read) { |*args| __getobj__.read(*args).tap { named << made.any? { File.exist?(it) } } }
+      [ reader, named ]
+    end
+
+    it "opens a file that has no name on disk while it is decrypted or after, keeping only its descriptor" do
+      sealed = sealed_file_of("bytes" * 1.megabyte)
+      made = []
+      allow(Tempfile).to receive(:new).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { made << it.path } }
+      reader, named = reading_while_named(sealed, made)
+
+      opened = described_class.decrypt_file(reader, stored_file_id: 7)
+
+      expect(made.size).to eq(1)
+      expect(named.drop(1)).to all(be(false)).and(satisfy { it.size > 2 })
+      expect(File.exist?(made.first)).to be(false)
+      expect(opened.read).to eq("bytes" * 1.megabyte)
+    ensure
+      [ sealed, opened ].compact.each(&:close!)
+    end
+
     it "opens in pieces what the whole-string sealer sealed" do
       sealed = Tempfile.new("sealed", binmode: true).tap { it.write(described_class.encrypt("bytes", stored_file_id: 7)) }
 
@@ -163,7 +187,7 @@ RSpec.describe StoredFile::Original do
         opened = described_class.decrypt_file(sealed, stored_file_id: 7)
       end
 
-      expect(Digest::SHA256.file(opened.path)).to eq(Digest::SHA256.file(plain.path))
+      expect(Digest::SHA256.new.tap { |digest| opened.each(nil, 1.megabyte) { digest << it } }).to eq(Digest::SHA256.file(plain.path))
       expect(growth).to be < 64.megabytes / 1.kilobyte
     ensure
       [ plain, sealed, opened ].compact.each(&:close!)

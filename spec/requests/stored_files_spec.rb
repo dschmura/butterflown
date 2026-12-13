@@ -358,12 +358,12 @@ RSpec.describe "Stored files", type: :request do
 
     it "keeps the decrypted original from having a name on disk while it is sent" do
       stored_file, uploader = logo_with_member
-      named = nil
-      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { named = it.path } }
+      opened = nil
+      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { opened = it } }
       sign_in(uploader)
       named_while_sent = []
 
-      headers_the_app_sends(original_path_for(stored_file)) { named_while_sent << File.exist?(named) }
+      headers_the_app_sends(original_path_for(stored_file)) { named_while_sent << opened.stat.nlink.positive? }
 
       expect(named_while_sent).to eq([ false ])
     end

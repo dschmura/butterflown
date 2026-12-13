@@ -120,7 +120,7 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
       copy.process(copy.revision)
 
       expect(copy.reload.state).to eq("ready")
-      expect(opened.path).to be_nil
+      expect(opened).to be_closed
     end
   end
 
