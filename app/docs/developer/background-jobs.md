@@ -25,7 +25,7 @@ It's the right default for a SQLite + one-VPS template. When it stops being enou
 
 ## Named queues (for observability)
 
-`config/queue.yml` declares five named queues instead of the `queues: "*"` wildcard, in three workers:
+`config/queue.yml` declares six named queues instead of the `queues: "*"` wildcard, in four workers:
 
 ```yaml
 workers:
