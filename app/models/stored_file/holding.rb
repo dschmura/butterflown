@@ -6,9 +6,20 @@ class StoredFile < ApplicationRecord
     class NotClaimable < StandardError; end
     class NotCopyable < StandardError; end
 
+    # A caption or poster has its recording's holder, so its recording's holder answers for it.
+    included do
+      belongs_to :parent, class_name: "StoredFile", optional: true, inverse_of: :children
+      has_many :children, class_name: "StoredFile", foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy
+
+      before_validation { self.holder ||= parent.holder if parent }
+      validate { errors.add(:holder, :invalid) if parent && holder != parent.holder }
+      validate { errors.add(:parent, :invalid) if parent && (parent.parent_id || parent_id == id) }
+    end
+
     # One guarded write, so two saves can never both claim it; the job is enqueued once the surrounding transaction commits.
+    # A child or a slotted file is never claimed: a claim would skip the parent's holder and the slot's kinds.
     def claim!(holder:)
-      claimed = StoredFile.where(id:, holder_id: nil, state: "waiting")
+      claimed = StoredFile.where(id:, holder_id: nil, state: "waiting", parent_id: nil, slot: nil)
                           .update_all(holder_type: holder.class.polymorphic_name, holder_id: holder.id, state: "processing", updated_at: Time.current)
       raise NotClaimable, "stored file #{id} is held or not waiting" if claimed.zero?
 

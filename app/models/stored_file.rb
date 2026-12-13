@@ -65,12 +65,12 @@ class StoredFile < ApplicationRecord
 
   def self.canonical_content_type(declared) = AUDIO_TYPE_ALIASES.fetch(declared, declared)
 
-  def owner = holder ? holder.stored_file_owner(self) : uploader
+  def owner = holder ? holder.stored_file_owner(answered_as) : uploader
 
   # Someone not signed in is refused first, so no holder or missing uploader can match them nil to nil.
-  def visible_to?(user) = !user.nil? && (holder ? holder.stored_file_visible_to?(user, self) : user == uploader)
+  def visible_to?(user) = !user.nil? && (holder ? holder.stored_file_visible_to?(user, answered_as) : user == uploader)
 
-  def original_for?(user) = !user.nil? && uploaded? && (holder ? holder.stored_file_original_for?(user, self) : user == uploader)
+  def original_for?(user) = !user.nil? && uploaded? && (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader)
 
   def uploaded? = uploader_id.present?
 
@@ -102,6 +102,9 @@ class StoredFile < ApplicationRecord
   end
 
   private
+
+  # The holder answers for a child as it does for its parent; a file with no parent never loads the association.
+  def answered_as = parent_id ? parent : self
 
   def editor_url
     routes = Rails.application.routes.url_helpers
