@@ -303,6 +303,55 @@ RSpec.describe StoredFile::Details do
     end
   end
 
+  describe ".from_probe" do
+    def probed(format: {}, chapters: nil) = { "format" => { "tags" => format }, "streams" => [], "chapters" => chapters }.compact
+
+    it "reads a video's position from its ISO 6709 location, in decimal degrees, as a phone writes it in either place" do
+      places = [ { "location" => "+12.3456-045.6789/" }, { "com.apple.quicktime.location.ISO6709" => "-12.3456+145.6789+010.000/" } ]
+
+      read = places.map { described_class.from_probe(probed(format: it)).values_at("gps_latitude", "gps_longitude") }
+
+      expect(read).to eq([ [ 12.3456, -45.6789 ], [ -12.3456, 145.6789 ] ])
+    end
+
+    it "keeps no position past the poles or the date line, in degrees and minutes, or in no form at all" do
+      locations = [ "+95.0000-045.0000/", "+12.0000-185.0000/", "+1234.56-04545.67/", "+0030.00-00030.00/", "Planted place", "+12.3456" ]
+
+      read = locations.map { described_class.from_probe(probed(format: { "location" => it })).slice("gps_latitude", "gps_longitude") }
+
+      expect(read).to all(eq({}))
+    end
+
+    it "reads a video's chapters as their start and title, in order, through the text rules" do
+      chapters = [ { "start_time" => "0.000000", "tags" => { "title" => "Opening" } }, { "start_time" => "75.5", "tags" => { "TITLE" => "Mid\u0007dle" } },
+                   { "start_time" => "3725", "tags" => {} } ]
+
+      read = described_class.from_probe(probed(chapters:))
+
+      expect(read["chapters"]).to eq([ "0:00 Opening", "1:15 Mid dle", "1:02:05" ])
+      expect(described_class::FIELDS).to include("chapters")
+    end
+
+    it "keeps no chapter whose start is not a number of seconds, and at most the chapter limit" do
+      chapters = [ { "start_time" => "soon" }, { "start_time" => -1 }, { "tags" => { "title" => "No start" } } ] +
+                 Array.new(described_class::CHAPTER_LIMIT + 5) { |index| { "start_time" => index.to_s } }
+
+      read = described_class.from_probe(probed(chapters:))
+
+      expect(read["chapters"].size).to eq(described_class::CHAPTER_LIMIT)
+      expect(read["chapters"].first).to eq("0:00")
+    end
+
+    it "reads a recording's day from a phone's creation date, else its creation time, where it names no date" do
+      times = [ { "com.apple.quicktime.creationdate" => "2024-06-15T23:30:00-0700", "creation_time" => "2024-06-16T06:30:00.000000Z" },
+                { "creation_time" => "2024-06-16T06:30:00.000000Z" }, { "date" => "2023-01-02", "creation_time" => "2024-06-16T06:30:00.000000Z" } ]
+
+      read = times.map { described_class.from_probe(probed(format: it))["taken_at"] }
+
+      expect(read).to eq(%w[2024-06-15 2024-06-16 2023-01-02])
+    end
+  end
+
   describe ".text" do
     it "turns a control character, an override and an isolate into spaces" do
       expect(described_class.text("Sales\u0007rose\u202Eslowly\u2066all\u202Ayear")).to eq("Sales rose slowly all year")

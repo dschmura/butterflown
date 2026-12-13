@@ -19,8 +19,14 @@ class StoredFile < ApplicationRecord
       "height" => %w[ImageHeight]
     }.freeze
     # A recording's own tags, from its probe, by lowercased key. Untrusted strings: each goes through text.
-    RECORDING_SOURCES = { "title" => "title", "author" => "artist", "description" => "comment", "album" => "album", "taken_at" => "date" }.freeze
-    FIELDS = (SOURCES.keys + %w[album filename]).freeze
+    RECORDING_SOURCES = { "title" => "title", "author" => "artist", "description" => "comment", "album" => "album" }.freeze
+    # A phone's own creation date keeps the day where it was recorded; creation_time is in UTC.
+    RECORDED_ON = %w[date com.apple.quicktime.creationdate creation_time].freeze
+    # A phone writes its position in ISO 6709 decimal degrees; any other form is not read.
+    PLACES = %w[location com.apple.quicktime.location.iso6709].freeze
+    ISO6709 = %r{\A([+-]\d{1,2}(?:\.\d+)?)([+-]\d{1,3}(?:\.\d+)?)(?:[+-]\d+(?:\.\d+)?)?/?\z}
+    CHAPTER_LIMIT = 100
+    FIELDS = (SOURCES.keys + %w[album filename chapters]).freeze
     OFFSETS = { "DateTimeOriginal" => "OffsetTimeOriginal", "CreateDate" => "OffsetTimeDigitized" }.freeze
     TAGS = (SOURCES.values.flatten + OFFSETS.values + %w[OffsetTime MIMEType]).uniq.freeze
     # What a cleaned recording must not hold, for leftovers: the media cell's own list, which a spec keeps equal.
@@ -126,10 +132,14 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # The format's tags, then the chosen stream's (the default, else the first audio stream) for any the format lacks.
+    # The format's tags, then the chosen stream's (the default, else the first audio stream) for any the format lacks; a
+    # video's position and chapters too.
     def from_probe(report)
       tags = recording_tags(report)
-      RECORDING_SOURCES.to_h { |field, name| [ field, field == "taken_at" ? recorded_on(tags[name]) : text(tags[name]) ] }.compact
+      latitude, longitude = place(tags)
+      RECORDING_SOURCES.transform_values { text(tags[it]) }
+                       .merge("taken_at" => RECORDED_ON.lazy.filter_map { recorded_on(tags[it]) }.first, "gps_latitude" => latitude,
+                              "gps_longitude" => longitude, "chapters" => chapters(report["chapters"]).presence).compact
     rescue StandardError => error
       Rails.logger.warn("StoredFile recording details were not read: #{error.class}")
       {}
@@ -147,6 +157,29 @@ class StoredFile < ApplicationRecord
 
     # A day the calendar holds, kept as the date alone; a year, or any other shape, is no date.
     def recorded_on(value) = date(value)&.iso8601
+
+    def place(tags)
+      match = PLACES.lazy.filter_map { ISO6709.match(tags[it].to_s) }.first or return
+      latitude, longitude = coordinate(Float(match[1]), 90), coordinate(Float(match[2]), 180)
+      [ latitude, longitude ] if latitude && longitude
+    end
+
+    # "1:15 Title" for each chapter with a start, the title through the text rules.
+    def chapters(list)
+      Array(list).filter_map do |chapter|
+        start = Float(chapter["start_time"], exception: false) if chapter.is_a?(Hash)
+        next unless start&.finite? && start >= 0
+
+        title = text(chapter["tags"].to_h.transform_keys { it.to_s.downcase }["title"]) if chapter["tags"].is_a?(Hash)
+        [ clock(start.floor), title ].compact.join(" ")
+      end.first(CHAPTER_LIMIT)
+    end
+
+    def clock(total)
+      hours, rest = total.divmod(3600)
+      minutes, seconds = rest.divmod(60)
+      hours.positive? ? format("%d:%02d:%02d", hours, minutes, seconds) : format("%d:%02d", minutes, seconds)
+    end
 
     def normalized(tags)
       composite, plain = tags.partition { |key, _| key.to_s.start_with?("Composite:") }
@@ -213,6 +246,6 @@ class StoredFile < ApplicationRecord
     end
 
     private_class_method :raw_tags, :tags_of, :tags_from_cell, :tags_here, :read_whole?, :leftovers_from_cell, :leftovers_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
-                         :orientation_from, :description_from, :recording_tags, :recorded_on, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
+                         :orientation_from, :description_from, :recording_tags, :recorded_on, :place, :chapters, :clock, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
   end
 end
