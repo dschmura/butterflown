@@ -104,7 +104,7 @@ class StoredFile < ApplicationRecord
 
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if file_type == :audio
-      made = made_blobs(cleaned, rewound(source).read)
+      made = made_blobs(cleaned, rewound(source))
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
       upload.purge
@@ -246,7 +246,15 @@ class StoredFile < ApplicationRecord
     def each_chunk_to_process(&)
       return upload.download(&) if upload.attached?
 
-      yield Original.decrypt(copied_from.original.download, stored_file_id: copied_from.id)
+      copied_from.original.open do |sealed|
+        opened = Original.decrypt_file(sealed, stored_file_id: copied_from.id)
+        opened.each(nil, Original::CHUNK_BYTES, &)
+      ensure
+        opened&.close!
+      end
+    # Opening checks the stored bytes against their checksum first: a changed original is unreadable either way.
+    rescue ActiveStorage::IntegrityError
+      raise Original::Unreadable, "changed in storage"
     end
 
     def rewound(source)
@@ -257,8 +265,8 @@ class StoredFile < ApplicationRecord
     def content_type_of(source) = Marcel::MimeType.for(rewound(source))
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
-    def made_blobs(cleaned, raw)
-      original = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(Original.encrypt(raw, stored_file_id: id)), **Original::STORED_AS)
+    def made_blobs(cleaned, source)
+      original = sealed_from(source)
       file = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(cleaned.bytes), filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
                                                     identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
       if kind == "image"
@@ -266,6 +274,13 @@ class StoredFile < ApplicationRecord
         cropped(file)&.then { |cropping| file.variant(cropping).processed }
       end
       { file:, original: }
+    end
+
+    def sealed_from(source)
+      sealed = Original.encrypt_file(source.path, stored_file_id: id)
+      ActiveStorage::Blob.create_and_upload!(io: sealed, **Original::STORED_AS)
+    ensure
+      sealed&.close!
     end
 
     def sized_to(width) = { resize_to_limit: [ width, width ], saver: { strip: true } }

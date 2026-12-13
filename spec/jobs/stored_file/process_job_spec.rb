@@ -31,6 +31,18 @@ RSpec.describe StoredFile::ProcessJob do
     end
   end
 
+  it "seals the original with encrypt_file from the upload's temporary copy, never with the whole-string encrypt" do
+    stored_file, revision = processing_upload
+    allow(StoredFile::Original).to receive(:encrypt_file).and_call_original
+    allow(StoredFile::Original).to receive(:encrypt).and_call_original
+
+    described_class.perform_now(stored_file, revision)
+
+    expect(stored_file.reload.state).to eq("ready")
+    expect(StoredFile::Original).to have_received(:encrypt_file).with(a_string_matching(/stored_file/), stored_file_id: stored_file.id).once
+    expect(StoredFile::Original).not_to have_received(:encrypt)
+  end
+
   it "records the cleaned size and what the original was sealed as" do
     stored_file, revision = processing_upload
 
@@ -491,6 +503,19 @@ RSpec.describe StoredFile::ProcessJob do
       expect(Rails.error).to have_received(:report).with(an_instance_of(StoredFile::Original::Unreadable), hash_including(context: { stored_file_id: copy.id }))
     end
 
+    it "fails a copy whose source's original was changed in storage, and reports it" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      stored = ActiveStorage::Blob.service.path_for(source.original.key)
+      File.binwrite(stored, File.binread(stored).reverse)
+      allow(Rails.error).to receive(:report)
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure ]).to eq([ "failed", "source_unreadable" ])
+      expect(Rails.error).to have_received(:report).with(an_instance_of(StoredFile::Original::Unreadable), hash_including(context: { stored_file_id: copy.id }))
+    end
+
     it "refuses a copy over the size limit at job time" do
       workspace = create(:workspace)
       copy, revision = processing_copy(ready_stored_file(workspace:), holder: create(:document))
@@ -511,12 +536,14 @@ RSpec.describe StoredFile::ProcessJob do
 
         clean.call(*arguments, **options)
       end
+      allow(StoredFile::Original).to receive(:decrypt_file).and_call_original
       allow(StoredFile::Original).to receive(:decrypt).and_call_original
 
       perform_enqueued_jobs { described_class.perform_later(copy, revision) }
 
       expect(copy.reload.state).to eq("ready")
-      expect(StoredFile::Original).to have_received(:decrypt).with(anything, stored_file_id: source.id).twice
+      expect(StoredFile::Original).to have_received(:decrypt_file).with(anything, stored_file_id: source.id).twice
+      expect(StoredFile::Original).not_to have_received(:decrypt)
     end
 
     it "makes a copy of a copy ready from its own source, sealed under its own id" do
