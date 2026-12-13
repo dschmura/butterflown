@@ -123,16 +123,39 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(cleaned.map { full_probe(it.path)["streams"].first.values_at("pix_fmt", "color_primaries", "color_transfer") }).to all(eq(%w[yuv420p bt709 bt709]))
     end
 
-    it "keeps the mastering-display and light-level side data an encoder may carry over from HDR10, and refuses any other" do
-      kept = [ { "side_data_type" => "Mastering display metadata" }, { "side_data_type" => "Content light level metadata" } ]
-      other = [ { "side_data_type" => "Spherical Mapping" } ]
+    it "refuses as not_cleaned an output carrying any side data at all, an HDR10 description included" do
+      side_data = [ "Mastering display metadata", "Content light level metadata", "Spherical Mapping" ]
 
-      reasons = [ kept, other ].map do |side_data|
-        change_output_report { |report| output_video(report)["side_data_list"] = side_data }
+      reasons = side_data.map do |type|
+        change_output_report { |report| output_video(report)["side_data_list"] = [ { "side_data_type" => type } ] }
         refusal_reason("tracks.mov")
       end
 
-      expect(reasons).to eq([ nil, :not_cleaned ])
+      expect(reasons).to all(eq(:not_cleaned))
+    end
+
+    it "deletes the mastering-display and light-level boxes an HDR10 encoder wrote, which an SDR output would otherwise keep" do
+      cleaned = clean("mastered.mp4")
+
+      expect(full_probe(cleaned.path)["streams"].first["side_data_list"].to_a).to be_empty
+    end
+
+    it "cleans a clip of uneven frame times at its average rate, not the far higher rate its times suggest" do
+      upload = full_probe(clip_path("vfr.mp4"))["streams"].first
+
+      cleaned = clean("vfr.mp4")
+
+      expect(upload.values_at("r_frame_rate", "avg_frame_rate")).to eq(%w[240/1 20000/669])
+      expect(full_probe(cleaned.path)["streams"].first.values_at("r_frame_rate", "nb_read_frames")).to eq(%w[5979/200 60])
+    end
+
+    it "takes a WebM's claimed rate, under the limit, where it names no average" do
+      upload = full_probe(clip_path("vfr.webm"))["streams"].first
+
+      cleaned = clean("vfr.webm")
+
+      expect(upload.values_at("r_frame_rate", "avg_frame_rate")).to eq(%w[48/1 0/0])
+      expect(full_probe(cleaned.path)["streams"].first["r_frame_rate"]).to eq("48/1")
     end
 
     it "refuses an HDR clip as media_tool_missing where ffmpeg cannot tonemap, encoding nothing" do
@@ -151,8 +174,8 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
 
       %w[hdr.mp4 tracks.mov].each { refusal_reason(it) }
 
-      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,#{described_class::TONEMAP},format=yuv420p"))
-      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,format=yuv420p"))
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,#{described_class::TONEMAP},format=yuv420p,#{described_class::SDR_ONLY}"))
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,format=yuv420p,#{described_class::SDR_ONLY}"))
     end
 
     it "still cleans a clip that is not HDR where ffmpeg cannot tonemap" do
@@ -208,7 +231,8 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       clean("uhd.mp4", seconds: 10)
 
       expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, end_with(".mp4"), satisfy { |args|
-        [ %w[-vf fps=60,scale=1920:1080,format=yuv420p], %w[-r 60], %w[-frames:v 600], %w[-t 10] ].all? { pairs(args).include?(it) } &&
+        [ %W[-vf fps=60,scale=1920:1080,format=yuv420p,#{described_class::SDR_ONLY}], %w[-r 60], %w[-frames:v 600], %w[-t 10], %w[-a53cc 0], %w[-maxrate 6M], %w[-bufsize 12M] ]
+          .all? { pairs(args).include?(it) } &&
           (%w[-map_metadata -1 -map_chapters -1 -fflags +bitexact -dn -sn -c:v libx264 -c:a aac -movflags +faststart -f mp4] - args).empty?
       })
     end
@@ -218,18 +242,18 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
 
       clean("tracks.mov")
 
-      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, satisfy { pairs(it).include?(%w[-vf fps=10,scale=64:36,format=yuv420p]) && pairs(it).include?(%w[-frames:v 6000]) })
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, satisfy { pairs(it).include?(%W[-vf fps=10,scale=64:36,format=yuv420p,#{described_class::SDR_ONLY}]) && pairs(it).include?(%w[-frames:v 6000]) })
     end
 
-    it "takes the limit as the rate of a clip that claims none, or less than a frame a second" do
+    it "takes the limit as the rate of a clip that claims and averages none, or less than a frame a second" do
       claims = [ "0/0", "1/1000" ]
 
       encodes = claims.flat_map do |claim|
-        change_report_of(:upload) { |report| report["streams"].first["r_frame_rate"] = claim }.tap { clean("tracks.mov") }
+        change_report_of(:upload) { |report| report["streams"].first.merge!("r_frame_rate" => claim, "avg_frame_rate" => claim) }.tap { clean("tracks.mov") }
       end
 
       expect(encodes.size).to eq(2)
-      expect(encodes.map { pairs(it) }).to all(include(%w[-vf fps=60,scale=64:36,format=yuv420p], %w[-frames:v 36000]))
+      expect(encodes.map { pairs(it) }).to all(include(%W[-vf fps=60,scale=64:36,format=yuv420p,#{described_class::SDR_ONLY}], %w[-frames:v 36000]))
     end
 
     it "cleans each container a video arrives in, whatever it is named" do

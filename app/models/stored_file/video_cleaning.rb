@@ -7,13 +7,15 @@ class StoredFile < ApplicationRecord
     # Marcel names Matroska bytes application/x-matroska unless it is given a .mkv name, which it never is here.
     SNIFFED_TYPES = (StoredFile::VIDEO_CONTENT_TYPES + %w[application/x-matroska]).freeze
     Media = StoredFile::MediaCleaning
+    # The rate cap holds ten minutes of 1080p60 under the 500 MiB limit; -a53cc 0 keeps a source's closed captions out.
     ENCODE = %w[
-      -c:v libx264 -preset veryfast -crf 23 -profile:v high -pix_fmt yuv420p -c:a aac -b:a 160k -ac 2 -dn -sn -movflags +faststart -f mp4
+      -c:v libx264 -preset veryfast -crf 23 -maxrate 6M -bufsize 12M -profile:v high -pix_fmt yuv420p -a53cc 0 -c:a aac -b:a 160k -ac 2 -dn -sn
+      -movflags +faststart -f mp4
     ].freeze
     # "1080p" is a frame of 1920 by 1080 either way up: the long side is bound as well as the short one.
     WIDESCREEN = Rational(16, 9)
-    # Debian's ffmpeg carries an HDR10 source's display description into the output; nothing else, a rotation above all, may stay.
-    KEPT_SIDE_DATA = [ "Mastering display metadata", "Content light level metadata" ].freeze
+    # Debian's ffmpeg carries an HDR10 source's display description into the output, which is SDR; the filter deletes it.
+    SDR_ONLY = "sidedata=mode=delete:type=MASTERING_DISPLAY_METADATA,sidedata=mode=delete:type=CONTENT_LIGHT_LEVEL".freeze
     # PQ and HLG are HDR; zscale makes them linear light, tonemap brings them into SDR, and zscale writes bt709.
     HDR_TRANSFERS = %w[smpte2084 arib-std-b67].freeze
     TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv".freeze
@@ -52,7 +54,7 @@ class StoredFile < ApplicationRecord
       rate = rate_for(picture, fps)
       width, height = upright_size(picture, short_side)
       maps = [ "-map", "0:#{Integer(picture["index"])}", *([ "-map", "0:#{Integer(sound["index"])}" ] if sound) ]
-      filters = [ "fps=#{rate}", "scale=#{width}:#{height}", (TONEMAP if hdr?(picture)), "format=yuv420p" ].compact.join(",")
+      filters = [ "fps=#{rate}", "scale=#{width}:#{height}", (TONEMAP if hdr?(picture)), "format=yuv420p", SDR_ONLY ].compact.join(",")
       bounds = [ "-r", rate, "-frames:v", (seconds * Rational(rate)).floor.to_s, "-t", seconds.to_s ]
       StoredFile::MediaTools.ffmpeg(path, output, [ *maps, *Media::STRIPPING, "-vf", filters, *bounds, *ENCODE ])
       verify!(output, seconds:, short_side:, fps:)
@@ -61,12 +63,17 @@ class StoredFile < ApplicationRecord
       FileUtils.rm_f(output) if output && !cleaned
     end
 
-    # The rate the clip claims, at most the limit; the limit when it claims none or under a frame a second.
+    # The lower of the rates the clip claims and averages, at most the limit; the limit when it names neither, or both under a frame a
+    # second. Uneven frame times claim far more than a clip averages, and duplicated frames would make up the difference.
     def rate_for(stream, fps)
-      numerator, denominator = stream["r_frame_rate"].to_s.split("/", 2).map { Integer(it, exception: false) }
-      claimed = Rational(numerator, denominator) if numerator && denominator&.positive?
-      rate = claimed && claimed >= 1 ? [ claimed, fps ].min : Rational(fps)
+      claims = stream.values_at("r_frame_rate", "avg_frame_rate").filter_map { rate_in(it) }.select { it >= 1 }
+      rate = [ *claims, Rational(fps) ].min
       rate.denominator == 1 ? rate.to_i.to_s : format("%.3f", rate)
+    end
+
+    def rate_in(fraction)
+      numerator, denominator = fraction.to_s.split("/", 2).map { Integer(it, exception: false) }
+      Rational(numerator, denominator) if numerator && denominator&.positive?
     end
 
     # ffmpeg turns the picture upright before the filters run, so the scale is of the upright size, even on both sides.
@@ -112,9 +119,9 @@ class StoredFile < ApplicationRecord
       lengths = [ report.dig("format", "duration"), *report["streams"].map { it["duration"] } ].compact.map { Float(it) }
       sides = [ Integer(video["width"]), Integer(video["height"]) ]
       sides.min <= short_side && sides.max <= long_side(short_side) && Rational(video["r_frame_rate"]) <= fps &&
-        lengths.any? && lengths.all? { it <= seconds + Media::LENGTH_SLACK } && Array(video["side_data_list"]).all? { it.is_a?(Hash) && KEPT_SIDE_DATA.include?(it["side_data_type"]) }
+        lengths.any? && lengths.all? { it <= seconds + Media::LENGTH_SLACK } && Array(video["side_data_list"]).empty?
     end
 
-    private_class_method :encoded, :rate_for, :upright_size, :long_side, :hdr?, :rotation_of, :verify!, :measure_sound!, :within?
+    private_class_method :encoded, :rate_for, :rate_in, :upright_size, :long_side, :hdr?, :rotation_of, :verify!, :measure_sound!, :within?
   end
 end

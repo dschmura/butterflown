@@ -27,6 +27,18 @@ ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -vf "setparams=color_prima
   -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 \
   -x265-params "log-level=error:hdr10=1:repeat-headers=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400" hdr10.mp4
 
+# An SDR clip whose HEVC still carries HDR10's mastering-display and light-level description.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 \
+  -x265-params "log-level=error:repeat-headers=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400" mastered.mp4
+
+# Two seconds at about 30 frames a second, at uneven times in milliseconds: the MP4 claims 240 a second and averages
+# under 30; the WebM, without its default frame duration, claims 48 and names no average.
+uneven="testsrc2=s=64x36:r=30:d=2,settb=1/1000,setpts='(N/30+mod(N*N,7)*0.004)/TB'"
+ffmpeg $quiet -f lavfi -i "$uneven" -fps_mode vfr -enc_time_base 1:1000 $x264 -video_track_timescale 1000 vfr.mp4
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=30:d=2,settb=1/1000,setpts='(N/30+mod(N*7,5)*0.003)/TB'" -fps_mode vfr -enc_time_base 1:1000 \
+  -c:v libvpx -b:v 100k vfr.webm
+perl -0777 -pi -e 's/\x23\xE3\x83([\x81-\x88])((??{".{" . (ord($1) - 0x80) . "}"}))/"\xEC" . chr(ord($1) + 2) . ("\0" x (ord($1) - 0x7E))/se' vfr.webm
+
 # Two frames of a portrait picture far taller than 1080p.
 ffmpeg $quiet -f lavfi -i "color=c=gray:s=1080x4096:r=2:d=1" $x264 tall.mp4
 
