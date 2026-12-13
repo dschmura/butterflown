@@ -117,8 +117,9 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
       opened = nil
       allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { opened = it } }
 
-      copy.send(:copied_within, 100.megabytes, StringIO.new)
+      copy.process(copy.revision)
 
+      expect(copy.reload.state).to eq("ready")
       expect(opened.path).to be_nil
     end
   end
