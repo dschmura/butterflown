@@ -176,16 +176,35 @@ RSpec.describe StoredFile::MediaTools do
       expect([ described_class::PROBE_DEADLINE, described_class::DEADLINE ]).to eq(cell)
     end
 
-    it "kills a tool that prints past the read limit and refuses as not_allowed" do
+    it "keeps no more than the read limit of a noisy tool's output, and still succeeds when it exits 0" do
       stub_const("StoredFile::MediaTools::READ_LIMIT", 1024)
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      drained = []
+      allow(described_class).to receive(:drain).and_wrap_original { |original, *arguments| original.call(*arguments).tap { drained << it } }
 
-      reason = with_tools("ffmpeg" => "yes flood 1>&2") do |directory|
-        refusal { described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.m4a"), %w[-f ipod]) }.reason
+      result = with_tools("ffmpeg" => "head -c 5000000 /dev/zero | tr '\\0' x 1>&2; head -c 5000000 /dev/zero | tr '\\0' y") do |directory|
+        described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.m4a"), %w[-f ipod])
       end
 
+      expect(result).to be_nil
+      expect(drained.map { it.value.bytesize }.max).to be <= 1024
+    end
+
+    it "ends a tool that prints forever at the deadline, without holding its output" do
+      stub_const("StoredFile::MediaTools::DEADLINE", 2)
+
+      error = with_tools("ffmpeg" => "yes flood 1>&2") do |directory|
+        refusal { described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.m4a"), %w[-f ipod]) }
+      end
+
+      expect([ error.reason, error.deadline? ]).to eq([ :too_large, true ])
+    end
+
+    it "refuses a probe whose output is longer than the read limit, as the cut report no longer parses" do
+      script = %q(printf '{"format":{"tags":{"t":"'; head -c 1100000 /dev/zero | tr '\\0' a; printf '"}},"streams":[]}')
+
+      reason = with_tools("ffprobe" => script) { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) }.reason }
+
       expect(reason).to eq(:not_allowed)
-      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 10
     end
 
     it "looks for the binary before it reads the command file" do
@@ -203,7 +222,7 @@ RSpec.describe StoredFile::MediaTools do
     end
 
     it "gives the child the cell's open-file and memory limits" do
-      script = %q(printf '{"format":{"format_name":"%s %s"},"streams":[]}' "$(ulimit -n)" "$(ulimit -v)")
+      script = %q(printf '{"format":{"format_name":"%s %s"},"streams":[]}' "$(ulimit -n)" "$(ulimit -d)")
 
       answer = with_tools("ffprobe" => script) { |directory| described_class.probe(blank_file(directory, "in.mp3")) }
       files, memory = answer.dig("format", "format_name").split

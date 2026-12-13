@@ -11,8 +11,8 @@ class StoredFile < ApplicationRecord
     CELL_REFUSALS = [ ::HotCell::Codes::DEADLINE, ::HotCell::Codes::MEMORY, ::HotCell::Codes::FSIZE ].freeze
     READ_LIMIT = 1024**2
     FILE_SIZE = 600 * 1024**2
-    # The cell's own memory ceiling; Linux only, as macOS refuses RLIMIT_AS.
-    MEMORY = RUBY_PLATFORM.include?("linux") ? { rlimit_as: 2048 * 1024**2 } : {}
+    # The cell's own memory ceiling, as the data limit it uses (never RLIMIT_AS, which fails ffmpeg's large mappings); Linux only.
+    MEMORY = RUBY_PLATFORM.include?("linux") ? { rlimit_data: 2048 * 1024**2 } : {}
     OPEN_FILES = Process.const_defined?(:RLIMIT_NOFILE) ? { rlimit_nofile: 64 } : {}
 
     module_function
@@ -81,11 +81,11 @@ class StoredFile < ApplicationRecord
       raise Refused.new(:media_tool_missing)
     end
 
-    # No environment, its own process group, and killed with that group at the deadline or past READ_LIMIT of output.
+    # No environment, its own process group, and killed with that group at the deadline.
     def run(binary, arguments, deadline)
       Open3.popen3({}, binary, *arguments, unsetenv_others: true, pgroup: true, rlimit_cpu: deadline * Etc.nprocessors, rlimit_fsize: FILE_SIZE, **MEMORY, **OPEN_FILES) do |stdin, stdout, stderr, waiter|
         stdin.close
-        readers = [ stdout, stderr ].map { |stream| drain(stream, waiter) }
+        readers = [ drain(stdout, READ_LIMIT), drain(stderr, 0) ]
         finished = join_or_kill(waiter, deadline)
         raise Refused.new(:too_large, deadline: true) unless finished
         raise Refused.new(:not_allowed) unless waiter.value.success?
@@ -94,17 +94,13 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # Reads no more than READ_LIMIT: a tool that prints past it is killed, so its exit is a failure and the run is refused.
-    def drain(stream, waiter)
+    # Keeps the first bytes and discards the rest without stopping the tool, as the cell does, so memory stays bounded.
+    def drain(stream, keep)
       Thread.new do
         Thread.current.report_on_exception = false
         buffer = +""
         while (chunk = stream.read(16 * 1024))
-          buffer << chunk
-          next if buffer.bytesize <= READ_LIMIT
-
-          kill(waiter)
-          break
+          buffer << chunk.byteslice(0, keep - buffer.bytesize) if buffer.bytesize < keep
         end
         buffer
       rescue IOError
