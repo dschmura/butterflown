@@ -66,9 +66,10 @@ module WritesRichTextFiles
 
   def claim_waiting(decided) = decided.each { |stored_file, verb| stored_file.claim!(holder: self) if verb == :claim }
 
+  # A slot's file and every child belong to the holder or a parent, never to the field, so a write never releases them.
   def release_unnamed(decided)
     named_ids = decided.filter_map { |stored_file, verb| stored_file.id if verb.in?(%i[keep claim]) }
-    stored_files.where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
+    stored_files.where(slot: nil, parent_id: nil).where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
   end
 
   def copies_by_source(decided, workspace:)
