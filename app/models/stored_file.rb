@@ -2,7 +2,8 @@ class StoredFile < ApplicationRecord
   # A stored file's holder says who owns it and who may see it. See /docs/developer/stored-files.
   SVG_CONTENT_TYPE = "image/svg+xml"
   AUDIO_CONTENT_TYPES = %w[audio/mpeg audio/mp4 audio/aac audio/x-wav audio/x-aiff audio/flac audio/ogg audio/webm audio/opus audio/amr].freeze
-  VIDEO_CONTENT_TYPES = %w[video/mp4 video/quicktime video/x-m4v video/webm video/x-matroska].freeze
+  # Marcel names Matroska bytes application/x-matroska, and video/x-matroska only when it is told a .mkv name.
+  VIDEO_CONTENT_TYPES = %w[video/mp4 video/quicktime video/x-m4v video/webm video/x-matroska application/x-matroska].freeze
   CAPTION_CONTENT_TYPES = %w[text/vtt application/x-subrip text/plain].freeze
   # Types browsers declare for audio, each answered by the kind's own type: that is the one the `upload` validation checks.
   AUDIO_TYPE_ALIASES = {
