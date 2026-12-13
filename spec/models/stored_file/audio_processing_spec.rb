@@ -63,6 +63,133 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
     expect(stored_file.reload.details["duration"]).to be_within(0.1).of(6.0)
   end
 
+  it "keeps the recording's own title, artist and comment as details, hidden until its owner shows them" do
+    stored_file, revision = processing_recording("tagged.m4a")
+
+    stored_file.process(revision)
+
+    stored_file.reload
+    expect(stored_file.details).to include("title" => "Planted_title", "author" => "Planted_artist", "description" => "Planted_comment")
+    expect(stored_file.shown_details_hash).to be_empty
+  end
+
+  # The upload's first probe, for its details, with tags added to its format; the cleaner's probes come after it.
+  def probing_upload_with(format: {}, streams: [])
+    probes = 0
+    allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
+      original.call(path).tap do |report|
+        next unless (probes += 1) == 1
+
+        [ report["format"], *report["streams"] ].zip([ format, *streams ]).each { |part, added| part["tags"] = part.fetch("tags", {}).merge(added.to_h) }
+      end
+    end
+  end
+
+  it "keeps a recording's album, and its date as the day it was taken" do
+    probing_upload_with(format: { "ALBUM" => "Planted_album", "date" => "2024-05-01" })
+    stored_file, revision = processing_recording("plain.wav")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details).to include("album" => "Planted_album", "taken_at" => "2024-05-01")
+  end
+
+  it "lets the recording's owner show its album" do
+    probing_upload_with(format: { "album" => "Planted_album" })
+    stored_file, revision = processing_recording("plain.wav")
+    stored_file.process(revision)
+
+    stored_file.reload.show_detail!("album", by: stored_file.uploader)
+
+    expect(stored_file.reload.shown_details_hash).to eq("album" => "Planted_album")
+  end
+
+  it "keeps no date a calendar lacks, nor a tag that is not text" do
+    probing_upload_with(format: { "date" => "2024-02-30", "album" => { "nested" => "Planted" } })
+    stored_file, revision = processing_recording("plain.wav")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details.keys).not_to include("taken_at", "album")
+  end
+
+  it "takes a tag from the default audio stream only where the format lacks it" do
+    probing_upload_with(format: { "title" => "Format_title" }, streams: [ { "title" => "First_title", "album" => "First_album" }, { "title" => "Default_title", "album" => "Default_album" } ])
+    stored_file, revision = processing_recording("two_tracks.m4a")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details).to include("title" => "Format_title", "album" => "Default_album")
+  end
+
+  it "reads nothing, and raises nothing, from a probe report of any other shape" do
+    reports = [ [], "report", { "format" => "x", "streams" => [ 1 ] }, { "format" => { "tags" => [ "title" ] }, "streams" => "x" } ]
+
+    read = reports.map { StoredFile::Details.from_probe(it) }
+
+    expect(read).to all(eq({}))
+  end
+
+  it "caps a recording's tag at the details' text limit and turns its control characters into spaces" do
+    probing_upload_with(format: { "title" => "a" * 10_000, "comment" => "Planted\u0007comment" })
+    stored_file, revision = processing_recording("plain.wav")
+
+    stored_file.process(revision)
+
+    stored_file.reload
+    expect(stored_file.details["title"].length).to eq(StoredFile::Details::TEXT_LIMIT)
+    expect(stored_file.details["description"]).to eq("Planted comment")
+  end
+
+  it "drops every invisible format character and line separator from a recording's tag, and keeps the right-to-left marks" do
+    probing_upload_with(format: { "comment" => "A\u200Bb\uFEFFc\u{E0041}d\u2028e\u2029f\u202Eg\u200Fh" })
+    stored_file, revision = processing_recording("plain.wav")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details["description"]).to eq("Abcd e f g\u200Fh")
+  end
+
+  it "keeps the zero-width non-joiner a Persian title needs" do
+    persian = "\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645"
+    probing_upload_with(format: { "title" => persian })
+    stored_file, revision = processing_recording("plain.wav")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details["title"]).to eq(persian)
+  end
+
+  it "keeps the zero-width joiners an emoji family needs" do
+    family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
+    probing_upload_with(format: { "album" => family })
+    stored_file, revision = processing_recording("plain.wav")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details["album"]).to eq(family)
+  end
+
+  it "never probes bytes that are not a recording, though declared as one" do
+    stored_file, revision = processing_upload(fixture_bytes("gps.jpg"), declared: "audio/mp4", kind: "audio")
+    allow(StoredFile::MediaTools).to receive(:probe).and_call_original
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", failure: "not_allowed")
+    expect(StoredFile::MediaTools).not_to have_received(:probe)
+  end
+
+  it "still reads an image's details only once it is cleaned, so an image the cleaner refuses is never read" do
+    stored_file, revision = processing_upload(workspace: create(:workspace, file_limits: { "image" => { "pixels" => 1 } }))
+    allow(StoredFile::Details).to receive(:extract).and_call_original
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", failure: "too_many_pixels")
+    expect(StoredFile::Details).not_to have_received(:extract)
+  end
+
   it "refuses a recording longer than its workspace's length, and keeps nothing of its upload" do
     stored_file, revision = processing_recording("long.m4a", workspace: create(:workspace, file_limits: { "audio" => { "seconds" => 10 } }))
 

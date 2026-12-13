@@ -80,6 +80,7 @@ en:
       upload_failed: "%{name} couldn't be added. Try again, or add a smaller file of a supported type."
     details:
       fields:
+        album: "Album"
         alt: "Suggested description"
         author: "Author"
         copyright: "Copyright"
