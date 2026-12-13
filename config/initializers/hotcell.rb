@@ -3,6 +3,8 @@
 HotCell.root = ENV["HOTCELL_ROOT"].presence
 HotCell.group = ENV["HOTCELL_GROUP"].presence
 cell = HotCell.register "active_storage", timeout: 30
+# The media cell answers within 896 seconds; see /docs/developer/stored-files.
+HotCell.register "media", timeout: 900
 
 if cell.enabled?
   Rails.application.config.active_storage.variant_processor = ActiveStorage::HotCell::Client::Transformers::Image::Vips

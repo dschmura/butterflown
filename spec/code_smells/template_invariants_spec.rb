@@ -2008,7 +2008,7 @@ RSpec.describe "Template invariants" do
 
       expect(hits).to be_empty,
         "the Hot Cell flip lives only in config/initializers/hotcell.rb, keyed on the cell being enabled: #{hits.join(", ")}"
-      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"')
+      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"', 'HotCell.register "media"')
     end
 
     it "loads the client everywhere and the server only in test" do
@@ -2220,7 +2220,7 @@ RSpec.describe "Template invariants" do
 
       expect(hits).to be_empty,
         "the Hot Cell flip lives only in config/initializers/hotcell.rb, keyed on the cell being enabled: #{hits.join(", ")}"
-      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"')
+      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"', 'HotCell.register "media"')
     end
 
     it "loads the client everywhere and the server only in test" do
