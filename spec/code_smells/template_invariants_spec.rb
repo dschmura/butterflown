@@ -2200,6 +2200,13 @@ RSpec.describe "Template invariants" do
       expect(media_build_step.dig("with", "tags")).not_to eq(build_step.dig("with", "tags"))
     end
 
+    it "installs ffmpeg wherever CI installs qpdf, so the media cell's real-ffmpeg examples run" do
+      lines = %w[ci fork_vocabulary].flat_map { |name| File.readlines(root.join(".github/workflows/#{name}.yml")).grep(/\bqpdf\b/) }
+
+      expect(lines.size).to eq(3)
+      expect(lines).to all(match(/\bffmpeg\b/))
+    end
+
     it "fails on a fixable HIGH or CRITICAL finding in the media cell's image too" do
       expect(media_trivy_step.dig("with", "severity")).to eq(trivy_step.dig("with", "severity"))
       expect(media_trivy_step.dig("with", "exit-code")).to eq("1")
