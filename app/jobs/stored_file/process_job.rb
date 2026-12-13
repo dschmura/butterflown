@@ -1,6 +1,7 @@
 class StoredFile::ProcessJob < ApplicationJob
-  # A recording cleans for minutes, so it waits on a worker of its own and never holds up an image.
-  QUEUES = { "audio" => :stored_files_media }.freeze
+  # A recording cleans for minutes, so it waits on a worker of its own and never holds up an image; a video, which can take
+  # half an hour, on another, so it never holds up a recording of sound either.
+  QUEUES = { "audio" => :stored_files_media, "video" => :stored_files_video }.freeze
 
   queue_as { QUEUES.fetch(arguments.first.kind, :stored_files) }
   limits_concurrency to: 1, key: ->(stored_file, _revision) { stored_file }, duration: StoredFile::STUCK_AFTER
