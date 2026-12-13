@@ -1,0 +1,29 @@
+# frozen_string_literal: true
+
+# A holder that exists only in the test database, standing in for a fork's own model. See /docs/developer/stored-files.
+class TestHolder < ApplicationRecord
+  include HoldsFiles
+
+  belongs_to :workspace, optional: true
+
+  holds_file :recording, kinds: %i[audio video]
+  holds_file :picture, kinds: %i[image]
+end
+
+# Made after the schema load, which would drop it, and dropped after the run, so no schema dump ever sees it.
+# Not schema_ignored_tables: the schema cache reads that list too, and would hide the table from TestHolder.
+module TestHolderTable
+  def self.add
+    ActiveRecord::Base.connection.create_table(:test_holders, if_not_exists: true) do |t|
+      t.integer :workspace_id
+      t.timestamps
+    end
+  end
+
+  def self.drop = ActiveRecord::Base.connection.drop_table(:test_holders, if_exists: true)
+end
+
+RSpec.configure do |config|
+  config.before(:suite) { TestHolderTable.add }
+  config.after(:suite) { TestHolderTable.drop }
+end
