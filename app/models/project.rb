@@ -8,6 +8,7 @@ class Project < ApplicationRecord
   include HoldsFiles
 
   class NotAnImage < StandardError; end
+  class LogoTooLarge < StandardError; end
 
   belongs_to :created_by, class_name: "User"
   has_many :project_memberships, dependent: :destroy
@@ -126,6 +127,7 @@ class Project < ApplicationRecord
 
   def upload_logo!(io, by:)
     raise NotAnImage unless StoredFile::Cleaning.image_bytes?(io)
+    raise LogoTooLarge if io.size > StoredFile.new(holder: self, workspace:, kind: "image").limit_for(:size)
 
     transaction do
       stored_files.destroy_all
