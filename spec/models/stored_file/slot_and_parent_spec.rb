@@ -39,6 +39,44 @@ RSpec.describe StoredFile do
       expect(child.original_for?(child.uploader)).to be(false)
     end
 
+    it "refuses a parent that is itself a child" do
+      parent = create(:stored_file, parent: create(:stored_file, holder: create(:user)))
+
+      expect { create(:stored_file, parent:) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+
+    it "refuses a file as its own parent" do
+      stored_file = create(:stored_file, holder: create(:user))
+
+      expect { stored_file.update!(parent_id: stored_file.id) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+
+    it "is never claimed apart from its parent, so no other holder can take it" do
+      child = create(:stored_file, parent: create(:stored_file))
+
+      expect { child.claim!(holder: create(:user)) }.to raise_error(StoredFile::Holding::NotClaimable)
+      expect(child.reload.holder).to be_nil
+    end
+
+    it "is not carried by a copy, which another holder holds" do
+      workspace = create(:workspace)
+      holder = create(:user)
+      child = ready_stored_file(workspace:, parent: create(:stored_file, holder:, workspace:))
+
+      copy = child.copy_for(holder: create(:user), workspace:)
+
+      expect(copy.reload.parent).to be_nil
+    end
+
+    it "leaves a file with no parent answered about itself, as an existing holder always answered" do
+      user = create(:user)
+      stored_file = create(:stored_file, holder: user, uploader: user)
+
+      expect(stored_file).to have_attributes(owner: user, parent: nil)
+      expect(stored_file.visible_to?(user)).to be(true)
+      expect(stored_file.visible_to?(create(:user))).to be(false)
+    end
+
     it "releases a parent's children with it" do
       parent = create(:stored_file, holder: create(:user))
       child = create(:stored_file, parent:)
@@ -50,29 +88,20 @@ RSpec.describe StoredFile do
   end
 
   describe "a slot" do
-    it "is kept when a waiting file is claimed" do
+    it "is never claimed into, so a claim cannot skip the slot's kind check" do
       stored_file = create(:stored_file, slot: "recording")
 
-      stored_file.claim!(holder: create(:user))
-
-      expect(stored_file.reload).to have_attributes(slot: "recording", state: "processing")
+      expect { stored_file.claim!(holder: create(:user)) }.to raise_error(StoredFile::Holding::NotClaimable)
+      expect(stored_file.reload).to have_attributes(holder: nil, state: "waiting")
     end
 
-    it "is the one a claim names" do
-      stored_file = create(:stored_file)
-
-      stored_file.claim!(holder: create(:user), slot: "recording")
-
-      expect(stored_file.reload.slot).to eq("recording")
-    end
-
-    it "goes with a copy, with its position and label" do
+    it "stays with its holder: a copy for another holder has no slot, position or label" do
       workspace = create(:workspace)
       source = ready_stored_file(workspace:, slot: "photos", position: 2, label: "Front")
 
       copy = source.copy_for(holder: create(:user), workspace:)
 
-      expect(copy.reload).to have_attributes(slot: "photos", position: 2, label: "Front")
+      expect(copy.reload).to have_attributes(slot: nil, position: nil, label: nil)
     end
   end
 end
