@@ -2195,8 +2195,8 @@ RSpec.describe "Template invariants" do
       expect(media_build_step.dig("with", "context")).to eq("hotcell")
       expect(media_build_step.dig("with", "load")).to be(true)
       expect(media_build_step.dig("with", "no-cache")).to be(true)
-      expect(media_build_step.dig("with", "tags")).to start_with("modelrails_base-hotcell:"),
-        "bin/fork renames the tag by its modelrails_base-hotcell: prefix"
+      expect(media_build_step.dig("with", "tags").split(":").first).to eq(build_step.dig("with", "tags").split(":").first),
+        "the media tag shares the image cell's name, which bin/fork renames"
       expect(media_build_step.dig("with", "tags")).not_to eq(build_step.dig("with", "tags"))
     end
 
