@@ -15,4 +15,19 @@ RSpec.describe "stored_files/_slot_field.html.erb", type: :view do
 
     expect(rendered).to have_css("input[type='file']:not([accept])")
   end
+
+  it "gives each slot's input its own id, from the url, and the button the label in its name" do
+    render inline: "<%= render 'stored_files/slot_field', url: '/a/slots/cover', label: 'Фото' %><%= render 'stored_files/slot_field', url: '/a/slots/banner', label: 'Фото' %>"
+
+    ids = Capybara.string(rendered).all("input[type='file']").map { it[:id] }
+    expect(ids.uniq.size).to eq(2)
+    expect(ids).to all(match(/slot_file_\w+/))
+    expect(rendered).to have_button("#{I18n.t('stored_files.slot_field.submit')} Фото", count: 2)
+  end
+
+  it "takes an id when the caller gives one" do
+    render partial: "stored_files/slot_field", locals: { url: "/a/slots/cover", label: "Cover", id: "cover_file" }
+
+    expect(rendered).to have_css("input#cover_file[type='file']")
+  end
 end
