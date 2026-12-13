@@ -48,6 +48,21 @@ class StoredFile < ApplicationRecord
       {}
     end
 
+    # For a check that must not pass a file unread: no exiftool refuses as media_tool_missing, and a read that failed, timed out
+    # or never named the file's type refuses as not_cleaned. See /docs/developer/stored-files.
+    def read_checked(path)
+      tags = StoredFiles::HotCell::Details::Exiftool.enabled? ? tags_from_cell(path) : JSON.parse(run_exiftool(path).to_s).first
+      raise StoredFile::Cleaning::Refused.new(:not_cleaned) unless tags.is_a?(Hash) && tags["File:MIMEType"].present?
+
+      normalized(tags)
+    rescue StoredFile::Cleaning::Refused, ::HotCell::TransientFailure
+      raise
+    rescue Errno::ENOENT
+      raise StoredFile::Cleaning::Refused.new(:media_tool_missing)
+    rescue StandardError
+      raise StoredFile::Cleaning::Refused.new(:not_cleaned)
+    end
+
     # In the Hot Cell when it is on, here otherwise. Empty, never an error, when exiftool is missing, fails or finds a type not allowed.
     def extract(io, filename:)
       Tempfile.create("details", binmode: true) do |source|
