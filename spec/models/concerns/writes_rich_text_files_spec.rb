@@ -99,6 +99,26 @@ RSpec.describe WritesRichTextFiles do
     expect(logo.reload.holder).to eq(memo)
   end
 
+  it "keeps a slot's file and its children whatever the field names, even when its holder answers for every file it holds" do
+    memo = stub_const("Memo", Class.new(ApplicationRecord) do
+      self.table_name = "documents"
+      include WritesRichTextFiles
+
+      has_rich_text :notes
+      writes_rich_text_files :notes
+      holds_file :cover, kinds: %i[image]
+      define_method(:stored_file_in_rich_text?) { |_stored_file| true }
+    end).create!
+    project = create(:project)
+    cover = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: memo, slot: "cover")
+    caption = create(:stored_file, parent: cover, workspace: project.workspace)
+
+    written = memo.write("<p>just text</p>", by: project.created_by, workspace: project.workspace)
+
+    expect(written.errors).to be_empty
+    expect(StoredFile.where(id: [ cover.id, caption.id ]).count).to eq(2)
+  end
+
   it "refuses a file its holder holds outside the written field when it is posted there, so no later save releases it" do
     memo = define_memo.create!
     project = create(:project)
