@@ -76,10 +76,10 @@ RSpec.describe "The media cell's operations" do
     end
   end
 
-  def with_generated_tone(extension = "m4a")
+  def with_generated_tone
     skip "ffmpeg is not on this machine's PATH; the media cell's image carries it" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
     Dir.mktmpdir("media") do |directory|
-      path = File.join(directory, "tone.#{extension}")
+      path = File.join(directory, "tone.m4a")
       system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-ac", "2", "-metadata", "title=Song", path, exception: true)
       File.open(path, "rb") { |file| yield HotCell::Input.new(file), directory }
     end
