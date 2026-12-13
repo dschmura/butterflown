@@ -151,6 +151,25 @@ RSpec.describe StoredFile::MediaTools do
       expect(argv[1]).to eq(command.ffmpeg(argv[2], argv[1].last, %w[-f ipod -ac 2]))
     end
 
+    it "reads ffprobe's JSON when a key is repeated, as a WAV naming its title twice makes it" do
+      script = %q(printf '{"format":{"tags":{"title":"One","title":"Two"}},"streams":[]}')
+
+      answer = with_tools("ffprobe" => script) { |directory| described_class.probe(blank_file(directory, "in.wav")) }
+
+      expect(answer["format"]["tags"]).to eq("title" => "Two")
+    end
+
+    it "refuses as too_large, as the cell's file-size limit does, a tool the system stops for writing too much" do
+      stub_const("StoredFile::MediaTools::FILE_SIZE", 1024)
+      script = %q(for last; do :; done; exec head -c 100000 /dev/zero > "$last")
+
+      reason = with_tools("ffmpeg" => script) do |directory|
+        refusal { described_class.ffmpeg(blank_file(directory, "in.wav"), File.join(directory, "out.m4a"), %w[-f ipod]) }.reason
+      end
+
+      expect(reason).to eq(:too_large)
+    end
+
     it "refuses as not_allowed a tool that exits with a failure or prints no JSON" do
       failing = with_tools("ffprobe" => "exit 1") { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) }.reason }
       garbled = with_tools("ffprobe" => "echo nonsense") { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) }.reason }

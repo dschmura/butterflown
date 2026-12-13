@@ -17,7 +17,7 @@ class StoredFilesMediaProbe < ::HotCell::Operation
     result = run_tool("ffprobe", *StoredFilesMediaCommand.probe(source.fd_path), pass: [ source.to_io ], capture: 1024**2)
     raise ::HotCell::UnreadableInput, "ffprobe exited #{result.status.exitstatus}" unless result.ok?
 
-    StoredFilesMediaCommand.answered(JSON.parse(result.out))
+    StoredFilesMediaCommand.answered(JSON.parse(result.out, allow_duplicate_key: true))
   rescue JSON::ParserError
     raise ::HotCell::UnreadableInput, "ffprobe said something that is not JSON"
   rescue StoredFilesMediaCommand::Refusal => error
