@@ -319,6 +319,20 @@ RSpec.describe Project, type: :model do
       expect(tags.keys & %w[GPSLatitude GPSLongitude]).to be_empty
     end
 
+    it "never analyzes an uploaded logo here, leaving its bytes to the job" do
+      project = create(:project)
+      analyzed = []
+      count_analysis = ->(*, payload) { analyzed << payload[:analyzer] }
+
+      logo = ActiveSupport::Notifications.subscribed(count_analysis, "analyze.active_storage") do
+        project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+      end
+
+      expect(analyzed).to be_empty
+      expect(logo.upload.blob.content_type).to eq("image/jpeg")
+      expect(logo.upload.blob.metadata.keys).not_to include("width", "height")
+    end
+
     it "refuses a logo over 5 MB before storing it, which another image up to the app's image size would pass" do
       project = create(:project)
       over_five = fixture_bytes("gps.jpg").ljust(5.megabytes + 1, "\0")

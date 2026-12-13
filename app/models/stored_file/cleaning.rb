@@ -137,6 +137,6 @@ class StoredFile < ApplicationRecord
       false
     end
 
-    private_class_method :transform, :sniffed_type, :header_of, :jpeg_metadata_free?, :png_metadata_free?, :srgb_profile?
+    private_class_method :transform, :header_of, :jpeg_metadata_free?, :png_metadata_free?, :srgb_profile?
   end
 end
