@@ -306,6 +306,17 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
       expect(Rails.error).to have_received(:report).with(an_instance_of(TypeError), handled: true)
     end
 
+    it "reports the error that stopped it making the output file, not one from tidying up after it" do
+      allow(Tempfile).to receive(:create).and_call_original
+      allow(Tempfile).to receive(:create).with([ "cleaned", ".m4a" ]).and_raise(Errno::ENOSPC)
+      allow(Rails.error).to receive(:report)
+
+      reason = refused_for { clean("tagged.mp3") }
+
+      expect(reason).to eq(:not_cleaned)
+      expect(Rails.error).to have_received(:report).with(an_instance_of(Errno::ENOSPC), handled: true)
+    end
+
     it "lets a restarting cell through, so the job retries" do
       allow(StoredFile::MediaTools).to receive(:probe).and_raise(HotCell::TransientFailure)
 

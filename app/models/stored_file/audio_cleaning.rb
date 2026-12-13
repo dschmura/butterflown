@@ -66,7 +66,7 @@ class StoredFile < ApplicationRecord
         cleaned = Cleaned.new(path: output, content_type: "audio/mp4", extension: "m4a", width: nil, height: nil)
       end
     ensure
-      FileUtils.rm_f(output) unless cleaned
+      FileUtils.rm_f(output) if output && !cleaned
     end
 
     # The output is one audio stream within its length, with no tag the container did not write itself and none exiftool reads.
