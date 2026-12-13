@@ -22,19 +22,20 @@ class StoredFile < ApplicationRecord
     end
 
     # HDR video tonemaps through zscale, which needs an ffmpeg built with zimg: the cell's Debian one has it, Homebrew's
-    # default does not. A local ffmpeg is asked once per process. See /docs/developer/stored-files.
+    # default does not. A local ffmpeg's answer is kept for the process; a failed run is not. See /docs/developer/stored-files.
     def tonemapping?
       return true if StoredFiles::HotCell::Media::Ffmpeg.enabled?
       return false if Rails.env.production?
 
       binary = executable("ffmpeg") or return false
-      (@zscale ||= {}).fetch(binary) { @zscale[binary] = lists_zscale?(binary) }
+      (@zscale ||= {}).fetch(binary) { lists_zscale?(binary).tap { |answer| @zscale[binary] = answer unless answer.nil? } } || false
     end
 
+    # nil when ffmpeg could not answer, so the next call asks again.
     def lists_zscale?(binary)
       run(binary, %w[-hide_banner -filters], PROBE_DEADLINE).match?(/^\s*\S+\s+zscale\s/)
     rescue Refused
-      false
+      nil
     end
 
     # The fields cleaning reads from ffprobe's report, as the cell answers them: a Hash with string keys.

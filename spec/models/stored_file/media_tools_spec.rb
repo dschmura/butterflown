@@ -138,6 +138,14 @@ RSpec.describe StoredFile::MediaTools do
       expect(missing).to be(false)
     end
 
+    it "asks a local ffmpeg again after a run that failed, rather than keep that as its answer" do
+      fails_first = %(test -f "${0%/*}/failed" || { : > "${0%/*}/failed"; exit 1; }\necho ' .SC zscale            V->V       Apply resizing.')
+
+      answers = with_tools("ffmpeg" => fails_first) { [ described_class.tonemapping?, described_class.tonemapping? ] }
+
+      expect(answers).to eq([ false, true ])
+    end
+
     it "is available only when both binaries are on the PATH" do
       none = with_tools({}) { described_class.available? }
       one = with_tools("ffmpeg" => "exit 0") { described_class.available? }
