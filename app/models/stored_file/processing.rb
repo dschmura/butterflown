@@ -8,7 +8,9 @@ class StoredFile < ApplicationRecord
 
     STUCK_AFTER = 30.minutes
     # Kinds with a cleaner; any other is refused before its bytes are read.
-    CLEANED_KINDS = %w[image pdf audio].freeze
+    CLEANED_KINDS = %w[image pdf audio video].freeze
+    # Their tags are read from the upload before cleaning drops them all.
+    RECORDING_KINDS = %w[audio video].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
 
@@ -115,13 +117,13 @@ class StoredFile < ApplicationRecord
       return refuse(revision, reason) if reason
 
       # A recording's tags are read before cleaning; every other kind's after, as they always were.
-      recorded = details_from(rewound(source), file_type) if file_type == :audio
+      recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
       cleaned = cleaned_from(rewound(source), file_type)
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
       return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
       found = recorded || details_from(rewound(source), file_type)
-      found = found.merge("duration" => duration_of(cleaned)) if file_type == :audio
+      found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
       made = made_blobs(cleaned, rewound(source))
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
@@ -133,8 +135,7 @@ class StoredFile < ApplicationRecord
 
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
     def processed_file_type(source)
-      return :pdf if kind == "pdf"
-      return :audio if kind == "audio"
+      return kind.to_sym if kind.in?(%w[pdf audio video])
 
       content_type_of(source) == SVG_CONTENT_TYPE ? :svg : :image
     end
@@ -150,6 +151,7 @@ class StoredFile < ApplicationRecord
       case file_type
       when :pdf then PdfCleaning.clean(source)
       when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds))
+      when :video then VideoCleaning.clean(source, **video_limits)
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
@@ -159,15 +161,15 @@ class StoredFile < ApplicationRecord
     def details_from(source, file_type)
       case file_type
       when :pdf then {}
-      when :audio then recording_details(source)
+      when :audio, :video then recording_details(source)
       when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
       when :image then Details.extract(source, filename: details&.dig("filename"))
       end
     end
 
-    # ffprobe never sees bytes that are not a recording: the cleaner refuses those before any tool reads them.
+    # ffprobe never sees bytes that are not a recording of the kind: the cleaner refuses those before any tool reads them.
     def recording_details(source)
-      return {} unless CONTENT_TYPES_BY_KIND.fetch("audio").include?(content_type_of(source))
+      return {} unless CONTENT_TYPES_BY_KIND.fetch(kind).include?(content_type_of(source))
 
       Details.from_probe(MediaTools.probe(source.path))
     end
@@ -178,7 +180,11 @@ class StoredFile < ApplicationRecord
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
-    def duration_of(cleaned) = AudioCleaning.duration(cleaned.path)
+    def duration_of(cleaned) = MediaCleaning.duration(cleaned.path)
+
+    def video_limits
+      { seconds: workspace_limit(:video, :seconds), short_side: workspace_limit(:video, :short_side), fps: workspace_limit(:video, :frames_per_second) }
+    end
 
     # An SVG is drawn as an image, so it takes the image file type too.
     def kind_file_type = kind.to_sym
@@ -186,7 +192,8 @@ class StoredFile < ApplicationRecord
     def workspace_limit(file_type, key)
       return workspace.file_limit(file_type, key) if workspace && (holder.nil? || holder.workspace_file_limits_apply?)
 
-      StoredFiles.config[file_type.to_sym][key]
+      limits = StoredFiles.config[file_type.to_sym]
+      limits[:enabled] != false && limits[key]
     end
 
     # Stamps when this attempt started and sets nothing else, so updated_at keeps the claim's time.

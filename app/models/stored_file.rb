@@ -19,7 +19,7 @@ class StoredFile < ApplicationRecord
     "video" => VIDEO_CONTENT_TYPES,
     "caption" => CAPTION_CONTENT_TYPES
   }.freeze
-  FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4].freeze
+  FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4].freeze
   # The sized copy a document draws, and the editor with it.
   DOCUMENT_SIZE = 1280
   # Room over the largest upload for the nonce and tag the sealer adds.

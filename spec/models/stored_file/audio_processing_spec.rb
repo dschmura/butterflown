@@ -316,16 +316,4 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
 
     expect(stored_file.reload).to have_attributes(state: "failed", failure: "file_type_turned_off")
   end
-
-  it "still refuses a video, which has no cleaner yet, before any cleaner reads it" do
-    stored_file, revision = processing_upload(recording_bytes("tagged.m4a"), declared: "video/mp4", kind: "video")
-    allow(StoredFile::Cleaning).to receive(:clean_image).and_call_original
-    allow(StoredFile::AudioCleaning).to receive(:clean).and_call_original
-
-    stored_file.process(revision)
-
-    expect(stored_file.reload).to have_attributes(state: "failed", failure: "not_allowed")
-    expect(StoredFile::Cleaning).not_to have_received(:clean_image)
-    expect(StoredFile::AudioCleaning).not_to have_received(:clean)
-  end
 end
