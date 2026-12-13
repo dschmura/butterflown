@@ -116,7 +116,7 @@ class StoredFile < ApplicationRecord
       reason = file_type_refusal(file_type, source)
       return refuse(revision, reason) if reason
 
-      # A recording's tags are read before cleaning; every other kind's after, as they always were.
+      # A recording's tags are read before cleaning, which drops them; every other kind's after, so a refused file is never read.
       recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
       cleaned = cleaned_from(rewound(source), file_type)
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
