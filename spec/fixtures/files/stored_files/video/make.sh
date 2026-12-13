@@ -1,0 +1,46 @@
+#!/bin/sh
+# Writes the video fixtures, with planted metadata, into the directory given (default: beside this script).
+# Test patterns, sine tones, made-up tags and a position at sea. Needs ffmpeg (with libx264 and libvpx), exiftool and perl.
+set -eu
+cd "${1:-$(dirname "$0")}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+quiet="-v error -y"
+x264="-c:v libx264 -preset ultrafast -pix_fmt yuv420p"
+place="+12.3456-045.6789/"
+
+# A phone clip: 96x64 stored, displayed rotated a quarter turn, with a position, a make, a model and its software.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=96x64:r=15:d=2" -f lavfi -i "sine=frequency=440:duration=2:sample_rate=22050" $x264 -c:a aac -b:a 32k "$work/upright.mov"
+ffmpeg $quiet -display_rotation 90 -i "$work/upright.mov" -c copy -metadata location="$place" -metadata make=Planted_make -metadata model=Planted_model \
+  -metadata title=Planted_title -metadata comment=Planted_comment phone.mov
+exiftool -q -overwrite_original "-Keys:GPSCoordinates=12.3456 -45.6789" -Keys:Make=Planted_make -Keys:Model=Planted_model -Keys:Software=Planted_software phone.mov
+
+# Half a second of 4K at 120 frames a second.
+ffmpeg $quiet -f lavfi -i "color=c=gray:s=3840x2160:r=120:d=0.5" -f lavfi -i "sine=duration=0.5" $x264 -c:a aac -b:a 16k uhd.mp4
+
+# Ten-bit video tagged HDR (bt2020 primaries, PQ transfer), with no audio.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -vf "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc" \
+  -c:v libx264 -preset ultrafast -pix_fmt yuv420p10le hdr.mp4
+
+# A subtitle stream and a timecode data track beside the video, and no audio. GoPro's GPMD cannot be written by ffmpeg.
+printf '1\n00:00:00,000 --> 00:00:01,000\nPlanted subtitle\n' > "$work/words.srt"
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -i "$work/words.srt" -map 0 -map 1 $x264 -c:s mov_text -timecode 01:00:00:00 tracks.mov
+
+# Two audio streams: the first two seconds long, the second one second.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=2" -f lavfi -i "sine=frequency=440:duration=2" -f lavfi -i "sine=frequency=880:duration=1" \
+  -map 0 -map 1 -map 2 $x264 -c:a aac -b:a 32k two_audio.mp4
+
+# Six seconds whose timestamps are divided by 4, so the file claims a second and a half.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=6" -f lavfi -i "sine=frequency=500:duration=6:sample_rate=16000" $x264 -c:a aac -b:a 16k \
+  -bsf:v "setts=ts=TS/4" -bsf:a "setts=ts=TS/4" squeezed.mp4
+
+# Six honest seconds in a Matroska file whose header is rewritten to claim one second (1000 ms).
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=6" -f lavfi -i "sine=frequency=500:duration=6" $x264 -c:a libopus -b:a 16k long_header_short.mkv
+perl -0777 -pi -e 's/\x44\x89\x88.{8}/"\x44\x89\x88" . pack("d>", 1000)/se' long_header_short.mkv
+
+# One plain clip in each remaining container, and a Matroska file holding only sound.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration=1" -c:v libvpx -b:v 100k -c:a libopus -b:a 16k plain.webm
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration=1" $x264 -c:a aac -b:a 16k plain.mkv
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration=1" $x264 -c:a aac -b:a 16k -f mp4 -brand M4V plain.m4v
+ffmpeg $quiet -f lavfi -i "sine=duration=1" -c:a libopus -b:a 16k sound_only.mkv
+ls -l *.mov *.mp4 *.mkv *.webm *.m4v

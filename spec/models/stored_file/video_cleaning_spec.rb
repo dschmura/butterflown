@@ -1,0 +1,284 @@
+require "rails_helper"
+
+# What a video keeps after cleaning: its picture upright in H.264 and one sound in AAC, in an MP4 bounded by frames, and nothing else.
+RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH") do
+  before(:context) do
+    @clips = Dir.mktmpdir("clips")
+    system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, @clips, out: File::NULL, exception: true)
+  end
+
+  after(:context) { FileUtils.remove_entry(@clips) }
+
+  after { Array(@cleaned_here).each(&:discard) }
+
+  def clip_path(name) = File.join(@clips, name)
+
+  def limits = { seconds: 600, short_side: 1080, fps: 60 }
+
+  def clean(name, **options)
+    File.open(clip_path(name), "rb") { |io| described_class.clean(io, **limits.merge(options)) }.tap { (@cleaned_here ||= []) << it }
+  end
+
+  def refusal_reason(name, **options)
+    clean(name, **options)
+    nil
+  rescue StoredFile::Cleaning::Refused => error
+    error.reason
+  end
+
+  # ffprobe in full, for what the app's probe does not keep: pixel format, colour, side data and frame counts.
+  def full_probe(path)
+    output, status = Open3.capture2("ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-count_frames", path)
+    status.success? ? JSON.parse(output) : raise("ffprobe failed on #{path}")
+  end
+
+  def streams_of(path) = full_probe(path)["streams"].map { it.values_at("codec_type", "codec_name") }
+
+  def exiftool_keys(path)
+    output, = Open3.capture2("exiftool", "-j", "-a", "-G1", path)
+    JSON.parse(output).first.keys
+  end
+
+  def audio_seconds(path)
+    pcm, = Open3.capture2("ffmpeg", "-v", "error", "-i", path, "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-f", "s16le", "-")
+    pcm.bytesize / 16_000.0
+  end
+
+  # The report of the cleaned MP4 is the second probe of a clean; the first is of the upload.
+  def change_output_report
+    calls = 0
+    allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
+      original.call(path).tap { |report| yield report if (calls += 1) == 2 }
+    end
+  end
+
+  def output_video(report) = report["streams"].find { it["codec_type"] == "video" }
+
+  describe ".clean" do
+    it "makes a rotated phone clip an upright H.264 and AAC MP4, with its index before its media and no rotation left" do
+      cleaned = clean("phone.mov")
+      report = full_probe(cleaned.path)
+      bytes = File.binread(cleaned.path)
+
+      expect(cleaned).to have_attributes(content_type: "video/mp4", extension: "mp4", width: 64, height: 96, bytes: nil, path: a_string_ending_with(".mp4"))
+      expect(report["streams"].map { it.values_at("codec_type", "codec_name") }).to eq([ %w[video h264], %w[audio aac] ])
+      expect(report["streams"].first.values_at("width", "height")).to eq([ 64, 96 ])
+      expect(report["streams"].first["side_data_list"].to_a).to be_empty
+      expect(bytes.index("moov")).to be < bytes.index("mdat")
+    end
+
+    it "leaves no position, make, model, software, title or comment that exiftool reads, where the phone clip had them" do
+      wanted = /GPS|ISO6709|location|Make|Model|Software|Title|Comment|Author|Artist|Creator/i
+
+      cleaned = clean("phone.mov")
+
+      expect(exiftool_keys(clip_path("phone.mov")).grep(wanted)).to include("Keys:GPSCoordinates", "Keys:Make", "Keys:Model", "Keys:Software")
+      expect(exiftool_keys(cleaned.path).grep(wanted)).to be_empty
+      expect(File.binread(cleaned.path)).not_to include("Planted", "+12.3456")
+    end
+
+    it "brings 4K at 120 frames a second down to 1080p at 60, keeping its shape" do
+      cleaned = clean("uhd.mp4")
+      video = full_probe(cleaned.path)["streams"].first
+
+      expect(video.values_at("width", "height", "r_frame_rate")).to eq([ 1920, 1080, "60/1" ])
+      expect(cleaned).to have_attributes(width: 1920, height: 1080)
+    end
+
+    it "drops a data track and a subtitle stream, and keeps a video with no sound as video alone" do
+      cleaned = clean("tracks.mov")
+
+      expect(streams_of(clip_path("tracks.mov")).map(&:first)).to eq(%w[video subtitle data])
+      expect(streams_of(cleaned.path)).to eq([ %w[video h264] ])
+    end
+
+    it "cuts a clip whose header claims less than its frames run to the limit, picture and sound" do
+      claimed = full_probe(clip_path("long_header_short.mkv"))["format"]["duration"].to_f
+
+      cleaned = clean("long_header_short.mkv", seconds: 3)
+      video = full_probe(cleaned.path)["streams"].first
+
+      expect(claimed).to be < 3
+      expect(video["nb_read_frames"].to_i).to be <= 30
+      expect(video["duration"].to_f).to be <= 3.05
+      expect(audio_seconds(cleaned.path)).to be <= 3.05
+    end
+
+    it "refuses a clip whose header claims more than the seconds given, encoding nothing" do
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
+
+      reason = refusal_reason("phone.mov", seconds: 1)
+
+      expect(reason).to eq(:too_long)
+      expect(StoredFile::MediaTools).not_to have_received(:ffmpeg)
+    end
+
+    it "bounds the encode by a constant frame rate, a frame count and a length, and scales to numbers worked out here" do
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
+
+      clean("uhd.mp4", seconds: 10)
+
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, end_with(".mp4"), satisfy { |args|
+        pairs = args.each_cons(2).to_a
+        [ %w[-vf fps=60,scale=1920:1080,format=yuv420p], %w[-r 60], %w[-frames:v 600], %w[-t 10] ].all? { pairs.include?(it) } &&
+          (%w[-map_metadata -1 -map_chapters -1 -fflags +bitexact -dn -sn -c:v libx264 -c:a aac -movflags +faststart -f mp4] - args).empty?
+      })
+    end
+
+    it "keeps a frame rate the clip claims under the limit" do
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
+
+      clean("tracks.mov")
+
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,format=yuv420p", "-frames:v", "6000"))
+    end
+
+    it "takes the limit as the rate of a clip that claims none, or less than a frame a second" do
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
+      claims = [ "0/0", "1/1000" ]
+
+      claims.each do |claim|
+        allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
+          original.call(path).tap { |report| report["streams"].first["r_frame_rate"] = claim unless path.end_with?(".mp4", ".wav") }
+        end
+        clean("tracks.mov")
+      end
+
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=60,scale=64:36,format=yuv420p", "-frames:v", "36000")).twice
+    end
+
+    it "cleans each container a video arrives in, whatever it is named" do
+      FileUtils.cp(clip_path("plain.webm"), clip_path("notes.txt"))
+
+      types = %w[plain.mkv plain.m4v notes.txt tracks.mov two_audio.mp4].map { clean(it).content_type }
+
+      expect(types).to all(eq("video/mp4"))
+    end
+
+    it "keeps the first audio stream, or the one it is given" do
+      first = clean("two_audio.mp4")
+      second = clean("two_audio.mp4", audio_track: 1)
+
+      expect(audio_seconds(first.path)).to be_within(0.1).of(2.0)
+      expect(audio_seconds(second.path)).to be_within(0.1).of(1.0)
+    end
+
+    it "refuses a track the file does not have, or one that is not a whole number from zero, as not_allowed" do
+      reasons = [ { audio_track: 2 }, { video_track: 1 }, { audio_track: -1 }, { video_track: "0" } ].map { refusal_reason("two_audio.mp4", **it) }
+
+      expect(reasons).to all(eq(:not_allowed))
+    end
+
+    it "refuses a Matroska file holding only sound, as no_video" do
+      reason = refusal_reason("sound_only.mkv")
+
+      expect(reason).to eq(:no_video)
+    end
+
+    it "refuses bytes that are not video, as not_allowed" do
+      FileUtils.cp(file_fixture("stored_files/details.jpg"), clip_path("photo.mp4"))
+
+      reason = refusal_reason("photo.mp4")
+
+      expect(reason).to eq(:not_allowed)
+    end
+
+    it "refuses as not_cleaned an output that is not one H.264 video and at most one AAC sound" do
+      changes = [
+        ->(report) { report["streams"] << { "codec_type" => "video", "codec_name" => "h264", "width" => 64, "height" => 36 } },
+        ->(report) { output_video(report)["codec_name"] = "hevc" },
+        ->(report) { report["streams"] += Array.new(2) { { "codec_type" => "audio", "codec_name" => "aac" } } },
+        ->(report) { report["streams"] << { "codec_type" => "audio", "codec_name" => "mp3" } },
+        ->(report) { report["streams"] << { "codec_type" => "subtitle", "codec_name" => "mov_text" } }
+      ]
+
+      reasons = changes.map do |change|
+        change_output_report(&change)
+        refusal_reason("tracks.mov")
+      end
+
+      expect(reasons).to all(eq(:not_cleaned))
+    end
+
+    it "refuses as not_cleaned an output over the size, rate or length limit, or still rotated" do
+      changes = [
+        ->(report) { output_video(report).merge!("width" => 1920, "height" => 1081) },
+        ->(report) { output_video(report)["r_frame_rate"] = "61/1" },
+        ->(report) { report["format"]["duration"] = "602" },
+        ->(report) { output_video(report)["duration"] = "602" },
+        ->(report) { output_video(report)["side_data_list"] = [ { "side_data_type" => "Display Matrix", "rotation" => 90 } ] }
+      ]
+
+      reasons = changes.map do |change|
+        change_output_report(&change)
+        refusal_reason("tracks.mov")
+      end
+
+      expect(reasons).to all(eq(:not_cleaned))
+    end
+
+    it "refuses as not_cleaned an output the shared metadata check finds something in" do
+      allow(StoredFile::AudioCleaning).to receive(:metadata_left?).and_return(true)
+
+      reason = refusal_reason("tracks.mov")
+
+      expect(reason).to eq(:not_cleaned)
+      expect(StoredFile::AudioCleaning).to have_received(:metadata_left?).with(end_with(".mp4"), hash_including("streams"))
+    end
+
+    it "refuses as media_cell_off in production with the cell off, decoding nothing" do
+      allow(Rails.env).to receive(:production?).and_return(true)
+      allow(Open3).to receive(:popen3).and_call_original
+
+      reason = refusal_reason("tracks.mov")
+
+      expect(reason).to eq(:media_cell_off)
+      expect(Open3).not_to have_received(:popen3)
+    end
+
+    it "refuses as media_tool_missing where ffprobe is not on the PATH" do
+      saved = ENV.fetch("PATH")
+      ENV["PATH"] = ""
+
+      reason = refusal_reason("tracks.mov")
+
+      expect(reason).to eq(:media_tool_missing)
+    ensure
+      ENV["PATH"] = saved
+    end
+
+    it "leaves no temporary file behind, cleaned or refused, but the output it hands over" do
+      made = []
+      allow(Tempfile).to receive(:create).and_wrap_original do |original, *args, **options, &block|
+        next original.call(*args, **options).tap { made << it.path } unless block
+
+        original.call(*args, **options) { |file| made << file.path and block.call(file) }
+      end
+      allow(Dir).to receive(:mktmpdir).and_wrap_original { |original, *args, &block| original.call(*args) { |directory| made << directory and block.call(directory) } }
+      allow(StoredFile::AudioCleaning).to receive(:metadata_left?).and_return(false, true)
+
+      cleaned = clean("tracks.mov")
+      refused = refusal_reason("tracks.mov")
+
+      expect(refused).to eq(:not_cleaned)
+      expect(made.reject { it == cleaned.path }).to all(satisfy { !File.exist?(it) })
+      expect(made).to include(cleaned.path)
+    end
+
+    it "refuses as not_cleaned, and reports it, an error nothing names" do
+      allow(StoredFile::MediaTools).to receive(:probe).and_return({ "format" => "unexpected", "streams" => [ { "codec_type" => "video" } ] })
+      allow(Rails.error).to receive(:report)
+
+      reason = refusal_reason("tracks.mov")
+
+      expect(reason).to eq(:not_cleaned)
+      expect(Rails.error).to have_received(:report).with(an_instance_of(TypeError), handled: true)
+    end
+
+    it "lets a restarting cell through, so the job retries" do
+      allow(StoredFile::MediaTools).to receive(:probe).and_raise(HotCell::TransientFailure)
+
+      expect { clean("tracks.mov") }.to raise_error(HotCell::TransientFailure)
+    end
+  end
+end
