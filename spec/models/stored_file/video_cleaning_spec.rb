@@ -92,6 +92,34 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(streams_of(cleaned.path)).to eq([ %w[video h264] ])
     end
 
+    it "tonemaps an HDR clip to 8-bit bt709 wherever ffmpeg has zscale, and never skips that in CI" do
+      zscale = StoredFile::MediaTools.tonemapping?
+      skip "this ffmpeg has no zscale (it was built without zimg); the cell's and CI's Debian ffmpeg have it" unless zscale || ENV["CI"]
+
+      cleaned = zscale && clean("hdr.mp4")
+
+      expect(zscale).to be(true), "CI's ffmpeg must have zscale, or HDR tonemapping goes unproven"
+      expect(full_probe(cleaned.path)["streams"].first.values_at("pix_fmt", "color_primaries", "color_transfer")).to eq(%w[yuv420p bt709 bt709])
+    end
+
+    it "refuses an HDR clip as media_tool_missing where ffmpeg cannot tonemap, encoding nothing" do
+      allow(StoredFile::MediaTools).to receive(:tonemapping?).and_return(false)
+      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
+
+      reason = refusal_reason("hdr.mp4")
+
+      expect(reason).to eq(:media_tool_missing)
+      expect(StoredFile::MediaTools).not_to have_received(:ffmpeg)
+    end
+
+    it "still cleans a clip that is not HDR where ffmpeg cannot tonemap" do
+      allow(StoredFile::MediaTools).to receive(:tonemapping?).and_return(false)
+
+      cleaned = clean("tracks.mov")
+
+      expect(cleaned.content_type).to eq("video/mp4")
+    end
+
     it "refuses a clip whose timestamps hide its length rather than keep more than the limit" do
       claimed = full_probe(clip_path("squeezed.mp4"))["format"]["duration"].to_f
 
