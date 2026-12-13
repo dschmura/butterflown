@@ -319,13 +319,32 @@ RSpec.describe Project, type: :model do
       expect(tags.keys & %w[GPSLatitude GPSLongitude]).to be_empty
     end
 
-    it "refuses a logo over 5 MB, which another image up to the app's image size would pass" do
+    it "refuses a logo over 5 MB before storing it, which another image up to the app's image size would pass" do
       project = create(:project)
       over_five = fixture_bytes("gps.jpg").ljust(5.megabytes + 1, "\0")
 
-      perform_enqueued_jobs(only: StoredFile::ProcessJob) { project.upload_logo!(StringIO.new(over_five), by: project.created_by) }
+      expect { project.upload_logo!(StringIO.new(over_five), by: project.created_by) }.to raise_error(Project::LogoTooLarge)
 
-      expect(project.reload.logo_file).to have_attributes(state: "failed", failure: "too_large")
+      expect(StoredFile.where(holder: project)).to be_empty
+    end
+
+    it "keeps the earlier logo when the new one is over 5 MB" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+      over_five = fixture_bytes("gps.jpg").ljust(5.megabytes + 1, "\0")
+
+      expect { project.upload_logo!(StringIO.new(over_five), by: project.created_by) }.to raise_error(Project::LogoTooLarge)
+
+      expect(project.reload.logo_file).to eq(earlier)
+    end
+
+    it "takes a logo of exactly 5 MB" do
+      project = create(:project)
+      exactly_five = fixture_bytes("gps.jpg").ljust(5.megabytes, "\0")
+
+      logo = project.upload_logo!(StringIO.new(exactly_five), by: project.created_by)
+
+      expect(logo).to be_persisted
     end
 
     it "lets go of the earlier logo once a new one is uploaded" do
@@ -363,16 +382,6 @@ RSpec.describe Project, type: :model do
       svg = StringIO.new(%(<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>))
 
       expect { project.upload_logo!(svg, by: project.created_by) }.to raise_error(Project::NotAnImage)
-
-      expect(project.reload.logo_file).to eq(earlier)
-    end
-
-    it "keeps the earlier logo when the new upload is over what any stored file takes" do
-      project = create(:project)
-      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
-      over_the_largest = fixture_bytes("gps.jpg").ljust(StoredFiles.largest_size + 1, "\0")
-
-      expect { project.upload_logo!(StringIO.new(over_the_largest), by: project.created_by) }.to raise_error(ActiveRecord::RecordInvalid)
 
       expect(project.reload.logo_file).to eq(earlier)
     end
