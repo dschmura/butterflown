@@ -191,4 +191,24 @@ RSpec.describe "The media cell's operations" do
     expect(answer["streams"]).to contain_exactly(include("codec_name" => "aac"))
     expect(answer["format"]["tags"].to_h.values).not_to include("Song")
   end
+
+  def media_dockerfile = Rails.root.join("hotcell/media/Dockerfile").read
+
+  it "builds an image that holds ffmpeg and exiftool, checks both, and copies only the media cell's own code" do
+    dockerfile = media_dockerfile
+    installed = dockerfile.scan(/apt-get install -y --no-install-recommends ([^&]+)&&/).flatten.flat_map(&:split)
+
+    expect(installed).to contain_exactly("ffmpeg", "libimage-exiftool-perl")
+    expect(dockerfile).to include("ffmpeg -version", "exiftool -ver")
+    expect(dockerfile.scan(/^COPY .*/)).to eq([ "COPY --chown=hotcell:hotcell Gemfile* ./", "COPY media/config.rb /hotcell/config.rb",
+                                                "COPY media/operations/ /hotcell/operations/" ])
+  end
+
+  it "keeps the image cell's Ruby, patch layer, user, read-only tree and stripped setuid bits" do
+    image_cell = Rails.root.join("hotcell/Dockerfile").read
+    hardening = [ /^ARG RUBY_VERSION=.*/, /^RUN apt-get update && apt-get upgrade .*/, /^RUN groupadd .*\n.*/, /^RUN chown -R root:root .*/, /^RUN find \/ .*/ ]
+
+    hardening.each { |line| expect(media_dockerfile).to include(image_cell[line]) }
+    expect(media_dockerfile.scan(/^USER .*/).last).to eq("USER hotcell")
+  end
 end

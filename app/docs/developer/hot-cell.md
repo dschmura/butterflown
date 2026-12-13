@@ -51,6 +51,23 @@ The attachment guard (`spec/code_smells/attachments_are_validated_spec.rb`, see 
 - A failed variant answers its image request instead of raising: a permanent failure redirects to a placeholder image, and a transient one (a cell restarting or unreachable) answers 503 `no-store`, so the next page view fetches it again ([Security](/docs/developer/security), Image Processing).
 - Gates: `hotcell_build` builds the image pre-push when `hotcell/` changes; `bundler-audit check hotcell` audits its gems pre-push and in CI; `hotcell_image_scan.yml` scans it with Trivy on pull requests that change `hotcell/`, and weekly once the `HOTCELL_SCAN` repository variable is `true`; template invariants keep the two lockfiles on one Hot Cell version and the cell's operations equal to what the initializer routes.
 
+## The media cell
+
+Audio and video get a second cell, built from `hotcell/media/`. It is its own image, so an app that never turns media on never builds ffmpeg. The image holds `ffmpeg` and `exiftool` (no libvips or qpdf), and it is hardened the way the image cell is: Debian's security patches, the same unprivileged `hotcell` user (uid and gid 10001), a code tree owned by root and read-only, and no setuid binaries. Its build fails unless `ffmpeg -version` and `exiftool -ver` run. Build it from `hotcell/`, so it shares the cell's `Gemfile.lock`:
+
+```sh
+docker build --pull -f hotcell/media/Dockerfile hotcell
+```
+
+It serves two operations, from `hotcell/media/operations/stored_files_media.rb`:
+
+- `stored_files.media.probe` runs `ffprobe` on the recording and answers only the format and stream fields cleaning reads (duration, codecs, channels, size, frame rate, rotation, colour and tags). It takes no options.
+- `stored_files.media.ffmpeg` cleans a recording into one output. The cell writes the command itself, with the one input and the one output it was handed. The app passes only `args:`, and the cell checks every flag and value against the flags audio and video cleaning use. A value that names a path, a URL or a protocol (`concat:`, `file:`, `pipe:`, `subfile:`, `data:`) is refused before ffmpeg runs. So is an `-i`, a filter other than `scale`, `zscale`, `tonemap`, `format`, `fps`, `transpose` or `setsar`, and an output format other than `mp4`, `ipod`, `mp3`, `webvtt` or `image2`. The args must name their format with exactly one `-f`.
+
+Its limits are in `hotcell/media/config.rb`: two workers, an 880-second deadline, a 15-second queue wait, 2 GB of memory and 600 MB of writes per worker. The cell answers within 896 seconds, under the 900 seconds the app will wait for it.
+
+The app does not use the media cell yet: a later change registers it in `config/initializers/hotcell.rb` and calls these operations. Until then, no deploy step on this page applies to it, and the pre-push `hotcell_build` and the image scan build only the image cell.
+
 ## Turn it on
 
 These steps are for a fork's production host. Run them in order.
