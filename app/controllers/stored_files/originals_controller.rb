@@ -5,8 +5,7 @@ module StoredFiles
     def show
       authorize @stored_file, :original?
 
-      bytes = StoredFile::Original.decrypt(@stored_file.original.download, stored_file_id: @stored_file.id)
-      send_bytes(bytes, @stored_file.original_content_type.presence || "application/octet-stream", disposition: "attachment", name: "original")
+      send_tempfile(@stored_file.opened_original, @stored_file.original_content_type.presence || "application/octet-stream", disposition: "attachment", name: "original")
     rescue StoredFile::Original::Unreadable => error
       Rails.logger.warn("The original of stored file #{@stored_file.id} does not open: #{error.message}")
       not_found

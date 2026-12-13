@@ -4,6 +4,7 @@ class StoredFilesController < ApplicationController
   EXTENSIONS = { "image/jpeg" => "jpg", "image/png" => "png", "image/gif" => "gif", "image/webp" => "webp", "image/heic" => "heic",
                  "image/heif" => "heif", "image/avif" => "avif", "image/svg+xml" => "svg", "application/pdf" => "pdf",
                  "audio/mp4" => "m4a" }.freeze
+  CHUNK_BYTES = 1.megabyte
   SANDBOX_POLICY = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'".freeze
 
   skip_after_action :prevent_authenticated_html_caching
@@ -33,12 +34,29 @@ class StoredFilesController < ApplicationController
     response.headers["Accept-Ranges"] = "bytes"
     disposition = blob.content_type == "application/pdf" ? "attachment" : "inline"
     # Rack refuses overlapping ranges that add up past the size; asked for several, we send the whole file first.
-    return send_bytes(blob.download, blob.content_type, disposition:, name: "file") if request.headers["Range"].to_s.include?(",")
+    return send_blob(blob, disposition:) if request.headers["Range"].to_s.include?(",")
 
     case Rack::Utils.get_byte_ranges(request.headers["Range"], blob.byte_size)
     in [] then refuse_range(blob)
-    in [ range ] then send_bytes(blob.download_chunk(range), blob.content_type, disposition:, name: "file", range:, of: blob.byte_size)
-    else send_bytes(blob.download, blob.content_type, disposition:, name: "file")
+    in [ range ] then send_blob(blob, disposition:, range:)
+    else send_blob(blob, disposition:)
+    end
+  end
+
+  # Straight from storage a piece at a time, so a large file or range is never one String.
+  def send_blob(blob, disposition:, range: nil)
+    length = range ? range.size : blob.byte_size
+    if range
+      response.status = :partial_content
+      response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{blob.byte_size}"
+    end
+    set_file_headers(blob.content_type, length, disposition:, name: "file")
+    self.response_body = Enumerator.new do |yielder|
+      if range
+        range.step(CHUNK_BYTES) { |from| yielder << blob.download_chunk(from..[ from + CHUNK_BYTES - 1, range.end ].min) }
+      else
+        blob.download { |piece| yielder << piece }
+      end
     end
   end
 
@@ -62,17 +80,29 @@ class StoredFilesController < ApplicationController
 
   # Written by hand, not through ActiveStorage::Streaming, which would send the file's own name and turn on ActionController::Live.
   # Sandboxed whatever its type: no stored byte may run script from this origin.
-  def send_bytes(bytes, type, disposition:, name:, range: nil, of: nil)
-    if range
-      response.status = :partial_content
-      response.headers["Content-Range"] = "bytes #{range.begin}-#{range.end}/#{of}"
+  def send_bytes(bytes, type, disposition:, name:)
+    set_file_headers(type, bytes.bytesize, disposition:, name:)
+    self.response_body = [ bytes ]
+  end
+
+  # The tempfile loses its name before a byte is sent, so a killed worker leaves no plaintext on disk.
+  def send_tempfile(tempfile, type, disposition:, name:)
+    tempfile.flush
+    tempfile.unlink
+    set_file_headers(type, tempfile.size, disposition:, name:)
+    pieces = Enumerator.new do |yielder|
+      tempfile.rewind
+      yielder << tempfile.read(CHUNK_BYTES) until tempfile.eof?
     end
+    self.response_body = Rack::BodyProxy.new(pieces) { tempfile.close }
+  end
+
+  def set_file_headers(type, length, disposition:, name:)
     response.headers["Content-Security-Policy"] = SANDBOX_POLICY
     response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition:, filename: "#{name}.#{EXTENSIONS.fetch(type, "bin")}")
-    response.headers["Content-Length"] = bytes.bytesize.to_s
+    response.headers["Content-Length"] = length.to_s
     response.content_type = type
     response.charset = false
-    self.response_body = [ bytes ]
   end
 
   def not_found = head(:not_found)
