@@ -82,6 +82,24 @@ jobs:
               exit 1
             }
 
+            echo "=== ffmpeg present with HDR tonemapping and H.264 for media cleaning ==="
+            command -v ffmpeg || {
+              echo "no ffmpeg on PATH — audio and video cleaning would be refused as media_tool_missing"
+              exit 1
+            }
+            ffmpeg -hide_banner -filters | grep -qE ' zscale ' || {
+              echo "ffmpeg has no zscale filter (it was built without zimg) — HDR video could not be tonemapped"
+              exit 1
+            }
+            ffmpeg -hide_banner -filters | grep -qE ' tonemap ' || {
+              echo "ffmpeg has no tonemap filter — HDR video could not be tonemapped"
+              exit 1
+            }
+            ffmpeg -hide_banner -encoders | grep -q libx264 || {
+              echo "ffmpeg has no libx264 encoder — video cleaning could not write H.264"
+              exit 1
+            }
+
             # A fork's bin/setup adds its upstream remote; in the template a refused git just reads as "not a fork".
             echo "=== git works in the checkout ==="
             git rev-parse HEAD
