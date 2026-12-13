@@ -74,8 +74,12 @@ class StoredFile < ApplicationRecord
       one_audio = streams.is_a?(Array) && streams.one? && streams.first["codec_type"] == "audio"
       length = Float(report.dig("format", "duration"), exception: false)
       raise Refused.new(:not_cleaned) unless one_audio && length && length <= seconds + LENGTH_SLACK
-      raise Refused.new(:not_cleaned) unless [ report["format"], *streams ].all? { only_kept_tags?(it["tags"]) }
-      raise Refused.new(:not_cleaned) if (StoredFile::Details.read(output).keys & LEFTOVER_DETAILS).any?
+      raise Refused.new(:not_cleaned) if metadata_left?(output, report)
+    end
+
+    # Shared with video: a tag the container did not write itself, or anything exiftool reads, left in a cleaned output.
+    def metadata_left?(output, report)
+      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || (StoredFile::Details.read(output).keys & LEFTOVER_DETAILS).any?
     end
 
     def only_kept_tags?(tags)
