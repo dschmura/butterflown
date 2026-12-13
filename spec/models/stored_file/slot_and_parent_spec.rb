@@ -45,6 +45,15 @@ RSpec.describe StoredFile do
       expect { create(:stored_file, parent:) }.to raise_error(ActiveRecord::RecordInvalid)
     end
 
+    it "refuses a parent that already has children becoming a child itself" do
+      holder = create(:user)
+      recording = create(:stored_file, holder:)
+      create(:stored_file, parent: recording)
+      other = create(:stored_file, holder:)
+
+      expect { recording.update!(parent: other) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+
     it "refuses a file as its own parent" do
       stored_file = create(:stored_file, holder: create(:user))
 

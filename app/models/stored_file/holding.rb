@@ -13,7 +13,7 @@ class StoredFile < ApplicationRecord
 
       before_validation { self.holder ||= parent.holder if parent }
       validate { errors.add(:holder, :invalid) if parent && holder != parent.holder }
-      validate { errors.add(:parent, :invalid) if parent && (parent.parent_id || parent_id == id) }
+      validate { errors.add(:parent, :invalid) if parent && (parent.parent_id || parent_id == id || children.exists?) }
     end
 
     # One guarded write, so two saves can never both claim it; the job is enqueued once the surrounding transaction commits.
