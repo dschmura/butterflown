@@ -54,7 +54,7 @@ class TestHoldersController < ApplicationController
     forms = %w[picture recording].map do |slot|
       { url: test_holder_slot_upload_path(workspace_slug: @workspace.slug, test_holder_id: holder.id, slot:), label: "Upload a #{slot}" }
     end
-    render inline: "<main><h1>Slots</h1><% forms.each do |form| %><%= render 'stored_files/slot_field', **form %><% end %></main>",
+    render inline: "<h1>Slots</h1><% forms.each do |form| %><%= render 'stored_files/slot_field', **form %><% end %>",
            locals: { forms: }, layout: "application"
   end
 end
