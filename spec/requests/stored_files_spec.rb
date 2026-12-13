@@ -21,7 +21,27 @@ RSpec.describe "Stored files", type: :request do
     end
   end
 
+  # The headers the app itself sends: the test client rewrites Content-Length to the body it read.
+  def headers_the_app_sends(path)
+    cookie = cookies.to_hash.map { |name, value| "#{name}=#{value}" }.join("; ")
+    _status, headers, body = Rails.application.call(Rack::MockRequest.env_for(path, "HTTP_COOKIE" => cookie, "HTTP_HOST" => "www.example.com"))
+    body.each { }
+    headers
+  ensure
+    body&.close
+  end
+
   describe "GET /files/:id" do
+    it "tells the client the length of the file it sends, whole or as the original" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      aggregate_failures do
+        expect(headers_the_app_sends(served_path(stored_file))["content-length"]).to eq(stored_file.file.byte_size.to_s)
+        expect(headers_the_app_sends(stored_file_original_path(stored_file.signed_id(purpose: :stored_file)))["content-length"]).to eq(fixture_bytes("gps.jpg").bytesize.to_s)
+      end
+    end
+
     it "serves a whole file in pieces, with the headers it always had, and leaves no temporary file" do
       stored_file, member = logo_with_member
       expected = stored_file.file.download
@@ -33,7 +53,6 @@ RSpec.describe "Stored files", type: :request do
       aggregate_failures do
         expect(response).to have_http_status(:ok)
         expect(response.media_type).to eq("image/jpeg")
-        expect(response.headers["Content-Length"]).to eq(expected.bytesize.to_s)
         expect(response.headers["Content-Security-Policy"]).to eq(StoredFilesController::SANDBOX_POLICY)
         expect(response.headers["Content-Disposition"]).to start_with("inline; filename=\"file.jpg\"")
         expect(response.headers["Cache-Control"]).to include("private", "no-store")
@@ -307,7 +326,6 @@ RSpec.describe "Stored files", type: :request do
       aggregate_failures do
         expect(StoredFile::Original).to have_received(:decrypt_file).once
         expect(StoredFile::Original).not_to have_received(:decrypt)
-        expect(response.headers["Content-Length"]).to eq(fixture_bytes("gps.jpg").bytesize.to_s)
         expect(response.body.b).to eq(fixture_bytes("gps.jpg").b)
         expect(opened.path).to be_nil
       end
