@@ -15,6 +15,7 @@ class RichTextUploadsController < DirectUploadsController
 
   def self.editor_limits(workspace = nil)
     limits = limits_for(workspace)
+    limits[:audio] = false unless StoredFile::MediaTools.available?
     types = (CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys).select do |type|
       limits[StoredFile.file_type_for(StoredFile.canonical_content_type(type))]
     end
@@ -25,6 +26,7 @@ class RichTextUploadsController < DirectUploadsController
     verify_authorized
     @holding_workspace = upload_workspace or raise "#{self.class}#upload_workspace answered no workspace"
     return refuse_file_type_turned_off if CONTENT_TYPES.include?(blob_args[:content_type]) && !file_type_size
+    return render json: { error: t("stored_files.media_unavailable") }, status: :unprocessable_content if recording_without_cleaner?
 
     super
   end
@@ -40,6 +42,8 @@ class RichTextUploadsController < DirectUploadsController
   def max_byte_size = file_type_size
 
   def file_type_size = self.class.limits_for(@holding_workspace)[StoredFile.file_type_for(blob_args[:content_type])]
+
+  def recording_without_cleaner? = StoredFile.kind_for(blob_args[:content_type]) == "audio" && !StoredFile::MediaTools.available?
 
   def refuse_file_type_turned_off
     file_type = StoredFile.file_type_for(blob_args[:content_type])
