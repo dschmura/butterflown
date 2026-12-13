@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # What a recording keeps after cleaning: its sound, decoded and encoded afresh into an M4A, and nothing the uploader wrote around it.
-RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe and exiftool must be on the PATH") do
+RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe and exiftool must be on the PATH (on GitHub Actions their absence fails)") do
   before(:context) do
     @recordings = Dir.mktmpdir("recordings")
     system("sh", Rails.root.join("spec/fixtures/files/stored_files/audio/make.sh").to_s, @recordings, exception: true)
@@ -226,6 +226,25 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
       expect(reason).to eq(:not_cleaned)
     end
 
+    it "refuses a clean whose output names an encoder other than ffmpeg's own, as not_cleaned" do
+      change_output_report { |report| report["streams"].first["tags"] = { "encoder" => "Planted Phone 17.2" } }
+
+      reason = refused_for { clean("tagged.mp3") }
+
+      expect(reason).to eq(:not_cleaned)
+    end
+
+    it "keeps only the encoder values ffmpeg writes itself, refusing a name that merely starts like one" do
+      values = [ "Lavender_12.34", "Lavf phone", "Lavc libx264 planted", "Planted Lavf62.3.100", "Lavc62.11.100 libx264", "Lavf62.3.100", "Lavc libx264" ]
+
+      reasons = values.map do |value|
+        change_output_report { |report| report["streams"].first["tags"] = { "encoder" => value } }
+        refused_for { clean("tagged.mp3") }
+      end
+
+      expect(reasons).to eq([ :not_cleaned, :not_cleaned, :not_cleaned, :not_cleaned, nil, nil, nil ])
+    end
+
     it "refuses a clean whose output has a second stream, as not_cleaned" do
       change_output_report { |report| report["streams"] << { "codec_type" => "video" } }
 
@@ -285,6 +304,17 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
 
       expect(reason).to eq(:not_cleaned)
       expect(Rails.error).to have_received(:report).with(an_instance_of(TypeError), handled: true)
+    end
+
+    it "reports the error that stopped it making the output file, not one from tidying up after it" do
+      allow(Tempfile).to receive(:create).and_call_original
+      allow(Tempfile).to receive(:create).with([ "cleaned", ".m4a" ]).and_raise(Errno::ENOSPC)
+      allow(Rails.error).to receive(:report)
+
+      reason = refused_for { clean("tagged.mp3") }
+
+      expect(reason).to eq(:not_cleaned)
+      expect(Rails.error).to have_received(:report).with(an_instance_of(Errno::ENOSPC), handled: true)
     end
 
     it "lets a restarting cell through, so the job retries" do
