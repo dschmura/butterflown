@@ -11,9 +11,13 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
 
   def recording_path(name) = File.join(@recordings, name)
 
+  after { Array(@cleaned_here).each(&:discard) }
+
   def clean(name, **options)
-    File.open(recording_path(name), "rb") { |io| described_class.clean(io, **{ seconds: 1800 }.merge(options)) }
+    File.open(recording_path(name), "rb") { |io| described_class.clean(io, **{ seconds: 1800 }.merge(options)) }.tap { (@cleaned_here ||= []) << it }
   end
+
+  def bytes_of(cleaned) = File.binread(cleaned.path)
 
   def refused_for
     yield
@@ -22,12 +26,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     error.reason
   end
 
-  def probe_of(bytes)
-    Dir.mktmpdir("probed") do |directory|
-      File.binwrite(File.join(directory, "out.m4a"), bytes)
-      StoredFile::MediaTools.probe(File.join(directory, "out.m4a"))
-    end
-  end
+  def probe_of(cleaned) = StoredFile::MediaTools.probe(cleaned.path)
 
   def tag_keys(report)
     [ report["format"]["tags"], *report["streams"].map { it["tags"] } ].compact.flat_map { it.keys.map(&:downcase) }
@@ -43,30 +42,95 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
 
   def planted = %w[title artist comment location]
 
+  describe StoredFile::Cleaning::Cleaned do
+    def made(**given) = described_class.new(content_type: "audio/mp4", extension: "m4a", width: nil, height: nil, **given)
+
+    it "carries bytes or a path, and refuses both or neither" do
+      aggregate_failures do
+        expect { made }.to raise_error(ArgumentError)
+        expect { made(bytes: "x", path: "/tmp/x") }.to raise_error(ArgumentError)
+        expect(made(bytes: "abc").size).to eq(3)
+      end
+    end
+
+    it "measures a path by its file, and discarding it removes the file" do
+      Tempfile.create("carried", binmode: true) do |file|
+        file.write("abcd")
+        file.flush
+        carried = made(path: file.path)
+
+        expect(carried.size).to eq(4)
+        carried.discard
+        expect(File.exist?(file.path)).to be(false)
+      end
+    end
+
+    it "gives its content to a reader as an IO, from bytes or from a path" do
+      Tempfile.create("carried", binmode: true) do |file|
+        file.write("abcd")
+        file.flush
+
+        expect(made(path: file.path).reading(&:read)).to eq("abcd")
+        expect(made(bytes: "abcd").reading(&:read)).to eq("abcd")
+      end
+    end
+  end
+
   describe ".clean" do
+    it "hands back the output as a file it never read whole, and leaves nothing in the directory it worked in" do
+      allow(File).to receive(:binread).and_call_original
+      allow(File).to receive(:read).and_call_original
+      allow(IO).to receive(:binread).and_call_original
+      made_in = []
+      allow(Dir).to receive(:mktmpdir).and_wrap_original { |original, *args, &block| original.call(*args) { |directory| made_in << directory and block.call(directory) } }
+
+      cleaned = clean("tagged.m4a")
+
+      aggregate_failures do
+        expect(cleaned).to have_attributes(bytes: nil, path: a_string_ending_with(".m4a"))
+        expect(File.size(cleaned.path)).to be_positive
+        expect(File).not_to have_received(:binread).with(cleaned.path)
+        expect(File).not_to have_received(:read).with(cleaned.path)
+        expect(IO).not_to have_received(:binread).with(cleaned.path)
+        expect(made_in).to all(satisfy { !File.exist?(it) })
+      end
+    end
+
+    it "leaves no output file behind when it refuses a clean" do
+      kept = []
+      allow(StoredFile::AudioCleaning).to receive(:verify!).and_wrap_original { |original, output, seconds| kept << output and original.call(output, seconds) }
+      allow(StoredFile::Details).to receive(:read).and_return({ "gps_latitude" => 42.28 })
+
+      reason = refused_for { clean("tagged.mp3") }
+
+      expect(reason).to eq(:not_cleaned)
+      expect(kept).not_to be_empty
+      expect(kept).to all(satisfy { !File.exist?(it) })
+    end
+
     it "turns an MP3 into an M4A of AAC and drops its tags, chapters and cover" do
       cleaned = clean("tagged.mp3")
-      report = probe_of(cleaned.bytes)
+      report = probe_of(cleaned)
 
       expect(cleaned).to have_attributes(content_type: "audio/mp4", extension: "m4a", width: nil, height: nil)
       expect(report["streams"].map { it.values_at("codec_type", "codec_name") }).to eq([ %w[audio aac] ])
       expect(tag_keys(report) & planted).to be_empty
-      expect(cleaned.bytes).not_to include("Planted")
+      expect(bytes_of(cleaned)).not_to include("Planted")
     end
 
     it "keeps AAC an M4A and drops its tags, its chapters, its chapter track and its position" do
       cleaned = clean("tagged.m4a")
-      report = probe_of(cleaned.bytes)
+      report = probe_of(cleaned)
 
       expect(tag_keys(report) & planted).to be_empty
       expect(report["streams"].size).to eq(1)
-      expect(cleaned.bytes).not_to include("Planted")
+      expect(bytes_of(cleaned)).not_to include("Planted")
     end
 
     it "leaves no position in the output that exiftool reads, where the upload had one" do
       cleaned = clean("tagged.m4a")
       Dir.mktmpdir do |directory|
-        File.binwrite(File.join(directory, "out.m4a"), cleaned.bytes)
+        File.binwrite(File.join(directory, "out.m4a"), bytes_of(cleaned))
 
         expect(StoredFile::Details.read(recording_path("tagged.m4a"))).to include("gps_latitude")
         expect(StoredFile::Details.read(File.join(directory, "out.m4a"))).not_to include("gps_latitude")
@@ -76,15 +140,15 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     it "carries nothing a joined MP3's second part held: no tag, no cover, no JPEG" do
       cleaned = clean("joined.mp3")
 
-      expect(cleaned.bytes).not_to include("Joined_title", "Joined_artist")
-      expect(cleaned.bytes).not_to include("\xFF\xD8\xFF".b)
-      expect(tag_keys(probe_of(cleaned.bytes)) & planted).to be_empty
+      expect(bytes_of(cleaned)).not_to include("Joined_title", "Joined_artist")
+      expect(bytes_of(cleaned)).not_to include("\xFF\xD8\xFF".b)
+      expect(tag_keys(probe_of(cleaned)) & planted).to be_empty
     end
 
     it "brings 5.1 FLAC down to stereo AAC in an M4A" do
       cleaned = clean("surround.flac")
 
-      expect(probe_of(cleaned.bytes)["streams"].map { it.values_at("codec_name", "channels") }).to eq([ [ "aac", 2 ] ])
+      expect(probe_of(cleaned)["streams"].map { it.values_at("codec_name", "channels") }).to eq([ [ "aac", 2 ] ])
     end
 
     it "cleans a WAV as audio whatever it was named" do
@@ -139,7 +203,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
       clean("tagged.mp3")
 
       expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, end_with("decoded.wav"), include("-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav", "-map_metadata", "-1")).ordered
-      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(end_with("decoded.wav"), end_with("file.m4a"), include("-c:a", "aac", "-ac", "2", "-f", "ipod", "-t", "1800")).ordered
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(end_with("decoded.wav"), end_with(".m4a"), include("-c:a", "aac", "-ac", "2", "-f", "ipod", "-t", "1800")).ordered
       expect(StoredFile::MediaTools).not_to have_received(:ffmpeg).with(anything, anything, include("copy"))
     end
 
@@ -178,13 +242,13 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     it "takes the default audio stream, not the first" do
       cleaned = clean("two_tracks.m4a")
 
-      expect(probe_of(cleaned.bytes)["format"]["duration"].to_f).to be_within(0.3).of(1.0)
+      expect(probe_of(cleaned)["format"]["duration"].to_f).to be_within(0.3).of(1.0)
     end
 
     it "takes the track it is given over the default one" do
       cleaned = clean("two_tracks.m4a", track: 0)
 
-      expect(probe_of(cleaned.bytes)["format"]["duration"].to_f).to be_within(0.3).of(3.0)
+      expect(probe_of(cleaned)["format"]["duration"].to_f).to be_within(0.3).of(3.0)
     end
 
     it "refuses a track the file does not have, as not_allowed" do

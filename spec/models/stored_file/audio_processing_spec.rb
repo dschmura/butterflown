@@ -33,6 +33,48 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
     end
   end
 
+  # The cleaned file as the cleaner handed it, and the checksum of the file it wrote, taken before the caller discards it.
+  def watching_cleaned(&after)
+    seen = {}
+    allow(StoredFile::AudioCleaning).to receive(:clean).and_wrap_original do |original, *args, **options|
+      original.call(*args, **options).tap { |cleaned| seen.merge!(path: cleaned.path, checksum: Digest::MD5.file(cleaned.path).base64digest) }.tap { after&.call }
+    end
+    seen
+  end
+
+  it "uploads the cleaned file from its path, as the same bytes, and leaves no temporary file behind" do
+    seen = watching_cleaned
+    stored_file, revision = processing_recording("tagged.m4a")
+
+    stored_file.process(revision)
+
+    aggregate_failures do
+      expect(stored_file.reload.file.blob.checksum).to eq(seen.fetch(:checksum))
+      expect(File.exist?(seen.fetch(:path))).to be(false)
+    end
+  end
+
+  it "leaves no temporary file behind when the cleaned file is refused for its size" do
+    seen = watching_cleaned
+    workspace = create(:workspace, file_limits: { "audio" => { "size" => recording_bytes("tagged.m4a").bytesize } })
+    stored_file, revision = processing_recording("tagged.m4a", workspace:)
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", failure: "too_large")
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
+  it "leaves no temporary file behind when a later edit wins the row" do
+    stored_file, revision = processing_recording("tagged.m4a")
+    seen = watching_cleaned { stored_file.bump_revision! }
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.state).to eq("processing")
+    expect(File.exist?(seen.fetch(:path))).to be(false)
+  end
+
   it "seals the recording's original as it was uploaded" do
     stored_file, revision = processing_recording("tagged.m4a")
 

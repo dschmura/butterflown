@@ -107,7 +107,7 @@ class StoredFile < ApplicationRecord
       recorded = details_from(rewound(source), file_type) if file_type == :audio
       cleaned = cleaned_from(rewound(source), file_type)
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
-      return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
+      return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if file_type == :audio
@@ -116,6 +116,8 @@ class StoredFile < ApplicationRecord
 
       upload.purge
       refresh_holder
+    ensure
+      cleaned&.discard
     end
 
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
@@ -165,13 +167,7 @@ class StoredFile < ApplicationRecord
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
-    def duration_of(cleaned)
-      Tempfile.create([ "cleaned", ".#{cleaned.extension}" ], binmode: true) do |file|
-        file.write(cleaned.bytes)
-        file.flush
-        AudioCleaning.duration(file.path)
-      end
-    end
+    def duration_of(cleaned) = AudioCleaning.duration(cleaned.path)
 
     # An SVG is drawn as an image, so it takes the image file type too.
     def kind_file_type = kind.to_sym
@@ -282,8 +278,10 @@ class StoredFile < ApplicationRecord
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
     def made_blobs(cleaned, source)
       original = sealed_from(source)
-      file = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(cleaned.bytes), filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
-                                                    identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      file = cleaned.reading do |io|
+        ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
+                                               identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      end
       if kind == "image"
         SIZES.each { |width| file.variant(sized_to(width)).processed }
         cropped(file)&.then { |cropping| file.variant(cropping).processed }
