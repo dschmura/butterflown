@@ -410,6 +410,7 @@ exclusions:
   HOTCELL_GROUP: "Tuning for the hotcell sandbox, which has a working default"
   HOTCELL_ROOT: "Tuning for the hotcell sandbox, which has a working default"
   JOB_CONCURRENCY: "Solid Queue worker count; has a working default and only tunes performance"
+  PATH: "Read to find ffmpeg and ffprobe outside production only; production refuses media unless the cell is on"
   PIDFILE: "Puma pidfile path, set by tooling"
   PORT: "Puma listen port; has a working default and Kamal sets it"
   RAILS_LOG_LEVEL: "Log verbosity; has a working default"
