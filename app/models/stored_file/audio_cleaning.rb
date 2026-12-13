@@ -82,9 +82,12 @@ class StoredFile < ApplicationRecord
       ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || (StoredFile::Details.read(output).keys & LEFTOVER_DETAILS).any?
     end
 
+    # ffmpeg names itself Lavf or Lavc; a phone or an editing app that names itself in the encoder tag is the uploader's.
     def only_kept_tags?(tags)
-      tags.nil? || (tags.is_a?(Hash) && tags.keys.all? { KEPT_TAGS.include?(it.to_s.downcase) })
+      tags.nil? || (tags.is_a?(Hash) && tags.all? { |key, value| kept_tag?(key.to_s.downcase, value) })
     end
+
+    def kept_tag?(key, value) = KEPT_TAGS.include?(key) && (key != "encoder" || value.to_s.start_with?("Lav"))
 
     def audio_streams(report)
       Array(report["streams"]).select { it["codec_type"] == "audio" }
@@ -100,6 +103,6 @@ class StoredFile < ApplicationRecord
       Marcel::MimeType.for(source)
     end
 
-    private_class_method :encoded, :verify!, :only_kept_tags?, :audio_streams, :length_of, :sniffed_type
+    private_class_method :encoded, :verify!, :only_kept_tags?, :kept_tag?, :audio_streams, :length_of, :sniffed_type
   end
 end

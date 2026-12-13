@@ -226,6 +226,14 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
       expect(reason).to eq(:not_cleaned)
     end
 
+    it "refuses a clean whose output names an encoder other than ffmpeg's own, as not_cleaned" do
+      change_output_report { |report| report["streams"].first["tags"] = { "encoder" => "Planted Phone 17.2" } }
+
+      reason = refused_for { clean("tagged.mp3") }
+
+      expect(reason).to eq(:not_cleaned)
+    end
+
     it "refuses a clean whose output has a second stream, as not_cleaned" do
       change_output_report { |report| report["streams"] << { "codec_type" => "video" } }
 
