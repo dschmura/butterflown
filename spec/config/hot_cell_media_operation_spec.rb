@@ -79,6 +79,12 @@ RSpec.describe "The media cell's operations" do
                          "streams" => [ stream.except(:extradata_size, :time_base).deep_stringify_keys ])
   end
 
+  it "reads ffprobe's JSON when a key is repeated, as a WAV naming its title twice makes it" do
+    answer = probed(%({"format":{"tags":{"title":"One","title":"Two"}},"streams":[]}))
+
+    expect(answer["format"]["tags"]).to eq("title" => "Two")
+  end
+
   it "answers unreadable input, not a crash, when ffprobe fails or says something that is not its JSON" do
     expect { probed({ format: {}, streams: [] }.to_json, success: false) }.to raise_error(HotCell::UnreadableInput)
     [ "not json", "[]", { format: [], streams: [] }.to_json, { format: {}, streams: [ 1 ] }.to_json ].each do |output|

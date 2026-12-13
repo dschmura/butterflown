@@ -27,7 +27,7 @@ class StoredFile < ApplicationRecord
         in_cell { File.open(path, "rb") { |source| StoredFiles::HotCell::Media::Probe.perform_in_hotcell([ source ], []).to_h.deep_stringify_keys } }
       else
         refuse_in_production
-        local("ffprobe", PROBE_DEADLINE) { |command, run| command.answered(JSON.parse(run.call(command.probe(path)))) }
+        local("ffprobe", PROBE_DEADLINE) { |command, run| command.answered(JSON.parse(run.call(command.probe(path)), allow_duplicate_key: true)) }
       end
     end
 
@@ -88,6 +88,7 @@ class StoredFile < ApplicationRecord
         readers = [ drain(stdout, READ_LIMIT), drain(stderr, 0) ]
         finished = join_or_kill(waiter, deadline)
         raise Refused.new(:too_large, deadline: true) unless finished
+        raise Refused.new(:too_large) if waiter.value.termsig == Signal.list.fetch("XFSZ")
         raise Refused.new(:not_allowed) unless waiter.value.success?
 
         readers.first.value
