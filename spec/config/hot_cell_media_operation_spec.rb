@@ -155,7 +155,13 @@ RSpec.describe "The media cell's operations" do
     filters = "zscale=t=linear:npl=100,format=gbrpf32le,tonemap=hable,scale=640:-2,fps=30,transpose=1,setsar=1"
 
     expect(ffmpeg_commands({ args: [ "-vf", filters, "-an", "-vn", "-f", "mp4" ] }).size).to eq(1)
-    %w[mp4 ipod mp3 webvtt image2].each { |format| expect(ffmpeg_commands({ args: [ "-f", format ] }).size).to eq(1) }
+    %w[mp4 ipod mp3 webvtt image2 wav].each { |format| expect(ffmpeg_commands({ args: [ "-f", format ] }).size).to eq(1) }
+  end
+
+  it "accepts the PCM WAV that audio cleaning decodes to before it measures a recording" do
+    args = %w[-map 0:a:0 -map_metadata -1 -map_chapters -1 -fflags +bitexact -ac 2 -c:a pcm_s16le -f wav]
+
+    expect(ffmpeg_commands({ args: }).size).to eq(1)
   end
 
   {

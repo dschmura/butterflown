@@ -27,7 +27,7 @@ module StoredFilesMediaCommand
   ].freeze
   SWITCHES = %w[-dn -sn -an -vn].freeze
   FILTERS = %w[scale zscale tonemap format fps transpose setsar].freeze
-  FORMATS = %w[mp4 ipod mp3 webvtt image2].freeze
+  FORMATS = %w[mp4 ipod mp3 webvtt image2 wav].freeze
   PROTOCOL = /(?:\A|[=,])(?:concat|file|pipe|subfile|data):/i
   # Fixes ffmpeg's decoding and encoding thread count whatever the host's cores; by default the count grows with them.
   THREADS = %w[-threads 2].freeze
