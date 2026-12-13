@@ -3,7 +3,11 @@
 require "rails_helper"
 
 RSpec.describe "Project stored file uploads", type: :request do
+  # Whether recordings can be cleaned depends on the machine; the refusal examples stub it false themselves.
+  def media_tools_available = allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+
   def project_with(role:)
+    media_tools_available
     project = create(:project)
     user = create(:user)
     add_member(project.workspace, user: user)
@@ -205,6 +209,7 @@ RSpec.describe "Project stored file uploads", type: :request do
   end
 
   it "states the types and sizes it enforces, for the editor to read" do
+    media_tools_available
     project = create(:project)
 
     limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
@@ -272,6 +277,37 @@ RSpec.describe "Project stored file uploads", type: :request do
       end
     end
 
+    it "refuses a recording with the media-unavailable message, writing no blob, when nothing can clean it" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+      allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "audio/mpeg", byte_size: 1.kilobyte) }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.media_unavailable"))
+    end
+
+    it "still takes an image when nothing can clean a recording" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+      allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+      upload(project, byte_size: 1.kilobyte)
+
+      expect(StoredFile.last).to have_attributes(kind: "image")
+    end
+
+    it "leaves audio out of the editor's types, sized 0, when nothing can clean a recording" do
+      project = create(:project)
+      allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+      limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
+
+      expect(limits[:types]).not_to include("audio/mpeg", "audio/wav")
+      expect(limits[:audio]).to eq(0)
+    end
+
     it "accepts a recording declared at the configured audio size" do
       user, project = project_with(role: "editor")
       sign_in(user)
@@ -313,6 +349,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "leaves audio out of the editor's types and sizes it 0 when the workspace turned audio off" do
+      media_tools_available
       project = create(:project)
       project.workspace.update!(file_limits: { "audio" => { "enabled" => false } })
 
@@ -448,6 +485,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "gives the editor the app's own limits when it is asked for none" do
+      media_tools_available
       limits = Workspaces::Projects::StoredFileUploadsController.editor_limits
 
       expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys,
@@ -476,6 +514,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "states the workspace's sizes to the editor" do
+      media_tools_available
       project = create(:project)
       project.workspace.update!(file_limits: { "image" => { "size" => 500_000 }, "svg" => { "size" => 2_000 } })
 
@@ -485,6 +524,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "drops a file type that is off from the editor's types, and an SVG with the image file type" do
+      media_tools_available
       project = create(:project)
       project.workspace.update!(file_limits: { "pdf" => { "enabled" => false } })
       pdf_off = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
