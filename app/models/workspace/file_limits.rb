@@ -10,14 +10,14 @@ class Workspace < ApplicationRecord
       validate :file_limits_within_the_apps_ceilings, if: :file_limits_changed?
     end
 
-    # The workspace's value, never above the app's; false when the file type is off. Raises for a file type or key the app lacks.
+    # The workspace's value, never above the app's; false when the file type is off, in the app or here. Raises for a file type or key the app lacks.
     def file_limit(file_type, key)
       ceilings = StoredFiles.config[file_type.to_sym]
       ceiling = ceilings[key.to_sym] if ceilings.is_a?(Hash)
       raise ArgumentError, "no #{key} limit for #{file_type}" unless ceiling
 
       own = own_file_limits.fetch(file_type.to_s, {})
-      return false if own["enabled"] == false
+      return false if ceilings[:enabled] == false || own["enabled"] == false
 
       [ ceiling, integer_limit(file_type, key, own[key.to_s]) ].compact.min
     end
