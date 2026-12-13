@@ -338,7 +338,8 @@ RSpec.describe "The media cell's operations" do
     leftovers_read([ { SourceFile: "x", "File:MIMEType": "video/mp4" } ].to_json, commands:)
 
     expect(commands).to eq([ [ "exiftool", "-j", "-n", "-a", "-G1", "-u", "-GPS*", "-Location*", "-*Make", "-*Model", "-Software", "-Encoder", "-Author", "-Artist",
-                               "-Creator", "-Title", "-Comment", "-MIMEType", "-Error", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ] ])
+                               "-Creator", "-Title", "-Comment", "-SoftwareVersion", "-CreatorTool", "-*Serial*", "-ContentIdentifier", "-DisplayName",
+                               "-Description", "-Copyright", "-MIMEType", "-Error", "-Warning", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ] ])
   end
 
   it "answers every tag exiftool found but the file's name, so the app judges each" do

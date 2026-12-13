@@ -53,7 +53,10 @@ class StoredFilesMediaLeftovers < ::HotCell::Operation
 
   limits deadline: 10, memory: 1024 * 1024**2, file_size: 1024**2, open_files: 64
 
-  TAGS = %w[GPS* Location* *Make *Model Software Encoder Author Artist Creator Title Comment MIMEType Error].freeze
+  TAGS = %w[
+    GPS* Location* *Make *Model Software Encoder Author Artist Creator Title Comment SoftwareVersion CreatorTool *Serial* ContentIdentifier
+    DisplayName Description Copyright MIMEType Error Warning
+  ].freeze
 
   def perform(inputs, _outputs, **options)
     source, = inputs
