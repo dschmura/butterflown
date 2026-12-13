@@ -81,7 +81,7 @@ class StoredFile < ApplicationRecord
 
     # Shared with video: a tag the container did not write itself, or anything exiftool reads, left in a cleaned output.
     def metadata_left?(output, report)
-      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || (StoredFile::Details.read(output).keys & LEFTOVER_DETAILS).any?
+      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || (StoredFile::Details.read_checked(output).keys & LEFTOVER_DETAILS).any?
     end
 
     # ffmpeg names itself Lavf or Lavc; a phone or an editing app that names itself in the encoder tag is the uploader's.

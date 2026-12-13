@@ -110,7 +110,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     it "leaves no output file behind when it refuses a clean" do
       kept = []
       allow(StoredFile::AudioCleaning).to receive(:verify!).and_wrap_original { |original, output, seconds| kept << output and original.call(output, seconds) }
-      allow(StoredFile::Details).to receive(:read).and_return({ "gps_latitude" => 42.28 })
+      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
 
       reason = refused_for { clean("tagged.mp3") }
 
@@ -262,11 +262,29 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     end
 
     it "refuses a clean whose output exiftool still finds a position in, as not_cleaned" do
-      allow(StoredFile::Details).to receive(:read).and_return({ "gps_latitude" => 42.28 })
+      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
 
       reason = refused_for { clean("tagged.mp3") }
 
       expect(reason).to eq(:not_cleaned)
+    end
+
+    it "refuses as media_tool_missing a clean with no exiftool to check it" do
+      stub_const("StoredFile::Details::EXIFTOOL", "/nonexistent/exiftool")
+
+      reason = refused_for { clean("tagged.mp3") }
+
+      expect(reason).to eq(:media_tool_missing)
+    end
+
+    it "refuses as not_cleaned a clean exiftool failed to read" do
+      Dir.mktmpdir("exiftool") do |directory|
+        stub_const("StoredFile::Details::EXIFTOOL", File.join(directory, "exiftool").tap { File.write(it, "#!/bin/sh\nexit 1\n", perm: 0o755) })
+
+        reason = refused_for { clean("tagged.mp3") }
+
+        expect(reason).to eq(:not_cleaned)
+      end
     end
 
     it "takes the default audio stream, not the first" do

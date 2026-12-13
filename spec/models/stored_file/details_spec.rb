@@ -190,6 +190,59 @@ RSpec.describe StoredFile::Details do
     end
   end
 
+  describe ".read_checked" do
+    def photo_path = Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s
+
+    def refusal_reason
+      described_class.read_checked(photo_path)
+      nil
+    rescue StoredFile::Cleaning::Refused => error
+      error.reason
+    end
+
+    it "reads a file's fields as read does" do
+      details = described_class.read_checked(photo_path)
+
+      expect(details).to include("gps_latitude" => 12.5, "title" => "Harbour at dusk")
+    end
+
+    it "refuses as media_tool_missing when there is no exiftool to read with" do
+      stub_const("StoredFile::Details::EXIFTOOL", "/nonexistent/exiftool")
+
+      expect(refusal_reason).to eq(:media_tool_missing)
+    end
+
+    it "refuses as not_cleaned a read that failed, answered nonsense or never named the file's type" do
+      scripts = [ "exit 1", "echo nonsense", "echo '[]'", %(echo '[{"SourceFile": "x"}]') ]
+
+      reasons = scripts.map { |script| with_exiftool(script) { refusal_reason } }
+
+      expect(reasons).to all(eq(:not_cleaned))
+    end
+
+    it "refuses as not_cleaned a read stopped at the deadline" do
+      stub_const("StoredFile::Details::DEADLINE", 1)
+
+      reason = with_exiftool("exec sleep 30") { refusal_reason }
+
+      expect(reason).to eq(:not_cleaned)
+    end
+
+    it "refuses as not_cleaned a cell that could not read the file" do
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::PermanentFailure)
+
+      expect(refusal_reason).to eq(:not_cleaned)
+    end
+
+    it "lets a restarting cell through, so the job retries" do
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::TransientFailure)
+
+      expect { described_class.read_checked(photo_path) }.to raise_error(HotCell::TransientFailure)
+    end
+  end
+
   describe ".text" do
     it "turns a control character, an override and an isolate into spaces" do
       expect(described_class.text("Sales\u0007rose\u202Eslowly\u2066all\u202Ayear")).to eq("Sales rose slowly all year")
