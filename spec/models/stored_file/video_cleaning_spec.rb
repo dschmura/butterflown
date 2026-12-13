@@ -112,6 +112,16 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(StoredFile::MediaTools).not_to have_received(:ffmpeg)
     end
 
+    it "tonemaps HDR, and only HDR, through zscale and tonemap before the pixel format" do
+      allow(StoredFile::MediaTools).to receive(:tonemapping?).and_return(true)
+      allow(StoredFile::MediaTools).to receive(:ffmpeg)
+
+      %w[hdr.mp4 tracks.mov].each { refusal_reason(it) }
+
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,#{described_class::TONEMAP},format=yuv420p"))
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,format=yuv420p"))
+    end
+
     it "still cleans a clip that is not HDR where ffmpeg cannot tonemap" do
       allow(StoredFile::MediaTools).to receive(:tonemapping?).and_return(false)
 
@@ -210,6 +220,18 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       reason = refusal_reason("sound_only.mkv")
 
       expect(reason).to eq(:no_video)
+    end
+
+    it "refuses an MP4 holding only sound and its cover picture, as no_video" do
+      reason = refusal_reason("cover_only.mp4")
+
+      expect(reason).to eq(:no_video)
+    end
+
+    it "refuses an M4A by its bytes as not video, though ffmpeg would open it, as not_allowed" do
+      reason = refusal_reason("sound.m4a")
+
+      expect(reason).to eq(:not_allowed)
     end
 
     it "refuses bytes that are not video, as not_allowed" do

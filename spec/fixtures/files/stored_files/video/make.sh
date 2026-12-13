@@ -43,4 +43,9 @@ ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration
 ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration=1" $x264 -c:a aac -b:a 16k plain.mkv
 ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration=1" $x264 -c:a aac -b:a 16k -f mp4 -brand M4V plain.m4v
 ffmpeg $quiet -f lavfi -i "sine=duration=1" -c:a libopus -b:a 16k sound_only.mkv
-ls -l *.mov *.mp4 *.mkv *.webm *.m4v
+
+# Sound alone in an M4A, and sound with only a cover picture in an MP4 (the cover is a video stream flagged attached_pic).
+ffmpeg $quiet -f lavfi -i "sine=duration=1" -c:a aac -b:a 16k sound.m4a
+ffmpeg $quiet -f lavfi -i "color=c=gray:s=64x64:d=1" -frames:v 1 "$work/cover.png"
+ffmpeg $quiet -f lavfi -i "sine=duration=1" -i "$work/cover.png" -map 0 -map 1 -c:a aac -b:a 16k -c:v png -disposition:v attached_pic -f mp4 cover_only.mp4
+ls -l *.mov *.mp4 *.mkv *.webm *.m4v *.m4a
