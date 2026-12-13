@@ -22,7 +22,7 @@ Rails.application.routes.draw do
 
   # Test-only holder of file slots (spec/support/test_holders.rb), standing in for a fork's own.
   scope "/test_holders/:workspace_slug" do
-    resources(:test_holders, only: []) { concerns :holds_files, controller: "test_holder_slot_uploads" }
+    resources(:test_holders, only: :show) { concerns :holds_files, controller: "test_holder_slot_uploads" }
   end if Rails.env.test?
 
   resource :session, except: (passwords ? [] : [ :create ]) do

@@ -44,3 +44,17 @@ RSpec.configure do |config|
   config.before(:suite) { TestHolderTable.add }
   config.after(:suite) { TestHolderTable.drop }
 end
+
+# A page with a form for each slot, so a system spec can audit what a holder's page renders.
+class TestHoldersController < ApplicationController
+  include WorkspaceScoped
+
+  def show
+    holder = TestHolder.where(workspace: @workspace).find(params[:id])
+    forms = %w[picture recording].map do |slot|
+      { url: test_holder_slot_upload_path(workspace_slug: @workspace.slug, test_holder_id: holder.id, slot:), label: "Upload a #{slot}" }
+    end
+    render inline: "<main><h1>Slots</h1><% forms.each do |form| %><%= render 'stored_files/slot_field', **form %><% end %></main>",
+           locals: { forms: }, layout: "application"
+  end
+end
