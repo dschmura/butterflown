@@ -88,6 +88,17 @@ class StoredFile < ApplicationRecord
       raise Refused.new(:not_cleaned) unless video.first["codec_name"] == "h264" && audio.all? { it["codec_name"] == "aac" }
       raise Refused.new(:not_cleaned) unless within?(report, video.first, seconds:, short_side:, fps:)
       raise Refused.new(:not_cleaned) if StoredFile::AudioCleaning.metadata_left?(output, report)
+
+      measure_sound!(output, seconds) if audio.one?
+    end
+
+    # Sound whose timestamps lie runs past -t and its own header, so its length is measured as decoded samples.
+    def measure_sound!(output, seconds)
+      Dir.mktmpdir("video") do |directory|
+        decoded = File.join(directory, "sound.wav")
+        StoredFile::MediaTools.ffmpeg(output, decoded, [ "-map", "0:a:0", *STRIPPING, "-t", (seconds + LENGTH_SLACK).to_s, *StoredFile::AudioCleaning::DECODE ])
+        raise Refused.new(:too_long) if StoredFile::AudioCleaning.duration(decoded) > seconds + LENGTH_SLACK
+      end
     end
 
     def within?(report, video, seconds:, short_side:, fps:)
@@ -110,6 +121,6 @@ class StoredFile < ApplicationRecord
       Marcel::MimeType.for(source)
     end
 
-    private_class_method :encoded, :rate_for, :upright_size, :rotation_of, :verify!, :within?, :streams_of, :length_of, :sniffed_type
+    private_class_method :encoded, :rate_for, :upright_size, :rotation_of, :verify!, :measure_sound!, :within?, :streams_of, :length_of, :sniffed_type
   end
 end

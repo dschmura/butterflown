@@ -92,6 +92,15 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(streams_of(cleaned.path)).to eq([ %w[video h264] ])
     end
 
+    it "refuses a clip whose timestamps hide its length rather than keep more than the limit" do
+      claimed = full_probe(clip_path("squeezed.mp4"))["format"]["duration"].to_f
+
+      reason = refusal_reason("squeezed.mp4", seconds: 3)
+
+      expect(claimed).to be < 3
+      expect(reason).to eq(:too_long)
+    end
+
     it "cuts a clip whose header claims less than its frames run to the limit, picture and sound" do
       claimed = full_probe(clip_path("long_header_short.mkv"))["format"]["duration"].to_f
 
