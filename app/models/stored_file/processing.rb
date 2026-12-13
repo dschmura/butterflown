@@ -96,11 +96,13 @@ class StoredFile < ApplicationRecord
       reason = file_type_refusal(file_type, source)
       return refuse(revision, reason) if reason
 
+      # A recording's tags are read before cleaning; every other kind's after, as they always were.
+      recorded = details_from(rewound(source), file_type) if file_type == :audio
       cleaned = cleaned_from(rewound(source), file_type)
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
       return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
 
-      found = details_from(rewound(source), file_type)
+      found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if file_type == :audio
       made = made_blobs(cleaned, rewound(source).read)
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
@@ -136,10 +138,18 @@ class StoredFile < ApplicationRecord
     # A PDF's image tags mean something else (its Creator wrote it); an SVG's XML is never handed to exiftool.
     def details_from(source, file_type)
       case file_type
-      when :pdf, :audio then {}
+      when :pdf then {}
+      when :audio then recording_details(source)
       when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
       when :image then Details.extract(source, filename: details&.dig("filename"))
       end
+    end
+
+    # ffprobe never sees bytes that are not a recording: the cleaner refuses those before any tool reads them.
+    def recording_details(source)
+      return {} unless CONTENT_TYPES_BY_KIND.fetch("audio").include?(content_type_of(source))
+
+      Details.from_probe(MediaTools.probe(source.path))
     end
 
     def ready_changes(cleaned, found, source)

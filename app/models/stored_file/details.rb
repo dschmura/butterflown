@@ -18,7 +18,9 @@ class StoredFile < ApplicationRecord
       "width" => %w[ImageWidth],
       "height" => %w[ImageHeight]
     }.freeze
-    FIELDS = (SOURCES.keys + %w[filename]).freeze
+    # A recording's own tags, from its probe, by lowercased key. Untrusted strings: each goes through text.
+    RECORDING_SOURCES = { "title" => "title", "author" => "artist", "description" => "comment", "album" => "album", "taken_at" => "date" }.freeze
+    FIELDS = (SOURCES.keys + %w[album filename]).freeze
     OFFSETS = { "DateTimeOriginal" => "OffsetTimeOriginal", "CreateDate" => "OffsetTimeDigitized" }.freeze
     TAGS = (SOURCES.values.flatten + OFFSETS.values + %w[OffsetTime MIMEType]).uniq.freeze
     READERS = {
@@ -29,6 +31,7 @@ class StoredFile < ApplicationRecord
     DEADLINE = 10
     CAMERA_PLACEHOLDERS = [ "olympus digital camera", "sony dsc", "digital camera", "dcim" ].freeze
     TEXT_LIMIT = 2_000
+    INVISIBLE = /(?![\u061C\u200C-\u200F])\p{Cf}/
     KEYWORD_LIMIT = 50
     TAKEN_AT = /\A(\d{4}):(\d\d):(\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)?\z/
 
@@ -91,6 +94,28 @@ class StoredFile < ApplicationRecord
       end
     end
 
+    # The format's tags, then the chosen stream's (the default, else the first audio stream) for any the format lacks.
+    def from_probe(report)
+      tags = recording_tags(report)
+      RECORDING_SOURCES.to_h { |field, name| [ field, field == "taken_at" ? recorded_on(tags[name]) : text(tags[name]) ] }.compact
+    rescue StandardError => error
+      Rails.logger.warn("StoredFile recording details were not read: #{error.class}")
+      {}
+    end
+
+    def recording_tags(report)
+      audio = Array(report["streams"]).select { it.is_a?(Hash) && it["codec_type"] == "audio" }
+      chosen = audio.find { it["disposition"].is_a?(Hash) && it["disposition"]["default"] == 1 } || audio.first
+      [ report["format"], chosen ].each_with_object({}) do |part, tags|
+        next unless part.is_a?(Hash) && part["tags"].is_a?(Hash)
+
+        part["tags"].each { |key, value| tags[key.to_s.downcase] ||= value }
+      end
+    end
+
+    # A day the calendar holds, kept as the date alone; a year, or any other shape, is no date.
+    def recorded_on(value) = date(value)&.iso8601
+
     def normalized(tags)
       composite, plain = tags.partition { |key, _| key.to_s.start_with?("Composite:") }
       values = (plain + composite).to_h { |key, value| [ key.to_s.split(":", 2).last, value ] }
@@ -148,14 +173,14 @@ class StoredFile < ApplicationRecord
       Date.new(year, month, day) if Date.valid_date?(year, month, day)
     end
 
-    # The ALM, LRM and RLM marks right-to-left titles use stay.
+    # ALM, LRM and RLM stay for right-to-left titles, ZWNJ and ZWJ for word shapes and emoji; every other format character goes.
     def text(value)
       return unless value.is_a?(String) || value.is_a?(Numeric)
 
-      value.to_s.scrub("").gsub(/[[:cntrl:]\u202A-\u202E\u2066-\u2069]/, " ").strip.first(TEXT_LIMIT).presence
+      value.to_s.scrub("").gsub(/[[:cntrl:]\u202A-\u202E\u2066-\u2069\u2028\u2029]/, " ").gsub(INVISIBLE, "").strip.first(TEXT_LIMIT).presence
     end
 
     private_class_method :raw_tags, :tags_of, :tags_from_cell, :tags_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
-                         :orientation_from, :description_from, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
+                         :orientation_from, :description_from, :recording_tags, :recorded_on, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
   end
 end
