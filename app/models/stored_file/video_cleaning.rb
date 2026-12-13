@@ -11,6 +11,8 @@ class StoredFile < ApplicationRecord
       -c:v libx264 -preset veryfast -crf 23 -profile:v high -pix_fmt yuv420p -c:a aac -b:a 160k -ac 2 -dn -sn -movflags +faststart -f mp4
     ].freeze
     LENGTH_SLACK = 1
+    # "1080p" is a frame of 1920 by 1080 either way up: the long side is bound as well as the short one.
+    WIDESCREEN = Rational(16, 9)
     # PQ and HLG are HDR; zscale makes them linear light, tonemap brings them into SDR, and zscale writes bt709.
     HDR_TRANSFERS = %w[smpte2084 arib-std-b67].freeze
     TONEMAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv".freeze
@@ -75,9 +77,11 @@ class StoredFile < ApplicationRecord
     def upright_size(stream, short_side)
       sides = [ Integer(stream["width"]), Integer(stream["height"]) ]
       sides.reverse! if rotation_of(stream).abs % 180 == 90
-      ratio = [ short_side.fdiv(sides.min), 1 ].min
+      ratio = [ short_side.fdiv(sides.min), long_side(short_side).fdiv(sides.max), 1 ].min
       sides.map { [ (it * ratio / 2).floor * 2, 2 ].max }
     end
+
+    def long_side(short_side) = (short_side * WIDESCREEN).floor
 
     def hdr?(stream) = HDR_TRANSFERS.include?(stream["color_transfer"])
 
@@ -110,7 +114,8 @@ class StoredFile < ApplicationRecord
 
     def within?(report, video, seconds:, short_side:, fps:)
       lengths = [ report.dig("format", "duration"), *report["streams"].map { it["duration"] } ].compact.map { Float(it) }
-      [ Integer(video["width"]), Integer(video["height"]) ].min <= short_side && Rational(video["r_frame_rate"]) <= fps &&
+      sides = [ Integer(video["width"]), Integer(video["height"]) ]
+      sides.min <= short_side && sides.max <= long_side(short_side) && Rational(video["r_frame_rate"]) <= fps &&
         lengths.any? && lengths.all? { it <= seconds + LENGTH_SLACK } && Array(video["side_data_list"]).empty?
     end
 
@@ -122,6 +127,6 @@ class StoredFile < ApplicationRecord
       [ report.dig("format", "duration"), *streams.map { it["duration"] } ].filter_map { Float(it, exception: false) }.max || 0.0
     end
 
-    private_class_method :encoded, :rate_for, :upright_size, :hdr?, :rotation_of, :verify!, :measure_sound!, :within?, :streams_of, :length_of
+    private_class_method :encoded, :rate_for, :upright_size, :long_side, :hdr?, :rotation_of, :verify!, :measure_sound!, :within?, :streams_of, :length_of
   end
 end

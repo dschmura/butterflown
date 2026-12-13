@@ -85,6 +85,14 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(cleaned).to have_attributes(width: 1920, height: 1080)
     end
 
+    it "fits a portrait picture far taller than 1080p inside 1920 by 1080, keeping its shape" do
+      cleaned = clean("tall.mp4")
+      video = full_probe(cleaned.path)["streams"].first
+
+      expect(video.values_at("width", "height")).to eq([ 506, 1920 ])
+      expect(cleaned).to have_attributes(width: 506, height: 1920)
+    end
+
     it "drops a data track and a subtitle stream, and keeps a video with no sound as video alone" do
       cleaned = clean("tracks.mov")
 
@@ -262,6 +270,7 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
     it "refuses as not_cleaned an output over the size, rate or length limit, or still rotated" do
       changes = [
         ->(report) { output_video(report).merge!("width" => 1920, "height" => 1081) },
+        ->(report) { output_video(report).merge!("width" => 1922, "height" => 1080) },
         ->(report) { output_video(report)["r_frame_rate"] = "61/1" },
         ->(report) { report["format"]["duration"] = "602" },
         ->(report) { output_video(report)["duration"] = "602" },

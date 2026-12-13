@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes the video fixtures, with planted metadata, into the directory given (default: beside this script).
-# Test patterns, sine tones, made-up tags and a position at sea. Needs ffmpeg (with libx264 and libvpx), exiftool and perl.
+# Test patterns, sine tones, made-up tags and a position at sea. Needs ffmpeg (with libx264, libx265 and libvpx), exiftool and perl.
 set -eu
 cd "${1:-$(dirname "$0")}"
 work=$(mktemp -d)
@@ -22,6 +22,14 @@ ffmpeg $quiet -f lavfi -i "color=c=gray:s=3840x2160:r=120:d=0.5" -f lavfi -i "si
 ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -vf "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc" \
   -c:v libx264 -preset ultrafast -pix_fmt yuv420p10le hdr.mp4
 
+# HDR10 as phones and cameras write it: 10-bit HEVC with mastering-display and content-light-level metadata.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -vf "setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc" \
+  -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le -tag:v hvc1 \
+  -x265-params "log-level=error:hdr10=1:repeat-headers=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400" hdr10.mp4
+
+# Two frames of a portrait picture far taller than 1080p.
+ffmpeg $quiet -f lavfi -i "color=c=gray:s=1080x4096:r=2:d=1" $x264 tall.mp4
+
 # A subtitle stream and a timecode data track beside the video, and no audio. GoPro's GPMD cannot be written by ffmpeg.
 printf '1\n00:00:00,000 --> 00:00:01,000\nPlanted subtitle\n' > "$work/words.srt"
 ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -i "$work/words.srt" -map 0 -map 1 $x264 -c:s mov_text -timecode 01:00:00:00 tracks.mov
@@ -37,6 +45,10 @@ ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=6" -f lavfi -i "sine=frequenc
 # Six honest seconds in a Matroska file whose header is rewritten to claim one second (1000 ms).
 ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=6" -f lavfi -i "sine=frequency=500:duration=6" $x264 -c:a libopus -b:a 16k long_header_short.mkv
 perl -0777 -pi -e 's/\x44\x89\x88.{8}/"\x44\x89\x88" . pack("d>", 1000)/se' long_header_short.mkv
+
+# Three seconds of picture alone whose timestamps are stretched a hundredfold, in a header rewritten to claim one second.
+ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=3" $x264 -bsf:v "setts=ts=TS*100" stretched.mkv
+perl -0777 -pi -e 's/\x44\x89\x88.{8}/"\x44\x89\x88" . pack("d>", 1000)/se' stretched.mkv
 
 # One plain clip in each remaining container, and a Matroska file holding only sound.
 ffmpeg $quiet -f lavfi -i "testsrc2=s=64x36:r=10:d=1" -f lavfi -i "sine=duration=1" -c:v libvpx -b:v 100k -c:a libopus -b:a 16k plain.webm
