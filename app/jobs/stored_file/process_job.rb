@@ -1,5 +1,8 @@
 class StoredFile::ProcessJob < ApplicationJob
-  queue_as :stored_files
+  # A recording cleans for minutes, so it waits on a worker of its own and never holds up an image.
+  QUEUES = { "audio" => :stored_files_media }.freeze
+
+  queue_as { QUEUES.fetch(arguments.first.kind, :stored_files) }
   limits_concurrency to: 1, key: ->(stored_file, _revision) { stored_file }, duration: StoredFile::STUCK_AFTER
   # Pinned, not left to load_defaults: a fork on older defaults would run the job before its claim commits.
   self.enqueue_after_transaction_commit = true

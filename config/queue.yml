@@ -13,6 +13,10 @@ default: &default
     - queues: [ stored_files ]
       threads: 1
       polling_interval: 0.1
+    # Recordings on a worker of their own: a clean that takes minutes never delays an image.
+    - queues: [ stored_files_media ]
+      threads: 1
+      polling_interval: 0.1
 
 development:
   <<: *default
