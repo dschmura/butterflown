@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # What a video keeps after cleaning: its picture upright in H.264 and one sound in AAC, in an MP4 bounded by frames, and nothing else.
-RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH") do
+RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["CI"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (in CI their absence fails)") do
   before(:context) do
     @clips = Dir.mktmpdir("clips")
     system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, @clips, out: File::NULL, exception: true)
@@ -11,7 +11,7 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
 
   after { Array(@cleaned_here).each(&:discard) }
 
-  def clip_path(name) = File.join(@clips, name)
+  def clip_path(name) = name.start_with?("/") ? name : File.join(@clips, name)
 
   def limits = { seconds: 600, short_side: 1080, fps: 60 }
 
@@ -44,13 +44,26 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
     pcm.bytesize / 16_000.0
   end
 
-  # The report of the cleaned MP4 is the second probe of a clean; the first is of the upload.
-  def change_output_report
-    calls = 0
-    allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
-      original.call(path).tap { |report| yield report if (calls += 1) == 2 }
+  # Changes what a probe reports for the upload (a file no ffmpeg call wrote) or for the encoded MP4, never for the measured sound.
+  # Answers the argument lists of the MP4 encodes, filled as they run.
+  def change_report_of(target)
+    written = []
+    encodes = []
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+      written << output
+      encodes << args if output.end_with?(".mp4")
+      original.call(source, output, args)
     end
+    allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
+      chosen = target == :upload ? !written.include?(path) : path.end_with?(".mp4") && written.include?(path)
+      original.call(path).tap { |report| yield report if chosen }
+    end
+    encodes
   end
+
+  def pairs(args) = args.each_cons(2).to_a
+
+  def change_output_report(&) = change_report_of(:output, &)
 
   def output_video(report) = report["streams"].find { it["codec_type"] == "video" }
 
@@ -171,6 +184,15 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(audio_seconds(cleaned.path)).to be <= 3.05
     end
 
+    it "holds a picture-only clip whose timestamps are stretched to the limit by its frame count" do
+      cleaned = clean("stretched.mkv", seconds: 3)
+      video = full_probe(cleaned.path)["streams"].first
+
+      expect(streams_of(cleaned.path)).to eq([ %w[video h264] ])
+      expect(video["nb_read_frames"].to_i).to be <= 30
+      expect(video["duration"].to_f).to be <= 3.05
+    end
+
     it "refuses a clip whose header claims more than the seconds given, encoding nothing" do
       allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
 
@@ -180,14 +202,13 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(StoredFile::MediaTools).not_to have_received(:ffmpeg)
     end
 
-    it "bounds the encode by a constant frame rate, a frame count and a length, and scales to numbers worked out here" do
+    it "pins the encode's contract: a constant frame rate, a frame count, a length, and scale numbers worked out here" do
       allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
 
       clean("uhd.mp4", seconds: 10)
 
       expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, end_with(".mp4"), satisfy { |args|
-        pairs = args.each_cons(2).to_a
-        [ %w[-vf fps=60,scale=1920:1080,format=yuv420p], %w[-r 60], %w[-frames:v 600], %w[-t 10] ].all? { pairs.include?(it) } &&
+        [ %w[-vf fps=60,scale=1920:1080,format=yuv420p], %w[-r 60], %w[-frames:v 600], %w[-t 10] ].all? { pairs(args).include?(it) } &&
           (%w[-map_metadata -1 -map_chapters -1 -fflags +bitexact -dn -sn -c:v libx264 -c:a aac -movflags +faststart -f mp4] - args).empty?
       })
     end
@@ -197,29 +218,28 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
 
       clean("tracks.mov")
 
-      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=10,scale=64:36,format=yuv420p", "-frames:v", "6000"))
+      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, satisfy { pairs(it).include?(%w[-vf fps=10,scale=64:36,format=yuv420p]) && pairs(it).include?(%w[-frames:v 6000]) })
     end
 
     it "takes the limit as the rate of a clip that claims none, or less than a frame a second" do
-      allow(StoredFile::MediaTools).to receive(:ffmpeg).and_call_original
       claims = [ "0/0", "1/1000" ]
 
-      claims.each do |claim|
-        allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original do |original, path|
-          original.call(path).tap { |report| report["streams"].first["r_frame_rate"] = claim unless path.end_with?(".mp4", ".wav") }
-        end
-        clean("tracks.mov")
+      encodes = claims.flat_map do |claim|
+        change_report_of(:upload) { |report| report["streams"].first["r_frame_rate"] = claim }.tap { clean("tracks.mov") }
       end
 
-      expect(StoredFile::MediaTools).to have_received(:ffmpeg).with(anything, anything, include("fps=60,scale=64:36,format=yuv420p", "-frames:v", "36000")).twice
+      expect(encodes.size).to eq(2)
+      expect(encodes.map { pairs(it) }).to all(include(%w[-vf fps=60,scale=64:36,format=yuv420p], %w[-frames:v 36000]))
     end
 
     it "cleans each container a video arrives in, whatever it is named" do
-      FileUtils.cp(clip_path("plain.webm"), clip_path("notes.txt"))
+      Dir.mktmpdir("renamed") do |directory|
+        renamed = File.join(directory, "notes.txt").tap { FileUtils.cp(clip_path("plain.webm"), it) }
 
-      types = %w[plain.mkv plain.m4v notes.txt tracks.mov two_audio.mp4].map { clean(it).content_type }
+        types = [ "plain.mkv", "plain.m4v", renamed, "tracks.mov", "two_audio.mp4" ].to_h { [ File.basename(it), clean(it).content_type ] }
 
-      expect(types).to all(eq("video/mp4"))
+        aggregate_failures { types.each { |name, type| expect(type).to eq("video/mp4"), "#{name} came out as #{type.inspect}" } }
+      end
     end
 
     it "keeps the first audio stream, or the one it is given" do
@@ -255,11 +275,13 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
     end
 
     it "refuses bytes that are not video, as not_allowed" do
-      FileUtils.cp(file_fixture("stored_files/details.jpg"), clip_path("photo.mp4"))
+      Dir.mktmpdir("photo") do |directory|
+        photo = File.join(directory, "photo.mp4").tap { FileUtils.cp(file_fixture("stored_files/details.jpg"), it) }
 
-      reason = refusal_reason("photo.mp4")
+        reason = refusal_reason(photo)
 
-      expect(reason).to eq(:not_allowed)
+        expect(reason).to eq(:not_allowed)
+      end
     end
 
     it "refuses as not_cleaned an output that is not one H.264 video and at most one AAC sound" do
@@ -297,13 +319,29 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
       expect(reasons).to all(eq(:not_cleaned))
     end
 
-    it "refuses as not_cleaned an output the shared metadata check finds something in" do
-      allow(StoredFile::AudioCleaning).to receive(:metadata_left?).and_return(true)
+    it "refuses as not_cleaned an output exiftool still finds a position in" do
+      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
 
       reason = refusal_reason("tracks.mov")
 
       expect(reason).to eq(:not_cleaned)
-      expect(StoredFile::AudioCleaning).to have_received(:metadata_left?).with(end_with(".mp4"), hash_including("streams"))
+      expect(StoredFile::Details).to have_received(:read_checked).with(end_with(".mp4"))
+    end
+
+    it "refuses as not_cleaned an output still carrying a tag the container did not write" do
+      change_output_report { |report| output_video(report)["tags"] = { "encoder" => "Planted Phone 17.2" } }
+
+      reason = refusal_reason("tracks.mov")
+
+      expect(reason).to eq(:not_cleaned)
+    end
+
+    it "refuses as media_tool_missing a clean with no exiftool to check it" do
+      stub_const("StoredFile::Details::EXIFTOOL", "/nonexistent/exiftool")
+
+      reason = refusal_reason("tracks.mov")
+
+      expect(reason).to eq(:media_tool_missing)
     end
 
     it "refuses as media_cell_off in production with the cell off, decoding nothing" do
@@ -335,12 +373,13 @@ RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl
         original.call(*args, **options) { |file| made << file.path and block.call(file) }
       end
       allow(Dir).to receive(:mktmpdir).and_wrap_original { |original, *args, &block| original.call(*args) { |directory| made << directory and block.call(directory) } }
-      allow(StoredFile::AudioCleaning).to receive(:metadata_left?).and_return(false, true)
+      allow(StoredFile::Details).to receive(:read_checked).and_return({}, { "gps_latitude" => 12.34 }, {})
 
       cleaned = clean("tracks.mov")
-      refused = refusal_reason("tracks.mov")
+      refused = [ refusal_reason("tracks.mov"), refusal_reason("squeezed.mp4", seconds: 3) ]
 
-      expect(refused).to eq(:not_cleaned)
+      expect(refused).to eq(%i[not_cleaned too_long])
+      expect(Dir).to have_received(:mktmpdir).once
       expect(made.reject { it == cleaned.path }).to all(satisfy { !File.exist?(it) })
       expect(made).to include(cleaned.path)
     end
