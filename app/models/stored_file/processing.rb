@@ -20,6 +20,14 @@ class StoredFile < ApplicationRecord
       }
     end
 
+    class_methods do
+      # The kind the bytes are, whatever a browser declared; nil for bytes no kind takes.
+      def kind_of_bytes(io)
+        type = Marcel::MimeType.for(io)
+        CONTENT_TYPES_BY_KIND.find { |_kind, types| types.include?(type) }&.first
+      end
+    end
+
     # The revision the job is enqueued with: it writes nothing once an edit has moved it on.
     def begin_processing!
       moved = StoredFile.where(id:, state: "waiting").update_all(state: "processing", updated_at: Time.current)
@@ -193,8 +201,16 @@ class StoredFile < ApplicationRecord
         reload
         file.attach!(made.fetch(:file))
         original.attach!(made.fetch(:original))
+        release_replaced
         true
       end
+    end
+
+    # Only earlier files go, so of two replacements the later one wins whichever is ready first.
+    def release_replaced
+      return unless parent_id.nil? && holder&.holds_one_file_in?(slot)
+
+      StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil, id: ...id).find_each(&:release!)
     end
 
     def refuse(revision, reason)
