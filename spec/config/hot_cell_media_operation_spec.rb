@@ -5,12 +5,14 @@ require "hot_cell/server"
 RSpec.describe "The media cell's operations" do
   def media_operations
     require Rails.root.join("hotcell/media/operations/stored_files_media.rb").to_s
-    [ StoredFilesMediaProbe, StoredFilesMediaFfmpeg ]
+    [ StoredFilesMediaProbe, StoredFilesMediaFfmpeg, StoredFilesMediaLeftovers ]
   end
 
   def probe_operation = media_operations.first
 
-  def ffmpeg_operation = media_operations.last
+  def ffmpeg_operation = media_operations[1]
+
+  def leftovers_operation = media_operations.last
 
   def media_cell_configuration
     configured = nil
@@ -320,6 +322,48 @@ RSpec.describe "The media cell's operations" do
 
   it "accepts the bit rate cap video cleaning encodes under" do
     expect(ffmpeg_commands({ args: %w[-maxrate 6M -bufsize 12M -f mp4] }).size).to eq(1)
+  end
+
+  def leftovers_read(output, success: true, commands: [], **options)
+    instance = leftovers_operation.new
+    tool_answering(instance, output, success:, commands:)
+    File.open(Rails.root.join("spec/fixtures/files/stored_files/details.jpg"), "rb") do |file|
+      instance.perform([ instance_double(HotCell::Descriptor, fd_path: file.path, to_io: file) ], [], **options)
+    end
+  end
+
+  it "reads what cleaning must take out with exiftool's grouped JSON, every copy and unknown tag included, on the input's own descriptor" do
+    commands = []
+
+    leftovers_read([ { SourceFile: "x", "File:MIMEType": "video/mp4" } ].to_json, commands:)
+
+    expect(commands).to eq([ [ "exiftool", "-j", "-n", "-a", "-G1", "-u", "-GPS*", "-Location*", "-*Make", "-*Model", "-Software", "-Encoder", "-Author", "-Artist",
+                               "-Creator", "-Title", "-Comment", "-MIMEType", "-Error", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ] ])
+  end
+
+  it "answers every tag exiftool found but the file's name, so the app judges each" do
+    answer = leftovers_read([ { SourceFile: "/dev/fd/5", "File:MIMEType": "video/mp4", "Keys:Make": "Planted" } ].to_json)
+
+    expect(answer).to eq("File:MIMEType" => "video/mp4", "Keys:Make" => "Planted")
+  end
+
+  it "answers unreadable input when exiftool fails, says something that is not its JSON, answers no object, or names a tag twice" do
+    expect { leftovers_read("[{}]", success: false) }.to raise_error(HotCell::UnreadableInput)
+    [ "not json", "[]", "[1]", %([{"Keys:Encoder":"Lavf","Keys:Encoder":"Planted"}]) ].each do |output|
+      expect { leftovers_read(output) }.to raise_error(HotCell::UnreadableInput)
+    end
+  end
+
+  it "reads what a leftover read takes and no options" do
+    expect { leftovers_read("[{}]", tags: "all") }.to raise_error(HotCell::UnreadableInput)
+  end
+
+  it "reads a real recording's own title with the cell's own exiftool run" do
+    skip "exiftool is not on this machine's PATH; the media cell's image carries it" unless system("exiftool", "-ver", out: File::NULL, err: File::NULL)
+
+    answer = with_generated_tone { |source| leftovers_operation.new.perform([ source ], []) }
+
+    expect(answer).to include("File:MIMEType" => "audio/mp4", "ItemList:Title" => "Song")
   end
 
   def media_dockerfile = Rails.root.join("hotcell/media/Dockerfile").read

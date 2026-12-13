@@ -15,14 +15,14 @@ RSpec.describe "The media cell's clients" do
 
   it "name exactly the operations the media cell serves" do
     expect(media_clients).to match_array(served_operations)
-    expect(served_operations).to match_array(%w[stored_files.media.probe stored_files.media.ffmpeg])
+    expect(served_operations).to match_array(%w[stored_files.media.probe stored_files.media.ffmpeg stored_files.media.leftovers])
   end
 
   it "resolve through the registered media cell, off until a root is set" do
-    clients = [ StoredFiles::HotCell::Media::Probe, StoredFiles::HotCell::Media::Ffmpeg ]
+    clients = [ StoredFiles::HotCell::Media::Probe, StoredFiles::HotCell::Media::Ffmpeg, StoredFiles::HotCell::Media::Leftovers ]
 
     expect(clients.map { [ it.cell.name, it.operation, it.enabled? ] }).to eq([
-      [ "media", "stored_files.media.probe", false ], [ "media", "stored_files.media.ffmpeg", false ]
+      [ "media", "stored_files.media.probe", false ], [ "media", "stored_files.media.ffmpeg", false ], [ "media", "stored_files.media.leftovers", false ]
     ])
   end
 

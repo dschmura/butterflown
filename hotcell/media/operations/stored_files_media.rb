@@ -45,3 +45,28 @@ class StoredFilesMediaFfmpeg < ::HotCell::Operation
     raise ::HotCell::UnreadableInput, error.message
   end
 end
+
+# Reads what cleaning must have taken out of a recording: where, by whom and with what it was made. The app refuses a
+# cleaned file in which it finds any of them.
+class StoredFilesMediaLeftovers < ::HotCell::Operation
+  operation "stored_files.media.leftovers"
+
+  limits deadline: 10, memory: 1024 * 1024**2, file_size: 1024**2, open_files: 64
+
+  TAGS = %w[GPS* Location* *Make *Model Software Encoder Author Artist Creator Title Comment MIMEType Error].freeze
+
+  def perform(inputs, _outputs, **options)
+    source, = inputs
+    raise ::HotCell::UnreadableInput, "this operation takes no options" unless options.empty?
+
+    result = run_tool("exiftool", "-j", "-n", "-a", "-G1", "-u", *TAGS.map { "-#{it}" }, source.fd_path, pass: [ source.to_io ])
+    raise ::HotCell::UnreadableInput, "exiftool exited #{result.status.exitstatus}" unless result.ok?
+
+    tags = JSON.parse(result.out, allow_duplicate_key: false).first
+    raise ::HotCell::UnreadableInput, "exiftool answered no object" unless tags.is_a?(Hash)
+
+    tags.except("SourceFile")
+  rescue JSON::ParserError
+    raise ::HotCell::UnreadableInput, "exiftool said something that is not JSON, or named a tag twice"
+  end
+end
