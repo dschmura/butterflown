@@ -9,7 +9,53 @@ RSpec.describe "Stored files", type: :request do
     [ ready_stored_file(holder: workspace, workspace:, uploader: member), member ]
   end
 
+  # The temporary files a response in flight leaves on disk: none once the server has closed the body.
+  def served_leftovers = Dir.glob(File.join(Dir.tmpdir, "stored_file_served*"))
+
+  # A whole String of a stored file's bytes is what these specs forbid: only a download in pieces may happen.
+  def refuse_whole_downloads
+    allow_any_instance_of(ActiveStorage::Blob).to receive(:download).and_wrap_original do |original, *args, &block|
+      raise "downloaded whole into a String" unless block
+
+      original.call(*args, &block)
+    end
+  end
+
   describe "GET /files/:id" do
+    it "serves a whole file in pieces, with the headers it always had, and leaves no temporary file" do
+      stored_file, member = logo_with_member
+      expected = stored_file.file.download
+      refuse_whole_downloads
+      sign_in(member)
+
+      get served_path(stored_file)
+
+      aggregate_failures do
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("image/jpeg")
+        expect(response.headers["Content-Length"]).to eq(expected.bytesize.to_s)
+        expect(response.headers["Content-Security-Policy"]).to eq(StoredFilesController::SANDBOX_POLICY)
+        expect(response.headers["Content-Disposition"]).to start_with("inline; filename=\"file.jpg\"")
+        expect(response.headers["Cache-Control"]).to include("private", "no-store")
+        expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+        expect(response.body.b).to eq(expected.b)
+        expect(served_leftovers).to be_empty
+      end
+    end
+
+    it "serves several ranges as the whole file, in pieces" do
+      stored_file, member = logo_with_member
+      expected = stored_file.file.download
+      refuse_whole_downloads
+      sign_in(member)
+
+      get served_path(stored_file), headers: { "Range" => "bytes=0-9,20-29" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body.b).to eq(expected.b)
+      expect(served_leftovers).to be_empty
+    end
+
     it "serves a ready file to someone the holder lets see it" do
       stored_file, member = logo_with_member
       sign_in(member)
@@ -249,11 +295,31 @@ RSpec.describe "Stored files", type: :request do
       expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(fixture_bytes("gps.jpg")))
     end
 
+    it "serves the original opened in pieces, never as one decrypted String, and leaves no temporary file" do
+      stored_file, uploader = logo_with_member
+      allow(StoredFile::Original).to receive(:decrypt).and_call_original
+      opened = nil
+      allow(StoredFile::Original).to receive(:decrypt_file).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { opened = it } }
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+
+      aggregate_failures do
+        expect(StoredFile::Original).to have_received(:decrypt_file).once
+        expect(StoredFile::Original).not_to have_received(:decrypt)
+        expect(response.headers["Content-Length"]).to eq(fixture_bytes("gps.jpg").bytesize.to_s)
+        expect(response.body.b).to eq(fixture_bytes("gps.jpg").b)
+        expect(opened.path).to be_nil
+      end
+    end
+
     it "serves an SVG original's own bytes as original.svg" do
       stored_file, uploader = logo_with_member
       svg = %(<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>)
       stored_file.update!(original_content_type: "image/svg+xml")
-      stored_file.original.blob.upload(StringIO.new(StoredFile::Original.encrypt(svg, stored_file_id: stored_file.id)))
+      sealed = StoredFile::Original.encrypt(svg, stored_file_id: stored_file.id)
+      stored_file.original.blob.upload(StringIO.new(sealed))
+      stored_file.original.blob.update!(checksum: OpenSSL::Digest::MD5.base64digest(sealed), byte_size: sealed.bytesize)
       sign_in(uploader)
 
       get original_path_for(stored_file)

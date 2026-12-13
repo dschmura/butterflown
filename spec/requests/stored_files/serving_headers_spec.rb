@@ -37,7 +37,9 @@ RSpec.describe "Stored file serving headers", type: :request do
     blob.upload(StringIO.new(svg), identify: false)
     blob.save!
     stored_file.update_columns(original_content_type: content_type)
-    stored_file.original.blob.upload(StringIO.new(StoredFile::Original.encrypt(svg, stored_file_id: stored_file.id)))
+    sealed = StoredFile::Original.encrypt(svg, stored_file_id: stored_file.id)
+    stored_file.original.blob.upload(StringIO.new(sealed))
+    stored_file.original.blob.update!(checksum: OpenSSL::Digest::MD5.base64digest(sealed), byte_size: sealed.bytesize)
     stored_file
   end
 
