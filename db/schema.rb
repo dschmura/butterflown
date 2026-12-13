@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_12_120000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_12_130000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -331,7 +331,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_12_120000) do
     t.index ["uploader_id"], name: "index_stored_files_on_uploader_id"
     t.index ["workspace_id"], name: "index_stored_files_on_workspace_id"
     t.check_constraint "(holder_type IS NULL) = (holder_id IS NULL)", name: "stored_files_holder_whole"
-    t.check_constraint "kind IN ('image', 'pdf')", name: "stored_files_kind_known"
+    t.check_constraint "kind IN ('image', 'pdf', 'audio', 'video', 'caption')", name: "stored_files_kind_known"
     t.check_constraint "state IN ('waiting', 'processing', 'ready', 'failed')", name: "stored_files_state_known"
   end
 

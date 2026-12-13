@@ -1,7 +1,18 @@
 class StoredFile < ApplicationRecord
   # A stored file's holder says who owns it and who may see it. See /docs/developer/stored-files.
   SVG_CONTENT_TYPE = "image/svg+xml"
+  AUDIO_CONTENT_TYPES = %w[audio/mpeg audio/mp4 audio/aac audio/x-wav audio/x-aiff audio/flac audio/ogg audio/webm audio/opus audio/amr].freeze
+  VIDEO_CONTENT_TYPES = %w[video/mp4 video/quicktime video/x-m4v video/webm video/x-matroska].freeze
+  CAPTION_CONTENT_TYPES = %w[text/vtt application/x-subrip text/plain].freeze
+  # What the document upload route takes today; the media types join it when a route and a cleaner exist for them.
   UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ]).freeze
+  CONTENT_TYPES_BY_KIND = {
+    "image" => (ApplicationRecord::IMAGE_CONTENT_TYPES + [ SVG_CONTENT_TYPE ]).freeze,
+    "pdf" => %w[application/pdf].freeze,
+    "audio" => AUDIO_CONTENT_TYPES,
+    "video" => VIDEO_CONTENT_TYPES,
+    "caption" => CAPTION_CONTENT_TYPES
+  }.freeze
   FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf].freeze
   # The sized copy a document draws, and the editor with it.
   DOCUMENT_SIZE = 1280
@@ -29,7 +40,8 @@ class StoredFile < ApplicationRecord
   encrypts :details, :description
   normalizes :description, with: ->(text) { Details.text(text) }
 
-  validates :upload, content_type: UPLOAD_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
+  validates :kind, inclusion: { in: CONTENT_TYPES_BY_KIND.keys }
+  validates :upload, content_type: { in: ->(record) { CONTENT_TYPES_BY_KIND.fetch(record.kind, []) } }, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
 

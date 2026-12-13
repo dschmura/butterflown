@@ -66,10 +66,67 @@ RSpec.describe StoredFile do
     end
   end
 
+  it "refuses a kind outside the list on :kind, before the database is asked" do
+    stored_file = build(:stored_file, kind: "sound")
+
+    expect(stored_file).not_to be_valid
+    expect(stored_file.errors.where(:kind).map(&:type)).to eq([ :inclusion ])
+  end
+
+  it "lists only content types Marcel knows, for every kind" do
+    unknown = StoredFile::CONTENT_TYPES_BY_KIND.values.flatten.reject { |type| Marcel::TYPE_EXTS.key?(type) || Marcel::MAGIC.any? { it.first == type } }
+
+    expect(unknown).to eq([])
+  end
+
   it "refuses a kind outside the list at the database" do
     stored_file = create(:stored_file)
 
-    expect { stored_file.update_column(:kind, "video") }.to raise_error(ActiveRecord::StatementInvalid)
+    expect { stored_file.update_column(:kind, "sound") }.to raise_error(ActiveRecord::StatementInvalid)
+  end
+
+  %w[image pdf audio video caption].each do |kind|
+    it "saves a row of kind #{kind}" do
+      stored_file = build(:stored_file, kind:)
+
+      stored_file.save!
+
+      expect(stored_file.reload.kind).to eq(kind)
+    end
+  end
+
+  it "takes a type its own kind lists in an upload" do
+    audio = build(:stored_file, kind: "audio")
+    audio.upload.attach(blob_declared_at(1.kilobyte, content_type: "audio/mpeg"))
+
+    expect(audio).to be_valid
+  end
+
+  it "refuses a caption type declared by an image row" do
+    image = build(:stored_file, kind: "image")
+    image.upload.attach(blob_declared_at(1.kilobyte, content_type: "text/plain"))
+
+    expect(image).not_to be_valid
+    expect(image.errors.where(:upload).map(&:type)).to eq([ :content_type_invalid ])
+  end
+
+  it "refuses an audio type declared by an image row" do
+    image = build(:stored_file, kind: "image")
+    image.upload.attach(blob_declared_at(1.kilobyte, content_type: "audio/mpeg"))
+
+    expect(image).not_to be_valid
+  end
+
+  it "keeps audio, video and caption types out of what the document upload route takes" do
+    media = [ *StoredFile::AUDIO_CONTENT_TYPES, *StoredFile::VIDEO_CONTENT_TYPES, *StoredFile::CAPTION_CONTENT_TYPES ]
+
+    expect(StoredFile::UPLOAD_CONTENT_TYPES).not_to include(*media)
+  end
+
+  it "freezes the audio, video and caption type lists" do
+    lists = [ StoredFile::AUDIO_CONTENT_TYPES, StoredFile::VIDEO_CONTENT_TYPES, StoredFile::CAPTION_CONTENT_TYPES ]
+
+    expect(lists).to all(be_frozen)
   end
 
   it "refuses a state outside the list at the database" do
