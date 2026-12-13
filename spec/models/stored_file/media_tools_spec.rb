@@ -1,0 +1,193 @@
+require "rails_helper"
+require Rails.root.join("hotcell/media/operations/stored_files_media_command.rb").to_s
+
+# Where ffmpeg and ffprobe run: the media cell when it is on, a bounded child where it is off outside production, nowhere in production.
+RSpec.describe StoredFile::MediaTools do
+  def refusal
+    yield
+  rescue StoredFile::Cleaning::Refused => error
+    error
+  end
+
+  def with_tools(scripts)
+    saved = ENV.fetch("PATH")
+    Dir.mktmpdir("tools") do |directory|
+      scripts.each { |name, body| File.write(File.join(directory, name), "#!/bin/sh\n#{body}\n", perm: 0o755) }
+      ENV["PATH"] = directory
+      yield directory
+    end
+  ensure
+    ENV["PATH"] = saved
+  end
+
+  def blank_file(directory, name) = File.join(directory, name).tap { File.write(it, "x") }
+
+  def clean_with_failing_cell(error_class, cause: nil)
+    failure = HotCell::Failure.new(code: "unreadable", cause:)
+    allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:enabled?).and_return(true)
+    allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:perform_in_hotcell).and_raise(HotCell::Failure::Exception.wrap(error_class.new("unreadable"), failure))
+    Dir.mktmpdir("clean") { |directory| yield blank_file(directory, "in.mp3"), File.join(directory, "out.m4a") }
+  end
+
+  describe "in production with the cell off" do
+    it "refuses a probe and a clean as media_cell_off, and starts no process" do
+      allow(Rails.env).to receive(:production?).and_return(true)
+      allow(Open3).to receive(:popen3)
+      allow(Open3).to receive(:capture3)
+
+      reasons = [ -> { described_class.probe("/in.mp3") }, -> { described_class.ffmpeg("/in.mp3", "/out.m4a", %w[-f ipod]) } ].map { refusal(&it)&.reason }
+
+      expect(reasons).to eq(%i[media_cell_off media_cell_off])
+      expect(Open3).not_to have_received(:popen3)
+      expect(Open3).not_to have_received(:capture3)
+    end
+
+    it "is not available, and is available once the cell is on" do
+      allow(Rails.env).to receive(:production?).and_return(true)
+      off = described_class.available?
+      allow(StoredFiles::HotCell::Media::Probe).to receive(:enabled?).and_return(true)
+
+      expect([ off, described_class.available? ]).to eq([ false, true ])
+    end
+  end
+
+  describe "with the cell on" do
+    it "hands the cell the opened files and the args, and returns its answer" do
+      answer = { "format" => { "format_name" => "mp3" }, "streams" => [] }
+      allow(StoredFiles::HotCell::Media::Probe).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Media::Probe).to receive(:perform_in_hotcell).and_return(answer)
+      allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:perform_in_hotcell).and_return({})
+      allow(Open3).to receive(:popen3)
+
+      probed = with_tools({}) do |directory|
+        source = blank_file(directory, "in.mp3")
+        described_class.ffmpeg(source, File.join(directory, "out.m4a"), %w[-f ipod -ac 2])
+        described_class.probe(source)
+      end
+
+      expect(probed).to eq(answer)
+      expect(StoredFiles::HotCell::Media::Probe).to have_received(:perform_in_hotcell).with([ an_instance_of(File) ], [])
+      expect(StoredFiles::HotCell::Media::Ffmpeg).to have_received(:perform_in_hotcell)
+        .with([ an_instance_of(File) ], [ an_instance_of(File) ], { args: %w[-f ipod -ac 2] })
+      expect(Open3).not_to have_received(:popen3)
+    end
+
+    it "refuses as not_allowed what the cell found unreadable" do
+      reason = clean_with_failing_cell(HotCell::PermanentFailure) { |source, output| refusal { described_class.ffmpeg(source, output, %w[-f ipod]) }.reason }
+
+      expect(reason).to eq(:not_allowed)
+    end
+
+    it "refuses as too_large, flagged as a deadline, what the cell stopped at its deadline" do
+      error = clean_with_failing_cell(HotCell::TransientFailure, cause: HotCell::Codes::DEADLINE) { |source, output| refusal { described_class.ffmpeg(source, output, %w[-f ipod]) } }
+
+      expect([ error.reason, error.deadline? ]).to eq([ :too_large, true ])
+    end
+
+    it "lets a cell that could not answer raise, so the job retries" do
+      expect do
+        clean_with_failing_cell(HotCell::TransientFailure, cause: "unavailable") { |source, output| described_class.ffmpeg(source, output, %w[-f ipod]) }
+      end.to raise_error(HotCell::TransientFailure)
+    end
+  end
+
+  describe "with the cell off, outside production" do
+    it "refuses as media_tool_missing when the binary is not on the PATH" do
+      error = with_tools({}) { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) } }
+
+      expect(error.reason).to eq(:media_tool_missing)
+    end
+
+    it "is available only when both binaries are on the PATH" do
+      none = with_tools({}) { described_class.available? }
+      one = with_tools("ffmpeg" => "exit 0") { described_class.available? }
+      both = with_tools("ffmpeg" => "exit 0", "ffprobe" => "exit 0") { described_class.available? }
+
+      expect([ none, one, both ]).to eq([ false, false, true ])
+    end
+
+    it "refuses an input, a URL or a second format exactly as the cell does, starting no process" do
+      allow(Open3).to receive(:popen3)
+      attempts = [ %w[-f mp4 -i /etc/passwd], %w[-f mp4 -metadata title=file:x], %w[-f mp4 -f ipod], %w[-f mp4 -vf movie=x], %w[-f flv] ]
+
+      reasons = with_tools("ffmpeg" => "exit 0", "ffprobe" => "exit 0") do |directory|
+        attempts.map { |args| refusal { described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.mp4"), args) }&.reason }
+      end
+
+      expect(reasons).to all(eq(:not_allowed))
+      expect(Open3).not_to have_received(:popen3)
+    end
+
+    it "runs ffprobe with no environment of ours, and keeps only the fields cleaning reads" do
+      ENV["MEDIA_TOOLS_SPEC_SECRET"] = "leaked"
+      script = %q(printf '{"format":{"format_name":"%s","filename":"x"},"streams":[{"index":0,"junk":1}]}' "${MEDIA_TOOLS_SPEC_SECRET:-clean}")
+
+      answer = with_tools("ffprobe" => script) { |directory| described_class.probe(blank_file(directory, "in.mp3")) }
+
+      expect(answer).to eq("format" => { "format_name" => "clean" }, "streams" => [ { "index" => 0 } ])
+    ensure
+      ENV.delete("MEDIA_TOOLS_SPEC_SECRET")
+    end
+
+    it "gives ffprobe and ffmpeg the same whitelists the cell does, then the file" do
+      script = %q(printf '%s\n' "$@" > "$(dirname "$0")/argv"; printf '{"format":{},"streams":[]}')
+      command = StoredFilesMediaCommand
+
+      argv = with_tools("ffprobe" => script, "ffmpeg" => script) do |directory|
+        source = blank_file(directory, "in.mp3")
+        described_class.probe(source)
+        probed = File.read(File.join(directory, "argv")).lines(chomp: true)
+        described_class.ffmpeg(source, File.join(directory, "out.m4a"), %w[-f ipod -ac 2])
+        [ probed, File.read(File.join(directory, "argv")).lines(chomp: true), source ]
+      end
+
+      expect(argv[0]).to eq(command.probe(argv[2]))
+      expect(argv[1]).to eq(command.ffmpeg(argv[2], argv[1].last, %w[-f ipod -ac 2]))
+    end
+
+    it "refuses as not_allowed a tool that exits with a failure or prints no JSON" do
+      failing = with_tools("ffprobe" => "exit 1") { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) }.reason }
+      garbled = with_tools("ffprobe" => "echo nonsense") { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) }.reason }
+
+      expect([ failing, garbled ]).to eq(%i[not_allowed not_allowed])
+    end
+
+    it "kills the tool and its children at the deadline and refuses as too_large, flagged" do
+      stub_const("StoredFile::MediaTools::DEADLINE", 1)
+
+      error, child = with_tools("ffmpeg" => %q(sleep 30 & echo $! > "$(dirname "$0")/child"; wait)) do |directory|
+        [ refusal { described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.m4a"), %w[-f ipod]) }, File.read(File.join(directory, "child")).to_i ]
+      end
+
+      expect([ error.reason, error.deadline? ]).to eq([ :too_large, true ])
+      expect(20.times.any? { sleep 0.1 unless (gone = (Process.kill(0, child) && false rescue true)); gone }).to be(true)
+    end
+
+    it "stops a local run at the deadline the cell's ffmpeg operation has" do
+      cell_deadline = Rails.root.join("hotcell/media/operations/stored_files_media.rb").read[/StoredFilesMediaFfmpeg.*?limits deadline: (\d+)/m, 1].to_i
+
+      expect(described_class::DEADLINE).to eq(cell_deadline)
+    end
+
+    it "refuses as not_allowed an ffmpeg that exits with a failure" do
+      reason = with_tools("ffmpeg" => "exit 1") do |directory|
+        refusal { described_class.ffmpeg(blank_file(directory, "in.mp3"), File.join(directory, "out.m4a"), %w[-f ipod]) }.reason
+      end
+
+      expect(reason).to eq(:not_allowed)
+    end
+
+    it "reads a real recording's duration", skip: ("ffmpeg is not on this machine's PATH" unless %w[ffmpeg ffprobe].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) }) do
+      Dir.mktmpdir("tone") do |directory|
+        tone = File.join(directory, "tone.wav")
+        system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", tone, exception: true)
+
+        answer = described_class.probe(tone)
+
+        expect(answer.dig("format", "duration").to_f).to be_within(0.2).of(1.0)
+        expect(answer["streams"].first).to include("codec_type" => "audio")
+      end
+    end
+  end
+end
