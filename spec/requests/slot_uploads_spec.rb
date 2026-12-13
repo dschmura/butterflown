@@ -226,24 +226,62 @@ RSpec.describe "Uploading into a file slot", type: :request do
     expect(holder.recording_file.file.blob).to have_attributes(filename: ActiveStorage::Filename.new("file.mp4"), content_type: "video/mp4")
   end
 
-  it "keeps an uploader's second video still being prepared, refuses a third before storing it, and takes it once one is done" do
+  # The uploader signed in as an owner, with a holder whose recording slot takes video, and video turned on.
+  def video_slot_for_an_uploader
     workspace = create(:workspace)
     uploader = sign_in_as_owner_of(workspace)
-    holder = TestHolder.create!(workspace:)
     allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
     allow(StoredFiles.config.video).to receive(:[]).and_call_original
     allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
-    elsewhere = create(:stored_file, uploader:, workspace: create(:workspace), kind: "video", state: "waiting")
-    create(:stored_file, uploader: create(:user), workspace:, kind: "video", state: "processing")
-    create(:stored_file, uploader:, workspace:, kind: "audio", state: "processing")
-    post_video = -> { post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }, headers: back }
+    [ uploader, workspace, TestHolder.create!(workspace:) ]
+  end
 
-    expect(&post_video).to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
-    expect(&post_video).not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
+  def videos_being_prepared(uploader, count, workspace: create(:workspace))
+    Array.new(count) { create(:stored_file, uploader:, workspace:, kind: "video", state: "processing") }
+  end
+
+  def post_video(workspace, holder) = post(slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }, headers: back)
+
+  it "keeps an uploader's video while fewer than the limit are being prepared" do
+    uploader, workspace, holder = video_slot_for_an_uploader
+    videos_being_prepared(uploader, StoredFile::VIDEOS_WAITING_LIMIT - 1)
+
+    expect { post_video(workspace, holder) }.to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
+  end
+
+  it "refuses an uploader's video once the limit are being prepared, in any workspace, before storing it" do
+    uploader, workspace, holder = video_slot_for_an_uploader
+    videos_being_prepared(uploader, StoredFile::VIDEOS_WAITING_LIMIT)
+
+    expect { post_video(workspace, holder) }.not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
     expect(flash[:alert]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
-    elsewhere.update!(state: "failed")
-    expect(&post_video).to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
-    expect(StoredFile::VIDEOS_WAITING_LIMIT).to eq(2)
+  end
+
+  it "takes an uploader's video again once one of those being prepared is done" do
+    uploader, workspace, holder = video_slot_for_an_uploader
+    videos_being_prepared(uploader, StoredFile::VIDEOS_WAITING_LIMIT).first.update!(state: "failed")
+
+    expect { post_video(workspace, holder) }.to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
+  end
+
+  it "counts neither another uploader's videos nor the uploader's own recordings of sound" do
+    uploader, workspace, holder = video_slot_for_an_uploader
+    videos_being_prepared(create(:user), StoredFile::VIDEOS_WAITING_LIMIT, workspace:)
+    Array.new(StoredFile::VIDEOS_WAITING_LIMIT) { create(:stored_file, uploader:, workspace:, kind: "audio", state: "processing") }
+
+    expect { post_video(workspace, holder) }.to change { StoredFile.where(uploader:, kind: "video").count }.by(1)
+  end
+
+  it "counts inside the transaction that inserts the video, so two requests at once cannot both pass" do
+    uploader, workspace, holder = video_slot_for_an_uploader
+    outside = StoredFile.connection.open_transactions
+    counted_in = []
+    allow(StoredFile).to receive(:videos_waiting_full?).and_wrap_original { |original, *args| counted_in << StoredFile.connection.open_transactions and original.call(*args) }
+
+    post_video(workspace, holder)
+
+    expect(counted_in).to contain_exactly(be > outside)
+    expect(StoredFile.where(uploader:, kind: "video").count).to eq(1)
   end
 
   it "refuses a caption slot's file, which nothing cleans" do
