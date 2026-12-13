@@ -80,7 +80,17 @@ en:
       too_large_image: "%{name} is %{size}. Images can be up to %{limit}."
       too_large_svg: "%{name} is %{size}. SVG images can be up to %{limit}."
       too_large_pdf: "%{name} is %{size}. PDFs can be up to %{limit}."
-      type_not_allowed: "%{name} can't be added. Add an image or a PDF."
+      too_large_audio: "%{name} is %{size}. Recordings can be up to %{limit}."
+      type_not_allowed: "%{name} can't be added. Add %{phrase}."
+      type_not_allowed_none: "%{name} can't be added."
+      kinds:
+        image: "an image"
+        pdf: "a PDF"
+        audio: "a recording"
+      kinds_sentence:
+        words_connector: ", "
+        two_words_connector: " or "
+        last_word_connector: " or "
       upload_failed: "%{name} couldn't be added. Try again, or add a smaller file of a supported type."
     details:
       fields:
