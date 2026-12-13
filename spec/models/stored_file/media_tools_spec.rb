@@ -188,6 +188,29 @@ RSpec.describe StoredFile::MediaTools do
       expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 10
     end
 
+    it "looks for the binary before it reads the command file" do
+      Dir.mktmpdir("command") do |directory|
+        marker = File.join(directory, "loaded")
+        command = File.join(directory, "command.rb")
+        File.write(command, "File.write(#{marker.inspect}, 'x')")
+        allow(Rails.root).to receive(:join).and_call_original
+        allow(Rails.root).to receive(:join).with(described_class::COMMAND).and_return(Pathname.new(command))
+
+        reason = with_tools({}) { |tools| refusal { described_class.probe(blank_file(tools, "in.mp3")) }.reason }
+
+        expect([ reason, File.exist?(marker) ]).to eq([ :media_tool_missing, false ])
+      end
+    end
+
+    it "stops a local probe at the cell probe's deadline, not ffmpeg's" do
+      stub_const("StoredFile::MediaTools::PROBE_DEADLINE", 1)
+      stub_const("StoredFile::MediaTools::DEADLINE", 300)
+
+      error = with_tools("ffprobe" => "sleep 30") { |directory| refusal { described_class.probe(blank_file(directory, "in.mp3")) } }
+
+      expect([ error.reason, error.deadline? ]).to eq([ :too_large, true ])
+    end
+
     it "refuses as media_tool_missing when the cell's command file is not in the build" do
       allow(Rails.root).to receive(:join).and_call_original
       allow(Rails.root).to receive(:join).with(described_class::COMMAND).and_return(Pathname.new("/nonexistent/command.rb"))

@@ -85,10 +85,8 @@ class StoredFile < ApplicationRecord
     def run(binary, arguments, deadline)
       Open3.popen3({}, binary, *arguments, unsetenv_others: true, pgroup: true, rlimit_cpu: deadline * Etc.nprocessors, rlimit_fsize: FILE_SIZE, **MEMORY, **OPEN_FILES) do |stdin, stdout, stderr, waiter|
         stdin.close
-        flooded = Queue.new
-        readers = [ stdout, stderr ].map { |stream| drain(stream, waiter, flooded) }
+        readers = [ stdout, stderr ].map { |stream| drain(stream, waiter) }
         finished = join_or_kill(waiter, deadline)
-        raise Refused.new(:not_allowed) unless flooded.empty?
         raise Refused.new(:too_large, deadline: true) unless finished
         raise Refused.new(:not_allowed) unless waiter.value.success?
 
@@ -96,8 +94,8 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # Reads no more than READ_LIMIT: a tool that prints past it is killed and the run refused.
-    def drain(stream, waiter, flooded)
+    # Reads no more than READ_LIMIT: a tool that prints past it is killed, so its exit is a failure and the run is refused.
+    def drain(stream, waiter)
       Thread.new do
         Thread.current.report_on_exception = false
         buffer = +""
@@ -105,7 +103,6 @@ class StoredFile < ApplicationRecord
           buffer << chunk
           next if buffer.bytesize <= READ_LIMIT
 
-          flooded << true
           kill(waiter)
           break
         end
