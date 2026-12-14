@@ -17,8 +17,16 @@
       <% length = stored_file.recording_length %>
       <% label = length ? t(".audio", duration: length) : t(".audio_unlengthed") %>
       <% caption_suffix = stored_file.caption.present? ? t(".audio_caption", caption: stored_file.caption) : "" %>
+      <% cover = stored_file.player_children.cover %>
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
-      <audio controls preload="none" class="w-full max-w-full" src="<%= stored_file_path(signed_id) %>" title="<%= label + caption_suffix %>"></audio>
+      <%# The cover only decorates: the label and title already name the recording, so it has empty alt text. %>
+      <%= tag.div class: ("flex items-center gap-4" if cover) do %>
+        <% if cover %>
+          <%= ui :image, src: stored_file_path(cover.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first), alt: "",
+                width: cover.width, height: cover.height, class: "size-24 shrink-0 rounded-md object-cover" %>
+        <% end %>
+        <audio controls preload="none" class="w-full max-w-full min-w-0" src="<%= stored_file_path(signed_id) %>" title="<%= label + caption_suffix %>"></audio>
+      <% end %>
     <% elsif video %>
       <%# Named as audio is: a visible label, and a title the sanitizer keeps. %>
       <% length = stored_file.recording_length %>

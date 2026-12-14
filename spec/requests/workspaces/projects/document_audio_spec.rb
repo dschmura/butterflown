@@ -37,6 +37,35 @@ RSpec.describe "A recording in a document", type: :request, skip: (%w[ffmpeg ffp
     expect(player["src"]).to eq(stored_file_path(stored_file.signed_id(purpose: :stored_file)))
   end
 
+  def cover_for(stored_file, shown:)
+    stored_file.children.create!(kind: "image", slot: "cover", state: "ready", uploader: stored_file.uploader, workspace: stored_file.workspace,
+                                 edits: { "shown" => shown }, width: 64, height: 64)
+  end
+
+  it "draws a shown cover beside the player as a decorative picture, its smallest sized copy, through the readers' sanitizer" do
+    stored_file, resource = recording_in_a_document
+    cover = cover_for(stored_file, shown: true)
+
+    figure = page_of(resource).at_css("figure.attachment")
+
+    picture = figure.at_css("img")
+    expect(picture["src"]).to eq(stored_file_path(cover.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first))
+    expect(picture.attributes).to include("alt")
+    expect(picture["alt"]).to eq("")
+    expect([ picture["width"], picture["height"] ]).to eq(%w[64 64])
+    expect(figure.at_css("audio")).to be_present
+  end
+
+  it "draws no cover its owner has not shown" do
+    stored_file, resource = recording_in_a_document
+    cover_for(stored_file, shown: false)
+
+    figure = page_of(resource).at_css("figure.attachment")
+
+    expect(figure.at_css("img")).to be_nil
+    expect(figure.at_css("audio")).to be_present
+  end
+
   it "labels the player with visible text, the same as its title, that the readers' sanitizer keeps" do
     _, resource = recording_in_a_document
 

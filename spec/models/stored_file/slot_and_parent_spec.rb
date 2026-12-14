@@ -113,4 +113,43 @@ RSpec.describe StoredFile do
       expect(copy.reload).to have_attributes(slot: nil, position: nil, label: nil)
     end
   end
+
+  describe "a recording's cover" do
+    def recording_with_cover(shown:, state: "ready")
+      recording = create(:stored_file, kind: "audio", state: "ready", holder: create(:user))
+      [ recording, recording.children.create!(kind: "image", slot: "cover", state:, uploader: recording.uploader, edits: { "shown" => shown }) ]
+    end
+
+    it "is a player's child only once it is ready and its owner shows it" do
+      shown, shown_cover = recording_with_cover(shown: true)
+      hidden, = recording_with_cover(shown: false)
+      preparing, = recording_with_cover(shown: true, state: "processing")
+
+      covers = [ shown, hidden, preparing ].map { it.player_children.cover }
+
+      expect(covers).to eq([ shown_cover, nil, nil ])
+    end
+
+    it "is shown and hidden by the recording's owner, every cover the recording holds" do
+      recording, cover = recording_with_cover(shown: false)
+      newer = recording.children.create!(kind: "image", slot: "cover", state: "processing", uploader: recording.uploader, edits: { "shown" => false })
+
+      recording.show_cover!(true, by: recording.owner)
+      shown = [ cover, newer ].map { it.reload.edits }
+      recording.show_cover!(false, by: recording.owner)
+
+      expect(shown).to all(eq("shown" => true))
+      expect([ cover, newer ].map { it.reload.edits }).to all(eq("shown" => false))
+    end
+
+    it "is shown by nobody but the recording's owner, and changes nothing for a recording with no cover" do
+      recording, cover = recording_with_cover(shown: false)
+      bare = create(:stored_file, kind: "audio", state: "ready", holder: create(:user))
+
+      expect { recording.show_cover!(true, by: create(:user)) }.to raise_error(StoredFile::NotOwner)
+      expect { bare.show_cover!(true, by: bare.owner) }.to raise_error(StoredFile::Processing::NotAPick)
+
+      expect(cover.reload.edits).to eq("shown" => false)
+    end
+  end
 end
