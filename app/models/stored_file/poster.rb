@@ -1,6 +1,6 @@
 class StoredFile < ApplicationRecord
-  # A video's poster: a frame of its cleaned file, kept as a child image that the image path cleans like any upload.
-  # A poster that cannot be made never fails the video. See /docs/developer/stored-files.
+  # A video's poster and a recording's cover art, kept as child images the image path cleans like any upload.
+  # A picture that cannot be made never fails its recording. See /docs/developer/stored-files.
   module Poster
     extend ActiveSupport::Concern
 
@@ -50,14 +50,10 @@ class StoredFile < ApplicationRecord
 
     # In the transaction that makes the video ready; its own savepoint, so a poster that cannot be kept leaves the video ready.
     # The child carries the pick it was made for, so only the last pick's poster replaces the current one.
-    def attach_poster(blob, pick: edits.to_h["poster_pick"])
-      transaction(requires_new: true) do
-        children.create!(kind: "image", slot: "poster", uploader:, workspace:, state: "processing", edits: { "poster_pick" => pick }.compact, upload: blob)
-                .tap { ProcessJob.perform_later(it, it.revision) }
-      end
-    rescue StandardError => error
-      poster_failed(error, blob)
-    end
+    def attach_poster(blob, pick: edits.to_h["poster_pick"]) = attach_picture("poster", blob, edits: { "poster_pick" => pick }.compact)
+
+    # A recording's cover art, hidden until its owner shows it; a cover made again keeps that choice.
+    def attach_cover(blob) = attach_picture("cover", blob, edits: { "shown" => children.find_by(slot: "cover")&.edits.to_h["shown"] == true })
 
     private
 
@@ -72,11 +68,31 @@ class StoredFile < ApplicationRecord
       queued if queued && Time.zone.parse(queued.to_s)&.after?(Processing::STUCK_AFTER.ago)
     end
 
-    # The frame as an unattached PNG blob, from the cleaned file only, never the upload; nil, reported, when it cannot be made.
-    def poster_frame_blob(video_path)
-      Tempfile.create([ "poster", ".png" ]) do |frame|
+    def attach_picture(slot, blob, edits: {})
+      transaction(requires_new: true) do
+        children.create!(kind: "image", slot:, uploader:, workspace:, state: "processing", edits:, upload: blob).tap { ProcessJob.perform_later(it, it.revision) }
+      end
+    rescue StandardError => error
+      poster_failed(error, blob)
+    end
+
+    # The frame from the cleaned file only, never the upload.
+    def poster_frame_blob(video_path) = picture_blob(video_path) { [ "-ss", poster_seek(video_path).to_s, "-map", "0:v:0" ] }
+
+    # The attached picture of the bytes being cleaned, since the cleaned file keeps none; nil when there is none.
+    def cover_blob(source_path)
+      picture_blob(source_path) do
+        cover = MediaCleaning.streams_of(MediaTools.probe(source_path), "video").find { it["disposition"].is_a?(Hash) && it["disposition"]["attached_pic"] == 1 }
+        [ "-map", "0:#{Integer(cover["index"])}" ] if cover
+      end
+    end
+
+    # One picture as an unattached PNG blob, from the stream the block picks; nil, reported, when it cannot be made.
+    def picture_blob(path)
+      picking = yield or return
+      Tempfile.create([ "picture", ".png" ]) do |frame|
         frame.close
-        MediaTools.ffmpeg(video_path, frame.path, [ "-ss", poster_seek(video_path).to_s, "-map", "0:v:0", *MediaCleaning::STRIPPING, "-frames:v", "1", "-c:v", "png", "-f", "image2" ])
+        MediaTools.ffmpeg(path, frame.path, [ *picking, *MediaCleaning::STRIPPING, "-frames:v", "1", "-c:v", "png", "-f", "image2" ])
         raise Cleaning::Refused.new(:not_cleaned) if File.zero?(frame.path)
 
         File.open(frame.path, "rb") { |io| ActiveStorage::Blob.create_and_upload!(io:, **POSTER_STORED_AS) }
