@@ -64,7 +64,8 @@ class StoredFile < ApplicationRecord
       raise Unreadable, "not ours, or changed"
     end
 
-    # Opens a sealed file into a new temporary file, handed back only once the tag has checked every piece.
+    # Opens a sealed file into a new temporary file, handed back only once the tag has checked every piece. The plaintext
+    # never has a name on disk: the file is unlinked as it is made and only its descriptor is kept.
     def decrypt_file(io, stored_file_id:)
       io.rewind
       header = io.read(HEADER_BYTES)
@@ -85,7 +86,7 @@ class StoredFile < ApplicationRecord
 
     def open_file_with(candidate, io, header, stored_file_id)
       cipher = opening(candidate, header, stored_file_id)
-      opened = Tempfile.new("opened", binmode: true)
+      opened = Tempfile.new("opened", binmode: true).tap(&:unlink)
       io.seek(HEADER_BYTES)
       each_piece(io, cipher) { write_all(opened, it) }
       write_all(opened, cipher.final)
