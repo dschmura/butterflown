@@ -141,7 +141,7 @@ class StoredFile < ApplicationRecord
     raise NotOwner unless owner && by == owner
 
     covers = children.where(slot: "cover").to_a.presence or raise Processing::NotAPick, "stored file #{id} has no cover"
-    transaction { covers.each { it.update!(edits: it.edits.merge("shown" => shown == true)) } }
+    transaction { covers.each { |cover| cover.with_lock { cover.update!(edits: cover.edits.merge("shown" => shown == true)) } } }
   end
 
   # The editor draws from this url; the readers' sanitizer strips it, and no file name or size goes to the editor.

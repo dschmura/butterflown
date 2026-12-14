@@ -152,6 +152,16 @@ RSpec.describe StoredFile do
       expect(cover.reload.edits).to eq("shown" => false)
     end
 
+    it "changes only a cover's shown edit, keeping one another copy of the cover wrote" do
+      recording, cover = recording_with_cover(shown: false)
+      other_copy = StoredFile.find(cover.id)
+      other_copy.update!(edits: other_copy.edits.merge("poster_pick" => "kept"))
+
+      recording.show_cover!(true, by: recording.owner)
+
+      expect(cover.reload.edits).to eq("shown" => true, "poster_pick" => "kept")
+    end
+
     it "keeps the choice as true or false, never the value it was given" do
       recording, cover = recording_with_cover(shown: false)
 
