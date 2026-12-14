@@ -33,9 +33,9 @@
             width: stored_file.width, height: stored_file.height, loading: :lazy, alt: stored_file.alt.presence || stored_file.description.to_s %>
     <% end %>
   <% when "failed" %>
-    <span class="attachment__label text-text-body"><%= t(".failed_#{stored_file.kind}", default: t(".failed")) %></span>
+    <span class="attachment__label text-text-body"><%= video ? t(".failed_video") : t(".failed") %></span>
   <% else %>
-    <span class="attachment__label text-text-body"><%= t(".preparing_#{stored_file.kind}", default: t(".preparing")) %></span>
+    <span class="attachment__label text-text-body"><%= case stored_file.kind when "pdf" then t(".preparing_pdf") when "audio" then t(".preparing_audio") when "video" then t(".preparing_video") else t(".preparing") end %></span>
   <% end %>
 
   <% if (taken_on = StoredFile::Details.date(stored_file.shown_details_hash["taken_at"])) %>
