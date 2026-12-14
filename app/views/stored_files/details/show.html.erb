@@ -44,10 +44,11 @@
       <ul class="mt-4 flex flex-wrap gap-2">
         <% chapters.each do |start, label| %>
           <li><%= ui :button, t(".chapters.seek", name: label), type: :button, variant: :outline, tone: :neutral,
-                    data: { action: "chapters#seek", chapters_start_param: start } %></li>
+                    data: { action: "chapters#seek", chapters_start_param: start, chapters_announcement_param: t(".chapters.moved", name: label) } %></li>
         <% end %>
       </ul>
     </section>
+    <div role="status" aria-live="polite" class="sr-only" data-chapters-target="status"></div>
   <% end %>
   </div>
 

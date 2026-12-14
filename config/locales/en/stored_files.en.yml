@@ -136,6 +136,7 @@ en:
         chapters:
           heading: "Chapters"
           hint: "Pick a chapter to move the player above to its start. A chapter's title shows here once you show the chapters."
+          moved: "Moved the player to %{name}. Press play to start."
           seek: "Go to %{name}"
         columns:
           change: "Change"
