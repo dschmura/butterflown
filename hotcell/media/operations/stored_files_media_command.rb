@@ -17,17 +17,20 @@ module StoredFilesMediaCommand
   # tags and side_data_list are strings the uploader wrote; the app must treat every one as untrusted.
   FORMAT_FIELDS = %w[format_name duration bit_rate tags].freeze
   STREAM_FIELDS = %w[
-    index codec_type codec_name channels channel_layout width height duration r_frame_rate disposition tags side_data_list
+    index codec_type codec_name channels channel_layout width height duration r_frame_rate avg_frame_rate disposition tags side_data_list
     color_transfer color_primaries
   ].freeze
+  CHAPTER_FIELDS = %w[start_time end_time tags].freeze
 
   FLAGS = %w[
     -map -map_metadata -map_chapters -fflags -c:a -c:v -b:a -ac -ar -t -vf -r -pix_fmt -profile:v -crf -preset -movflags -frames:v
-    -ss -metadata -f
+    -ss -metadata -f -a53cc -maxrate -bufsize
   ].freeze
   SWITCHES = %w[-dn -sn -an -vn].freeze
-  FILTERS = %w[scale zscale tonemap format fps transpose setsar].freeze
+  FILTERS = %w[scale zscale tonemap format fps transpose setsar sidedata].freeze
   FORMATS = %w[mp4 ipod mp3 webvtt image2 wav].freeze
+  # A seek is a plain count of seconds, never a timestamp, an expression or a negative.
+  SECONDS = /\A\d+(?:\.\d+)?\z/
   PROTOCOL = /(?:\A|[=,])(?:concat|file|pipe|subfile|data):/i
   # Fixes ffmpeg's decoding and encoding thread count whatever the host's cores; by default the count grows with them.
   THREADS = %w[-threads 2].freeze
@@ -35,7 +38,7 @@ module StoredFilesMediaCommand
   module_function
 
   def probe(source)
-    [ "-v", "error", *OPENS, "-print_format", "json", "-show_format", "-show_streams", source ]
+    [ "-v", "error", *OPENS, "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", source ]
   end
 
   def ffmpeg(source, output, args)
@@ -44,10 +47,10 @@ module StoredFilesMediaCommand
   end
 
   def answered(probe)
-    format, streams = probe.values_at("format", "streams") if probe.is_a?(Hash)
-    refuse "ffprobe answered no format and streams" unless format.is_a?(Hash) && streams.is_a?(Array) && streams.all?(Hash)
+    format, streams, chapters = probe.values_at("format", "streams", "chapters") if probe.is_a?(Hash)
+    refuse "ffprobe answered no format and streams" unless format.is_a?(Hash) && [ streams, chapters || [] ].all? { it.is_a?(Array) && it.all?(Hash) }
 
-    { "format" => format.slice(*FORMAT_FIELDS), "streams" => streams.map { it.slice(*STREAM_FIELDS) } }
+    { "format" => format.slice(*FORMAT_FIELDS), "streams" => streams.map { it.slice(*STREAM_FIELDS) }, "chapters" => chapters&.map { it.slice(*CHAPTER_FIELDS) } }.compact
   end
 
   def checked(args)
@@ -81,6 +84,8 @@ module StoredFilesMediaCommand
 
     case flag
     when "-f" then FORMATS.include?(value)
+    when "-ss" then value.match?(SECONDS)
+    when "-a53cc" then value == "0"
     when "-vf" then filters?(value)
     else true
     end
