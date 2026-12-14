@@ -172,7 +172,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
       post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }
     }.not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
 
-    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.video")))
+    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off_mass", file_type: I18n.t("stored_files.limits.file_types.video")))
   end
 
   it "keeps a video in a slot that takes video once the app turns video on, queued on stored_files_video" do
@@ -201,7 +201,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
       post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }
     }.not_to change { StoredFile.count }
 
-    expect(flash[:alert]).to eq(I18n.t("stored_files.media_unavailable"))
+    expect(flash[:alert]).to eq(I18n.t("stored_files.media_unavailable_video"))
   end
 
   it "keeps a Matroska video, whose bytes Marcel names application/x-matroska, and cleans it to a ready MP4" do
@@ -308,7 +308,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
       post slot_path(workspace, holder, "recording"), params: { file: upload(mp3_bytes, "audio/mpeg") }
     }.not_to change { StoredFile.count }
 
-    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.audio")))
+    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off_mass", file_type: I18n.t("stored_files.limits.file_types.audio")))
   end
 
   it "sends a refusal with no referer to the root" do

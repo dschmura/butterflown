@@ -41,7 +41,7 @@ module UploadsToSlot
     kind = StoredFile.kind_of_type(type)
     return t("direct_uploads.type_not_allowed") unless kind&.to_sym.in?(holder.class.public_send(:"#{slot}_kinds"))
     return t("direct_uploads.type_not_allowed") unless kind.in?(StoredFile::Processing::CLEANED_KINDS)
-    return t("stored_files.media_unavailable") if kind.in?(StoredFile::Processing::RECORDING_KINDS) && !StoredFile::MediaTools.available?
+    return StoredFiles.media_unavailable_sentence(kind) if kind.in?(StoredFile::Processing::RECORDING_KINDS) && !StoredFile::MediaTools.available?
 
     size_refusal(holder, kind, type, file.size)
   end
@@ -51,7 +51,7 @@ module UploadsToSlot
     limits = { kind.to_sym => StoredFile.new(holder:, workspace: holder.try(:workspace), kind:).limit_for(:size) }
     limits[:svg] = svg_limit(holder) if type == StoredFile::SVG_CONTENT_TYPE
     off = limits.find { |file_type, limit| !limit || limit.zero? || StoredFiles.config[file_type][:enabled] == false }
-    return t("stored_files.file_type_turned_off", file_type: t("stored_files.limits.file_types.#{off.first}")) if off
+    return StoredFiles.turned_off_sentence(off.first) if off
 
     max = limits.values.min
     t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(max)) if size > max
