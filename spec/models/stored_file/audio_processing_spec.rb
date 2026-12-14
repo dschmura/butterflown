@@ -3,6 +3,7 @@ require "rails_helper"
 # A recording's way from upload to ready, through the real ffmpeg the audio fixtures are made with.
 RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe and exiftool must be on the PATH") do
   include StoredFileFixtures
+  include ActiveJob::TestHelper
 
   before(:context) do
     @made_recordings = Dir.mktmpdir("recordings")
@@ -40,6 +41,79 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
       original.call(*args, **options).tap { |cleaned| seen.merge!(path: cleaned.path, checksum: Digest::MD5.file(cleaned.path).base64digest) }.tap { after&.call }
     end
     seen
+  end
+
+  # The bytes of each file a picture was taken from, as processing asks ffmpeg for one.
+  def picture_sources
+    sources = []
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+      sources << File.binread(source) if args.include?("image2")
+      original.call(source, output, args)
+    end
+    sources
+  end
+
+  def cover_of(stored_file) = stored_file.children.find_by(slot: "cover")
+
+  it "makes a recording's attached picture a hidden cover child, from the upload's bytes, cleaned through the image path" do
+    stored_file, revision = processing_recording("tagged.mp3")
+    sources = picture_sources
+    allow(StoredFile::Cleaning).to receive(:clean_image).and_call_original
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
+
+    expect(stored_file.reload.state).to eq("ready")
+    expect(cover_of(stored_file)).to have_attributes(kind: "image", slot: "cover", state: "ready", edits: { "shown" => false }, uploader: stored_file.uploader, width: 64, height: 64)
+    expect(sources).to eq([ recording_bytes("tagged.mp3") ])
+    expect(StoredFile::Cleaning).to have_received(:clean_image).once
+  end
+
+  it "makes no cover for a recording with no attached picture" do
+    stored_file, revision = processing_recording("tagged.m4a")
+    sources = picture_sources
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.children).to be_empty
+    expect(sources).to be_empty
+  end
+
+  it "takes no frame of a moving picture an M4A carries as its cover, only a picture flagged attached" do
+    moving = Dir.mktmpdir("moving") do |directory|
+      system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x36:r=10:d=1", "-f", "lavfi", "-i", "sine=duration=1", "-map", "0", "-map", "1", "-c:v", "libx264",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-f", "mp4", "-brand", "M4A ", File.join(directory, "moving.m4a"), exception: true)
+      File.binread(File.join(directory, "moving.m4a"))
+    end
+    stored_file, revision = processing_upload(moving, declared: "audio/mp4", kind: "audio")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", children: [])
+  end
+
+  it "leaves the recording ready without a cover when its picture cannot be made, reporting why and keeping no blob" do
+    stored_file, revision = processing_recording("tagged.mp3")
+    failure = StoredFile::Cleaning::Refused.new(:not_allowed)
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original { |original, source, output, args| args.include?("image2") ? raise(failure) : original.call(source, output, args) }
+    allow(Rails.error).to receive(:report).and_call_original
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", children: [])
+    expect(ActiveStorage::Blob.where(content_type: "image/png")).to be_empty
+    expect(Rails.error).to have_received(:report).with(failure, hash_including(handled: true))
+  end
+
+  it "keeps the owner's choice to show the cover when the recording is cleaned again, and releases the old cover once the new one is ready" do
+    stored_file, revision = processing_recording("tagged.mp3")
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
+    old_cover = cover_of(stored_file.reload)
+    old_cover.update!(edits: { "shown" => true })
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.reprocess!(by: stored_file.uploader) }
+
+    expect(StoredFile.exists?(old_cover.id)).to be(false)
+    expect(stored_file.reload.children.where(slot: "cover")).to contain_exactly(have_attributes(state: "ready", edits: { "shown" => true }))
   end
 
   it "uploads the cleaned file from its path, as the same bytes, and leaves no temporary file behind" do

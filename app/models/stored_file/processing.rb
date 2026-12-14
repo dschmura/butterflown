@@ -29,7 +29,7 @@ class StoredFile < ApplicationRecord
     # The edit a track pick writes, which the cleaners read as audio_track: and video_track:.
     TRACK_EDITS = { "audio" => "audio_track", "video" => "video_track" }.freeze
     # A parent's children of which it holds one: a newer one, once ready, releases the earlier.
-    ONE_CHILD_SLOTS = %w[poster].freeze
+    ONE_CHILD_SLOTS = %w[poster cover].freeze
 
     included do
       scope :stuck, -> {
@@ -187,6 +187,7 @@ class StoredFile < ApplicationRecord
       found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
       made = made_blobs(cleaned, rewound(source))
       made[:poster] = poster_frame_blob(cleaned.path) if kind == "video"
+      made[:cover] = cover_blob(rewound(source).path) if kind == "audio"
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
       upload.purge
@@ -278,6 +279,7 @@ class StoredFile < ApplicationRecord
         file.attach!(made.fetch(:file))
         original.attach!(made.fetch(:original))
         attach_poster(made[:poster]) if made[:poster]
+        attach_cover(made[:cover]) if made[:cover]
         release_replaced
         true
       end
