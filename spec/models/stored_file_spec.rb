@@ -117,6 +117,25 @@ RSpec.describe StoredFile do
     expect(image).not_to be_valid
   end
 
+  def uploaded_video(uploader:, state: "processing")
+    create(:stored_file, kind: "video", uploader:, state:, upload: { io: StringIO.new("video"), filename: "upload", content_type: "video/mp4", identify: false })
+  end
+
+  it "takes a re-homed video, which has no uploader, whatever videos anyone else has waiting" do
+    2.times { uploaded_video(uploader: create(:user)) }
+    2.times { uploaded_video(uploader: nil) }
+
+    rehomed = uploaded_video(uploader: nil)
+
+    expect(rehomed).to be_persisted
+  end
+
+  it "never answers that no one's videos fill the queue, however many wait" do
+    2.times { uploaded_video(uploader: nil) }
+
+    expect(StoredFile.videos_waiting_full?(nil)).to be(false)
+  end
+
   it "keeps caption types out of what the document upload route takes, and takes audio and video" do
     expect(StoredFile::UPLOAD_CONTENT_TYPES).not_to include(*StoredFile::CAPTION_CONTENT_TYPES)
     expect(StoredFile::UPLOAD_CONTENT_TYPES).to include(*StoredFile::AUDIO_CONTENT_TYPES, *StoredFile::VIDEO_CONTENT_TYPES)

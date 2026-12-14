@@ -31,7 +31,7 @@ class RichTextUploadsController < DirectUploadsController
     return render json: { error: t("stored_files.media_unavailable") }, status: :unprocessable_content if recording_without_cleaner?
 
     # One transaction, so a video refused at its insert takes its blob's row with it.
-    ActiveRecord::Base.transaction { super }
+    StoredFile.transaction { super }
   rescue ActiveRecord::RecordInvalid => error
     raise unless error.record.is_a?(StoredFile) && error.record.errors.of_kind?(:base, :videos_waiting)
 
