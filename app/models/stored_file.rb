@@ -26,7 +26,7 @@ class StoredFile < ApplicationRecord
   # Room over the largest upload for the nonce and tag the sealer adds.
   SEALING_ROOM = 1.kilobyte
   MAX_COPIES_PER_WRITE = 20
-  # One video can hold the one video worker for half an hour, so one uploader keeps at most this many waiting.
+  # One video can hold the one video worker for half an hour, so one writer keeps at most this many waiting.
   VIDEOS_WAITING_LIMIT = 2
 
   include Processing
