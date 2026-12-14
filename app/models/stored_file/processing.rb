@@ -80,7 +80,7 @@ class StoredFile < ApplicationRecord
 
     # A track from the stored list, never one the request names otherwise; cleaned again from the original with it.
     def pick_track!(stream_kind, track, by:)
-      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless TRACK_EDITS.key?(stream_kind) && track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track }
+      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track }
 
       reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
     end
