@@ -17,6 +17,10 @@ default: &default
     - queues: [ stored_files_media ]
       threads: 1
       polling_interval: 0.1
+    # Video on one more, one thread: one encode can hold it for half an hour. Sizing: /docs/developer/stored-files
+    - queues: [ stored_files_video ]
+      threads: 1
+      polling_interval: 0.1
 
 development:
   <<: *default

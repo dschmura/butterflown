@@ -620,19 +620,21 @@ RSpec.describe StoredFile::ProcessJob do
     expect { perform_enqueued_jobs(only: described_class) }.not_to raise_error
   end
 
-  it "queues a recording on stored_files_media, and any other kind on stored_files" do
+  it "queues a recording of sound on stored_files_media, a video on stored_files_video, and any other kind on stored_files" do
     stored_files = %w[audio video image pdf].index_with { |kind| create(:stored_file, kind:) }
 
     queued = stored_files.transform_values { |stored_file| described_class.perform_later(stored_file, 1).queue_name }
 
-    expect(queued).to eq("audio" => "stored_files_media", "video" => "stored_files", "image" => "stored_files", "pdf" => "stored_files")
+    expect(queued).to eq("audio" => "stored_files_media", "video" => "stored_files_video", "image" => "stored_files", "pdf" => "stored_files")
   end
 
-  it "has a worker of its own, one thread, polling stored_files_media in every environment" do
-    queue_config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))
+  %w[stored_files_media stored_files_video].each do |queue|
+    it "has a worker of its own, one thread, polling #{queue} in every environment" do
+      queue_config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))
 
-    polling = %w[development test production].map { |environment| queue_config.fetch(environment).fetch("workers").select { Array(it["queues"]).include?("stored_files_media") } }
+      polling = %w[development test production].map { |environment| queue_config.fetch(environment).fetch("workers").select { Array(it["queues"]).include?(queue) } }
 
-    expect(polling.map { |workers| workers.map { it.values_at("queues", "threads") } }).to all(eq([ [ [ "stored_files_media" ], 1 ] ]))
+      expect(polling.map { |workers| workers.map { it.values_at("queues", "threads") } }).to all(eq([ [ [ queue ], 1 ] ]))
+    end
   end
 end
