@@ -313,7 +313,13 @@ RSpec.describe "A stored file's details", type: :request do
       stored_file
     end
 
-    def ready_video(uploader: create(:user), streams: self.streams) = sealed(create(:stored_file, kind: "video", state: "ready", uploader:, details: { "duration" => 2.0, "streams" => streams }.compact))
+    # Video is off unless the app turns it on, and a pick on a type turned off is refused.
+    def ready_video(uploader: create(:user), streams: self.streams, state: "ready")
+      switch_video_on
+      sealed(create(:stored_file, kind: "video", state:, uploader:, details: { "duration" => 2.0, "streams" => streams }.compact))
+    end
+
+    def as_uploaded = I18n.t("stored_files.details.show.picks.as_uploaded")
 
     def picks_page = Nokogiri::HTML(response.body)
 
@@ -326,7 +332,7 @@ RSpec.describe "A stored file's details", type: :request do
       get details_path_for(video)
 
       options = picks_page.css("select[name='audio_track'] option").map { [ it["value"], it.text.squish ] }
-      expect(options).to eq([ [ "0", "#{I18n.t('stored_files.details.show.picks.track', count: 1)}, eng, #{I18n.t('stored_files.details.show.picks.stereo')}" ],
+      expect(options).to eq([ [ "", as_uploaded ], [ "0", "#{I18n.t('stored_files.details.show.picks.track', count: 1)}, eng, #{I18n.t('stored_files.details.show.picks.stereo')}" ],
                               [ "1", "#{I18n.t('stored_files.details.show.picks.track', count: 2)}, #{I18n.t('stored_files.details.show.picks.mono')}" ] ])
       expect(picks_page.at_css("label[for='#{field_named('audio_track')['id']}']").text.squish).to eq(I18n.t("stored_files.details.show.picks.audio_track.label"))
       expect(field_named("video_track")).to be_nil
@@ -395,15 +401,169 @@ RSpec.describe "A stored file's details", type: :request do
       expect(video.reload.state).to eq("ready")
     end
 
-    it "says a file being prepared can't be picked for yet" do
+    it "sends a pick for a file being prepared back to the page, which says it is being prepared, with no summary" do
+      video = ready_video(state: "processing")
+      sign_in(video.uploader)
+
+      patch details_path_for(video), params: { audio_track: "1" }
+
+      expect(response).to redirect_to(details_path_for(video))
+      expect([ response.status, flash[:alert] ]).to eq([ 303, nil ])
+      expect(video.reload).to have_attributes(state: "processing", edits: {})
+    end
+
+    it "says a file being prepared is, in a status present from the first render that takes focus after a track pick, with no pick forms" do
+      video = ready_video(state: "processing")
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+
+      status = picks_page.at_css("[role='status'][data-focus-key='pick-track']")
+      expect(status.text.squish).to eq(I18n.t("stored_files.details.show.picks.preparing"))
+      expect([ field_named("audio_track"), field_named("poster_at"), picks_page.at_css("input[type='file']") ]).to eq([ nil, nil, nil ])
+    end
+
+    it "keeps the status region empty and unfocused on a ready file, and keys the track forms to it" do
       video = ready_video
-      video.update!(state: "processing")
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+
+      expect(picks_page.at_css("#picks-status[role='status']").text.squish).to eq("")
+      expect(picks_page.at_css("#picks-status")["data-focus-key"]).to be_nil
+      expect(field_named("audio_track").ancestors("form").first["data-focus-key"]).to eq("pick-track")
+    end
+
+    it "shows a failed file's reason and its track pickers again while it has its original" do
+      video = ready_video(state: "failed")
+      video.update!(failure: "too_long")
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+
+      expect(picks_page.at_css("#picks-failed").text.squish).to include(I18n.t("stored_files.details.show.picks.failed.too_long"))
+      expect(field_named("audio_track")).to be_present
+    end
+
+    it "shows a failed file's reason, unknown ones in general words, and no pickers once it has no original" do
+      video = create(:stored_file, kind: "video", state: "failed", failure: "not_cleaned", uploader: create(:user), details: { "streams" => streams })
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+
+      expect(picks_page.at_css("#picks-failed").text.squish).to include(I18n.t("stored_files.details.show.picks.failed.other"))
+      expect(field_named("audio_track")).to be_nil
+    end
+
+    it "selects the track as uploaded while no pick is stored, and the stored pick once one is" do
+      video = ready_video
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+      unpicked = picks_page.at_css("select[name='audio_track'] option[selected]")&.text
+      video.update!(edits: { "audio_track" => 1 })
+      get details_path_for(video)
+
+      expect(unpicked).to eq(as_uploaded)
+      expect(picks_page.at_css("select[name='audio_track'] option[selected]")["value"]).to eq("1")
+    end
+
+    it "clears a stored pick when the owner picks the track as uploaded, cleaning the file again" do
+      video = ready_video
+      video.update!(edits: { "audio_track" => 1 })
+      sign_in(video.uploader)
+
+      patch details_path_for(video), params: { audio_track: "" }
+
+      expect(flash[:notice]).to eq(I18n.t("stored_files.details.update.track_picked"))
+      expect(video.reload).to have_attributes(state: "processing", edits: {})
+    end
+
+    it "says nothing changed when the pick is the track already playing, cleaning nothing" do
+      video = ready_video
+      sign_in(video.uploader)
+
+      patch details_path_for(video), params: { audio_track: "" }
+
+      expect(flash[:notice]).to eq(I18n.t("stored_files.details.update.track_unchanged"))
+      expect(video.reload.state).to eq("ready")
+      expect(StoredFile::ProcessJob).not_to have_been_enqueued
+    end
+
+    it "refuses a track pick while the media tools are unavailable, beside the field, leaving the file ready" do
+      video = ready_video
+      allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
       sign_in(video.uploader)
 
       patch details_path_for(video), params: { audio_track: "1" }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(picks_page.at_css("[data-slot='error-summary']").text).to include(I18n.t("stored_files.details.refused.preparing"))
+      expect(picks_page.at_css("##{field_named('audio_track')['id']}-error").text).to eq(StoredFiles.media_unavailable_sentence(:video))
+      expect(video.reload.state).to eq("ready")
+    end
+
+    it "refuses a frame pick on a video its workspace turned off since, beside the field, enqueueing nothing" do
+      video = ready_video
+      video.update!(workspace: create(:workspace, file_limits: { "video" => { "enabled" => false } }))
+      sign_in(video.uploader)
+
+      patch details_path_for(video), params: { poster_at: "1" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(picks_page.at_css("##{field_named('poster_at')['id']}-error").text).to eq(StoredFiles.turned_off_sentence(:video))
+      expect(StoredFile::PosterJob).not_to have_been_enqueued
+    end
+
+    it "refuses a pick past the upload budget with the uploads' sentence, cleaning nothing" do
+      video = ready_video
+      sign_in(video.uploader)
+      allow(Rails.cache).to receive(:increment).and_return(StoredFile::NewFileBudget::LIMIT + 1)
+
+      patch details_path_for(video), params: { audio_track: "1" }
+
+      expect(response).to redirect_to(details_path_for(video))
+      expect(flash[:alert]).to eq(I18n.t("direct_uploads.rate_limited"))
+      expect(Rails.cache).to have_received(:increment).with(StoredFile::NewFileBudget.key_for(video.uploader), 1, anything)
+      expect(video.reload.state).to eq("ready")
+    end
+
+    it "spends no upload budget on a description save" do
+      video = ready_video
+      sign_in(video.uploader)
+      allow(Rails.cache).to receive(:increment).and_return(StoredFile::NewFileBudget::LIMIT + 1)
+
+      patch details_path_for(video), params: { stored_file: { description: "A test card" } }
+
+      expect(flash[:notice]).to eq(I18n.t("stored_files.details.update.described"))
+    end
+
+    it "keeps a refused second in its field" do
+      video = ready_video
+      sign_in(video.uploader)
+
+      patch details_path_for(video), params: { poster_at: "1.5" }
+
+      expect(field_named("poster_at")["value"]).to eq("1.5")
+    end
+
+    it "keeps a refused track in its picker" do
+      video = ready_video
+      video.update!(edits: { "audio_track" => 0 })
+      sign_in(video.uploader)
+
+      patch details_path_for(video), params: { audio_track: "1.0" }
+
+      expect(picks_page.at_css("select[name='audio_track'] option[selected]")).to be_nil
+    end
+
+    it "labels the poster upload with a full phrase" do
+      video = ready_video
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+
+      expect(picks_page.at_css("label[for='#{picks_page.at_css('input[type=file]')['id']}']").text.squish).to eq(I18n.t("stored_files.details.show.picks.poster_upload"))
+      expect(I18n.t("stored_files.details.show.picks.poster_upload")).to match(/\A[[:upper:]]/)
     end
 
     it "stores another frame, clamped to the video's length, and remakes the poster on the video queue" do
@@ -414,7 +574,7 @@ RSpec.describe "A stored file's details", type: :request do
 
       expect(response).to redirect_to(details_path_for(video))
       expect(flash[:notice]).to eq(I18n.t("stored_files.details.update.frame_picked"))
-      expect(video.reload.edits).to eq("poster_at" => 2)
+      expect(video.reload.edits).to include("poster_at" => 2)
       expect(StoredFile::PosterJob).to have_been_enqueued.with(video)
     end
 
