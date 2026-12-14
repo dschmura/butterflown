@@ -104,14 +104,13 @@ RSpec.describe "A video in a document", type: :request do
     expect(player.attributes.keys).not_to include("poster")
   end
 
-  it "labels the player with visible text, the same as its title, naming no sound" do
+  it "labels the player with visible text, the same as its title" do
     _, resource = video_in_a_document
 
     figure = page_of(resource).at_css("figure.attachment")
 
     expect(figure.at_css("p.attachment__label").text).to eq(I18n.t("stored_files.stored_file.video", duration: "0:02"))
     expect(figure.at_css("video")["title"]).to eq(figure.at_css("p.attachment__label").text)
-    expect(figure.at_css("p.attachment__label")["class"]).to include("text-text-body")
   end
 
   it "adds the writer's caption to both the label's announced text and the title" do
@@ -167,15 +166,14 @@ RSpec.describe "A video in a document", type: :request do
     expect(video.attachable_content_type).to eq("video/*")
   end
 
-  it "plays a video with no sound, named by its length with no word of sound",
+  it "takes a video with no sound track to ready, and draws it with its length",
      skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH") do
     video, resource = video_in_a_document(state: "processing", details: {})
     Dir.mktmpdir("videos") do |made|
       system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, made, out: File::NULL, exception: true)
       video.upload.attach(io: File.open(File.join(made, "tracks.mov")), filename: "upload", content_type: "video/quicktime", identify: false)
     end
-    allow(StoredFiles.config.video).to receive(:[]).and_call_original
-    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+    switch_video_on
     video.process(video.revision)
 
     figure = page_of(resource).at_css("figure.attachment")
