@@ -20,19 +20,12 @@
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
       <audio controls preload="none" class="w-full max-w-full" src="<%= stored_file_path(signed_id) %>" title="<%= label + caption_suffix %>"></audio>
     <% elsif video %>
-      <%# Named as audio is; the poster and captions are ready children only, read in one query. %>
+      <%# Named as audio is: a visible label, and a title the sanitizer keeps. %>
       <% length = stored_file.recording_length %>
       <% label = length ? t(".video", duration: length) : t(".video_unlengthed") %>
       <% caption_suffix = stored_file.caption.present? ? t(".video_caption", caption: stored_file.caption) : "" %>
-      <% poster, captions = stored_file.player_children %>
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
-      <%= tag.video controls: true, preload: "none", playsinline: true, class: "h-auto w-full max-w-full", src: stored_file_path(signed_id),
-            poster: (stored_file_path(poster.signed_id(purpose: :stored_file), size: StoredFile::DOCUMENT_SIZE) if poster),
-            width: stored_file.width, height: stored_file.height, title: label + caption_suffix do %>
-        <% captions.each do |track| %>
-          <%= tag.track kind: "captions", src: stored_file_path(track.signed_id(purpose: :stored_file)), label: track.label.presence || t(".captions") %>
-        <% end %>
-      <% end %>
+      <%= render "stored_files/video_player", stored_file:, attributes: { class: "h-auto w-full max-w-full", title: label + caption_suffix } %>
     <% else %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::DOCUMENT_SIZE),
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),
@@ -42,7 +35,7 @@
   <% when "failed" %>
     <span class="attachment__label text-text-body"><%= video ? t(".failed_video") : t(".failed") %></span>
   <% else %>
-    <span class="attachment__label text-text-body"><%= pdf ? t(".preparing_pdf") : audio ? t(".preparing_audio") : video ? t(".preparing_video") : t(".preparing") %></span>
+    <span class="attachment__label text-text-body"><%= case stored_file.kind when "pdf" then t(".preparing_pdf") when "audio" then t(".preparing_audio") when "video" then t(".preparing_video") else t(".preparing") end %></span>
   <% end %>
 
   <% if (taken_on = StoredFile::Details.date(stored_file.shown_details_hash["taken_at"])) %>
