@@ -24,6 +24,12 @@ module StoredFileFixtures
   # Request specs: the serving route for a stored file, by its signed id.
   def served_path(stored_file, **params) = stored_file_path(stored_file.signed_id(purpose: :stored_file), **params)
 
+  # Request specs: a document's reader page, parsed.
+  def page_of(resource)
+    get workspace_project_resource_path(resource.project.workspace, resource.project, resource)
+    Nokogiri::HTML5(response.body)
+  end
+
   # Request specs: the app called directly, its body read piece by piece (given to the block) and closed, and its headers
   # answered as it sent them; the test client rewrites Content-Length and would hold the whole body.
   def headers_the_app_sends(path, range: nil, &)

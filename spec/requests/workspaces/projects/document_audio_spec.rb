@@ -26,11 +26,6 @@ RSpec.describe "A recording in a document", type: :request, skip: (%w[ffmpeg ffp
     [ stored_file.reload, resource ]
   end
 
-  def page_of(resource)
-    get workspace_project_resource_path(resource.project.workspace, resource.project, resource)
-    Nokogiri::HTML5(response.body)
-  end
-
   it "draws one audio player the reader controls: controls, nothing loaded, nothing autoplayed, nothing looped" do
     stored_file, resource = recording_in_a_document
 
