@@ -88,6 +88,39 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     expect(stored_file.shown_details).to be_empty
   end
 
+  # Two sounds, each with a planted title, one with a language code and one with a language name.
+  def titled_tracks
+    Dir.mktmpdir("tracks") do |directory|
+      system("ffmpeg", "-v", "error", "-i", File.join(@made_videos, "two_audio.mp4"), "-map", "0", "-c", "copy", "-metadata:s:a:0", "language=eng", "-metadata:s:a:0", "title=Planted_track",
+             "-metadata:s:a:1", "language=English", "-metadata:s:a:1", "title=Planted_second", File.join(directory, "titled.mkv"), exception: true)
+      File.binread(File.join(directory, "titled.mkv"))
+    end
+  end
+
+  it "keeps the streams it cleaned from, by kind, ordinal, language code and channels, and never a stream's title" do
+    turn_video_on
+    stored_file, revision = processing_upload(titled_tracks, declared: "video/x-matroska", kind: "video", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    stored_file.reload
+    expect(stored_file.details["streams"]).to eq([ { "kind" => "video", "track" => 0 }, { "kind" => "audio", "track" => 0, "language" => "eng", "channels" => 1 },
+                                                  { "kind" => "audio", "track" => 1, "channels" => 1 } ])
+    expect(stored_file.details["streams"].to_json).not_to include("Planted")
+  end
+
+  it "reads the streams again from the original when it is cleaned again" do
+    turn_video_on
+    stored_file, revision = processing_upload(titled_tracks, declared: "video/x-matroska", kind: "video", workspace: create(:workspace))
+    stored_file.process(revision)
+    stored_file.reload.update!(details: stored_file.details.merge("streams" => []))
+
+    stored_file.reprocess!(by: stored_file.uploader)
+    stored_file.process(stored_file.reload.revision)
+
+    expect(stored_file.reload.details["streams"].map { it.values_at("kind", "track") }).to eq([ [ "video", 0 ], [ "audio", 0 ], [ "audio", 1 ] ])
+  end
+
   # Each poster frame's seek, and the name of the file it was taken from, as processing asks ffmpeg for them.
   def poster_seeks
     seeks = []
