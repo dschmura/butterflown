@@ -10,6 +10,15 @@ class StoredFile < ApplicationRecord
 
     def poster = children.find_by(slot: "poster")
 
+    # An image uploaded as the poster, its kind by its bytes as a slot's is; the caller decides who may, as for any holding verb.
+    def replace_poster!(upload:, uploader:)
+      type = StoredFile.content_type_of_bytes(upload)
+      raise HoldsFiles::WrongKind, "a poster is an image, not #{StoredFile.kind_of_type(type) || "these bytes"}" unless kind == "video" && StoredFile.kind_of_type(type) == "image"
+
+      unanalyzed = { io: upload, filename: "upload", content_type: type, identify: false, metadata: { identified: true, analyzed: true } }
+      children.create!(kind: "image", slot: "poster", uploader:, workspace:, state: "processing", upload: unanalyzed).tap { ProcessJob.perform_later(it, it.revision) }
+    end
+
     # A second of the recording, clamped to its length; only the poster is remade, so the video's revision stays.
     def pick_poster_frame!(seconds, by:)
       raise NotOwner unless owner && by == owner

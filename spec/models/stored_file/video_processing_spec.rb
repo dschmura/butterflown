@@ -262,6 +262,27 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     expect(seeks).to eq([ %w[cleaned 0] ])
   end
 
+  it "keeps an uploaded image as a video's new poster child, its type by its bytes, for the image path" do
+    video = create(:stored_file, kind: "video", state: "ready", workspace: create(:workspace))
+    uploader = create(:user)
+
+    poster = video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader:)
+
+    expect(poster).to have_attributes(parent: video, kind: "image", slot: "poster", state: "processing", uploader:, workspace: video.workspace)
+    expect(poster.upload.blob).to have_attributes(content_type: "image/png", filename: ActiveStorage::Filename.new("upload"))
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(poster, poster.revision)
+  end
+
+  it "refuses bytes that are not an image as a poster, and a poster for a file that is not a video, keeping nothing" do
+    video = create(:stored_file, kind: "video", state: "ready")
+    image = create(:stored_file, kind: "image", state: "ready")
+
+    expect { video.replace_poster!(upload: StringIO.new(fixture_bytes("sample.pdf")), uploader: video.uploader) }.to raise_error(HoldsFiles::WrongKind)
+    expect { image.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: image.uploader) }.to raise_error(HoldsFiles::WrongKind)
+
+    expect(StoredFile.where(slot: "poster")).to be_empty
+  end
+
   it "takes the first frame of a video shorter than a second" do
     turn_video_on
     stored_file, revision = processing_video("uhd.mp4", workspace: create(:workspace))
