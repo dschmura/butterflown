@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Email change", type: :system do
   it "starts a change from the profile form, shows it pending, and cancels it" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit edit_settings_profile_path
 
     fill_in I18n.t("settings.profiles.edit.email_label"), with: "new@example.com"

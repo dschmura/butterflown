@@ -12,7 +12,7 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
     user = create(:user)
     workspace = create(:workspace, max_members: 50)
     create(:membership, :owner, user: user, workspace: workspace)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     workspace
   end
 

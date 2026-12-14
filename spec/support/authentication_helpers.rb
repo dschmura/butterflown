@@ -101,11 +101,11 @@ module AuthenticationHelpers
     user
   end
 
-  # System specs: a new user becomes the workspace's owner and signs in through the form.
+  # System specs: a new user becomes the workspace's owner and is signed in.
   def sign_in_new_owner_of(workspace)
     user = create(:user)
     create(:membership, :owner, user: user, workspace: workspace)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     user
   end
 

@@ -24,7 +24,7 @@ RSpec.describe "Avatar notification indicator v2", type: :system do
   describe "severity colors render correctly at each level" do
     it "renders a danger-colored pulsing dot for danger-severity unread" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       deliver_danger(user)
 
       visit new_session_path
@@ -36,7 +36,7 @@ RSpec.describe "Avatar notification indicator v2", type: :system do
 
     it "renders a warning-colored static dot for warning-severity unread" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
 
       # Wipe sign-in notifier first so warning is the highest severity present.
       user.notifications.destroy_all
@@ -50,7 +50,7 @@ RSpec.describe "Avatar notification indicator v2", type: :system do
 
     it "renders an info-colored static dot for info-severity unread" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
 
       user.notifications.destroy_all
       deliver_info(user)
@@ -65,7 +65,7 @@ RSpec.describe "Avatar notification indicator v2", type: :system do
   describe "WCAG 2.2 AAA accessibility — both themes" do
     it "passes axe-core at AAA in light mode with the indicator rendered" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
       deliver_danger(user) # ensure danger-severity dot is rendered for the audit
       visit new_session_path
@@ -77,7 +77,7 @@ RSpec.describe "Avatar notification indicator v2", type: :system do
 
     it "passes axe-core at AAA in dark mode with the indicator rendered" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
       deliver_danger(user) # ensure danger-severity dot is rendered for the audit
       visit new_session_path
@@ -91,7 +91,7 @@ RSpec.describe "Avatar notification indicator v2", type: :system do
   describe "regression guards (D1 partials must stay removed)" do
     it "does not render the standalone notifications bell link" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
 
       deliver_danger(user)
       visit new_session_path

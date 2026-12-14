@@ -27,7 +27,7 @@ RSpec.describe "A saved document's processing figure", type: :system do
     revision = stored_file.begin_processing!
     node = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: stored_file.attachable_sgid, "content-type": "image/jpeg", alt: "A bar chart")
     resource.resourceable.update!(body: ActionText::Content.new(filler_paragraphs(paragraphs_before) + node))
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit workspace_project_resource_path(workspace, project, resource)
     expect(page).to have_text(I18n.t("stored_files.stored_file.preparing"))
     expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
@@ -46,7 +46,7 @@ RSpec.describe "A saved document's processing figure", type: :system do
     node = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: stored_file.attachable_sgid, "content-type": "image/jpeg", alt: "A bar chart")
     resource.resourceable.update!(body: ActionText::Content.new(filler_paragraphs(paragraphs_before) + node))
     client = create(:client_access, project:).user
-    sign_in_via_form(client)
+    sign_in_via_cookie(client)
     visit clientside_project_resource_path(project, resource)
     expect(page).to have_text(I18n.t("stored_files.stored_file.preparing"))
     expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)

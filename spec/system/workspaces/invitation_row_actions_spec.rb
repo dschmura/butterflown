@@ -10,7 +10,7 @@ require "rails_helper"
 # clicks and nothing visibly happens.
 RSpec.describe "Invitation row actions escape the members frame", type: :system do
   def signed_in_owner_of(workspace)
-    create(:membership, :owner, workspace: workspace).user.tap { |owner| sign_in_via_form(owner) }
+    create(:membership, :owner, workspace: workspace).user.tap { |owner| sign_in_via_cookie(owner) }
   end
 
   it "shows the refreshed magic link and its notice after Resend" do
