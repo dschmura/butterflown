@@ -63,24 +63,26 @@ class StoredFile < ApplicationRecord
 
       read_at = revision
       with_lock do
+        next false if unchanged_by?(edits)
         raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
         refuse_unavailable!
         refuse_another_video! if kind == "video"
 
         moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
-                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: self.edits.merge(edits), processing_started_at: nil, updated_at: Time.current)
+                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: edited_with(edits), processing_started_at: nil, updated_at: Time.current)
         raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{read_at}" if moved.zero?
 
         ProcessJob.perform_later(self, reload.revision)
+        true
       end
     end
 
     # The streams of a kind processing stored for this file, for the owner to pick among.
     def tracks(stream_kind) = Array(details.to_h["streams"]).select { it.is_a?(Hash) && it["kind"] == stream_kind }
 
-    # A track from the stored list, never one the request names otherwise; cleaned again from the original with it.
+    # A track from the stored list, or nil for the track as uploaded; false when a ready file already plays it.
     def pick_track!(stream_kind, track, by:)
-      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track }
+      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless track.nil? || (track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track })
 
       reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
     end
@@ -156,6 +158,12 @@ class StoredFile < ApplicationRecord
     end
 
     private
+
+    # A nil edit removes its key, so the cleaner falls back to what the upload plays.
+    def edited_with(changes) = edits.to_h.merge(changes).reject { |key, value| value.nil? && changes.key?(key) }
+
+    # A failed file is cleaned again even with nothing changed, so its owner can retry it.
+    def unchanged_by?(changes) = state == "ready" && changes.any? && edited_with(changes) == edits.to_h
 
     # Checked before a pick starts work, as the slot route checks an upload, so the file stays ready.
     def refuse_unavailable!

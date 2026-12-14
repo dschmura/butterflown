@@ -246,6 +246,47 @@ RSpec.describe StoredFile, "reprocessing", skip: (%w[ffmpeg ffprobe exiftool per
     expect(stored_file.reload).to have_attributes(state: "ready", edits: {})
   end
 
+  def two_track_recording(edits: {}, state: "ready")
+    stored_file = ready_stored_file(uploader: create(:user))
+    stored_file.update!(kind: "audio", state:, edits:, details: { "streams" => [ { "kind" => "audio", "track" => 0 }, { "kind" => "audio", "track" => 1 } ] })
+    stored_file
+  end
+
+  it "clears a stored pick when the owner picks the track as uploaded, cleaning the file again" do
+    stored_file = two_track_recording(edits: { "audio_track" => 1, "poster_at" => 2 })
+
+    stored_file.pick_track!("audio", nil, by: stored_file.uploader)
+
+    expect(stored_file.reload).to have_attributes(state: "processing", edits: { "poster_at" => 2 })
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
+  end
+
+  it "cleans nothing again when the pick is the track already stored" do
+    stored_file = two_track_recording(edits: { "audio_track" => 1 })
+
+    picked = stored_file.pick_track!("audio", 1, by: stored_file.uploader)
+
+    expect([ picked, stored_file.reload.state ]).to eq([ false, "ready" ])
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued.with(stored_file, anything)
+  end
+
+  it "cleans nothing again when the owner picks the track as uploaded and no pick is stored" do
+    stored_file = two_track_recording
+
+    picked = stored_file.pick_track!("audio", nil, by: stored_file.uploader)
+
+    expect([ picked, stored_file.reload.state ]).to eq([ false, "ready" ])
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued.with(stored_file, anything)
+  end
+
+  it "cleans a failed file again with the track already stored, so the owner can retry it" do
+    stored_file = two_track_recording(edits: { "audio_track" => 1 }, state: "failed")
+
+    picked = stored_file.pick_track!("audio", 1, by: stored_file.uploader)
+
+    expect([ picked, stored_file.reload.state ]).to eq([ true, "processing" ])
+  end
+
   it "lists a file's tracks of a kind from its stored streams" do
     stored_file = build(:stored_file, details: { "streams" => [ { "kind" => "video", "track" => 0 }, { "kind" => "audio", "track" => 0, "language" => "eng" } ] })
 
