@@ -167,6 +167,7 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     turn_video_on
     stored_file = ready_video
     old_poster = stored_file.poster
+    revision = stored_file.revision
     seeks = poster_seeks
 
     stored_file.pick_poster_frame!(1, by: stored_file.uploader)
@@ -174,7 +175,7 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     expect(StoredFile::PosterJob).to have_been_enqueued.on_queue("stored_files_video").with(stored_file)
     perform_enqueued_jobs(only: StoredFile::PosterJob)
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
-    expect(stored_file.reload).to have_attributes(state: "ready", revision: stored_file.revision, edits: { "poster_at" => 1 })
+    expect(stored_file.reload).to have_attributes(state: "ready", revision:, edits: { "poster_at" => 1 })
     expect(seeks).to eq([ [ nil, "1" ] ])
     expect(stored_file.children.where(slot: "poster")).to contain_exactly(have_attributes(state: "ready").and(satisfy { it.id > old_poster.id }))
   end
