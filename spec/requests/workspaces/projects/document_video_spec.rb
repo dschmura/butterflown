@@ -29,11 +29,13 @@ RSpec.describe "A video in a document", type: :request do
     html = %(<video poster="/files/abc?size=1280"><track kind="captions" src="/files/def"></video>) +
            %(<video poster="https://www.gravatar.com/avatar/x"><track kind="captions" src="https://elsewhere.test/c.vtt"></video>) +
            %(<video poster="//files/abc"><track src="/files/def/original"></video>) +
-           %(<video poster="/files/abc?size=1280&amp;next=x"><track src="/\\elsewhere.test/c.vtt"></video>)
+           %(<video poster="/files/abc?size=1280&amp;next=x"><track src="/\\elsewhere.test/c.vtt"></video>) +
+           %(<video poster=""><track src=""></video>) +
+           %(<video poster="/files/%2E%2E"><track src="/files/%2e%2e/def"></video>)
 
     kept = sanitized(html).css("video")
 
-    expect(kept.map { [ it["poster"], it.at_css("track")["src"] ] }).to eq([ [ "/files/abc?size=1280", "/files/def" ], [ nil, nil ], [ nil, nil ], [ nil, nil ] ])
+    expect(kept.map { [ it["poster"], it.at_css("track")["src"] ] }).to eq([ [ "/files/abc?size=1280", "/files/def" ], [ nil, nil ], [ nil, nil ], [ nil, nil ], [ nil, nil ], [ nil, nil ] ])
   end
 
   it "drops a track's javascript: or data: src" do

@@ -28,6 +28,8 @@ Rails.application.config.after_initialize do
     protected
 
     def stored_file_path?(value)
+      return false if value.blank? || value.match?(/%2e/i)
+
       path, query = value.split("?", 2)
       return false unless path.match?(%r{\A/[^/\\\s][^\\\s]*\z}) && (query.nil? || query.match?(/\Asize=\d+\z/))
 
