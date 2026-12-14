@@ -152,7 +152,7 @@ RSpec.describe "the CI workflow" do
       expect(package_steps.map { |step| step.dig("with", "packages") }).to contain_exactly(
         "libvips42t64", "libvips42t64", "${{ env.SHARD_PACKAGES }}", "${{ env.SHARD_PACKAGES }}", "${{ env.SHARD_PACKAGES }}"
       )
-      expect(workflow.dig("env", "SHARD_PACKAGES")).to eq("libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf tree")
+      expect(workflow.dig("env", "SHARD_PACKAGES")).to eq("libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf")
     end
 
     it "are fetched from the mirror once per full run, before any shard asks for them" do
