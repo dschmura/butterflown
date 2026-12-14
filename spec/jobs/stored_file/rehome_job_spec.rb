@@ -118,14 +118,14 @@ RSpec.describe StoredFile::RehomeJob do
     end
   end
 
-  it "keeps the node on a bare SVG blob that processing refuses, so the document still shows the blob's kind-and-size label" do
+  it "keeps the node on a bare SVG blob over the SVG size, re-homing nothing, so the document still shows the blob's kind-and-size label" do
     mark = svg_blob(bar_svg(padding: StoredFiles.config.svg[:size]))
     document = legacy_document_embedding(mark)
 
     perform_enqueued_jobs(only: [ described_class, StoredFile::ProcessJob ]) { described_class.perform_now }
 
     aggregate_failures do
-      expect(document.stored_files.sole.state).to eq("failed")
+      expect(document.stored_files).to be_empty
       expect(stored_nodes(document).map { |node| named_by(node) }).to eq([ mark ])
       expect(ActiveStorage::Blob.service.exist?(mark.key)).to be(true)
       expect(StoredFile.legacy_rows_remaining).to eq(1)
