@@ -133,6 +133,10 @@ en:
         title_video: "Details of your video"
         lede: "Only you can open this page, because you uploaded the file. Everyone else who can see the file sees only what you choose to show."
         caption: "Details this file records"
+        chapters:
+          heading: "Chapters"
+          hint: "Pick a chapter to move the player above to its start. A chapter's title shows here once you show the chapters."
+          seek: "Go to %{name}"
         columns:
           change: "Change"
           detail: "Detail"
