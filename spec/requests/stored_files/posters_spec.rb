@@ -95,6 +95,39 @@ RSpec.describe "Uploading a video's poster", type: :request do
     expect(posters_of(video)).to be_empty
   end
 
+  it "refuses an image while the video's own workspace has images turned off, storing no bytes" do
+    video = ready_video(workspace: create(:workspace, file_limits: { "image" => { "enabled" => false } }))
+    sign_in(video.uploader)
+
+    expect {
+      post poster_path_for(video), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }, headers: back_to(video)
+    }.not_to change { ActiveStorage::Blob.count }
+
+    expect(flash[:alert]).to eq(StoredFiles.turned_off_sentence(:image))
+    expect(posters_of(video)).to be_empty
+  end
+
+  it "holds an image to the video's own workspace's image limit" do
+    video = ready_video(workspace: create(:workspace, file_limits: { "image" => { "size" => 10 } }))
+    sign_in(video.uploader)
+
+    post poster_path_for(video), params: { file: upload(fixture_bytes("gps.jpg"), "image/jpeg") }, headers: back_to(video)
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(10)))
+    expect(posters_of(video)).to be_empty
+  end
+
+  it "holds an SVG to the video's own workspace's SVG limit" do
+    video = ready_video(workspace: create(:workspace, file_limits: { "svg" => { "size" => 10 } }))
+    sign_in(video.uploader)
+    small = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>'
+
+    post poster_path_for(video), params: { file: upload(small, "image/svg+xml") }, headers: back_to(video)
+
+    expect(flash[:alert]).to eq(I18n.t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(10)))
+    expect(posters_of(video)).to be_empty
+  end
+
   it "is not found for a reader who may see the video, for a member who may not, and for an id not signed for a stored file, keeping nothing" do
     workspace = create(:workspace)
     shared = create(:stored_file, kind: "video", state: "ready", holder: workspace, workspace:, uploader: create(:user))
