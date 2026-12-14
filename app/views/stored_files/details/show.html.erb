@@ -2,7 +2,9 @@
 <% path = stored_file_details_path(signed_id) %>
 <% details = @stored_file.details.to_h %>
 <% kind = @stored_file.kind %>
-<% title = @stored_file.description.present? ? t(".title_named", name: @stored_file.description.truncate(60, separator: " ", omission: "…")) : { "pdf" => t(".title_pdf"), "audio" => t(".title_audio"), "video" => t(".title_video") }.fetch(kind) { t(".title_image") } %>
+<% title = if @stored_file.description.present? then t(".title_named", name: @stored_file.description.truncate(60, separator: " ", omission: "…"))
+            else case kind when "pdf" then t(".title_pdf") when "audio" then t(".title_audio") when "video" then t(".title_video") else t(".title_image") end
+            end %>
 <% resource = @stored_file.holder.resource if @stored_file.holder.is_a?(Document) %>
 <% content_for(:title) { title } %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
@@ -13,9 +15,7 @@
           class: "inline-flex min-h-input items-center text-sm text-text-heading underline focus-ring" %>
   <% end %>
   <h1 class="mt-2 text-3xl font-bold text-text-heading break-words"><%= title %></h1>
-  <% titled = @stored_file.shown_details.include?("chapters") %>
-  <% chapters = %w[audio video].include?(kind) && @stored_file.state == "ready" ? Array(details["chapters"]).select { it.is_a?(Hash) } : [] %>
-  <% chapters = chapters.filter_map { |chapter| (label = StoredFile::Details.chapter_label(titled ? chapter : chapter.slice("start"))) && [ chapter["start"], label ] } %>
+  <% chapters = @stored_file.seekable_chapters %>
   <div data-controller="chapters">
   <% if @stored_file.state == "ready" %>
     <% case kind %>

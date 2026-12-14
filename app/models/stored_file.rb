@@ -107,6 +107,17 @@ class StoredFile < ApplicationRecord
     (file.attached? && file.content_type) || (upload.attached? && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
   end
 
+  # [start, label] for each chapter a ready recording's player can seek to; a title joins only once its owner shows the chapters.
+  def seekable_chapters
+    return [] unless state == "ready" && kind.in?(%w[audio video])
+
+    titled = shown_details.include?("chapters")
+    Array(details.to_h["chapters"]).filter_map do |chapter|
+      label = Details.chapter_label(chapter.is_a?(Hash) && !titled ? chapter.slice("start") : chapter)
+      [ chapter["start"], label ] if label
+    end
+  end
+
   # A player's poster and caption tracks, from its ready children in one query; a caption is drawn once its owner shows it.
   def player_children
     ready = children.where(state: "ready").to_a
