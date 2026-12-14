@@ -13,18 +13,22 @@
           class: "inline-flex min-h-input items-center text-sm text-text-heading underline focus-ring" %>
   <% end %>
   <h1 class="mt-2 text-3xl font-bold text-text-heading break-words"><%= title %></h1>
+  <% titled = @stored_file.shown_details.include?("chapters") %>
+  <% chapters = %w[audio video].include?(kind) && @stored_file.state == "ready" ? Array(details["chapters"]).select { it.is_a?(Hash) } : [] %>
+  <% chapters = chapters.filter_map { |chapter| (label = StoredFile::Details.chapter_label(titled ? chapter : chapter.slice("start"))) && [ chapter["start"], label ] } %>
+  <div data-controller="chapters">
   <% if @stored_file.state == "ready" %>
     <% case kind %>
     <% when "image" %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::SIZES.first), alt: t(".preview"),
             width: @stored_file.width, height: @stored_file.height, class: "mt-6 max-h-48 w-auto rounded-md border border-border" %>
     <% when "audio" %>
-      <audio controls preload="none" class="mt-6 w-full" src="<%= stored_file_path(signed_id) %>" aria-label="<%= t(".preview_audio") %>"></audio>
+      <audio controls preload="none" class="mt-6 w-full" src="<%= stored_file_path(signed_id) %>" aria-label="<%= t(".preview_audio") %>" data-chapters-target="player"></audio>
     <% when "video" %>
       <% poster, captions = @stored_file.player_children %>
       <%= tag.video controls: true, preload: "none", playsinline: true, class: "mt-6 h-auto w-full rounded-md border border-border", src: stored_file_path(signed_id),
             poster: (stored_file_path(poster.signed_id(purpose: :stored_file), size: StoredFile::DOCUMENT_SIZE) if poster),
-            width: @stored_file.width, height: @stored_file.height, aria: { label: t(".preview_video") } do %>
+            width: @stored_file.width, height: @stored_file.height, aria: { label: t(".preview_video") }, data: { chapters_target: "player" } do %>
         <% captions.each do |track| %>
           <%= tag.track kind: "captions", src: stored_file_path(track.signed_id(purpose: :stored_file)), label: track.label.presence || t("stored_files.stored_file.captions") %>
         <% end %>
@@ -32,6 +36,21 @@
     <% end %>
   <% end %>
   <p class="mt-4 text-text-body"><%= t(".lede") %></p>
+  <% if chapters.any? %>
+    <%# Served hidden, so a page without JavaScript never offers a button that does nothing. %>
+    <section hidden data-chapters-target="list">
+      <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t(".chapters.heading") %></h2>
+      <p class="mt-4 text-text-body"><%= t(".chapters.hint") %></p>
+      <ul class="mt-4 flex flex-wrap gap-2">
+        <% chapters.each do |start, label| %>
+          <li><%= ui :button, t(".chapters.seek", name: label), type: :button, variant: :outline, tone: :neutral,
+                    data: { action: "chapters#seek", chapters_start_param: start, chapters_announcement_param: t(".chapters.moved", name: label) } %></li>
+        <% end %>
+      </ul>
+    </section>
+    <div role="status" aria-live="polite" class="sr-only" data-chapters-target="status"></div>
+  <% end %>
+  </div>
 
   <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t(".description.heading") %></h2>
   <% suggestion = details["alt"].presence %>

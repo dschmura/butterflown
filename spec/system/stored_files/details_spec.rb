@@ -175,4 +175,64 @@ RSpec.describe "A stored file's details page", type: :system do
     expect(page.evaluate_script("document.querySelector('main video').paused")).to be(true)
     expect_aaa_in_both_themes
   end
+
+  def video_with_chapters(shown_details: [])
+    video = create(:stored_file, kind: "video", state: "ready", width: 64, height: 36, shown_details:,
+                                 details: { "duration" => 120, "chapters" => [ { "start" => 0.0, "title" => "Opening" }, { "start" => 75.5, "title" => "Site tour" } ] })
+    sign_in_via_form(video.uploader)
+    visit stored_file_details_path(video.signed_id(purpose: :stored_file))
+    video
+  end
+
+  def seek_button(name) = I18n.t("stored_files.details.show.chapters.seek", name:)
+
+  it "moves the page's player to a chapter's start when the owner picks it, and passes AAA in both themes" do
+    video_with_chapters
+    page.execute_script("HTMLMediaElement.prototype.play = function () { window.playCalled = true; return Promise.resolve() }")
+
+    click_button seek_button("1:15")
+
+    expect(page.evaluate_script("document.querySelector('main video').currentTime")).to eq(75.5)
+    expect(page.evaluate_script("window.playCalled === true")).to be(false)
+    expect(find("[role='status'][aria-live='polite']", visible: :all, text: I18n.t("stored_files.details.show.chapters.moved", name: "1:15"))).to be_present
+    expect(page).to have_css("h2", text: I18n.t("stored_files.details.show.chapters.heading"))
+    expect_aaa_in_both_themes
+  end
+
+  it "names each chapter by its start alone until the owner shows the chapters, then by its title too" do
+    video_with_chapters
+
+    expect(page).to have_button(seek_button("0:00"), exact: true).and have_button(seek_button("1:15"), exact: true)
+    expect(page).to have_no_button(seek_button("1:15 Site tour"))
+
+    click_button "#{I18n.t('stored_files.details.show.show')} #{I18n.t('stored_files.details.fields.chapters')}"
+
+    expect(page).to have_button(seek_button("0:00 Opening"), exact: true).and have_button(seek_button("1:15 Site tour"), exact: true)
+    expect_aaa_in_both_themes
+  end
+
+  it "has the chapters' status region in the page, empty, before any chapter is picked" do
+    video_with_chapters
+
+    expect(find("[role='status'][aria-live='polite'][data-chapters-target='status']", visible: :all).text(:all)).to eq("")
+  end
+
+  def chapters_toggle(action) = "#{I18n.t("stored_files.details.show.#{action}")} #{I18n.t('stored_files.details.fields.chapters')}"
+
+  it "keeps the chapter list shown through each morphing refresh the details page makes" do
+    video_with_chapters
+
+    click_button chapters_toggle(:show)
+    expect(page).to have_button(seek_button("1:15 Site tour"), exact: true)
+    click_button chapters_toggle(:hide)
+    expect(page).to have_button(seek_button("1:15"), exact: true)
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:morph", () => { document.documentElement.dataset.refreshMorphed = "" }, { once: true })
+      Turbo.session.refresh(location.href)
+    JS
+    expect(page).to have_css("html[data-refresh-morphed]:not([aria-busy='true'])")
+
+    expect(page.evaluate_script("document.querySelector('[data-chapters-target=list]').hidden")).to be(false)
+    expect(page).to have_button(seek_button("0:00"), exact: true).and have_button(seek_button("1:15"), exact: true)
+  end
 end
