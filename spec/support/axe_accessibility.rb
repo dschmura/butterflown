@@ -104,6 +104,23 @@ module AxeAccessibility
   # messages reveal the cascade reality at scan time. See §2b flake
   # investigation for the motivating case.
   def run_axe_audit(options = {}, exclude: [], include: nil)
+    wait_for_turbo_to_settle if page.has_css?("[aria-busy='true']", wait: 0)
+    result = audit_page_as_is(options, exclude: exclude, include: include)
+    return result unless caught_turbo_mid_visit?(result)
+
+    # The tainted result sits under the quiet page's memo key, so it goes before the page is waited out and re-audited.
+    @__axe_audit_memo.delete_if { |_key, memoized| memoized.equal?(result) }
+    wait_for_turbo_to_settle
+    audit_page_as_is(options, exclude: exclude, include: include)
+  end
+
+  def caught_turbo_mid_visit?(result)
+    Array(result["violations"]).any? do |violation|
+      Array(violation["nodes"]).any? { |node| node["html"].to_s.include?('aria-busy="true"') }
+    end
+  end
+
+  def audit_page_as_is(options = {}, exclude: [], include: nil)
     # A caller's runOnly tags are ADDED to the cumulative set, never swapped
     # for it (#829). `||=` meant a caller-supplied value replaced AXE_TAG_SET
     # outright, so the 32 system specs passing ["wcag2aaa"] audited the three
