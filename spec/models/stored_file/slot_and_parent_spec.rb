@@ -151,5 +151,13 @@ RSpec.describe StoredFile do
 
       expect(cover.reload.edits).to eq("shown" => false)
     end
+
+    it "keeps the choice as true or false, never the value it was given" do
+      recording, cover = recording_with_cover(shown: false)
+
+      recording.show_cover!("true", by: recording.owner)
+
+      expect(cover.reload.edits).to eq("shown" => false)
+    end
   end
 end
