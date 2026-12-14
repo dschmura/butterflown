@@ -145,12 +145,33 @@ RSpec.describe "the CI workflow" do
 
     def action_steps = YAML.safe_load_file(Rails.root.join(".github/actions/apt-packages/action.yml")).dig("runs", "steps")
 
+    def package_step(job) = workflow.dig("jobs", job, "steps").find { |step| step["uses"] == "./.github/actions/apt-packages" }
+
     it "come through the cached action, so an Ubuntu mirror outage doesn't fail every job" do
       expect(steps.map { |step| step["run"].to_s }.grep(/apt-get/)).to be_empty
       expect(package_steps.map { |step| step.dig("with", "packages") }).to contain_exactly(
-        "libvips42t64", "libvips42t64", "libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf", "libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf"
+        "libvips42t64", "libvips42t64", "${{ env.SHARD_PACKAGES }}", "${{ env.SHARD_PACKAGES }}", "${{ env.SHARD_PACKAGES }}"
       )
-      expect(package_steps.map { |step| step["timeout-minutes"] }).to all(eq(5))
+      expect(workflow.dig("env", "SHARD_PACKAGES")).to eq("libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf")
+    end
+
+    it "are fetched from the mirror once per full run, before any shard asks for them" do
+      prefetch = package_step("split_seed")
+
+      expect(prefetch.dig("with", "prefetch")).to eq(true)
+      expect(prefetch.dig("with", "packages")).to eq(package_step("test_shard").dig("with", "packages"))
+      expect(Array(workflow.dig("jobs", "test_shard", "needs"))).to include("split_seed")
+      expect(prefetch["timeout-minutes"]).to eq(15)
+      expect((package_steps - [ prefetch ]).map { |step| step["timeout-minutes"] }).to all(eq(5))
+    end
+
+    it "when prefetched, are only looked up on a hit and only downloaded on a miss" do
+      restore = action_steps.find { |step| step["id"] == "restore" }
+      install = action_steps.find { |step| step["id"] == "install" }["run"]
+
+      expect(restore.dig("with", "lookup-only")).to eq("${{ inputs.prefetch == 'true' }}")
+      expect(install).to include('if [ "$PREFETCH" = true ] && [ "$CACHE_HIT" = true ]; then exit 0; fi')
+      expect(install).to include("--download-only")
     end
 
     it "are restored before the mirror is asked, under a key that changes with the runner image" do

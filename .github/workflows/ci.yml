@@ -16,6 +16,10 @@ concurrency:
 permissions:
   contents: read
 
+# One list, so split_seed's prefetch and every shard compute the same cache key.
+env:
+  SHARD_PACKAGES: libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf
+
 jobs:
   # Every static check in one job: one billed runner minute, not four. Each check step runs even after an
   # earlier one fails, so a push still reports every failing check. /docs/developer/checks-on-github
@@ -147,11 +151,24 @@ jobs:
     needs: changes
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     outputs:
       total: ${{ steps.shape.outputs.total }}
       indices: ${{ steps.shape.outputs.indices }}
     steps:
+      - name: Checkout the package action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      - name: Fetch the shard packages once, so the shards restore them instead of each asking the mirror
+        timeout-minutes: 15
+        uses: ./.github/actions/apt-packages
+        with:
+          packages: ${{ env.SHARD_PACKAGES }}
+          prefetch: true
+
       - name: Publish the shard count (CI_SHARDS repository variable, default 8)
         id: shape
         env:
@@ -224,7 +241,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-packages
         with:
-          packages: libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf
+          packages: ${{ env.SHARD_PACKAGES }}
 
       - name: Verify Chrome is available (Cuprite/ferrum connects to the runner's pre-installed browser)
         # No install step: ubuntu-latest ships Google Chrome pre-installed and
@@ -319,7 +336,7 @@ jobs:
         timeout-minutes: 5
         uses: ./.github/actions/apt-packages
         with:
-          packages: libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf
+          packages: ${{ env.SHARD_PACKAGES }}
 
       - name: Verify Chrome is available (Cuprite/ferrum connects to the runner's pre-installed browser)
         run: google-chrome --version || chromium-browser --version || chromium --version
