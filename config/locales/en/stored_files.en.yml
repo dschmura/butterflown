@@ -107,6 +107,9 @@ en:
         two_words_connector: " or "
         last_word_connector: " or "
       upload_failed: "%{name} couldn't be added. Try again, or add a smaller file of a supported type."
+    posters:
+      create:
+        uploaded: "Your poster is being prepared. It replaces the current one once it's ready."
     details:
       fields:
         album: "Album"

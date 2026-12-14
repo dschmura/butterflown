@@ -24,6 +24,7 @@ RSpec.describe "Stored file serving headers", type: :request do
     when "stored_files/originals#show" then [ stored_file_original_path(signed(ready)), :sends ]
     when "stored_files/previews#show" then [ stored_file_preview_path(signed(waiting)), svg ? :refuses_svg : :sends ]
     when "stored_files/details#show", "stored_files/details#update" then [ stored_file_details_path(signed(ready)), :page ]
+    when "stored_files/posters#create" then [ stored_file_poster_path(signed(ready)), :takes_upload ]
     else raise "#{action} is a stored-file serving action no one has classified"
     end
   end
@@ -88,7 +89,7 @@ RSpec.describe "Stored file serving headers", type: :request do
 
   it "finds every serving action under the stored files routes" do
     expect(serving_actions).to contain_exactly("stored_files#show", "stored_files/originals#show", "stored_files/previews#show",
-                                               "stored_files/details#show", "stored_files/details#update")
+                                               "stored_files/details#show", "stored_files/details#update", "stored_files/posters#create")
   end
 
   it "answers each page action with a page, never stored bytes" do
