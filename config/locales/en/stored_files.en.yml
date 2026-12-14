@@ -124,9 +124,13 @@ en:
       show:
         back: "Back to the document"
         preview: "The image these details belong to"
+        preview_audio: "The recording these details belong to"
+        preview_video: "The video these details belong to"
+        title_audio: "Details of your recording"
         title_image: "Details of your image"
         title_named: "Details of “%{name}”"
         title_pdf: "Details of your PDF"
+        title_video: "Details of your video"
         lede: "Only you can open this page, because you uploaded the file. Everyone else who can see the file sees only what you choose to show."
         caption: "Details this file records"
         columns:

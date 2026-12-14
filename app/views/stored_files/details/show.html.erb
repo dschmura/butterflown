@@ -1,8 +1,8 @@
 <% signed_id = params[:stored_file_id] %>
 <% path = stored_file_details_path(signed_id) %>
 <% details = @stored_file.details.to_h %>
-<% pdf = @stored_file.kind == "pdf" %>
-<% title = if @stored_file.description.present? then t(".title_named", name: @stored_file.description.truncate(60, separator: " ", omission: "…")) elsif pdf then t(".title_pdf") else t(".title_image") end %>
+<% kind = @stored_file.kind %>
+<% title = @stored_file.description.present? ? t(".title_named", name: @stored_file.description.truncate(60, separator: " ", omission: "…")) : { "pdf" => t(".title_pdf"), "audio" => t(".title_audio"), "video" => t(".title_video") }.fetch(kind) { t(".title_image") } %>
 <% resource = @stored_file.holder.resource if @stored_file.holder.is_a?(Document) %>
 <% content_for(:title) { title } %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
@@ -13,9 +13,23 @@
           class: "inline-flex min-h-input items-center text-sm text-text-heading underline focus-ring" %>
   <% end %>
   <h1 class="mt-2 text-3xl font-bold text-text-heading break-words"><%= title %></h1>
-  <% if @stored_file.state == "ready" && !pdf %>
-    <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::SIZES.first), alt: t(".preview"),
-          width: @stored_file.width, height: @stored_file.height, class: "mt-6 max-h-48 w-auto rounded-md border border-border" %>
+  <% if @stored_file.state == "ready" %>
+    <% case kind %>
+    <% when "image" %>
+      <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::SIZES.first), alt: t(".preview"),
+            width: @stored_file.width, height: @stored_file.height, class: "mt-6 max-h-48 w-auto rounded-md border border-border" %>
+    <% when "audio" %>
+      <audio controls preload="none" class="mt-6 w-full" src="<%= stored_file_path(signed_id) %>" aria-label="<%= t(".preview_audio") %>"></audio>
+    <% when "video" %>
+      <% poster, captions = @stored_file.player_children %>
+      <%= tag.video controls: true, preload: "none", playsinline: true, class: "mt-6 h-auto w-full rounded-md border border-border", src: stored_file_path(signed_id),
+            poster: (stored_file_path(poster.signed_id(purpose: :stored_file), size: StoredFile::DOCUMENT_SIZE) if poster),
+            width: @stored_file.width, height: @stored_file.height, aria: { label: t(".preview_video") } do %>
+        <% captions.each do |track| %>
+          <%= tag.track kind: "captions", src: stored_file_path(track.signed_id(purpose: :stored_file)), label: track.label.presence || t("stored_files.stored_file.captions") %>
+        <% end %>
+      <% end %>
+    <% end %>
   <% end %>
   <p class="mt-4 text-text-body"><%= t(".lede") %></p>
 

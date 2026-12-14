@@ -147,4 +147,32 @@ RSpec.describe "A stored file's details page", type: :system do
       expect_aaa_in_both_themes
     end
   end
+
+  it "draws a PDF's, a recording's and a video's page with the right preview, each passing AAA in both themes" do
+    owner = create(:user)
+    pdf = create(:stored_file, uploader: owner, kind: "pdf", state: "ready", details: { "title" => "Field notes" })
+    recording = create(:stored_file, uploader: owner, kind: "audio", state: "ready", details: { "duration" => 3 })
+    video = create(:stored_file, uploader: owner, kind: "video", state: "ready", details: { "duration" => 3 }, width: 64, height: 36)
+    ready_stored_file(parent: video, workspace: video.workspace, uploader: owner, slot: "poster")
+    sign_in_via_form(owner)
+
+    visit stored_file_details_path(pdf.signed_id(purpose: :stored_file))
+
+    expect(page).to have_css("h1", text: I18n.t("stored_files.details.show.title_pdf"))
+    expect(page).to have_no_css("main img, main audio, main video")
+    expect_aaa_in_both_themes
+
+    visit stored_file_details_path(recording.signed_id(purpose: :stored_file))
+
+    expect(page).to have_css("h1", text: I18n.t("stored_files.details.show.title_audio"))
+    expect(page).to have_css("main audio[controls][aria-label='#{I18n.t('stored_files.details.show.preview_audio')}']")
+    expect_aaa_in_both_themes
+
+    visit stored_file_details_path(video.signed_id(purpose: :stored_file))
+
+    expect(page).to have_css("h1", text: I18n.t("stored_files.details.show.title_video"))
+    expect(page).to have_css("main video[controls][playsinline][poster][aria-label='#{I18n.t('stored_files.details.show.preview_video')}']")
+    expect(page.evaluate_script("document.querySelector('main video').paused")).to be(true)
+    expect_aaa_in_both_themes
+  end
 end
