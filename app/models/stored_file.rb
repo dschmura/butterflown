@@ -126,12 +126,22 @@ class StoredFile < ApplicationRecord
     end
   end
 
-  PlayerChildren = Data.define(:poster, :captions)
+  PlayerChildren = Data.define(:poster, :captions, :cover)
 
-  # A player's poster and caption tracks, from its ready children in one query; a caption is drawn once its owner shows it.
+  # A player's poster, caption tracks and cover art, from its ready children in one query; a caption or a cover is drawn once its owner shows it.
   def player_children
     ready = children.where(state: "ready").to_a
-    PlayerChildren.new(poster: ready.find { it.slot == "poster" }, captions: ready.select { it.kind == "caption" && it.edits["shown"] == true })
+    shown = ->(child) { child.edits["shown"] == true }
+    PlayerChildren.new(poster: ready.find { it.slot == "poster" }, captions: ready.select { it.kind == "caption" && shown.(it) },
+                       cover: ready.find { it.slot == "cover" && shown.(it) })
+  end
+
+  # Every cover the recording holds, so one still being made takes the choice too.
+  def show_cover!(shown, by:)
+    raise NotOwner unless owner && by == owner
+
+    covers = children.where(slot: "cover").to_a.presence or raise Processing::NotAPick, "stored file #{id} has no cover"
+    transaction { covers.each { |cover| cover.with_lock { cover.update!(edits: cover.edits.merge("shown" => shown == true)) } } }
   end
 
   # The editor draws from this url; the readers' sanitizer strips it, and no file name or size goes to the editor.
