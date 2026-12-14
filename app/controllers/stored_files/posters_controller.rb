@@ -19,7 +19,7 @@ module StoredFiles
 
     private
 
-    # An image by its bytes, within the image limits (an SVG within its own too); the job checks again as it cleans.
+    # An image by its bytes, within the video's own workspace's image limits (an SVG within its own too); the job checks again.
     def poster_refusal(video)
       file = params[:file]
       return t("direct_uploads.type_not_allowed") unless file.respond_to?(:tempfile)
@@ -27,7 +27,7 @@ module StoredFiles
       type = StoredFile.content_type_of_bytes(file.tempfile)
       return t("direct_uploads.type_not_allowed") unless StoredFile.kind_of_type(type) == "image"
 
-      size_refusal(video.holder, "image", type, file.size)
+      size_refusal(video.holder, "image", type, file.size, workspace: video.workspace)
     end
 
     def not_found = head(:not_found)
