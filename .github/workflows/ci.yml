@@ -18,7 +18,7 @@ permissions:
 
 # One list, so split_seed's prefetch and every shard compute the same cache key.
 env:
-  SHARD_PACKAGES: libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf
+  SHARD_PACKAGES: libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl qpdf tree
 
 jobs:
   # Every static check in one job: one billed runner minute, not four. Each check step runs even after an
