@@ -302,6 +302,6 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
 
     stored_file.process(revision)
 
-    expect(StoredFile::VideoCleaning).to have_received(:clean).with(anything, seconds: 5, short_side: 720, fps: 24)
+    expect(StoredFile::VideoCleaning).to have_received(:clean).with(anything, seconds: 5, short_side: 720, fps: 24, audio_track: nil, video_track: nil)
   end
 end

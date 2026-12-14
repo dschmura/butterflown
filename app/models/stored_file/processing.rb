@@ -5,6 +5,7 @@ class StoredFile < ApplicationRecord
 
     class NotWaiting < StandardError; end
     class NotReprocessable < StandardError; end
+    class NotAPick < ArgumentError; end
     class SlowDrawing < StandardError; end
 
     # A pick that would take a playing file offline: the media tools are off, or its file type is turned off.
@@ -25,6 +26,8 @@ class StoredFile < ApplicationRecord
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
     REPROCESSABLE_STATES = %w[ready failed].freeze
+    # The edit a track pick writes, which the cleaners read as audio_track: and video_track:.
+    TRACK_EDITS = { "audio" => "audio_track", "video" => "video_track" }.freeze
     # A parent's children of which it holds one: a newer one, once ready, releases the earlier.
     ONE_CHILD_SLOTS = %w[poster].freeze
 
@@ -70,6 +73,16 @@ class StoredFile < ApplicationRecord
 
         ProcessJob.perform_later(self, reload.revision)
       end
+    end
+
+    # The streams of a kind processing stored for this file, for the owner to pick among.
+    def tracks(stream_kind) = Array(details.to_h["streams"]).select { it.is_a?(Hash) && it["kind"] == stream_kind }
+
+    # A track from the stored list, never one the request names otherwise; cleaned again from the original with it.
+    def pick_track!(stream_kind, track, by:)
+      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless TRACK_EDITS.key?(stream_kind) && track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track }
+
+      reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
     end
 
     # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
@@ -191,8 +204,8 @@ class StoredFile < ApplicationRecord
     def cleaned_from(source, file_type)
       case file_type
       when :pdf then PdfCleaning.clean(source)
-      when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds))
-      when :video then VideoCleaning.clean(source, **video_limits)
+      when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds), track: edits.to_h["audio_track"])
+      when :video then VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
