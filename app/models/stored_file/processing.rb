@@ -5,6 +5,7 @@ class StoredFile < ApplicationRecord
 
     class NotWaiting < StandardError; end
     class NotReprocessable < StandardError; end
+    class NotAPick < ArgumentError; end
     class SlowDrawing < StandardError; end
 
     # A pick that would take a playing file offline: the media tools are off, or its file type is turned off.
@@ -25,6 +26,8 @@ class StoredFile < ApplicationRecord
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
     REPROCESSABLE_STATES = %w[ready failed].freeze
+    # The edit a track pick writes, which the cleaners read as audio_track: and video_track:.
+    TRACK_EDITS = { "audio" => "audio_track", "video" => "video_track" }.freeze
     # A parent's children of which it holds one: a newer one, once ready, releases the earlier.
     ONE_CHILD_SLOTS = %w[poster].freeze
 
@@ -60,16 +63,28 @@ class StoredFile < ApplicationRecord
 
       read_at = revision
       with_lock do
+        next false if unchanged_by?(edits)
         raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
         refuse_unavailable!
         refuse_another_video! if kind == "video"
 
         moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
-                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: self.edits.merge(edits), processing_started_at: nil, updated_at: Time.current)
+                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: edited_with(edits), processing_started_at: nil, updated_at: Time.current)
         raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{read_at}" if moved.zero?
 
         ProcessJob.perform_later(self, reload.revision)
+        true
       end
+    end
+
+    # The streams of a kind processing stored for this file, for the owner to pick among.
+    def tracks(stream_kind) = Array(details.to_h["streams"]).select { it.is_a?(Hash) && it["kind"] == stream_kind }
+
+    # A track from the stored list, or nil for the track as uploaded; false when a ready file already plays it.
+    def pick_track!(stream_kind, track, by:)
+      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless track.nil? || (track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track })
+
+      reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
     end
 
     # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
@@ -144,6 +159,12 @@ class StoredFile < ApplicationRecord
 
     private
 
+    # A nil edit removes its key, so the cleaner falls back to what the upload plays.
+    def edited_with(changes) = edits.to_h.merge(changes).reject { |key, value| value.nil? && changes.key?(key) }
+
+    # A failed file is cleaned again even with nothing changed, so its owner can retry it.
+    def unchanged_by?(changes) = state == "ready" && changes.any? && edited_with(changes) == edits.to_h
+
     # Checked before a pick starts work, as the slot route checks an upload, so the file stays ready.
     def refuse_unavailable!
       limit = workspace_limit(kind_file_type, :size)
@@ -191,8 +212,8 @@ class StoredFile < ApplicationRecord
     def cleaned_from(source, file_type)
       case file_type
       when :pdf then PdfCleaning.clean(source)
-      when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds))
-      when :video then VideoCleaning.clean(source, **video_limits)
+      when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds), track: edits.to_h["audio_track"])
+      when :video then VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end

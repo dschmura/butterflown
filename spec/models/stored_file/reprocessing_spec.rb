@@ -188,4 +188,108 @@ RSpec.describe StoredFile, "reprocessing", skip: (%w[ffmpeg ffprobe exiftool per
 
     expect(stored_file.reload.children.where(slot: "poster").pluck(:id, :state)).to contain_exactly([ old_poster.id, "ready" ], [ be > old_poster.id, "processing" ])
   end
+
+  def two_pictures
+    Dir.mktmpdir("pictures") do |directory|
+      system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x36:r=10:d=1", "-f", "lavfi", "-i", "testsrc2=s=32x18:r=10:d=1", "-map", "0", "-map", "1",
+             "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", File.join(directory, "two.mp4"), exception: true)
+      File.binread(File.join(directory, "two.mp4"))
+    end
+  end
+
+  # The length of the cleaned file's sound stream alone, as ffprobe reads it.
+  def sound_length(stored_file)
+    stored_file.file.open { |file| Float(StoredFile::MediaCleaning.streams_of(StoredFile::MediaTools.probe(file.path), "audio").sole["duration"]) }
+  end
+
+  it "cleans a video again with the sound the owner picks, ready with that sound" do
+    switch_video_on
+    stored_file = ready_video("two_audio.mp4")
+    allow(StoredFile::VideoCleaning).to receive(:clean).and_call_original
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.pick_track!("audio", 1, by: stored_file.uploader) }
+
+    expect(stored_file.reload).to have_attributes(state: "ready", edits: { "audio_track" => 1 })
+    expect(StoredFile::VideoCleaning).to have_received(:clean).with(anything, hash_including(audio_track: 1, video_track: nil))
+    expect(sound_length(stored_file)).to be_within(0.2).of(1)
+  end
+
+  it "cleans a video again with the picture the owner picks" do
+    switch_video_on
+    stored_file, revision = processing_upload(two_pictures, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file.process(revision)
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.reload.pick_track!("video", 1, by: stored_file.uploader) }
+
+    expect(stored_file.reload).to have_attributes(state: "ready", width: 32, height: 18, edits: { "video_track" => 1 })
+  end
+
+  it "cleans a recording again with the track the owner picks" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    stored_file.update!(kind: "audio", details: { "streams" => [ { "kind" => "audio", "track" => 0 }, { "kind" => "audio", "track" => 1 } ] })
+    allow(StoredFile::AudioCleaning).to receive(:clean).and_raise(StoredFile::Cleaning::Refused.new(:not_cleaned))
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.pick_track!("audio", 0, by: stored_file.uploader) }
+
+    expect(StoredFile::AudioCleaning).to have_received(:clean).with(anything, seconds: anything, track: 0)
+  end
+
+  it "refuses a track the stored list does not hold, a kind with none, and a number that is not a whole one, moving nothing" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    stored_file.update!(kind: "audio", details: { "streams" => [ { "kind" => "audio", "track" => 0 }, { "kind" => "audio", "track" => 1 } ] })
+    picks = [ [ "audio", 2 ], [ "audio", -1 ], [ "audio", "1" ], [ "audio", 1.0 ], [ "video", 0 ], [ "subtitle", 0 ] ]
+
+    picks.each do |kind, track|
+      expect { stored_file.pick_track!(kind, track, by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotAPick)
+    end
+
+    expect(stored_file.reload).to have_attributes(state: "ready", edits: {})
+  end
+
+  def two_track_recording(edits: {}, state: "ready")
+    stored_file = ready_stored_file(uploader: create(:user))
+    stored_file.update!(kind: "audio", state:, edits:, details: { "streams" => [ { "kind" => "audio", "track" => 0 }, { "kind" => "audio", "track" => 1 } ] })
+    stored_file
+  end
+
+  it "clears a stored pick when the owner picks the track as uploaded, cleaning the file again" do
+    stored_file = two_track_recording(edits: { "audio_track" => 1, "poster_at" => 2 })
+
+    stored_file.pick_track!("audio", nil, by: stored_file.uploader)
+
+    expect(stored_file.reload).to have_attributes(state: "processing", edits: { "poster_at" => 2 })
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
+  end
+
+  it "cleans nothing again when the pick is the track already stored" do
+    stored_file = two_track_recording(edits: { "audio_track" => 1 })
+
+    picked = stored_file.pick_track!("audio", 1, by: stored_file.uploader)
+
+    expect([ picked, stored_file.reload.state ]).to eq([ false, "ready" ])
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued.with(stored_file, anything)
+  end
+
+  it "cleans nothing again when the owner picks the track as uploaded and no pick is stored" do
+    stored_file = two_track_recording
+
+    picked = stored_file.pick_track!("audio", nil, by: stored_file.uploader)
+
+    expect([ picked, stored_file.reload.state ]).to eq([ false, "ready" ])
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued.with(stored_file, anything)
+  end
+
+  it "cleans a failed file again with the track already stored, so the owner can retry it" do
+    stored_file = two_track_recording(edits: { "audio_track" => 1 }, state: "failed")
+
+    picked = stored_file.pick_track!("audio", 1, by: stored_file.uploader)
+
+    expect([ picked, stored_file.reload.state ]).to eq([ true, "processing" ])
+  end
+
+  it "lists a file's tracks of a kind from its stored streams" do
+    stored_file = build(:stored_file, details: { "streams" => [ { "kind" => "video", "track" => 0 }, { "kind" => "audio", "track" => 0, "language" => "eng" } ] })
+
+    expect([ stored_file.tracks("audio"), stored_file.tracks("video").size, build(:stored_file).tracks("audio") ]).to eq([ [ { "kind" => "audio", "track" => 0, "language" => "eng" } ], 1, [] ])
+  end
 end
