@@ -1,11 +1,9 @@
 class StoredFile < ApplicationRecord
   # Makes an uploaded video an upright H.264 and AAC MP4 within its limits, bounded by frames rather than its own
-  # timestamps. Nothing calls it yet. See /docs/developer/stored-files.
+  # timestamps; processing calls it once the app turns video on. See /docs/developer/stored-files.
   module VideoCleaning
     Refused = StoredFile::Cleaning::Refused
     Cleaned = StoredFile::Cleaning::Cleaned
-    # Marcel names Matroska bytes application/x-matroska unless it is given a .mkv name, which it never is here.
-    SNIFFED_TYPES = (StoredFile::VIDEO_CONTENT_TYPES + %w[application/x-matroska]).freeze
     Media = StoredFile::MediaCleaning
     # The rate cap holds ten minutes of 1080p60 under the 500 MiB limit; -a53cc 0 asks libx264 not to write a source's captions back.
     ENCODE = %w[
@@ -30,7 +28,7 @@ class StoredFile < ApplicationRecord
         Tempfile.create("video", binmode: true) do |source|
           IO.copy_stream(io, source)
           source.flush
-          raise Refused.new(:not_allowed) unless SNIFFED_TYPES.include?(StoredFile::Cleaning.sniffed_type(source))
+          raise Refused.new(:not_allowed) unless StoredFile::VIDEO_CONTENT_TYPES.include?(StoredFile::Cleaning.sniffed_type(source))
 
           report = StoredFile::MediaTools.probe(source.path)
           video = Media.streams_of(report, "video").reject { it.dig("disposition", "attached_pic") == 1 }
