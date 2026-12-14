@@ -110,7 +110,7 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     it "leaves no output file behind when it refuses a clean" do
       kept = []
       allow(StoredFile::AudioCleaning).to receive(:verify!).and_wrap_original { |original, output, seconds| kept << output and original.call(output, seconds) }
-      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
+      allow(StoredFile::Details).to receive(:leftovers).and_return({ "File:MIMEType" => "audio/mp4", "Composite:GPSLatitude" => 12.34 })
 
       reason = refused_for { clean("tagged.mp3") }
 
@@ -234,15 +234,15 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
       expect(reason).to eq(:not_cleaned)
     end
 
-    it "keeps only the encoder values ffmpeg writes itself, refusing a name that merely starts like one" do
-      values = [ "Lavender_12.34", "Lavf phone", "Lavc libx264 planted", "Planted Lavf62.3.100", "Lavc62.11.100 libx264", "Lavf62.3.100", "Lavc libx264" ]
+    it "keeps only the encoder values ffmpeg writes itself, naming libx264 or aac, refusing a name that merely starts like one" do
+      values = [ "Lavender_12.34", "Lavf phone", "Lavc libx264 planted", "Planted Lavf62.3.100", "Lavc Planted_12_3456", "Lavc62.11.100 libx264", "Lavf62.3.100", "Lavc libx264", "Lavc aac" ]
 
       reasons = values.map do |value|
         change_output_report { |report| report["streams"].first["tags"] = { "encoder" => value } }
         refused_for { clean("tagged.mp3") }
       end
 
-      expect(reasons).to eq([ :not_cleaned, :not_cleaned, :not_cleaned, :not_cleaned, nil, nil, nil ])
+      expect(reasons).to eq([ :not_cleaned, :not_cleaned, :not_cleaned, :not_cleaned, :not_cleaned, nil, nil, nil, nil ])
     end
 
     it "refuses a clean whose output has a second stream, as not_cleaned" do
@@ -262,11 +262,23 @@ RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all
     end
 
     it "refuses a clean whose output exiftool still finds a position in, as not_cleaned" do
-      allow(StoredFile::Details).to receive(:read_checked).and_return({ "gps_latitude" => 12.34 })
+      allow(StoredFile::Details).to receive(:leftovers).and_return({ "File:MIMEType" => "audio/mp4", "Composite:GPSLatitude" => 12.34 })
 
       reason = refused_for { clean("tagged.mp3") }
 
       expect(reason).to eq(:not_cleaned)
+    end
+
+    it "refuses a clean whose output exiftool finds any place, maker or author tag in, and keeps ffmpeg's own encoder" do
+      found = [ { "Keys:Make" => "Planted" }, { "Keys:LocationName" => "Planted" }, { "UserData:Comment" => "Planted" }, { "ItemList:Encoder" => "Planted 1.0" },
+                { "ItemList:Encoder" => "Lavf62.3.100" }, {} ]
+
+      reasons = found.map do |tags|
+        allow(StoredFile::Details).to receive(:leftovers).and_return({ "File:MIMEType" => "audio/mp4", **tags })
+        refused_for { clean("tagged.mp3") }
+      end
+
+      expect(reasons).to eq([ :not_cleaned, :not_cleaned, :not_cleaned, :not_cleaned, nil, nil ])
     end
 
     it "refuses as media_tool_missing a clean with no exiftool to check it" do

@@ -5,10 +5,8 @@ class StoredFile < ApplicationRecord
     Refused = StoredFile::Cleaning::Refused
     # The tags a container writes itself; any other tag in the output is something the uploader put there.
     KEPT_TAGS = %w[encoder major_brand minor_version compatible_brands handler_name vendor_id language].freeze
-    # What exiftool must not find in the output: where it was made, who made it and what they wrote about it.
-    LEFTOVER_DETAILS = %w[gps_latitude gps_longitude author title description location keywords copyright event].freeze
-    # What ffmpeg itself writes: its muxer, Lavf, or its codec library and encoder, Lavc libx264, each with a version or not.
-    FFMPEG_ENCODER = /\A(?:Lavf(?:\d+\.\d+\.\d+)?|Lavc(?:\d+\.\d+\.\d+)? \w+)\z/
+    # What ffmpeg itself writes: its muxer, Lavf, or its codec library and one of cleaning's encoders, each with a version or not.
+    FFMPEG_ENCODER = /\A(?:Lavf(?:\d+\.\d+\.\d+)?|Lavc(?:\d+\.\d+\.\d+)? (?:libx264|aac))\z/
     STRIPPING = %w[-map_metadata -1 -map_chapters -1 -fflags +bitexact].freeze
     DECODE = %w[-ac 2 -ar 48000 -c:a pcm_s16le -f wav].freeze
     LENGTH_SLACK = 1
@@ -32,9 +30,9 @@ class StoredFile < ApplicationRecord
       length_of(report, streams_of(report, "audio"))
     end
 
-    # A tag the container did not write itself, or anything exiftool reads, left in a cleaned output.
+    # A tag the container did not write itself, or any place, maker or author tag exiftool reads, left in a cleaned output.
     def metadata_left?(output, report)
-      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || (StoredFile::Details.read_checked(output).keys & LEFTOVER_DETAILS).any?
+      ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || StoredFile::Details.leftovers(output).any? { |tag, value| left_in?(tag, value) }
     end
 
     def streams_of(report, type)
@@ -52,6 +50,9 @@ class StoredFile < ApplicationRecord
 
     def kept_tag?(key, value) = KEPT_TAGS.include?(key) && (key != "encoder" || FFMPEG_ENCODER.match?(value.to_s))
 
-    private_class_method :only_kept_tags?, :kept_tag?
+    # Everything the leftover read answers is left behind, but the file's type and ffmpeg's own encoder.
+    def left_in?(tag, value) = tag != "File:MIMEType" && !(tag.end_with?(":Encoder") && FFMPEG_ENCODER.match?(value.to_s))
+
+    private_class_method :only_kept_tags?, :kept_tag?, :left_in?
   end
 end
