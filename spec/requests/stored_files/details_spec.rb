@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "A stored file's details", type: :request do
+  include StoredFileFixtures
+
   def details = { "taken_at" => "2026-05-04T10:20:30+02:00", "gps_latitude" => 51.5, "alt" => "A lighthouse at dusk" }
 
   def owned_file(uploader: create(:user)) = create(:stored_file, uploader:, state: "ready", details:)
@@ -79,6 +81,64 @@ RSpec.describe "A stored file's details", type: :request do
       expect(Nokogiri::HTML(response.body).at_css("main img")["src"]).to eq(stored_file_path(stored_file.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first))
       back = Nokogiri::HTML(response.body).at_css("a[href='#{workspace_project_resource_path(project.workspace, project, resource)}']")
       expect(back.text.squish).to eq(I18n.t("stored_files.details.show.back"))
+    end
+
+    it "names an undescribed recording by its kind" do
+      stored_file = create(:stored_file, kind: "audio", state: "ready", details: {})
+      sign_in(stored_file.uploader)
+
+      get details_path_for(stored_file)
+
+      expect(Nokogiri::HTML(response.body).at_css("h1").text.squish).to eq(I18n.t("stored_files.details.show.title_audio"))
+    end
+
+    it "names an undescribed video by its kind" do
+      stored_file = create(:stored_file, kind: "video", state: "ready", details: {})
+      sign_in(stored_file.uploader)
+
+      get details_path_for(stored_file)
+
+      expect(Nokogiri::HTML(response.body).at_css("h1").text.squish).to eq(I18n.t("stored_files.details.show.title_video"))
+    end
+
+    it "shows a ready recording as a named player that loads nothing until pressed, never as an image" do
+      stored_file = create(:stored_file, kind: "audio", state: "ready", details: { "duration" => 3 })
+      sign_in(stored_file.uploader)
+
+      get details_path_for(stored_file)
+
+      main = Nokogiri::HTML(response.body).at_css("main")
+      expect(main.at_css("img")).to be_nil
+      player = main.at_css("audio[controls]")
+      expect(player.attributes.transform_values(&:value).slice("preload", "src", "aria-label"))
+        .to eq("preload" => "none", "src" => stored_file_path(stored_file.signed_id(purpose: :stored_file)), "aria-label" => I18n.t("stored_files.details.show.preview_audio"))
+      expect(player.attributes.keys).not_to include("autoplay", "loop")
+    end
+
+    it "shows a ready video as a named player with its poster, inline and loading nothing until pressed, never as an image" do
+      stored_file = create(:stored_file, kind: "video", state: "ready", details: { "duration" => 3 }, width: 64, height: 36)
+      poster = ready_stored_file(parent: stored_file, workspace: stored_file.workspace, uploader: stored_file.uploader, slot: "poster")
+      sign_in(stored_file.uploader)
+
+      get details_path_for(stored_file)
+
+      main = Nokogiri::HTML(response.body).at_css("main")
+      expect(main.at_css("img")).to be_nil
+      player = main.at_css("video[controls][playsinline]")
+      expect(player.attributes.transform_values(&:value).slice("preload", "src", "poster", "aria-label", "width", "height"))
+        .to eq("preload" => "none", "src" => stored_file_path(stored_file.signed_id(purpose: :stored_file)),
+               "poster" => stored_file_path(poster.signed_id(purpose: :stored_file), size: StoredFile::DOCUMENT_SIZE),
+               "aria-label" => I18n.t("stored_files.details.show.preview_video"), "width" => "64", "height" => "36")
+      expect(player.attributes.keys).not_to include("autoplay", "loop", "muted")
+    end
+
+    it "shows no preview of a video still being prepared, since nothing is served for it yet" do
+      stored_file = create(:stored_file, kind: "video", state: "processing", details: { "duration" => 3 })
+      sign_in(stored_file.uploader)
+
+      get details_path_for(stored_file)
+
+      expect(Nokogiri::HTML(response.body).at_css("main img, main audio, main video")).to be_nil
     end
 
     it "leaves out a stored date taken no calendar holds, rather than failing" do
