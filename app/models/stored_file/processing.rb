@@ -284,7 +284,14 @@ class StoredFile < ApplicationRecord
     end
 
     # Only earlier files go, so of two replacements the later one wins whichever is ready first.
-    def release_replaced = replaced_files&.where(id: ...id)&.find_each(&:release!)
+    # A poster made for a pick the video no longer holds goes itself, so the last pick wins whichever is made first.
+    def release_replaced
+      return release! if superseded_poster?
+
+      replaced_files&.where(id: ...id)&.find_each(&:release!)
+    end
+
+    def superseded_poster? = slot == "poster" && parent_id && StoredFile.find(parent_id).edits.to_h["poster_pick"] != edits.to_h["poster_pick"]
 
     # A slot's files, or a parent's children in a slot it holds one of; nil for any other file.
     def replaced_files

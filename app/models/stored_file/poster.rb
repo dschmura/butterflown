@@ -16,29 +16,43 @@ class StoredFile < ApplicationRecord
       raise HoldsFiles::WrongKind, "a poster is an image, not #{StoredFile.kind_of_type(type) || "these bytes"}" unless kind == "video" && StoredFile.kind_of_type(type) == "image"
 
       unanalyzed = { io: upload, filename: "upload", content_type: type, identify: false, metadata: { identified: true, analyzed: true } }
-      children.create!(kind: "image", slot: "poster", uploader:, workspace:, state: "processing", upload: unanalyzed).tap { ProcessJob.perform_later(it, it.revision) }
+      with_lock do
+        pick = picked_poster!
+        children.create!(kind: "image", slot: "poster", uploader:, workspace:, state: "processing", edits: { "poster_pick" => pick }, upload: unanalyzed)
+                .tap { ProcessJob.perform_later(it, it.revision) }
+      end
     end
 
     # A second of the recording, clamped to its length; only the poster is remade, so the video's revision stays.
+    # A job already waiting reads the new second when it runs, so a burst of picks queues one frame.
     def pick_poster_frame!(seconds, by:)
       raise NotOwner unless owner && by == owner
-      raise Processing::NotAPick, "#{seconds.inspect} is not a whole second of a ready video" unless kind == "video" && state == "ready" && seconds.is_a?(Integer)
+      raise Processing::NotAPick, "#{seconds.inspect} is not a whole second of a video" unless kind == "video" && seconds.is_a?(Integer)
 
-      update!(edits: edits.merge("poster_at" => seconds.clamp(0, details.to_h["duration"].to_f.floor)))
-      PosterJob.perform_later(self)
+      with_lock do
+        raise Processing::NotAPick, "stored file #{id} is not ready" unless state == "ready"
+        refuse_unavailable!
+
+        waiting = frame_waiting?
+        picked_poster!({ "poster_at" => seconds.clamp(0, details.to_h["duration"].to_f.floor), "frame_queued_at" => waiting || Time.current.iso8601 }, frame: true)
+        PosterJob.perform_later(self) unless waiting
+        true
+      end
     end
 
-    # For PosterJob: the frame its owner picked, from the cleaned file; nothing once the video is no longer ready.
+    # For PosterJob: the frame its owner picked last, from the cleaned file; nothing once the video is no longer ready.
     def remake_poster
+      with_lock { update!(edits: edits.except("frame_queued_at")) }
       return unless state == "ready" && file.attached?
 
-      file.open { |cleaned| poster_frame_blob(cleaned.path)&.then { attach_poster(it) } }
+      file.open { |cleaned| poster_frame_blob(cleaned.path)&.then { attach_poster(it, pick: edits.to_h["frame_pick"]) } }
     end
 
     # In the transaction that makes the video ready; its own savepoint, so a poster that cannot be kept leaves the video ready.
-    def attach_poster(blob)
+    # The child carries the pick it was made for, so only the last pick's poster replaces the current one.
+    def attach_poster(blob, pick: edits.to_h["poster_pick"])
       transaction(requires_new: true) do
-        children.create!(kind: "image", slot: "poster", uploader:, workspace:, state: "processing", upload: blob)
+        children.create!(kind: "image", slot: "poster", uploader:, workspace:, state: "processing", edits: { "poster_pick" => pick }.compact, upload: blob)
                 .tap { ProcessJob.perform_later(it, it.revision) }
       end
     rescue StandardError => error
@@ -46,6 +60,17 @@ class StoredFile < ApplicationRecord
     end
 
     private
+
+    # Under the row's lock: a fresh pick, written beside the row's other edits as they are now.
+    def picked_poster!(changes = {}, frame: false)
+      SecureRandom.uuid.tap { |pick| update!(edits: edits.merge(changes, "poster_pick" => pick).merge(frame ? { "frame_pick" => pick } : {})) }
+    end
+
+    # The time a frame job was queued, while it has not started and is not stuck.
+    def frame_waiting?
+      queued = edits.to_h["frame_queued_at"]
+      queued if queued && Time.zone.parse(queued.to_s)&.after?(Processing::STUCK_AFTER.ago)
+    end
 
     # The frame as an unattached PNG blob, from the cleaned file only, never the upload; nil, reported, when it cannot be made.
     def poster_frame_blob(video_path)
