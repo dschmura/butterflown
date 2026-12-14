@@ -7,6 +7,16 @@ class StoredFile < ApplicationRecord
     class NotReprocessable < StandardError; end
     class SlowDrawing < StandardError; end
 
+    # A pick that would take a playing file offline: the media tools are off, or its file type is turned off.
+    class Unavailable < StandardError
+      attr_reader :reason
+
+      def initialize(reason)
+        @reason = reason
+        super("cannot clean again: #{reason}")
+      end
+    end
+
     STUCK_AFTER = 30.minutes
     # Kinds with a cleaner; any other is refused before its bytes are read.
     CLEANED_KINDS = %w[image pdf audio video].freeze
@@ -44,16 +54,19 @@ class StoredFile < ApplicationRecord
     def bump_revision! = increment!(:revision, touch: true)
 
     # Cleans the file again from its own sealed original under a new revision, so a job at the old one writes nothing.
+    # Under the row's lock, so another pick's edit written since this file was read is kept; the revision read first still guards.
     def reprocess!(by:, edits: {})
       raise NotOwner unless owner && by == owner
 
-      StoredFile.transaction do
+      read_at = revision
+      with_lock do
         raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
+        refuse_unavailable!
         refuse_another_video! if kind == "video"
 
-        moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision:)
-                          .update_all(state: "processing", failure: nil, revision: revision + 1, edits: self.edits.merge(edits), processing_started_at: nil, updated_at: Time.current)
-        raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{revision}" if moved.zero?
+        moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
+                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: self.edits.merge(edits), processing_started_at: nil, updated_at: Time.current)
+        raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{read_at}" if moved.zero?
 
         ProcessJob.perform_later(self, reload.revision)
       end
@@ -130,6 +143,13 @@ class StoredFile < ApplicationRecord
     end
 
     private
+
+    # Checked before a pick starts work, as the slot route checks an upload, so the file stays ready.
+    def refuse_unavailable!
+      limit = workspace_limit(kind_file_type, :size)
+      raise Unavailable.new(:file_type_turned_off) if !limit || limit.zero?
+      raise Unavailable.new(:media_unavailable) if kind.in?(RECORDING_KINDS) && !MediaTools.available?
+    end
 
     def process_copy(source, revision)
       file_type = processed_file_type(source)

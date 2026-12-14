@@ -115,6 +115,39 @@ RSpec.describe StoredFile, "reprocessing", skip: (%w[ffmpeg ffprobe exiftool per
     expect(stored_file.reload.edits).to eq("crop" => { "x" => 1 }, "poster_at" => 3)
   end
 
+  it "keeps an edit another copy of the file wrote after this one was read, changing only its own" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    StoredFile.find(stored_file.id).update!(edits: { "poster_at" => 3 })
+
+    stored_file.reprocess!(by: stored_file.uploader, edits: { "crop" => { "x" => 1 } })
+
+    expect(stored_file.reload.edits).to eq("poster_at" => 3, "crop" => { "x" => 1 })
+  end
+
+  it "refuses a recording's reprocess while the media tools are unavailable, leaving it ready with no job" do
+    switch_video_on
+    stored_file = ready_video
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }
+      .to raise_error(StoredFile::Processing::Unavailable) { expect(it.reason).to eq(:media_unavailable) }
+
+    expect(stored_file.reload).to have_attributes(state: "ready", revision: stored_file.revision)
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued.with(stored_file, anything)
+  end
+
+  it "refuses a reprocess of a file type its workspace turned off since, leaving it ready with no job" do
+    switch_video_on
+    stored_file = ready_video
+    stored_file.workspace.update!(file_limits: { "video" => { "enabled" => false } })
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }
+      .to raise_error(StoredFile::Processing::Unavailable) { expect(it.reason).to eq(:file_type_turned_off) }
+
+    expect(stored_file.reload).to have_attributes(state: "ready", revision: stored_file.revision)
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued.with(stored_file, anything)
+  end
+
   it "keeps the later of two posters when the earlier one is ready first" do
     switch_video_on
     stored_file = ready_video
