@@ -25,6 +25,25 @@ RSpec.describe "A video in a document", type: :request do
     expect(track&.attributes&.transform_values(&:value)).to eq("kind" => "captions", "src" => "/files/c", "srclang" => "en", "label" => "English")
   end
 
+  it "keeps a poster and a track's src only when each names a stored file's served path" do
+    html = %(<video poster="/files/abc?size=1280"><track kind="captions" src="/files/def"></video>) +
+           %(<video poster="https://www.gravatar.com/avatar/x"><track kind="captions" src="https://elsewhere.test/c.vtt"></video>) +
+           %(<video poster="//files/abc"><track src="/files/def/original"></video>) +
+           %(<video poster="/files/abc?size=1280&amp;next=x"><track src="/\\elsewhere.test/c.vtt"></video>)
+
+    kept = sanitized(html).css("video")
+
+    expect(kept.map { [ it["poster"], it.at_css("track")["src"] ] }).to eq([ [ "/files/abc?size=1280", "/files/def" ], [ nil, nil ], [ nil, nil ], [ nil, nil ] ])
+  end
+
+  it "drops a track's javascript: or data: src" do
+    html = %(<video><track src="javascript:steal()"><track src="data:text/vtt,WEBVTT"></video>)
+
+    tracks = sanitized(html).css("track")
+
+    expect(tracks.map { it["src"] }).to eq([ nil, nil ])
+  end
+
   it "drops what an in-document seek link would need: data attributes, ids and the controller hooks" do
     html = %(<a href="#t=12" id="chapter-1" data-controller="seek" data-action="click->seek#go" data-seek-at-value="12">0:12</a>)
 
