@@ -48,12 +48,12 @@ class StoredFile < ApplicationRecord
       raise NotOwner unless owner && by == owner
 
       StoredFile.transaction do
-        raise NotReprocessable, "stored file #{id} is not ready or failed with an original" unless state.in?(REPROCESSABLE_STATES) && original.attached?
+        raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
         refuse_another_video! if kind == "video"
 
         moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision:)
                           .update_all(state: "processing", failure: nil, revision: revision + 1, edits: self.edits.merge(edits), processing_started_at: nil, updated_at: Time.current)
-        raise NotReprocessable, "stored file #{id} moved on" if moved.zero?
+        raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{revision}" if moved.zero?
 
         ProcessJob.perform_later(self, reload.revision)
       end

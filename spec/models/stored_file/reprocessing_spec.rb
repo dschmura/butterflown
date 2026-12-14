@@ -97,6 +97,35 @@ RSpec.describe StoredFile, "reprocessing", skip: (%w[ffmpeg ffprobe exiftool per
     expect([ processing.reload.revision, unsealed.reload.state ]).to eq([ processing.revision, "failed" ])
   end
 
+  it "refuses a file another write moved on since it was read" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    StoredFile.where(id: stored_file.id).update_all(state: "processing", revision: stored_file.revision + 1)
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotReprocessable)
+
+    expect(stored_file.reload).to have_attributes(state: "processing", revision: stored_file.revision)
+  end
+
+  it "merges the edits it is given into the file's own, for the job to read" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    stored_file.update!(edits: { "crop" => { "x" => 1 } })
+
+    stored_file.reprocess!(by: stored_file.uploader, edits: { "poster_at" => 3 })
+
+    expect(stored_file.reload.edits).to eq("crop" => { "x" => 1 }, "poster_at" => 3)
+  end
+
+  it "keeps the later of two posters when the earlier one is ready first" do
+    switch_video_on
+    stored_file = ready_video
+    earlier, later = 2.times.map { processing_upload(fixture_bytes("alpha.png"), declared: "image/png", parent: stored_file, slot: "poster", uploader: stored_file.uploader).first }
+
+    earlier.process(earlier.revision)
+    later.process(later.revision)
+
+    expect(stored_file.reload.children.where(slot: "poster")).to contain_exactly(later)
+  end
+
   it "refuses anyone but the file's owner" do
     stored_file = ready_stored_file(uploader: create(:user))
 
