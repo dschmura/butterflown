@@ -76,25 +76,17 @@ module AuthenticationHelpers
         password: "SecureP@ssw0rd123!"
       }
     else
-      # Passwordless users cannot authenticate via password form; create session directly
-      # by generating a properly signed session_id cookie matching ActionDispatch's format.
-      # Mirror start_new_session_for: a just-signed-in session is active and
-      # reauth-fresh, so lifecycle/reauth gates behave as they do in production.
-      session_record = user.sessions.create!(
-        user_agent: "RSpec", ip_address: "127.0.0.1",
-        last_active_at: Time.current, reauthenticated_at: Time.current
-      )
-      env = Rails.application.env_config
-      salt = env["action_dispatch.signed_cookie_salt"]
-      secret = env["action_dispatch.key_generator"].generate_key(salt)
-      verifier = ActiveSupport::MessageVerifier.new(
-        secret,
-        digest: "SHA1",
-        serializer: ActiveSupport::MessageEncryptor::NullSerializer
-      )
-      signed_value = verifier.generate(session_record.id.to_s, purpose: "cookie.session_id")
-      cookies[:session_id] = signed_value
+      cookies[Authenticatable.session_cookie] = signed_session_cookie_for(user)
     end
+  end
+
+  # System specs whose subject is not sign-in: the browser gets the session cookie the app
+  # would set, without a page load. sign_in_via_form stays the tool when sign-in is the subject.
+  def sign_in_via_cookie(user)
+    page.driver.browser.cookies.set(
+      name: Authenticatable.session_cookie.to_s, value: signed_session_cookie_for(user),
+      url: "#{page.server_url}/", httponly: true, samesite: "Lax"
+    )
   end
 
   # Request specs: creates a user from the factory arguments, signs them in and returns them.
@@ -115,6 +107,24 @@ module AuthenticationHelpers
     create(:membership, :owner, user: user, workspace: workspace)
     sign_in_via_form(user)
     user
+  end
+
+  private
+
+  # Mirrors start_new_session_for: refuses a suspended user, and the session starts active
+  # and reauth-fresh, so lifecycle and reauth gates behave as they do after a real sign-in.
+  def signed_session_cookie_for(user)
+    raise User::SuspendedError if user.suspended?
+
+    session_record = user.sessions.create!(
+      user_agent: "RSpec", ip_address: "127.0.0.1",
+      last_active_at: Time.current, reauthenticated_at: Time.current
+    )
+    env = Rails.application.env_config
+    secret = env["action_dispatch.key_generator"].generate_key(env["action_dispatch.signed_cookie_salt"])
+    ActiveSupport::MessageVerifier
+      .new(secret, digest: "SHA1", serializer: ActiveSupport::MessageEncryptor::NullSerializer)
+      .generate(session_record.id.to_s, purpose: "cookie.#{Authenticatable.session_cookie}")
   end
 end
 
