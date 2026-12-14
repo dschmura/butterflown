@@ -298,6 +298,18 @@ A rich-text field gets attachments only when it passes its own upload route (`da
 - **Unexpected errors.** Any other error, such as a missing Active Record encryption key, raises. Solid Queue records the failed job, and the row stays `processing`.
 - **Stuck rows.** `StoredFile.stuck` is the rows still `processing` whose `processing_started_at` is more than 30 minutes old (an attempt that started and never finished), and the rows with no `processing_started_at` claimed more than `sweep_after` ago (a job that never started, such as one a lost queue dropped), measured by `updated_at`, which the stamp never moves but any other write to the row does (an owner's re-crop, say), so such a write restarts that clock. A file waiting behind a backlog is only delayed, for up to `sweep_after`. [Sweeping](#sweeping) marks them failed.
 
+### Cleaning a file again
+
+`StoredFile#reprocess!(by:, edits: {})` cleans a file again from its own sealed original, the one way to do so. The owner's picks on [the details page](#the-owners-details-page) use it, and later work that must re-read old files (extracting captions, say) is meant to use it too.
+
+- **Who and when.** `by` must be the file's `owner`, or it raises `StoredFile::NotOwner`. The file must be `ready` or `failed` with its `original` attached, or it raises `StoredFile::Processing::NotReprocessable` and nothing moves.
+- **What it writes.** In one transaction, one guarded `UPDATE ... WHERE state IN ('ready', 'failed') AND revision = ?` moves the file to `processing`, clears `failure`, moves `revision` on by one and merges `edits` into the file's own, then `StoredFile::ProcessJob` is enqueued at the new revision once that commits. A job still queued or running at the old revision writes nothing ([A later edit always wins](#processing)).
+- **Where the bytes come from.** The job reads, in order, the `upload`, else the file's own `original`, else a copy's source's original (`sealed_source`). A file with its own original was cleaned before, so a reprocess reads its own bytes, opened and checked as a copy's are, and seals them again under the same id. Everything after that is the first clean's path: details read again and merged, limits in force now, the cleaned file replaced.
+- **While it runs.** The file reads as being prepared everywhere it is drawn, and its old `file` is not served.
+- **A refusal.** The file is `failed` with its reason, as any refusal; its `original` stays, so the owner can pick again and `reprocess!` runs from `failed`.
+- **The video cap.** For a video it counts as an upload does, in the same transaction ([The video cap](#the-video-cap)): when the user the video counts against (its uploader, or for a copy its writer, `copied_by`) already has two videos waiting or processing, it raises `ActiveRecord::RecordInvalid` with `errors[:base]` holding `stored_files.videos_waiting`, and nothing moves. So no pick reaches the video queue past the cap.
+- **The poster.** A reprocessed video makes a new poster child. A parent holds one poster (`Processing::ONE_CHILD_SLOTS`): when the new one is `ready`, it releases every earlier poster of the same parent, as a slot's replacement does ([One file in a slot](#one-file-in-a-slot)). Until then the old poster stays, and if no new poster can be made, the old one is kept.
+
 ## Holding
 
 `StoredFile::Holding` gives a stored file three verbs. Each is safe on its own, and in each the caller, the holder's write, decides who may use it: these methods check the file's state, never the user.
