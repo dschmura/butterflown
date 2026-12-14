@@ -1,0 +1,113 @@
+require "rails_helper"
+
+# A video's way from upload to ready, through the real ffmpeg the video fixtures are made with.
+RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (on GitHub Actions their absence fails)") do
+  include StoredFileFixtures
+
+  before(:context) do
+    @made_videos = Dir.mktmpdir("videos")
+    system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, @made_videos, out: File::NULL, exception: true)
+  end
+
+  after(:context) { FileUtils.remove_entry(@made_videos) }
+
+  def video_bytes(name) = File.binread(File.join(@made_videos, name))
+
+  def processing_video(name, **attributes)
+    processing_upload(video_bytes(name), declared: "video/mp4", kind: "video", **attributes)
+  end
+
+  def turn_video_on
+    allow(StoredFiles.config.video).to receive(:[]).and_call_original
+    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+  end
+
+  it "refuses a video as file_type_turned_off while the app has video off, reading none of its bytes" do
+    workspaced, workspaced_revision = processing_video("phone.mov", workspace: create(:workspace))
+    alone, alone_revision = processing_video("phone.mov")
+    allow(ActiveStorage::Blob.service).to receive(:download).and_call_original
+    allow(StoredFile::VideoCleaning).to receive(:clean)
+
+    workspaced.process(workspaced_revision)
+    alone.process(alone_revision)
+
+    expect([ workspaced.reload, alone.reload ].map { it.values_at(:state, :failure) }).to all(eq(%w[failed file_type_turned_off]))
+    expect(ActiveStorage::Blob.service).not_to have_received(:download)
+    expect(StoredFile::VideoCleaning).not_to have_received(:clean)
+  end
+
+  it "makes a waiting video ready as file.mp4, upright, with its tags read before cleaning and hidden" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    stored_file.reload
+    aggregate_failures do
+      expect(stored_file).to have_attributes(state: "ready", width: 64, height: 96, shown_details: [])
+      expect(stored_file.file.blob).to have_attributes(filename: ActiveStorage::Filename.new("file.mp4"), content_type: "video/mp4")
+      expect(stored_file.file.blob.variant_records).to be_empty
+      expect(stored_file.details).to include("title" => "Planted_title", "description" => "Planted_comment")
+      expect(stored_file.upload).not_to be_attached
+    end
+  end
+
+  it "reads a video's tags from the upload before cleaning it, and only once its bytes sniff as video" do
+    turn_video_on
+    video, video_revision = processing_video("phone.mov", workspace: create(:workspace))
+    sound, sound_revision = processing_video("sound.m4a", workspace: create(:workspace))
+    order = []
+    allow(StoredFile::Details).to receive(:from_probe).and_wrap_original { |original, *args| order << :details and original.call(*args) }
+    allow(StoredFile::VideoCleaning).to receive(:clean).and_wrap_original { |original, *args, **options| order << :clean and original.call(*args, **options) }
+    probed = []
+    allow(StoredFile::MediaTools).to receive(:probe).and_wrap_original { |original, path| probed << File.binread(path) and original.call(path) }
+
+    video.process(video_revision)
+    sound.process(sound_revision)
+
+    expect(order).to eq(%i[details clean clean])
+    expect(sound.reload.failure).to eq("not_allowed")
+    expect(probed).to include(video_bytes("phone.mov")).and(satisfy { !it.include?(video_bytes("sound.m4a")) })
+  end
+
+  it "keeps the cleaned file's length, never the upload's claim" do
+    turn_video_on
+    stored_file, revision = processing_video("long_header_short.mkv", workspace: create(:workspace))
+    allow(StoredFile::MediaCleaning).to receive(:duration).and_call_original
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.details["duration"]).to be_within(0.2).of(6)
+    expect(StoredFile::MediaCleaning).to have_received(:duration).once.with(end_with(".mp4"))
+  end
+
+  it "makes a video with no sound ready, with its length" do
+    turn_video_on
+    stored_file, revision = processing_video("tracks.mov", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", failure: nil)
+    expect(stored_file.details["duration"]).to be_within(0.2).of(1)
+  end
+
+  it "refuses a file holding only sound as no_video" do
+    turn_video_on
+    stored_file, revision = processing_video("cover_only.mp4", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", failure: "no_video")
+  end
+
+  it "cleans within the workspace's own video limits" do
+    turn_video_on
+    workspace = create(:workspace, file_limits: { "video" => { "seconds" => 5, "short_side" => 720, "frames_per_second" => 24 } })
+    stored_file, revision = processing_video("tracks.mov", workspace:)
+    allow(StoredFile::VideoCleaning).to receive(:clean).and_call_original
+
+    stored_file.process(revision)
+
+    expect(StoredFile::VideoCleaning).to have_received(:clean).with(anything, seconds: 5, short_side: 720, fps: 24)
+  end
+end

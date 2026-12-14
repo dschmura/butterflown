@@ -160,20 +160,33 @@ RSpec.describe "Uploading into a file slot", type: :request do
     expect(flash[:alert]).to eq(I18n.t("stored_files.media_unavailable"))
   end
 
-  it "refuses a kind the job cannot clean, even with video turned on and the tools there" do
+  def mp4_bytes = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".b
+
+  it "refuses a video in a slot that takes video while the app has video off, keeping nothing" do
+    workspace = create(:workspace)
+    sign_in_as_owner_of(workspace)
+    holder = TestHolder.create!(workspace:)
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+
+    expect {
+      post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }
+    }.not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
+
+    expect(flash[:alert]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.video")))
+  end
+
+  it "keeps a video in a slot that takes video once the app turns video on, queued on stored_files_video" do
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace:)
     allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
     allow(StoredFiles.config.video).to receive(:[]).and_call_original
     allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
-    mp4 = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".b
 
     expect {
-      post slot_path(workspace, holder, "recording"), params: { file: upload(mp4, "video/mp4") }
-    }.not_to change { [ StoredFile.count, ActiveStorage::Blob.count ] }
-
-    expect(flash[:alert]).to eq(I18n.t("direct_uploads.type_not_allowed"))
+      post slot_path(workspace, holder, "recording"), params: { file: upload(mp4_bytes, "video/mp4") }, headers: back
+    }.to change { holder.stored_files.where(slot: "recording", kind: "video", state: "processing").count }.by(1)
+      .and have_enqueued_job(StoredFile::ProcessJob).on_queue("stored_files_video")
   end
 
   it "refuses a caption slot's file, which nothing cleans" do
