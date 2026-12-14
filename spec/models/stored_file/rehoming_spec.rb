@@ -378,8 +378,7 @@ RSpec.describe StoredFile do
       end
 
       it "is refused as not re-homable, read from nowhere, when it is over its workspace's video size" do
-        allow(StoredFiles.config.video).to receive(:[]).and_call_original
-        allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+        switch_video_on
         blob = legacy_video
         resource = resource_embedding(blob)
         resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size - 1 } })
@@ -390,8 +389,7 @@ RSpec.describe StoredFile do
       end
 
       it "is never read when its document is saved, again and again, while it is over the size" do
-        allow(StoredFiles.config.video).to receive(:[]).and_call_original
-        allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+        switch_video_on
         blob = legacy_video
         resource = resource_embedding(blob)
         resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size - 1 } })
@@ -405,8 +403,7 @@ RSpec.describe StoredFile do
       end
 
       it "is re-homed at its size, streamed in pieces rather than read whole" do
-        allow(StoredFiles.config.video).to receive(:[]).and_call_original
-        allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+        switch_video_on
         blob = legacy_video
         resource = resource_embedding(blob)
         resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size } })

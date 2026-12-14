@@ -4,6 +4,8 @@ require "rails_helper"
 
 # The editor reads its types and limits from the upload route; see /docs/developer/stored-files.
 RSpec.describe "The document editor's upload messages", type: :system do
+  include StoredFileFixtures
+
   def new_document_form(file_limits: {})
     allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
     user = create(:user)
@@ -324,14 +326,9 @@ RSpec.describe "The document editor's upload messages", type: :system do
     expect(message_region).to have_no_css("[data-slot='alert-description']", visible: :all)
   end
 
-  def video_turned_on
-    allow(StoredFiles.config.video).to receive(:[]).and_call_original
-    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
-  end
-
   # The limit is lowered to 1 MB so the file refused is small; the 500 MB default is the route's spec's to prove.
   it "refuses a video over the video limit before it uploads, with the video message, once the app has video on" do
-    video_turned_on
+    switch_video_on
     new_document_form(file_limits: { "video" => { "size" => 1.megabyte } })
     expected = I18n.t("stored_files.editor.too_large_video", name: "walkthrough.mp4", size: human_size(2.megabytes), limit: human_size(1.megabyte))
 
@@ -347,7 +344,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
   end
 
   it "takes a 25 MB video, which only the video limit holds, once the app has video on" do
-    video_turned_on
+    switch_video_on
     new_document_form
     path_requests = with_file("walkthrough.mp4", 25.megabytes) do |path|
       upload_requests do
@@ -361,7 +358,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
   end
 
   it "names a video among what it takes once the app has video on" do
-    video_turned_on
+    switch_video_on
     new_document_form(file_limits: { "pdf" => { "enabled" => false } })
 
     add_files_through_editor(Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s)

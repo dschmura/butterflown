@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Project stored file uploads", type: :request do
+  include StoredFileFixtures
+
   # Whether recordings can be cleaned depends on the machine; the refusal examples stub it false themselves.
   def media_tools_available = allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
 
@@ -373,17 +375,11 @@ RSpec.describe "Project stored file uploads", type: :request do
   end
 
   describe "a video" do
-    # Video is off by default; each example that needs it turns it on.
-    def video_switched_on
-      allow(StoredFiles.config.video).to receive(:[]).and_call_original
-      allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
-    end
-
     def videos_waiting_for(user, project) = 2.times { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace, state: "processing") }
 
     it "creates a waiting video for an MP4 declared video/mp4, named upload, while the app has video on" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       sign_in(user)
 
       upload(project, filename: "walkthrough.mp4", content_type: "video/mp4", byte_size: 30.megabytes)
@@ -397,7 +393,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "creates a waiting video for a MOV declared video/quicktime" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       sign_in(user)
 
       upload(project, filename: "clip.mov", content_type: "video/quicktime", byte_size: 1.megabyte)
@@ -417,7 +413,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "refuses a video with the media-unavailable message, writing no blob, when nothing can clean it" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       sign_in(user)
       allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
 
@@ -429,7 +425,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "refuses a video type it does not take as not allowed" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       sign_in(user)
 
       expect_no_blob_or_stored_file_created { upload(project, content_type: "video/x-msvideo", byte_size: 1.kilobyte) }
@@ -439,7 +435,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "refuses a video over the configured video size, creating nothing" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       sign_in(user)
 
       expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: StoredFiles.config.video[:size] + 1) }
@@ -449,7 +445,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "refuses a third video while the writer has two waiting or processing, storing neither blob nor file" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       videos_waiting_for(user, project)
       sign_in(user)
 
@@ -461,20 +457,19 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "never answers an insert refused for another reason as the video cap" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       sign_in(user)
       refused = StoredFile.new.tap { it.errors.add(:kind, :inclusion) }
       allow(StoredFile).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(refused))
 
-      upload(project, content_type: "video/mp4", byte_size: 1.kilobyte)
+      allow(Rails.application).to receive(:env_config).and_wrap_original { |original| original.call.merge("action_dispatch.show_exceptions" => :none) }
 
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.media_type).not_to eq("application/json")
+      expect { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }.to raise_error(ActiveRecord::RecordInvalid) { expect(it.record).to be(refused) }
     end
 
     it "still takes an image from a writer with two videos waiting" do
       user, project = project_with(role: "editor")
-      video_switched_on
+      switch_video_on
       videos_waiting_for(user, project)
       sign_in(user)
 
@@ -485,7 +480,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
     it "states video's types and size to the editor while the app has video on" do
       media_tools_available
-      video_switched_on
+      switch_video_on
 
       limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(create(:workspace))
 
@@ -503,7 +498,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "leaves video out of the editor's types, sized 0, when nothing can clean it" do
-      video_switched_on
+      switch_video_on
       allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
 
       limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(create(:workspace))
