@@ -5,6 +5,8 @@
 # (CdpHelpers, `page.driver.browser`) — the pure-Ruby CDP path.
 module AxeAccessibility
   AXE_SOURCE = Axe::Configuration.instance.jslib.freeze
+  # Top frame only: axe in a frame would widen what an audit covers.
+  AXE_PRELOAD = "if (window === window.top) {\n#{AXE_SOURCE}\n}".freeze
 
   # Ledger for the teardown audit (#912). The after(:each) hook at the bottom
   # of this file writes one entry per system example: :audited, or :blank when
@@ -29,6 +31,15 @@ module AxeAccessibility
   module VisitTracking
     def visit(*args, **kwargs)
       VISITED_EXAMPLES << RSpec.current_example.id if RSpec.current_example
+      super
+    end
+  end
+
+  # The example's first visit registers axe to load with every page: one transfer, not ~160ms per audited page.
+  # Capybara's reset clears the registration, so each example registers again.
+  module Preload
+    def visit(*args, **kwargs)
+      @__axe_preloaded ||= page.driver.browser.evaluate_on_new_document(AXE_PRELOAD) || true
       super
     end
   end
@@ -848,6 +859,7 @@ RSpec.configure do |config|
     end
 
     config.prepend AxeAccessibility::VisitTracking, type: :system
+    config.prepend AxeAccessibility::Preload, type: :system
 
     # The gate that keeps the hook above from going quiet again (#912): every
     # system example that navigated must have an :audited entry. Raising here
