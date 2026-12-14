@@ -47,7 +47,7 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
       expect(stored_file).to have_attributes(state: "ready", width: 64, height: 96, shown_details: [])
       expect(stored_file.file.blob).to have_attributes(filename: ActiveStorage::Filename.new("file.mp4"), content_type: "video/mp4")
       expect(stored_file.file.blob.variant_records).to be_empty
-      expect(stored_file.details).to include("title" => "Planted_title", "description" => "Planted_comment")
+      expect(stored_file.details).to include("title" => "Planted_title", "description" => "Planted_comment", "gps_latitude" => 12.3456, "gps_longitude" => -45.6789)
       expect(stored_file.upload).not_to be_attached
     end
   end
@@ -68,6 +68,23 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     expect(order).to eq(%i[details clean clean])
     expect(sound.reload.failure).to eq("not_allowed")
     expect(probed).to include(video_bytes("phone.mov")).and(satisfy { !it.include?(video_bytes("sound.m4a")) })
+  end
+
+  it "keeps a video's chapters as details, read from the upload, though cleaning drops them from the file" do
+    turn_video_on
+    chaptered = Dir.mktmpdir("chapters") do |directory|
+      File.write(File.join(directory, "chapters.txt"), ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Opening\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=2000\ntitle=Closing\n")
+      system("ffmpeg", "-v", "error", "-i", File.join(@made_videos, "two_audio.mp4"), "-i", File.join(directory, "chapters.txt"), "-map", "0:v", "-map", "0:a:0",
+             "-map_chapters", "1", "-c", "copy", File.join(directory, "chaptered.mp4"), exception: true)
+      File.binread(File.join(directory, "chaptered.mp4"))
+    end
+    stored_file, revision = processing_upload(chaptered, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    stored_file.reload
+    expect(stored_file.details["chapters"]).to eq([ { "start" => 0.0, "title" => "Opening" }, { "start" => 1.0, "title" => "Closing" } ])
+    expect(stored_file.shown_details).to be_empty
   end
 
   it "keeps the cleaned file's length, never the upload's claim" do
