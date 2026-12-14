@@ -474,6 +474,21 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     expect(stored_file.reload.poster).to have_attributes(kind: "image", slot: "poster").and(satisfy { it != caption })
   end
 
+  it "keeps a video's attached picture as no cover: its poster is a frame" do
+    turn_video_on
+    covered = Dir.mktmpdir("covered") do |directory|
+      system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x64:d=1", "-frames:v", "1", File.join(directory, "cover.png"), exception: true)
+      system("ffmpeg", "-v", "error", "-i", File.join(@made_videos, "two_audio.mp4"), "-i", File.join(directory, "cover.png"), "-map", "0:v", "-map", "0:a:0", "-map", "1",
+             "-c:v:0", "copy", "-c:a", "copy", "-c:v:1", "png", "-disposition:v:1", "attached_pic", File.join(directory, "covered.mp4"), exception: true)
+      File.binread(File.join(directory, "covered.mp4"))
+    end
+    stored_file, revision = processing_upload(covered, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.children.pluck(:slot)).to eq(%w[poster])
+  end
+
   it "makes no poster for a video it refuses" do
     turn_video_on
     stored_file, revision = processing_video("cover_only.mp4", workspace: create(:workspace))

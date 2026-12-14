@@ -78,6 +78,19 @@ RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe ex
     expect(sources).to be_empty
   end
 
+  it "takes no frame of a moving picture an M4A carries as its cover, only a picture flagged attached" do
+    moving = Dir.mktmpdir("moving") do |directory|
+      system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=64x36:r=10:d=1", "-f", "lavfi", "-i", "sine=duration=1", "-map", "0", "-map", "1", "-c:v", "libx264",
+             "-pix_fmt", "yuv420p", "-c:a", "aac", "-f", "mp4", "-brand", "M4A ", File.join(directory, "moving.m4a"), exception: true)
+      File.binread(File.join(directory, "moving.m4a"))
+    end
+    stored_file, revision = processing_upload(moving, declared: "audio/mp4", kind: "audio")
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", children: [])
+  end
+
   it "leaves the recording ready without a cover when its picture cannot be made, reporting why and keeping no blob" do
     stored_file, revision = processing_recording("tagged.mp3")
     failure = StoredFile::Cleaning::Refused.new(:not_allowed)
