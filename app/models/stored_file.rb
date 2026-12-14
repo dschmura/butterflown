@@ -41,6 +41,8 @@ class StoredFile < ApplicationRecord
   belongs_to :holder, polymorphic: true, optional: true
   belongs_to :uploader, class_name: "User", optional: true
   belongs_to :copied_from, class_name: "StoredFile", optional: true
+  # The writer whose save made this copy, which the video cap counts against; the uploader stays the source's.
+  belongs_to :copied_by, class_name: "User", optional: true
 
   has_one_attached :upload
   has_one_attached :file
@@ -55,7 +57,7 @@ class StoredFile < ApplicationRecord
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
   # Counted in the INSERT's own transaction, which SQLite opens IMMEDIATE, so two uploads at once cannot both pass.
-  validate :room_for_another_video, on: :create, if: -> { kind == "video" && upload.attached? }
+  validate :room_for_another_video, on: :create, if: -> { kind == "video" && (upload.attached? || copied_by) }
 
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
@@ -73,10 +75,11 @@ class StoredFile < ApplicationRecord
 
   # In any workspace: the video queue is shared by them all. See /docs/developer/stored-files.
   # Nobody is never full: a re-homed video has no uploader, and no user can make one, so it is exempt.
-  def self.videos_waiting_full?(uploader)
-    return false unless uploader
+  def self.videos_waiting_full?(user)
+    return false unless user
 
-    where(uploader:, kind: "video", state: %w[waiting processing]).count >= VIDEOS_WAITING_LIMIT
+    queued = where(kind: "video", state: %w[waiting processing])
+    queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= VIDEOS_WAITING_LIMIT
   end
 
   def owner = holder ? holder.stored_file_owner(answered_as) : uploader
@@ -150,7 +153,7 @@ class StoredFile < ApplicationRecord
   end
 
   def room_for_another_video
-    errors.add(:base, :videos_waiting, message: I18n.t("stored_files.videos_waiting", count: VIDEOS_WAITING_LIMIT)) if StoredFile.videos_waiting_full?(uploader)
+    errors.add(:base, :videos_waiting, message: I18n.t("stored_files.videos_waiting", count: VIDEOS_WAITING_LIMIT)) if StoredFile.videos_waiting_full?(copied_by || uploader)
   end
 
   def known_detail!(field, by)
