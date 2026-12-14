@@ -112,6 +112,23 @@ RSpec.describe StoredFile do
         end
       end
 
+      it "streams the blob in pieces when it retries, never reading it whole" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.update!(state: "failed", failure: "stuck")
+        whole_reads = 0
+        allow(ActiveStorage::Blob.service).to receive(:download).and_wrap_original do |original, *args, **options, &chunk|
+          whole_reads += 1 unless chunk
+          original.call(*args, **options, &chunk)
+        end
+
+        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(whole_reads).to eq(0)
+        expect(failed.reload.state).to eq("processing")
+      end
+
       it "retries in place a copy that carries the blob it came from, so the body naming the copy still names it" do
         blob = blob_from_before
         source = resource_embedding(blob)
@@ -195,7 +212,7 @@ RSpec.describe StoredFile do
         expect(stored_file.upload.content_type).to eq("application/pdf")
       end
 
-      it "refuses a blob that is neither an image nor a PDF, and makes no stored file" do
+      it "refuses a blob of no type a document upload takes, and makes no stored file" do
         blob = blob_from_before("notes", filename: "notes.txt", content_type: "text/plain")
         resource = resource_embedding(blob)
 
@@ -325,14 +342,15 @@ RSpec.describe StoredFile do
         expect(again).to eq(first)
       end
 
-      it "raises the upload validation, not NotRehomable, for a blob over the largest size a stored file keeps" do
+      it "refuses as not re-homable, reading nothing and storing nothing, a blob over its file type's size" do
         blob = blob_from_before
         resource = resource_embedding(blob)
-        allow(blob).to receive(:download).and_return("x" * (StoredFiles.largest_size + 1))
+        allow(blob).to receive(:byte_size).and_return(StoredFiles.config.image[:size] + 1)
+        allow(ActiveStorage::Blob.service).to receive(:download).and_call_original
 
-        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
-          .to raise_error(ActiveRecord::RecordInvalid)
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
         expect(StoredFile.count).to eq(0)
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
       end
 
       it "keeps the blob's own name as the file's filename detail" do
@@ -342,6 +360,67 @@ RSpec.describe StoredFile do
         stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
         expect(stored_file.reload.details).to include("filename" => "chart.jpg")
+      end
+    end
+
+    describe "a legacy video" do
+      def legacy_video = blob_from_before("video bytes", filename: "walk.mp4", content_type: "video/mp4")
+
+      def downloads_watched = allow(ActiveStorage::Blob.service).to receive(:download).and_call_original
+
+      it "is refused as not re-homable, read from nowhere, while the app has video off" do
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        downloads_watched
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
+      end
+
+      it "is refused as not re-homable, read from nowhere, when it is over its workspace's video size" do
+        allow(StoredFiles.config.video).to receive(:[]).and_call_original
+        allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size - 1 } })
+        downloads_watched
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
+      end
+
+      it "is never read when its document is saved, again and again, while it is over the size" do
+        allow(StoredFiles.config.video).to receive(:[]).and_call_original
+        allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size - 1 } })
+        downloads_watched
+        body = resource.resourceable.body.body.to_html
+
+        2.times { resource.resourceable.write(body, by: resource.created_by, workspace: resource.project.workspace) }
+
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
+        expect(resource.resourceable.stored_files).to be_empty
+      end
+
+      it "is re-homed at its size, streamed in pieces rather than read whole" do
+        allow(StoredFiles.config.video).to receive(:[]).and_call_original
+        allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size } })
+        whole_reads = 0
+        allow(ActiveStorage::Blob.service).to receive(:download).and_wrap_original do |original, *args, **options, &chunk|
+          whole_reads += 1 unless chunk
+          original.call(*args, **options, &chunk)
+        end
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(whole_reads).to eq(0)
+        expect(stored_file.reload).to have_attributes(kind: "video", uploader: nil, state: "processing")
+        expect(stored_file.upload.download).to eq("video bytes")
       end
     end
 
