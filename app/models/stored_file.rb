@@ -103,7 +103,15 @@ class StoredFile < ApplicationRecord
   # Nil keeps Lexxy's own image node, which holds the alt text and caption; a partial here makes it opaque.
   def to_editor_content_attachment_partial_path = nil
 
-  def attachable_content_type = (file.attached? && file.content_type) || (upload.attached? && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*" }.fetch(kind, "image/*")
+  def attachable_content_type
+    (file.attached? && file.content_type) || (upload.attached? && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
+  end
+
+  # A player's poster and caption tracks, from its ready children in one query; a caption is drawn once its owner shows it.
+  def player_children
+    ready = children.where(state: "ready").to_a
+    [ ready.find { it.slot == "poster" }, ready.select { it.kind == "caption" && it.edits["shown"] == true } ]
+  end
 
   # The editor draws from this url; the readers' sanitizer strips it, and no file name or size goes to the editor.
   def to_rich_text_attributes(attributes = {})

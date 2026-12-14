@@ -6,6 +6,17 @@ require "rails_helper"
 RSpec.describe "A video in a document", type: :request do
   include StoredFileFixtures
 
+  def video_in_a_document(state: "ready", caption: nil, details: { "duration" => 2.4 })
+    project = create(:project)
+    sign_in(project.created_by)
+    video = create(:stored_file, kind: "video", uploader: project.created_by, workspace: project.workspace)
+    resource = create(:resource, project:, resourceable: create(:document))
+    resource.resourceable.write(%(<action-text-attachment sgid="#{video.attachable_sgid}"#{%( caption="#{caption}") if caption}></action-text-attachment>),
+                                by: project.created_by, workspace: project.workspace)
+    video.reload.update!(state:, details:, width: 64, height: 36)
+    [ video, resource ]
+  end
+
   def sanitized(html) = Nokogiri::HTML5.fragment(ApplicationController.helpers.sanitize_action_text_content(ActionText::Content.new(html)))
 
   it "keeps a player's poster, playsinline and preload none through the readers' sanitizer" do
@@ -61,5 +72,115 @@ RSpec.describe "A video in a document", type: :request do
 
     expect(kept).not_to match(/script|onplay|onload|autoplay|loop/)
     expect(kept).to include('preload="none"')
+  end
+
+  it "draws one player the reader starts: controls, inline, nothing loaded, nothing autoplayed or looped, sized to the video" do
+    video, resource = video_in_a_document
+
+    player = page_of(resource).at_css("figure.attachment video")
+
+    expect(player.attributes.keys).to include("controls", "playsinline", "preload", "src")
+    expect(player.attributes.keys).not_to include("autoplay", "loop", "muted")
+    expect(player["preload"]).to eq("none")
+    expect(player["src"]).to eq(served_path(video))
+    expect([ player["width"], player["height"] ]).to eq(%w[64 36])
+  end
+
+  it "draws the poster child's document-sized copy as the player's poster" do
+    video, resource = video_in_a_document
+    poster = ready_stored_file(parent: video, workspace: video.workspace, uploader: video.uploader, slot: "poster")
+
+    player = page_of(resource).at_css("figure.attachment video")
+
+    expect(player["poster"]).to eq(served_path(poster, size: StoredFile::DOCUMENT_SIZE))
+  end
+
+  it "draws no poster while the poster child is still being prepared" do
+    video, resource = video_in_a_document
+    create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, slot: "poster", state: "processing")
+
+    player = page_of(resource).at_css("figure.attachment video")
+
+    expect(player.attributes.keys).not_to include("poster")
+  end
+
+  it "labels the player with visible text, the same as its title, naming no sound" do
+    _, resource = video_in_a_document
+
+    figure = page_of(resource).at_css("figure.attachment")
+
+    expect(figure.at_css("p.attachment__label").text).to eq(I18n.t("stored_files.stored_file.video", duration: "0:02"))
+    expect(figure.at_css("video")["title"]).to eq(figure.at_css("p.attachment__label").text)
+    expect(figure.at_css("p.attachment__label")["class"]).to include("text-text-body")
+  end
+
+  it "adds the writer's caption to both the label's announced text and the title" do
+    _, resource = video_in_a_document(caption: "Site visit")
+
+    figure = page_of(resource).at_css("figure.attachment")
+
+    announced = "#{I18n.t('stored_files.stored_file.video', duration: '0:02')}#{I18n.t('stored_files.stored_file.video_caption', caption: 'Site visit')}"
+    expect(figure.at_css("p.attachment__label").text).to eq(announced)
+    expect(figure.at_css("video")["title"]).to eq(announced)
+  end
+
+  it "leaves the length out of the label and title when none was read" do
+    _, resource = video_in_a_document(details: {})
+
+    figure = page_of(resource).at_css("figure.attachment")
+
+    expect(figure.at_css("video")["title"]).to eq(I18n.t("stored_files.stored_file.video_unlengthed"))
+  end
+
+  it "draws a caption track for each shown caption child, and none for a hidden one" do
+    video, resource = video_in_a_document
+    shown = create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, kind: "caption", state: "ready",
+                                 label: "English", edits: { "shown" => true })
+    create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, kind: "caption", state: "ready", label: "Hidden")
+
+    tracks = page_of(resource).css("figure.attachment video > track")
+
+    expect(tracks.map { it.attributes.transform_values(&:value) }).to eq([ { "kind" => "captions", "src" => served_path(shown), "label" => "English" } ])
+  end
+
+  it "says a video still being cleaned is being prepared, with no player" do
+    _, resource = video_in_a_document(state: "processing")
+
+    page = page_of(resource)
+
+    expect(page.at_css("figure.attachment video")).to be_nil
+    expect(page.at_css("figure.attachment .attachment__label").text).to eq(I18n.t("stored_files.stored_file.preparing_video"))
+  end
+
+  it "says a video that could not be kept could not be, with no player" do
+    _, resource = video_in_a_document(state: "failed")
+
+    page = page_of(resource)
+
+    expect(page.at_css("figure.attachment video")).to be_nil
+    expect(page.at_css("figure.attachment .attachment__label").text).to eq(I18n.t("stored_files.stored_file.failed_video"))
+  end
+
+  it "tells the editor a video with no file yet is a video" do
+    video, = video_in_a_document(state: "processing")
+
+    expect(video.attachable_content_type).to eq("video/*")
+  end
+
+  it "plays a video with no sound, named by its length with no word of sound",
+     skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH") do
+    video, resource = video_in_a_document(state: "processing", details: {})
+    Dir.mktmpdir("videos") do |made|
+      system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, made, out: File::NULL, exception: true)
+      video.upload.attach(io: File.open(File.join(made, "tracks.mov")), filename: "upload", content_type: "video/quicktime", identify: false)
+    end
+    allow(StoredFiles.config.video).to receive(:[]).and_call_original
+    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+    video.process(video.revision)
+
+    figure = page_of(resource).at_css("figure.attachment")
+
+    expect(video.reload.state).to eq("ready")
+    expect(figure.at_css("video")["title"]).to eq(I18n.t("stored_files.stored_file.video", duration: "0:01"))
   end
 end
