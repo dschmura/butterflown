@@ -91,12 +91,14 @@ en:
       too_large_svg: "%{name} is %{size}. SVG images can be up to %{limit}."
       too_large_pdf: "%{name} is %{size}. PDFs can be up to %{limit}."
       too_large_audio: "%{name} is %{size}. Recordings can be up to %{limit}."
+      too_large_video: "%{name} is %{size}. Videos can be up to %{limit}."
       type_not_allowed: "%{name} can't be added. Add %{phrase}."
       type_not_allowed_none: "%{name} can't be added."
       kinds:
         image: "an image"
         pdf: "a PDF"
         audio: "a recording"
+        video: "a video"
       kinds_sentence:
         words_connector: ", "
         two_words_connector: " or "
