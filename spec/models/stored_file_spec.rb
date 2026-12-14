@@ -164,6 +164,10 @@ RSpec.describe StoredFile do
     end
   end
 
+  it "tells the editor a video with nothing attached yet is a video" do
+    expect(build(:stored_file, kind: "video").attachable_content_type).to eq("video/*")
+  end
+
   it "says a recording's length as minutes and seconds" do
     recording = build(:stored_file, kind: "audio", details: { "duration" => 191.6 })
 
