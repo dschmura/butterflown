@@ -11,8 +11,8 @@ class StoredFile < ApplicationRecord
     "audio/wav" => "audio/x-wav", "audio/wave" => "audio/x-wav", "audio/x-wave" => "audio/x-wav", "audio/vnd.wave" => "audio/x-wav",
     "audio/aiff" => "audio/x-aiff", "audio/x-m4a" => "audio/mp4", "audio/m4a" => "audio/mp4", "audio/3gpp" => "audio/amr"
   }.freeze
-  # What the document upload route takes today; video and captions join it when a route and a cleaner exist for them.
-  UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ] + AUDIO_CONTENT_TYPES).freeze
+  # What the document upload route takes today; captions join it when a route and a cleaner exist for them.
+  UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ] + AUDIO_CONTENT_TYPES + VIDEO_CONTENT_TYPES).freeze
   CONTENT_TYPES_BY_KIND = {
     "image" => (ApplicationRecord::IMAGE_CONTENT_TYPES + [ SVG_CONTENT_TYPE ]).freeze,
     "pdf" => %w[application/pdf].freeze,
@@ -60,7 +60,7 @@ class StoredFile < ApplicationRecord
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
 
-    AUDIO_CONTENT_TYPES.include?(content_type) ? "audio" : content_type == "application/pdf" ? "pdf" : "image"
+    CONTENT_TYPES_BY_KIND.find { |_, types| types.include?(content_type) }.first
   end
 
   def self.file_type_for(content_type)
@@ -72,7 +72,12 @@ class StoredFile < ApplicationRecord
   def self.canonical_content_type(declared) = AUDIO_TYPE_ALIASES.fetch(declared, declared)
 
   # In any workspace: the video queue is shared by them all. See /docs/developer/stored-files.
-  def self.videos_waiting_full?(uploader) = where(uploader:, kind: "video", state: %w[waiting processing]).count >= VIDEOS_WAITING_LIMIT
+  # Nobody is never full: a re-homed video has no uploader, and no user can make one, so it is exempt.
+  def self.videos_waiting_full?(uploader)
+    return false unless uploader
+
+    where(uploader:, kind: "video", state: %w[waiting processing]).count >= VIDEOS_WAITING_LIMIT
+  end
 
   def owner = holder ? holder.stored_file_owner(answered_as) : uploader
 

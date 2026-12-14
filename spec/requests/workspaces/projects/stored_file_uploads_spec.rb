@@ -372,6 +372,147 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
   end
 
+  describe "a video" do
+    # Video is off by default; each example that needs it turns it on.
+    def video_switched_on
+      allow(StoredFiles.config.video).to receive(:[]).and_call_original
+      allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+    end
+
+    def videos_waiting_for(user, project) = 2.times { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace, state: "processing") }
+
+    it "creates a waiting video for an MP4 declared video/mp4, named upload, while the app has video on" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      sign_in(user)
+
+      upload(project, filename: "walkthrough.mp4", content_type: "video/mp4", byte_size: 30.megabytes)
+
+      stored_file = StoredFile.last
+      expect(response).to have_http_status(:ok)
+      expect(stored_file).to have_attributes(state: "waiting", kind: "video", uploader: user, workspace: project.workspace)
+      expect(stored_file.upload.blob.filename.to_s).to eq("upload")
+      expect(response.body).not_to include("walkthrough")
+    end
+
+    it "creates a waiting video for a MOV declared video/quicktime" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      sign_in(user)
+
+      upload(project, filename: "clip.mov", content_type: "video/quicktime", byte_size: 1.megabyte)
+
+      expect(StoredFile.last).to have_attributes(kind: "video", state: "waiting")
+    end
+
+    it "refuses a video with the turned-off refusal naming video while the app has video off, creating nothing" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.video")))
+    end
+
+    it "refuses a video with the media-unavailable message, writing no blob, when nothing can clean it" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      sign_in(user)
+      allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.media_unavailable"))
+    end
+
+    it "refuses a video type it does not take as not allowed" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "video/x-msvideo", byte_size: 1.kilobyte) }
+
+      expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.type_not_allowed"))
+    end
+
+    it "refuses a video over the configured video size, creating nothing" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: StoredFiles.config.video[:size] + 1) }
+
+      expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.too_large", max: "500 MB"))
+    end
+
+    it "refuses a third video while the writer has two waiting or processing, storing neither blob nor file" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      videos_waiting_for(user, project)
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
+    end
+
+    it "never answers an insert refused for another reason as the video cap" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      sign_in(user)
+      refused = StoredFile.new.tap { it.errors.add(:kind, :inclusion) }
+      allow(StoredFile).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(refused))
+
+      upload(project, content_type: "video/mp4", byte_size: 1.kilobyte)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).not_to eq("application/json")
+    end
+
+    it "still takes an image from a writer with two videos waiting" do
+      user, project = project_with(role: "editor")
+      video_switched_on
+      videos_waiting_for(user, project)
+      sign_in(user)
+
+      upload(project, byte_size: 1.kilobyte)
+
+      expect(StoredFile.last).to have_attributes(kind: "image")
+    end
+
+    it "states video's types and size to the editor while the app has video on" do
+      media_tools_available
+      video_switched_on
+
+      limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(create(:workspace))
+
+      expect(limits[:types]).to include("video/mp4", "video/quicktime", "video/webm")
+      expect(limits[:video]).to eq(StoredFiles.config.video[:size])
+    end
+
+    it "leaves video out of the editor's types, sized 0, while the app has video off" do
+      media_tools_available
+
+      limits = [ create(:workspace), nil ].map { Workspaces::Projects::StoredFileUploadsController.editor_limits(it) }
+
+      expect(limits.map { it[:types] }).to all(satisfy { |types| !types.intersect?(StoredFile::VIDEO_CONTENT_TYPES) })
+      expect(limits.map { it[:video] }).to eq([ 0, 0 ])
+    end
+
+    it "leaves video out of the editor's types, sized 0, when nothing can clean it" do
+      video_switched_on
+      allow(StoredFile::MediaTools).to receive(:available?).and_return(false)
+
+      limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(create(:workspace))
+
+      expect(limits[:types]).not_to include("video/mp4")
+      expect(limits[:video]).to eq(0)
+    end
+  end
+
   describe "a workspace's own file limits" do
     it "refuses an upload one byte over the workspace's lowered size, creating nothing" do
       user, project = project_with(role: "editor")
@@ -488,9 +629,9 @@ RSpec.describe "Project stored file uploads", type: :request do
       media_tools_available
       limits = Workspaces::Projects::StoredFileUploadsController.editor_limits
 
-      expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys,
+      expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES - StoredFile::VIDEO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys,
                            image: StoredFiles.config.image[:size], pdf: StoredFiles.config.pdf[:size],
-                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size])
+                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size], video: 0)
     end
 
     it "still says the type is not allowed for a type the route never takes, whatever is turned off" do
