@@ -20,6 +20,10 @@ module UploadsToSlot
 
     holder.public_send(:"replace_#{slot}!", upload: params[:file], uploader: Current.user)
     redirect_to_referer
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.is_a?(StoredFile) && error.record.errors.of_kind?(:base, :videos_waiting)
+
+    refuse_slot_upload(t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
   end
 
   private

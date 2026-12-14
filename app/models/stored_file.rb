@@ -26,6 +26,8 @@ class StoredFile < ApplicationRecord
   # Room over the largest upload for the nonce and tag the sealer adds.
   SEALING_ROOM = 1.kilobyte
   MAX_COPIES_PER_WRITE = 20
+  # One video can hold the one video worker for half an hour, so one uploader keeps at most this many waiting.
+  VIDEOS_WAITING_LIMIT = 2
 
   include Processing
   include Poster
@@ -52,6 +54,8 @@ class StoredFile < ApplicationRecord
   validates :upload, content_type: { in: ->(record) { CONTENT_TYPES_BY_KIND.fetch(record.kind, []) } }, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
+  # Counted in the INSERT's own transaction, which SQLite opens IMMEDIATE, so two uploads at once cannot both pass.
+  validate :room_for_another_video, on: :create, if: -> { kind == "video" && upload.attached? }
 
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
@@ -66,6 +70,9 @@ class StoredFile < ApplicationRecord
   end
 
   def self.canonical_content_type(declared) = AUDIO_TYPE_ALIASES.fetch(declared, declared)
+
+  # In any workspace: the video queue is shared by them all. See /docs/developer/stored-files.
+  def self.videos_waiting_full?(uploader) = where(uploader:, kind: "video", state: %w[waiting processing]).count >= VIDEOS_WAITING_LIMIT
 
   def owner = holder ? holder.stored_file_owner(answered_as) : uploader
 
@@ -114,6 +121,10 @@ class StoredFile < ApplicationRecord
     return routes.stored_file_preview_path(id) unless state == "ready"
 
     kind == "pdf" ? routes.stored_file_path(id) : routes.stored_file_path(id, size: DOCUMENT_SIZE)
+  end
+
+  def room_for_another_video
+    errors.add(:base, :videos_waiting, message: I18n.t("stored_files.videos_waiting", count: VIDEOS_WAITING_LIMIT)) if StoredFile.videos_waiting_full?(uploader)
   end
 
   def known_detail!(field, by)
