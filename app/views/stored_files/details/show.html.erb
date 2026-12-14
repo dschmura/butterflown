@@ -46,6 +46,59 @@
   <% end %>
   </div>
 
+  <% pick_errors = @pick_errors.to_h %>
+  <% pickable = @stored_file.state.in?(StoredFile::Processing::REPROCESSABLE_STATES) %>
+  <% track_kinds = pickable ? %w[audio video].select { @stored_file.tracks(it).size > 1 } : [] %>
+  <% framed = kind == "video" && @stored_file.state == "ready" %>
+  <% cover = @stored_file.children.where(slot: "cover").order(:id).last if kind == "audio" %>
+  <% drawn = track_kinds.map { "#{it}_track" } + (framed ? %w[poster_at] : []) + (cover ? %w[cover_shown] : []) %>
+  <% if drawn.any? || pick_errors.any? %>
+    <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t(".picks.heading") %></h2>
+    <p class="mt-4 text-text-body"><%= t(".picks.lede") %></p>
+    <%= ui :error_summary, heading_level: 3, class: "mt-6", items: pick_errors.map { |pick, message| { message:, href: ("#pick_#{pick}" if drawn.include?(pick)) } } %>
+    <% track_kinds.each do |stream_kind| %>
+      <% pick = "#{stream_kind}_track" %>
+      <% options = @stored_file.tracks(stream_kind).map do |stream|
+           sound = case stream["channels"] when nil then nil when 1 then t(".picks.mono") when 2 then t(".picks.stereo") else t(".picks.channels", count: stream["channels"]) end
+           [ stream["track"], [ t(".picks.track", count: stream["track"] + 1), stream["language"], sound ].compact.join(", ") ]
+         end %>
+      <%= form_with url: path, method: :patch, class: "mt-6 space-y-4", data: { focus_key: "pick-#{pick}" } do %>
+        <%= ui :form_field, id: "pick_#{pick}", label: t(".picks.#{pick}.label"), hint: t(".picks.#{pick}.hint"), error: pick_errors[pick] do |f| %>
+          <%= ui :select, name: pick, options:, selected: @stored_file.edits.to_h[pick], **f.input_attrs %>
+        <% end %>
+        <%= ui :button, t(".picks.#{pick}.submit"), type: :submit %>
+      <% end %>
+    <% end %>
+    <% if framed %>
+      <% length = @stored_file.details.to_h["duration"].to_f.floor %>
+      <%= form_with url: path, method: :patch, class: "mt-6 space-y-4", data: { focus_key: "pick-poster_at" } do %>
+        <%= ui :form_field, id: "pick_poster_at", label: t(".picks.poster_at.label"), hint: t(".picks.poster_at.hint", max: length), error: pick_errors["poster_at"] do |f| %>
+          <%= ui :input, type: "number", name: "poster_at", value: @stored_file.edits.to_h["poster_at"] || StoredFile::Poster::POSTER_SEEK.clamp(0, length),
+                min: 0, max: length, step: 1, inputmode: "numeric", class: "max-w-32", **f.input_attrs %>
+        <% end %>
+        <%= ui :button, t(".picks.poster_at.submit"), type: :submit %>
+      <% end %>
+      <div class="mt-6">
+        <%= render "stored_files/slot_field", url: stored_file_poster_path(signed_id), label: t(".picks.poster_upload"), accept: "image/*" %>
+      </div>
+    <% end %>
+    <% if cover %>
+      <% cover_shown = cover.edits.to_h["shown"] == true %>
+      <h3 class="mt-8 text-xl font-semibold text-text-heading"><%= t(".picks.cover.heading") %></h3>
+      <% if cover.state == "ready" %>
+        <%= ui :image, src: stored_file_path(cover.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first), alt: t(".picks.cover.preview"),
+              width: cover.width, height: cover.height, class: "mt-4 size-24 rounded-md border border-border object-cover" %>
+      <% else %>
+        <p class="mt-4 text-text-body"><%= t(".picks.cover.preparing") %></p>
+      <% end %>
+      <p class="mt-4 text-text-body"><%= cover_shown ? t(".picks.cover.shown") : t(".picks.cover.hidden") %></p>
+      <%= form_with url: path, method: :patch, class: "mt-4", data: { focus_key: "pick-cover_shown" } do %>
+        <%= hidden_field_tag :cover_shown, !cover_shown, id: nil %>
+        <%= ui :button, cover_shown ? t(".picks.cover.hide") : t(".picks.cover.show"), type: :submit, variant: :outline, tone: :neutral, id: "pick_cover_shown" %>
+      <% end %>
+    <% end %>
+  <% end %>
+
   <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t(".description.heading") %></h2>
   <% suggestion = details["alt"].presence %>
   <div data-controller="suggestion" data-suggestion-text-value="<%= suggestion %>"
