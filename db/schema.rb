@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_13_090000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_13_200000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -329,6 +329,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_13_090000) do
     t.integer "position"
     t.string "label"
     t.integer "parent_id"
+    t.integer "copied_by_id"
+    t.index ["copied_by_id"], name: "index_stored_files_on_copied_by_id"
     t.index ["copied_from_id"], name: "index_stored_files_on_copied_from_id"
     t.index ["holder_type", "holder_id", "slot"], name: "index_stored_files_on_holder_type_and_holder_id_and_slot"
     t.index ["parent_id"], name: "index_stored_files_on_parent_id"
@@ -476,6 +478,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_13_090000) do
   add_foreign_key "sessions", "users"
   add_foreign_key "stored_files", "stored_files", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "stored_files", "stored_files", column: "parent_id"
+  add_foreign_key "stored_files", "users", column: "copied_by_id", on_delete: :nullify
   add_foreign_key "stored_files", "users", column: "uploader_id", on_delete: :restrict
   add_foreign_key "stored_files", "workspaces"
   add_foreign_key "user_preferences", "users"
