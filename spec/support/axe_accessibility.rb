@@ -703,17 +703,16 @@ module AxeAccessibility
         (async () => {
           try {
           const html = document.documentElement;
+          // Transitions are held off for the flip, so axe reads final colours at once, never mid-flight (§2b).
+          const hold = document.createElement("style");
+          hold.textContent = "*, *::before, *::after { transition: none !important; }";
+          document.head.appendChild(hold);
           html.dataset.themeThemeValue = #{theme.to_json};
           html.classList.toggle("dark", #{(theme == "dark").to_json});
           document.cookie = "theme=#{theme};path=/;max-age=31536000;SameSite=Lax";
-          // Force reflow so the cascade recomputes.
           document.body.offsetHeight;
-          // The flip triggers `transition-colors` on many elements (150ms).
-          // Axe samples computed styles, so without awaiting these transitions
-          // we capture mid-flight interpolations and get phantom AAA failures
-          // (the §2b "surface drift" symptom). Filter to CSSTransition so we
-          // never wait on infinite CSSAnimations (e.g. animate-spin). 500ms
-          // cap is defense-in-depth against runaway transitions.
+          hold.remove();
+          // Anything still transitioning is not from the flip; the 500ms cap guards a runaway one.
           const transitions = document.getAnimations().filter(a => a instanceof CSSTransition);
           await Promise.race([
             Promise.allSettled(transitions.map(t => t.finished)),
