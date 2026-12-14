@@ -41,14 +41,15 @@ class StoredFile < ApplicationRecord
     def release! = destroy!
 
     # For another holder in this file's own workspace; the job reads this file's original and seals it again under the copy's id.
-    # Nothing is shown: the source owner chose that for the source's readers.
-    def copy_for(holder:, workspace:)
+    # Nothing is shown: the source owner chose that for the source's readers. `by`, the writer, is who the video cap counts.
+    def copy_for(holder:, workspace:, by: nil)
       # Not original.attached?, which loads the blob through Attachment's delegate_missing_to.
       raise NotCopyable, "stored file #{id} is not ready with an original" unless state == "ready" && original_attachment
       raise NotCopyable, "stored file #{id} is another workspace's" unless workspace && workspace_id == workspace.id
 
       StoredFile.transaction do
-        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits:, description:, original_content_type:, copied_from: self)
+        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits:, description:, original_content_type:, copied_from: self,
+                                  copied_by: by)
         ProcessJob.perform_later(copy, copy.revision)
         copy
       end
