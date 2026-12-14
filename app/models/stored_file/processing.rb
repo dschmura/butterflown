@@ -4,7 +4,18 @@ class StoredFile < ApplicationRecord
     extend ActiveSupport::Concern
 
     class NotWaiting < StandardError; end
+    class NotReprocessable < StandardError; end
     class SlowDrawing < StandardError; end
+
+    # A pick that would take a playing file offline: the media tools are off, or its file type is turned off.
+    class Unavailable < StandardError
+      attr_reader :reason
+
+      def initialize(reason)
+        @reason = reason
+        super("cannot clean again: #{reason}")
+      end
+    end
 
     STUCK_AFTER = 30.minutes
     # Kinds with a cleaner; any other is refused before its bytes are read.
@@ -13,6 +24,9 @@ class StoredFile < ApplicationRecord
     RECORDING_KINDS = %w[audio video].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
+    REPROCESSABLE_STATES = %w[ready failed].freeze
+    # A parent's children of which it holds one: a newer one, once ready, releases the earlier.
+    ONE_CHILD_SLOTS = %w[poster].freeze
 
     included do
       scope :stuck, -> {
@@ -38,6 +52,25 @@ class StoredFile < ApplicationRecord
     end
 
     def bump_revision! = increment!(:revision, touch: true)
+
+    # Cleans the file again from its own sealed original under a new revision, so a job at the old one writes nothing.
+    # Under the row's lock, so another pick's edit written since this file was read is kept; the revision read first still guards.
+    def reprocess!(by:, edits: {})
+      raise NotOwner unless owner && by == owner
+
+      read_at = revision
+      with_lock do
+        raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
+        refuse_unavailable!
+        refuse_another_video! if kind == "video"
+
+        moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
+                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: self.edits.merge(edits), processing_started_at: nil, updated_at: Time.current)
+        raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{read_at}" if moved.zero?
+
+        ProcessJob.perform_later(self, reload.revision)
+      end
+    end
 
     # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
     def opened_original
@@ -88,7 +121,7 @@ class StoredFile < ApplicationRecord
     def process(revision)
       return unless start_attempt(revision)
       return refuse(revision, "not_allowed") unless kind.in?(CLEANED_KINDS)
-      return refuse(revision, "no_upload") unless upload.attached? || copied_from&.original&.attached?
+      return refuse(revision, "no_upload") unless upload.attached? || sealed_source&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
       Tempfile.create("stored_file", binmode: true) do |source|
@@ -110,6 +143,13 @@ class StoredFile < ApplicationRecord
     end
 
     private
+
+    # Checked before a pick starts work, as the slot route checks an upload, so the file stays ready.
+    def refuse_unavailable!
+      limit = workspace_limit(kind_file_type, :size)
+      raise Unavailable.new(:file_type_turned_off) if !limit || limit.zero?
+      raise Unavailable.new(:media_unavailable) if kind.in?(RECORDING_KINDS) && !MediaTools.available?
+    end
 
     def process_copy(source, revision)
       file_type = processed_file_type(source)
@@ -222,10 +262,19 @@ class StoredFile < ApplicationRecord
     end
 
     # Only earlier files go, so of two replacements the later one wins whichever is ready first.
-    def release_replaced
-      return unless parent_id.nil? && holder&.holds_one_file_in?(slot)
+    def release_replaced = replaced_files&.where(id: ...id)&.find_each(&:release!)
 
-      StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil, id: ...id).find_each(&:release!)
+    # A slot's files, or a parent's children in a slot it holds one of; nil for any other file.
+    def replaced_files
+      return StoredFile.where(parent_id:, slot:) if parent_id && slot.in?(ONE_CHILD_SLOTS)
+
+      StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil) if parent_id.nil? && holder&.holds_one_file_in?(slot)
+    end
+
+    # The same count as an upload's, against whoever this video counts against once it is processing again.
+    def refuse_another_video!
+      room_for_another_video
+      raise ActiveRecord::RecordInvalid, self if errors.of_kind?(:base, :videos_waiting)
     end
 
     def refuse(revision, reason)
@@ -277,11 +326,14 @@ class StoredFile < ApplicationRecord
     def each_chunk_to_process(&)
       return upload.download(&) if upload.attached?
 
-      opened = copied_from.opened_original
+      opened = sealed_source.opened_original
       opened.each(nil, Original::CHUNK_BYTES, &)
     ensure
       opened&.close!
     end
+
+    # A file cleaned before has its own original, which a reprocess reads; a first copy has only its source's.
+    def sealed_source = original.attached? ? self : copied_from
 
     def rewound(source)
       source.flush
