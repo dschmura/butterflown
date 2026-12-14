@@ -226,8 +226,11 @@ RSpec.describe "A stored file's details page", type: :system do
     expect(page).to have_button(seek_button("1:15 Site tour"), exact: true)
     click_button chapters_toggle(:hide)
     expect(page).to have_button(seek_button("1:15"), exact: true)
-    page.execute_script("Turbo.session.refresh(location.href)")
-    expect(page).to have_text(I18n.t("stored_files.details.show.chapters.heading"))
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:morph", () => { document.documentElement.dataset.refreshMorphed = "" }, { once: true })
+      Turbo.session.refresh(location.href)
+    JS
+    expect(page).to have_css("html[data-refresh-morphed]:not([aria-busy='true'])")
 
     expect(page.evaluate_script("document.querySelector('[data-chapters-target=list]').hidden")).to be(false)
     expect(page).to have_button(seek_button("0:00"), exact: true).and have_button(seek_button("1:15"), exact: true)
