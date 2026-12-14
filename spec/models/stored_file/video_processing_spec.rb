@@ -147,6 +147,120 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     expect(StoredFile::Cleaning).to have_received(:clean_image).once
   end
 
+  # The bytes of each file a poster frame was taken from.
+  def poster_sources
+    sources = []
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+      sources << File.binread(source) if args.include?("image2")
+      original.call(source, output, args)
+    end
+    sources
+  end
+
+  def ready_video(name = "phone.mov")
+    stored_file, revision = processing_video(name, workspace: create(:workspace))
+    perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
+    stored_file.reload
+  end
+
+  it "remakes only the poster, at the second its owner picks, from the cleaned file, on the video queue, leaving the video's revision" do
+    turn_video_on
+    stored_file = ready_video
+    old_poster = stored_file.poster
+    seeks = poster_seeks
+
+    stored_file.pick_poster_frame!(1, by: stored_file.uploader)
+
+    expect(StoredFile::PosterJob).to have_been_enqueued.on_queue("stored_files_video").with(stored_file)
+    perform_enqueued_jobs(only: StoredFile::PosterJob)
+    perform_enqueued_jobs(only: StoredFile::ProcessJob)
+    expect(stored_file.reload).to have_attributes(state: "ready", revision: stored_file.revision, edits: { "poster_at" => 1 })
+    expect(seeks).to eq([ [ nil, "1" ] ])
+    expect(stored_file.children.where(slot: "poster")).to contain_exactly(have_attributes(state: "ready").and(satisfy { it.id > old_poster.id }))
+  end
+
+  it "takes a picked frame from the cleaned file, never the original" do
+    turn_video_on
+    stored_file = ready_video
+    sources = poster_sources
+
+    stored_file.pick_poster_frame!(0, by: stored_file.uploader)
+    perform_enqueued_jobs(only: StoredFile::PosterJob)
+
+    expect(sources).to eq([ stored_file.file.download ])
+  end
+
+  it "clamps a picked second to the recording's length" do
+    turn_video_on
+    stored_file = ready_video
+
+    picked = [ 99, -5 ].map { stored_file.pick_poster_frame!(it, by: stored_file.uploader) && stored_file.reload.edits["poster_at"] }
+
+    expect(picked).to eq([ 2, 0 ])
+  end
+
+  it "takes the picture's last whole second for a pick at its end" do
+    turn_video_on
+    stored_file = ready_video
+    seeks = poster_seeks
+
+    stored_file.pick_poster_frame!(2, by: stored_file.uploader)
+    perform_enqueued_jobs(only: StoredFile::PosterJob)
+
+    expect(seeks).to eq([ [ nil, "1" ] ])
+  end
+
+  it "refuses a second that is not a whole number, anyone but the owner, and a video not ready, writing nothing" do
+    turn_video_on
+    stored_file = ready_video
+    preparing = create(:stored_file, kind: "video", state: "processing")
+
+    expect { stored_file.pick_poster_frame!("1", by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotAPick)
+    expect { stored_file.pick_poster_frame!(1.5, by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotAPick)
+    expect { stored_file.pick_poster_frame!(1, by: create(:user)) }.to raise_error(StoredFile::NotOwner)
+    expect { preparing.pick_poster_frame!(1, by: preparing.uploader) }.to raise_error(StoredFile::Processing::NotAPick)
+
+    expect([ stored_file.reload.edits, preparing.reload.edits ]).to eq([ {}, {} ])
+    expect(StoredFile::PosterJob).not_to have_been_enqueued
+  end
+
+  it "keeps the later of two quick picks" do
+    turn_video_on
+    stored_file = ready_video
+    seeks = poster_seeks
+
+    stored_file.pick_poster_frame!(0, by: stored_file.uploader)
+    stored_file.pick_poster_frame!(1, by: stored_file.uploader)
+    perform_enqueued_jobs(only: StoredFile::PosterJob)
+    perform_enqueued_jobs(only: StoredFile::ProcessJob)
+
+    expect(seeks.map(&:last)).to eq(%w[1 1])
+    expect(stored_file.reload.children.where(slot: "poster").pluck(:state)).to eq(%w[ready])
+  end
+
+  it "makes no poster for a video that is no longer ready when the job runs" do
+    turn_video_on
+    stored_file = ready_video
+    stored_file.pick_poster_frame!(1, by: stored_file.uploader)
+    StoredFile.where(id: stored_file.id).update_all(state: "processing")
+
+    perform_enqueued_jobs(only: StoredFile::PosterJob)
+
+    expect(stored_file.reload.children.where(slot: "poster").count).to eq(1)
+  end
+
+  it "takes the picked second when the video is cleaned again" do
+    turn_video_on
+    stored_file = ready_video
+    stored_file.update!(edits: { "poster_at" => 0 })
+    seeks = poster_seeks
+
+    stored_file.reprocess!(by: stored_file.uploader)
+    stored_file.process(stored_file.reload.revision)
+
+    expect(seeks).to eq([ %w[cleaned 0] ])
+  end
+
   it "takes the first frame of a video shorter than a second" do
     turn_video_on
     stored_file, revision = processing_video("uhd.mp4", workspace: create(:workspace))

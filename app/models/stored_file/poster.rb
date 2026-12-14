@@ -10,6 +10,22 @@ class StoredFile < ApplicationRecord
 
     def poster = children.find_by(slot: "poster")
 
+    # A second of the recording, clamped to its length; only the poster is remade, so the video's revision stays.
+    def pick_poster_frame!(seconds, by:)
+      raise NotOwner unless owner && by == owner
+      raise Processing::NotAPick, "#{seconds.inspect} is not a whole second of a ready video" unless kind == "video" && state == "ready" && seconds.is_a?(Integer)
+
+      update!(edits: edits.merge("poster_at" => seconds.clamp(0, details.to_h["duration"].to_f.floor)))
+      PosterJob.perform_later(self)
+    end
+
+    # For PosterJob: the frame its owner picked, from the cleaned file; nothing once the video is no longer ready.
+    def remake_poster
+      return unless state == "ready" && file.attached?
+
+      file.open { |cleaned| poster_frame_blob(cleaned.path)&.then { attach_poster(it) } }
+    end
+
     # In the transaction that makes the video ready; its own savepoint, so a poster that cannot be kept leaves the video ready.
     def attach_poster(blob)
       transaction(requires_new: true) do
@@ -35,9 +51,12 @@ class StoredFile < ApplicationRecord
       poster_failed(error)
     end
 
+    # The owner's pick, else a second in; past the picture's end, its last whole second.
     def poster_seek(video_path)
       picture = MediaCleaning.streams_of(MediaTools.probe(video_path), "video").first.to_h
-      Float(picture["duration"], exception: false).to_f >= POSTER_SEEK ? POSTER_SEEK : 0
+      length = Float(picture["duration"], exception: false).to_f
+      seek = edits.to_h["poster_at"] || POSTER_SEEK
+      seek < length ? seek : [ length.ceil - 1, 0 ].max
     end
 
     def poster_failed(error, blob = nil)

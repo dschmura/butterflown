@@ -161,6 +161,15 @@ Once a video is cleaned, processing takes its poster from the cleaned MP4, never
 - **A poster never fails its video.** A frame that cannot be made (a refusal, a cell that is restarting, a full disk, an empty PNG) or a child record that cannot be kept leaves the video `ready` without a poster: nothing is retried, the frame's blob is purged, and the error is reported (`Rails.error.report`, source `stored_file.poster`). A run that loses the row (an edit moved the video on) purges the frame with the video's own blobs. A refused video makes no poster. A workspace with images turned off refuses the poster as `file_type_turned_off`; the video stays ready without one.
 - **A video with no sound,** recorded so or left silent by a hostile file whose sound never reached the output, is ready like any other, keeps its container's length, and gets its poster the same way; whatever plays it must expect no sound.
 
+### Another frame
+
+The owner can pick which second of a ready video its poster is taken from ("Use another frame" on [the details page](#the-owners-details-page)).
+
+- **The pick.** `pick_poster_frame!(seconds, by:)` stores `edits["poster_at"]`, a whole number of seconds clamped to `0` through the recording's length (`details["duration"]`, rounded down), and enqueues `StoredFile::PosterJob` on `stored_files_video`. `by` must be the `owner` (else `StoredFile::NotOwner`); a second that is not an `Integer`, or a file that is not a `ready` video, raises `StoredFile::Processing::NotAPick` and writes nothing. The video's `revision` does not move, so nothing about the video itself is cleaned again.
+- **The job.** `remake_poster` opens the cleaned `file` (never the original) and takes the frame exactly as processing does, then `attach_poster` makes the new poster child through the image path. A video no longer `ready` when the job runs (being cleaned again, say) gets no frame from it; the reprocess makes its own poster at the picked second.
+- **Which second.** Processing and the job seek to `edits["poster_at"]`, else a second in. A seek at or past the picture's own end (a picture shorter than its sound, or a pick at the very end) takes its last whole second instead, so the frame is never empty.
+- **Two picks.** Each job reads the pick when it runs, and each makes a newer child; the newest child, once ready, releases the older ones ([Cleaning a file again](#cleaning-a-file-again)), so the later pick wins and the old poster stays until the new one is ready.
+
 ### Sizing the video queue
 
 A video is processed on `stored_files_video`, a worker of its own with one thread (`StoredFile::ProcessJob::QUEUES`, `config/queue.yml`), so one video at a time, beside one recording of sound on `stored_files_media` and one image or PDF on `stored_files`. These numbers were measured on a Mac (Apple Silicon, Homebrew ffmpeg 9.1, cleaning's `-threads 2`), not on Linux: **Linux numbers for the host the cell runs on are still owed**, and the half hour below is worked out from the deadline and the retry, not measured. Sizes are in MiB.
