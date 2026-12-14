@@ -18,23 +18,22 @@ module StimulusReady
     super.tap { wait_for_stimulus_controllers }
   end
 
-  # Raises rather than returning false. A synchronization barrier that times
-  # out silently is indistinguishable from one that succeeded, and the caller
-  # below discards the return value — so before this, an exhausted wait and a
-  # satisfied one looked identical (panel audit, 2026-08-26). The message names
-  # the identifiers still unconnected, because with lazyLoadControllersFrom
-  # "not connected" covers both "module still fetching" and "identifier will
-  # never register" (a typo'd data-controller), and only the list distinguishes
-  # them.
-  def wait_for_stimulus_controllers(attempts: 25, interval: 0.1)
-    attempts.times do
-      return true if all_stimulus_controllers_connected?
+  # Waits as long as Capybara would, then raises naming what never connected: a typo'd
+  # data-controller and a slow module fetch look alike until the list tells them apart.
+  def wait_for_stimulus_controllers(interval: 0.1)
+    budget = Capybara.default_max_wait_time
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + budget
+
+    until all_stimulus_controllers_connected?
+      if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
+        raise "Stimulus controllers never connected after #{budget}s: " \
+              "#{unconnected_stimulus_identifiers.join(", ")} (page: #{page.current_path})"
+      end
 
       sleep interval
     end
 
-    raise "Stimulus controllers never connected after #{(attempts * interval).round(1)}s: " \
-          "#{unconnected_stimulus_identifiers.join(", ")} (page: #{page.current_path})"
+    true
   end
 
   private
