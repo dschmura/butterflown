@@ -28,7 +28,7 @@ class RichTextUploadsController < DirectUploadsController
     verify_authorized
     @holding_workspace = upload_workspace or raise "#{self.class}#upload_workspace answered no workspace"
     return refuse_file_type_turned_off if CONTENT_TYPES.include?(blob_args[:content_type]) && !file_type_size
-    return render json: { error: t("stored_files.media_unavailable") }, status: :unprocessable_content if recording_without_cleaner?
+    return render json: { error: StoredFiles.media_unavailable_sentence(StoredFile.file_type_for(blob_args[:content_type])) }, status: :unprocessable_content if recording_without_cleaner?
 
     # One transaction, so a video refused at its insert takes its blob's row with it.
     StoredFile.transaction { super }
@@ -55,7 +55,7 @@ class RichTextUploadsController < DirectUploadsController
   def refuse_file_type_turned_off
     file_type = StoredFile.file_type_for(blob_args[:content_type])
     off = file_type == :svg && !self.class.limits_for(@holding_workspace)[:image] ? :image : file_type
-    render json: { error: t("stored_files.file_type_turned_off", file_type: t("stored_files.limits.file_types.#{off}")) }, status: :unprocessable_content
+    render json: { error: StoredFiles.turned_off_sentence(off) }, status: :unprocessable_content
   end
 
   # The blob is identified and analyzed up front: attaching would otherwise read bytes the browser has not PUT yet.
