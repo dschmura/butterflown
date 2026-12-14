@@ -85,6 +85,23 @@ RSpec.describe StoredFile do
         ready_stored_file(workspace:, details: { "filename" => "figure.jpg" }, shown_details: [ "filename" ], edits: { "crop" => { "x" => 0, "y" => 0, "w" => 4, "h" => 4 } }, description: "A figure")
       end
 
+      it "refuses to copy a video for no one, creating nothing, so no copy can pass the video cap uncounted" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "video") }
+
+        expect { source.copy_for(holder: create(:user), workspace:) }.to raise_error(ArgumentError).and(change(StoredFile, :count).by(0))
+      end
+
+      it "copies a video for the writer it names, counting it against them" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "video") }
+        writer = create(:user)
+
+        copy = source.copy_for(holder: create(:user), workspace:, by: writer)
+
+        expect(copy).to have_attributes(kind: "video", copied_by: writer)
+      end
+
       it "makes a new processing file for the holder, with what the source says about itself" do
         workspace = create(:workspace)
         source = copyable(workspace)

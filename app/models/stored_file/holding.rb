@@ -46,6 +46,7 @@ class StoredFile < ApplicationRecord
       # Not original.attached?, which loads the blob through Attachment's delegate_missing_to.
       raise NotCopyable, "stored file #{id} is not ready with an original" unless state == "ready" && original_attachment
       raise NotCopyable, "stored file #{id} is another workspace's" unless workspace && workspace_id == workspace.id
+      raise ArgumentError, "a video's copy names the writer the video cap counts it against (by:)" if kind == "video" && by.nil?
 
       StoredFile.transaction do
         copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits:, description:, original_content_type:, copied_from: self,
