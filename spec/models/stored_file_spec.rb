@@ -124,6 +124,29 @@ RSpec.describe StoredFile do
     expect(StoredFile::UPLOAD_CONTENT_TYPES).to include(*StoredFile::AUDIO_CONTENT_TYPES)
   end
 
+  describe "#seekable_chapters" do
+    def chapters = [ { "start" => 0.0, "title" => "Opening" }, "not a chapter", 5, { "start" => -1 }, { "start" => 75.5, "title" => "Site tour" } ]
+
+    it "answers each readable chapter's start and its time alone while the owner keeps the chapters hidden" do
+      video = build(:stored_file, kind: "video", state: "ready", details: { "chapters" => chapters })
+
+      expect(video.seekable_chapters).to eq([ [ 0.0, "0:00" ], [ 75.5, "1:15" ] ])
+    end
+
+    it "adds each title once the owner shows the chapters" do
+      recording = build(:stored_file, kind: "audio", state: "ready", details: { "chapters" => chapters }, shown_details: [ "chapters" ])
+
+      expect(recording.seekable_chapters).to eq([ [ 0.0, "0:00 Opening" ], [ 75.5, "1:15 Site tour" ] ])
+    end
+
+    it "answers none for a recording not yet ready, or for an image" do
+      unready = build(:stored_file, kind: "video", state: "processing", details: { "chapters" => chapters })
+      image = build(:stored_file, kind: "image", state: "ready", details: { "chapters" => chapters })
+
+      expect([ unready.seekable_chapters, image.seekable_chapters ]).to eq([ [], [] ])
+    end
+  end
+
   it "says a recording's length as minutes and seconds" do
     recording = build(:stored_file, kind: "audio", details: { "duration" => 191.6 })
 
