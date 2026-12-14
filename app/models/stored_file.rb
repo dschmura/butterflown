@@ -11,8 +11,8 @@ class StoredFile < ApplicationRecord
     "audio/wav" => "audio/x-wav", "audio/wave" => "audio/x-wav", "audio/x-wave" => "audio/x-wav", "audio/vnd.wave" => "audio/x-wav",
     "audio/aiff" => "audio/x-aiff", "audio/x-m4a" => "audio/mp4", "audio/m4a" => "audio/mp4", "audio/3gpp" => "audio/amr"
   }.freeze
-  # What the document upload route takes today; video and captions join it when a route and a cleaner exist for them.
-  UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ] + AUDIO_CONTENT_TYPES).freeze
+  # What the document upload route takes today; captions join it when a route and a cleaner exist for them.
+  UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ] + AUDIO_CONTENT_TYPES + VIDEO_CONTENT_TYPES).freeze
   CONTENT_TYPES_BY_KIND = {
     "image" => (ApplicationRecord::IMAGE_CONTENT_TYPES + [ SVG_CONTENT_TYPE ]).freeze,
     "pdf" => %w[application/pdf].freeze,
@@ -60,7 +60,10 @@ class StoredFile < ApplicationRecord
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
 
-    AUDIO_CONTENT_TYPES.include?(content_type) ? "audio" : content_type == "application/pdf" ? "pdf" : "image"
+    return "audio" if AUDIO_CONTENT_TYPES.include?(content_type)
+    return "video" if VIDEO_CONTENT_TYPES.include?(content_type)
+
+    content_type == "application/pdf" ? "pdf" : "image"
   end
 
   def self.file_type_for(content_type)

@@ -117,11 +117,9 @@ RSpec.describe StoredFile do
     expect(image).not_to be_valid
   end
 
-  it "keeps video and caption types out of what the document upload route takes, and takes audio" do
-    media = [ *StoredFile::VIDEO_CONTENT_TYPES, *StoredFile::CAPTION_CONTENT_TYPES ]
-
-    expect(StoredFile::UPLOAD_CONTENT_TYPES).not_to include(*media)
-    expect(StoredFile::UPLOAD_CONTENT_TYPES).to include(*StoredFile::AUDIO_CONTENT_TYPES)
+  it "keeps caption types out of what the document upload route takes, and takes audio and video" do
+    expect(StoredFile::UPLOAD_CONTENT_TYPES).not_to include(*StoredFile::CAPTION_CONTENT_TYPES)
+    expect(StoredFile::UPLOAD_CONTENT_TYPES).to include(*StoredFile::AUDIO_CONTENT_TYPES, *StoredFile::VIDEO_CONTENT_TYPES)
   end
 
   describe "#seekable_chapters" do

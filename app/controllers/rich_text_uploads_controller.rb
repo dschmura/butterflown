@@ -5,17 +5,19 @@
 class RichTextUploadsController < DirectUploadsController
   CONTENT_TYPES = StoredFile::UPLOAD_CONTENT_TYPES
 
+  RECORDINGS = %i[audio video].freeze
+
   def self.limits_for(workspace)
-    return StoredFiles.config.slice(:image, :pdf, :svg, :audio).transform_values { it[:size] } unless workspace
+    return StoredFiles.config.slice(:image, :pdf, :svg, *RECORDINGS).transform_values { it[:enabled] != false && it[:size] } unless workspace
 
     image = workspace.file_limit(:image, :size)
     { image:, pdf: workspace.file_limit(:pdf, :size), svg: image && workspace.file_limit(:svg, :size),
-      audio: workspace.file_limit(:audio, :size) }
+      **RECORDINGS.index_with { workspace.file_limit(it, :size) } }
   end
 
   def self.editor_limits(workspace = nil)
     limits = limits_for(workspace)
-    limits[:audio] = false unless StoredFile::MediaTools.available?
+    RECORDINGS.each { limits[it] = false } unless StoredFile::MediaTools.available?
     types = (CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys).select do |type|
       limits[StoredFile.file_type_for(StoredFile.canonical_content_type(type))]
     end
@@ -28,7 +30,12 @@ class RichTextUploadsController < DirectUploadsController
     return refuse_file_type_turned_off if CONTENT_TYPES.include?(blob_args[:content_type]) && !file_type_size
     return render json: { error: t("stored_files.media_unavailable") }, status: :unprocessable_content if recording_without_cleaner?
 
-    super
+    # One transaction, so a video refused at its insert takes its blob's row with it.
+    ActiveRecord::Base.transaction { super }
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.is_a?(StoredFile) && error.record.errors.of_kind?(:base, :videos_waiting)
+
+    render json: { error: t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT) }, status: :unprocessable_content
   end
 
   private
@@ -43,7 +50,7 @@ class RichTextUploadsController < DirectUploadsController
 
   def file_type_size = self.class.limits_for(@holding_workspace)[StoredFile.file_type_for(blob_args[:content_type])]
 
-  def recording_without_cleaner? = StoredFile.kind_for(blob_args[:content_type]) == "audio" && !StoredFile::MediaTools.available?
+  def recording_without_cleaner? = StoredFile.file_type_for(blob_args[:content_type]).in?(RECORDINGS) && !StoredFile::MediaTools.available?
 
   def refuse_file_type_turned_off
     file_type = StoredFile.file_type_for(blob_args[:content_type])
