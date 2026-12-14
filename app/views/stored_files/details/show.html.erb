@@ -61,12 +61,13 @@
             <% value = details[field] %>
             <% taken_on = StoredFile::Details.date(value) if field == "taken_at" %>
             <% next if field == "taken_at" && !taken_on %>
+            <% values = field == "chapters" ? Array(value).filter_map { StoredFile::Details.chapter_label(it) } : Array(value) %>
             <% name = t("stored_files.details.fields.#{field}") %>
             <% shown = @stored_file.shown_details.include?(field) %>
             <tr class="border-t border-border">
               <th scope="row" class="px-4 py-3 text-left font-medium text-text-heading"><%= name %></th>
               <td class="px-4 py-3 text-text-body break-words">
-                <%= taken_on ? tag.time(l(taken_on, format: :long), datetime: taken_on.iso8601) : Array(value).join(", ") %>
+                <%= taken_on ? tag.time(l(taken_on, format: :long), datetime: taken_on.iso8601) : values.join(", ") %>
               </td>
               <td class="px-4 py-3">
                 <% if shown %>

@@ -91,6 +91,17 @@ RSpec.describe "A stored file's details", type: :request do
       expect(Nokogiri::HTML(response.body).css("tbody th").map { it.text.strip }).to eq([ I18n.t("stored_files.details.fields.gps_latitude") ])
     end
 
+    it "shows a recording's chapters by their start on the clock and their title" do
+      stored_file = create(:stored_file, uploader: create(:user), state: "ready", kind: "video",
+                                         details: { "chapters" => [ { "start" => 0.0, "title" => "Opening" }, { "start" => 75.5 } ] })
+      sign_in(stored_file.uploader)
+
+      get details_path_for(stored_file)
+
+      row = Nokogiri::HTML(response.body).css("tbody tr").find { it.at_css("th").text.strip == I18n.t("stored_files.details.fields.chapters") }
+      expect(row.css("td").first.text.strip).to eq("0:00 Opening, 1:15")
+    end
+
     it "is not found for a reader who may see the file" do
       logo = workspace_logo(uploader: create(:user))
       sign_in(reader_of(logo))
