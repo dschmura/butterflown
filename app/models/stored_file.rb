@@ -118,10 +118,12 @@ class StoredFile < ApplicationRecord
     end
   end
 
+  PlayerChildren = Data.define(:poster, :captions)
+
   # A player's poster and caption tracks, from its ready children in one query; a caption is drawn once its owner shows it.
   def player_children
     ready = children.where(state: "ready").to_a
-    [ ready.find { it.slot == "poster" }, ready.select { it.kind == "caption" && it.edits["shown"] == true } ]
+    PlayerChildren.new(poster: ready.find { it.slot == "poster" }, captions: ready.select { it.kind == "caption" && it.edits["shown"] == true })
   end
 
   # The editor draws from this url; the readers' sanitizer strips it, and no file name or size goes to the editor.

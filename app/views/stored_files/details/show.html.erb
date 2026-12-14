@@ -25,14 +25,8 @@
     <% when "audio" %>
       <audio controls preload="none" class="mt-6 w-full" src="<%= stored_file_path(signed_id) %>" aria-label="<%= t(".preview_audio") %>" data-chapters-target="player"></audio>
     <% when "video" %>
-      <% poster, captions = @stored_file.player_children %>
-      <%= tag.video controls: true, preload: "none", playsinline: true, class: "mt-6 h-auto w-full rounded-md border border-border", src: stored_file_path(signed_id),
-            poster: (stored_file_path(poster.signed_id(purpose: :stored_file), size: StoredFile::DOCUMENT_SIZE) if poster),
-            width: @stored_file.width, height: @stored_file.height, aria: { label: t(".preview_video") }, data: { chapters_target: "player" } do %>
-        <% captions.each do |track| %>
-          <%= tag.track kind: "captions", src: stored_file_path(track.signed_id(purpose: :stored_file)), label: track.label.presence || t("stored_files.stored_file.captions") %>
-        <% end %>
-      <% end %>
+      <%= render "stored_files/video_player", stored_file: @stored_file,
+            attributes: { class: "mt-6 h-auto w-full rounded-md border border-border", aria: { label: t(".preview_video") }, data: { chapters_target: "player" } } %>
     <% end %>
   <% end %>
   <p class="mt-4 text-text-body"><%= t(".lede") %></p>
