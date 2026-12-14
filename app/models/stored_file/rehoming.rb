@@ -38,7 +38,7 @@ class StoredFile < ApplicationRecord
       # lock, so two callers never both make one.
       def rehome_blob!(blob, holder:)
         raise NotRehomable, "only a document is re-homed onto, not a #{holder.class.name}" unless holder.is_a?(Document)
-        raise NotRehomable, "blob #{blob.id} is #{blob.content_type}, neither an image nor a PDF" unless kind_for(blob.content_type)
+        raise NotRehomable, "blob #{blob.id} is #{blob.content_type}, no type a document upload takes" unless kind_for(blob.content_type)
 
         rehomed_from(blob, holder) || create_rehomed(blob, holder)
       end

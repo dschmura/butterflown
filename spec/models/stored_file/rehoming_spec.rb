@@ -212,7 +212,7 @@ RSpec.describe StoredFile do
         expect(stored_file.upload.content_type).to eq("application/pdf")
       end
 
-      it "refuses a blob that is neither an image nor a PDF, and makes no stored file" do
+      it "refuses a blob of no type a document upload takes, and makes no stored file" do
         blob = blob_from_before("notes", filename: "notes.txt", content_type: "text/plain")
         resource = resource_embedding(blob)
 
