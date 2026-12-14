@@ -7,8 +7,9 @@ RSpec.describe "A stored file's picks on its details page", type: :system do
   def two_of_each = [ { "kind" => "video", "track" => 0 }, { "kind" => "video", "track" => 1 }, { "kind" => "audio", "track" => 0, "language" => "eng", "channels" => 2 },
                       { "kind" => "audio", "track" => 1, "language" => "fre", "channels" => 6 } ]
 
-  def owner_on_a_video_with_two_of_each
-    video = create(:stored_file, kind: "video", state: "ready", width: 64, height: 36, details: { "duration" => 12, "streams" => two_of_each })
+  def owner_on_a_video_with_two_of_each(state: "ready", failure: nil)
+    switch_video_on
+    video = create(:stored_file, kind: "video", state:, failure:, width: 64, height: 36, details: { "duration" => 12, "streams" => two_of_each })
     video.original.attach(io: StringIO.new("sealed"), filename: "original", content_type: "application/octet-stream")
     ready_stored_file(parent: video, workspace: video.workspace, uploader: video.uploader, slot: "poster")
     sign_in_via_form(video.uploader)
@@ -21,22 +22,34 @@ RSpec.describe "A stored file's picks on its details page", type: :system do
   it "offers a video's sound and picture tracks, another frame and a poster upload, passing AAA in both themes" do
     owner_on_a_video_with_two_of_each
 
-    expect(page).to have_select(picks("audio_track.label"), options: [ "#{I18n.t('stored_files.details.show.picks.track', count: 1)}, eng, #{picks('stereo')}",
+    expect(page).to have_select(picks("audio_track.label"), selected: picks("as_uploaded"), options: [ picks("as_uploaded"), "#{I18n.t('stored_files.details.show.picks.track', count: 1)}, eng, #{picks('stereo')}",
                                                                       "#{I18n.t('stored_files.details.show.picks.track', count: 2)}, fre, #{I18n.t('stored_files.details.show.picks.channels', count: 6)}" ])
-    expect(page).to have_select(picks("video_track.label"), options: [ I18n.t("stored_files.details.show.picks.track", count: 1), I18n.t("stored_files.details.show.picks.track", count: 2) ])
+    expect(page).to have_select(picks("video_track.label"), options: [ picks("as_uploaded"), I18n.t("stored_files.details.show.picks.track", count: 1), I18n.t("stored_files.details.show.picks.track", count: 2) ])
     expect(page).to have_field(picks("poster_at.label"), type: "number", with: "1")
     expect(page).to have_field(picks("poster_upload"), type: "file")
     expect_aaa_in_both_themes
   end
 
-  it "prepares the video again with the track the owner picks, and says so" do
+  it "prepares the video again with the track the owner picks, says so in a status that takes focus, and hides the picks, passing AAA in both themes" do
     video = owner_on_a_video_with_two_of_each
 
     select "#{I18n.t('stored_files.details.show.picks.track', count: 2)}, fre, #{I18n.t('stored_files.details.show.picks.channels', count: 6)}", from: picks("audio_track.label")
     click_button picks("audio_track.submit")
 
     expect(page).to have_text(I18n.t("stored_files.details.update.track_picked"))
+    expect(page).to have_css("#picks-status[role='status']", text: picks("preparing"), focused: true)
+    expect(page).to have_no_select(picks("audio_track.label"))
+    expect(page).to have_no_field(picks("poster_at.label"))
     expect(video.reload).to have_attributes(state: "processing", edits: { "audio_track" => 1 })
+    expect_aaa_in_both_themes
+  end
+
+  it "shows a failed video's reason and its track pickers again, passing AAA in both themes" do
+    owner_on_a_video_with_two_of_each(state: "failed", failure: "too_long")
+
+    expect(page).to have_text(picks("failed.too_long"))
+    expect(page).to have_select(picks("audio_track.label"))
+    expect_aaa_in_both_themes
   end
 
   it "puts focus on a refused pick's summary, which links to the field, and the field names its error, passing AAA in both themes" do
