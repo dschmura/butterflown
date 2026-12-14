@@ -26,6 +26,9 @@ class StoredFile < ApplicationRecord
     PLACES = %w[location com.apple.quicktime.location.iso6709].freeze
     ISO6709 = %r{\A([+-]\d{1,2}(?:\.\d+)?)([+-]\d{1,3}(?:\.\d+)?)(?:[+-]\d+(?:\.\d+)?)?/?\z}
     CHAPTER_LIMIT = 100
+    # A stream's language as an ISO 639 code; "und" is the code for none.
+    LANGUAGE = /\A[a-z]{2,3}\z/
+    UNDETERMINED = "und"
     FIELDS = (SOURCES.keys + %w[album filename chapters]).freeze
     OFFSETS = { "DateTimeOriginal" => "OffsetTimeOriginal", "CreateDate" => "OffsetTimeDigitized" }.freeze
     TAGS = (SOURCES.values.flatten + OFFSETS.values + %w[OffsetTime MIMEType]).uniq.freeze
@@ -145,6 +148,25 @@ class StoredFile < ApplicationRecord
       {}
     end
 
+    # Each audio and video stream, cover pictures aside, numbered within its kind as the cleaners count tracks. Never a title or other tag.
+    def streams(report)
+      counted = Hash.new(-1)
+      Array(report["streams"]).filter_map do |stream|
+        next unless stream.is_a?(Hash) && stream["codec_type"].in?(%w[audio video])
+        next if stream["disposition"].is_a?(Hash) && stream["disposition"]["attached_pic"] == 1
+
+        kind = stream["codec_type"]
+        { "kind" => kind, "track" => counted[kind] += 1, "language" => language(stream["tags"]), "channels" => (channels(stream["channels"]) if kind == "audio") }.compact
+      end
+    end
+
+    def language(tags)
+      code = tags.to_h { |key, value| [ key.to_s.downcase, value ] }["language"] if tags.is_a?(Hash)
+      code if code.is_a?(String) && LANGUAGE.match?(code) && code != UNDETERMINED
+    end
+
+    def channels(count) = (count if count.is_a?(Integer) && count.positive?)
+
     def recording_tags(report)
       audio = Array(report["streams"]).select { it.is_a?(Hash) && it["codec_type"] == "audio" }
       chosen = audio.find { it["disposition"].is_a?(Hash) && it["disposition"]["default"] == 1 } || audio.first
@@ -254,6 +276,6 @@ class StoredFile < ApplicationRecord
     end
 
     private_class_method :raw_tags, :tags_of, :tags_from_cell, :tags_here, :read_whole?, :leftovers_from_cell, :leftovers_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
-                         :orientation_from, :description_from, :recording_tags, :recorded_on, :place, :chapters, :clock, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
+                         :orientation_from, :description_from, :language, :channels, :recording_tags, :recorded_on, :place, :chapters, :clock, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from
   end
 end

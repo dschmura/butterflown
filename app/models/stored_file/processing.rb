@@ -212,7 +212,8 @@ class StoredFile < ApplicationRecord
     def recording_details(source)
       return {} unless CONTENT_TYPES_BY_KIND.fetch(kind).include?(content_type_of(source))
 
-      Details.from_probe(MediaTools.probe(source.path))
+      report = MediaTools.probe(source.path)
+      Details.from_probe(report).merge("streams" => Details.streams(report))
     end
 
     def ready_changes(cleaned, found, source)

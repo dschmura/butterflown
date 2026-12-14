@@ -360,6 +360,39 @@ RSpec.describe StoredFile::Details do
     end
   end
 
+  describe ".streams" do
+    it "lists each audio and video stream by its kind, its ordinal among that kind's, a language code and a sound's channels" do
+      report = { "streams" => [
+        { "codec_type" => "video", "tags" => { "language" => "eng", "title" => "Planted_title" } },
+        { "codec_type" => "audio", "channels" => 2, "tags" => { "LANGUAGE" => "fre", "title" => "Planted_title", "handler_name" => "Planted" } },
+        { "codec_type" => "video", "disposition" => { "attached_pic" => 1 } },
+        { "codec_type" => "subtitle", "tags" => { "language" => "eng" } },
+        { "codec_type" => "audio", "channels" => 6 },
+        { "codec_type" => "video", "channels" => 2 }
+      ] }
+
+      streams = described_class.streams(report)
+
+      expect(streams).to eq([ { "kind" => "video", "track" => 0, "language" => "eng" }, { "kind" => "audio", "track" => 0, "language" => "fre", "channels" => 2 },
+                              { "kind" => "audio", "track" => 1, "channels" => 6 }, { "kind" => "video", "track" => 1 } ])
+    end
+
+    it "keeps no language that is not two or three lowercase letters, nor the code for none" do
+      languages = [ "English", "en-US", "ENG", "e", "engl", "und", "fr\n", 7, nil ]
+
+      streams = described_class.streams("streams" => languages.map { { "codec_type" => "audio", "tags" => { "language" => it } } })
+
+      expect(streams.map { it.key?("language") }).to all(be(false))
+    end
+
+    it "keeps no channel count that is not a positive whole number, and reads a report of any other shape as no streams" do
+      streams = described_class.streams("streams" => [ { "codec_type" => "audio", "channels" => "2" }, { "codec_type" => "audio", "channels" => 0 }, "audio" ])
+
+      expect(streams).to eq([ { "kind" => "audio", "track" => 0 }, { "kind" => "audio", "track" => 1 } ])
+      expect([ described_class.streams({}), described_class.streams("streams" => "audio") ]).to eq([ [], [] ])
+    end
+  end
+
   describe ".text" do
     it "turns a control character, an override and an isolate into spaces" do
       expect(described_class.text("Sales\u0007rose\u202Eslowly\u2066all\u202Ayear")).to eq("Sales rose slowly all year")
