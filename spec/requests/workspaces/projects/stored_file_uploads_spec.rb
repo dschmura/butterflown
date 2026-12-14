@@ -335,7 +335,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect_no_blob_or_stored_file_created { upload(project, content_type: "audio/x-m4a", byte_size: 1.kilobyte) }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: "Audio"))
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.file_type_turned_off_mass", file_type: "Audio"))
     end
 
     it "takes a PNG still when audio alone is off" do
@@ -412,7 +412,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.file_type_turned_off", file_type: I18n.t("stored_files.limits.file_types.video")))
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.file_type_turned_off_mass", file_type: I18n.t("stored_files.limits.file_types.video")))
     end
 
     it "refuses a video with the media-unavailable message, writing no blob, when nothing can clean it" do
@@ -424,7 +424,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.media_unavailable"))
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.media_unavailable_video"))
     end
 
     it "refuses a video type it does not take as not allowed" do
