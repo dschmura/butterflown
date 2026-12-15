@@ -19,4 +19,5 @@ shared:
   caption:
     enabled: false
     size: <%= 1.megabyte %>
+  unreadable_originals_fail_health_check: false
   sweep_after: <%= 2.days.to_i %>
