@@ -52,7 +52,7 @@ workers:
 | `mailers` | Action Mailer / mailer-class jobs (network-bound, slower) | `DigestMailerJob`, `MagicLinkMailer.sign_in_link(...).deliver_later` |
 | `stored_files` | Processing an uploaded image or PDF, in a worker of its own with one thread | `StoredFile::ProcessJob` |
 | `stored_files_media` | Processing an uploaded recording of sound, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `audio` |
-| `stored_files_video` | Processing an uploaded video, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `video` |
+| `stored_files_video` | Processing an uploaded video, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `video`, and `StoredFile::PosterJob` (a "Use another frame" pick, which waits behind an encode that can run about 30 minutes) |
 | `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `StoredFilesSweepJob`, `StoredFile::RehomeJob` (moves older documents' images and PDFs onto stored files; see [Stored Files](/docs/developer/stored-files#the-re-homing-job)), `AccessRequestSweepJob`, `ActivityLogRetentionSweepJob` |
 
 ### Why stored files have workers of their own
@@ -152,7 +152,7 @@ In production, mount it behind Pundit authorization so only admins can see it. T
 | `JOB_CONCURRENCY` | `1` | `config/deploy.yml` env.clear | Increase only after migrating off `SOLID_QUEUE_IN_PUMA: true` — additional processes can't all run inside Puma |
 | `threads: 1` (`stored_files`) | 1 | `config/queue.yml` | Raise only with the cores and memory for several images at once; each thread cleans one file |
 | `threads: 1` (`stored_files_media`) | 1 | `config/queue.yml` | Raise only with the cores and memory for several recordings at once; each thread decodes and encodes one recording, through ffmpeg in the media cell or locally |
-| `threads: 1` (`stored_files_video`) | 1 | `config/queue.yml` | Raise only with the media cell's workers (`hotcell/media/config.rb`) and the host's cores and memory; each thread encodes one video, and a third media job waits for a cell worker |
+| `threads: 1` (`stored_files_video`) | 1 | `config/queue.yml` | Raise only with the media cell's workers (`hotcell/media/config.rb`) and the host's cores and memory; each thread encodes one video or one poster frame, and a third media job waits for a cell worker |
 | `threads: 3` | 3 | `config/queue.yml` | Lower to `2` if you measure SQLite write-lock contention; higher buys little because the GVL serializes Ruby work anyway |
 | `polling_interval: 0.1` | 100ms | `config/queue.yml` | Lower = more responsive job pickup, more CPU spent polling. The default is fine for nearly all workloads |
 | `dispatchers.batch_size: 500` | 500 | `config/queue.yml` | Tune up if you have huge backlog dispatch storms; rarely needed |
