@@ -2,8 +2,11 @@ require "rails_helper"
 
 RSpec.describe "Identity#apply" do
   include ActiveJob::TestHelper
+  include StoredFileFixtures
 
   def avatar_upload = fixture_file_upload("avatar.png", "image/png")
+  def served_path_of(stored_file) = Rails.application.routes.url_helpers.stored_file_path(stored_file.signed_id(purpose: :stored_file))
+  def gps_upload = fixture_file_upload("stored_files/gps.jpg", "image/jpeg")
   def pdf_named_as_png = fixture_file_upload("stored_files/sample.pdf", "image/png")
   def svg_named_as_png = Rack::Test::UploadedFile.new(StringIO.new(%(<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>)), "image/png", original_filename: "picture.png")
   def svg_declared_as_svg = Rack::Test::UploadedFile.new(StringIO.new(%(<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>)), "image/svg+xml", original_filename: "picture.svg")
@@ -65,9 +68,21 @@ RSpec.describe "Identity#apply" do
         stored_file = StoredFile.find_by!(holder: user)
         expect(user.reload.avatar_original).not_to be_attached
         expect([ stored_file.uploader, stored_file.kind, stored_file.state ]).to eq([ user, "image", "processing" ])
-        expect(stored_file.upload.filename.to_s).to eq("upload")
-        expect(stored_file.upload.byte_size).to eq(file_fixture("avatar.png").size)
+        expect(stored_file).to be_upload_sealed
+        expect(stored_file.opened_upload.read).to eq(file_fixture("avatar.png").binread)
         expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
+      end
+
+      it "stores the original sealed, and no file in storage holds its bytes" do
+        user = create(:user)
+
+        with_own_storage do |root|
+          user.identity.apply(image: avatar_upload, image_original: gps_upload)
+
+          expect(files_under(root).size).to eq(2)
+          expect(files_holding(fixture_bytes("gps.jpg"), root)).to be_empty
+          expect(files_holding(file_fixture("avatar.png").binread, root).size).to eq(1)
+        end
       end
 
       it "refuses an original that is not an uploaded file, writing nothing" do
@@ -351,17 +366,76 @@ RSpec.describe "Identity#apply" do
         expect(user.primary_color).not_to eq(999)
       end
 
-      it "deletes the original it uploaded, so a failed save leaves no raw photo in storage" do
+      it "keeps no row, blob or stored bytes of a new original, and the earlier original, when the model's save fails" do
         user = create(:user)
-        blobs = ActiveStorage::Blob.count
-        uploaded_keys = []
-        allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_wrap_original { |upload, *args, **options| upload.call(*args, **options).tap { |blob| uploaded_keys << blob.key } }
+        user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+        earlier = StoredFile.find_by!(holder: user)
+        blobs = ActiveStorage::Blob.ids.sort
 
-        user.identity.apply(image: avatar_upload, image_original: avatar_upload, color: "999")
+        with_own_storage do |root|
+          perform_enqueued_jobs(except: StoredFile::ProcessJob) { user.identity.apply(image: avatar_upload, image_original: gps_upload, color: "999") }
 
-        expect(uploaded_keys).not_to be_empty
-        expect(uploaded_keys.select { |key| ActiveStorage::Blob.service.exist?(key) }).to be_empty
-        expect(ActiveStorage::Blob.count).to eq(blobs)
+          expect(files_under(root)).to be_empty
+        end
+        expect(StoredFile.where(holder: user)).to eq([ earlier ])
+        expect(ActiveStorage::Blob.ids.sort).to eq(blobs)
+        expect(earlier.reload.opened_upload.read).to eq(file_fixture("avatar.png").binread)
+      end
+
+      it "keeps the earlier original, which the cropper still loads, and no row of the new one, when storage refuses the sealed bytes" do
+        user = create(:user)
+        user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+        perform_enqueued_jobs(only: StoredFile::ProcessJob)
+        earlier = StoredFile.find_by!(holder: user)
+        refuse_sealed_bytes
+
+        perform_enqueued_jobs(except: StoredFile::ProcessJob) do
+          expect { user.identity.apply(image: avatar_upload, image_original: gps_upload) }.to raise_error(Errno::ENOSPC)
+        end
+
+        expect(StoredFile.where(holder: user)).to eq([ earlier ])
+        expect(earlier.opened_original.read).to eq(file_fixture("avatar.png").binread)
+        expect(user.reload.identity.cropper_url { raise "not the stored original" }).to eq(served_path_of(earlier))
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "keeps an original from before stored files, and its bytes, when storage refuses the sealed bytes" do
+        user = create(:user, :with_avatar)
+        legacy = user.avatar_original.blob
+        refuse_sealed_bytes
+
+        perform_enqueued_jobs(except: StoredFile::ProcessJob) do
+          expect { user.identity.apply(image: avatar_upload, image_original: gps_upload) }.to raise_error(Errno::ENOSPC)
+        end
+
+        expect(user.reload.avatar_original.blob).to eq(legacy)
+        expect(legacy.service.exist?(legacy.key)).to be(true)
+        expect(StoredFile.where(holder: user)).to be_empty
+      end
+
+      it "takes another original after storage refused one" do
+        user = create(:user)
+        user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+        refuse_sealed_bytes
+        expect { user.identity.apply(image: avatar_upload, image_original: gps_upload) }.to raise_error(Errno::ENOSPC)
+        accept_sealed_bytes
+
+        result = user.reload.identity.apply(image: avatar_upload, image_original: gps_upload)
+
+        expect(result).to be_success
+        expect(StoredFile.where(holder: user).sole.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+      end
+
+      it "raises storage's refusal, and reports the other error, when the refused original can't be released either" do
+        user = create(:user)
+        stuck = IOError.new("queue away")
+        refuse_sealed_bytes
+        allow(ActiveStorage::PurgeJob).to receive(:perform_later).and_raise(stuck)
+        allow(Rails.error).to receive(:report).and_call_original
+
+        expect { user.identity.apply(image: avatar_upload, image_original: gps_upload) }.to raise_error(Errno::ENOSPC)
+
+        expect(Rails.error).to have_received(:report).with(stuck, hash_including(handled: true))
       end
 
       it "leaves a prior avatar intact when a replacement fails (single-save semantics)" do
@@ -409,9 +483,22 @@ RSpec.describe "Identity#apply" do
         stored_file = StoredFile.find_by!(holder: workspace)
         expect(workspace.reload.logo_original).not_to be_attached
         expect([ stored_file.uploader, stored_file.workspace, stored_file.kind, stored_file.state ]).to eq([ admin, workspace, "image", "processing" ])
-        expect(stored_file.upload.filename.to_s).to eq("upload")
+        expect(stored_file).to be_upload_sealed
+        expect(stored_file.opened_upload.read).to eq(file_fixture("avatar.png").binread)
         expect(stored_file.edits).to eq("crop" => { "x" => 1, "y" => 2, "w" => 3, "h" => 4 })
         expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
+      end
+
+      it "is stored sealed, and no file in storage holds its bytes" do
+        workspace = create(:workspace)
+        admin = create(:user)
+
+        with_own_storage do |root|
+          WorkspaceIdentity.new(workspace, by: admin).apply(image: avatar_upload, image_original: gps_upload)
+
+          expect(files_under(root).size).to eq(2)
+          expect(files_holding(fixture_bytes("gps.jpg"), root)).to be_empty
+        end
       end
 
       it "is cleaned and sealed by the job, leaving no upload and no logo_original attachment" do
