@@ -64,6 +64,15 @@ RSpec.describe StoredFile::Original do
   describe ".unreadable_count" do
     def sealed_under(fingerprint) = create(:stored_file, original_key_fingerprint: fingerprint)
 
+    def without_encryption(setting)
+      config = ActiveRecord::Encryption.config
+      kept = config.public_send(setting)
+      config.public_send("#{setting}=", nil)
+      ActiveRecord::Encryption.with_encryption_context(key_generator: ActiveRecord::Encryption::KeyGenerator.new) { yield }
+    ensure
+      config.public_send("#{setting}=", kept)
+    end
+
     it "counts files sealed with a key the app no longer holds, and not files with no fingerprint" do
       sealed_under(described_class.fingerprint(described_class.key))
       sealed_under("0" * 16)
@@ -80,6 +89,24 @@ RSpec.describe StoredFile::Original do
       allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32, "b" * 32 ])
 
       expect(described_class.unreadable_count).to eq(0)
+    end
+
+    %i[primary_key key_derivation_salt].each do |setting|
+      it "holds no key, so counts every fingerprinted file, when the #{setting} is not configured" do
+        sealed_under("0" * 16)
+        sealed_under(nil)
+
+        without_encryption(setting) do
+          expect(described_class.unreadable_count).to eq(1)
+          expect { described_class.key }.to raise_error(ActiveRecord::Encryption::Errors::Configuration)
+        end
+      end
+
+      it "counts none, when the #{setting} is not configured and nothing is sealed" do
+        sealed_under(nil)
+
+        without_encryption(setting) { expect(described_class.unreadable_count).to eq(0) }
+      end
     end
 
     it "reads fingerprints through an index" do
