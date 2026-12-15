@@ -7,4 +7,16 @@ shared:
     size: <%= 1.megabyte %>
   pdf:
     size: <%= 50.megabytes %>
+  audio:
+    size: <%= 100.megabytes %>
+    seconds: 1800
+  video:
+    enabled: false
+    size: <%= 500.megabytes %>
+    seconds: 600
+    short_side: 1080
+    frames_per_second: 60
+  caption:
+    enabled: false
+    size: <%= 1.megabyte %>
   sweep_after: <%= 2.days.to_i %>

@@ -8,11 +8,13 @@ echo "=== Installing system packages ==="
 # lines — incl. libssl-dev from the build stage: the webauthn/passkeys gem chain
 # (webauthn -> cose -> openssl-signature_algorithm) compiles the native `openssl`
 # gem, which needs the OpenSSL headers; the slim base ships only the libssl3
-# runtime, not the headers.
+# runtime, not the headers. ffmpeg is here because media cleaning runs it locally
+# in dev; Debian's build matches the media cell's and CI's.
 sudo apt-get update -qq
 sudo apt-get install --no-install-recommends -y \
   build-essential \
   curl \
+  ffmpeg \
   git \
   libjemalloc2 \
   libssl-dev \

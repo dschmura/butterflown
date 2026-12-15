@@ -66,10 +66,173 @@ RSpec.describe StoredFile do
     end
   end
 
+  it "refuses a kind outside the list on :kind, before the database is asked" do
+    stored_file = build(:stored_file, kind: "sound")
+
+    expect(stored_file).not_to be_valid
+    expect(stored_file.errors.where(:kind).map(&:type)).to eq([ :inclusion ])
+  end
+
+  it "lists only content types Marcel knows, for every kind" do
+    unknown = StoredFile::CONTENT_TYPES_BY_KIND.values.flatten.reject { |type| Marcel::TYPE_EXTS.key?(type) || Marcel::MAGIC.any? { it.first == type } }
+
+    expect(unknown).to eq([])
+  end
+
   it "refuses a kind outside the list at the database" do
     stored_file = create(:stored_file)
 
-    expect { stored_file.update_column(:kind, "video") }.to raise_error(ActiveRecord::StatementInvalid)
+    expect { stored_file.update_column(:kind, "sound") }.to raise_error(ActiveRecord::StatementInvalid)
+  end
+
+  %w[image pdf audio video caption].each do |kind|
+    it "saves a row of kind #{kind}" do
+      stored_file = build(:stored_file, kind:)
+
+      stored_file.save!
+
+      expect(stored_file.reload.kind).to eq(kind)
+    end
+  end
+
+  it "takes a type its own kind lists in an upload" do
+    audio = build(:stored_file, kind: "audio")
+    audio.upload.attach(blob_declared_at(1.kilobyte, content_type: "audio/mpeg"))
+
+    expect(audio).to be_valid
+  end
+
+  it "refuses a caption type declared by an image row" do
+    image = build(:stored_file, kind: "image")
+    image.upload.attach(blob_declared_at(1.kilobyte, content_type: "text/plain"))
+
+    expect(image).not_to be_valid
+    expect(image.errors.where(:upload).map(&:type)).to eq([ :content_type_invalid ])
+  end
+
+  it "refuses an audio type declared by an image row" do
+    image = build(:stored_file, kind: "image")
+    image.upload.attach(blob_declared_at(1.kilobyte, content_type: "audio/mpeg"))
+
+    expect(image).not_to be_valid
+  end
+
+  def uploaded_video(uploader:, state: "processing")
+    create(:stored_file, kind: "video", uploader:, state:, upload: { io: StringIO.new("video"), filename: "upload", content_type: "video/mp4", identify: false })
+  end
+
+  it "takes a re-homed video, which has no uploader, whatever videos anyone else has waiting" do
+    2.times { uploaded_video(uploader: create(:user)) }
+    2.times { uploaded_video(uploader: nil) }
+
+    rehomed = uploaded_video(uploader: nil)
+
+    expect(rehomed).to be_persisted
+  end
+
+  it "never answers that no one's videos fill the queue, however many wait" do
+    2.times { uploaded_video(uploader: nil) }
+
+    expect(StoredFile.waiting_full?(nil, "video")).to be(false)
+  end
+
+  it "keeps caption types out of what the document upload route takes, and takes audio and video" do
+    expect(StoredFile::UPLOAD_CONTENT_TYPES).not_to include(*StoredFile::CAPTION_CONTENT_TYPES)
+    expect(StoredFile::UPLOAD_CONTENT_TYPES).to include(*StoredFile::AUDIO_CONTENT_TYPES, *StoredFile::VIDEO_CONTENT_TYPES)
+  end
+
+  describe "#seekable_chapters" do
+    def chapters = [ { "start" => 0.0, "title" => "Opening" }, "not a chapter", 5, { "start" => -1 }, { "start" => 75.5, "title" => "Site tour" } ]
+
+    it "answers each readable chapter's start and its time alone while the owner keeps the chapters hidden" do
+      video = build(:stored_file, kind: "video", state: "ready", details: { "chapters" => chapters })
+
+      expect(video.seekable_chapters).to eq([ [ 0.0, "0:00" ], [ 75.5, "1:15" ] ])
+    end
+
+    it "adds each title once the owner shows the chapters" do
+      recording = build(:stored_file, kind: "audio", state: "ready", details: { "chapters" => chapters }, shown_details: [ "chapters" ])
+
+      expect(recording.seekable_chapters).to eq([ [ 0.0, "0:00 Opening" ], [ 75.5, "1:15 Site tour" ] ])
+    end
+
+    it "answers none for a recording not yet ready, or for an image" do
+      unready = build(:stored_file, kind: "video", state: "processing", details: { "chapters" => chapters })
+      image = build(:stored_file, kind: "image", state: "ready", details: { "chapters" => chapters })
+
+      expect([ unready.seekable_chapters, image.seekable_chapters ]).to eq([ [], [] ])
+    end
+  end
+
+  it "tells the editor a video with nothing attached yet is a video" do
+    expect(build(:stored_file, kind: "video").attachable_content_type).to eq("video/*")
+  end
+
+  it "says a recording's length as minutes and seconds" do
+    recording = build(:stored_file, kind: "audio", details: { "duration" => 191.6 })
+
+    expect(recording.recording_length).to eq("3:12")
+  end
+
+  it "says a recording's length in hours past an hour" do
+    recording = build(:stored_file, kind: "audio", details: { "duration" => 3725.4 })
+
+    expect(recording.recording_length).to eq("1:02:05")
+  end
+
+  it "says no length until processing has read one" do
+    recording = build(:stored_file, kind: "audio")
+
+    expect(recording.recording_length).to be_nil
+  end
+
+  it "tells the editor a recording with nothing attached is a file" do
+    recording = build(:stored_file, kind: "audio")
+
+    expect(recording.attachable_content_type).to eq("audio/*")
+  end
+
+  it "answers every declared audio alias with a type the audio kind holds" do
+    expect(StoredFile::AUDIO_TYPE_ALIASES.values).to all(satisfy { StoredFile::AUDIO_CONTENT_TYPES.include?(it) })
+  end
+
+  it "freezes the audio, video and caption type lists" do
+    lists = [ StoredFile::AUDIO_CONTENT_TYPES, StoredFile::VIDEO_CONTENT_TYPES, StoredFile::CAPTION_CONTENT_TYPES ]
+
+    expect(lists).to all(be_frozen)
+  end
+
+  it "ships video off, with the limits the later steps read" do
+    expect(StoredFiles.config.video).to include(enabled: false, size: 500.megabytes, seconds: 600, short_side: 1080, frames_per_second: 60)
+    expect(StoredFiles.config.audio).to include(size: 100.megabytes, seconds: 1800)
+    expect(StoredFiles.config.caption).to include(size: 1.megabyte)
+  end
+
+  describe "an upload of video" do
+    it "is valid at 450 MB and refused one byte over the largest configured size, once video is on" do
+      config = StoredFiles.config.deep_dup.tap { it.video[:enabled] = true }
+      allow(StoredFiles).to receive(:config).and_return(config)
+      fits = build(:stored_file, kind: "video")
+      fits.upload.attach(blob_declared_at(450.megabytes, content_type: "video/mp4"))
+      over = build(:stored_file, kind: "video")
+      over.upload.attach(blob_declared_at(501.megabytes, content_type: "video/mp4"))
+
+      expect(fits).to be_valid
+      expect(over).not_to be_valid
+      expect(over.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
+    end
+  end
+
+  describe "a sealed original" do
+    it "may be the largest configured size plus the sealer's room, and no more" do
+      fits = build(:stored_file)
+      fits.original.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte - 1, content_type: "application/octet-stream"))
+      over = build(:stored_file)
+      over.original.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte, content_type: "application/octet-stream"))
+
+      expect(fits).to be_valid
+      expect(over).not_to be_valid
+    end
   end
 
   it "refuses a state outside the list at the database" do
@@ -249,14 +412,14 @@ RSpec.describe StoredFile do
   end
 
   it "names the kind of each content type an upload may declare, and none for any other" do
-    kinds = %w[image/jpeg image/heic image/svg+xml application/pdf text/html].map { StoredFile.kind_for(it) }
+    kinds = %w[image/jpeg image/heic image/svg+xml application/pdf audio/mpeg text/html].map { StoredFile.kind_for(it) }
 
-    expect(kinds).to eq([ "image", "image", "image", "pdf", nil ])
+    expect(kinds).to eq([ "image", "image", "image", "pdf", "audio", nil ])
   end
 
   it "names the file type whose limits each content type an upload may declare falls under, and none for any other" do
-    file_types = %w[image/jpeg image/heic image/svg+xml application/pdf text/html].map { StoredFile.file_type_for(it) }
+    file_types = %w[image/jpeg image/heic image/svg+xml application/pdf audio/mpeg text/html].map { StoredFile.file_type_for(it) }
 
-    expect(file_types).to eq([ :image, :image, :svg, :pdf, nil ])
+    expect(file_types).to eq([ :image, :image, :svg, :pdf, :audio, nil ])
   end
 end

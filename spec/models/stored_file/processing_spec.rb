@@ -410,6 +410,15 @@ RSpec.describe StoredFile do
       expect(stored_file.reload).to have_attributes(state: "failed", failure: "too_large")
     end
 
+    it "refuses a kind with no cleaner yet, and keeps nothing of its upload" do
+      stored_file, revision = processing_upload(Rails.root.join("spec/fixtures/files/avatar.png").binread, declared: "text/vtt", kind: "caption")
+
+      stored_file.process(revision)
+
+      expect(stored_file.reload).to have_attributes(state: "failed", failure: "not_allowed")
+      expect(stored_file.upload.attached?).to be(false)
+    end
+
     it "refuses a file whose file type was turned off after it was uploaded, and keeps nothing of its upload" do
       workspace = create(:workspace)
       stored_file, revision = processing_upload(workspace:)

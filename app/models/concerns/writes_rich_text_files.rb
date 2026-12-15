@@ -33,7 +33,7 @@ module WritesRichTextFiles
       name_by_sgid(legacy)
       claim_waiting(decided)
       release_unnamed(decided.merge(rehomed.index_with(:keep)))
-      copies = copies_by_source(decided, workspace:)
+      copies = copies_by_source(decided, workspace:, by:)
       rewrite(named, decided, copies)
       public_send(:"#{written_field}=", fragment.to_html)
       save!
@@ -43,6 +43,10 @@ module WritesRichTextFiles
     refuse([ :file_not_ready ])
   rescue StoredFile::Holding::NotClaimable
     refuse([ :file_changed ])
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
+
+    tap { refuse_waiting(error.record.kind) }
   end
 
   # Whether a file this holder holds belongs to its written field. A holder holding files for that field alone may answer true.
@@ -58,6 +62,8 @@ module WritesRichTextFiles
 
   private
 
+  def refuse_waiting(kind) = errors.add(written_field, :"#{kind}s_waiting", count: StoredFile::WAITING_LIMITS.fetch(kind))
+
   def stored_files_and_blobs_named(nodes)
     blobs = blobs_named(nodes)
     named = stored_files_named(nodes, blobs)
@@ -66,16 +72,17 @@ module WritesRichTextFiles
 
   def claim_waiting(decided) = decided.each { |stored_file, verb| stored_file.claim!(holder: self) if verb == :claim }
 
+  # A slot's file and every child belong to the holder or a parent, never to the field, so a write never releases them.
   def release_unnamed(decided)
     named_ids = decided.filter_map { |stored_file, verb| stored_file.id if verb.in?(%i[keep claim]) }
-    stored_files.where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
+    stored_files.where(slot: nil, parent_id: nil).where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
   end
 
-  def copies_by_source(decided, workspace:)
+  def copies_by_source(decided, workspace:, by:)
     sources = decided.filter_map { |stored_file, verb| stored_file if verb == :copy }
     # For copy_for's uploader and original check, which only a ready source reaches.
     preload(sources.select { |stored_file| stored_file.state == "ready" }, [ :uploader, :original_attachment ])
-    sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:) ] }
+    sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:, by:) ] }
   end
 
   def decide(stored_files, by:, workspace:)

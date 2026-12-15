@@ -225,7 +225,7 @@ RSpec.describe Document do
         document = document_in(project)
         other = document_in(project)
         source = ready_stored_file(workspace: project.workspace, holder: other)
-        copy = source.copy_for(holder: document, workspace: project.workspace)
+        copy = source.copy_for(holder: document, workspace: project.workspace, by: create(:user))
 
         document.write("<p>No figure</p>", by: project.created_by, workspace: project.workspace)
 
@@ -286,7 +286,7 @@ RSpec.describe Document do
       it "counts only new copies, never the copies the document already holds" do
         project = create(:project)
         document = document_in(project)
-        held = copyable_files(1, project:).sole.copy_for(holder: document, workspace: project.workspace)
+        held = copyable_files(1, project:).sole.copy_for(holder: document, workspace: project.workspace, by: create(:user))
         clear_enqueued_jobs
         html = ([ held ] + copyable_files(20, project:)).map { |stored_file| figure(stored_file.attachable_sgid) }.join
 
@@ -295,6 +295,83 @@ RSpec.describe Document do
         expect(document.errors).to be_empty
         expect(document.stored_files.count).to eq(21)
         expect(StoredFile::ProcessJob).to have_been_enqueued.exactly(20).times
+      end
+    end
+
+    describe "copying a video" do
+      def copyable_video(project:)
+        video = create(:stored_file, kind: "video", uploader: create(:user), workspace: project.workspace, holder: document_in(project), state: "ready",
+                                     original_content_type: "video/mp4")
+        video.original.attach(io: StringIO.new(StoredFile::Original.encrypt("video bytes", stored_file_id: video.id)), **StoredFile::Original::STORED_AS)
+        video
+      end
+
+      def videos_waiting(user, count) = count.times { create(:stored_file, kind: "video", uploader: user, state: "processing") }
+
+      it "names the writer as the one who made each copy, keeping the source's uploader" do
+        project = create(:project)
+        document = document_in(project)
+        source = copyable_video(project:)
+
+        document.write(figure(source.attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(document.stored_files.sole).to have_attributes(copied_by: project.created_by, uploader: source.uploader, kind: "video")
+      end
+
+      it "refuses a writer with the limit of videos waiting another pasted video, copying, enqueuing and saving nothing" do
+        project = create(:project)
+        document = document_in(project)
+        videos_waiting(project.created_by, StoredFile::VIDEOS_WAITING_LIMIT)
+        html = figure(copyable_video(project:).attachable_sgid)
+
+        document.write(html, by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors.details[:body]).to eq([ { error: :videos_waiting, count: StoredFile::VIDEOS_WAITING_LIMIT } ])
+        expect(document.errors.messages_for(:body)).to eq([ I18n.t("activerecord.errors.models.document.attributes.body.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT) ])
+        expect(document.stored_files).to be_empty
+        expect(document.reload.body.to_plain_text).to eq("Default content")
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "counts each video copy it makes in one save, refusing the one past the limit" do
+        project = create(:project)
+        document = document_in(project)
+        html = Array.new(StoredFile::VIDEOS_WAITING_LIMIT + 1) { figure(copyable_video(project:).attachable_sgid) }.join
+
+        document.write(html, by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors.details[:body]).to eq([ { error: :videos_waiting, count: StoredFile::VIDEOS_WAITING_LIMIT } ])
+        expect(document.stored_files).to be_empty
+      end
+
+      it "still raises a copy refused for any other reason, never answering it as the video cap" do
+        project = create(:project)
+        document = document_in(project)
+        html = figure(copyable_video(project:).attachable_sgid)
+        refused = StoredFile.new.tap { it.errors.add(:kind, :inclusion) }
+        allow(StoredFile).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(refused))
+
+        expect { document.write(html, by: project.created_by, workspace: project.workspace) }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it "still raises the document's own refusal to save" do
+        project = create(:project)
+        document = document_in(project)
+        allow(document).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(document))
+
+        expect { document.write(figure(copyable_video(project:).attachable_sgid), by: project.created_by, workspace: project.workspace) }
+          .to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it "gives the writer's new-file budget back when it refuses the copies" do
+        project = create(:project)
+        document = document_in(project)
+        videos_waiting(project.created_by, StoredFile::VIDEOS_WAITING_LIMIT)
+        allow(StoredFile::NewFileBudget).to receive(:give_back).and_call_original
+
+        document.write(figure(copyable_video(project:).attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(StoredFile::NewFileBudget).to have_received(:give_back).with(project.created_by, 1)
       end
     end
 

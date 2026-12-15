@@ -112,13 +112,30 @@ RSpec.describe StoredFile do
         end
       end
 
+      it "streams the blob in pieces when it retries, never reading it whole" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.update!(state: "failed", failure: "stuck")
+        whole_reads = 0
+        allow(ActiveStorage::Blob.service).to receive(:download).and_wrap_original do |original, *args, **options, &chunk|
+          whole_reads += 1 unless chunk
+          original.call(*args, **options, &chunk)
+        end
+
+        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(whole_reads).to eq(0)
+        expect(failed.reload.state).to eq("processing")
+      end
+
       it "retries in place a copy that carries the blob it came from, so the body naming the copy still names it" do
         blob = blob_from_before
         source = resource_embedding(blob)
         rehomed = StoredFile.rehome_blob!(blob, holder: source.resourceable)
         rehomed.process(rehomed.revision)
         document = create(:resource, project: source.project).resourceable
-        copy = rehomed.reload.copy_for(holder: document, workspace: source.project.workspace)
+        copy = rehomed.reload.copy_for(holder: document, workspace: source.project.workspace, by: create(:user))
         copy.update!(state: "failed", failure: "cleaner_unavailable")
         document.update!(body: body_naming(copy))
 
@@ -195,7 +212,7 @@ RSpec.describe StoredFile do
         expect(stored_file.upload.content_type).to eq("application/pdf")
       end
 
-      it "refuses a blob that is neither an image nor a PDF, and makes no stored file" do
+      it "refuses a blob of no type a document upload takes, and makes no stored file" do
         blob = blob_from_before("notes", filename: "notes.txt", content_type: "text/plain")
         resource = resource_embedding(blob)
 
@@ -325,14 +342,15 @@ RSpec.describe StoredFile do
         expect(again).to eq(first)
       end
 
-      it "raises the upload validation, not NotRehomable, for a blob over the largest size a stored file keeps" do
+      it "refuses as not re-homable, reading nothing and storing nothing, a blob over its file type's size" do
         blob = blob_from_before
         resource = resource_embedding(blob)
-        allow(blob).to receive(:download).and_return("x" * (StoredFiles.largest_size + 1))
+        allow(blob).to receive(:byte_size).and_return(StoredFiles.config.image[:size] + 1)
+        allow(ActiveStorage::Blob.service).to receive(:download).and_call_original
 
-        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
-          .to raise_error(ActiveRecord::RecordInvalid)
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
         expect(StoredFile.count).to eq(0)
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
       end
 
       it "keeps the blob's own name as the file's filename detail" do
@@ -342,6 +360,232 @@ RSpec.describe StoredFile do
         stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
         expect(stored_file.reload.details).to include("filename" => "chart.jpg")
+      end
+    end
+
+    describe "a legacy video" do
+      def legacy_video = blob_from_before("video bytes", filename: "walk.mp4", content_type: "video/mp4")
+
+      def downloads_watched = allow(ActiveStorage::Blob.service).to receive(:download).and_call_original
+
+      it "is refused as not re-homable, read from nowhere, while the app has video off" do
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        downloads_watched
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
+      end
+
+      it "is refused as not re-homable, read from nowhere, when it is over its workspace's video size" do
+        switch_video_on
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size - 1 } })
+        downloads_watched
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
+      end
+
+      it "is never read when its document is saved, again and again, while it is over the size" do
+        switch_video_on
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size - 1 } })
+        downloads_watched
+        body = resource.resourceable.body.body.to_html
+
+        2.times { resource.resourceable.write(body, by: resource.created_by, workspace: resource.project.workspace) }
+
+        expect(ActiveStorage::Blob.service).not_to have_received(:download)
+        expect(resource.resourceable.stored_files).to be_empty
+      end
+
+      it "is re-homed at its size, streamed in pieces rather than read whole" do
+        switch_video_on
+        allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+        blob = legacy_video
+        resource = resource_embedding(blob)
+        resource.project.workspace.update!(file_limits: { "video" => { "size" => blob.byte_size } })
+        whole_reads = 0
+        allow(ActiveStorage::Blob.service).to receive(:download).and_wrap_original do |original, *args, **options, &chunk|
+          whole_reads += 1 unless chunk
+          original.call(*args, **options, &chunk)
+        end
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(whole_reads).to eq(0)
+        expect(stored_file.reload).to have_attributes(kind: "video", uploader: nil, state: "processing")
+        expect(stored_file.upload.download).to eq("video bytes")
+      end
+    end
+
+    describe "a legacy recording" do
+      def legacy_recording = blob_from_before("recording bytes", filename: "minutes.mp3", content_type: "audio/mpeg")
+
+      def media_available(answer) = allow(StoredFile::MediaTools).to receive(:available?).and_return(answer)
+
+      def analyzer_calls
+        calls = []
+        spy = Class.new(ActiveStorage::Analyzer) do
+          define_singleton_method(:accept?) { |_blob| true }
+          define_method(:metadata) { calls << blob.id && {} }
+        end
+        allow(ActiveStorage).to receive(:analyzers).and_return([ spy ])
+        calls
+      end
+
+      it "waits as a blob, making no file and enqueuing no job, while the media tools are unavailable" do
+        media_available(false)
+        blob = legacy_recording
+        resource = resource_embedding(blob)
+        clear_enqueued_jobs
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
+
+        expect(resource.resourceable.stored_files).to be_empty
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "is re-homed by a later pass once the media tools are available" do
+        media_available(false)
+        blob = legacy_recording
+        resource = resource_embedding(blob)
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(StoredFile::Rehoming::NotRehomable)
+        media_available(true)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(stored_file.reload).to have_attributes(kind: "audio", state: "processing")
+        expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
+      end
+
+      %w[media_cell_off media_tool_missing].each do |failure|
+        it "retries a file that failed as #{failure} once the media tools are available, spending one of its retries" do
+          media_available(true)
+          blob = legacy_recording
+          resource = resource_embedding(blob)
+          failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+          failed.update!(state: "failed", failure:, details: failed.details.merge("rehoming_retries" => 2, "rehoming_retried_at" => Time.current.iso8601))
+          failed.upload.purge
+          clear_enqueued_jobs
+
+          retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect([ retried.id, retried.state, retried.details["rehoming_retries"] ]).to eq([ failed.id, "processing", 3 ])
+          expect(retried.upload.download).to eq("recording bytes")
+          expect(StoredFile::ProcessJob).to have_been_enqueued.with(retried, retried.revision)
+        end
+
+        it "leaves a file that failed as #{failure} alone while the media tools are still unavailable" do
+          media_available(true)
+          blob = legacy_recording
+          resource = resource_embedding(blob)
+          failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+          failed.update!(state: "failed", failure:, details: failed.details.merge("rehoming_retries" => 1, "rehoming_retried_at" => 2.days.ago.iso8601))
+          media_available(false)
+          clear_enqueued_jobs
+
+          again = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect([ again.id, again.state, again.details["rehoming_retries"] ]).to eq([ failed.id, "failed", 1 ])
+          expect(StoredFile::ProcessJob).not_to have_been_enqueued
+        end
+      end
+
+      it "stops retrying a file that keeps failing as media_tool_missing at the limit, however many passes meet it" do
+        media_available(true)
+        blob = legacy_recording
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        6.times do
+          file.update!(state: "failed", failure: "media_tool_missing")
+          file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        end
+
+        expect(file.details["rehoming_retries"]).to eq(StoredFile::Rehoming::MAX_REHOMING_RETRIES)
+        expect([ file.state, file.revision ]).to eq([ "failed", StoredFile::Rehoming::MAX_REHOMING_RETRIES ])
+      end
+
+      it "retries again once the last retry has lapsed, and a working cleaner brings the file to ready" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        StoredFile::Rehoming::MAX_REHOMING_RETRIES.times do
+          file.update!(state: "failed", failure: "cleaner_unavailable")
+          file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        end
+        file.update!(state: "failed", failure: "cleaner_unavailable")
+        clear_enqueued_jobs
+        expect(StoredFile.rehome_blob!(blob, holder: resource.resourceable).state).to eq("failed")
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+
+        travel_to((StoredFile::Rehoming::RETRIES_LAPSE_AFTER + 1.hour).from_now) do
+          retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+          retried.process(retried.revision)
+
+          expect(retried.details["rehoming_retries"]).to eq(1)
+          expect(retried.reload.state).to eq("ready")
+        end
+      end
+
+      it "lets a job that runs daily retry every day, though the last retry came half an hour into the previous run" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        file.update!(state: "failed", failure: "cleaner_unavailable", details: file.details.merge("rehoming_retries" => 3, "rehoming_retried_at" => 30.minutes.from_now.iso8601))
+
+        travel_to(1.day.from_now) do
+          retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect([ retried.state, retried.details["rehoming_retries"] ]).to eq([ "processing", 1 ])
+        end
+      end
+
+      it "counts a failed file with retries recorded and no time as lapsed" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        file.update!(state: "failed", failure: "stuck", details: file.details.merge("rehoming_retries" => 3))
+
+        retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect([ retried.state, retried.details["rehoming_retries"] ]).to eq([ "processing", 1 ])
+      end
+
+      it "runs no Active Storage analyzer when it makes the file" do
+        media_available(true)
+        blob = legacy_recording
+        resource = resource_embedding(blob)
+        calls = analyzer_calls
+
+        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(calls).to be_empty
+      end
+
+      it "runs no Active Storage analyzer when it retries the file" do
+        media_available(true)
+        blob = legacy_recording
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.update!(state: "failed", failure: "media_cell_off")
+        calls = analyzer_calls
+
+        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(calls).to be_empty
+      end
+
+      it "would run the analyzer for an upload that does not say it is analyzed, so the two checks above can fail" do
+        calls = analyzer_calls
+
+        StoredFile.create!(workspace: create(:workspace), kind: "audio", state: "processing", upload: { io: StringIO.new("recording bytes"), filename: "upload", content_type: "audio/mpeg" })
+
+        expect(calls).not_to be_empty
       end
     end
 

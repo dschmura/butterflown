@@ -1,7 +1,48 @@
-# A reader's page carries no attachment url, filename or filesize, and keeps a stored file's responsive image attributes. Runs after Lexxy sets its list.
+# A reader's page carries no attachment url, filename or filesize; it keeps a stored file's responsive image attributes, a
+# recording's preload, a video's playsinline and its caption tracks. Runs after Lexxy sets its list.
 Rails.application.config.after_initialize do
   allowed = ActionText::ContentHelper.allowed_attributes || Class.new.include(ActionText::ContentHelper).new.sanitizer_allowed_attributes
-  ActionText::ContentHelper.allowed_attributes = (allowed - %w[url filename filesize]) | %w[srcset sizes loading]
+  tags = ActionText::ContentHelper.allowed_tags || Class.new.include(ActionText::ContentHelper).new.sanitizer_allowed_tags
+  ActionText::ContentHelper.allowed_tags = tags | %w[track]
+  ActionText::ContentHelper.allowed_attributes = (allowed - %w[url filename filesize]) | %w[srcset sizes loading preload playsinline kind srclang label]
+
+  # `preload` survives only as "none"; a poster or a track's src only as a stored file's served path, else it is dropped.
+  # The lists are read at sanitizing time, since Lexxy sets its own after this runs.
+  reader_scrubber = Class.new(Rails::HTML::PermitScrubber) do
+    def initialize
+      super
+      self.tags = []
+      self.attributes = []
+    end
+
+    def scrub(node)
+      super.tap do
+        next unless node.element?
+
+        node["preload"] = "none" if node.key?("preload")
+        served = { "video" => "poster", "track" => "src" }[node.name]
+        node.remove_attribute(served) if served && node.key?(served) && !stored_file_path?(node[served])
+      end
+    end
+
+    protected
+
+    def stored_file_path?(value)
+      return false if value.blank? || value.match?(/%2e/i)
+
+      path, query = value.split("?", 2)
+      return false unless path.match?(%r{\A/[^/\\\s][^\\\s]*\z}) && (query.nil? || query.match?(/\Asize=\d+\z/))
+
+      Rails.application.routes.recognize_path(path).values_at(:controller, :action) == %w[stored_files show]
+    rescue ActionController::RoutingError
+      false
+    end
+
+    def allowed_node?(node) = ActionText::ContentHelper.allowed_tags.include?(node.name)
+
+    def scrub_attribute?(name) = !ActionText::ContentHelper.allowed_attributes.include?(name)
+  end
+  ActionText::ContentHelper.scrubber = reader_scrubber.new
 end
 
 # The editor draws a pre-stored-files image from its stripping representation, since the raw blob route refuses it.
