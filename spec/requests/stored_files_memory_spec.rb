@@ -2,8 +2,7 @@ require "rails_helper"
 require "objspace"
 
 # A large recording goes in, is cleaned, sealed and served back without any step holding it whole in this process.
-RSpec.describe "Stored files and large files", type: :request,
-  skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe and exiftool must be on the PATH") do
+RSpec.describe "Stored files and large files", type: :request, media_tools: %w[ffmpeg ffprobe exiftool] do
   include StoredFileFixtures
 
   def file_megabytes = 120
