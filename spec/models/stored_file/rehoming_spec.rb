@@ -463,18 +463,18 @@ RSpec.describe StoredFile do
       end
 
       %w[media_cell_off media_tool_missing].each do |failure|
-        it "retries a file that failed as #{failure} once the media tools are available, without spending a retry" do
+        it "retries a file that failed as #{failure} once the media tools are available, spending one of its retries" do
           media_available(true)
           blob = legacy_recording
           resource = resource_embedding(blob)
           failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
-          failed.update!(state: "failed", failure:, details: failed.details.merge("rehoming_retries" => 2))
+          failed.update!(state: "failed", failure:, details: failed.details.merge("rehoming_retries" => 2, "rehoming_retried_at" => Time.current.iso8601))
           failed.upload.purge
           clear_enqueued_jobs
 
           retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
-          expect([ retried.id, retried.state, retried.details["rehoming_retries"] ]).to eq([ failed.id, "processing", 2 ])
+          expect([ retried.id, retried.state, retried.details["rehoming_retries"] ]).to eq([ failed.id, "processing", 3 ])
           expect(retried.upload.download).to eq("recording bytes")
           expect(StoredFile::ProcessJob).to have_been_enqueued.with(retried, retried.revision)
         end
@@ -484,15 +484,63 @@ RSpec.describe StoredFile do
           blob = legacy_recording
           resource = resource_embedding(blob)
           failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
-          failed.update!(state: "failed", failure:)
+          failed.update!(state: "failed", failure:, details: failed.details.merge("rehoming_retries" => 1, "rehoming_retried_at" => 2.days.ago.iso8601))
           media_available(false)
           clear_enqueued_jobs
 
           again = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
-          expect([ again.id, again.state ]).to eq([ failed.id, "failed" ])
+          expect([ again.id, again.state, again.details["rehoming_retries"] ]).to eq([ failed.id, "failed", 1 ])
           expect(StoredFile::ProcessJob).not_to have_been_enqueued
         end
+      end
+
+      it "stops retrying a file that keeps failing as media_tool_missing at the limit, however many passes meet it" do
+        media_available(true)
+        blob = legacy_recording
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        6.times do
+          file.update!(state: "failed", failure: "media_tool_missing")
+          file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        end
+
+        expect(file.details["rehoming_retries"]).to eq(StoredFile::Rehoming::MAX_REHOMING_RETRIES)
+        expect([ file.state, file.revision ]).to eq([ "failed", StoredFile::Rehoming::MAX_REHOMING_RETRIES ])
+      end
+
+      it "retries again a day after the last retry, and a working cleaner brings the file to ready" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        StoredFile::Rehoming::MAX_REHOMING_RETRIES.times do
+          file.update!(state: "failed", failure: "cleaner_unavailable")
+          file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        end
+        file.update!(state: "failed", failure: "cleaner_unavailable")
+        clear_enqueued_jobs
+        expect(StoredFile.rehome_blob!(blob, holder: resource.resourceable).state).to eq("failed")
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+
+        travel_to(25.hours.from_now) do
+          retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+          retried.process(retried.revision)
+
+          expect(retried.details["rehoming_retries"]).to eq(1)
+          expect(retried.reload.state).to eq("ready")
+        end
+      end
+
+      it "counts a failed file with retries recorded and no time as lapsed" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        file.update!(state: "failed", failure: "stuck", details: file.details.merge("rehoming_retries" => 3))
+
+        retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect([ retried.state, retried.details["rehoming_retries"] ]).to eq([ "processing", 1 ])
       end
 
       it "runs no Active Storage analyzer when it makes the file" do
