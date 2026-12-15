@@ -135,7 +135,7 @@ RSpec.describe StoredFile do
         rehomed = StoredFile.rehome_blob!(blob, holder: source.resourceable)
         rehomed.process(rehomed.revision)
         document = create(:resource, project: source.project).resourceable
-        copy = rehomed.reload.copy_for(holder: document, workspace: source.project.workspace)
+        copy = rehomed.reload.copy_for(holder: document, workspace: source.project.workspace, by: create(:user))
         copy.update!(state: "failed", failure: "cleaner_unavailable")
         document.update!(body: body_naming(copy))
 
