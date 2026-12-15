@@ -49,14 +49,19 @@ module HoldsFiles
     held.find_by(state: "ready") || held.first
   end
 
-  # Kind by the bytes, never a declared type, and never analyzed here: the job is what opens them.
+  # Kind by the bytes, never a declared type.
   def replace_held_file!(slot, kinds, upload:, uploader:)
-    type = StoredFile.content_type_of_bytes(upload)
-    kind = StoredFile.kind_of_type(type)
+    kind = StoredFile.kind_of_type(StoredFile.content_type_of_bytes(upload))
     raise WrongKind, "the #{slot} slot takes #{kinds.join(", ")}, not #{kind || "these bytes"}" unless kind&.to_sym.in?(kinds)
 
-    unanalyzed = { io: upload, filename: "upload", content_type: type, identify: false, metadata: { identified: true, analyzed: true } }
-    stored_files.create!(uploader:, workspace: try(:workspace), kind:, slot:, state: "processing", upload: unanalyzed)
-                .tap { |stored_file| StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision) }
+    hold_sealed!(upload, uploader:, workspace: try(:workspace), kind:, slot:)
+  end
+
+  # Reset, since create_sealed! leaves the file out of an association already loaded.
+  def hold_sealed!(upload, **attributes)
+    stored_files.create_sealed!(upload, state: "processing", **attributes).tap do |stored_file|
+      stored_files.reset
+      StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
+    end
   end
 end

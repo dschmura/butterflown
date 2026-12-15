@@ -4,20 +4,6 @@ RSpec.describe StoredFile do
   include ActiveJob::TestHelper
   include StoredFileFixtures
 
-  def files_under(root) = Dir.glob("#{root}/**/*").select { File.file?(it) }
-
-  # A root of its own, because parallel workers share the test service's and would change the count.
-  def with_own_storage
-    service = ActiveStorage::Blob.service
-    shared = service.root
-    Dir.mktmpdir do |root|
-      service.root = root
-      yield root
-    end
-  ensure
-    service.root = shared
-  end
-
   def without_a_key
     config = ActiveRecord::Encryption.config
     held = config.primary_key
