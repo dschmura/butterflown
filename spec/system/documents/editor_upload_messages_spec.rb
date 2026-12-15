@@ -4,6 +4,7 @@ require "rails_helper"
 
 # The editor reads its types and limits from the upload route; see /docs/developer/stored-files.
 RSpec.describe "The document editor's upload messages", type: :system do
+  include EditorFilePicks
   include StoredFileFixtures
 
   def new_document_form(file_limits: {})
@@ -26,12 +27,6 @@ RSpec.describe "The document editor's upload messages", type: :system do
   end
 
   def human_size(bytes) = ActiveSupport::NumberHelper.number_to_human_size(bytes)
-
-  # Lexxy's toolbar button appends a file input, which is what a person's file picker fills.
-  def add_files_through_editor(*paths)
-    find("lexxy-editor button[name='file']").click
-    find("lexxy-editor input[type='file']", visible: :all).set(paths)
-  end
 
   # The editor's value names an attachment by sgid only once its upload has finished.
   def expect_editor_value_to_hold_an_uploaded_file
