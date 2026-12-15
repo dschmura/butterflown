@@ -628,6 +628,12 @@ If a commit there looks like a fix you want, cherry-pick it after the merge:
 each one, `git add` it, then run `bin/sync` again: it commits the merge, pushes
 and opens the PR.
 
+If the push or the PR then fails, run `bin/sync` again. Your merge is already
+committed on the sync branch, and it carries on from there: it pushes, or only
+opens the PR if the branch got that far. A push can fail with `Connection to
+github.com closed by remote host` when the pre-push checks outlast GitHub's
+idle limit; nothing is lost.
+
 | Conflict in | Resolution |
 | ----------- | ---------- |
 | `CHANGELOG.md` | Never — `bin/sync` keeps yours before it stops |
