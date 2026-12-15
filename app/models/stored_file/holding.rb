@@ -49,6 +49,13 @@ class StoredFile < ApplicationRecord
     # Nothing holds it any more. Active Storage purges the blobs later, in its own jobs.
     def release! = destroy!
 
+    # For a file whose bytes storage refused after its row committed. Never raises, so its caller can still raise why.
+    def release_unstored
+      release! if persisted?
+    rescue StandardError => error
+      Rails.error.report(error, handled: true, severity: :warning, context: { stored_file_id: id }, source: "stored_file.release_unstored")
+    end
+
     # For another holder in this file's own workspace; the job reads this file's original and seals it again under the copy's id.
     # Nothing is shown: the source owner chose that for the source's readers. `by`, the writer, is who the video cap counts.
     def copy_for(holder:, workspace:, by:)

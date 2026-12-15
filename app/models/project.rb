@@ -121,7 +121,8 @@ class Project < ApplicationRecord
     (kept? && workspace.opens_for?(user)) || reached_by_client?(user)
   end
 
-  def logo_file = stored_files.take
+  # The newest, since an upload releases the earlier logo only once its own bytes are stored.
+  def logo_file = stored_files.max_by(&:id)
 
   def stored_file_limits = { image: { size: 5.megabytes } }
 
@@ -129,16 +130,19 @@ class Project < ApplicationRecord
     raise NotAnImage unless StoredFile::Cleaning.image_bytes?(io)
     raise LogoTooLarge if io.size > StoredFile.new(holder: self, workspace:, kind: "image").limit_for(:size)
 
-    transaction do
-      stored_files.destroy_all
-      # Never analyzed here: the job is what opens its bytes.
-      unanalyzed = { io:, filename: "upload", content_type: StoredFile::Cleaning.sniffed_type(io), identify: false, metadata: { identified: true, analyzed: true } }
-      stored_files.create!(uploader: by, workspace:, kind: "image", state: "processing", upload: unanalyzed)
-                  .tap { |logo| StoredFile::ProcessJob.perform_later(logo, logo.revision) }
-    end
+    store_logo(io, by).tap { |logo| stored_files.where(id: ...logo.id).destroy_all }
   end
 
   private
+
+  # Storage can refuse the bytes once the row has committed, so the row is released and the refusal raised.
+  def store_logo(io, by)
+    logo = nil
+    transaction { logo = hold_sealed!(io, uploader: by, workspace:, kind: "image") }
+  rescue StandardError
+    logo&.release_unstored
+    raise
+  end
 
   def broadcast_target
     workspace
