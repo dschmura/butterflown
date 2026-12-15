@@ -9,6 +9,7 @@ class Workspace < ApplicationRecord
   include Sluggable
   include Branding
   include Admission
+  include HoldsFiles
 
   # Defense in depth behind WorkspacePolicy — covers console/direct-call paths the policy never sees.
   HomeWorkspaceProtectedError = Class.new(StandardError)
@@ -124,6 +125,12 @@ class Workspace < ApplicationRecord
     ms = memberships.loaded? ? memberships : memberships.includes(:role, :user)
     ms.detect { |m| m.owner? && m.kept? }&.user
   end
+
+  def stored_file_visible_to?(user, _stored_file)
+    memberships.kept.exists?(user: user)
+  end
+
+  def stored_file_cropped?(_stored_file) = true
 
   # Always a fresh query, even when memberships is loaded. See /docs/developer/architecture (Owner Lookup).
   def owners

@@ -6,6 +6,7 @@ class User < ApplicationRecord
   include Password
   include KnownDevices
   include Suspension
+  include HoldsFiles
 
   # Raised by Authenticatable's sign-in funnel when a suspended user attempts
   # to start a session; rescued centrally in ApplicationController. Declared
@@ -18,6 +19,7 @@ class User < ApplicationRecord
   has_many :created_resources, class_name: "Resource", foreign_key: :created_by_id, dependent: :restrict_with_error
   has_many :created_workspace_join_links, class_name: "WorkspaceJoinLink", foreign_key: :created_by_id,
                                           dependent: :restrict_with_error
+  has_many :uploaded_stored_files, class_name: "StoredFile", foreign_key: :uploader_id, dependent: :restrict_with_error
   has_many :reauthentication_challenges, dependent: :delete_all
   has_many :webauthn_challenges, dependent: :delete_all
   has_many :sessions, dependent: :destroy
@@ -63,6 +65,13 @@ class User < ApplicationRecord
 
   validates :pending_email, format: { with: EMAIL_FORMAT }, allow_blank: true
   validate :pending_email_not_taken, if: -> { pending_email.present? }
+
+  # An avatar's original is its user's alone; everyone else sees the public avatar variant.
+  def stored_file_visible_to?(user, _stored_file) = user == self
+
+  def stored_file_original_for?(user, _stored_file) = user == self
+
+  def stored_file_cropped?(_stored_file) = true
 
   def full_name
     "#{first_name} #{last_name}"

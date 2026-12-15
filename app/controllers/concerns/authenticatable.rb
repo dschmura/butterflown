@@ -1,6 +1,9 @@
 module Authenticatable
   extend ActiveSupport::Concern
 
+  # Development names it after the server's port (#2039); every other environment keeps session_id.
+  def self.session_cookie = Rails.configuration.x.session_cookie.presence || :session_id
+
   included do
     before_action :require_authentication
     helper_method :authenticated?
@@ -38,7 +41,7 @@ module Authenticatable
     end
 
     def find_session_by_cookie
-      token = cookies.signed[:session_id]
+      token = cookies.signed[Authenticatable.session_cookie]
       return unless token
 
       session = Session.find_by(id: token)
@@ -54,7 +57,7 @@ module Authenticatable
       # revoked. Drop the stale cookie and remember it so request_authentication
       # can tell the user why they landed on sign-in (an announced flash), rather
       # than silently dumping them on a login form.
-      cookies.delete(:session_id)
+      cookies.delete(Authenticatable.session_cookie)
       @stale_session_cookie = true
       nil
     end
@@ -107,7 +110,7 @@ module Authenticatable
         last_active_at: Time.current, reauthenticated_at: Time.current
       ).tap do |session|
         Current.session = session
-        cookies.signed[:session_id] = {
+        cookies.signed[Authenticatable.session_cookie] = {
           value: session.id, httponly: true, same_site: :lax,
           expires: Session.absolute_timeout.from_now
         }
@@ -203,6 +206,6 @@ module Authenticatable
 
     def terminate_session
       Current.session.destroy
-      cookies.delete(:session_id)
+      cookies.delete(Authenticatable.session_cookie)
     end
 end

@@ -25,13 +25,16 @@ It's the right default for a SQLite + one-VPS template. When it stops being enou
 
 ## Named queues (for observability)
 
-`config/queue.yml` declares three named queues instead of the `queues: "*"` wildcard:
+`config/queue.yml` declares four named queues instead of the `queues: "*"` wildcard, in two workers:
 
 ```yaml
 workers:
   - queues: [ mailers, default, low ]
     threads: 3
     processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
+    polling_interval: 0.1
+  - queues: [ stored_files ]
+    threads: 1
     polling_interval: 0.1
 ```
 
@@ -41,7 +44,12 @@ workers:
 |---|---|---|
 | `default` | Business logic, model callbacks, the notifier sweeps, anything you `perform_later` without specifying a queue | `WorkspaceInvitationExpiringSweepJob`, `WorkspaceCapacitySweepJob`, `NotificationDispatchReconcileJob`, custom callback jobs |
 | `mailers` | Action Mailer / mailer-class jobs (network-bound, slower) | `DigestMailerJob`, `MagicLinkMailer.sign_in_link(...).deliver_later` |
+| `stored_files` | Processing an uploaded file, in a worker of its own with one thread | `StoredFile::ProcessJob` |
 | `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `ActivityLogRetentionSweepJob` |
+
+### Why `stored_files` has its own worker
+
+Cleaning an upload can take seconds, so `stored_files` is not one more queue in the shared worker: a burst of uploads there would hold all three threads while a sign-in link waits in `mailers`. Its own worker has one thread, so stored files are processed one at a time and the other three queues keep their three threads. `StoredFile::ProcessJob` also holds a second job for the same stored file while one runs (`limits_concurrency`, for up to 30 minutes, when a row still processing counts as stuck), and is discarded if the file is gone before it runs. See [Stored Files](/docs/developer/stored-files).
 
 ### Routing a job to a specific queue
 
@@ -123,6 +131,7 @@ In production, mount it behind Pundit authorization so only admins can see it. T
 | Setting | Default | Where | When to change |
 |---|---|---|---|
 | `JOB_CONCURRENCY` | `1` | `config/deploy.yml` env.clear | Increase only after migrating off `SOLID_QUEUE_IN_PUMA: true` — additional processes can't all run inside Puma |
+| `threads: 1` (`stored_files`) | 1 | `config/queue.yml` | Raise only with the cores and memory for several images at once; each thread cleans one file |
 | `threads: 3` | 3 | `config/queue.yml` | Lower to `2` if you measure SQLite write-lock contention; higher buys little because the GVL serializes Ruby work anyway |
 | `polling_interval: 0.1` | 100ms | `config/queue.yml` | Lower = more responsive job pickup, more CPU spent polling. The default is fine for nearly all workloads |
 | `dispatchers.batch_size: 500` | 500 | `config/queue.yml` | Tune up if you have huge backlog dispatch storms; rarely needed |

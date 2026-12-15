@@ -1,0 +1,137 @@
+class StoredFile < ApplicationRecord
+  # What an uploaded file says about itself, read once by exiftool and kept only for the fields below. See /docs/developer/stored-files.
+  module Details
+    # Tags are tried in order, the first present one wins. Camera make, model, serials and owner names are never listed.
+    SOURCES = {
+      "taken_at" => %w[DateTimeOriginal CreateDate],
+      "gps_latitude" => %w[GPSLatitude],
+      "gps_longitude" => %w[GPSLongitude],
+      "orientation" => %w[Orientation],
+      "title" => %w[Headline ObjectName Title],
+      "description" => %w[Caption-Abstract ImageDescription Description],
+      "keywords" => %w[Keywords Subject],
+      "alt" => %w[AltTextAccessibility],
+      "author" => %w[Artist Creator By-line],
+      "copyright" => %w[Copyright CopyrightNotice Rights],
+      "location" => %w[Location Sub-location],
+      "event" => %w[Event],
+      "width" => %w[ImageWidth],
+      "height" => %w[ImageHeight]
+    }.freeze
+    FIELDS = (SOURCES.keys + %w[filename]).freeze
+    OFFSETS = { "DateTimeOriginal" => "OffsetTimeOriginal", "CreateDate" => "OffsetTimeDigitized" }.freeze
+    TAGS = (SOURCES.values.flatten + OFFSETS.values + %w[OffsetTime MIMEType]).uniq.freeze
+    READERS = {
+      "taken_at" => :taken_at_from, "gps_latitude" => :gps_latitude_from, "gps_longitude" => :gps_longitude_from,
+      "orientation" => :orientation_from, "description" => :description_from, "keywords" => :keywords_from, "width" => :width_from, "height" => :height_from
+    }.freeze
+    EXIFTOOL = "exiftool"
+    DEADLINE = 10
+    CAMERA_PLACEHOLDERS = [ "olympus digital camera", "sony dsc", "digital camera", "dcim" ].freeze
+    TEXT_LIMIT = 2_000
+    KEYWORD_LIMIT = 50
+    TAKEN_AT = /\A(\d{4}):(\d\d):(\d\d)[ T](\d\d:\d\d:\d\d)(?:\.\d+)?(Z|[+-]\d\d:\d\d)?\z/
+
+    module_function
+
+    # In the Hot Cell when it is on, here otherwise. Empty, never an error, when exiftool is missing, fails or finds a type not allowed.
+    def extract(io, filename:)
+      Tempfile.create("details", binmode: true) do |source|
+        IO.copy_stream(io, source)
+        source.flush
+        tags = tags_of(source.path)
+        tags ? normalized(tags).merge("filename" => File.basename(filename.to_s).presence).compact : {}
+      end
+    rescue StandardError => error
+      Rails.logger.warn("StoredFile details were not read: #{error.class}")
+      {}
+    end
+
+    def tags_of(path)
+      tags = StoredFiles::HotCell::Details::Exiftool.enabled? ? tags_from_cell(path) : tags_here(path)
+      tags if StoredFile::UPLOAD_CONTENT_TYPES.include?(tags&.fetch("File:MIMEType", nil))
+    end
+
+    def tags_from_cell(path)
+      File.open(path, "rb") do |source|
+        StoredFiles::HotCell::Details::Exiftool.perform_in_hotcell([ source ], []).to_h.transform_keys(&:to_s)
+      end
+    end
+
+    def tags_here(path)
+      output = run_exiftool(path)
+      JSON.parse(output).first if output
+    rescue Errno::ENOENT
+      nil
+    end
+
+    # Killed at the deadline and its output discarded, so a hostile file cannot hold the process; stderr is read and dropped.
+    def run_exiftool(path)
+      Open3.popen3(EXIFTOOL, "-j", "-n", "-G1", *TAGS.map { |tag| "-#{tag}" }, path) do |stdin, stdout, stderr, waiter|
+        stdin.close
+        readers = [ stdout, stderr ].map { |stream| Thread.new { stream.read } }
+        finished = waiter.join(DEADLINE)
+        Process.kill("KILL", waiter.pid) unless finished
+        waiter.join
+        output, = readers.map(&:value)
+        output if finished && waiter.value.success?
+      end
+    end
+
+    def normalized(tags)
+      composite, plain = tags.partition { |key, _| key.to_s.start_with?("Composite:") }
+      values = (plain + composite).to_h { |key, value| [ key.to_s.split(":", 2).last, value ] }
+      SOURCES.to_h { |field, names| [ field, value_for(field, names, values) ] }.compact
+    end
+
+    def value_for(field, names, values)
+      reader = READERS.fetch(field, :text_from)
+      names.each do |name|
+        value = send(reader, values, name)
+        return value if value
+      end
+      nil
+    end
+
+    def taken_at_from(values, name)
+      match = TAKEN_AT.match(values[name].to_s) or return
+      offset = match[5] || values[OFFSETS[name]].presence || values["OffsetTime"].presence
+      "#{match[1]}-#{match[2]}-#{match[3]}T#{match[4]}#{offset if offset.to_s.match?(/\A(Z|[+-]\d\d:\d\d)\z/)}"
+    end
+
+    def gps_latitude_from(values, name) = coordinate(values[name], 90)
+
+    def gps_longitude_from(values, name) = coordinate(values[name], 180)
+
+    def orientation_from(values, name) = values[name].then { |value| value if value.is_a?(Integer) && value.between?(1, 8) }
+
+    def width_from(values, name) = positive(values[name])
+
+    def height_from(values, name) = positive(values[name])
+
+    def keywords_from(values, name)
+      words = Array(values[name]).filter_map { |word| text(word) }.first(KEYWORD_LIMIT)
+      words.presence
+    end
+
+    def coordinate(value, limit) = (value.to_f if value.is_a?(Numeric) && value.abs <= limit)
+
+    def description_from(values, name)
+      text = text_from(values, name)
+      text unless CAMERA_PLACEHOLDERS.include?(text&.downcase)
+    end
+
+    def positive(value) = (value if value.is_a?(Integer) && value.positive?)
+
+    def text_from(values, name) = text(values[name])
+
+    def text(value)
+      return unless value.is_a?(String) || value.is_a?(Numeric)
+
+      value.to_s.scrub("").gsub(/[[:cntrl:]]/, " ").strip.first(TEXT_LIMIT).presence
+    end
+
+    private_class_method :tags_of, :tags_from_cell, :tags_here, :normalized, :value_for, :taken_at_from, :gps_latitude_from, :gps_longitude_from,
+                         :orientation_from, :description_from, :run_exiftool, :width_from, :height_from, :keywords_from, :coordinate, :positive, :text_from, :text
+  end
+end

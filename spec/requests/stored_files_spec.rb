@@ -1,0 +1,248 @@
+require "rails_helper"
+
+RSpec.describe "Stored files", type: :request do
+  include StoredFileFixtures
+
+  def logo_with_member
+    workspace = create(:workspace)
+    member = add_member(workspace).user
+    [ ready_stored_file(holder: workspace, workspace:, uploader: member), member ]
+  end
+
+  describe "GET /files/:id" do
+    it "serves a ready file to someone the holder lets see it" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("image/jpeg")
+      expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(stored_file.file.download))
+    end
+
+    it "keeps the file out of every cache, refuses sniffing and names it neutrally" do
+      stored_file, member = logo_with_member
+      stored_file.file.blob.update!(filename: "holiday-at-home.jpg")
+      sign_in(member)
+
+      get served_path(stored_file)
+
+      expect(response.headers["Cache-Control"]).to include("private", "no-store")
+      expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+      expect(response.headers["Content-Disposition"]).to eq(%(inline; filename="file.jpg"; filename*=UTF-8''file.jpg))
+    end
+
+    it "answers one byte range with 206 and the range's bytes" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file), headers: { "Range" => "bytes=0-9" }
+
+      expect(response).to have_http_status(:partial_content)
+      expect(response.headers["Content-Range"]).to eq("bytes 0-9/#{stored_file.file.byte_size}")
+      expect(response.headers["Accept-Ranges"]).to eq("bytes")
+      expect(response.body.b).to eq(stored_file.file.download.byteslice(0, 10))
+    end
+
+    it "answers several ranges with the whole file" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file), headers: { "Range" => "bytes=0-9,20-29" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body.bytesize).to eq(stored_file.file.byte_size)
+    end
+
+    it "answers several overlapping ranges with the whole file, not a refusal" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file), headers: { "Range" => "bytes=0-,0-" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body.bytesize).to eq(stored_file.file.byte_size)
+    end
+
+    it "refuses a range past the end of the file" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file), headers: { "Range" => "bytes=#{stored_file.file.byte_size + 10}-" }
+
+      expect(response).to have_http_status(:range_not_satisfiable)
+      expect(response.headers["Content-Range"]).to eq("bytes */#{stored_file.file.byte_size}")
+    end
+
+    it "serves the sized copy the job made" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file, size: 640)
+
+      expect(response).to have_http_status(:ok)
+      expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(stored_file.sized(640).image.download))
+      expect(response.headers["Content-Disposition"]).to start_with(%(inline; filename="file.jpg"))
+    end
+
+    it "serves only the four stored widths" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get served_path(stored_file, size: 500)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "never makes a sized copy on request" do
+      stored_file, member = logo_with_member
+      stored_file.sized(640).image.record.destroy!
+      sign_in(member)
+
+      get served_path(stored_file, size: 640)
+
+      expect(response).to have_http_status(:not_found)
+      expect(stored_file.file.blob.variant_records.where(variation_digest: stored_file.sized(640).variation.digest)).to be_empty
+    end
+
+    it "answers not found to someone the holder does not let see it" do
+      stored_file, _member = logo_with_member
+      sign_in(create(:user))
+
+      get served_path(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "serves an unclaimed file to its uploader alone" do
+      uploader = create(:user)
+      stored_file = ready_stored_file(uploader:)
+      sign_in(create(:user))
+
+      get served_path(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "serves an unclaimed file to its uploader" do
+      uploader = create(:user)
+      stored_file = ready_stored_file(uploader:)
+      sign_in(uploader)
+
+      get served_path(stored_file)
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "answers not found for a file that is not ready, even with bytes attached" do
+      stored_file, member = logo_with_member
+      stored_file.update_columns(state: "processing")
+      sign_in(member)
+
+      get served_path(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "answers not found for an id that is not the file's signed id" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get stored_file_path(stored_file.id)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "answers not found for the signed id of the file's own blob" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+
+      get stored_file_path(stored_file.file.blob.signed_id)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "answers not found for another model's signed id, even under the same purpose and id" do
+      stored_file, member = logo_with_member
+      sign_in(member)
+      other = build_stubbed(:user, id: stored_file.id)
+
+      get stored_file_path(other.signed_id(purpose: :stored_file))
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "sends a visitor to sign in" do
+      stored_file, _member = logo_with_member
+
+      get served_path(stored_file)
+
+      expect(response).to redirect_to(new_session_path)
+    end
+  end
+
+  describe "GET /files/:id/original" do
+    def original_path_for(stored_file) = stored_file_original_path(stored_file.signed_id(purpose: :stored_file))
+
+    it "serves the original as an attachment to its original-holder" do
+      stored_file, uploader = logo_with_member
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Content-Disposition"]).to start_with(%(attachment; filename="original.jpg"))
+      expect(response.media_type).to eq("image/jpeg")
+      expect(response.headers["Cache-Control"]).to include("private", "no-store")
+      expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+      expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(fixture_bytes("gps.jpg")))
+    end
+
+    it "adds a sandbox CSP to an SVG original" do
+      stored_file, uploader = logo_with_member
+      svg = %(<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>)
+      stored_file.update!(original_content_type: "image/svg+xml")
+      stored_file.original.blob.upload(StringIO.new(StoredFile::Original.encrypt(svg, stored_file_id: stored_file.id)))
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+
+      expect(response.headers["Content-Security-Policy"]).to eq("sandbox")
+      expect(response.headers["Content-Disposition"]).to start_with(%(attachment; filename="original.svg"))
+      expect(response.body).to eq(svg)
+    end
+
+    it "answers not found for a ready file with no original attached" do
+      stored_file, uploader = logo_with_member
+      stored_file.original.purge
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "refuses the original to a member who sees the file" do
+      stored_file, _uploader = logo_with_member
+      colleague = add_member(stored_file.holder).user
+      sign_in(colleague)
+
+      get original_path_for(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "answers not found, and logs a warning, for an original that no longer opens" do
+      stored_file, uploader = logo_with_member
+      stored_file.original.blob.upload(StringIO.new("x" * 64))
+      allow(Rails.logger).to receive(:warn)
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+      expect(Rails.logger).to have_received(:warn).with(/stored file #{stored_file.id}/)
+    end
+  end
+end

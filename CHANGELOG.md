@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.09
+
+### Fixed
+
+- Two clones running at once on one machine no longer sign each other out in development: the session cookies carry the server's port.
+
 ## v2026.12.04
 
 ### Changed

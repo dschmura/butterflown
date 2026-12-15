@@ -1,15 +1,14 @@
+<%# No file name: a name can say who took the photo. The representation strips, the one kind the stock route serves for a rich text's image. %>
 <figure class="attachment attachment--<%= blob.representable? ? "preview" : "file" %> attachment--<%= blob.filename.extension %>">
   <% if blob.representable? %>
-    <%= image_tag blob.representation(resize_to_limit: local_assigns[:in_gallery] ? [ 800, 600 ] : [ 1024, 768 ]),
-                  alt: blob.try(:alt).presence || "" %>
+    <%= image_tag RichTextImage.path(blob, local_assigns[:in_gallery] ? [ 800, 600 ] : [ 1024, 768 ]), alt: blob.try(:alt).presence || "" %>
+  <% end %>
+  <% unless blob.variable? %>
+    <% kind = blob.content_type == "application/pdf" ? "pdf" : blob.content_type.to_s.split("/").first.presence_in(%w[image text]) || "file" %>
+    <span class="attachment__label"><%= t(".label", kind: t(".kinds.#{kind}"), size: number_to_human_size(blob.byte_size)) %></span>
   <% end %>
 
-  <figcaption class="attachment__caption">
-    <% if caption = blob.try(:caption) %>
-      <%= caption %>
-    <% else %>
-      <span class="attachment__name"><%= blob.filename %></span>
-      <span class="attachment__size"><%= number_to_human_size blob.byte_size %></span>
-    <% end %>
-  </figcaption>
+  <% if (caption = blob.try(:caption)).present? %>
+    <figcaption class="attachment__caption"><%= caption %></figcaption>
+  <% end %>
 </figure>

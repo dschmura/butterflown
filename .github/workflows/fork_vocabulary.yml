@@ -38,7 +38,7 @@ jobs:
         timeout-minutes: 5
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libvips42t64
+          sudo apt-get install -y --no-install-recommends libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl
 
       - name: Verify Chrome is available (Cuprite/ferrum connects to the runner's pre-installed browser)
         run: google-chrome --version || chromium-browser --version || chromium --version

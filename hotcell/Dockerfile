@@ -26,6 +26,10 @@ RUN apt-get update && \
 
 # A fork's own tools go on a RUN here, apart from the line above so upstream's changes to it merge cleanly.
 # RUN apt-get update && apt-get install -y --no-install-recommends <tools> && rm -rf /var/lib/apt/lists/*
+# exiftool reads a stored file's details, qpdf and librsvg2-2 are the tools a PDF or SVG upload is handled with.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libimage-exiftool-perl qpdf librsvg2-2 && \
+    rm -rf /var/lib/apt/lists/*
 
 # The cell's user: no home directory and no shell. Pick a uid your host does not also use for a person —
 # without user namespace remapping this uid is the host's uid, and Debian's own range runs to 60000, so
@@ -64,6 +68,10 @@ RUN bundle install
 
 # HEIC and HEIF are allowed uploads (ApplicationRecord::IMAGE_CONTENT_TYPES): the build fails unless libvips registers its HEIF loader.
 RUN bundle exec ruby -e 'require "vips"; abort("heifload missing") if Vips.type_find("VipsForeignLoad", "heifload").zero?'
+
+# The loader existing is not decoding: each sample is the repo's own AVIF and HEIC fixture (spec/fixtures/files/hotcell), decoded
+# here, so an image without the AV1 or HEVC decoder fails the build rather than every upload of that type.
+RUN bundle exec ruby -e 'require "vips"; { "avif" => "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAARdtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABOwABAAAAAAAAACAAAgAAAAABWwABAAAAAAAAAL4AAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABhdjAxAAAAABVpbmZlAgAAAQACAABFeGlmAAAAAA5waXRtAAAAAAABAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAABAAAAAQAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAaaXJlZgAAAAAAAAAOY2RzYwACAAEAAQAAAOZtZGF0EgAKCRgM/9ogIaDQgDIRGUeHhiGAAGgAAHWGTdrmUp8AAAAGRXhpZgAASUkqAAgAAAAGABIBAwABAAAAAQAAABoBBQABAAAAVgAAABsBBQABAAAAXgAAACgBAwABAAAAAgAAABMCAwABAAAAAQAAAGmHBAABAAAAZgAAAAAAAAA4YwAA6AMAADhjAADoAwAABgAAkAcABAAAADAyMTABkQcABAAAAAECAwAAoAcABAAAADAxMDABoAMAAQAAAP//AAACoAQAAQAAABAAAAADoAQAAQAAABAAAAAAAAAA", "heic" => "AAAAHGZ0eXBoZWljAAAAAG1pZjFoZWljbWlhZgAAAaltZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAADRpbG9jAAAAAERAAAIAAQAAAAABzQABAAAAAAAAACsAAgAAAAAB+AABAAAAAAAAAL4AAAA4aWluZgAAAAAAAgAAABVpbmZlAgAAAAABAABodmMxAAAAABVpbmZlAgAAAQACAABFeGlmAAAAAA5waXRtAAAAAAABAAAA6GlwcnAAAADJaXBjbwAAAHVodmNDAQNwAAAAAAAAAAAAHvAA/P34+AAADwNgAAEAGEABDAH//wNwAAADAJAAAAMAAAMAHroCQGEAAQApQgEBA3AAAAMAkAAAAwAAAwAeoCCBBZbqrprm4CGgwIAAAAyAAAADAIRiAAEABkQBwXPBiQAAABRpc3BlAAAAAAAAAEAAAABAAAAAKGNsYXAAAAAQAAAAAQAAABAAAAAB////0AAAAAL////QAAAAAgAAABBwaXhpAAAAAAMICAgAAAAXaXBtYQAAAAAAAAABAAEEgQIEgwAAABppcmVmAAAAAAAAAA5jZHNjAAIAAQABAAAA8W1kYXQAAAAnKAGvEyExlvhOUKf//WeFzQyVTFq5T6Vz3QpQk3J+uP7yh5PFYoLgAAAABkV4aWYAAElJKgAIAAAABgASAQMAAQAAAAEAAAAaAQUAAQAAAFYAAAAbAQUAAQAAAF4AAAAoAQMAAQAAAAIAAAATAgMAAQAAAAEAAABphwQAAQAAAGYAAAAAAAAAOGMAAOgDAAA4YwAA6AMAAAYAAJAHAAQAAAAwMjEwAZEHAAQAAAABAgMAAKAHAAQAAAAwMTAwAaADAAEAAAD//wAAAqAEAAEAAAAQAAAAA6AEAAEAAAAQAAAAAAAAAA==" }.each { |type, sample| Vips::Image.new_from_buffer(sample.unpack1("m"), "").avg rescue abort("#{type} does not decode: #{$!.message}") }'
 
 COPY config.rb /hotcell/config.rb
 COPY operations/ /hotcell/operations/

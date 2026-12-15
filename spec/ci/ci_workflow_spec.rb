@@ -148,7 +148,7 @@ RSpec.describe "the CI workflow" do
     it "come through the cached action, so an Ubuntu mirror outage doesn't fail every job" do
       expect(steps.map { |step| step["run"].to_s }.grep(/apt-get/)).to be_empty
       expect(package_steps.map { |step| step.dig("with", "packages") }).to contain_exactly(
-        "libvips42t64", "libvips42t64", "libvips42t64 libheif-plugin-libde265", "libvips42t64 libheif-plugin-libde265"
+        "libvips42t64", "libvips42t64", "libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl", "libvips42t64 libheif-plugin-libde265 libheif-plugin-dav1d libimage-exiftool-perl"
       )
       expect(package_steps.map { |step| step["timeout-minutes"] }).to all(eq(5))
     end

@@ -1,0 +1,10 @@
+shared:
+  image:
+    size: <%= 20.megabytes %>
+    pixels: 100000000
+    longest_side: 4096
+  svg:
+    size: <%= 1.megabyte %>
+  pdf:
+    size: <%= 50.megabytes %>
+  sweep_after: <%= 2.days.to_i %>

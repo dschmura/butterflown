@@ -18,6 +18,8 @@ The template ships Hot Cell **wired but off**. Nothing changes until a fork sets
 |---|---|---|
 | Variants (avatars, logos, rich-text images) | In the app | In the cell |
 | Image analysis (width, height) | In the app | In the cell |
+| Stored file details (exiftool, see [Stored Files](/docs/developer/stored-files)) | In the app, when `exiftool` is installed; nothing is recorded when it isn't | In the cell, as the `stored_files.details.exiftool` operation |
+| Stored image header (width, height and alpha, before cleaning) | In the app, with libvips | In the cell, as the `stored_files.images.header` operation |
 | Previews (PDF, video) | Not installed | Off: `previewers = []`, so a tool later added to the app image can't start decoding there |
 | `active_storage_validations` `content_type:` and `size:` | Declared type only, no decoding | Same |
 
@@ -33,8 +35,8 @@ The attachment guard (`spec/code_smells/attachments_are_validated_spec.rb`, see 
 
 ## How it is wired
 
-- `config/initializers/hotcell.rb` is the only switch. It registers the `active_storage` cell and, when `HOTCELL_ROOT` is set, points `variant_processor` and `analyzers` at the Hot Cell classes and sets `previewers` to `[]`. No environment file mentions Hot Cell.
-- `hotcell/` is the cell image: `Dockerfile`, `Gemfile` and `Gemfile.lock`, `config.rb` (limits) and `operations/` (what the cell serves). It installs libvips and libheif's HEVC and AV1 decoders by name and nothing else, and its build fails unless libvips registers its HEIF loader.
+- `config/initializers/hotcell.rb` is the only switch. It registers the `active_storage` cell and, when `HOTCELL_ROOT` is set, points `variant_processor` and `analyzers` at the Hot Cell classes and sets `previewers` to `[]`. No environment file mentions Hot Cell. In production with the cell off, it also logs a warning that uploads are processed in the web process.
+- `hotcell/` is the cell image: `Dockerfile`, `Gemfile` and `Gemfile.lock`, `config.rb` (limits) and `operations/` (what the cell serves). It installs libvips, libheif's HEVC and AV1 decoders, `exiftool`, `qpdf` and `librsvg2-2` by name and nothing else, and its build fails unless libvips registers its HEIF loader and decodes a sample AVIF and a sample HEIC.
 - A failed variant answers its image request instead of raising: a permanent failure redirects to a placeholder image, and a transient one (a cell restarting or unreachable) answers 503 `no-store`, so the next page view fetches it again ([Security](/docs/developer/security), Image Processing).
 - Gates: `hotcell_build` builds the image pre-push when `hotcell/` changes; `bundler-audit check hotcell` audits its gems pre-push and in CI; `hotcell_image_scan.yml` scans it with Trivy on pull requests that change `hotcell/`, and weekly once the `HOTCELL_SCAN` repository variable is `true`; template invariants keep the two lockfiles on one Hot Cell version and the cell's operations equal to what the initializer routes.
 
@@ -155,7 +157,7 @@ The cell's other gems (ruby-vips, ffi, …) are audited by `bin/bundler-audit ch
 ## Add to it
 
 - **An attachment.** Give it `content_type:` and `size:` validations; the attachment guard requires both. Nothing changes in the cell for images.
-- **A tool or a custom operation.** Add the apt packages on the reserved `RUN` line in `hotcell/Dockerfile`, not on the template's libvips line, so upstream changes to that line merge cleanly. Put each operation in its own file under `hotcell/operations/`. The operation-parity invariant then asks for the matching client class in `config/initializers/hotcell.rb`. Keep `hotcell/Gemfile` short: every gem in it is inside the blast radius.
+- **A tool or a custom operation.** Add the apt packages on the reserved `RUN` line in `hotcell/Dockerfile`, not on the template's libvips line, so upstream changes to that line merge cleanly. Put each operation in its own file under `hotcell/operations/`. The operation-parity invariant covers the gem's operations that `config/initializers/hotcell.rb` names; a custom operation's client class lives in the app, as the stored files details one does in `app/lib/stored_files/hot_cell/details/exiftool.rb`. Keep `hotcell/Gemfile` short: every gem in it is inside the blast radius.
 
 ## Develop with it
 

@@ -49,7 +49,7 @@ When switching away from the upload source, both attachments are purged to save 
 
 ### Accepted Formats
 
-PNG, JPEG, GIF, WebP in the picker's file chooser; the model validations (`ApplicationRecord::IMAGE_CONTENT_TYPES`) also accept HEIC and HEIF. GIF uploads show a warning that the crop result will be a static frame.
+PNG, JPEG, GIF, WebP in the picker's file chooser; the model validations (`ApplicationRecord::IMAGE_CONTENT_TYPES`) also accept HEIC, HEIF and AVIF. GIF uploads show a warning that the crop result will be a static frame.
 
 This allowlist is also what keeps avatars and logos clear of the libvips loaders Active Storage blocks as of Rails 8.1.3.1 — all six still transform normally. See [Security](security.md) for what changed and which formats no longer generate variants.
 

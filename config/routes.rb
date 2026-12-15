@@ -162,6 +162,11 @@ Rails.application.routes.draw do
 
   resource :code_of_conduct, only: %i[show update], path: "code-of-conduct"
 
+  # A stored file by its signed id; who may see it is its holder's answer. See /docs/developer/stored-files.
+  resources :stored_files, path: "files", only: :show do
+    resource :original, only: :show, module: :stored_files
+  end
+
   resource :onboarding, only: %i[show update]
   namespace :onboarding do
     resource :workspace, only: %i[new create]

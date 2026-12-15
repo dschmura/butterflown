@@ -66,7 +66,8 @@ RSpec.describe "Code smell: attachments are validated" do
 
   it "finds the attachments it was written against" do
     expect(attachments.call(sources.call).map { |a| "#{a[:file]}##{a[:name]}" }).to match_array(%w[
-      app/models/project.rb#logo app/models/user/avatar.rb#avatar app/models/user/avatar.rb#avatar_original
+      app/models/project.rb#logo app/models/stored_file.rb#file app/models/stored_file.rb#original
+      app/models/stored_file.rb#upload app/models/user/avatar.rb#avatar app/models/user/avatar.rb#avatar_original
       app/models/workspace/branding.rb#logo app/models/workspace/branding.rb#logo_original
     ])
   end

@@ -5,6 +5,7 @@ class Project < ApplicationRecord
   include Trackable
   include Broadcastable
   include Sluggable
+  include HoldsFiles
 
   belongs_to :created_by, class_name: "User"
   has_many :project_memberships, dependent: :destroy
@@ -105,6 +106,15 @@ class Project < ApplicationRecord
 
   def client_visible_resources
     resources.kept.published.where(shared_with_client: true).positioned
+  end
+
+  # Whether this user's client access reaches the project right now, as the client area itself decides it.
+  def reached_by_client?(user)
+    client?(user) && client_accessible? && clientside_enabled?
+  end
+
+  def stored_file_visible_to?(user, _stored_file)
+    workspace.memberships.kept.exists?(user: user) || reached_by_client?(user)
   end
 
   private
