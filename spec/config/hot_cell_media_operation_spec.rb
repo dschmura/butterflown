@@ -1,8 +1,13 @@
 require "rails_helper"
 require "hot_cell/server"
 
-# The media cell's operations, run in this process; ffprobe's and ffmpeg's runs are stubbed at the tool boundary.
+# The media cell's operations, run in this process; most stub ffprobe's and ffmpeg's runs at the tool boundary, and the rest
+# run the real tools, which a hung one would leave running until CI's job timeout, so each example has a 120-second deadline.
 RSpec.describe "The media cell's operations" do
+  around do |example|
+    within_example_deadline(120) { example.run }
+  end
+
   def media_operations
     require Rails.root.join("hotcell/media/operations/stored_files_media.rb").to_s
     [ StoredFilesMediaProbe, StoredFilesMediaFfmpeg, StoredFilesMediaLeftovers ]
