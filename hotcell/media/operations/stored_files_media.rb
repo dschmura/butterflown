@@ -35,9 +35,9 @@ class StoredFilesMediaFfmpeg < ::HotCell::Operation
   def perform(inputs, outputs, **options)
     source, = inputs
     output, = outputs
-    raise ::HotCell::UnreadableInput, "the only option is args, an Array of Strings" unless options.keys == [ :args ]
+    raise ::HotCell::UnreadableInput, "the only options are args, an Array of Strings, and an optional seek in seconds" unless options.keys.sort == [ :args ] || options.keys.sort == %i[args seek]
 
-    result = run_tool("ffmpeg", *StoredFilesMediaCommand.ffmpeg(source.fd_path, output.fd_path, options[:args]), pass: [ source.to_io, output.to_io ])
+    result = run_tool("ffmpeg", *StoredFilesMediaCommand.ffmpeg(source.fd_path, output.fd_path, options[:args], seek: options[:seek]), pass: [ source.to_io, output.to_io ])
     raise ::HotCell::UnreadableInput, "ffmpeg exited #{result.status.exitstatus}" unless result.ok?
 
     {}
