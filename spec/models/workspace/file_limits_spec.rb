@@ -102,7 +102,7 @@ RSpec.describe Workspace, type: :model do
     it "leaves the other file types on when audio is turned off" do
       workspace = build(:workspace, file_limits: { "audio" => { "enabled" => false } })
 
-      expect(workspace.file_limit(:caption, :size)).to eq(StoredFiles.config.caption[:size])
+      expect(workspace.file_limit(:pdf, :size)).to eq(StoredFiles.config.pdf[:size])
     end
 
     it "keeps a file type on when it is switched on explicitly" do
