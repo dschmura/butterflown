@@ -29,11 +29,11 @@ RSpec.describe StoredFile do
       expect(stored_file).to be_valid
     end
 
-    it "refuses an upload one byte over the largest configured size" do
+    it "refuses an upload one byte over the largest configured size and the sealer's room" do
       configure_pdf_size(60.megabytes)
       stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1))
+      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte + 1))
 
       expect(stored_file).not_to be_valid
       expect(stored_file.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
@@ -57,10 +57,10 @@ RSpec.describe StoredFile do
       expect(stored_file).to be_valid
     end
 
-    it "refuses an upload one byte over the largest size the app ships with" do
+    it "refuses an upload one byte over the largest size the app ships with and the sealer's room" do
       stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1))
+      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte + 1))
 
       expect(stored_file).not_to be_valid
     end
@@ -128,6 +128,26 @@ RSpec.describe StoredFile do
     rehomed = uploaded_video(uploader: nil)
 
     expect(rehomed).to be_persisted
+  end
+
+  it "refuses a row past its uploader's waiting cap before it has an upload, for each capped kind" do
+    uploader = create(:user)
+
+    refused = StoredFile::WAITING_LIMITS.map do |kind, limit|
+      create_list(:stored_file, limit, kind:, uploader:)
+      build(:stored_file, kind:, uploader:).tap(&:valid?)
+    end
+
+    expect(refused).to all(be_waiting_refused)
+    expect(build(:stored_file, kind: "image", uploader:)).to be_valid
+  end
+
+  it "takes a sealed upload of the largest size, with room for what the sealer adds, for any kind" do
+    sealed = StoredFile::CONTENT_TYPES_BY_KIND.keys.map do |kind|
+      build(:stored_file, kind:).tap { it.upload.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte, content_type: "application/octet-stream")) }
+    end
+
+    expect(sealed).to all(be_valid)
   end
 
   it "never answers that no one's videos fill the queue, however many wait" do
