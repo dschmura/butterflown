@@ -31,7 +31,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
     expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, revision + 1)
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
     expect(stored_file.reload).to have_attributes(state: "ready", failure: nil, width: 64, height: 96)
-    expect(stored_file.original.blob).not_to eq(original)
+    expect(stored_file.original.blob).to eq(original)
     expect(StoredFile::VideoCleaning).to have_received(:clean).once
     expect(stored_file.opened_original.read).to eq(File.binread(File.join(@made_videos, "phone.mov")))
   end
@@ -63,6 +63,37 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
     stored_file.reprocess!(by: stored_file.uploader)
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
     expect(stored_file.reload).to have_attributes(state: "ready", failure: nil)
+  end
+
+  def reprocess_under_a_newer_key(stored_file)
+    allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_wrap_original { |held| [ *Array(held.call), "b" * 32 ] }
+    perform_enqueued_jobs { stored_file.reprocess!(by: stored_file.uploader) }
+    stored_file.reload
+  end
+
+  it "seals the original again under the newest key when it holds an older one, and purges the earlier blob" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    earlier = stored_file.original.blob
+
+    reprocess_under_a_newer_key(stored_file)
+
+    expect(stored_file).to have_attributes(state: "ready", original_key_fingerprint: StoredFile::Original.fingerprints.last)
+    expect(stored_file.original.blob).not_to eq(earlier)
+    expect(earlier.service.exist?(earlier.key)).to be(false)
+    expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+  end
+
+  it "keeps the original and the fingerprint of the key that seals it when a newer key's cleaning is refused" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    original = stored_file.original.blob
+    fingerprint = stored_file.original_key_fingerprint
+    allow(StoredFile::Cleaning).to receive(:clean_image).and_raise(StoredFile::Cleaning::Refused.new(:not_cleaned))
+
+    reprocess_under_a_newer_key(stored_file)
+
+    expect(stored_file).to have_attributes(state: "failed", original_key_fingerprint: fingerprint)
+    expect(stored_file.original.blob).to eq(original)
+    expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
   end
 
   it "refuses a video's reprocess while the user it counts against already has the limit waiting, moving nothing" do

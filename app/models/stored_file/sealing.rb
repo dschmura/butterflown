@@ -3,6 +3,9 @@ class StoredFile < ApplicationRecord
   module Sealing
     extend ActiveSupport::Concern
 
+    # One fingerprint can't name two keys, so a file holds one set of sealed bytes: its upload's or its original's.
+    class HasOriginal < StandardError; end
+
     SEALED_UPLOAD = Original::STORED_AS.merge(metadata: { identified: true, analyzed: true }).freeze
 
     class_methods do
@@ -19,6 +22,11 @@ class StoredFile < ApplicationRecord
       sealed = sealed_bytes(io)
       transaction do |current|
         current.after_rollback { sealed.close }
+        if original_stored?
+          sealed.close
+          raise HasOriginal, "stored file #{id} already has an original"
+        end
+
         blob = ActiveStorage::Blob.build_after_unfurling(io: sealed, **SEALED_UPLOAD)
         # Written by the transaction, not by Active Storage's callback on this instance, which a reload or another instance loses.
         # A blob replaced before the commit is already being purged, so writing it would leave a file with no row.
@@ -27,14 +35,46 @@ class StoredFile < ApplicationRecord
         ensure
           sealed.close
         end
-        update!(upload: blob, original_key_fingerprint: Original.fingerprint(Original.key))
+        # Written even when this instance already reads the same one: a refusal on another instance may have cleared the row's.
+        original_key_fingerprint_will_change!
+        update!(upload: blob, original_key_fingerprint: newest_key_fingerprint)
       end
       self
     end
 
     def upload_sealed? = original_key_fingerprint.present? && upload.attached? && upload.content_type == Original::STORED_AS[:content_type]
 
+    # The sealed upload opened into a temporary file, as `opened_original` opens the original.
+    def opened_upload = unsealed(upload)
+
     private
+
+    # Never one String; a changed blob or a failed tag is Unreadable.
+    def unsealed(attached)
+      raise Original::Unreadable, "no #{attached.name} attached" unless attached.attached?
+
+      opened = nil
+      attached.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
+      opened
+    rescue ActiveStorage::IntegrityError
+      raise Original::Unreadable, "changed in storage"
+    end
+
+    def newest_key_fingerprint = Original.fingerprint(Original.key)
+
+    # Asked of the database, since another run may have attached one after this file was read.
+    def original_stored? = ActiveStorage::Attachment.exists?(record: self, name: "original")
+
+    # An upload is kept under the key that sealed it; only an original cleaned again moves to the newest key.
+    def keeps_sealed_bytes?
+      upload_sealed? || (!upload.attached? && original.attached? && original_key_fingerprint == newest_key_fingerprint)
+    end
+
+    # Detached first, so nothing is left as the upload for a purge to find. With neither, the file keeps the original it has.
+    def keep_original(newly_sealed)
+      newly_sealed ||= upload.blob.tap { upload.detach } if upload_sealed?
+      original.attach!(newly_sealed) if newly_sealed
+    end
 
     # An io with no path is sealed in memory, so its plaintext never gets a file; a large upload comes as a file with a path.
     def sealed_bytes(io)
