@@ -320,6 +320,19 @@ RSpec.describe StoredFile do
       expect(sealed.service.exist?(sealed.key)).to be(false)
     end
 
+    it "leaves no sealed bytes when the instance refusing it was read before it was sealed" do
+      stale = create(:stored_file, state: "processing")
+      expect(stale.upload).not_to be_attached
+      sealed = StoredFile.find(stale.id).seal_upload!(StringIO.new(fixture_bytes("gps.jpg"))).upload.blob
+
+      perform_enqueued_jobs { stale.fail_stuck!(stale.revision) }
+
+      expect(stale.reload).to have_attributes(state: "failed", original_key_fingerprint: nil)
+      expect(stale.upload).not_to be_attached
+      expect(ActiveStorage::Blob.exists?(sealed.id)).to be(false)
+      expect(sealed.service.exist?(sealed.key)).to be(false)
+    end
+
     it "is refused as unreadable when its stored bytes changed" do
       stored_file = sealed_upload
       change_in_storage(stored_file.upload.blob)
