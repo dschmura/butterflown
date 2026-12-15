@@ -5,6 +5,8 @@ require "rails_helper"
 # A recording added in the editor, cleaned through the real ffmpeg, and read back; see /docs/developer/stored-files.
 RSpec.describe "A recording in a saved document", type: :system,
                media_tools: %w[ffmpeg ffprobe exiftool] do
+  include EditorFilePicks
+
   before(:context) do
     @made_recordings = Dir.mktmpdir("recordings")
     system("sh", Rails.root.join("spec/fixtures/files/stored_files/audio/make.sh").to_s, @made_recordings, out: File::NULL, exception: true)
@@ -19,8 +21,7 @@ RSpec.describe "A recording in a saved document", type: :system,
     sign_in_via_form(user)
     visit new_workspace_project_resource_path(workspace, project)
     fill_in I18n.t("workspaces.projects.resources.new.title_label"), with: "Standup notes"
-    find("lexxy-editor button[name='file']").click
-    find("lexxy-editor input[type='file']", visible: :all).set(File.join(@made_recordings, "tagged.mp3"))
+    add_files_through_editor(File.join(@made_recordings, "tagged.mp3"))
     expect(page).to have_css("lexxy-editor figure.attachment--file .attachment__name", text: "upload", exact_text: true)
     click_button I18n.t("workspaces.projects.resources.new.submit")
     expect(page).to have_no_css("lexxy-editor")
