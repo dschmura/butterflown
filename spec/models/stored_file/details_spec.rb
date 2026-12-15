@@ -242,7 +242,7 @@ RSpec.describe StoredFile::Details do
     end
 
     it "refuses as not_cleaned an MP4 whose bogus atom stops exiftool before the software tag it holds" do
-      skip "ffmpeg and exiftool must be on the PATH (on GitHub Actions their absence fails)" unless %w[ffmpeg exiftool].all? { system(it, "-version", out: File::NULL, err: File::NULL) || system(it, "-ver", out: File::NULL, err: File::NULL) } || ENV["GITHUB_ACTIONS"].present?
+      require_media_tools("ffmpeg", "exiftool")
 
       reasons = Dir.mktmpdir("atoms") do |directory|
         planted = File.join(directory, "planted.mp4")

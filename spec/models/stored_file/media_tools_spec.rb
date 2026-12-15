@@ -344,7 +344,8 @@ RSpec.describe StoredFile::MediaTools do
       expect(reason).to eq(:not_allowed)
     end
 
-    it "reads a real recording's duration", skip: ("ffmpeg is not on this machine's PATH" unless %w[ffmpeg ffprobe].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) }) do
+    it "reads a real recording's duration" do
+      require_media_tools("ffmpeg", "ffprobe")
       Dir.mktmpdir("tone") do |directory|
         tone = File.join(directory, "tone.wav")
         system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", tone, exception: true)
