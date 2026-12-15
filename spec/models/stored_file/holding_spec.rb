@@ -85,12 +85,49 @@ RSpec.describe StoredFile do
         ready_stored_file(workspace:, details: { "filename" => "figure.jpg" }, shown_details: [ "filename" ], edits: { "crop" => { "x" => 0, "y" => 0, "w" => 4, "h" => 4 } }, description: "A figure")
       end
 
+      it "refuses to copy a video for no one, creating nothing, so no copy can pass the video cap uncounted" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "video") }
+
+        expect { source.copy_for(holder: create(:user), workspace:, by: nil) }.to raise_error(ArgumentError).and(change(StoredFile, :count).by(0))
+      end
+
+      it "refuses to copy a recording for no one, as a video, so no copy passes the recording cap uncounted" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "audio") }
+
+        expect { source.copy_for(holder: create(:user), workspace:, by: nil) }.to raise_error(ArgumentError).and(change(StoredFile, :count).by(0))
+      end
+
+      it "still copies an image for no one" do
+        workspace = create(:workspace)
+
+        expect(copyable(workspace).copy_for(holder: create(:user), workspace:, by: nil)).to be_persisted
+      end
+
+      it "refuses to copy a file of any kind without naming the writer" do
+        workspace = create(:workspace)
+        source = copyable(workspace)
+
+        expect { source.copy_for(holder: create(:user), workspace:) }.to raise_error(ArgumentError, /missing keyword: :by/).and(change(StoredFile, :count).by(0))
+      end
+
+      it "copies a video for the writer it names, counting it against them" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "video") }
+        writer = create(:user)
+
+        copy = source.copy_for(holder: create(:user), workspace:, by: writer)
+
+        expect(copy).to have_attributes(kind: "video", copied_by: writer)
+      end
+
       it "makes a new processing file for the holder, with what the source says about itself" do
         workspace = create(:workspace)
         source = copyable(workspace)
         holder = create(:user)
 
-        copy = source.copy_for(holder:, workspace:)
+        copy = source.copy_for(holder:, workspace:, by: create(:user))
 
         expect(copy).to have_attributes(
           uploader: source.uploader, holder:, workspace:, kind: source.kind, state: "processing",
@@ -99,11 +136,21 @@ RSpec.describe StoredFile do
         expect(copy.id).not_to eq(source.id)
       end
 
+      it "leaves a queued frame out of the copy, so its first frame pick is taken at once" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "video", edits: it.edits.merge("poster_at" => 3, "frame_queued_at" => Time.current.iso8601)) }
+
+        copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
+
+        expect(copy.edits).to eq(source.edits.except("frame_queued_at"))
+        expect(copy.edits).to include("poster_at" => 3, "crop" => source.edits["crop"])
+      end
+
       it "starts the copy with nothing shown, keeping the description and details" do
         workspace = create(:workspace)
         source = copyable(workspace)
 
-        copy = source.copy_for(holder: create(:user), workspace:)
+        copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
 
         expect(copy).to have_attributes(shown_details: [], description: "A figure", details: source.details)
       end
@@ -115,7 +162,7 @@ RSpec.describe StoredFile do
         count_download = ->(*, payload) { downloads << payload[:key] }
 
         copy = ActiveSupport::Notifications.subscribed(count_download, /\Aservice_(streaming_)?download\.active_storage\z/) do
-          source.copy_for(holder: create(:user), workspace:)
+          source.copy_for(holder: create(:user), workspace:, by: create(:user))
         end
 
         expect(copy.reload.copied_from).to eq(source)
@@ -127,7 +174,7 @@ RSpec.describe StoredFile do
         workspace = create(:workspace)
         source = copyable(workspace)
 
-        copy = source.copy_for(holder: create(:user), workspace:)
+        copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
 
         expect(StoredFile::ProcessJob).to have_been_enqueued.with(copy, copy.revision)
       end
@@ -137,7 +184,7 @@ RSpec.describe StoredFile do
         source = copyable(workspace)
         before = source.attributes
 
-        source.copy_for(holder: create(:user), workspace:)
+        source.copy_for(holder: create(:user), workspace:, by: create(:user))
 
         expect(source.reload.attributes).to eq(before)
         expect(StoredFile::Original.decrypt(source.original.download, stored_file_id: source.id)).to eq(fixture_bytes("gps.jpg"))
@@ -147,7 +194,7 @@ RSpec.describe StoredFile do
         workspace = create(:workspace)
         source = copyable(workspace)
 
-        copy = source.copy_for(holder: create(:user), workspace:)
+        copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
         perform_enqueued_jobs(only: StoredFile::ProcessJob)
         copy.reload
 
@@ -159,7 +206,7 @@ RSpec.describe StoredFile do
         workspace = create(:workspace)
         source = copyable(workspace)
 
-        copy = source.copy_for(holder: create(:user), workspace:)
+        copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
         perform_enqueued_jobs(only: StoredFile::ProcessJob)
 
         expect { StoredFile::Original.decrypt(copy.reload.original.download, stored_file_id: source.id) }.to raise_error(StoredFile::Original::Unreadable)
@@ -170,7 +217,7 @@ RSpec.describe StoredFile do
         source = copyable(workspace)
         source.update_column(:state, "processing")
 
-        expect { source.copy_for(holder: create(:user), workspace:) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
+        expect { source.copy_for(holder: create(:user), workspace:, by: create(:user)) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
       end
 
       it "refuses a file with no original, creating nothing" do
@@ -178,13 +225,13 @@ RSpec.describe StoredFile do
         source = copyable(workspace)
         source.original.purge
 
-        expect { source.reload.copy_for(holder: create(:user), workspace:) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
+        expect { source.reload.copy_for(holder: create(:user), workspace:, by: create(:user)) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
       end
 
       it "refuses another workspace, creating nothing" do
         source = copyable(create(:workspace))
 
-        expect { source.copy_for(holder: create(:user), workspace: create(:workspace)) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
+        expect { source.copy_for(holder: create(:user), workspace: create(:workspace), by: create(:user)) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
       end
     end
 

@@ -4,11 +4,32 @@ class StoredFile < ApplicationRecord
     extend ActiveSupport::Concern
 
     class NotWaiting < StandardError; end
+    class NotReprocessable < StandardError; end
+    class NotAPick < ArgumentError; end
     class SlowDrawing < StandardError; end
 
+    # A pick that would take a playing file offline: the media tools are off, or its file type is turned off.
+    class Unavailable < StandardError
+      attr_reader :reason
+
+      def initialize(reason)
+        @reason = reason
+        super("cannot clean again: #{reason}")
+      end
+    end
+
     STUCK_AFTER = 30.minutes
+    # Kinds with a cleaner; any other is refused before its bytes are read.
+    CLEANED_KINDS = %w[image pdf audio video].freeze
+    # Their tags are read from the upload before cleaning drops them all.
+    RECORDING_KINDS = %w[audio video].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
+    REPROCESSABLE_STATES = %w[ready failed].freeze
+    # The edit a track pick writes, which the cleaners read as audio_track: and video_track:.
+    TRACK_EDITS = { "audio" => "audio_track", "video" => "video_track" }.freeze
+    # A parent's children of which it holds one: a newer one, once ready, releases the earlier.
+    ONE_CHILD_SLOTS = %w[poster cover].freeze
 
     included do
       scope :stuck, -> {
@@ -16,6 +37,13 @@ class StoredFile < ApplicationRecord
         processing.where(processing_started_at: ...STUCK_AFTER.ago)
                   .or(processing.where(processing_started_at: nil, updated_at: ...StoredFiles.config.sweep_after.ago))
       }
+    end
+
+    class_methods do
+      # What the bytes are, whatever a browser declared.
+      def content_type_of_bytes(io) = Marcel::MimeType.for(io)
+
+      def kind_of_type(type) = CONTENT_TYPES_BY_KIND.find { |_kind, types| types.include?(type) }&.first
     end
 
     # The revision the job is enqueued with: it writes nothing once an edit has moved it on.
@@ -27,6 +55,48 @@ class StoredFile < ApplicationRecord
     end
 
     def bump_revision! = increment!(:revision, touch: true)
+
+    # Cleans the file again from its own sealed original under a new revision, so a job at the old one writes nothing.
+    # Under the row's lock, so another pick's edit written since this file was read is kept; the revision read first still guards.
+    def reprocess!(by:, edits: {})
+      raise NotOwner unless owner && by == owner
+
+      read_at = revision
+      with_lock do
+        next false if unchanged_by?(edits)
+        raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
+        refuse_unavailable!
+        refuse_another_waiting! if kind.in?(WAITING_LIMITS)
+
+        moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
+                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: edited_with(edits), processing_started_at: nil, updated_at: Time.current)
+        raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{read_at}" if moved.zero?
+
+        ProcessJob.perform_later(self, reload.revision)
+        true
+      end
+    end
+
+    # The streams of a kind processing stored for this file, for the owner to pick among.
+    def tracks(stream_kind) = Array(details.to_h["streams"]).select { it.is_a?(Hash) && it["kind"] == stream_kind }
+
+    # A track from the stored list, or nil for the track as uploaded; false when a ready file already plays it.
+    def pick_track!(stream_kind, track, by:)
+      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless track.nil? || (track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track })
+
+      reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
+    end
+
+    # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
+    def opened_original
+      raise Original::Unreadable, "no original attached" unless original.attached?
+
+      opened = nil
+      original.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
+      opened
+    rescue ActiveStorage::IntegrityError
+      raise Original::Unreadable, "changed in storage"
+    end
 
     # The raw upload and the type its bytes are, for an image still waiting or processing; else nil.
     def preview_upload
@@ -65,7 +135,8 @@ class StoredFile < ApplicationRecord
 
     def process(revision)
       return unless start_attempt(revision)
-      return refuse(revision, "no_upload") unless upload.attached? || copied_from&.original&.attached?
+      return refuse(revision, "not_allowed") unless kind.in?(CLEANED_KINDS)
+      return refuse(revision, "no_upload") unless upload.attached? || sealed_source&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
       Tempfile.create("stored_file", binmode: true) do |source|
@@ -88,26 +159,46 @@ class StoredFile < ApplicationRecord
 
     private
 
+    # A nil edit removes its key, so the cleaner falls back to what the upload plays.
+    def edited_with(changes) = edits.to_h.merge(changes).reject { |key, value| value.nil? && changes.key?(key) }
+
+    # A failed file is cleaned again even with nothing changed, so its owner can retry it.
+    def unchanged_by?(changes) = state == "ready" && changes.any? && edited_with(changes) == edits.to_h
+
+    # Checked before a pick starts work, as the slot route checks an upload, so the file stays ready.
+    def refuse_unavailable!
+      limit = workspace_limit(kind_file_type, :size)
+      raise Unavailable.new(:file_type_turned_off) if !limit || limit.zero?
+      raise Unavailable.new(:media_unavailable) if kind.in?(RECORDING_KINDS) && !MediaTools.available?
+    end
+
     def process_copy(source, revision)
       file_type = processed_file_type(source)
       reason = file_type_refusal(file_type, source)
       return refuse(revision, reason) if reason
 
+      # A recording's tags are read before cleaning, which drops them; every other kind's after, so a refused file is never read.
+      recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
       cleaned = cleaned_from(rewound(source), file_type)
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
-      return refuse(revision, "too_large") if cleaned.bytes.bytesize > limit_for(:size)
+      return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
-      found = details_from(rewound(source), file_type)
-      made = made_blobs(cleaned, rewound(source).read)
+      found = recorded || details_from(rewound(source), file_type)
+      found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
+      made = made_blobs(cleaned, rewound(source))
+      made[:poster] = poster_frame_blob(cleaned.path) if kind == "video"
+      made[:cover] = cover_blob(rewound(source).path) if kind == "audio"
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
       upload.purge
       refresh_holder
+    ensure
+      cleaned&.discard
     end
 
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
     def processed_file_type(source)
-      return :pdf if kind == "pdf"
+      return kind.to_sym if kind.in?(%w[pdf audio video])
 
       content_type_of(source) == SVG_CONTENT_TYPE ? :svg : :image
     end
@@ -122,6 +213,8 @@ class StoredFile < ApplicationRecord
     def cleaned_from(source, file_type)
       case file_type
       when :pdf then PdfCleaning.clean(source)
+      when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds), track: edits.to_h["audio_track"])
+      when :video then VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
@@ -131,14 +224,30 @@ class StoredFile < ApplicationRecord
     def details_from(source, file_type)
       case file_type
       when :pdf then {}
+      when :audio, :video then recording_details(source)
       when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
       when :image then Details.extract(source, filename: details&.dig("filename"))
       end
     end
 
+    # ffprobe never sees bytes that are not a recording of the kind: the cleaner refuses those before any tool reads them.
+    def recording_details(source)
+      return {} unless CONTENT_TYPES_BY_KIND.fetch(kind).include?(content_type_of(source))
+
+      report = MediaTools.probe(source.path)
+      Details.from_probe(report).merge("streams" => Details.streams(report))
+    end
+
     def ready_changes(cleaned, found, source)
       { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
         original_content_type: content_type_of(source), original_key_fingerprint: Original.fingerprint(Original.key) }
+    end
+
+    # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
+    def duration_of(cleaned) = MediaCleaning.duration(cleaned.path)
+
+    def video_limits
+      { seconds: workspace_limit(:video, :seconds), short_side: workspace_limit(:video, :short_side), fps: workspace_limit(:video, :frames_per_second) }
     end
 
     # An SVG is drawn as an image, so it takes the image file type too.
@@ -147,7 +256,8 @@ class StoredFile < ApplicationRecord
     def workspace_limit(file_type, key)
       return workspace.file_limit(file_type, key) if workspace && (holder.nil? || holder.workspace_file_limits_apply?)
 
-      StoredFiles.config[file_type.to_sym][key]
+      limits = StoredFiles.config[file_type.to_sym]
+      limits[:enabled] != false && limits[key]
     end
 
     # Stamps when this attempt started and sets nothing else, so updated_at keeps the claim's time.
@@ -168,8 +278,34 @@ class StoredFile < ApplicationRecord
         reload
         file.attach!(made.fetch(:file))
         original.attach!(made.fetch(:original))
+        attach_poster(made[:poster]) if made[:poster]
+        attach_cover(made[:cover]) if made[:cover]
+        release_replaced
         true
       end
+    end
+
+    # Only earlier files go, so of two replacements the later one wins whichever is ready first.
+    # A poster made for a pick the video no longer holds goes itself, so the last pick wins whichever is made first.
+    def release_replaced
+      return release! if superseded_poster?
+
+      replaced_files&.where(id: ...id)&.find_each(&:release!)
+    end
+
+    def superseded_poster? = slot == "poster" && parent_id && StoredFile.find(parent_id).edits.to_h["poster_pick"] != edits.to_h["poster_pick"]
+
+    # A slot's files, or a parent's children in a slot it holds one of; nil for any other file.
+    def replaced_files
+      return StoredFile.where(parent_id:, slot:) if parent_id && slot.in?(ONE_CHILD_SLOTS)
+
+      StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil) if parent_id.nil? && holder&.holds_one_file_in?(slot)
+    end
+
+    # The same count as an upload's, against whoever this file counts against once it is processing again.
+    def refuse_another_waiting!
+      room_for_another_waiting
+      raise ActiveRecord::RecordInvalid, self if waiting_refused?
     end
 
     def refuse(revision, reason)
@@ -199,7 +335,7 @@ class StoredFile < ApplicationRecord
 
     # Never attached, so purging them leaves every attachment as it was.
     def purge_made(made)
-      made.each_value do |blob|
+      made.compact.each_value do |blob|
         blob.variant_records.each { |record| record.image.purge }
         blob.purge
       end
@@ -221,8 +357,14 @@ class StoredFile < ApplicationRecord
     def each_chunk_to_process(&)
       return upload.download(&) if upload.attached?
 
-      yield Original.decrypt(copied_from.original.download, stored_file_id: copied_from.id)
+      opened = sealed_source.opened_original
+      opened.each(nil, Original::CHUNK_BYTES, &)
+    ensure
+      opened&.close!
     end
+
+    # A file cleaned before has its own original, which a reprocess reads; a first copy has only its source's.
+    def sealed_source = original.attached? ? self : copied_from
 
     def rewound(source)
       source.flush
@@ -232,15 +374,24 @@ class StoredFile < ApplicationRecord
     def content_type_of(source) = Marcel::MimeType.for(rewound(source))
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
-    def made_blobs(cleaned, raw)
-      original = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(Original.encrypt(raw, stored_file_id: id)), **Original::STORED_AS)
-      file = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(cleaned.bytes), filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
-                                                    identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+    def made_blobs(cleaned, source)
+      original = sealed_from(source)
+      file = cleaned.reading do |io|
+        ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
+                                               identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      end
       if kind == "image"
         SIZES.each { |width| file.variant(sized_to(width)).processed }
         cropped(file)&.then { |cropping| file.variant(cropping).processed }
       end
       { file:, original: }
+    end
+
+    def sealed_from(source)
+      sealed = Original.encrypt_file(source.path, stored_file_id: id)
+      ActiveStorage::Blob.create_and_upload!(io: sealed, **Original::STORED_AS)
+    ensure
+      sealed&.close!
     end
 
     def sized_to(width) = { resize_to_limit: [ width, width ], saver: { strip: true } }

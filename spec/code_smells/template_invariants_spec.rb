@@ -199,6 +199,13 @@ RSpec.describe "Template invariants" do
       end
     end
 
+    it "installs ffmpeg in the dev container, as the media cell and CI do" do
+      setup_sh = File.read(root.join(".devcontainer/setup.sh"))
+
+      expect(setup_sh).to match(/^\s+ffmpeg \\$/),
+        "expected .devcontainer/setup.sh to apt-install ffmpeg: media cleaning runs it locally in dev"
+    end
+
     it "sets MALLOC_CONF for jemalloc tuning (tighter RSS on long-running Puma workers)" do
       expect(dockerfile).to match(/MALLOC_CONF=.*dirty_decay_ms:1000/),
         "expected Dockerfile ENV block to set MALLOC_CONF including dirty_decay_ms:1000"
@@ -700,6 +707,8 @@ RSpec.describe "Template invariants" do
 
       expect(command["glob"].to_s).to include("hotcell/**")
       expect(command["run"].to_s).to include("docker build --pull hotcell")
+      expect(command["run"].to_s).to include("docker build --pull -f hotcell/media/Dockerfile hotcell"),
+        "the media cell's image is built from the same context and must break the push when it does not build"
       expect(command["files"].to_s).to eq("bin/branch-changes"),
         "diffed against main, like docker_build, so a rebase replay still builds the cell"
     end
@@ -2006,7 +2015,7 @@ RSpec.describe "Template invariants" do
 
       expect(hits).to be_empty,
         "the Hot Cell flip lives only in config/initializers/hotcell.rb, keyed on the cell being enabled: #{hits.join(", ")}"
-      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"')
+      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"', 'HotCell.register "media"')
     end
 
     it "loads the client everywhere and the server only in test" do
@@ -2162,6 +2171,12 @@ RSpec.describe "Template invariants" do
     def trivy_step
       Array(scan_job["steps"]).find { |step| step["uses"].to_s.include?("aquasecurity/trivy-action") } || {}
     end
+    def media_build_step
+      Array(scan_job["steps"]).find { |step| step.dig("with", "file") == "hotcell/media/Dockerfile" } || {}
+    end
+    def media_trivy_step
+      Array(scan_job["steps"]).find { |step| step["uses"].to_s.include?("aquasecurity/trivy-action") && step.dig("with", "image-ref") == media_build_step.dig("with", "tags") } || {}
+    end
 
     it "runs on changes to the cell, and weekly only where a fork asks" do
       expect(triggers.dig("pull_request", "paths")).to include("hotcell/**", ".github/workflows/hotcell_image_scan.yml")
@@ -2182,6 +2197,28 @@ RSpec.describe "Template invariants" do
       expect(trivy_step.dig("with", "exit-code")).to eq("1")
       expect(trivy_step.dig("with", "image-ref")).to eq(build_step.dig("with", "tags"))
     end
+
+    it "builds the media cell's image from scratch with the same context and tag family" do
+      expect(media_build_step.dig("with", "context")).to eq("hotcell")
+      expect(media_build_step.dig("with", "load")).to be(true)
+      expect(media_build_step.dig("with", "no-cache")).to be(true)
+      expect(media_build_step.dig("with", "tags").split(":").first).to eq(build_step.dig("with", "tags").split(":").first),
+        "the media tag shares the image cell's name, which bin/fork renames"
+      expect(media_build_step.dig("with", "tags")).not_to eq(build_step.dig("with", "tags"))
+    end
+
+    it "installs ffmpeg wherever CI installs qpdf, so the media cell's real-ffmpeg examples run" do
+      lines = %w[ci fork_vocabulary].flat_map { |name| File.readlines(root.join(".github/workflows/#{name}.yml")).grep(/\bqpdf\b/) }
+
+      expect(lines.size).to eq(2), "one shared list in ci.yml, and one install in fork_vocabulary.yml"
+      expect(lines).to all(match(/\bffmpeg\b/))
+    end
+
+    it "fails on a fixable HIGH or CRITICAL finding in the media cell's image too" do
+      expect(media_trivy_step.dig("with", "severity")).to eq(trivy_step.dig("with", "severity"))
+      expect(media_trivy_step.dig("with", "exit-code")).to eq("1")
+      expect(media_trivy_step.dig("with", "ignore-unfixed")).to be(true)
+    end
   end
 
   describe "Hot Cell ships wired but off" do
@@ -2190,7 +2227,7 @@ RSpec.describe "Template invariants" do
 
       expect(hits).to be_empty,
         "the Hot Cell flip lives only in config/initializers/hotcell.rb, keyed on the cell being enabled: #{hits.join(", ")}"
-      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"')
+      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"', 'HotCell.register "media"')
     end
 
     it "loads the client everywhere and the server only in test" do

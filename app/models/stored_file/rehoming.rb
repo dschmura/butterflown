@@ -5,33 +5,53 @@ class StoredFile < ApplicationRecord
     class NotRehomable < StandardError; end
 
     # Failures a later pass may outlive: re-homing again retries such a file in place, keeping its id for any body naming it.
-    TRANSIENT_FAILURES = %w[cleaner_unavailable stuck].freeze
+    RETRYABLE_FAILURES = %w[cleaner_unavailable stuck media_cell_off media_tool_missing].freeze
     MAX_REHOMING_RETRIES = 3
+    # Short of a day, so a daily job finds them lapsed though its last retries came after it started.
+    RETRIES_LAPSE_AFTER = 20.hours
+    UNANALYZED = { identify: false, metadata: { identified: true, analyzed: true } }.freeze
 
     def rehomed_from?(blob) = details.to_h["rehomed_from_blob_id"] == blob.id
 
     # Guarded on the failed revision, so two callers never both retry it.
     def retry_rehoming(blob)
-      retries = details.to_h["rehoming_retries"].to_i
-      return false unless failure.in?(TRANSIENT_FAILURES) && retries < MAX_REHOMING_RETRIES
+      return false if kind.in?(Processing::RECORDING_KINDS) && !MediaTools.available?
 
-      bytes = blob.download
+      retries = retries_in_force
+      return false unless failure.in?(RETRYABLE_FAILURES) && retries < MAX_REHOMING_RETRIES
+
       moved = StoredFile.where(id:, state: "failed", revision:)
                         .update_all(state: "processing", failure: nil, revision: revision + 1, processing_started_at: nil, updated_at: Time.current)
       return false if moved.zero?
 
-      reload.update!(details: details.merge("rehoming_retries" => retries + 1),
-                     upload: { io: StringIO.new(bytes), filename: "upload", content_type: blob.content_type })
+      reload.update!(details: details.merge("rehoming_retries" => retries + 1, "rehoming_retried_at" => Time.current.iso8601),
+                     upload: { io: StoredFile.streamed_to_tempfile(blob), filename: "upload", content_type: blob.content_type, **UNANALYZED })
       ProcessJob.perform_later(self, revision)
       true
     end
 
+    # The retries spent, until the last one is RETRIES_LAPSE_AFTER old; retries with no time recorded (from before it was kept) have lapsed.
+    def retries_in_force
+      retried_at = Time.iso8601(details.to_h["rehoming_retried_at"].to_s)
+      retried_at > RETRIES_LAPSE_AFTER.ago ? details.to_h["rehoming_retries"].to_i : 0
+    rescue ArgumentError
+      0
+    end
+
     class_methods do
+      # Never held whole in memory. Active Storage uploads it after the save commits; the file goes when it is collected.
+      def streamed_to_tempfile(blob)
+        Tempfile.new("rehomed", binmode: true).tap do |file|
+          blob.download { |chunk| file.write(chunk) }
+          file.rewind
+        end
+      end
+
       # Finds the holder's earlier file from this blob before making one. Its caller's transaction holds SQLite's immediate
       # lock, so two callers never both make one.
       def rehome_blob!(blob, holder:)
         raise NotRehomable, "only a document is re-homed onto, not a #{holder.class.name}" unless holder.is_a?(Document)
-        raise NotRehomable, "blob #{blob.id} is #{blob.content_type}, neither an image nor a PDF" unless kind_for(blob.content_type)
+        raise NotRehomable, "blob #{blob.id} is #{blob.content_type}, no type a document upload takes" unless kind_for(blob.content_type)
 
         rehomed_from(blob, holder) || create_rehomed(blob, holder)
       end
@@ -88,12 +108,20 @@ class StoredFile < ApplicationRecord
       def create_rehomed(blob, holder)
         workspace = holder.resource&.project&.workspace or raise NotRehomable, "document #{holder.id} has no workspace"
         raise NotRehomable, "blob #{blob.id} is not embedded by this document, or is attached outside its workspace's document bodies" unless embedded_here?(blob, holder, workspace)
+        raise NotRehomable, "blob #{blob.id} is over its file type's size, or the type is off" unless within_limits?(blob, workspace)
+        raise NotRehomable, "blob #{blob.id} is a recording and the media tools are unavailable" if kind_for(blob.content_type).in?(Processing::RECORDING_KINDS) && !MediaTools.available?
 
         stored_file = create!(uploader: nil, workspace:, holder:, kind: kind_for(blob.content_type), state: "processing",
                               details: { "filename" => blob.filename.to_s, "rehomed_from_blob_id" => blob.id },
-                              upload: { io: StringIO.new(blob.download), filename: "upload", content_type: blob.content_type })
+                              upload: { io: streamed_to_tempfile(blob), filename: "upload", content_type: blob.content_type, **UNANALYZED })
         ProcessJob.perform_later(stored_file, stored_file.revision)
         stored_file
+      end
+
+      # Read from the blob's row before a byte is: a type the workspace or the app turned off, or a blob over its size, stays a blob.
+      def within_limits?(blob, workspace)
+        limit = workspace.file_limit(file_type_for(blob.content_type), :size)
+        limit && blob.byte_size <= limit
       end
 
       # A posted sgid can name any blob: the holder's saved body must embed it, and nothing but this workspace's documents'

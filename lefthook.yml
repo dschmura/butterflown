@@ -116,7 +116,7 @@ pre-push:
       # The Hot Cell image, built only when hotcell/ changed; diffed like docker_build.
       files: bin/branch-changes
       glob: "hotcell/**"
-      run: docker build --pull hotcell
+      run: docker build --pull hotcell && docker build --pull -f hotcell/media/Dockerfile hotcell
       skip:
         - merge
         - rebase

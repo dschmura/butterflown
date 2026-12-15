@@ -8,6 +8,7 @@ class Project < ApplicationRecord
   include HoldsFiles
 
   class NotAnImage < StandardError; end
+  class LogoTooLarge < StandardError; end
 
   belongs_to :created_by, class_name: "User"
   has_many :project_memberships, dependent: :destroy
@@ -126,10 +127,13 @@ class Project < ApplicationRecord
 
   def upload_logo!(io, by:)
     raise NotAnImage unless StoredFile::Cleaning.image_bytes?(io)
+    raise LogoTooLarge if io.size > StoredFile.new(holder: self, workspace:, kind: "image").limit_for(:size)
 
     transaction do
       stored_files.destroy_all
-      stored_files.create!(uploader: by, workspace:, kind: "image", state: "processing", upload: { io:, filename: "upload" })
+      # Never analyzed here: the job is what opens its bytes.
+      unanalyzed = { io:, filename: "upload", content_type: StoredFile::Cleaning.sniffed_type(io), identify: false, metadata: { identified: true, analyzed: true } }
+      stored_files.create!(uploader: by, workspace:, kind: "image", state: "processing", upload: unanalyzed)
                   .tap { |logo| StoredFile::ProcessJob.perform_later(logo, logo.revision) }
     end
   end

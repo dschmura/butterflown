@@ -2,7 +2,7 @@ require "rails_helper"
 
 # The app never decodes an upload outside app/models/stored_file/ and the Hot Cell clients (/docs/developer/stored-files).
 RSpec.describe "Code smell: uploads are decoded only in StoredFile" do
-  decoder = /Vips::Image|ImageProcessing::|mini_?magick|Marcel::MimeType\.for|exiftool|qpdf|rsvg/i
+  decoder = /Vips::Image|ImageProcessing::|mini_?magick|Marcel::MimeType\.for|exiftool|qpdf|rsvg|ffmpeg|ffprobe/i
   allowed = %w[app/models/stored_file/ app/lib/stored_files/hot_cell/]
   # A reviewed site outside those, path => the one-line reason it may decode. None today.
   listed = {}
@@ -29,6 +29,6 @@ RSpec.describe "Code smell: uploads are decoded only in StoredFile" do
   end
 
   it "fails on a site outside the allowlist" do
-    expect(unclassified.call(sites.call("spec/fixtures/code_smells/**/*.rb"))).to eq([ "spec/fixtures/code_smells/decodes_an_upload.rb:2" ])
+    expect(unclassified.call(sites.call("spec/fixtures/code_smells/**/*.rb"))).to eq([ "spec/fixtures/code_smells/decodes_an_upload.rb:2", "spec/fixtures/code_smells/decodes_an_upload.rb:3" ])
   end
 end
