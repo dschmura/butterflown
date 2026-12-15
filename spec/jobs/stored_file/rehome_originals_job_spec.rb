@@ -24,11 +24,41 @@ RSpec.describe StoredFile::RehomeOriginalsJob do
       expect([ stored_file.holder, stored_file.uploader, stored_file.workspace, stored_file.kind, stored_file.state ]).to eq([ user, user, nil, "image", "processing" ])
       expect(stored_file.edits).to eq("crop" => { "x" => 10, "y" => 20, "w" => 300, "h" => 300 })
       expect(stored_file.details["rehomed_from_blob_id"]).to eq(blob.id)
-      expect(stored_file.upload.blob.byte_size).to eq(blob.byte_size)
+      expect(stored_file).to be_upload_sealed
+      expect(stored_file.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
       expect(user.reload.avatar_original.blob).to eq(blob)
       expect(cropper_address(user)).to eq("attachment #{blob.id}")
       expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
     end
+  end
+
+  it "leaves the old avatar and logo originals as the only files in storage holding their bytes" do
+    with_own_storage do |root|
+      user = create(:user)
+      blobs = [ attach_legacy_original(user.avatar_original), attach_legacy_original(user.workspaces.sole.logo_original) ]
+
+      described_class.perform_now
+
+      expect(files_under(root).size).to eq(4)
+      expect(files_holding(fixture_bytes("gps.jpg"), root)).to match_array(blobs.map { it.service.path_for(it.key) })
+    end
+  end
+
+  it "retries in place a logo original whose upload's key was lost, sealing the old bytes under the newest key" do
+    workspace = create(:user).workspaces.sole
+    attach_legacy_original(workspace.logo_original)
+    allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32 ])
+    described_class.perform_now
+    allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "b" * 32 ])
+    clean_rehomed_originals
+    failed = workspace.stored_files.sole
+    expect(failed).to have_attributes(state: "failed", failure: "source_unreadable", owner: nil)
+
+    described_class.perform_now
+    clean_rehomed_originals
+
+    expect(failed.reload.state).to eq("ready")
+    expect(failed.opened_original.read).to eq(fixture_bytes("gps.jpg"))
   end
 
   it "purges the old avatar original once its stored file is ready, and the cropper then loads the cleaned copy from the files route" do
@@ -99,7 +129,7 @@ RSpec.describe StoredFile::RehomeOriginalsJob do
     retried = user.stored_files.sole
     aggregate_failures do
       expect([ retried.id, retried.state, retried.revision ]).to eq([ failed.id, "processing", failed.revision + 1 ])
-      expect(retried.upload.blob.byte_size).to eq(blob.byte_size)
+      expect(retried.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
       expect(user.reload.avatar_original.blob).to eq(blob)
       expect(StoredFile::ProcessJob).to have_been_enqueued.with(retried, retried.revision)
     end

@@ -9,26 +9,30 @@ class StoredFile < ApplicationRecord
     MAX_REHOMING_RETRIES = 3
     # Short of a day, so a daily job finds them lapsed though its last retries came after it started.
     RETRIES_LAPSE_AFTER = 20.hours
-    UNANALYZED = { identify: false, metadata: { identified: true, analyzed: true } }.freeze
 
     def rehomed_from?(blob) = details.to_h["rehomed_from_blob_id"] == blob.id
 
-    # Guarded on the failed revision, so two callers never both retry it.
+    # Guarded on the failed revision, so two callers never both retry it; a retry that can't be sealed leaves the file failed.
     def retry_rehoming(blob)
       return false if kind.in?(Processing::RECORDING_KINDS) && !MediaTools.available?
 
       retries = retries_in_force
-      return false unless failure.in?(RETRYABLE_FAILURES) && retries < MAX_REHOMING_RETRIES
+      return false unless rehoming_retryable? && retries < MAX_REHOMING_RETRIES
 
-      moved = StoredFile.where(id:, state: "failed", revision:)
-                        .update_all(state: "processing", failure: nil, revision: revision + 1, processing_started_at: nil, updated_at: Time.current)
-      return false if moved.zero?
+      transaction(requires_new: true) do
+        moved = StoredFile.where(id:, state: "failed", revision:)
+                          .update_all(state: "processing", failure: nil, revision: revision + 1, processing_started_at: nil, updated_at: Time.current)
+        next false if moved.zero?
 
-      reload.update!(details: details.merge("rehoming_retries" => retries + 1, "rehoming_retried_at" => Time.current.iso8601),
-                     upload: { io: StoredFile.streamed_to_tempfile(blob), filename: "upload", content_type: blob.content_type, **UNANALYZED })
-      ProcessJob.perform_later(self, revision)
-      true
+        reload.update!(details: details.merge("rehoming_retries" => retries + 1, "rehoming_retried_at" => Time.current.iso8601))
+        StoredFile.with_plain_copy(blob) { seal_upload!(it) } unless original_stored?
+        ProcessJob.perform_later(self, revision)
+        true
+      end
     end
+
+    # A lost key is no transient failure, but the old blob still has the bytes the kept upload can't give.
+    def rehoming_retryable? = failure.in?(RETRYABLE_FAILURES) || upload_key_missing?
 
     # The retries spent, until the last one is RETRIES_LAPSE_AFTER old; retries with no time recorded (from before it was kept) have lapsed.
     def retries_in_force
@@ -39,11 +43,11 @@ class StoredFile < ApplicationRecord
     end
 
     class_methods do
-      # Never held whole in memory. Active Storage uploads it after the save commits; the file goes when it is collected.
-      def streamed_to_tempfile(blob)
-        Tempfile.new("rehomed", binmode: true).tap do |file|
+      # Never held whole in memory, and deleted once the block has sealed it.
+      def with_plain_copy(blob)
+        Tempfile.create("rehomed", binmode: true) do |file|
           blob.download { |chunk| file.write(chunk) }
-          file.rewind
+          yield file
         end
       end
 
@@ -111,9 +115,10 @@ class StoredFile < ApplicationRecord
         raise NotRehomable, "blob #{blob.id} is over its file type's size, or the type is off" unless within_limits?(blob, workspace)
         raise NotRehomable, "blob #{blob.id} is a recording and the media tools are unavailable" if kind_for(blob.content_type).in?(Processing::RECORDING_KINDS) && !MediaTools.available?
 
-        stored_file = create!(uploader: nil, workspace:, holder:, kind: kind_for(blob.content_type), state: "processing",
-                              details: { "filename" => blob.filename.to_s, "rehomed_from_blob_id" => blob.id },
-                              upload: { io: streamed_to_tempfile(blob), filename: "upload", content_type: blob.content_type, **UNANALYZED })
+        stored_file = with_plain_copy(blob) do |plain|
+          create_sealed!(plain, uploader: nil, workspace:, holder:, kind: kind_for(blob.content_type), state: "processing",
+                                details: { "filename" => blob.filename.to_s, "rehomed_from_blob_id" => blob.id })
+        end
         ProcessJob.perform_later(stored_file, stored_file.revision)
         stored_file
       end
