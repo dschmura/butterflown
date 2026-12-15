@@ -41,9 +41,9 @@ module StoredFilesMediaCommand
     [ "-v", "error", *OPENS, "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", source ]
   end
 
-  def ffmpeg(source, output, args)
+  def ffmpeg(source, output, args, seek: nil)
     format, flags = checked(args)
-    [ "-nostdin", "-hide_banner", "-loglevel", "error", *OPENS, *THREADS, "-i", source, *flags, *THREADS, "-f", format, "-y", output ]
+    [ "-nostdin", "-hide_banner", "-loglevel", "error", *OPENS, *THREADS, *seeking(seek), "-i", source, *flags, *THREADS, "-f", format, "-y", output ]
   end
 
   def answered(probe)
@@ -61,6 +61,14 @@ module StoredFilesMediaCommand
     refuse "args must name exactly one output format" unless formats.one?
 
     [ formats.first.last, (pairs - formats).flatten ]
+  end
+
+  # An input seek, before the file opens, so ffmpeg reads to the second asked for rather than decoding up to it.
+  def seeking(seek)
+    return [] if seek.nil?
+
+    refuse "seek must be a finite number of seconds, zero or more" unless seek.is_a?(Numeric) && seek.real? && seek.to_f.finite? && seek >= 0
+    [ "-ss", format("%.3f", seek) ]
   end
 
   def paired(tokens)
@@ -98,5 +106,5 @@ module StoredFilesMediaCommand
 
   def refuse(reason) = raise(Refusal, reason)
 
-  private_class_method :checked, :paired, :allowed?, :filters?, :refuse
+  private_class_method :checked, :seeking, :paired, :allowed?, :filters?, :refuse
 end
