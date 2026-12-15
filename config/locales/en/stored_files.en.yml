@@ -13,12 +13,14 @@ en:
               new_files_spent: "Many images and PDFs were added in the last few minutes. Wait a few minutes, then save again."
               too_many_copies: "This edit adds more than %{count} images or PDFs from other documents. Add up to %{count} at a time, saving in between."
               videos_waiting: "You already have %{count} videos being prepared. Remove a video you added from another document, or save again once one of them is ready."
+              audios_waiting: "You already have %{count} recordings being prepared. Remove a recording you added from another document, or save again once one of them is ready."
   stored_files:
     slot_field:
       submit: "Upload"
     media_unavailable: "Recordings can't be added right now."
     media_unavailable_video: "Videos can't be added right now."
     videos_waiting: "You already have %{count} videos being prepared. Add another once one of them is ready."
+    audios_waiting: "You already have %{count} recordings being prepared. Add another once one of them is ready."
     file_type_turned_off: "%{file_type} are turned off for this %{workspace}, so they can't be added. An admin can turn them back on."
     file_type_turned_off_mass: "%{file_type} is turned off for this %{workspace}, so it can't be added. An admin can turn it back on."
     limits:

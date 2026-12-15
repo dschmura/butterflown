@@ -276,7 +276,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
     uploader, workspace, holder = video_slot_for_an_uploader
     outside = StoredFile.connection.open_transactions
     counted_in = []
-    allow(StoredFile).to receive(:videos_waiting_full?).and_wrap_original { |original, *args| counted_in << StoredFile.connection.open_transactions and original.call(*args) }
+    allow(StoredFile).to receive(:waiting_full?).and_wrap_original { |original, *args| counted_in << StoredFile.connection.open_transactions and original.call(*args) }
 
     post_video(workspace, holder)
 
