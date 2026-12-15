@@ -510,7 +510,7 @@ RSpec.describe StoredFile do
         expect([ file.state, file.revision ]).to eq([ "failed", StoredFile::Rehoming::MAX_REHOMING_RETRIES ])
       end
 
-      it "retries again a day after the last retry, and a working cleaner brings the file to ready" do
+      it "retries again once the last retry has lapsed, and a working cleaner brings the file to ready" do
         blob = blob_from_before
         resource = resource_embedding(blob)
         file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
@@ -523,12 +523,25 @@ RSpec.describe StoredFile do
         expect(StoredFile.rehome_blob!(blob, holder: resource.resourceable).state).to eq("failed")
         expect(StoredFile::ProcessJob).not_to have_been_enqueued
 
-        travel_to(25.hours.from_now) do
+        travel_to((StoredFile::Rehoming::RETRIES_LAPSE_AFTER + 1.hour).from_now) do
           retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
           retried.process(retried.revision)
 
           expect(retried.details["rehoming_retries"]).to eq(1)
           expect(retried.reload.state).to eq("ready")
+        end
+      end
+
+      it "lets a job that runs daily retry every day, though the last retry came half an hour into the previous run" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        file.update!(state: "failed", failure: "cleaner_unavailable", details: file.details.merge("rehoming_retries" => 3, "rehoming_retried_at" => 30.minutes.from_now.iso8601))
+
+        travel_to(1.day.from_now) do
+          retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect([ retried.state, retried.details["rehoming_retries"] ]).to eq([ "processing", 1 ])
         end
       end
 

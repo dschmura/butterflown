@@ -7,7 +7,8 @@ class StoredFile < ApplicationRecord
     # Failures a later pass may outlive: re-homing again retries such a file in place, keeping its id for any body naming it.
     RETRYABLE_FAILURES = %w[cleaner_unavailable stuck media_cell_off media_tool_missing].freeze
     MAX_REHOMING_RETRIES = 3
-    RETRIES_LAPSE_AFTER = 1.day
+    # Short of a day, so a daily job finds them lapsed though its last retries came after it started.
+    RETRIES_LAPSE_AFTER = 20.hours
     UNANALYZED = { identify: false, metadata: { identified: true, analyzed: true } }.freeze
 
     def rehomed_from?(blob) = details.to_h["rehomed_from_blob_id"] == blob.id
@@ -29,7 +30,7 @@ class StoredFile < ApplicationRecord
       true
     end
 
-    # The retries spent, until the last one is a day old; retries with no time recorded (from before it was kept) have lapsed.
+    # The retries spent, until the last one is RETRIES_LAPSE_AFTER old; retries with no time recorded (from before it was kept) have lapsed.
     def retries_in_force
       retried_at = Time.iso8601(details.to_h["rehoming_retried_at"].to_s)
       retried_at > RETRIES_LAPSE_AFTER.ago ? details.to_h["rehoming_retries"].to_i : 0
