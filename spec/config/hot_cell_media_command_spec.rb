@@ -75,9 +75,9 @@ RSpec.describe "The media command" do
     expect(results).to all(eq("refused"))
   end
 
-  it "seeks only to a plain number of seconds, and turns off only the encoder's closed captions" do
-    allowed = [ %w[-ss 1], %w[-ss 0], %w[-ss 0.5], %w[-a53cc 0] ]
-    refused = [ %w[-ss -1], %w[-ss 00:00:01], %w[-ss 1e3], %w[-ss .5], %w[-ss 1.], %w[-ss 1s], %w[-ss +1], %w[-a53cc 1], %w[-a53cc -1] ]
+  it "takes no seek among its flags, and turns off only the encoder's closed captions" do
+    allowed = [ %w[-a53cc 0] ]
+    refused = [ %w[-ss 1], %w[-ss 0], %w[-ss 0.5], %w[-ss -1], %w[-ss 00:00:01], %w[-a53cc 1], %w[-a53cc -1] ]
 
     results = (allowed + refused).map { |args| in_bare_ruby("begin; StoredFilesMediaCommand.ffmpeg('/in', '/out', #{(args + %w[-f mp4]).inspect}); print 'allowed'; rescue StoredFilesMediaCommand::Refusal; print 'refused'; end") }
 
