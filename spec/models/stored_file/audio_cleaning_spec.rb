@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # What a recording keeps after cleaning: its sound, decoded and encoded afresh into an M4A, and nothing the uploader wrote around it.
-RSpec.describe StoredFile::AudioCleaning, skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe and exiftool must be on the PATH (on GitHub Actions their absence fails)") do
+RSpec.describe StoredFile::AudioCleaning, media_tools: %w[ffmpeg ffprobe exiftool] do
   before(:context) do
     @recordings = Dir.mktmpdir("recordings")
     system("sh", Rails.root.join("spec/fixtures/files/stored_files/audio/make.sh").to_s, @recordings, exception: true)
