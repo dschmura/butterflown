@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # A video's way from upload to ready, through the real ffmpeg the video fixtures are made with.
-RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (on GitHub Actions their absence fails)") do
+RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe exiftool perl] do
   include StoredFileFixtures
   include ActiveJob::TestHelper
 
