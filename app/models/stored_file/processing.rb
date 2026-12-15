@@ -300,13 +300,16 @@ class StoredFile < ApplicationRecord
       raise ActiveRecord::RecordInvalid, self if waiting_refused?
     end
 
+    # Read afresh, since this instance may have been read before its upload was sealed.
     def refuse(revision, reason)
-      key_missing = StoredFile.find_by(id:)&.upload_key_missing?
+      current = StoredFile.find_by(id:)
+      held = current&.upload_attachment
+      key_missing = current&.upload_key_missing?
       cleared = key_missing || original_stored? ? {} : { original_key_fingerprint: nil }
       conclude(revision, state: "failed", failure: reason, **cleared).tap do |won|
         next unless won
 
-        upload.purge unless key_missing
+        held&.purge unless key_missing
         refresh_holder
       end
     end
