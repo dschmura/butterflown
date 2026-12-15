@@ -341,6 +341,28 @@ RSpec.describe "Stored files", type: :request do
       expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(fixture_bytes("gps.jpg")))
     end
 
+    it "refuses a user past 20 downloads in 3 minutes with a plain 429, sending no bytes" do
+      stored_file, uploader = logo_with_member
+      sign_in(uploader)
+      allow(Rails.cache).to receive(:increment).and_return(21)
+
+      get original_path_for(stored_file)
+
+      expect(response).to have_http_status(:too_many_requests)
+      expect(response.body).to eq(I18n.t("stored_files.originals.rate_limited"))
+      expect(response.headers["Content-Disposition"]).to be_nil
+    end
+
+    it "counts each user's downloads apart" do
+      stored_file, uploader = logo_with_member
+      sign_in(uploader)
+      allow(Rails.cache).to receive(:increment).and_call_original
+
+      get original_path_for(stored_file)
+
+      expect(Rails.cache).to have_received(:increment).with(a_string_including("stored_file_originals", uploader.id.to_s), 1, anything)
+    end
+
     it "serves the original opened in pieces, never as one decrypted String" do
       stored_file, uploader = logo_with_member
       allow(StoredFile::Original).to receive(:decrypt).and_call_original
