@@ -225,7 +225,7 @@ RSpec.describe Document do
         document = document_in(project)
         other = document_in(project)
         source = ready_stored_file(workspace: project.workspace, holder: other)
-        copy = source.copy_for(holder: document, workspace: project.workspace)
+        copy = source.copy_for(holder: document, workspace: project.workspace, by: create(:user))
 
         document.write("<p>No figure</p>", by: project.created_by, workspace: project.workspace)
 
@@ -286,7 +286,7 @@ RSpec.describe Document do
       it "counts only new copies, never the copies the document already holds" do
         project = create(:project)
         document = document_in(project)
-        held = copyable_files(1, project:).sole.copy_for(holder: document, workspace: project.workspace)
+        held = copyable_files(1, project:).sole.copy_for(holder: document, workspace: project.workspace, by: create(:user))
         clear_enqueued_jobs
         html = ([ held ] + copyable_files(20, project:)).map { |stored_file| figure(stored_file.attachable_sgid) }.join
 

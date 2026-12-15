@@ -72,7 +72,7 @@ RSpec.describe StoredFile do
       holder = create(:user)
       child = ready_stored_file(workspace:, parent: create(:stored_file, holder:, workspace:))
 
-      copy = child.copy_for(holder: create(:user), workspace:)
+      copy = child.copy_for(holder: create(:user), workspace:, by: create(:user))
 
       expect(copy.reload.parent).to be_nil
     end
@@ -108,7 +108,7 @@ RSpec.describe StoredFile do
       workspace = create(:workspace)
       source = ready_stored_file(workspace:, slot: "photos", position: 2, label: "Front")
 
-      copy = source.copy_for(holder: create(:user), workspace:)
+      copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
 
       expect(copy.reload).to have_attributes(slot: nil, position: nil, label: nil)
     end
