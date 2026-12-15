@@ -121,6 +121,15 @@ RSpec.describe Workspace, type: :model do
     end
   end
 
+  it "answers false for a file type whose section is a heading with nothing under it" do
+    workspace = create(:workspace)
+    sections = Rails.application.config_for(:stored_files).merge(audio: nil)
+    allow(Rails.application).to receive(:config_for).with(:stored_files).and_return(sections)
+    allow(StoredFiles).to receive(:config).and_return(StoredFiles.load_config)
+
+    expect(workspace.file_limit(:audio, :size)).to be(false)
+  end
+
   describe "file_limits validation" do
     it "does not check what is stored for a file type the app turned off, so a hidden row cannot block a save" do
       workspace = create(:workspace)

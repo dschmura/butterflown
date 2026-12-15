@@ -11,7 +11,7 @@ module StoredFiles
 
   # A fork keeps its own file, so a section added upstream may never reach it: that file type is off there, never an error.
   def load_config
-    options_from(FILE_TYPES.index_with { { enabled: false } }.merge(Rails.application.config_for(:stored_files)))
+    options_from(FILE_TYPES.index_with { { enabled: false } }.merge(Rails.application.config_for(:stored_files).compact))
       .tap { |options| options.sweep_after = options.sweep_after.seconds }
   end
 
