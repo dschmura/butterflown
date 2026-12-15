@@ -301,4 +301,80 @@ RSpec.describe Project, type: :model do
       expect(project.errors[:logo]).to be_empty
     end
   end
+
+  describe "logo file" do
+    include ActiveJob::TestHelper
+    include StoredFileFixtures
+
+    it "cleans an uploaded logo" do
+      project = create(:project)
+      uploader = create(:user)
+
+      perform_enqueued_jobs(only: StoredFile::ProcessJob) { project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: uploader) }
+
+      logo = project.reload.logo_file
+      served = logo.file.download
+      tags = JSON.parse(Open3.capture2("exiftool", "-j", "-n", "-", stdin_data: served, binmode: true).first).first
+      expect(logo).to have_attributes(state: "ready", uploader:, workspace: project.workspace)
+      expect(tags.keys & %w[GPSLatitude GPSLongitude]).to be_empty
+    end
+
+    it "refuses a logo over 5 MB, which another image up to the app's image size would pass" do
+      project = create(:project)
+      over_five = fixture_bytes("gps.jpg").ljust(5.megabytes + 1, "\0")
+
+      perform_enqueued_jobs(only: StoredFile::ProcessJob) { project.upload_logo!(StringIO.new(over_five), by: project.created_by) }
+
+      expect(project.reload.logo_file).to have_attributes(state: "failed", failure: "too_large")
+    end
+
+    it "lets go of the earlier logo once a new one is uploaded" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+
+      newer = project.upload_logo!(StringIO.new(fixture_bytes("details.jpg")), by: project.created_by)
+
+      expect(project.reload.stored_files).to eq([ newer ])
+      expect(StoredFile.exists?(earlier.id)).to be(false)
+    end
+
+    it "enqueues the cleaning of the new logo at its revision" do
+      project = create(:project)
+
+      logo = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+
+      expect(StoredFile::ProcessJob).to have_been_enqueued.with(logo, logo.revision)
+    end
+
+    it "refuses a PDF, whatever it is named, and keeps the earlier logo" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+      pdf = ActionDispatch::Http::UploadedFile.new(tempfile: Tempfile.new("logo", binmode: true).tap { |file| file.write(fixture_bytes("sample.pdf")) && file.rewind },
+                                                   filename: "logo.png", type: "image/png")
+
+      expect { project.upload_logo!(pdf, by: project.created_by) }.to raise_error(Project::NotAnImage)
+
+      expect(project.reload.logo_file).to eq(earlier)
+    end
+
+    it "refuses an SVG and keeps the earlier logo" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+      svg = StringIO.new(%(<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>))
+
+      expect { project.upload_logo!(svg, by: project.created_by) }.to raise_error(Project::NotAnImage)
+
+      expect(project.reload.logo_file).to eq(earlier)
+    end
+
+    it "keeps the earlier logo when the new upload is over what any stored file takes" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+      over_the_largest = fixture_bytes("gps.jpg").ljust(StoredFiles.largest_size + 1, "\0")
+
+      expect { project.upload_logo!(StringIO.new(over_the_largest), by: project.created_by) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(project.reload.logo_file).to eq(earlier)
+    end
+  end
 end

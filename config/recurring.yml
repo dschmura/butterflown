@@ -69,6 +69,12 @@ production:
     # sweep, 2-day grace, purge_later fan-out (see the job's comment).
     schedule: every day at 5am
 
+  stored_files_sweep:
+    class: StoredFilesSweepJob
+    queue: low
+    # Clears uploads nobody saved and unsticks files a crash left behind (see the job).
+    schedule: every hour at minute 42
+
   expired_sessions_sweep:
     class: ExpiredSessionsSweepJob
     queue: low

@@ -5,7 +5,7 @@ RSpec.describe "Workspace shell section-nav strip (mobile)", type: :system do
     user = create(:user)
     workspace = create(:workspace, personal: false)
     create(:membership, :owner, user: user, workspace: workspace)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     cdp_resize(375, 667)
 
     visit workspace_path(workspace)

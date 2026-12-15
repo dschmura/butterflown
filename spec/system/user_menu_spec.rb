@@ -15,7 +15,7 @@ RSpec.describe "User menu dropdown", type: :system do
   # The examples start on the sign-in page, signed in.
   def sign_in_jane
     user = create(:user, first_name: "Jane", last_name: "Doe")
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit new_session_path
     user
   end

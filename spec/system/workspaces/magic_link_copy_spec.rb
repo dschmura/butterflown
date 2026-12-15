@@ -12,7 +12,7 @@ RSpec.describe "Magic link copy control", type: :system do
     create(:membership, :owner, user: user, workspace: workspace)
     # Seed-agnostic: CI seeds the global roles, local rspec does not.
     Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit workspace_members_path(workspace)
     # By id: the members filter bar has its own select labelled "Role".
     select "Member", from: "invitation_role_id"

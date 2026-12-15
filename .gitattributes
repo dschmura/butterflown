@@ -56,3 +56,5 @@ config/initializers/project_tools.rb merge=ours
 # A fork's own production inputs and their example credentials file. Empty upstream, so freezing them is safe.
 config/required_production_config.local.yml merge=ours
 config/credentials/production.local.yml.example merge=ours
+# A fork's own ceilings for the stored-file limits; a two-sided change keeps the fork's.
+config/stored_files.yml merge=ours

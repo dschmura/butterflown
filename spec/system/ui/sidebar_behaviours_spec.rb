@@ -125,6 +125,6 @@ RSpec.describe "Sidebar behaviours", type: :system do
   end
 
   def cookie_named(name)
-    page.driver.browser.cookies.all[name]&.value
+    page.driver.browser.cookies.to_a.find { it.name == name }&.value
   end
 end

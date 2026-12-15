@@ -17,7 +17,7 @@
                       focus-ring" do %>
           <div class="flex items-center gap-3">
             <%= ui :avatar,
-                  src: (main_app.url_for(project.logo) if project.logo.attached?),
+                  src: project_logo_src(project),
                   fallback: project.initials,
                   size: :md %>
             <div>

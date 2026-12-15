@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_12_120000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -308,7 +308,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
     t.integer "workspace_id"
     t.string "holder_type"
     t.bigint "holder_id"
-    t.integer "uploader_id", null: false
+    t.integer "uploader_id"
     t.string "kind", null: false
     t.string "state", null: false
     t.string "failure"
@@ -323,6 +323,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
     t.integer "height"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "processing_started_at"
+    t.integer "copied_from_id"
+    t.index ["copied_from_id"], name: "index_stored_files_on_copied_from_id"
     t.index ["holder_type", "holder_id"], name: "index_stored_files_on_holder_type_and_holder_id"
     t.index ["state"], name: "index_stored_files_on_state"
     t.index ["uploader_id"], name: "index_stored_files_on_uploader_id"
@@ -432,6 +435,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
     t.string "join_policy", default: "invite", null: false
     t.datetime "archived_at"
     t.datetime "suspended_at"
+    t.json "file_limits", default: {}, null: false
     t.index ["archived_at"], name: "index_workspaces_on_archived_at"
     t.index ["discarded_at"], name: "index_workspaces_on_discarded_at"
     t.index ["join_policy"], name: "index_workspaces_on_join_policy"
@@ -465,6 +469,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_08_162538) do
   add_foreign_key "resources", "users", column: "created_by_id"
   add_foreign_key "roles", "workspaces"
   add_foreign_key "sessions", "users"
+  add_foreign_key "stored_files", "stored_files", column: "copied_from_id", on_delete: :nullify
   add_foreign_key "stored_files", "users", column: "uploader_id", on_delete: :restrict
   add_foreign_key "stored_files", "workspaces"
   add_foreign_key "user_preferences", "users"

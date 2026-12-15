@@ -1,17 +1,25 @@
 class StoredFile < ApplicationRecord
   # A stored file's holder says who owns it and who may see it. See /docs/developer/stored-files.
-  UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf image/svg+xml]).freeze
+  SVG_CONTENT_TYPE = "image/svg+xml"
+  UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ]).freeze
   FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf].freeze
-  # Room over the 50 MB cap for the nonce and tag the sealer adds.
-  ORIGINAL_SIZE = 50.megabytes + 1.kilobyte
+  # The sized copy a document draws, and the editor with it.
+  DOCUMENT_SIZE = 1280
+  # Room over the largest upload for the nonce and tag the sealer adds.
+  SEALING_ROOM = 1.kilobyte
+  MAX_COPIES_PER_WRITE = 20
 
   include Processing
+  include Holding
+  include Rehoming
+  include ActionText::Attachable
 
   class NotOwner < StandardError; end
 
   belongs_to :workspace, optional: true
   belongs_to :holder, polymorphic: true, optional: true
-  belongs_to :uploader, class_name: "User"
+  belongs_to :uploader, class_name: "User", optional: true
+  belongs_to :copied_from, class_name: "StoredFile", optional: true
 
   has_one_attached :upload
   has_one_attached :file
@@ -19,16 +27,31 @@ class StoredFile < ApplicationRecord
 
   serialize :details, coder: JSON
   encrypts :details, :description
+  normalizes :description, with: ->(text) { Details.text(text) }
 
-  validates :upload, content_type: UPLOAD_CONTENT_TYPES, size: { less_than: 50.megabytes }
-  validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than: 50.megabytes }
-  validates :original, content_type: %w[application/octet-stream], size: { less_than: ORIGINAL_SIZE }
+  validates :upload, content_type: UPLOAD_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
+  validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
+  validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
+
+  def self.kind_for(content_type)
+    content_type == "application/pdf" ? "pdf" : "image" if UPLOAD_CONTENT_TYPES.include?(content_type)
+  end
+
+  def self.file_type_for(content_type)
+    { "application/pdf" => :pdf, SVG_CONTENT_TYPE => :svg }.fetch(content_type, :image) if UPLOAD_CONTENT_TYPES.include?(content_type)
+  end
 
   def owner = holder ? holder.stored_file_owner(self) : uploader
 
-  def visible_to?(user) = holder ? holder.stored_file_visible_to?(user, self) : user == uploader
+  # Someone not signed in is refused first, so no holder or missing uploader can match them nil to nil.
+  def visible_to?(user) = !user.nil? && (holder ? holder.stored_file_visible_to?(user, self) : user == uploader)
 
-  def original_for?(user) = holder ? holder.stored_file_original_for?(user, self) : user == uploader
+  def original_for?(user) = !user.nil? && uploaded? && (holder ? holder.stored_file_original_for?(user, self) : user == uploader)
+
+  def uploaded? = uploader_id.present?
+
+  # The uploader check spares every other reader a policy query per file; a holder whose owner is not the uploader must change it.
+  def details_link_for?(user) = state == "ready" && !user.nil? && uploader_id == user.id && StoredFilePolicy.new(user, self).update?
 
   def shown_details_hash = details.to_h.slice(*shown_details)
 
@@ -36,10 +59,28 @@ class StoredFile < ApplicationRecord
 
   def hide_detail!(field, by:) = update!(shown_details: shown_details - [ known_detail!(field, by) ])
 
+  # Nil keeps Lexxy's own image node, which holds the alt text and caption; a partial here makes it opaque.
+  def to_editor_content_attachment_partial_path = nil
+
+  def attachable_content_type = (file.attached? && file.content_type) || (upload.attached? && upload.content_type) || (kind == "pdf" ? "application/pdf" : "image/*")
+
+  # The editor draws from this url; the readers' sanitizer strips it, and no file name or size goes to the editor.
+  def to_rich_text_attributes(attributes = {})
+    super.merge(url: editor_url).except(:filename, :filesize)
+  end
+
   private
 
+  def editor_url
+    routes = Rails.application.routes.url_helpers
+    id = signed_id(purpose: :stored_file)
+    return routes.stored_file_preview_path(id) unless state == "ready"
+
+    kind == "pdf" ? routes.stored_file_path(id) : routes.stored_file_path(id, size: DOCUMENT_SIZE)
+  end
+
   def known_detail!(field, by)
-    raise NotOwner unless by == owner
+    raise NotOwner unless owner && by == owner
     raise ArgumentError, "unknown detail #{field.inspect}" unless Details::FIELDS.include?(field)
 
     field

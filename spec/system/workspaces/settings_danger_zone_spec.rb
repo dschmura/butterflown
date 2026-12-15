@@ -8,7 +8,7 @@ RSpec.describe "Workspace settings danger zone", type: :system do
   def sign_in_member(workspace, *traits)
     user = create(:user)
     create(:membership, *traits, user: user, workspace: workspace)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
   end
 
   def aaa_only

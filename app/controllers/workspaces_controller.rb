@@ -84,7 +84,7 @@ class WorkspacesController < ApplicationController
   def update
     authorize @workspace, policy_class: Workspaces::ProfilePolicy
 
-    result = @workspace.identity.apply(**identity_update_params)
+    result = WorkspaceIdentity.new(@workspace, by: Current.user).apply(**identity_update_params)
     # Crop save (file present) keeps the modal open; hub save closes it.
     @close_modal = identity_update_params[:image].blank?
 

@@ -24,7 +24,7 @@ RSpec.describe "Join link copy control", type: :system do
   def reveal_join_link
     permit_open_join_links
     workspace = create(:workspace, :open_link, name: "Acme")
-    sign_in_via_form(create(:membership, :owner, workspace: workspace).user)
+    sign_in_via_cookie(create(:membership, :owner, workspace: workspace).user)
     visit edit_workspace_settings_path(workspace)
     click_button I18n.t("workspaces.settings.join_policy.generate")
     expect(page).to have_text(I18n.t("workspaces.settings.join_policy.show_once_warning_lead"))

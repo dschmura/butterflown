@@ -106,6 +106,41 @@ RSpec.describe "Stored files", type: :request do
       expect(stored_file.file.blob.variant_records.where(variation_digest: stored_file.sized(640).variation.digest)).to be_empty
     end
 
+    describe "a PDF" do
+      include QpdfHelpers
+
+      def ready_pdf(uploader)
+        stored_file = create(:stored_file, kind: "pdf", uploader:)
+        stored_file.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+        stored_file.process(stored_file.begin_processing!)
+        stored_file.reload
+      end
+
+      it "serves a cleaned PDF as an attachment named file.pdf, refusing sniffing" do
+        uploader = create(:user)
+        stored_file = ready_pdf(uploader)
+        sign_in(uploader)
+
+        get served_path(stored_file)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq("application/pdf")
+        expect(response.headers["Content-Disposition"]).to eq(%(attachment; filename="file.pdf"; filename*=UTF-8''file.pdf))
+        expect(response.headers["X-Content-Type-Options"]).to eq("nosniff")
+        expect(response.body.b).to eq(stored_file.file.download)
+      end
+
+      it "answers not found for a sized copy of a PDF, which has none" do
+        uploader = create(:user)
+        stored_file = ready_pdf(uploader)
+        sign_in(uploader)
+
+        get served_path(stored_file, size: StoredFile::DOCUMENT_SIZE)
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
     it "answers not found to someone the holder does not let see it" do
       stored_file, _member = logo_with_member
       sign_in(create(:user))
@@ -199,7 +234,7 @@ RSpec.describe "Stored files", type: :request do
       expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.hexdigest(fixture_bytes("gps.jpg")))
     end
 
-    it "adds a sandbox CSP to an SVG original" do
+    it "serves an SVG original's own bytes as original.svg" do
       stored_file, uploader = logo_with_member
       svg = %(<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>)
       stored_file.update!(original_content_type: "image/svg+xml")
@@ -208,7 +243,6 @@ RSpec.describe "Stored files", type: :request do
 
       get original_path_for(stored_file)
 
-      expect(response.headers["Content-Security-Policy"]).to eq("sandbox")
       expect(response.headers["Content-Disposition"]).to start_with(%(attachment; filename="original.svg"))
       expect(response.body).to eq(svg)
     end

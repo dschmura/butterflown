@@ -13,8 +13,7 @@ RSpec.describe "Members role authorization (admin actor)", type: :system do
     create(:membership, :owner, user: owner, workspace: workspace)
     create(:membership, :admin, user: admin, workspace: workspace)
 
-    sign_in_via_form(admin)
-    expect(page).to have_css("#user-menu-button")
+    sign_in_via_cookie(admin)
     [ owner, workspace ]
   end
 

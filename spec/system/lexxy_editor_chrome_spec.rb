@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Lexxy editor chrome", type: :system do
   def sign_in_with_project
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     workspace = user.workspaces.sole
     [ user, workspace, create(:project, workspace: workspace, created_by: user) ]
   end

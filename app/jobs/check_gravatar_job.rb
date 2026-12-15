@@ -1,6 +1,5 @@
 class CheckGravatarJob < ApplicationJob
   queue_as :default
-  discard_on ActiveJob::DeserializationError
 
   def perform(user)
     has_gravatar = gravatar_exists?(user.email_address)

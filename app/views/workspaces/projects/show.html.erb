@@ -8,7 +8,7 @@
   <%= turbo_stream_from @project %>
   <div class="flex items-center gap-4">
     <%= ui :avatar,
-          src: (main_app.url_for(@project.logo) if @project.logo.attached?),
+          src: project_logo_src(@project),
           fallback: @project.initials,
           size: :lg %>
     <div>

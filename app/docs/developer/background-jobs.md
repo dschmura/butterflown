@@ -45,11 +45,11 @@ workers:
 | `default` | Business logic, model callbacks, the notifier sweeps, anything you `perform_later` without specifying a queue | `WorkspaceInvitationExpiringSweepJob`, `WorkspaceCapacitySweepJob`, `NotificationDispatchReconcileJob`, custom callback jobs |
 | `mailers` | Action Mailer / mailer-class jobs (network-bound, slower) | `DigestMailerJob`, `MagicLinkMailer.sign_in_link(...).deliver_later` |
 | `stored_files` | Processing an uploaded file, in a worker of its own with one thread | `StoredFile::ProcessJob` |
-| `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `ActivityLogRetentionSweepJob` |
+| `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `StoredFilesSweepJob`, `StoredFile::RehomeJob` (moves older documents' images and PDFs onto stored files; see [Stored Files](/docs/developer/stored-files#the-re-homing-job)), `AccessRequestSweepJob`, `ActivityLogRetentionSweepJob` |
 
 ### Why `stored_files` has its own worker
 
-Cleaning an upload can take seconds, so `stored_files` is not one more queue in the shared worker: a burst of uploads there would hold all three threads while a sign-in link waits in `mailers`. Its own worker has one thread, so stored files are processed one at a time and the other three queues keep their three threads. `StoredFile::ProcessJob` also holds a second job for the same stored file while one runs (`limits_concurrency`, for up to 30 minutes, when a row still processing counts as stuck), and is discarded if the file is gone before it runs. See [Stored Files](/docs/developer/stored-files).
+Cleaning an upload can take seconds, so `stored_files` is not one more queue in the shared worker: a burst of uploads there would hold all three threads while a sign-in link waits in `mailers`. Its own worker has one thread, so stored files are processed one at a time and the other three queues keep their three threads. `StoredFile::ProcessJob` also holds a second job for the same stored file (`limits_concurrency`, from when the job is enqueued, for up to 30 minutes), and is discarded if the file is gone before it runs. A row still processing counts as stuck 30 minutes after its attempt started, or, when its job never started, once it was claimed more than `sweep_after` (2 days) ago, so a backlog shorter than that delays files rather than failing them. See [Stored Files](/docs/developer/stored-files).
 
 ### Routing a job to a specific queue
 
@@ -73,9 +73,17 @@ SomeJob.set(queue: :low).perform_later(arg)
 
 `Mailer.deliver_later` jobs use the `mailers` queue (`config.action_mailer.deliver_later_queue_name` in `config/application.rb`). The worker claims `mailers` first, so a sign-in link goes ahead of backups and sweeps.
 
+## A job whose record is gone
+
+A job that takes a record (`CheckGravatarJob.perform_later(user)`) finds nothing to load if the record is deleted before it runs. `ApplicationJob` declares `discard_on ActiveJob::DeserializationError`, so such a job is dropped quietly instead of failing. A job for which a vanished record is itself the bug declares its own handler, which runs instead of the inherited one:
+
+```ruby
+rescue_from(ActiveJob::DeserializationError) { |error| raise error }
+```
+
 ## Recurring jobs
 
-Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Queue's scheduler. The template ships eleven:
+Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Queue's scheduler. The template ships fourteen:
 
 | Job | Cadence | Queue | What it does |
 |---|---|---|---|
@@ -83,17 +91,20 @@ Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Qu
 | `clear_solid_queue_finished_jobs` | Every hour at :12 | `low` | Cleans up completed/failed jobs from Solid Queue's own tables in batches with 0.3s sleep between |
 | `workspace_invitation_expiring_sweep` | Every 6 hours | `default` | Notifies users whose invitations expire soon (per-day idempotency) |
 | `workspace_capacity_sweep` | Every 12 hours | `default` | Alerts workspace owners approaching member limits |
+| `access_request_digest` | Daily at 9am (`ACCESS_REQUEST_DIGEST_SCHEDULE`) | `mailers` | Emails a count of access requests nobody has been emailed about; no new requests, no mail |
+| `access_request_sweep` | Daily at 3am | `low` | Deletes access requests older than 180 days, decided or not |
 | `digest_mailer` | Every 15 minutes | `mailers` | Polls the `digest_next_due_at` index to send pending digest emails per each user's cadence |
 | `notification_dispatch_reconcile` | Every 15 minutes | `default` | Re-enqueues `Noticed::EventJob` for events whose enqueue never landed — rows committed, `dispatched_at` still NULL between 5 minutes and 24 hours old. On `default`, not `low`: it re-delivers a notification a user is waiting on (#927) |
 | `notification_cleanup` | Daily at 3am UTC | `low` | Batched deletion of old notifications (chunks of 100 with SQLite lock release between transactions) |
 | `expired_sessions_sweep` | Daily at 4am | `low` | Batched delete of sessions past the idle/absolute timeouts (expiry is already enforced at read time) |
 | `webauthn_challenges_sweep` | Daily at 4:30am | `low` | Deletes WebAuthn challenge rows past a 1-day grace, consumed or not |
 | `unattached_blobs_sweep` | Daily at 5am | `low` | Purges direct-upload blobs that were never attached, after a 2-day grace |
+| `stored_files_sweep` | Every hour at :42 | `low` | Destroys uploads nobody saved, marks files a crash left `processing` as failed, and purges raw uploads a `ready` file still holds; see [Stored files](/docs/developer/stored-files#sweeping) |
 | `activity_log_retention_sweep` | Weekly, Sunday 3:30am | `low` | Bounds the activity trail at the job's `RETENTION_WINDOW`, minus the security retention floor |
 
 ### Why the sweeps are on the `low` queue
 
-Six of the eleven entries are pure housekeeping — nothing downstream is waiting on them — so they belong on `low`, where they cannot delay work someone *is* waiting on. Three stay on `default` because they put a notification in front of a user: the two `workspace_*` sweeps dispatch user-facing notifiers, and `notification_dispatch_reconcile` re-delivers one that already failed to arrive. `database_backup` is on `default` too.
+Eight of the fourteen entries are pure housekeeping — nothing downstream is waiting on them — so they belong on `low`, where they cannot delay work someone *is* waiting on. Four stay on `default`: three because they put a notification in front of a user: the two `workspace_*` sweeps dispatch user-facing notifiers, and `notification_dispatch_reconcile` re-delivers one that already failed to arrive. `database_backup` is the fourth. The remaining two, `digest_mailer` and `access_request_digest`, send mail and sit on `mailers`.
 
 A recurring entry with **no** `queue:` key is not "the default queue" — Solid Queue resolves it to `SolidQueue::RecurringJob`, whose queue is `solid_queue_recurring`. Nothing in `config/queue.yml` polls that, so such a job enqueues and is never claimed, silently. Always name a queue.
 

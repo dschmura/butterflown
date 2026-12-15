@@ -2,7 +2,7 @@
 <%
   identity = model.identity
   has_image = identity.image?
-  original_url = url_for(identity.croppable_image) if has_image
+  original_url = identity.cropper_url { |attachment| url_for(attachment) } if has_image
   crop_file_input_id = "#{dom_id(model)}-identity-picker-file-crop"
 %>
 

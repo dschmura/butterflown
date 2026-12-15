@@ -27,6 +27,8 @@ gem "tailwindcss-rails"
 
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 gem "bcrypt", "~> 3.1.7"
+# New password digests are Argon2; older BCrypt digests still verify: /docs/developer/security
+gem "argon2", "~> 2.3"
 
 # Auth: OAuth providers and password breach checking
 gem "webauthn", "~> 3.5"
@@ -72,7 +74,7 @@ gem "ruby-vips", require: false
 gem "active_storage_validations"
 gem "activestorage-hotcell-client"
 # The object_storage service in config/storage.yml; without it production can't upload its database backups.
-gem "aws-sdk-s3", "~> 1.245", require: false
+gem "aws-sdk-s3", "~> 1.246", require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
