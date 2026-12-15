@@ -92,6 +92,19 @@ RSpec.describe StoredFile do
         expect { source.copy_for(holder: create(:user), workspace:, by: nil) }.to raise_error(ArgumentError).and(change(StoredFile, :count).by(0))
       end
 
+      it "refuses to copy a recording for no one, as a video, so no copy passes the recording cap uncounted" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "audio") }
+
+        expect { source.copy_for(holder: create(:user), workspace:, by: nil) }.to raise_error(ArgumentError).and(change(StoredFile, :count).by(0))
+      end
+
+      it "still copies an image for no one" do
+        workspace = create(:workspace)
+
+        expect(copyable(workspace).copy_for(holder: create(:user), workspace:, by: nil)).to be_persisted
+      end
+
       it "refuses to copy a file of any kind without naming the writer" do
         workspace = create(:workspace)
         source = copyable(workspace)
