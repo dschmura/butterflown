@@ -317,12 +317,34 @@ RSpec.describe "The media cell's operations" do
     poster = with_generated_tone do |_tone, directory|
       video = generated(directory, "video.mp4", "-f", "lavfi", "-i", "testsrc=duration=2:size=16x16:rate=10", "-c:v", "libx264")
       File.open(video, "rb") do |source|
-        File.open(File.join(directory, "poster"), "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: %w[-ss 1 -frames:v 1 -c:v png -f image2]) }
+        File.open(File.join(directory, "poster"), "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: %w[-frames:v 1 -c:v png -f image2], seek: 1) }
       end
       File.binread(File.join(directory, "poster"))
     end
 
     expect(Marcel::MimeType.for(StringIO.new(poster))).to eq("image/png")
+  end
+
+  it "seeks before the input when it is given a seek, and takes it from its own option, never from args" do
+    commands = ffmpeg_commands({ args: %w[-frames:v 1 -f image2], seek: 12 })
+
+    expect(commands.sole.each_cons(2).to_a).to include(%w[-ss 12.000], %w[12.000 -i])
+    expect { ffmpeg_commands({ args: %w[-frames:v 1 -f image2], seek: -1 }) }.to raise_error(HotCell::UnreadableInput)
+    expect { ffmpeg_commands({ args: %w[-frames:v 1 -f image2], seek: "5" }) }.to raise_error(HotCell::UnreadableInput)
+    expect { ffmpeg_commands({ args: %w[-frames:v 1 -f image2], other: 1 }) }.to raise_error(HotCell::UnreadableInput)
+  end
+
+  it "takes the frame a late input seek names, not the first one" do
+    pixel = with_generated_tone do |_tone, directory|
+      video = generated(directory, "video.mp4", "-f", "lavfi", "-i", "color=red:size=16x16:rate=10:duration=1", "-f", "lavfi", "-i", "color=blue:size=16x16:rate=10:duration=1",
+                        "-filter_complex", "[0:v][1:v]concat=n=2:v=1[out]", "-map", "[out]", "-c:v", "libx264", "-pix_fmt", "yuv444p", "-crf", "0")
+      File.open(video, "rb") do |source|
+        File.open(File.join(directory, "poster"), "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: %w[-frames:v 1 -c:v png -f image2], seek: 1.5) }
+      end
+      Vips::Image.new_from_file(File.join(directory, "poster")).getpoint(0, 0)
+    end
+
+    expect(pixel.first(3).map(&:round)).to eq([ 0, 0, 255 ])
   end
 
   it "accepts the bit rate cap video cleaning encodes under" do

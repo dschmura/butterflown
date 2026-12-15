@@ -20,6 +20,28 @@ RSpec.describe "The media command" do
     expect(command).to eq("-nostdin -hide_banner -loglevel error #{opens} -threads 2 -i /in -map_metadata -1 -ac 2 -threads 2 -f ipod -y /out")
   end
 
+  it "puts a seek before the input, as its own number of seconds" do
+    command = in_bare_ruby(%q(print StoredFilesMediaCommand.ffmpeg("/in", "/out", %w[-frames:v 1 -f image2], seek: 12).join(" ")))
+
+    expect(command).to end_with("-threads 2 -ss 12.000 -i /in -frames:v 1 -threads 2 -f image2 -y /out")
+  end
+
+  it "refuses a seek that is not a finite number of seconds, zero or more" do
+    seeks = [ %q("5"), "-1", "-0.5", "Float::NAN", "Float::INFINITY", "true", "[ 1 ]", "{}" ]
+
+    results = seeks.map { |seek| in_bare_ruby("begin; StoredFilesMediaCommand.ffmpeg('/in', '/out', %w[-f mp4], seek: (#{seek})); print 'allowed'; rescue StoredFilesMediaCommand::Refusal; print 'refused'; end") }
+
+    expect(results).to all(eq("refused"))
+  end
+
+  it "takes a seek of zero, an integer or a fraction, and no seek at all" do
+    seeks = [ "0", "7", "0.5", "nil" ]
+
+    results = seeks.map { |seek| in_bare_ruby("begin; StoredFilesMediaCommand.ffmpeg('/in', '/out', %w[-f mp4], seek: #{seek}); print 'allowed'; rescue StoredFilesMediaCommand::Refusal; print 'refused'; end") }
+
+    expect(results).to all(eq("allowed"))
+  end
+
   it "refuses an argument that names a file, a protocol, a second format or an unknown flag" do
     refusals = [ %w[-f mp4 -i /etc/passwd], %w[-f mp4 -metadata title=file:x], %w[-f mp4 -f ipod], %w[-ac 2], %w[-f mp4 -loglevel debug], %w[-f mp4 -vf movie=x] ]
 
