@@ -177,13 +177,14 @@ class StoredFile < ApplicationRecord
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
       made = made_blobs(cleaned, rewound(source))
-      made[:poster] = poster_frame_blob(cleaned.path) if kind == "video"
-      made[:cover] = cover_blob(rewound(source).path) if kind == "audio"
+      picture = recording_picture(cleaned.path, rewound(source).path)
       return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
+      attach_recording_picture(picture) if picture
       upload.purge
       refresh_holder
     ensure
+      picture&.close!
       cleaned&.discard
     end
 
@@ -270,8 +271,6 @@ class StoredFile < ApplicationRecord
         reload
         file.attach!(made.fetch(:file))
         keep_original(made[:original])
-        attach_poster(made[:poster]) if made[:poster]
-        attach_cover(made[:cover]) if made[:cover]
         release_replaced
         true
       end

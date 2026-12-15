@@ -68,6 +68,27 @@ RSpec.describe StoredFile, "processing a recording", media_tools: %w[ffmpeg ffpr
     expect(StoredFile::Cleaning).to have_received(:clean_image).once
   end
 
+  it "stores the cover sealed, holding the picture's bytes nowhere in storage, and deletes the temporary file" do
+    made = []
+    pictures = []
+    allow(Tempfile).to receive(:new).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { made << it if Array(args.first).first == "picture" } }
+    allow(StoredFile::Original).to receive(:encrypt_file).and_wrap_original do |original, path, **options|
+      pictures << File.binread(path) if File.basename(path).start_with?("picture")
+      original.call(path, **options)
+    end
+
+    with_own_storage do |root|
+      stored_file, revision = processing_recording("tagged.mp3")
+      stored_file.process(revision)
+      cover = cover_of(stored_file.reload)
+
+      expect(cover).to be_upload_sealed
+      expect(cover.opened_upload.read).to eq(pictures.sole)
+      expect(files_holding(pictures.sole, root)).to be_empty
+    end
+    expect(made.sole.path).to be_nil
+  end
+
   it "makes no cover for a recording with no attached picture" do
     stored_file, revision = processing_recording("tagged.m4a")
     sources = picture_sources
@@ -100,7 +121,7 @@ RSpec.describe StoredFile, "processing a recording", media_tools: %w[ffmpeg ffpr
     stored_file.process(revision)
 
     expect(stored_file.reload).to have_attributes(state: "ready", children: [])
-    expect(ActiveStorage::Blob.where(content_type: "image/png")).to be_empty
+    expect(ActiveStorage::Blob.where.missing(:attachments)).to be_empty
     expect(Rails.error).to have_received(:report).with(failure, hash_including(handled: true))
   end
 
