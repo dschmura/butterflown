@@ -87,25 +87,16 @@ class StoredFile < ApplicationRecord
       reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
     end
 
-    # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
-    def opened_original
-      raise Original::Unreadable, "no original attached" unless original.attached?
+    def opened_original = unsealed(original)
 
-      opened = nil
-      original.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
-      opened
-    rescue ActiveStorage::IntegrityError
-      raise Original::Unreadable, "changed in storage"
-    end
-
-    # The raw upload and the type its bytes are, for an image still waiting or processing; else nil.
+    # The upload's plain bytes and the type its bytes are, for an image still waiting or processing; else nil.
     def preview_upload
       return unless kind == "image" && upload.attached? && upload.content_type != "application/pdf" && state.in?(%w[waiting processing])
 
-      bytes = upload.download
+      bytes = upload_sealed? ? opened_upload.then { |opened| opened.read.tap { opened.close! } } : upload.download
       type = Marcel::MimeType.for(StringIO.new(bytes))
       [ bytes, type ] if ApplicationRecord::IMAGE_CONTENT_TYPES.include?(type)
-    rescue ActiveStorage::FileNotFoundError
+    rescue ActiveStorage::FileNotFoundError, Original::Unreadable
       nil
     end
 
@@ -240,7 +231,7 @@ class StoredFile < ApplicationRecord
 
     def ready_changes(cleaned, found, source)
       { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
-        original_content_type: content_type_of(source), original_key_fingerprint: Original.fingerprint(Original.key) }
+        original_content_type: content_type_of(source) }
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
@@ -272,12 +263,13 @@ class StoredFile < ApplicationRecord
 
     # Attaches this run's blobs only in the transaction that wins the row, so a losing run never touches the winner's.
     def conclude_with(revision, made, **changes)
+      changes[:original_key_fingerprint] = newest_key_fingerprint if made[:original]
       StoredFile.transaction do
         next false unless conclude(revision, **changes)
 
         reload
         file.attach!(made.fetch(:file))
-        original.attach!(made.fetch(:original))
+        keep_original(made[:original])
         attach_poster(made[:poster]) if made[:poster]
         attach_cover(made[:cover]) if made[:cover]
         release_replaced
@@ -309,7 +301,8 @@ class StoredFile < ApplicationRecord
     end
 
     def refuse(revision, reason)
-      conclude(revision, state: "failed", failure: reason).tap do |won|
+      purged = original_stored? ? {} : { original_key_fingerprint: nil }
+      conclude(revision, state: "failed", failure: reason, **purged).tap do |won|
         next unless won
 
         upload.purge
@@ -353,11 +346,12 @@ class StoredFile < ApplicationRecord
       true
     end
 
-    # A copy has no upload: its bytes are its source's original, opened here rather than in the save that made it.
+    # An upload from the version before sealing is read raw. A copy has none: its bytes are its source's original,
+    # opened here rather than in the save that made it.
     def each_chunk_to_process(&)
-      return upload.download(&) if upload.attached?
+      return upload.download(&) if upload.attached? && !upload_sealed?
 
-      opened = sealed_source.opened_original
+      opened = upload_sealed? ? opened_upload : sealed_source.opened_original
       opened.each(nil, Original::CHUNK_BYTES, &)
     ensure
       opened&.close!
@@ -375,7 +369,7 @@ class StoredFile < ApplicationRecord
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
     def made_blobs(cleaned, source)
-      original = sealed_from(source)
+      original = sealed_from(source) unless keeps_sealed_bytes?
       file = cleaned.reading do |io|
         ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
                                                identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)

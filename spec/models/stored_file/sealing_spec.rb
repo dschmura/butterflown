@@ -304,11 +304,82 @@ RSpec.describe StoredFile do
       end
     end
 
+    it "keeps the first bytes when a second seal in its own savepoint rolls back" do
+      uploader = create(:user)
+
+      perform_enqueued_jobs do
+        StoredFile.transaction do
+          stored_file = seal_new("first bytes", uploader:)
+          StoredFile.transaction(requires_new: true) do
+            stored_file.seal_upload!(StringIO.new("second bytes"))
+            raise ActiveRecord::Rollback
+          end
+        end
+      end
+
+      expect(opened(StoredFile.last)).to eq("first bytes")
+      expect(ActiveStorage::Blob.count).to eq(1)
+    end
+
+    it "refuses a file that already has an original, even one this instance has not seen, keeping it and its fingerprint" do
+      stored_file = processing_upload.first
+      expect(stored_file.original).not_to be_attached
+      StoredFile.find(stored_file.id).process(stored_file.revision)
+      held = StoredFile.find(stored_file.id).slice(:original_key_fingerprint, :updated_at)
+
+      with_own_storage do |root|
+        expect do
+          expect { stored_file.seal_upload!(StringIO.new("second bytes")) }.to raise_error(StoredFile::Sealing::HasOriginal)
+        end.not_to change { kept(root) }
+      end
+
+      expect(stored_file.reload.slice(:original_key_fingerprint, :updated_at)).to eq(held)
+      expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "closes the sealed temporary file when it refuses, though the caller's transaction commits" do
+      stored_file = ready_stored_file
+      made = temporary_files_made
+
+      File.open(Rails.root.join("spec/fixtures/files/stored_files/gps.jpg"), "rb") do |io|
+        StoredFile.transaction { expect { stored_file.seal_upload!(io) }.to raise_error(StoredFile::Sealing::HasOriginal) }
+      end
+
+      expect(made.sole).to be_closed
+    end
+
+    it "records the fingerprint on an instance read before a refusal cleared it" do
+      stored_file = seal_new("first bytes")
+      stored_file.fail_stuck!(stored_file.revision)
+
+      stored_file.seal_upload!(StringIO.new("second bytes"))
+
+      expect(stored_file.reload).to be_upload_sealed
+    end
+
     it "refuses a file not saved yet, which has no id to bind the seal to" do
       stored_file = build(:stored_file)
 
       expect { stored_file.seal_upload!(StringIO.new("plain bytes")) }.to raise_error(ArgumentError, /not saved/)
       expect(stored_file).to be_new_record
+    end
+  end
+
+  describe "#opened_upload" do
+    it "opens the sealed upload" do
+      stored_file = seal_new("plain bytes").reload
+
+      expect(stored_file.opened_upload.read).to eq("plain bytes")
+    end
+
+    it "is unreadable with no upload, for a raw one, and once its stored bytes change" do
+      raw = processing_upload.first
+      changed = seal_new("plain bytes").reload
+      File.binwrite(changed.upload.blob.service.path_for(changed.upload.blob.key), "x" * 64)
+
+      [ create(:stored_file), raw, changed ].each do |stored_file|
+        expect { stored_file.opened_upload }.to raise_error(StoredFile::Original::Unreadable)
+      end
     end
   end
 
