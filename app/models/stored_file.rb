@@ -83,6 +83,10 @@ class StoredFile < ApplicationRecord
     queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= WAITING_LIMITS.fetch(kind)
   end
 
+  def self.waiting_sentence(kind) = I18n.t("stored_files.#{kind}s_waiting", count: WAITING_LIMITS.fetch(kind))
+
+  def waiting_refused? = WAITING_LIMITS.keys.any? { errors.of_kind?(:base, :"#{it}s_waiting") }
+
   def owner = holder ? holder.stored_file_owner(answered_as) : uploader
 
   # Someone not signed in is refused first, so no holder or missing uploader can match them nil to nil.
@@ -164,7 +168,7 @@ class StoredFile < ApplicationRecord
   end
 
   def room_for_another_video
-    errors.add(:base, :videos_waiting, message: I18n.t("stored_files.videos_waiting", count: VIDEOS_WAITING_LIMIT)) if StoredFile.waiting_full?(copied_by || uploader, kind)
+    errors.add(:base, :"#{kind}s_waiting", message: StoredFile.waiting_sentence(kind)) if StoredFile.waiting_full?(copied_by || uploader, kind)
   end
 
   def known_detail!(field, by)
