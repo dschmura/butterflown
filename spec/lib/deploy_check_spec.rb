@@ -100,6 +100,24 @@ RSpec.describe DeployCheck do
       expect(originals_check(-> { 0 }).refusals).to be_empty
     end
 
+    it "counts every sealed original and still lists another refusal when no encryption key is configured" do
+      scaffold_root
+      deploy(env: ready_env.except("RAILS_HOST"))
+      credentials
+      create(:stored_file, original_key_fingerprint: "0" * 16)
+      config = ActiveRecord::Encryption.config
+      kept = config.primary_key
+      config.primary_key = nil
+      output = StringIO.new
+
+      status = described_class.new(root: root).run(output)
+
+      expect(status).to eq(1)
+      expect(output.string).to include("sealed with a key this app no longer has: 1", "RAILS_HOST is unset")
+    ensure
+      config.primary_key = kept
+    end
+
     it "does not refuse when the database can't be counted" do
       scaffold_root
       deploy
