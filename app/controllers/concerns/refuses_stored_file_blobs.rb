@@ -40,7 +40,7 @@ module RefusesStoredFileBlobs
 
   def embedded_non_image?(sources)
     ActiveStorage::Attachment.joins(:blob).where(blob_id: sources, record_type: "ActionText::RichText", name: "embeds")
-      .where.not("active_storage_blobs.content_type LIKE 'image/%'").exists?
+      .where("COALESCE(active_storage_blobs.content_type, '') NOT LIKE 'image/%'").exists?
   end
 
   def stripping_representation?

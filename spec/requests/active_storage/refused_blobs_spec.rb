@@ -184,6 +184,13 @@ RSpec.describe "Active Storage's stock routes", type: :request do
       expect(refused_on_every_route?(blob)).to be(true)
     end
 
+    it "refuses a blob with no content type on every stock route" do
+      blob = embedded("Minutes", filename: "minutes", content_type: "text/plain")
+      blob.update_column(:content_type, nil)
+
+      expect(refused_on_every_route?(blob)).to be(true)
+    end
+
     it "refuses any other type on every stock route" do
       blob = embedded("Minutes", filename: "minutes.txt", content_type: "text/plain")
 
