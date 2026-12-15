@@ -19,12 +19,21 @@ class StoredFile < ApplicationRecord
     # One guarded write, so two saves can never both claim it; the job is enqueued once the surrounding transaction commits.
     # A child or a slotted file is never claimed: a claim would skip the parent's holder and the slot's kinds.
     def claim!(holder:)
+      refuse_claim_over_cap!
       claimed = StoredFile.where(id:, holder_id: nil, state: "waiting", parent_id: nil, slot: nil)
                           .update_all(holder_type: holder.class.polymorphic_name, holder_id: holder.id, state: "processing", updated_at: Time.current)
       raise NotClaimable, "stored file #{id} is held or not waiting" if claimed.zero?
 
       reload
       ProcessJob.perform_later(self, revision)
+    end
+
+    # A waiting upload stops counting after an hour, so claiming is where a user's files in the queue are counted again.
+    def refuse_claim_over_cap!
+      return unless kind.in?(WAITING_LIMITS) && StoredFile.waiting_full?(uploader, kind, claiming: true)
+
+      errors.add(:base, :"#{kind}s_waiting", message: StoredFile.waiting_sentence(kind))
+      raise ActiveRecord::RecordInvalid, self
     end
 
     # For the sweep: destroyed only if it is still waiting and unheld when the transaction takes it, so a claim that lands first wins.
