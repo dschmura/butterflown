@@ -116,6 +116,16 @@ RSpec.describe StoredFile do
         expect(copy.id).not_to eq(source.id)
       end
 
+      it "leaves a queued frame out of the copy, so its first frame pick is taken at once" do
+        workspace = create(:workspace)
+        source = copyable(workspace).tap { it.update!(kind: "video", edits: it.edits.merge("poster_at" => 3, "frame_queued_at" => Time.current.iso8601)) }
+
+        copy = source.copy_for(holder: create(:user), workspace:, by: create(:user))
+
+        expect(copy.edits).to eq(source.edits.except("frame_queued_at"))
+        expect(copy.edits).to include("poster_at" => 3, "crop" => source.edits["crop"])
+      end
+
       it "starts the copy with nothing shown, keeping the description and details" do
         workspace = create(:workspace)
         source = copyable(workspace)
