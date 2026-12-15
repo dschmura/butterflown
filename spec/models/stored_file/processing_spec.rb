@@ -402,6 +402,98 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "a sealed upload whose key the app no longer holds" do
+    def hold_only(*keys) = allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return(keys)
+
+    def sealed_under_a_lost_key
+      hold_only("a" * 32)
+      sealed_upload.tap { hold_only("b" * 32) }
+    end
+
+    def expect_upload_kept(stored_file, sealed:, fingerprint:)
+      expect(stored_file).to have_attributes(state: "failed", original_key_fingerprint: fingerprint)
+      expect(stored_file.upload.blob).to eq(sealed)
+      expect(sealed.service.exist?(sealed.key)).to be(true)
+      expect(StoredFile::Original.unreadable_count).to eq(1)
+    end
+
+    it "fails as unreadable, keeping its upload and fingerprint, and is counted" do
+      stored_file = sealed_under_a_lost_key
+      sealed, fingerprint = stored_file.upload.blob, stored_file.original_key_fingerprint
+
+      perform_enqueued_jobs { stored_file.process(stored_file.revision) }
+
+      expect(stored_file.reload.failure).to eq("source_unreadable")
+      expect_upload_kept(stored_file, sealed:, fingerprint:)
+    end
+
+    it "keeps them when it is refused for another reason" do
+      stored_file = sealed_under_a_lost_key
+      sealed, fingerprint = stored_file.upload.blob, stored_file.original_key_fingerprint
+
+      perform_enqueued_jobs { stored_file.fail_stuck!(stored_file.revision) }
+
+      expect(stored_file.reload.failure).to eq("stuck")
+      expect_upload_kept(stored_file, sealed:, fingerprint:)
+    end
+
+    it "keeps them when the instance refusing it was read before it was sealed" do
+      hold_only("a" * 32)
+      stale = create(:stored_file, state: "processing")
+      stored_file = StoredFile.find(stale.id).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
+      hold_only("b" * 32)
+
+      perform_enqueued_jobs { stale.fail_stuck!(stale.revision) }
+
+      expect_upload_kept(stale.reload, sealed: stored_file.upload.blob, fingerprint: stored_file.original_key_fingerprint)
+    end
+
+    it "opens again, and is no longer counted, once the key is held again" do
+      stored_file = sealed_under_a_lost_key
+      stored_file.process(stored_file.revision)
+      hold_only("a" * 32, "b" * 32)
+
+      expect(stored_file.reload.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+      expect(StoredFile::Original.unreadable_count).to eq(0)
+    end
+
+    it "is made ready by its owner cleaning it again once the key is held again" do
+      stored_file = sealed_under_a_lost_key
+      stored_file.process(stored_file.revision)
+      hold_only("a" * 32, "b" * 32)
+
+      perform_enqueued_jobs { stored_file.reload.reprocess!(by: stored_file.uploader) }
+
+      expect(stored_file.reload).to have_attributes(state: "ready", failure: nil)
+      expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+      expect(StoredFile::Original.unreadable_count).to eq(0)
+    end
+
+    it "fails again, its upload and fingerprint kept, when it is cleaned again while the key is still missing" do
+      stored_file = sealed_under_a_lost_key
+      sealed, fingerprint = stored_file.upload.blob, stored_file.original_key_fingerprint
+      revision = stored_file.revision
+      stored_file.process(revision)
+
+      perform_enqueued_jobs { stored_file.reload.reprocess!(by: stored_file.uploader) }
+
+      expect(stored_file.reload).to have_attributes(failure: "source_unreadable", revision: revision + 1)
+      expect_upload_kept(stored_file, sealed:, fingerprint:)
+    end
+
+    it "is purged, and no longer counted, once the file is released" do
+      stored_file = sealed_under_a_lost_key
+      sealed = stored_file.upload.blob
+      stored_file.process(stored_file.revision)
+
+      perform_enqueued_jobs { stored_file.reload.release! }
+
+      expect(sealed.service.exist?(sealed.key)).to be(false)
+      expect(ActiveStorage::Blob.exists?(sealed.id)).to be(false)
+      expect(StoredFile::Original.unreadable_count).to eq(0)
+    end
+  end
+
   describe "a raw upload from the version before" do
     def raw_upload
       stored_file = create(:stored_file, state: "processing")

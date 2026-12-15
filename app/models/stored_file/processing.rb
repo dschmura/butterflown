@@ -56,7 +56,7 @@ class StoredFile < ApplicationRecord
 
     def bump_revision! = increment!(:revision, touch: true)
 
-    # Cleans the file again from its own sealed original under a new revision, so a job at the old one writes nothing.
+    # Cleans the file again from its own sealed bytes under a new revision, so a job at the old one writes nothing.
     # Under the row's lock, so another pick's edit written since this file was read is kept; the revision read first still guards.
     def reprocess!(by:, edits: {})
       raise NotOwner unless owner && by == owner
@@ -64,7 +64,7 @@ class StoredFile < ApplicationRecord
       read_at = revision
       with_lock do
         next false if unchanged_by?(edits)
-        raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
+        raise NotReprocessable, "stored file #{id} has no original or sealed upload" unless original.attached? || upload_sealed?
         refuse_unavailable!
         refuse_another_waiting! if kind.in?(WAITING_LIMITS)
 
@@ -301,11 +301,12 @@ class StoredFile < ApplicationRecord
     end
 
     def refuse(revision, reason)
-      purged = original_stored? ? {} : { original_key_fingerprint: nil }
-      conclude(revision, state: "failed", failure: reason, **purged).tap do |won|
+      key_missing = StoredFile.find_by(id:)&.upload_key_missing?
+      cleared = key_missing || original_stored? ? {} : { original_key_fingerprint: nil }
+      conclude(revision, state: "failed", failure: reason, **cleared).tap do |won|
         next unless won
 
-        upload.purge
+        upload.purge unless key_missing
         refresh_holder
       end
     end

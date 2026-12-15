@@ -44,6 +44,9 @@ class StoredFile < ApplicationRecord
 
     def upload_sealed? = original_key_fingerprint.present? && upload.attached? && upload.content_type == Original::STORED_AS[:content_type]
 
+    # Kept through a refusal, with its fingerprint: putting the key back opens it again.
+    def upload_key_missing? = upload_sealed? && !original_key_fingerprint.in?(Original.held_fingerprints)
+
     # The sealed upload opened into a temporary file, as `opened_original` opens the original.
     def opened_upload = unsealed(upload)
 

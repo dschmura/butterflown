@@ -117,6 +117,23 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
     expect(stored_file.reload.state).to eq("processing")
   end
 
+  it "refuses a failed file that holds only a raw upload, moving nothing" do
+    stored_file, = processing_upload
+    stored_file.update!(state: "failed", failure: "not_cleaned")
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotReprocessable, /no original or sealed upload/)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", revision: stored_file.revision)
+  end
+
+  it "refuses a file being prepared whose upload is sealed, moving nothing" do
+    stored_file = StoredFile.create_sealed!(StringIO.new(fixture_bytes("gps.jpg")), kind: "image", state: "processing", uploader: create(:user))
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotReprocessable, /not ready or failed/)
+
+    expect(stored_file.reload).to have_attributes(state: "processing", revision: 0)
+  end
+
   it "refuses a file being prepared, and one with no original, moving nothing" do
     processing, = processing_upload
     unsealed = create(:stored_file, state: "failed", failure: "not_cleaned")
