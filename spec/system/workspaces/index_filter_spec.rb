@@ -14,7 +14,7 @@ RSpec.describe "Workspaces index client-side filter", type: :system do
       create(:membership, :owner, user: user, workspace: create(:workspace, name: name))
     end
 
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
   end
 
   it "hides non-matching rows as you type into the filter" do

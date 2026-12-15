@@ -43,6 +43,7 @@ RSpec.describe "Account Profiles", type: :request do
 
           expect(user.reload.first_name).to eq("Updated")
           expect(response).to redirect_to(edit_settings_profile_path)
+          expect(flash[:notice]).to eq(I18n.t("settings.profiles.update.success"))
         end
       end
 

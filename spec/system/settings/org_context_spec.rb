@@ -22,7 +22,7 @@ RSpec.describe "Settings hub — workspace context", type: :system do
   context "as Owner" do
     it "renders the workspace settings sub-nav with all admin items" do
       workspace, owner = workspace_with_owner_and_viewer
-      sign_in_via_form(owner)
+      sign_in_via_cookie(owner)
 
       visit edit_workspace_path(workspace)
 
@@ -39,7 +39,7 @@ RSpec.describe "Settings hub — workspace context", type: :system do
 
     it "exposes the workspace-settings section on the shell's primary nav" do
       workspace, owner = workspace_with_owner_and_viewer
-      sign_in_via_form(owner)
+      sign_in_via_cookie(owner)
 
       visit edit_workspace_path(workspace)
       within("aside[aria-label='#{I18n.t("workspaces.sidebar.aria_label")}']") do
@@ -49,7 +49,7 @@ RSpec.describe "Settings hub — workspace context", type: :system do
 
     it "passes axe-core at WCAG 2.2 AAA in light and dark modes" do
       workspace, owner = workspace_with_owner_and_viewer
-      sign_in_via_form(owner)
+      sign_in_via_cookie(owner)
 
       visit edit_workspace_path(workspace)
 
@@ -66,7 +66,7 @@ RSpec.describe "Settings hub — workspace context", type: :system do
     # never renders because the controller redirects before the view does.
     it "is denied access to the workspace Profile settings page via Pundit" do
       workspace, _owner, viewer = workspace_with_owner_and_viewer
-      sign_in_via_form(viewer)
+      sign_in_via_cookie(viewer)
 
       visit edit_workspace_path(workspace)
 

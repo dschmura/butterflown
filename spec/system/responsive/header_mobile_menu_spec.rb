@@ -12,7 +12,7 @@ require "rails_helper"
 # documents the auto-close intent on the bare header alone.
 RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: true do
   def sign_in_at_phone_width
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
     cdp_resize(375, 667)
   end
 

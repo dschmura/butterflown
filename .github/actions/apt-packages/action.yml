@@ -7,6 +7,9 @@ inputs:
   packages:
     description: Space-separated package names
     required: true
+  prefetch:
+    description: Only make sure the cache holds the packages, installing nothing
+    default: "false"
 
 runs:
   using: composite
@@ -24,6 +27,7 @@ runs:
       with:
         path: ~/.apt-packages
         key: ${{ steps.key.outputs.key }}
+        lookup-only: ${{ inputs.prefetch == 'true' }}
 
     - name: Install the packages
       id: install
@@ -31,17 +35,21 @@ runs:
       env:
         PACKAGES: ${{ inputs.packages }}
         CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+        PREFETCH: ${{ inputs.prefetch }}
       run: |
         read -ra packages <<< "$PACKAGES"
         debs="$HOME/.apt-packages"
+        if [ "$PREFETCH" = true ] && [ "$CACHE_HIT" = true ]; then exit 0; fi
         if [ "$CACHE_HIT" = true ] && sudo dpkg -i "$debs"/*.deb && dpkg -s "${packages[@]}" > /dev/null; then
           exit 0
         fi
 
         rm -rf "$debs" && mkdir -p "$debs/partial"
         apt_options=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30)
+        install_options=(-y --no-install-recommends)
+        if [ "$PREFETCH" = true ]; then install_options+=(--download-only); fi
         sudo apt-get update -qq "${apt_options[@]}"
-        sudo apt-get install -y --no-install-recommends "${apt_options[@]}" -o Dir::Cache::Archives="$debs" "${packages[@]}"
+        sudo apt-get install "${install_options[@]}" "${apt_options[@]}" -o Dir::Cache::Archives="$debs" "${packages[@]}"
         sudo chown -R "$(id -u):$(id -g)" "$debs" && rm -rf "$debs/partial" "$debs/lock"
         if compgen -G "$debs/*.deb" > /dev/null; then echo "fetched=true" >> "$GITHUB_OUTPUT"; fi
 

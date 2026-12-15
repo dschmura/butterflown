@@ -8,7 +8,7 @@ RSpec.describe "A rich-text editor with no upload route", type: :system do
     user = create(:user)
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit new_workspace_project_resource_path(workspace, project)
     expect(page).to have_css("lexxy-editor button[name='file']")
     html = ApplicationController.render(inline: %(<%= rich_textarea_tag("note", "<p>Hi</p>", id: "note_editor", "aria-label": "Note") %>))

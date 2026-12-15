@@ -4,7 +4,7 @@ RSpec.describe "Project edit danger zone", type: :system do
   def sign_in_as_creator_of_project
     creator = create(:user)
     project = create(:project, created_by: creator, name: "Launch Plan")
-    sign_in_via_form(creator)
+    sign_in_via_cookie(creator)
     project
   end
 
@@ -56,7 +56,7 @@ RSpec.describe "Project edit danger zone", type: :system do
       project = create(:project, created_by: create(:user), name: "Launch Plan")
       viewer = create(:user)
       create(:project_membership, :viewer, project: project, user: viewer)
-      sign_in_via_form(viewer)
+      sign_in_via_cookie(viewer)
 
       visit edit_workspace_project_path(project.workspace, project)
       expect(page).to have_current_path(workspace_path(project.workspace))

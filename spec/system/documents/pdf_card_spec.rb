@@ -25,7 +25,7 @@ RSpec.describe "A saved document's PDF card", type: :system do
     revision = stored_file.begin_processing!
     node = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: stored_file.attachable_sgid, "content-type": "application/pdf", caption: "Minutes of the meeting")
     resource.resourceable.update!(body: ActionText::Content.new(node))
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit workspace_project_resource_path(workspace, project, resource)
     expect(page).to have_text(I18n.t("stored_files.stored_file.preparing_pdf"))
     expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)

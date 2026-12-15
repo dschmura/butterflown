@@ -56,7 +56,7 @@ RSpec.describe "Header chrome", type: :system do
   def wordmark = "header a[href='#{root_path}'] span"
 
   it "lets a brand stylesheet that loads before the app's set the chrome" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit new_session_path
     page.execute_script(<<~JS)
@@ -75,7 +75,7 @@ RSpec.describe "Header chrome", type: :system do
   end
 
   it "keeps today's header with the chrome family at its defaults" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit new_session_path
     unbrand_the_chrome
@@ -88,7 +88,7 @@ RSpec.describe "Header chrome", type: :system do
   end
 
   it "paints the bar from the chrome tokens once a brand sets them" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit new_session_path
     brand_the_chrome
@@ -102,7 +102,7 @@ RSpec.describe "Header chrome", type: :system do
   end
 
   it "leaves the account menu on its own surface under a branded bar" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit new_session_path
     brand_the_chrome
@@ -114,7 +114,7 @@ RSpec.describe "Header chrome", type: :system do
   end
 
   it "rings the bar's controls in the chrome focus color" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit new_session_path
     brand_the_chrome
@@ -129,7 +129,7 @@ RSpec.describe "Header chrome", type: :system do
   end
 
   it "keeps the mobile menu panel on its own surface under a branded bar" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     page.current_window.resize_to(390, 900)
     visit new_session_path
@@ -141,7 +141,7 @@ RSpec.describe "Header chrome", type: :system do
   end
 
   it "stays AAA in both themes once a brand sets the chrome" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit new_session_path
     brand_the_chrome

@@ -24,7 +24,7 @@ RSpec.describe "The rich-text editor's block caret", type: :system do
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
     resource = create(:resource, project: project, resourceable: create(:document), created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit edit_workspace_project_resource_path(workspace, project, resource)
     expect(page).to have_css("lexxy-editor .lexxy-editor__content")
     expect(caret_animation).to eq("blink")

@@ -9,7 +9,7 @@ RSpec.describe "A code block in the rich-text editor", type: :system do
     project = create(:project, workspace: workspace, created_by: user)
     document = create(:document, body: %(<pre data-language="ruby">def greet(name)\n  puts "Hello, \#{name}!" # say hi\nend</pre>))
     resource = create(:resource, project: project, resourceable: document, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit edit_workspace_project_resource_path(workspace, project, resource)
 
     expect(page).to have_css("lexxy-editor .code-token__function", text: "greet")

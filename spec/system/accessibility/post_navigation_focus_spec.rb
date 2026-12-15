@@ -13,7 +13,7 @@ RSpec.describe "Post-navigation focus management", type: :system do
   # Workspace pages render a different <main> in the same layout, so they need their own check.
   it "moves focus to #main-content after navigating between workspace pages" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit workspace_path(user.personal_workspace)
     click_link I18n.t("workspaces.sidebar.projects")
 

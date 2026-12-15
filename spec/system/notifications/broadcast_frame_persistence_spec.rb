@@ -42,7 +42,7 @@ RSpec.describe "Notification broadcast frame persistence", type: :system do
 
   it "keeps refreshing the user-menu count across consecutive broadcasts" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     user.notifications.destroy_all
     visit new_session_path
     find("#user-menu-button").click
