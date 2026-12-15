@@ -77,6 +77,38 @@ RSpec.describe DeployCheck do
                           /object_storage.access_key_id is missing/, /object_storage.secret_access_key is missing/)
   end
 
+  describe "originals sealed with a key the app lost" do
+    def originals_check(unreadable_originals) = described_class.new(root: root, unreadable_originals:)
+
+    it "refuses, with the count and the database it counted" do
+      scaffold_root
+      deploy
+      credentials
+      output = StringIO.new
+
+      status = originals_check(-> { 2 }).run(output)
+
+      expect(status).to eq(1)
+      expect(output.string).to include("sealed with a key this app no longer has: 2", "the test database")
+    end
+
+    it "does not refuse when every original's key is held" do
+      scaffold_root
+      deploy
+      credentials
+
+      expect(originals_check(-> { 0 }).refusals).to be_empty
+    end
+
+    it "does not refuse when the database can't be counted" do
+      scaffold_root
+      deploy
+      credentials
+
+      expect(originals_check(-> { raise ActiveRecord::StatementInvalid, "no such table: stored_files" }).refusals).to be_empty
+    end
+  end
+
   describe "reading the deploy as Kamal does" do
     it "accepts a secret's value from .kamal/secrets, under the alias env.secret gives it" do
       scaffold_root

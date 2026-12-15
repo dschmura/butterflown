@@ -262,6 +262,14 @@ Every production deploy needs these:
 Everything inside `production.yml.enc` is only as safe as `production.key`:
 lose the key, and the copy in git can't be opened.
 
+**Changing the primary key.** Add the new key and keep the old one listed after
+the change, so what it sealed still opens. Then run
+`bin/rails stored_files:check_keys` on the server, against production's own
+database. It stops with a count when any stored file's original was sealed with a
+key the app no longer has, and says every key is held when none was.
+`bin/rails deploy:check` runs the same count, but only against the database it
+runs on.
+
 These are optional. The app reads each one only when it's there:
 
 | Key | Where it comes from | Can it be regenerated? | Where it's backed up |
@@ -1107,6 +1115,10 @@ hands the container. It adds what a deploy needs that the guard can't see:
   servers behind your own load balancer are left to it, and so is a server in
   front that handles HTTPS once `proxy.run` moves kamal-proxy off port 80, as in
   [Hardware you run yourself](#hardware-you-run-yourself))
+- a stored file whose original was sealed with a key the app no longer has
+  ([Sealed originals](stored-files#sealed-originals)). It counts the database it
+  runs against, so on your laptop it doesn't see production's: run
+  `bin/rails stored_files:check_keys` on the server for that
 - a shared preset with no `TENANCY_OWNER_EMAIL`
 
 It warns, without stopping anything, when backups are off, when `servers:` still
