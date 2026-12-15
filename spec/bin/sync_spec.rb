@@ -76,7 +76,13 @@ RSpec.describe Sync do
     repos.bin.join("gh").write(<<~SH)
       #!/bin/sh
       echo "CALL $*" >> "#{repos.log}"
-      case "$*" in "pr create"*) cat > /dev/null; echo "https://github.com/me/app/pull/7" ;; esac
+      case "$*" in
+        "pr create"*)
+          cat > /dev/null
+          if [ -e "#{repos.bin}/pr-create-fails" ]; then rm "#{repos.bin}/pr-create-fails"; echo "HTTP 502" >&2; exit 1; fi
+          echo "https://github.com/me/app/pull/7" | tee "#{repos.bin}/opened-pr" ;;
+        "pr list"*) cat "#{repos.bin}/opened-pr" 2> /dev/null || true ;;
+      esac
     SH
     repos.bin.join("gh").chmod(0o755)
   end
@@ -96,6 +102,29 @@ RSpec.describe Sync do
     ENV["PATH"] = original_path
   end
 
+  # The next push fails, as one does when GitHub drops the connection while the hook runs.
+  def fail_next_push(repos)
+    hook = repos.app.join(".git/hooks/pre-push")
+    hook.dirname.mkpath
+    hook.write("#!/bin/sh\nrm \"$0\"\necho 'Connection closed by remote host' >&2\nexit 1\n")
+    hook.chmod(0o755)
+  end
+
+  def fail_next_pr_create(repos)
+    repos.bin.mkpath
+    FileUtils.touch(repos.bin.join("pr-create-fails"))
+  end
+
+  # Leaves the sync branch holding a resolved merge that never reached origin.
+  def resolve_and_fail_to_push(repos)
+    expect { run_sync(repos) }.to raise_error(Sync::Error, /conflicts/)
+    repos.app.join("app.rb").write("resolved\n")
+    git(repos.app, "add", "app.rb")
+    fail_next_push(repos)
+    expect { run_sync(repos) }.to raise_error(Sync::Error, /git push failed/)
+  end
+
+  def origin_sync_branches(repos) = git(repos.app, "ls-remote", "--heads", "origin", "sync/*")
   def calls(repos) = repos.log.read
   def pushed(repos, path) = git(repos.app, "show", "origin/sync/template-v2026.10.31:#{path}")
 
@@ -263,6 +292,162 @@ RSpec.describe Sync do
       git(repos.app, "switch", "-q", "next")
 
       expect { run_sync(repos) }.to raise_error(Sync::Error, %r{sync/template-v2026\.10\.31 is already on origin})
+    end
+  end
+
+  context "when the push failed" do
+    it "pushes the resolved merge when run again, and opens the PR" do
+      with_conflicting_repos do |repos|
+        resolve_and_fail_to_push(repos)
+        merge = git(repos.app, "rev-parse", "sync/template-v2026.10.31")
+
+        run_sync(repos)
+        git(repos.app, "fetch", "-q", "origin")
+
+        expect(git(repos.app, "rev-parse", "origin/sync/template-v2026.10.31")).to eq(merge)
+        expect(pushed(repos, "app.rb")).to eq("resolved")
+        expect(calls(repos)).to include("CALL pr create --base next --head sync/template-v2026.10.31")
+      end
+    end
+
+    it "does the same for a merge that had no conflicts" do
+      with_repos do |repos|
+        setup_repos(repos)
+        template_release(repos, "2026.10.31")
+        fail_next_push(repos)
+        expect { run_sync(repos) }.to raise_error(Sync::Error, /git push failed/)
+        merge = git(repos.app, "rev-parse", "sync/template-v2026.10.31")
+
+        run_sync(repos)
+        git(repos.app, "fetch", "-q", "origin")
+
+        expect(git(repos.app, "rev-parse", "origin/sync/template-v2026.10.31")).to eq(merge)
+        expect(calls(repos)).to include("CALL pr create")
+      end
+    end
+
+    it "says the merge is kept and how to retry" do
+      with_repos do |repos|
+        setup_repos(repos)
+        template_release(repos, "2026.10.31")
+        fail_next_push(repos)
+
+        expect { run_sync(repos) }.to raise_error(Sync::Error, %r{Connection closed.*committed on sync/template-v2026\.10\.31.*run bin/sync again}m)
+      end
+    end
+
+    it "retries from another branch, with an unrelated uncommitted change left alone" do
+      with_conflicting_repos do |repos|
+        resolve_and_fail_to_push(repos)
+        git(repos.app, "switch", "-q", "next")
+        repos.app.join(".fork.yml").write("#{repos.app.join(".fork.yml").read}# a note\n")
+
+        run_sync(repos)
+        git(repos.app, "fetch", "-q", "origin")
+
+        expect(pushed(repos, "app.rb")).to eq("resolved")
+        expect(git(repos.app, "status", "--porcelain")).to eq("M .fork.yml")
+        expect(git(repos.app, "branch", "--show-current")).to eq("sync/template-v2026.10.31")
+      end
+    end
+
+    it "still pushes what was resolved after the template releases again" do
+      with_conflicting_repos do |repos|
+        resolve_and_fail_to_push(repos)
+        template_release(repos, "2026.11.01")
+
+        run_sync(repos)
+        git(repos.app, "fetch", "-q", "origin")
+
+        expect(pushed(repos, "app.rb")).to eq("resolved")
+        expect(origin_sync_branches(repos)).not_to include("2026.11.01")
+      end
+    end
+
+    it "still pushes what was resolved after next moves on" do
+      with_conflicting_repos do |repos|
+        resolve_and_fail_to_push(repos)
+        git(repos.app, "switch", "-q", "next")
+        repos.app.join("other.rb").write("later\n")
+        git(repos.app, "add", "other.rb")
+        git(repos.app, "commit", "-q", "-m", "later work")
+        git(repos.app, "push", "-q", "origin", "next")
+
+        run_sync(repos)
+        git(repos.app, "fetch", "-q", "origin")
+
+        expect(pushed(repos, "app.rb")).to eq("resolved")
+      end
+    end
+  end
+
+  it "leaves a merge that reached next another way alone" do
+    with_conflicting_repos do |repos|
+      resolve_and_fail_to_push(repos)
+      git(repos.app, "push", "-q", "origin", "sync/template-v2026.10.31:next")
+
+      expect(run_sync(repos)).to include("next already has v2026.10.31")
+      expect(origin_sync_branches(repos)).to be_empty
+    end
+  end
+
+  context "when the branch was pushed but its PR never opened" do
+    it "opens the PR when run again, pushing nothing new" do
+      with_repos do |repos|
+        setup_repos(repos)
+        template_release(repos, "2026.10.31")
+        fail_next_pr_create(repos)
+        expect { run_sync(repos) }.to raise_error(Sync::Error, /gh pr create failed: HTTP 502.*run bin\/sync again/m)
+        on_origin = origin_sync_branches(repos)
+        fail_next_push(repos)
+
+        run_sync(repos)
+
+        expect(origin_sync_branches(repos)).to eq(on_origin)
+        expect(calls(repos)).to include("CALL pr merge https://github.com/me/app/pull/7 --auto --merge")
+      end
+    end
+  end
+
+  it "starts over once the branch that was pushed is deleted from origin" do
+    with_conflicting_repos do |repos|
+      expect { run_sync(repos) }.to raise_error(Sync::Error)
+      repos.app.join("app.rb").write("resolved\n")
+      git(repos.app, "add", "app.rb")
+      run_sync(repos)
+      git(repos.app, "push", "-q", "origin", "--delete", "sync/template-v2026.10.31")
+
+      expect { run_sync(repos) }.to raise_error(Sync::Error, /conflicts in:\n  app\.rb/)
+    end
+  end
+
+  it "keeps the second resolution too, when a sync that started over fails to push" do
+    with_conflicting_repos do |repos|
+      git(repos.app, "config", "branch.autoSetupMerge", "false")
+      expect { run_sync(repos) }.to raise_error(Sync::Error)
+      repos.app.join("app.rb").write("first try\n")
+      git(repos.app, "add", "app.rb")
+      run_sync(repos)
+      git(repos.app, "push", "-q", "origin", "--delete", "sync/template-v2026.10.31")
+      resolve_and_fail_to_push(repos)
+
+      run_sync(repos)
+      git(repos.app, "fetch", "-q", "origin")
+
+      expect(pushed(repos, "app.rb")).to eq("resolved")
+    end
+  end
+
+  it "brings in a newer release while an older one's PR is still open" do
+    with_repos do |repos|
+      setup_repos(repos)
+      template_release(repos, "2026.10.30")
+      run_sync(repos)
+      template_release(repos, "2026.10.31")
+
+      run_sync(repos)
+
+      expect(origin_sync_branches(repos)).to include("sync/template-v2026.10.30", "sync/template-v2026.10.31")
     end
   end
 
