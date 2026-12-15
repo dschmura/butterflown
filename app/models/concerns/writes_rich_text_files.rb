@@ -44,9 +44,9 @@ module WritesRichTextFiles
   rescue StoredFile::Holding::NotClaimable
     refuse([ :file_changed ])
   rescue ActiveRecord::RecordInvalid => error
-    raise unless error.record.errors.of_kind?(:base, :videos_waiting)
+    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
 
-    tap { errors.add(written_field, :videos_waiting, count: StoredFile::VIDEOS_WAITING_LIMIT) }
+    tap { refuse_waiting(error.record.kind) }
   end
 
   # Whether a file this holder holds belongs to its written field. A holder holding files for that field alone may answer true.
@@ -61,6 +61,8 @@ module WritesRichTextFiles
   end
 
   private
+
+  def refuse_waiting(kind) = errors.add(written_field, :"#{kind}s_waiting", count: StoredFile::WAITING_LIMITS.fetch(kind))
 
   def stored_files_and_blobs_named(nodes)
     blobs = blobs_named(nodes)
