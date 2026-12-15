@@ -1,3 +1,3 @@
 ### Security
 
-- A file uploaded into a record's file slot, or as a project's logo, is encrypted before it's stored, not only once it has been cleaned.
+- More uploads are encrypted before they're stored, not only once they've been cleaned: files added to a record's file slot, project logos, the originals of avatars and workspace logos, video posters and recording covers, and files brought over from before stored files.

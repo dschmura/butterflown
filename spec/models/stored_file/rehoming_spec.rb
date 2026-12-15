@@ -24,8 +24,20 @@ RSpec.describe StoredFile do
 
         expect(stored_file.reload).to have_attributes(holder: resource.resourceable, uploader: nil, workspace: resource.project.workspace,
                                                       kind: "image", state: "processing")
-        expect(stored_file.upload.download).to eq(fixture_bytes("gps.jpg"))
-        expect(stored_file.upload.filename.to_s).to eq("upload")
+        expect(stored_file).to be_upload_sealed
+        expect(stored_file.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+      end
+
+      it "leaves the old blob as the only file in storage holding its bytes" do
+        with_own_storage do |root|
+          blob = blob_from_before
+          resource = resource_embedding(blob)
+
+          StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect(files_under(root).size).to eq(2)
+          expect(files_holding(fixture_bytes("gps.jpg"), root)).to eq([ blob.service.path_for(blob.key) ])
+        end
       end
 
       it "serves the processed file's original to nobody, while its document's readers still see the cleaned file" do
@@ -106,10 +118,124 @@ RSpec.describe StoredFile do
           retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
           expect([ retried.id, retried.state, retried.revision ]).to eq([ failed.id, "processing", failed.revision + 1 ])
-          expect(retried.upload.download).to eq(fixture_bytes("gps.jpg"))
+          expect(retried.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
           expect(named_in(resource.resourceable)).to eq([ blob, failed ])
           expect(StoredFile::ProcessJob).to have_been_enqueued.with(retried, retried.revision)
         end
+      end
+
+      def refused_once_its_key_was_lost(blob, holder)
+        allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32 ])
+        StoredFile.rehome_blob!(blob, holder:).tap do |stored_file|
+          allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "b" * 32 ])
+          stored_file.process(stored_file.revision)
+        end
+      end
+
+      it "leaves the old blob as the only file in storage holding its bytes when it retries" do
+        with_own_storage do |root|
+          blob = blob_from_before
+          resource = resource_embedding(blob)
+          failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+          failed.fail_unavailable!(failed.revision)
+
+          StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect(failed.reload).to be_upload_sealed
+          expect(files_holding(fixture_bytes("gps.jpg"), root)).to eq([ blob.service.path_for(blob.key) ])
+        end
+      end
+
+      it "seals the blob afresh under the newest key for a file refused once its upload's key was lost, and makes it ready" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = refused_once_its_key_was_lost(blob, resource.resourceable)
+        kept = failed.reload.upload.blob
+        expect(failed).to have_attributes(state: "failed", failure: "source_unreadable", owner: nil)
+
+        perform_enqueued_jobs { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+
+        expect(failed.reload).to have_attributes(state: "ready", failure: nil, original_key_fingerprint: StoredFile::Original.fingerprints.last)
+        expect(failed.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+        expect(ActiveStorage::Blob.exists?(kept.id)).to be(false)
+        expect(ActiveStorage::Blob.exists?(blob.id)).to be(true)
+        expect(StoredFile::Original.unreadable_count).to eq(0)
+      end
+
+      it "leaves a file whose upload's key is missing alone once its retries are spent" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = refused_once_its_key_was_lost(blob, resource.resourceable).reload
+        failed.update!(details: failed.details.merge("rehoming_retries" => StoredFile::Rehoming::MAX_REHOMING_RETRIES, "rehoming_retried_at" => Time.current.iso8601))
+
+        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(failed.reload).to have_attributes(state: "failed", failure: "source_unreadable")
+        expect(failed).to be_upload_key_missing
+      end
+
+      it "leaves a file alone that is unreadable though its key is held" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        File.binwrite(failed.upload.blob.service.path_for(failed.upload.blob.key), "x" * 64)
+        failed.process(failed.revision)
+
+        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(failed.reload).to have_attributes(state: "failed", failure: "source_unreadable")
+      end
+
+      it "cleans a file that has an original again from that original, reading nothing of the old blob and sealing nothing" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.process(failed.revision)
+        original = failed.reload.original.blob
+        failed.update!(state: "failed", failure: "cleaner_unavailable")
+        allow(blob.service).to receive(:download).and_call_original
+
+        perform_enqueued_jobs { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+
+        expect(failed.reload).to have_attributes(state: "ready", failure: nil)
+        expect([ failed.original.blob, failed.upload.attached? ]).to eq([ original, false ])
+        expect(blob.service).not_to have_received(:download).with(blob.key)
+      end
+
+      it "leaves a failed file as it was, its retry unspent, when the old blob's bytes are gone" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.fail_unavailable!(failed.revision)
+        blob.service.delete(blob.key)
+        clear_enqueued_jobs
+
+        StoredFile.transaction do
+          expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(ActiveStorage::FileNotFoundError)
+        end
+
+        expect(failed.reload).to have_attributes(state: "failed", failure: "cleaner_unavailable", revision: 0)
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "deletes the plain copy of the blob once it is sealed, and when sealing fails" do
+        copies = []
+        allow(Tempfile).to receive(:create).and_wrap_original do |original, *args, **options, &block|
+          original.call(*args, **options) do |file|
+            copies << file.path if args.first == "rehomed"
+            block.call(file)
+          end
+        end
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.fail_unavailable!(failed.revision)
+        allow(StoredFile::Original).to receive(:key).and_raise(ActiveRecord::Encryption::Errors::Configuration)
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }.to raise_error(ActiveRecord::Encryption::Errors::Configuration)
+
+        expect(copies.size).to eq(2)
+        expect(copies.select { File.exist?(it) }).to be_empty
       end
 
       it "streams the blob in pieces when it retries, never reading it whole" do
@@ -209,7 +335,7 @@ RSpec.describe StoredFile do
         stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
         expect(stored_file).to have_attributes(kind: "pdf", state: "processing")
-        expect(stored_file.upload.content_type).to eq("application/pdf")
+        expect(stored_file.opened_upload.read).to eq(blob.download)
       end
 
       it "refuses a blob of no type a document upload takes, and makes no stored file" do
@@ -418,7 +544,7 @@ RSpec.describe StoredFile do
 
         expect(whole_reads).to eq(0)
         expect(stored_file.reload).to have_attributes(kind: "video", uploader: nil, state: "processing")
-        expect(stored_file.upload.download).to eq("video bytes")
+        expect(stored_file.opened_upload.read).to eq("video bytes")
       end
     end
 
@@ -475,7 +601,7 @@ RSpec.describe StoredFile do
           retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
           expect([ retried.id, retried.state, retried.details["rehoming_retries"] ]).to eq([ failed.id, "processing", 3 ])
-          expect(retried.upload.download).to eq("recording bytes")
+          expect(retried.opened_upload.read).to eq("recording bytes")
           expect(StoredFile::ProcessJob).to have_been_enqueued.with(retried, retried.revision)
         end
 
