@@ -88,6 +88,20 @@ RSpec.describe StoredFile::MediaTools do
       expect(Open3).not_to have_received(:popen3)
     end
 
+    it "hands the cell a seek as its own option, and none when there is none" do
+      allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:enabled?).and_return(true)
+      allow(StoredFiles::HotCell::Media::Ffmpeg).to receive(:perform_in_hotcell).and_return({})
+
+      with_tools({}) do |directory|
+        source = blank_file(directory, "in.mp4")
+        described_class.ffmpeg(source, File.join(directory, "a.png"), %w[-f image2], seek: 7)
+        described_class.ffmpeg(source, File.join(directory, "b.png"), %w[-f image2])
+      end
+
+      expect(StoredFiles::HotCell::Media::Ffmpeg).to have_received(:perform_in_hotcell).with(anything, anything, { args: %w[-f image2], seek: 7 })
+      expect(StoredFiles::HotCell::Media::Ffmpeg).to have_received(:perform_in_hotcell).with(anything, anything, { args: %w[-f image2] })
+    end
+
     it "refuses as not_allowed what the cell found unreadable" do
       reason = clean_with_failing_cell(HotCell::PermanentFailure) { |source, output| refusal { described_class.ffmpeg(source, output, %w[-f ipod]) }.reason }
 
@@ -191,6 +205,18 @@ RSpec.describe StoredFile::MediaTools do
 
       expect(argv[0]).to eq(command.probe(argv[2]))
       expect(argv[1]).to eq(command.ffmpeg(argv[2], argv[1].last, %w[-f ipod -ac 2]))
+    end
+
+    it "puts a seek before the input, exactly as the cell's command does" do
+      script = %q(printf '%s\n' "$@" > "$(dirname "$0")/argv")
+
+      argv = with_tools("ffmpeg" => script) do |directory|
+        described_class.ffmpeg(blank_file(directory, "in.mp4"), File.join(directory, "out.png"), %w[-f image2], seek: 7)
+        [ File.read(File.join(directory, "argv")).lines(chomp: true), File.join(directory, "in.mp4"), File.join(directory, "out.png") ]
+      end
+
+      expect(argv[0]).to eq(StoredFilesMediaCommand.ffmpeg(argv[1], argv[2], %w[-f image2], seek: 7))
+      expect(argv[0].each_cons(3).to_a).to include([ "-ss", "7.000", "-i" ])
     end
 
     it "reads ffprobe's JSON when a key is repeated, as a WAV naming its title twice makes it" do
