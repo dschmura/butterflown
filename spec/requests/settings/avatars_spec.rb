@@ -169,8 +169,24 @@ RSpec.describe "Account Avatars", type: :request do
       end
     end
 
+    describe "PATCH /account/avatar with an original that is not a file" do
+      it "answers 422 with the refusal, for a string or a hash" do
+        user = signed_in_user
+        message = ERB::Util.html_escape(ActiveModel::Error.new(user, :avatar_original, :invalid).full_message)
+
+        statuses = [ "not a file", { "io" => "x" } ].map do |original|
+          patch settings_avatar_path, params: { avatar: fixture_file_upload("avatar.png", "image/png"), avatar_original: original },
+                                      headers: { "Accept" => "text/vnd.turbo-stream.html" }
+          [ response.status, response.body.include?(message) ]
+        end
+
+        expect(statuses).to eq([ [ 422, true ], [ 422, true ] ])
+        expect(StoredFile.where(holder: user)).to be_empty
+      end
+    end
+
     describe "PATCH /account/avatar with cropped image" do
-      it "saves both avatar and avatar_original" do
+      it "saves the avatar and keeps the original only as a stored file" do
         user = signed_in_user
         cropped = fixture_file_upload("avatar.png", "image/png")
         original = fixture_file_upload("avatar.png", "image/png")
@@ -184,10 +200,8 @@ RSpec.describe "Account Avatars", type: :request do
 
         user.reload
         expect(user.avatar).to be_attached
-        expect(user.avatar_original).to be_attached
         expect(user.avatar_source).to eq("upload")
-        metadata = user.avatar_original.blob.metadata
-        expect(metadata["crop"]).to eq("x" => 10, "y" => 20, "w" => 100, "h" => 100)
+        expect(StoredFile.find_by!(holder: user).edits["crop"]).to eq("x" => 10, "y" => 20, "w" => 100, "h" => 100)
       end
     end
 
@@ -209,6 +223,7 @@ RSpec.describe "Account Avatars", type: :request do
       it "purges avatar attachments and switches source to initials" do
         user = signed_in_user
         attach_avatar(user, original: true)
+        create(:stored_file, uploader: user, holder: user)
         user.update!(avatar_source: "upload")
 
         patch settings_avatar_path, params: {
@@ -219,6 +234,7 @@ RSpec.describe "Account Avatars", type: :request do
         user.reload
         expect(user.avatar).not_to be_attached
         expect(user.avatar_original).not_to be_attached
+        expect(StoredFile.where(holder: user)).to be_empty
         expect(user.avatar_source).to eq("initials")
       end
     end
@@ -294,7 +310,7 @@ RSpec.describe "Account Avatars", type: :request do
           }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
           user.reload
-          expect(user.avatar_original.blob.metadata["crop"]).to eq({ "x" => 10, "y" => 20, "w" => 100, "h" => 100 })
+          expect(StoredFile.find_by!(holder: user).edits["crop"]).to eq({ "x" => 10, "y" => 20, "w" => 100, "h" => 100 })
         end
       end
     end
@@ -339,7 +355,7 @@ RSpec.describe "Account Avatars", type: :request do
         expect(response).to have_http_status(:unprocessable_content)
         user.reload
         expect(user.avatar).not_to be_attached
-        expect(user.avatar_original).not_to be_attached
+        expect(StoredFile.where(holder: user)).to be_empty
       end
 
       context "with an existing avatar" do
@@ -513,7 +529,7 @@ RSpec.describe "Account Avatars", type: :request do
 
         user.reload
         expect(user.avatar).not_to be_attached
-        expect(user.avatar_original).not_to be_attached
+        expect(StoredFile.where(holder: user)).to be_empty
       end
     end
 
@@ -521,6 +537,7 @@ RSpec.describe "Account Avatars", type: :request do
       it "purges both avatar and avatar_original" do
         user = signed_in_user
         attach_avatar(user, original: true)
+        create(:stored_file, uploader: user, holder: user)
         user.update_columns(avatar_source: "upload")
 
         delete settings_avatar_path
@@ -528,6 +545,7 @@ RSpec.describe "Account Avatars", type: :request do
         user.reload
         expect(user.avatar).not_to be_attached
         expect(user.avatar_original).not_to be_attached
+        expect(StoredFile.where(holder: user)).to be_empty
       end
     end
 

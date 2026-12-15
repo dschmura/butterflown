@@ -1,20 +1,13 @@
 # frozen_string_literal: true
 
-# Shadows the Active Storage engine's UNAUTHENTICATED direct-upload endpoint
-# (SEC-7); ALLOWED_CONTENT_TYPES + MAX_BYTE_SIZE are THE fork knobs for
-# rich-text uploads — see /docs/developer/security (Rich-Text Direct Uploads).
+# Shadows Active Storage's UNAUTHENTICATED direct-upload endpoint (SEC-7) and takes no file. Rich text uploads through a
+# RichTextUploadsController subclass; see /docs/developer/security (Rich-Text Direct Uploads).
 class DirectUploadsController < ApplicationController
   # The engine's BaseController sets ActiveStorage::Current.url_options per
   # request; the disk service needs it to mint the signed upload URL.
   include ActiveStorage::SetCurrent
 
-  # Rich text legitimately wants documents; images alone is too narrow for a
-  # model literally named Document. Office formats stay out by default —
-  # they're a real parser surface; a fork can append them here.
-  ALLOWED_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf]).freeze
-  MAX_BYTE_SIZE = 10.megabytes
-
-  rate_limit to: 20, within: 3.minutes,
+  rate_limit to: StoredFile::NewFileBudget::LIMIT, within: StoredFile::NewFileBudget::WINDOW, scope: StoredFile::NewFileBudget::SCOPE,
     by: -> { Current.user&.id || request.remote_ip },
     with: -> { render json: { error: t("direct_uploads.rate_limited") }, status: :too_many_requests }
 
@@ -33,9 +26,10 @@ class DirectUploadsController < ApplicationController
 
   private
 
-  def allowed_content_types = ALLOWED_CONTENT_TYPES
+  # Nothing: rich text uploads through its project's route, which cleans what it takes.
+  def allowed_content_types = []
 
-  def max_byte_size = MAX_BYTE_SIZE
+  def max_byte_size = 0
 
   # Params/JSON shapes mirror ActiveStorage::DirectUploadsController exactly,
   # so the stock @rails/activestorage DirectUpload client (used by Lexxy)

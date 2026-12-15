@@ -130,7 +130,7 @@ RSpec.describe "Revealing an anonymous author", type: :request, community_member
     expect(parsed_page.at_css("a[href='#{new_workspace_moderation_removal_request_reveal_path(community, request)}']")).to be_nil
     post workspace_moderation_removal_request_reveal_path(community, request), params: { author_reveal: { reason: "x" } }
 
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     expect(AuthorReveal.count).to eq(0)
   end
 

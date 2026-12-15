@@ -92,9 +92,7 @@ RSpec.describe "Docs (markdowndocs gem)", type: :system do
       # The controller silently ignores a query typed before the index fetch
       # resolves, so synchronize on the response rather than on elapsed time.
       Timeout.timeout(Capybara.default_max_wait_time) do
-        sleep 0.05 until cdp_browser.network.traffic.any? { |exchange|
-          exchange.request.url.include?("search_index") && exchange.response
-        }
+        sleep 0.05 until search_index_fetched?(cdp_browser.network.traffic)
       end
       expect(page).to have_link("Notifications")
       expect(page).to have_link("Welcome")

@@ -7,7 +7,7 @@ RSpec.describe "Workspaces index archived section", type: :system do
     archived_workspace = create(:workspace, name: "Dusty Co")
     create(:membership, :owner, user: owner, workspace: archived_workspace)
     archived_workspace.archive!
-    sign_in_via_form(owner)
+    sign_in_via_cookie(owner)
     archived_workspace
   end
 

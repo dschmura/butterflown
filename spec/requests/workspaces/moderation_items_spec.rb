@@ -265,7 +265,7 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
 
       post workspace_moderation_removal_request_decision_path(community, request), params: { outcome: "kept" }
 
-      expect_refused(community)
+      expect_refused_on_community_page(community)
       expect(request.reload).to be_open
     end
 
@@ -333,7 +333,7 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
 
       post workspace_moderation_removal_request_relay_path(community, request)
 
-      expect_refused(community)
+      expect_refused_on_community_page(community)
       expect(request.reload.relayed_at).to be_nil
     end
   end

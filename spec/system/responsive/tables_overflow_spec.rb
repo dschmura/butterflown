@@ -44,7 +44,7 @@ RSpec.describe "Tables at narrow viewports", type: :system do
       alice = create(:user, first_name: "Alice", last_name: "Anderson",
                             email_address: "alice.anderson@engineering.example.com")
       create(:membership, :admin, user: alice, workspace: workspace)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
 
       with_viewport(ResponsiveViewport::TABLET) do
         visit workspace_members_path(workspace)
@@ -82,7 +82,7 @@ RSpec.describe "Tables at narrow viewports", type: :system do
       long_named = create(:user, first_name: "Bartholomew-Alexander",
                                  last_name: "Wolfeschlegelsteinhausenbergerdorff")
       create(:project_membership, project: project, user: long_named)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
 
       with_viewport(ResponsiveViewport::PHONE) do
         visit workspace_project_memberships_path(workspace, project)

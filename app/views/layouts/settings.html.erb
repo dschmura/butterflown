@@ -2,9 +2,9 @@
 <html lang="<%= I18n.locale %>"
       data-controller="theme"
       data-theme-theme-value="<%= current_user_theme %>">
-<%# Turbo morph for the account settings hub (#327). Must run before the head
-    partial so its provide(:head) is buffered when _layout_head yields :head. %>
-<% turbo_refreshes_with method: :morph %>
+<%# The settings hub morphs a save that returns to its own page and keeps the reader's scroll (#327).
+    Runs before the head partial yields :head. %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <%= render "shared/layout_head" %>
 
   <body class="min-h-dvh flex flex-col bg-surface-raised text-text-heading">

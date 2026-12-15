@@ -16,7 +16,7 @@ RSpec.describe "Operations area", type: :system do
   def sign_in_operator_via_form
     operator = create(:user, :with_zero_workspaces)
     Operatorship.grant!(user: operator)
-    sign_in_via_form(operator)
+    sign_in_via_cookie(operator)
     operator
   end
 

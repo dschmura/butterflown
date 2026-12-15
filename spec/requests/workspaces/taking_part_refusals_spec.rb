@@ -133,10 +133,10 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
       sign_in(bystander)
 
       post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
-      expect_refused(community)
+      expect_refused_on_community_page(community)
       request.decide!("kept", by: author)
       post workspace_removal_request_escalation_path(community, request)
-      expect_refused(community)
+      expect_refused_on_community_page(community)
 
       expect(request.reload).to have_attributes(outcome: "kept", recipients: "author")
     end
@@ -175,6 +175,6 @@ RSpec.describe "Taking part, refused", type: :request, community_members: true, 
     get workspace_memory_path(community, anonymous)
     expect(response.body).not_to include(workspace_removal_request_path(community, request), "Dev Mehta")
     get workspace_removal_request_path(community, request)
-    expect_refused(community)
+    expect_refused_on_community_page(community)
   end
 end

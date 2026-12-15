@@ -1,4 +1,6 @@
 class UserIdentity < Identity
+  include StoredOriginal
+
   def image = model.avatar
   def image_original = model.avatar_original
   def source = model.avatar_source
@@ -14,7 +16,8 @@ class UserIdentity < Identity
 
   private
 
+  def original_uploader = model
+
   def assign_image(file) = model.avatar = file
-  def assign_image_original(file) = model.avatar_original = file
   def write_source(value) = model.avatar_source = value
 end

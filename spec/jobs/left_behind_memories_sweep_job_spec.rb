@@ -6,7 +6,7 @@ RSpec.describe LeftBehindMemoriesSweepJob, type: :job do
     gone = create(:memory, workspace: membership.workspace, author: membership.user, visibility: "only_me")
     membership.leave!
 
-    travel(90.days + 1.minute) { described_class.perform_now }
+    travel_to(90.days.from_now + 1.minute) { described_class.perform_now }
 
     expect(Memory.exists?(gone.id)).to be(false)
   end

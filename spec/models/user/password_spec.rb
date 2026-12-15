@@ -150,6 +150,61 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "password hashing" do
+    def with_bcrypt_digest(user, password = "SecureP@ssw0rd123!")
+      user.tap { |record| record.update_column(:password_digest, BCrypt::Password.create(password, cost: BCrypt::Engine::MIN_COST)) }
+    end
+
+    it "hashes a new password with Argon2" do
+      user = create(:user)
+
+      expect(user.password_digest).to start_with("$argon2")
+    end
+
+    it "upgrades a BCrypt digest to Argon2 for the password it was given" do
+      user = with_bcrypt_digest(create(:user))
+
+      user.upgrade_password_digest("SecureP@ssw0rd123!")
+
+      expect(user.reload.password_digest).to start_with("$argon2")
+      expect(user.authenticate("SecureP@ssw0rd123!")).to eq(user)
+    end
+
+    it "writes no audit row and sends no password notice when it upgrades" do
+      user = with_bcrypt_digest(create(:user))
+      counts = -> { [ ActivityLog.count, Noticed::Event.count ] }
+      before = counts.call
+
+      user.upgrade_password_digest("SecureP@ssw0rd123!")
+
+      expect(counts.call).to eq(before)
+    end
+
+    it "leaves a password changed while this one was signing in" do
+      user = with_bcrypt_digest(create(:user))
+      signing_in = User.find(user.id)
+      with_bcrypt_digest(user, "AnotherP@ssw0rd456!")
+
+      signing_in.upgrade_password_digest("SecureP@ssw0rd123!")
+
+      expect(user.reload.authenticate("AnotherP@ssw0rd456!")).to eq(user)
+    end
+
+    it "leaves a BCrypt digest alone for a password longer than the 72 bytes BCrypt read" do
+      user = with_bcrypt_digest(create(:user), "a" * 72)
+
+      user.upgrade_password_digest("a" * 73)
+
+      expect(user.reload.password_digest).to start_with("$2")
+    end
+
+    it "leaves an Argon2 digest as it is" do
+      user = create(:user)
+
+      expect { user.upgrade_password_digest("SecureP@ssw0rd123!") }.not_to change { user.reload.password_digest }
+    end
+  end
+
   describe "password digest audit trail" do
     it "writes user.password_changed in the same transaction as the digest write" do
       user = create(:user)

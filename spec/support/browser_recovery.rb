@@ -163,7 +163,7 @@ module BrowserRecovery
   end
 end
 
-Capybara::Cuprite::Browser.prepend(BrowserRecovery::StartWithBackoff)
+Ferrum::Browser.prepend(BrowserRecovery::StartWithBackoff)
 Capybara::Cuprite::Driver.prepend(BrowserRecovery::ResetForgivesADeadBrowser)
 
 RSpec.configure do |config|

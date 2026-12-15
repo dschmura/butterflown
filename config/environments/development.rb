@@ -40,6 +40,10 @@ Rails.application.configure do
   web_port = ENV.fetch("DEV_SERVER_PORT") { ENV.fetch("PORT", 3000) }.to_i
   config.action_mailer.default_url_options = { host: "localhost", port: web_port }
 
+  # Browsers share localhost cookies across ports, so each clone names its session cookies after its port (#2039).
+  config.x.session_cookie = :"session_id_#{web_port}"
+  config.session_store :cookie_store, key: "_#{Rails.application.railtie_name.chomp("_application")}_session_#{web_port}"
+
   # GitHub Codespaces: allow the forwarded HTTPS host and point mail links at it. See /docs/developer/codespaces.
   if Codespaces.active?
     config.hosts << ".#{Codespaces.forwarding_domain}"

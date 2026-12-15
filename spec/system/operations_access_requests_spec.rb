@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Operations access requests", type: :system do
   it "admits a request from the list, which then reads Admitted, AAA in both themes" do
     configure_invite_only_signup
-    sign_in_via_form(create(:user, :operator))
+    sign_in_via_cookie(create(:user, :operator))
     create(:access_request, email_address: "hopeful@example.com", note: "I run the book club.")
 
     visit operations_workspaces_path

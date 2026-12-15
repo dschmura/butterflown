@@ -6,7 +6,7 @@ RSpec.describe "Locked workspace row", type: :system do
     workspace = create(:workspace, name: "Frozen Co")
     create(:membership, :owner, user: owner, workspace: workspace)
     workspace.suspend!
-    sign_in_via_form(owner)
+    sign_in_via_cookie(owner)
   end
 
   it "renders the locked notice with a Contact support action instead of workspace actions" do

@@ -1,0 +1,110 @@
+class StoredFile < ApplicationRecord
+  module Rehoming
+    extend ActiveSupport::Concern
+
+    class NotRehomable < StandardError; end
+
+    # Failures a later pass may outlive: re-homing again retries such a file in place, keeping its id for any body naming it.
+    TRANSIENT_FAILURES = %w[cleaner_unavailable stuck].freeze
+    MAX_REHOMING_RETRIES = 3
+
+    def rehomed_from?(blob) = details.to_h["rehomed_from_blob_id"] == blob.id
+
+    # Guarded on the failed revision, so two callers never both retry it.
+    def retry_rehoming(blob)
+      retries = details.to_h["rehoming_retries"].to_i
+      return false unless failure.in?(TRANSIENT_FAILURES) && retries < MAX_REHOMING_RETRIES
+
+      bytes = blob.download
+      moved = StoredFile.where(id:, state: "failed", revision:)
+                        .update_all(state: "processing", failure: nil, revision: revision + 1, processing_started_at: nil, updated_at: Time.current)
+      return false if moved.zero?
+
+      reload.update!(details: details.merge("rehoming_retries" => retries + 1),
+                     upload: { io: StringIO.new(bytes), filename: "upload", content_type: blob.content_type })
+      ProcessJob.perform_later(self, revision)
+      true
+    end
+
+    class_methods do
+      # Finds the holder's earlier file from this blob before making one. Its caller's transaction holds SQLite's immediate
+      # lock, so two callers never both make one.
+      def rehome_blob!(blob, holder:)
+        raise NotRehomable, "only a document is re-homed onto, not a #{holder.class.name}" unless holder.is_a?(Document)
+        raise NotRehomable, "blob #{blob.id} is #{blob.content_type}, neither an image nor a PDF" unless kind_for(blob.content_type)
+
+        rehomed_from(blob, holder) || create_rehomed(blob, holder)
+      end
+
+      def legacy_blob(node)
+        named = attachable_named(node["sgid"])
+        return named if named.is_a?(ActiveStorage::Blob)
+
+        blob_addressed(node["url"]) unless named
+      end
+
+      def legacy_bodies
+        embedding = ActiveStorage::Attachment.joins(:blob).where(record_type: ActionText::RichText.polymorphic_name, name: "embeds")
+                                             .where(active_storage_blobs: { content_type: UPLOAD_CONTENT_TYPES })
+        ActionText::RichText.where(record_type: Document.polymorphic_name, name: "body", id: embedding.select(:record_id))
+      end
+
+      def legacy_rows_remaining = legacy_bodies.count
+
+      private
+
+      def attachable_named(sgid)
+        GlobalID::Locator.locate_signed(sgid, for: ActionText::Attachable::LOCATOR_NAME) if sgid.present?
+      rescue ActiveRecord::RecordNotFound
+        nil
+      end
+
+      # Whichever Active Storage route the address reaches once a browser resolves it, so no spelling of it is a remote image.
+      def blob_addressed(url)
+        route = Rails.application.routes.recognize_path(browser_path(url.to_s))
+        signed_id = route[:signed_id] || route[:signed_blob_id]
+        ActiveStorage::Blob.find_signed(signed_id) if signed_id
+      rescue ActionController::RoutingError
+        nil
+      end
+
+      # Mirrors the WHATWG URL parser's path steps; see /docs/developer/stored-files.
+      def browser_path(url)
+        url = url.sub(/\A[\x00-\x20]+/, "").delete("\t\n\r").tr("\\", "/").gsub(/[^!-~]|["<>`{}|^\[\]]/) { |character| ERB::Util.url_encode(character) }
+        path = url.split(/[?#]/, 2).first.to_s.sub(%r{\A[a-z][a-z\d+.-]*:}i, "").sub(%r{\A/{2,}[^/]*}, "")
+        path.split("/", -1).each_with_object([]) do |segment, kept|
+          case segment.gsub(/%2e/i, ".")
+          when "." then next
+          when ".." then kept.pop
+          else kept << segment
+          end
+        end.join("/").prepend("/")
+      end
+
+      def rehomed_from(blob, holder)
+        where(holder:).find { |held| held.rehomed_from?(blob) }&.tap { |stored_file| stored_file.retry_rehoming(blob) }
+      end
+
+      def create_rehomed(blob, holder)
+        workspace = holder.resource&.project&.workspace or raise NotRehomable, "document #{holder.id} has no workspace"
+        raise NotRehomable, "blob #{blob.id} is not embedded by this document, or is attached outside its workspace's document bodies" unless embedded_here?(blob, holder, workspace)
+
+        stored_file = create!(uploader: nil, workspace:, holder:, kind: kind_for(blob.content_type), state: "processing",
+                              details: { "filename" => blob.filename.to_s, "rehomed_from_blob_id" => blob.id },
+                              upload: { io: StringIO.new(blob.download), filename: "upload", content_type: blob.content_type })
+        ProcessJob.perform_later(stored_file, stored_file.revision)
+        stored_file
+      end
+
+      # A posted sgid can name any blob: the holder's saved body must embed it, and nothing but this workspace's documents'
+      # rich text may attach it. A copy anywhere else fails closed, since no surviving row says which workspace uploaded it.
+      def embedded_here?(blob, holder, workspace)
+        attachments = ActiveStorage::Attachment.where(blob_id: blob.id)
+        documents = Document.joins(resource: :project).where(projects: { workspace_id: workspace.id })
+        bodies = ActionText::RichText.where(record_type: Document.polymorphic_name, record_id: documents.select(:id))
+        attachments.exists?(record: holder.body, name: "embeds") &&
+          attachments.where.not(record_type: ActionText::RichText.polymorphic_name, name: "embeds", record_id: bodies.select(:id)).none?
+      end
+    end
+  end
+end

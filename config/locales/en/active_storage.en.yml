@@ -1,0 +1,11 @@
+en:
+  active_storage:
+    blobs:
+      blob:
+        # A rich text's file that is not an image, named by kind and size: its own name can say whose it is.
+        label: "%{kind}, %{size}"
+        kinds:
+          pdf: PDF
+          image: Image
+          text: Text
+          file: File

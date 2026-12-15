@@ -6,7 +6,7 @@ RSpec.describe "Account profile — identity picker", type: :system do
   end
 
   def sign_in_and_open_profile(user = create(:user))
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit edit_settings_profile_path
     user
   end
@@ -22,7 +22,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
 
       expect_avatar_source(user, :upload)
       expect(user.avatar).to be_attached
-      expect(user.avatar_original).to be_attached
+      expect(user.avatar_original).not_to be_attached
+      expect(StoredFile.where(holder: user).pluck(:state)).to eq([ "processing" ])
     end
   end
 

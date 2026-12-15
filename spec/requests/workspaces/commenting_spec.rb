@@ -89,7 +89,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     get workspace_memory_path(community, closed)
     expect(parsed_page.at_css("form[action='#{workspace_memory_comments_path(community, closed)}']")).to be_nil
     post workspace_memory_comments_path(community, closed), params: { comment: { words: "Sneaking in." } }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
 
     sign_in(author)
     get workspace_memory_path(community, closed)
@@ -112,7 +112,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
 
     sign_in(author)
     patch workspace_memory_comment_path(community, memory, comment), params: { comment: { words: "Changed by the author." } }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     sign_in(commenter)
     patch workspace_memory_comment_path(community, memory, comment), params: { comment: { words: "A very cool memory." } }
 
@@ -134,9 +134,9 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
 
     sign_in(bystander)
     get edit_workspace_memory_comment_path(community, memory, comments[0])
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     delete workspace_memory_comment_path(community, memory, comments[0])
-    expect_refused(community)
+    expect_refused_on_community_page(community)
 
     [ commenter, author, writer ].zip(comments).each do |person, comment|
       sign_in(person)

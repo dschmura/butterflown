@@ -71,4 +71,10 @@ RSpec.describe "personal-data parameters are filtered" do
     expect(filtered["answer"]).to eq("kept")
     expect(Flag.new(reason: "Unkind.").inspect).to include("reason: [FILTERED]")
   end
+
+  it "filters a direct upload's file name" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    expect(filter.filter("blob" => { "filename" => "jane-doe-biopsy.jpg", "byte_size" => 12 })).to eq("blob" => { "filename" => "[FILTERED]", "byte_size" => 12 })
+  end
 end

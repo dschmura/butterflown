@@ -11,6 +11,8 @@ class Workspace < ApplicationRecord
   include Admission
   include Memories
   include InvitationMessage
+  include HoldsFiles
+  include FileLimits
 
   # Defense in depth behind WorkspacePolicy — covers console/direct-call paths the policy never sees.
   HomeWorkspaceProtectedError = Class.new(StandardError)
@@ -132,6 +134,17 @@ class Workspace < ApplicationRecord
     ms = memberships.loaded? ? memberships : memberships.includes(:role, :user)
     ms.detect { |m| m.owner? && m.kept? }&.user
   end
+
+  # Whether this user could open the workspace's pages right now, as WorkspaceScoped decides it.
+  def opens_for?(user)
+    kept? && !suspended? && memberships.kept.exists?(user: user)
+  end
+
+  def stored_file_visible_to?(user, _stored_file)
+    opens_for?(user)
+  end
+
+  def stored_file_cropped?(_stored_file) = true
 
   # Always a fresh query, even when memberships is loaded. See /docs/developer/architecture (Owner Lookup).
   def owners

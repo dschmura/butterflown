@@ -52,11 +52,11 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
 
     sign_in(pat)
     get workspace_member_record_path(community, membership_of(pat, community))
-    expect_refused(community)
+    expect_refused_on_community_page(community)
 
     sign_in(ben)
     get workspace_member_record_path(community, ana_here)
-    expect_refused(community)
+    expect_refused_on_community_page(community)
   end
 
   it "moves them to another preset, logged for the admins" do
@@ -102,11 +102,11 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
     sign_in(pat)
 
     patch workspace_member_preset_path(community, owner_here), params: { membership: { preset: "reader" } }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     post workspace_member_removal_for_cause_path(community, owner_here), params: { removal: { removal_reason: "x" } }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     post workspace_member_memory_clearing_path(community, owner_here), params: { clearing: { understood: "1" } }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
 
     expect(owner_here.reload).to have_attributes(discarded_at: nil, departure: nil)
   end
@@ -160,7 +160,7 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
 
     post workspace_member_removal_for_cause_path(community, ana_here), params: { removal: { removal_reason: "x" } }
 
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     expect(ana_here.reload).to be_kept
   end
 
@@ -239,7 +239,7 @@ RSpec.describe "A member's record", type: :request, community_members: true, tak
       sign_in(pat)
 
       post workspace_member_memory_clearing_path(community, ana_here), params: { clearing: { understood: "1" } }
-      expect_refused(community)
+      expect_refused_on_community_page(community)
 
       post workspace_member_removal_for_cause_path(community, membership_of(pat, community)), params: { removal: { removal_reason: "x" } }
       expect(flash[:alert]).to eq(I18n.t("errors.not_found"))
