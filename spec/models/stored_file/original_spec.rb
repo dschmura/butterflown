@@ -61,6 +61,34 @@ RSpec.describe StoredFile::Original do
     expect { described_class.decrypt(changed, stored_file_id: 7) }.to raise_error(described_class::Unreadable)
   end
 
+  describe ".unreadable_count" do
+    def sealed_under(fingerprint) = create(:stored_file, original_key_fingerprint: fingerprint)
+
+    it "counts files sealed with a key the app no longer holds, and not files with no fingerprint" do
+      sealed_under(described_class.fingerprint(described_class.key))
+      sealed_under("0" * 16)
+      sealed_under(nil)
+
+      expect(described_class.unreadable_count).to eq(1)
+    end
+
+    it "counts nothing for a file sealed with an older key that is still held" do
+      allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32 ])
+      older = described_class.fingerprint(described_class.key)
+      sealed_under(older)
+
+      allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32, "b" * 32 ])
+
+      expect(described_class.unreadable_count).to eq(0)
+    end
+
+    it "reads fingerprints through an index" do
+      indexes = ActiveRecord::Base.connection.indexes(:stored_files)
+
+      expect(indexes.map(&:columns)).to include([ "original_key_fingerprint" ])
+    end
+  end
+
   describe "sealing a file in pieces" do
     def sealed_file_of(bytes)
       Tempfile.create("plain", binmode: true) do |plain|
