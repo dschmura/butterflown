@@ -200,7 +200,7 @@ RSpec.describe HoldsFiles do
       workspace = create(:workspace)
       holder = TestHolder.create!(workspace:)
       kept = ready_picture(holder)
-      copy = ready_picture(TestHolder.create!(workspace:)).copy_for(holder:, workspace:)
+      copy = ready_picture(TestHolder.create!(workspace:)).copy_for(holder:, workspace:, by: create(:user))
 
       copy.process(copy.revision)
 
