@@ -213,6 +213,38 @@ RSpec.describe "Stored files", type: :request do
       end
     end
 
+    describe "a video" do
+      it "serves a cleaned video as file.mp4" do
+        uploader = create(:user)
+        stored_file = create(:stored_file, kind: "video", state: "ready", uploader:)
+        stored_file.file.attach(io: StringIO.new("not really video"), filename: "file.mp4", content_type: "video/mp4")
+        sign_in(uploader)
+
+        get served_path(stored_file)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["Content-Disposition"]).to eq(%(inline; filename="file.mp4"; filename*=UTF-8''file.mp4))
+      end
+
+      it "downloads a QuickTime original as original.mov" do
+        uploader = create(:user)
+        stored_file = create(:stored_file, kind: "video", state: "ready", uploader:, original_content_type: "video/quicktime")
+        stored_file.original.attach(io: StringIO.new(StoredFile::Original.encrypt("not really video", stored_file_id: stored_file.id)), **StoredFile::Original::STORED_AS)
+        sign_in(uploader)
+
+        get stored_file_original_path(stored_file.signed_id(purpose: :stored_file))
+
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["Content-Disposition"]).to start_with(%(attachment; filename="original.mov"))
+      end
+    end
+
+    it "names a download with a real extension for every type a stored file takes" do
+      extensions = StoredFile::CONTENT_TYPES_BY_KIND.values.flatten.index_with { StoredFilesController::EXTENSIONS[it] }
+
+      expect(extensions.select { |_, extension| extension.blank? || extension == "bin" }.keys).to be_empty
+    end
+
     describe "a PDF" do
       include QpdfHelpers
 
