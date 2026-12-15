@@ -166,7 +166,7 @@ en:
           lede: "Choose what readers see and hear. A new sound or picture track prepares the file again from what you uploaded, so it reads as being prepared until then."
           track: "Track %{count}"
           as_uploaded: "As uploaded"
-          preparing: "This file is being prepared with your pick. Readers see it again once it's ready, and you can pick again then."
+          preparing: "This file is being prepared. Readers see it once it's ready, and you can pick again then."
           failed:
             lede: "This file could not be prepared, so readers don't see it."
             again: "Pick again below."
