@@ -208,7 +208,7 @@ RSpec.describe "People in a memory", type: :request, community_members: true, ta
 
       mention(name: "Coach Dev", part: anonymous.resources.first, community:)
 
-      expect_refused(community)
+      expect_refused_on_community_page(community)
       expect(Mention.count).to eq(0)
     end
 
@@ -342,12 +342,12 @@ RSpec.describe "People in a memory", type: :request, community_members: true, ta
       memory.update!(tag_rule: "author")
       sign_in(viewer)
       mention(person: cleo, part: words, community:)
-      expect_refused(community)
+      expect_refused_on_community_page(community)
 
       memory.update!(tag_rule: "viewers")
       community.update!(archived_at: Time.current)
       mention(person: cleo, part: words, community:)
-      expect_refused(community)
+      expect_refused_on_community_page(community)
       expect(Mention.count).to eq(0)
     end
   end
@@ -405,7 +405,7 @@ RSpec.describe "People in a memory", type: :request, community_members: true, ta
 
       sign_in(member_in(community))
       delete workspace_memory_mention_path(community, memory, by_viewer)
-      expect_refused(community)
+      expect_refused_on_community_page(community)
 
       sign_in(viewer)
       delete workspace_memory_mention_path(community, memory, by_viewer)

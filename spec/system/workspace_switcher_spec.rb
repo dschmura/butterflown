@@ -13,7 +13,7 @@ RSpec.describe "Workspace switcher (sidebar)", type: :system do
     second = create(:workspace)
     user = create(:user)
     add_member(second, role: :owner, user: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit workspace_path(user.personal_workspace)
     second
   end

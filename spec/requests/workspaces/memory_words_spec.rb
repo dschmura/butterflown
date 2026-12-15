@@ -8,13 +8,10 @@ RSpec.describe "A memory's words", :photos, type: :request, community_members: t
                 own_resources_attributes: { "0" => { kind: "written_reflection", words: words } } } }
   end
 
-  # A blob made the way the editor would make one, through the app's own direct-upload endpoint.
+  # A blob made outside the community's route, so it carries no uploader. The stock direct-upload route takes no file
+  # now, so the blob is made here instead.
   def uploaded_blob
-    bytes = jpeg_with_location
-    post rails_direct_uploads_path, params: { blob: { filename: "dock.jpg", byte_size: bytes.bytesize,
-      checksum: OpenSSL::Digest::MD5.base64digest(bytes), content_type: "image/jpeg" } }, as: :json
-    expect(response).to have_http_status(:ok)
-    ActiveStorage::Blob.find_signed!(response.parsed_body["signed_id"])
+    ActiveStorage::Blob.create_and_upload!(io: StringIO.new(jpeg_with_location), filename: "dock.jpg", content_type: "image/jpeg")
   end
 
   def attachment_of(blob)

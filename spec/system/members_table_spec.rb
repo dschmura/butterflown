@@ -4,8 +4,7 @@ RSpec.describe "Members table", type: :system do
   def signed_in_owner
     user = create(:user, first_name: "Owner", last_name: "User", password: "SecureP@ssw0rd123!")
     owner = add_member(create(:workspace, max_members: 50), role: :owner, user: user)
-    sign_in_via_form(user)
-    expect(page).to have_css("#user-menu-button")
+    sign_in_via_cookie(user)
     owner
   end
 
@@ -211,12 +210,7 @@ RSpec.describe "Members table", type: :system do
       workspace = signed_in_owner.workspace
       regular = create(:user, first_name: "Regular", last_name: "Member", password: "SecureP@ssw0rd123!")
       add_member(workspace, user: regular)
-      # The avatar button never re-renders on notification arrival (D1), so this click hits a live element.
-      find("#user-menu-button").click
-      click_button I18n.t("navigation.sign_out")
-      expect(page).to have_text(I18n.t("sessions.new.title"))
-      sign_in_via_form(regular)
-      expect(page).to have_css("#user-menu-button")
+      sign_in_via_cookie(regular)
       visit workspace_members_path(workspace)
       expect(page).to have_css("h1", text: I18n.t("settings.pages.workspace_members.h1_html"))
       expect(page).not_to have_link(I18n.t("workspaces.members.index.invite_member"))

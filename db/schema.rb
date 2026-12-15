@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_06_120000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_12_120000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -42,6 +42,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_06_120000) do
     t.bigint "blob_id", null: false
     t.datetime "created_at", null: false
     t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id_for_stored_files", unique: true, where: "record_type = 'StoredFile'"
     t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
   end
 
@@ -584,6 +585,37 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_06_120000) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "stored_files", force: :cascade do |t|
+    t.integer "workspace_id"
+    t.string "holder_type"
+    t.bigint "holder_id"
+    t.integer "uploader_id"
+    t.string "kind", null: false
+    t.string "state", null: false
+    t.string "failure"
+    t.integer "revision", default: 0, null: false
+    t.string "original_content_type"
+    t.string "original_key_fingerprint"
+    t.text "details"
+    t.json "shown_details", default: [], null: false
+    t.json "edits", default: {}, null: false
+    t.text "description"
+    t.integer "width"
+    t.integer "height"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "processing_started_at"
+    t.integer "copied_from_id"
+    t.index ["copied_from_id"], name: "index_stored_files_on_copied_from_id"
+    t.index ["holder_type", "holder_id"], name: "index_stored_files_on_holder_type_and_holder_id"
+    t.index ["state"], name: "index_stored_files_on_state"
+    t.index ["uploader_id"], name: "index_stored_files_on_uploader_id"
+    t.index ["workspace_id"], name: "index_stored_files_on_workspace_id"
+    t.check_constraint "(holder_type IS NULL) = (holder_id IS NULL)", name: "stored_files_holder_whole"
+    t.check_constraint "kind IN ('image', 'pdf')", name: "stored_files_kind_known"
+    t.check_constraint "state IN ('waiting', 'processing', 'ready', 'failed')", name: "stored_files_state_known"
+  end
+
   create_table "taggings", force: :cascade do |t|
     t.integer "tag_id", null: false
     t.string "taggable_type", null: false
@@ -716,6 +748,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_06_120000) do
     t.boolean "anonymous_posting", default: false, null: false
     t.text "welcome"
     t.text "invitation_message"
+    t.json "file_limits", default: {}, null: false
     t.index ["archived_at"], name: "index_workspaces_on_archived_at"
     t.index ["discarded_at"], name: "index_workspaces_on_discarded_at"
     t.index ["join_policy"], name: "index_workspaces_on_join_policy"
@@ -799,6 +832,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_06_120000) do
   add_foreign_key "resources", "users", column: "created_by_id"
   add_foreign_key "roles", "workspaces"
   add_foreign_key "sessions", "users"
+  add_foreign_key "stored_files", "stored_files", column: "copied_from_id", on_delete: :nullify
+  add_foreign_key "stored_files", "users", column: "uploader_id", on_delete: :restrict
+  add_foreign_key "stored_files", "workspaces"
   add_foreign_key "taggings", "tags", on_delete: :cascade
   add_foreign_key "taggings", "users", column: "added_by_id", on_delete: :restrict
   add_foreign_key "tags", "workspaces", on_delete: :cascade

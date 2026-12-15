@@ -1,0 +1,35 @@
+<%# locals: (workspace:, file_types:) %>
+<% refusals = workspace.errors.where(:file_limits) %>
+<% field_ids = { "size" => "size_mb", nil => "enabled" } %>
+<% items = refusals.map do |refusal|
+     field = field_ids[refusal.options[:key]]
+     href = "#file_limits_#{refusal.options[:file_type]}_#{field}" if field && file_types.include?(refusal.options[:file_type])
+     { message: refusal.message, href: href }
+   end %>
+<section class="space-y-4" aria-labelledby="settings-file-limits-heading">
+  <h2 id="settings-file-limits-heading" class="text-lg font-semibold text-text-heading">
+    <%= t("stored_files.limits.form.title") %>
+  </h2>
+  <p class="text-sm text-text-muted"><%= t("stored_files.limits.form.description") %></p>
+  <%= ui :error_summary, heading_level: 3,
+        items: items %>
+  <%= form_with model: workspace, url: workspace_settings_path(workspace), method: :patch, class: "space-y-6" do |form| %>
+    <% file_types.each do |file_type| %>
+      <% size_error = refusals.find { |refusal| refusal.options[:file_type] == file_type && refusal.options[:key] == "size" }&.message %>
+      <% own = workspace.file_limits.fetch(file_type, {}) %>
+      <% size = own["size"] %>
+      <% size_mb = size.is_a?(Integer) ? (size.to_d / 1.megabyte).to_s("F").delete_suffix(".0") : size %>
+      <fieldset class="space-y-3">
+        <legend class="font-medium text-text-heading"><%= t("stored_files.limits.file_types.#{file_type}") %></legend>
+        <%= hidden_field_tag "workspace[file_limits][#{file_type}][enabled]", "0", id: nil %>
+        <%= ui :checkbox, name: "workspace[file_limits][#{file_type}][enabled]", id: "file_limits_#{file_type}_enabled", value: "1",
+              label: t("stored_files.limits.form.accept.#{file_type}"), checked: own["enabled"] != false %>
+        <%= ui :form_field, id: "file_limits_#{file_type}_size_mb", label: t("stored_files.limits.form.size_label.#{file_type}"), error: size_error,
+              hint: t("stored_files.limits.form.size_hint", max: number_to_human_size(StoredFiles.config[file_type][:size])) do |f| %>
+          <%= ui :input, name: "workspace[file_limits][#{file_type}][size_mb]", value: size_mb, inputmode: "decimal", **f.input_attrs %>
+        <% end %>
+      </fieldset>
+    <% end %>
+    <%= form.submit t("stored_files.limits.form.submit") %>
+  <% end %>
+</section>

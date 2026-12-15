@@ -238,6 +238,6 @@ RSpec.describe "The audit log", type: :request, community_members: true, taking_
 
     get workspace_audit_log_path(community)
 
-    expect_refused(community)
+    expect_refused_on_community_page(community)
   end
 end

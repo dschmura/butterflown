@@ -5,7 +5,7 @@ RSpec.describe DeletedMemoriesSweepJob, type: :job do
     deleted = create(:memory, visibility: "community").tap(&:discard!)
     kept = create(:memory, visibility: "community")
 
-    travel(90.days + 1.minute) { described_class.perform_now }
+    travel_to(90.days.from_now + 1.minute) { described_class.perform_now }
 
     expect([ Memory.exists?(deleted.id), Memory.exists?(kept.id) ]).to eq([ false, true ])
   end

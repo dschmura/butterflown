@@ -12,6 +12,7 @@ require_relative "../lib/github_origin"
 class BranchRules
   RULESETS = "config/github/rulesets"
   INTEGRATION = "next"
+  PRODUCTION = "main"
 
   def initialize(options, root: Dir.pwd)
     @opts = options
@@ -63,24 +64,24 @@ class BranchRules
 
   # The Fork button copies only the template's default branch, which is next.
   def ensure_main_branch!
-    _, exists = gh("api", "repos/#{@repo}/git/ref/heads/main")
-    return say("  ✓ main exists") if exists
+    _, exists = gh("api", "repos/#{@repo}/git/ref/heads/#{PRODUCTION}")
+    return say("  ✓ #{PRODUCTION} exists") if exists
 
     sha, ok = gh("api", "repos/#{@repo}/git/ref/heads/#{INTEGRATION}", "--jq", ".object.sha")
-    abort("bin/branch-rules: #{@repo} has neither main nor #{INTEGRATION}; push your branch first") unless ok
+    abort("bin/branch-rules: #{@repo} has neither #{PRODUCTION} nor #{INTEGRATION}; push your branch first") unless ok
 
-    write("create main at #{INTEGRATION} (#{sha[0, 7]})",
-          "api", "-X", "POST", "repos/#{@repo}/git/refs", "-f", "ref=refs/heads/main", "-f", "sha=#{sha}")
+    write("create #{PRODUCTION} at #{INTEGRATION} (#{sha[0, 7]})",
+          "api", "-X", "POST", "repos/#{@repo}/git/refs", "-f", "ref=refs/heads/#{PRODUCTION}", "-f", "sha=#{sha}")
   end
 
   def ensure_integration_branch!
     _, exists = gh("api", "repos/#{@repo}/git/ref/heads/#{INTEGRATION}")
     return say("  ✓ #{INTEGRATION} exists") if exists
 
-    sha, ok = gh("api", "repos/#{@repo}/git/ref/heads/main", "--jq", ".object.sha")
-    abort("bin/branch-rules: #{@repo} has no main to start #{INTEGRATION} from; push main first") unless ok
+    sha, ok = gh("api", "repos/#{@repo}/git/ref/heads/#{PRODUCTION}", "--jq", ".object.sha")
+    abort("bin/branch-rules: #{@repo} has no #{PRODUCTION} to start #{INTEGRATION} from; push #{PRODUCTION} first") unless ok
 
-    write("create #{INTEGRATION} at main (#{sha[0, 7]})",
+    write("create #{INTEGRATION} at #{PRODUCTION} (#{sha[0, 7]})",
           "api", "-X", "POST", "repos/#{@repo}/git/refs", "-f", "ref=refs/heads/#{INTEGRATION}", "-f", "sha=#{sha}")
   end
 

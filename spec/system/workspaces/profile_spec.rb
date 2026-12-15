@@ -8,7 +8,7 @@ RSpec.describe "Workspace Profile destination", type: :system do
     owner = create(:user)
     workspace = create(:workspace, *traits, name: "Acme Corp")
     create(:membership, :owner, user: owner, workspace: workspace)
-    sign_in_via_form(owner)
+    sign_in_via_cookie(owner)
     workspace
   end
 

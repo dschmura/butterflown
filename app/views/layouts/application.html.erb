@@ -2,11 +2,9 @@
 <html lang="<%= I18n.locale %>"
       data-controller="theme"
       data-theme-theme-value="<%= current_user_theme %>">
-<%# Morph only for same-URL refreshes on workspace pages (Profile/Limits saves
-    redirect to their own URL and must keep scroll position). Gated on
-    Current.workspace so non-workspace application pages stay plain Drive.
-    Must run before the head partial buffers provide(:head). %>
-<% turbo_refreshes_with method: :morph if Current.workspace %>
+<%# Workspace pages morph same-URL refreshes and keep the reader's scroll (saves that redirect to their own URL,
+    a document's live figure swap; /docs/developer/stored-files). Runs before the head partial yields :head. %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve if Current.workspace %>
 <%= render "shared/layout_head" %>
 
   <body class="min-h-dvh flex flex-col bg-surface text-text-heading">

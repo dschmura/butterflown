@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Form draft degradation", type: :system do
   it "survives quota exhaustion without breaking the form or leaving a stale draft" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit "/draft_harness"
     fill_in "Title", with: "will fail to store"
@@ -35,7 +35,7 @@ RSpec.describe "Form draft degradation", type: :system do
 
   it "sweeps a planted garbage blob and shows no notice" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit "/draft_harness"
     key = draft_storage_key(user, "harness-main")
@@ -51,7 +51,7 @@ RSpec.describe "Form draft degradation", type: :system do
 
   it "rejects a tampered blob (GCM tag) and deletes it" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit "/draft_harness"
     fill_in "Title", with: "Tamper target"
@@ -95,7 +95,7 @@ RSpec.describe "Form draft degradation", type: :system do
   # (the meta tags only render `if Current.user`, shared/_layout_head.html.erb).
   it "no-ops entirely without the key meta (fork-invariant)" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     # Server-side no-key render (#480): the harness suppresses the metas
     # itself, so there is no race against the controller's connect — the page

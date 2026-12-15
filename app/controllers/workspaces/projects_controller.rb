@@ -4,14 +4,14 @@ module Workspaces
     include ProjectScoped
     # Collection actions carry no project slug to resolve.
     skip_before_action :set_project, only: [ :index, :new, :create ]
+    helper_method :project_logo_src
+
+    LOGO_SIZE = StoredFile::SIZES.first
 
     def index
       authorize Project
-      # Not with_attached_logo: that scope eager-loads the variant tree
-      # (variant_records, preview_image_attachment), and project logos render
-      # the original blob without variants (#691) — Bullet flags the unused
-      # includes. Switch back to with_attached_logo when #691 adds variants.
-      @projects = policy_scope(@workspace.projects).kept.not_archived.includes(logo_attachment: :blob)
+      # Not with_attached_logo, whose variant tree a logo attached before stored files never draws (#691).
+      @projects = policy_scope(@workspace.projects).kept.not_archived.includes(:stored_files, logo_attachment: :blob)
       @archived_projects = policy_scope(@workspace.projects).kept.archived.order(:name)
     end
 
@@ -59,6 +59,14 @@ module Workspaces
 
     def project_params
       params.require(:project).permit(:name, :description)
+    end
+
+    # Both are read for every project, so the index's preloads of each are always used.
+    def project_logo_src(project)
+      stored, attached = project.logo_file, project.logo.blob
+      if stored&.state == "ready" then stored_file_path(stored.signed_id(purpose: :stored_file), size: LOGO_SIZE)
+      elsif attached then url_for(attached)
+      end
     end
   end
 end

@@ -32,7 +32,9 @@ module Settings
     private
 
     def verify_password
-      if Current.user.has_password? && Current.user.authenticate(params[:password])
+      password = params[:password].to_s
+      if Current.user.has_password? && Current.user.authenticate(password)
+        Current.user.upgrade_password_digest(password)
         succeed
       else
         redirect_to new_settings_reauthentication_path,

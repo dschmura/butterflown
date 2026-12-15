@@ -1,0 +1,93 @@
+<% signed_id = params[:stored_file_id] %>
+<% path = stored_file_details_path(signed_id) %>
+<% details = @stored_file.details.to_h %>
+<% pdf = @stored_file.kind == "pdf" %>
+<% title = if @stored_file.description.present? then t(".title_named", name: @stored_file.description.truncate(60, separator: " ", omission: "…")) elsif pdf then t(".title_pdf") else t(".title_image") end %>
+<% resource = @stored_file.holder.resource if @stored_file.holder.is_a?(Document) %>
+<% content_for(:title) { title } %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+
+<section class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+  <% if resource %>
+    <%= link_to t(".back"), workspace_project_resource_path(resource.project.workspace, resource.project, resource),
+          class: "inline-flex min-h-input items-center text-sm text-text-heading underline focus-ring" %>
+  <% end %>
+  <h1 class="mt-2 text-3xl font-bold text-text-heading break-words"><%= title %></h1>
+  <% if @stored_file.state == "ready" && !pdf %>
+    <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::SIZES.first), alt: t(".preview"),
+          width: @stored_file.width, height: @stored_file.height, class: "mt-6 max-h-48 w-auto rounded-md border border-border" %>
+  <% end %>
+  <p class="mt-4 text-text-body"><%= t(".lede") %></p>
+
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t(".description.heading") %></h2>
+  <% suggestion = details["alt"].presence %>
+  <div data-controller="suggestion" data-suggestion-text-value="<%= suggestion %>"
+       data-suggestion-announcement-value="<%= t(".description.announced") %>">
+    <% if suggestion %>
+      <%= ui :card, class: "mt-4" do %>
+        <%= ui :card_content, class: "space-y-3 pt-6" do %>
+          <p class="text-text-body"><%= t(".description.suggestion") %></p>
+          <p class="text-text-heading break-words"><%= suggestion %></p>
+          <%= ui :button, t(".description.use"), type: :button, variant: :outline, tone: :neutral, hidden: true,
+                data: { suggestion_target: "use", action: "suggestion#use" } %>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= form_with model: @stored_file, url: path, method: :patch, builder: UI::FormBuilder, class: "mt-6 space-y-4" do |f| %>
+      <%= f.text_area :description, label: t(".description.label"), help: t(".description.hint"), maxlength: StoredFile::Details::TEXT_LIMIT,
+            data: { suggestion_target: "field" } %>
+      <p id="description-not-saved" class="text-sm text-text-body" hidden data-suggestion-target="note"><%= t(".description.not_saved") %></p>
+      <%= f.submit t(".description.save"), data: { focus_key: "description-save" } %>
+    <% end %>
+    <div role="status" aria-live="polite" class="sr-only" data-suggestion-target="status"></div>
+  </div>
+
+  <h2 class="mt-12 text-2xl font-semibold text-text-heading"><%= t(".details_heading") %></h2>
+  <p class="mt-4 text-text-body"><%= t(".where_shown") %></p>
+  <% if details.empty? %>
+    <%= ui :empty_state, title: t(".none"), variant: :outlined, class: "mt-6" %>
+  <% else %>
+    <div class="mt-6">
+      <%= ui :table, caption: t(".caption"), scroll: :horizontal do |table| %>
+        <% table.with_header do %>
+          <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t(".columns.detail") %></th>
+          <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t(".columns.value") %></th>
+          <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t(".columns.seen_by") %></th>
+          <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t(".columns.change") %></th>
+        <% end %>
+        <% table.with_body do %>
+          <% StoredFile::Details::FIELDS.each do |field| %>
+            <% next unless details.key?(field) %>
+            <% value = details[field] %>
+            <% taken_on = StoredFile::Details.date(value) if field == "taken_at" %>
+            <% next if field == "taken_at" && !taken_on %>
+            <% name = t("stored_files.details.fields.#{field}") %>
+            <% shown = @stored_file.shown_details.include?(field) %>
+            <tr class="border-t border-border">
+              <th scope="row" class="px-4 py-3 text-left font-medium text-text-heading"><%= name %></th>
+              <td class="px-4 py-3 text-text-body break-words">
+                <%= taken_on ? tag.time(l(taken_on, format: :long), datetime: taken_on.iso8601) : Array(value).join(", ") %>
+              </td>
+              <td class="px-4 py-3">
+                <% if shown %>
+                  <%= ui :badge, t(".shown"), variant: :soft, tone: :info %>
+                <% else %>
+                  <%= ui :badge, t(".hidden"), variant: :soft, tone: :neutral %>
+                <% end %>
+              </td>
+              <td class="px-4 py-3">
+                <%= form_with url: path, method: :patch, data: { focus_key: "detail-#{field}" } do %>
+                  <%= hidden_field_tag :detail, field, id: nil %>
+                  <%= hidden_field_tag :shown, !shown, id: nil %>
+                  <%= ui :button, type: :submit, variant: :outline, tone: :neutral do %>
+                    <%= shown ? t(".hide") : t(".show") %><span class="sr-only"> <%= name %></span>
+                  <% end %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

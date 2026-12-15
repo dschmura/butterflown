@@ -8,7 +8,7 @@ RSpec.describe "Project tools", type: :system do
     user = create(:user)
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     # Project home — Docs tab should be present by default
     visit workspace_project_path(workspace, project)

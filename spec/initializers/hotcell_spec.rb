@@ -43,4 +43,26 @@ RSpec.describe "config/initializers/hotcell.rb" do
     expect(status).not_to be_success
     expect(out).to include("must be a numeric gid")
   end
+
+  describe "in production" do
+    def load_initializer(env)
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(env))
+      allow(Rails.logger).to receive(:warn)
+      load Rails.root.join("config/initializers/hotcell.rb")
+    end
+
+    it "warns at boot when the cell is off" do
+      expect(ENV["HOTCELL_ROOT"]).to be_nil
+
+      load_initializer("production")
+
+      expect(Rails.logger).to have_received(:warn).with(%r{/docs/developer/hot-cell})
+    end
+
+    it "stays quiet outside production when the cell is off" do
+      load_initializer("development")
+
+      expect(Rails.logger).not_to have_received(:warn).with(%r{/docs/developer/hot-cell})
+    end
+  end
 end

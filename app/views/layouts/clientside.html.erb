@@ -2,6 +2,8 @@
 <html lang="<%= I18n.locale %>"
       data-controller="theme"
       data-theme-theme-value="<%= current_user_theme %>">
+<%# A client reading a shared document keeps their place when it refreshes live; /docs/developer/stored-files. %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <%= render "shared/layout_head" %>
 
   <body class="min-h-dvh flex flex-col bg-surface-raised text-text-heading">

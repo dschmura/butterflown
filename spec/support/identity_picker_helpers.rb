@@ -124,6 +124,14 @@ module IdentityPickerHelpers
     )
   end
 
+  # Waits for the cropper's image to decode: a broken or still-loading image has no natural width.
+  def expect_cropper_image_loaded
+    page.document.synchronize(10) do
+      width = page.evaluate_script("document.querySelector('.cropper-container img')?.naturalWidth || 0")
+      raise Capybara::ExpectationNotMet, "the cropper image has not loaded" unless width.positive?
+    end
+  end
+
   # Save the crop; on success the modal returns to hub view.
   def save_crop_and_return_to_hub
     click_button I18n.t("identity_picker.save_crop")

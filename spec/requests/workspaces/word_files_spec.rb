@@ -82,6 +82,21 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     expect(posted_memory.resources.first.body).to eq("The concert.")
   end
 
+  it "hands the edit form each saved image at the community's own route, which the stock routes would refuse" do
+    community = lakeside
+    ana = member_in(community)
+    sign_in(ana)
+    image = uploaded(by: ana)
+    address = workspace_word_file_url(community, image.signed_id)
+
+    post workspace_memories_path(community),
+      params: memory_form("<p>The dock.</p>#{attachment_of(image).sub('<action-text-attachment', %(<action-text-attachment url="#{address}"))}")
+    get edit_workspace_memory_path(community, posted_memory)
+
+    editor = parsed_page.at_css("lexxy-editor[name$='[words]']")
+    expect(Nokogiri::HTML5.fragment(editor["value"]).at_css("action-text-attachment")["url"]).to eq(address)
+  end
+
   it "refuses a file the writer didn't upload, or one that never finished uploading, and keeps the words" do
     community = lakeside
     ana = member_in(community)

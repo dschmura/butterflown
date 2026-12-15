@@ -250,16 +250,31 @@ RSpec.describe "Workspaces", type: :request do
         expect(workspace.reload.logo).to be_attached
       end
 
-      it "attaches the original under the avatar_original alias and stores crop coordinates" do
-        workspace = signed_in_owned_workspace
+      it "keeps the original sent under the avatar_original alias as a stored file the saving admin uploaded, with its crop" do
+        workspace = create(:workspace)
+        admin = add_member(workspace, role: :admin).user
+        sign_in(admin)
+
         patch workspace_path(workspace), params: {
           avatar: avatar_file,
           avatar_original: fixture_file_upload("avatar.png", "image/png"),
           crop_coordinates: '{"x":10,"y":20,"w":100,"h":100}'
         }
-        workspace.reload
-        expect(workspace.logo_original).to be_attached
-        expect(workspace.logo_original.blob.metadata["crop"]).to eq("x" => 10, "y" => 20, "w" => 100, "h" => 100)
+
+        stored_file = StoredFile.find_by!(holder: workspace)
+        expect(stored_file.uploader).to eq(admin)
+        expect(stored_file.edits).to eq("crop" => { "x" => 10, "y" => 20, "w" => 100, "h" => 100 })
+      end
+
+      it "refuses a logo original that is not a file with 422, writing nothing" do
+        workspace = signed_in_owned_workspace
+
+        patch workspace_path(workspace), params: { avatar: avatar_file, avatar_original: { not: "a file" } }, headers: turbo_headers
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(CGI.escapeHTML(ActiveModel::Error.new(workspace, :logo_original, :invalid).full_message))
+        expect(StoredFile.where(holder: workspace)).to be_empty
+        expect(workspace.reload.logo).not_to be_attached
       end
 
       it "updates primary_color and logo_source from top-level params" do
@@ -273,10 +288,12 @@ RSpec.describe "Workspaces", type: :request do
       context "with a logo attached" do
         it "purges logo and original when the source switches away from upload" do
           workspace = signed_in_owned_workspace(:with_logo)
+          create(:stored_file, uploader: workspace.owner, workspace:, holder: workspace)
           patch workspace_path(workspace), params: { avatar_source: "initials" }
           workspace.reload
           expect(workspace.logo).not_to be_attached
           expect(workspace.logo_original).not_to be_attached
+          expect(StoredFile.where(holder: workspace)).to be_empty
           expect(workspace.logo_source).to eq("initials")
         end
       end
@@ -328,7 +345,7 @@ RSpec.describe "Workspaces", type: :request do
           expect(response).to have_http_status(:unprocessable_content)
           workspace.reload
           expect(workspace.logo).not_to be_attached
-          expect(workspace.logo_original).not_to be_attached
+          expect(StoredFile.where(holder: workspace)).to be_empty
           expect(workspace.primary_color).not_to eq(999)
         end
 
@@ -419,6 +436,81 @@ RSpec.describe "Workspaces", type: :request do
         get edit_workspace_path(workspace)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(CGI.escapeHTML(workspace.name))
+      end
+
+      it "lets a second workspace admin re-crop the logo from its cleaned copy, without receiving the original" do
+        workspace = create(:workspace)
+        uploader = add_member(workspace, role: :admin).user
+        WorkspaceIdentity.new(workspace, by: uploader).apply(image: avatar_file, image_original: avatar_file)
+        perform_enqueued_jobs(only: StoredFile::ProcessJob)
+        sign_in(add_member(workspace, role: :admin).user)
+
+        get edit_workspace_path(workspace)
+        cropper_url = Nokogiri::HTML(response.body).at_css("[data-identity-picker-original-url-value]")["data-identity-picker-original-url-value"]
+        get cropper_url
+        cleaned = response.status
+        get stored_file_original_path(cropper_url.delete_prefix("/files/"))
+
+        expect(cropper_url).to start_with("/files/")
+        expect(cleaned).to eq(200)
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "gives the uploading admin the logo's original" do
+        workspace = create(:workspace)
+        uploader = add_member(workspace, role: :admin).user
+        WorkspaceIdentity.new(workspace, by: uploader).apply(image: avatar_file, image_original: avatar_file)
+        perform_enqueued_jobs(only: StoredFile::ProcessJob)
+        sign_in(uploader)
+
+        get stored_file_original_path(StoredFile.find_by!(holder: workspace).signed_id(purpose: :stored_file))
+
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["Content-Disposition"]).to start_with("attachment")
+        expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.file(file_fixture("avatar.png")).hexdigest)
+      end
+
+      it "still gives an uploader who left the workspace their original, but no longer its cleaned copy" do
+        workspace = create(:workspace)
+        membership = add_member(workspace, role: :admin)
+        WorkspaceIdentity.new(workspace, by: membership.user).apply(image: avatar_file, image_original: avatar_file)
+        perform_enqueued_jobs(only: StoredFile::ProcessJob)
+        membership.update!(discarded_at: Time.current)
+        sign_in(membership.user)
+        signed_id = StoredFile.find_by!(holder: workspace).signed_id(purpose: :stored_file)
+
+        get stored_file_path(signed_id)
+        cleaned = response.status
+        get stored_file_original_path(signed_id)
+
+        expect(cleaned).to eq(404)
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["Content-Disposition"]).to start_with("attachment")
+        expect(Digest::SHA256.hexdigest(response.body)).to eq(Digest::SHA256.file(file_fixture("avatar.png")).hexdigest)
+      end
+
+      it "closes the logo's cleaned copy to its own uploader while the workspace is suspended" do
+        workspace = create(:workspace)
+        uploader = add_member(workspace, role: :admin).user
+        WorkspaceIdentity.new(workspace, by: uploader).apply(image: avatar_file, image_original: avatar_file)
+        perform_enqueued_jobs(only: StoredFile::ProcessJob)
+        workspace.update_columns(suspended_at: Time.current)
+        sign_in(uploader)
+
+        get stored_file_path(StoredFile.find_by!(holder: workspace).signed_id(purpose: :stored_file))
+
+        expect(response).to have_http_status(:not_found)
+      end
+
+      it "gives a non-member not found for the logo's cleaned copy" do
+        workspace = create(:workspace)
+        WorkspaceIdentity.new(workspace, by: add_member(workspace, role: :admin).user).apply(image: avatar_file, image_original: avatar_file)
+        perform_enqueued_jobs(only: StoredFile::ProcessJob)
+        signed_in_owned_workspace
+
+        get stored_file_path(StoredFile.find_by!(holder: workspace).signed_id(purpose: :stored_file))
+
+        expect(response).to have_http_status(:not_found)
       end
     end
 

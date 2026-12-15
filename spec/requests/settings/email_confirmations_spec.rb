@@ -24,6 +24,7 @@ RSpec.describe "Account Email Confirmations", type: :request do
         get settings_email_confirmation_path(token: user.pending_email_token)
 
         expect(response).to redirect_to(edit_settings_profile_path)
+        expect(flash[:notice]).to eq(I18n.t("settings.email_confirmations.show.success"))
       end
 
       it "clears pending email" do
@@ -46,6 +47,7 @@ RSpec.describe "Account Email Confirmations", type: :request do
         get settings_email_confirmation_path(token: user.pending_email_token)
 
         expect(response).to redirect_to(edit_settings_profile_path)
+        expect(flash[:alert]).to eq(I18n.t("settings.email_confirmations.show.invalid_or_expired"))
         expect(user.reload.email_address).not_to eq("new@example.com")
       end
     end

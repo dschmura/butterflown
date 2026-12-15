@@ -68,6 +68,6 @@ RSpec.describe "Who reaches the admins' screens", type: :request, community_memb
     expect(response).to have_http_status(:ok)
 
     get workspace_member_record_path(community, membership_of(owner, community))
-    expect_refused(community)
+    expect_refused_on_community_page(community)
   end
 end

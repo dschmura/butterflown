@@ -44,6 +44,7 @@ module ChangeLanes
         spec/bin/{fork,parallel_rspec}_spec.rb
         spec/code_smells/axe_teardown_audit_is_always_on_spec.rb
         spec/migrations/fresh_database_migration_spec.rb
+        spec/config/release_branch_names_spec.rb
       ]
     }
   }.freeze

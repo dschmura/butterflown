@@ -9,6 +9,10 @@ default: &default
       threads: 3
       processes: <%= ENV.fetch("JOB_CONCURRENCY", 1) %>
       polling_interval: 0.1
+    # Its own worker, one file at a time: a long clean never holds up a sign-in link.
+    - queues: [ stored_files ]
+      threads: 1
+      polling_interval: 0.1
 
 development:
   <<: *default

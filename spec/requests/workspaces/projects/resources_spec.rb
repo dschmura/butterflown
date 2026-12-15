@@ -172,23 +172,20 @@ RSpec.describe "Project Resources", type: :request do
       end
     end
 
-    # #747: a failing resourceable's own errors reach the summary; the stub stands
-    # in for a validating resourceable type, since Document has no validations.
-    describe "POST create when the resourceable is invalid" do
-      it "renders the resourceable's errors in the summary" do
+    # #747: a refused document's own errors reach the summary.
+    describe "POST create when the document is refused" do
+      it "renders the refusal in the summary" do
         project = project_with_signed_in_creator
-        allow(Document).to receive(:create!) do
-          doc = Document.new
-          doc.errors.add(:body, "is too plain")
-          raise ActiveRecord::RecordInvalid.new(doc)
-        end
+        foreign = create(:stored_file, uploader: project.created_by, workspace: create(:workspace), holder: create(:document))
+        body = %(<action-text-attachment sgid="#{foreign.attachable_sgid}" content-type="image/jpeg"></action-text-attachment>)
 
         post workspace_project_resources_path(project.workspace, project), params: {
-          resource: { title: "Valid title", type: "Document" }, document: { body: "x" }
+          resource: { title: "Valid title", type: "Document" }, document: { body: body }
         }
 
+        message = I18n.t("activerecord.errors.models.document.attributes.body.file_from_another_workspace")
         expect(response).to have_http_status(:unprocessable_entity)
-        expect(Capybara.string(response.body).find("[role='alert']")).to have_text("Body is too plain")
+        expect(Capybara.string(response.body).find("[role='alert']")).to have_text(message)
       end
     end
 

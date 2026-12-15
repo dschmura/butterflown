@@ -59,11 +59,11 @@ RSpec.describe "Reflecting on a memory", :photos, type: :request, community_memb
     get workspace_memory_path(community, closed)
     expect(parsed_page.at_css("a[href='#{new_workspace_memory_reflection_path(community, closed)}']")).to be_nil
     post workspace_memory_reflection_path(community, closed), params: reflection_form("Sneaking in.")
-    expect_refused(community)
+    expect_refused_on_community_page(community)
 
     sign_in(reader)
     post workspace_memory_reflection_path(community, memory), params: reflection_form("Sneaking in.")
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     expect(memory.resources.where.not(contributor: author)).to be_empty
   end
 

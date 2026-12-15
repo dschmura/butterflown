@@ -69,7 +69,7 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
     get home_path
     expect(parsed_page.at_css("a[href='#{workspace_removal_request_path(community, request)}']")).to be_nil
     get workspace_removal_request_path(community, request)
-    expect_refused(community)
+    expect_refused_on_community_page(community)
 
     request.relay!(by: admin)
     get home_path
@@ -130,7 +130,7 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
       [ requester, member_in(community) ].each do |person|
         sign_in(person)
         post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
-        expect_refused(community)
+        expect_refused_on_community_page(community)
       end
 
       expect(request.reload.outcome).to be_nil
@@ -214,10 +214,10 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
 
     sign_in(member_in(community))
     post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     sign_in(requester)
     post workspace_removal_request_answer_path(community, request), params: { answer: "removed" }
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     sign_in(author)
     post workspace_removal_request_answer_path(community, request), params: { answer: "changed" }
 
@@ -290,7 +290,7 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
 
     get workspace_removal_request_path(community, request)
 
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     expect(response.body).not_to include("Please.")
   end
 
@@ -303,7 +303,7 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
 
     ask_to_remove(community, memory.own_parts.first)
 
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     expect(RemovalRequest.count).to eq(0)
   end
 

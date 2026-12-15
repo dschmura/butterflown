@@ -10,4 +10,7 @@ if cell.enabled?
   Rails.application.config.active_storage.previewers = []
 end
 
+# Production with the cell off decodes untrusted uploads in the web process.
+Rails.logger.warn("Hot Cell is off in production, so uploads are processed in the web process. See /docs/developer/hot-cell.") if Rails.env.production? && !cell.enabled?
+
 Rails.application.config.after_initialize { HotCell.describe_cells }

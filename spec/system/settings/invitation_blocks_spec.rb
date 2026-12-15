@@ -12,7 +12,7 @@ RSpec.describe "Settings — blocked senders", type: :system do
     user = create(:user)
     inviter = create_blocked_sender
     workspace = create(:workspace)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     invitation = create(:invitation, email: user.email_address, invitable: workspace, invited_by: inviter)
     InvitationBlock.block!(inviter: inviter, email: user.email_address)
@@ -39,7 +39,7 @@ RSpec.describe "Settings — blocked senders", type: :system do
   it "passes axe in both themes with a block listed" do
     user = create(:user)
     create(:invitation_block, inviter: create_blocked_sender, email: user.email_address)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit settings_invitation_blocks_path
     expect(page).to have_text("Dana Sender")
@@ -52,7 +52,7 @@ RSpec.describe "Settings — blocked senders", type: :system do
   end
 
   it "passes axe in both themes on the empty state" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit settings_invitation_blocks_path
     expect(page).to have_text(I18n.t("settings.invitation_blocks.index.empty_state"))

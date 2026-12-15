@@ -5,6 +5,14 @@ module Workspaces
       include ProjectScoped
       include EnforcesProjectTool
       enforces_tool :docs
+      rate_limit to: 30, within: 3.minutes, only: [ :create, :update ],
+        by: -> { Current.user&.id || request.remote_ip },
+        with: -> {
+          respond_to do |format|
+            format.turbo_stream { render turbo_stream: error_toast(t("workspaces.projects.resources.rate_limited")), status: :too_many_requests }
+            format.html { redirect_to workspace_project_resources_path(@workspace, @project), alert: t("workspaces.projects.resources.rate_limited") }
+          end
+        }
       before_action :set_resource, only: [ :show, :edit, :update, :destroy ]
       # The allowlist check is what makes the later constantize safe — declared
       # as a filter so an action can't forget it; it halts by redirecting.
@@ -24,29 +32,24 @@ module Workspaces
       def create
         authorize Resource
 
+        @resourceable = @type.constantize.new
         ActiveRecord::Base.transaction do
-          @resourceable = @type.constantize.create!(resourceable_params)
+          save_resourceable!(@resourceable)
           @resource = @project.resources.create!(
             resource_params.merge(resourceable: @resourceable, created_by: Current.user)
           )
         end
         redirect_to workspace_project_resource_path(@workspace, @project, @resource), notice: t(".success")
       rescue ActiveRecord::RecordInvalid => e
-        # Keep the INVALID record so the re-render shows its errors — the old
-        # re-build produced an unvalidated copy with an empty errors set, so the
-        # 422 rendered no message at all (the request spec asserted only status).
         if e.record.is_a?(Resource)
           @resource = e.record
         else
-          # A failing RESOURCEABLE surfaces too (#747): keep it (the editor
-          # retains what was typed) and merge its messages into the summary as
-          # :base items — the old branch dropped them, so a validating
-          # resourceable type re-rendered a 422 with an empty summary.
+          # A refused resourceable keeps its errors and surfaces in the summary (#747).
           @resourceable = e.record
           @resource = @project.resources.build(resource_params)
-          e.record.errors.full_messages.each { |message| @resource.errors.add(:base, message) }
+          merge_errors(e.record)
         end
-        @resourceable ||= @type.constantize.new(resourceable_params)
+        restore_submitted_body(@resourceable)
         render :new, status: :unprocessable_entity
       end
 
@@ -62,18 +65,17 @@ module Workspaces
       def update
         authorize @resource
         ActiveRecord::Base.transaction do
-          @resource.resourceable.update!(resourceable_params) if resourceable_params.present?
+          save_resourceable!(@resource.resourceable) if resourceable_params.present?
           @resource.update!(resource_params)
         end
         redirect_to workspace_project_resource_path(@workspace, @project, @resource), notice: t(".success")
       rescue ActiveRecord::RecordInvalid => e
-        # The edit re-render's document partial binds @resourceable; without this
-        # it rendered a blank editor on a failed update. Same resourceable-error
-        # merge as create (#747).
         @resourceable = @resource.resourceable
         unless e.record.is_a?(Resource)
-          e.record.errors.full_messages.each { |message| @resource.errors.add(:base, message) }
+          @resource.assign_attributes(resource_params)
+          merge_errors(e.record)
         end
+        restore_submitted_body(@resourceable)
         render :edit, status: :unprocessable_entity
       end
 
@@ -84,6 +86,22 @@ module Workspaces
       end
 
       private
+
+      # A Document is written through Document#write, which claims the stored files its body names (see /docs/developer/stored-files).
+      def save_resourceable!(resourceable)
+        return resourceable.update!(resourceable_params) unless resourceable.is_a?(Document)
+
+        written = resourceable.write(resourceable_params[:body].to_s, by: Current.user, workspace: @workspace)
+        raise ActiveRecord::RecordInvalid, written if written.errors.any?
+      end
+
+      def merge_errors(record)
+        record.errors.each { |error| @resource.errors.add(:base, error.attribute == :body ? error.message : error.full_message) }
+      end
+
+      def restore_submitted_body(resourceable)
+        resourceable.body = resourceable.without_pasted(resourceable_params[:body].to_s) if resourceable.is_a?(Document) && resourceable_params.key?(:body)
+      end
 
       def set_resource
         @resource = @project.resources.kept.find(params[:id])

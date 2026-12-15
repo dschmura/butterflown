@@ -188,6 +188,17 @@ RSpec.describe "Template invariants" do
         "capybara, playwright-ruby-client etc. ship to production in every fork"
     end
 
+    it "installs the tools stored files run in the app process, as the dev container does" do
+      base_install = dockerfile[/^RUN apt-get update.*?apt-get install[^\n]*/m].to_s
+      setup_sh = File.read(root.join(".devcontainer/setup.sh"))
+
+      %w[qpdf libimage-exiftool-perl].each do |package|
+        expect(base_install.split).to include(package),
+          "expected the production image's base packages to include #{package}: with the Hot Cell off, stored files run it in the app"
+        expect(setup_sh).to match(/^\s+#{Regexp.escape(package)} \\$/)
+      end
+    end
+
     it "sets MALLOC_CONF for jemalloc tuning (tighter RSS on long-running Puma workers)" do
       expect(dockerfile).to match(/MALLOC_CONF=.*dirty_decay_ms:1000/),
         "expected Dockerfile ENV block to set MALLOC_CONF including dirty_decay_ms:1000"

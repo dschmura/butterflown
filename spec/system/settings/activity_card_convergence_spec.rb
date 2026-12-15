@@ -10,8 +10,7 @@ require "rails_helper"
 RSpec.describe "Settings sessions — card convergence", type: :system do
   def sign_in_user_with_device_and_activity
     user = create(:user, first_name: "Sam", last_name: "Session")
-    sign_in_via_form(user)
-    expect(page).to have_css("#user-menu-button")
+    sign_in_via_cookie(user)
     user.sessions.create!(user_agent: "Mozilla/5.0 (Windows NT 10.0) Firefox/130.0", ip_address: "10.0.0.8")
     create(:activity_log, :security, actor: user, action: "user.password_changed")
   end

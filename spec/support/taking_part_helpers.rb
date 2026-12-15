@@ -32,7 +32,7 @@ module TakingPartHelpers
   end
 
   # A refusal answers on the community's page, in plain words.
-  def expect_refused(community)
+  def expect_refused_on_community_page(community)
     expect(response).to redirect_to(workspace_path(community))
     expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
   end

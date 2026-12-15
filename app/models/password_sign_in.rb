@@ -21,16 +21,13 @@ class PasswordSignIn
     return if password.blank?
 
     candidate = User.find_by(email_address: email_address)
-    matched = candidate&.has_password? ? candidate.authenticate(password) : hash_for_timing
-    return candidate if matched && !candidate.locked?
+    digest = candidate.password_digest if candidate&.has_password?
+    matched = digest.present? && candidate.authenticate(password)
+    return candidate.tap { |user| user.upgrade_password_digest(password) } if matched && !candidate.locked?
 
+    # Every attempt that signs no one in costs the same, a locked account's right password included.
+    User::Password::HASHING.pay_for_failure(password, digest)
     candidate.register_failed_login! if candidate && !candidate.locked?
     nil
-  end
-
-  # A miss pays the hash a hit pays, as Rails' authenticate_by does; otherwise timing names real accounts.
-  def hash_for_timing
-    User.new(password: password)
-    false
   end
 end

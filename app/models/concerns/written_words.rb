@@ -38,6 +38,17 @@ module WrittenWords
     end
   end
 
+  # Outside RichTextImage::EditorUrl, which hands the editor each image at a stock route: a file in the words keeps its
+  # community's address, since the stock routes refuse it.
+  module EditorUrl
+    def to_editor_attachment!
+      address = node["url"]
+      super.tap do
+        node["url"] = address if attachable.is_a?(ActiveStorage::Blob) && attachable.metadata[UPLOADED_BY].present?
+      end
+    end
+  end
+
   included do
     has_rich_text :words, encrypted: true
     prepend Assigning

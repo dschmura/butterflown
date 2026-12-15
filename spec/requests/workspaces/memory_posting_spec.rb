@@ -10,7 +10,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
                 own_resources_attributes: { "0" => { kind: "written_reflection", words: words }, "1" => { kind: "photo", **photo } } } }
   end
 
-  def page = Nokogiri::HTML(response.body)
+  def page = response.parsed_body
 
   def latest = Memory.unscoped.order(:id).last
 

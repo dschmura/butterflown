@@ -57,7 +57,7 @@ RSpec.describe "Hiding something at once, as an admin", type: :request, communit
     expect(response.body).not_to include(new_workspace_direct_hide_path(community, flaggable_type: "Memory", flaggable_id: memory.id))
 
     hide(memory:, community:)
-    expect_refused(community)
+    expect_refused_on_community_page(community)
     expect(Flag.count).to eq(0)
   end
 end
