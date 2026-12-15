@@ -2,6 +2,10 @@ module StoredFiles
   # A stored file's original, decrypted, for whoever its holder gives it to, and always as a download.
   # See /docs/developer/stored-files.
   class OriginalsController < StoredFilesController
+    # Each request decrypts to temporary disk, up to a second copy of a large file, before its first byte goes out.
+    rate_limit to: 20, within: 3.minutes, scope: "stored_file_originals", by: -> { Current.user&.id || request.remote_ip }, only: :show,
+      with: -> { render plain: t("stored_files.originals.rate_limited"), status: :too_many_requests }
+
     def show
       authorize @stored_file, :original?
 
