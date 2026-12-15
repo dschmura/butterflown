@@ -3,7 +3,11 @@
 class StoredFilesController < ApplicationController
   EXTENSIONS = { "image/jpeg" => "jpg", "image/png" => "png", "image/gif" => "gif", "image/webp" => "webp", "image/heic" => "heic",
                  "image/heif" => "heif", "image/avif" => "avif", "image/svg+xml" => "svg", "application/pdf" => "pdf",
-                 "audio/mp4" => "m4a" }.freeze
+                 "audio/mp4" => "m4a", "audio/mpeg" => "mp3", "audio/aac" => "aac", "audio/x-wav" => "wav", "audio/x-aiff" => "aiff",
+                 "audio/flac" => "flac", "audio/ogg" => "ogg", "audio/webm" => "webm", "audio/opus" => "opus", "audio/amr" => "amr",
+                 "video/mp4" => "mp4", "video/quicktime" => "mov", "video/x-m4v" => "m4v", "video/webm" => "webm",
+                 "video/x-matroska" => "mkv", "application/x-matroska" => "mkv",
+                 "text/vtt" => "vtt", "application/x-subrip" => "srt", "text/plain" => "txt" }.freeze
   CHUNK_BYTES = 1.megabyte
   SANDBOX_POLICY = "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'".freeze
 
