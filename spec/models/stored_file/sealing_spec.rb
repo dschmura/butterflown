@@ -383,6 +383,22 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "#attachable_content_type" do
+    { "image" => "image/*", "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.each do |kind, type|
+      it "is #{type} for a sealed #{kind}, as for one with no upload" do
+        expect(seal_new("plain bytes", kind:).reload.attachable_content_type).to eq(type)
+      end
+    end
+  end
+
+  describe "#attachable_content_type for raw bytes declared as the type sealed bytes have" do
+    it "answers by kind" do
+      raw = create(:stored_file, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type: "application/octet-stream", identify: false })
+
+      expect(raw.attachable_content_type).to eq("image/*")
+    end
+  end
+
   describe "#upload_sealed?" do
     it "is true once the upload is sealed" do
       expect(seal_new("plain bytes").reload).to be_upload_sealed

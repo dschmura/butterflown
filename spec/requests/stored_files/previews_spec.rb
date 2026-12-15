@@ -9,6 +9,10 @@ RSpec.describe "Stored file previews", type: :request do
     stored_file
   end
 
+  def sealed_stored_file(uploader:, bytes: fixture_bytes("gps.jpg"), state: "waiting")
+    StoredFile.create_sealed!(StringIO.new(bytes), kind: "image", state:, uploader:)
+  end
+
   def preview_path_for(stored_file) = stored_file_preview_path(stored_file.signed_id(purpose: :stored_file))
 
   describe "GET /files/:id/preview" do
@@ -22,6 +26,37 @@ RSpec.describe "Stored file previews", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.media_type).to eq("image/jpeg")
       expect(response.body.b).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "serves a sealed upload's plain bytes and type to its uploader" do
+      uploader = create(:user)
+      stored_file = sealed_stored_file(uploader:)
+      sign_in(uploader)
+
+      get preview_path_for(stored_file)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.media_type).to eq("image/jpeg")
+      expect(response.body.b).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "is not found for another signed-in user when the upload is sealed" do
+      stored_file = sealed_stored_file(uploader: create(:user))
+      sign_in(create(:user))
+
+      get preview_path_for(stored_file)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "is not found when the sealed bytes are not an image" do
+      uploader = create(:user)
+      stored_file = sealed_stored_file(uploader:, bytes: "%PDF-1.4 not an image at all")
+      sign_in(uploader)
+
+      get preview_path_for(stored_file)
+
+      expect(response).to have_http_status(:not_found)
     end
 
     it "serves the upload while the file is processing" do
@@ -165,6 +200,20 @@ RSpec.describe "Stored file previews", type: :request do
       get preview_path_for(stored_file)
 
       expect(response).to redirect_to(new_session_path)
+    end
+  end
+
+  describe "GET /files/:id/original" do
+    %w[waiting processing].each do |state|
+      it "is not found for the uploader of a sealed upload still #{state}" do
+        uploader = create(:user)
+        stored_file = sealed_stored_file(uploader:, state:)
+        sign_in(uploader)
+
+        get stored_file_original_path(stored_file.signed_id(purpose: :stored_file))
+
+        expect(response).to have_http_status(:not_found)
+      end
     end
   end
 end

@@ -125,7 +125,7 @@ class StoredFile < ApplicationRecord
   def to_editor_content_attachment_partial_path = nil
 
   def attachable_content_type
-    (file.attached? && file.content_type) || (upload.attached? && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
+    (file.attached? && file.content_type) || (upload.attached? && upload.content_type != Original::STORED_AS[:content_type] && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
   end
 
   # [start, label] for each chapter a ready recording's player can seek to; a title joins only once its owner shows the chapters.
