@@ -41,6 +41,21 @@ RSpec.describe "Project stored file uploads", type: :request do
     expect(response.parsed_body["attachable_sgid"]).to eq(stored_file.attachable_sgid)
   end
 
+  it "opens the editor, and refuses a recording as turned off, for a fork whose own limits file has no recording sections" do
+    user, project = project_with(role: "editor")
+    resource = create(:resource, project:, created_by: user, resourceable: create(:document))
+    sections = Rails.application.config_for(:stored_files).except(:audio, :video, :caption)
+    allow(Rails.application).to receive(:config_for).with(:stored_files).and_return(sections)
+    allow(StoredFiles).to receive(:config).and_return(StoredFiles.load_config)
+    sign_in(user)
+
+    get edit_workspace_project_resource_path(project.workspace, project, resource)
+    expect(response).to have_http_status(:ok)
+
+    expect_no_blob_or_stored_file_created { upload(project, filename: "talk.mp3", content_type: "audio/mpeg") }
+    expect(response.parsed_body["error"]).to eq(StoredFiles.turned_off_sentence(:audio))
+  end
+
   it "answers the preview path and the stored file's signed id, never the blob's" do
     user, project = project_with(role: "editor")
     sign_in(user)
