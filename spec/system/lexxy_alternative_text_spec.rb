@@ -17,7 +17,7 @@ RSpec.describe "Lexxy's alternative text dialog", type: :system do
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
     resource = image_resource(project, user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     [ workspace, project, resource ]
   end
 

@@ -5,6 +5,8 @@
 # (CdpHelpers, `page.driver.browser`) — the pure-Ruby CDP path.
 module AxeAccessibility
   AXE_SOURCE = Axe::Configuration.instance.jslib.freeze
+  # Top frame only: axe in a frame would widen what an audit covers.
+  AXE_PRELOAD = "if (window === window.top) {\n#{AXE_SOURCE}\n}".freeze
 
   # Ledger for the teardown audit (#912). The after(:each) hook at the bottom
   # of this file writes one entry per system example: :audited, or :blank when
@@ -29,6 +31,15 @@ module AxeAccessibility
   module VisitTracking
     def visit(*args, **kwargs)
       VISITED_EXAMPLES << RSpec.current_example.id if RSpec.current_example
+      super
+    end
+  end
+
+  # The example's first visit registers axe to load with every page: one transfer, not ~160ms per audited page.
+  # Capybara's reset clears the registration, so each example registers again.
+  module Preload
+    def visit(*args, **kwargs)
+      @__axe_preloaded ||= page.driver.browser.evaluate_on_new_document(AXE_PRELOAD) || true
       super
     end
   end
@@ -93,6 +104,23 @@ module AxeAccessibility
   # messages reveal the cascade reality at scan time. See §2b flake
   # investigation for the motivating case.
   def run_axe_audit(options = {}, exclude: [], include: nil)
+    wait_for_turbo_to_settle if page.has_css?("[aria-busy='true']", wait: 0)
+    result = audit_page_as_is(options, exclude: exclude, include: include)
+    return result unless caught_turbo_mid_visit?(result)
+
+    # The tainted result sits under the quiet page's memo key, so it goes before the page is waited out and re-audited.
+    @__axe_audit_memo.delete_if { |_key, memoized| memoized.equal?(result) }
+    wait_for_turbo_to_settle
+    audit_page_as_is(options, exclude: exclude, include: include)
+  end
+
+  def caught_turbo_mid_visit?(result)
+    Array(result["violations"]).any? do |violation|
+      Array(violation["nodes"]).any? { |node| node["html"].to_s.include?('aria-busy="true"') }
+    end
+  end
+
+  def audit_page_as_is(options = {}, exclude: [], include: nil)
     # A caller's runOnly tags are ADDED to the cumulative set, never swapped
     # for it (#829). `||=` meant a caller-supplied value replaced AXE_TAG_SET
     # outright, so the 32 system specs passing ["wcag2aaa"] audited the three
@@ -703,17 +731,16 @@ module AxeAccessibility
         (async () => {
           try {
           const html = document.documentElement;
+          // Transitions are held off for the flip, so axe reads final colours at once, never mid-flight (§2b).
+          const hold = document.createElement("style");
+          hold.textContent = "*, *::before, *::after { transition: none !important; }";
+          document.head.appendChild(hold);
           html.dataset.themeThemeValue = #{theme.to_json};
           html.classList.toggle("dark", #{(theme == "dark").to_json});
           document.cookie = "theme=#{theme};path=/;max-age=31536000;SameSite=Lax";
-          // Force reflow so the cascade recomputes.
           document.body.offsetHeight;
-          // The flip triggers `transition-colors` on many elements (150ms).
-          // Axe samples computed styles, so without awaiting these transitions
-          // we capture mid-flight interpolations and get phantom AAA failures
-          // (the §2b "surface drift" symptom). Filter to CSSTransition so we
-          // never wait on infinite CSSAnimations (e.g. animate-spin). 500ms
-          // cap is defense-in-depth against runaway transitions.
+          hold.remove();
+          // Anything still transitioning is not from the flip; the 500ms cap guards a runaway one.
           const transitions = document.getAnimations().filter(a => a instanceof CSSTransition);
           await Promise.race([
             Promise.allSettled(transitions.map(t => t.finished)),
@@ -849,6 +876,7 @@ RSpec.configure do |config|
     end
 
     config.prepend AxeAccessibility::VisitTracking, type: :system
+    config.prepend AxeAccessibility::Preload, type: :system
 
     # The gate that keeps the hook above from going quiet again (#912): every
     # system example that navigated must have an :audited entry. Raising here

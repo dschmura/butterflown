@@ -7,7 +7,7 @@ RSpec.describe "Projects index archived section", type: :system do
     create(:membership, :owner, user: creator, workspace: workspace)
     archived_project = create(:project, workspace: workspace, created_by: creator, name: "Old Project")
     archived_project.archive!
-    sign_in_via_form(creator)
+    sign_in_via_cookie(creator)
     archived_project
   end
 

@@ -10,7 +10,7 @@ RSpec.describe "Identity picker over sealed originals", type: :system do
   describe "a user's avatar" do
     it "shows initials in the header until the crop is saved, then the browser-drawn crop while the original still processes" do
       user = create(:user)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       visit edit_settings_profile_path
       expect(page).to have_css("#user_avatar_header", text: user.identity.initials)
       expect(page).to have_no_css("#user_avatar_header img")
@@ -30,7 +30,7 @@ RSpec.describe "Identity picker over sealed originals", type: :system do
       user = create(:user)
       user.identity.apply(image: gps_upload, image_original: gps_upload)
       perform_enqueued_jobs(only: StoredFile::ProcessJob)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       visit edit_settings_profile_path
 
       open_identity_picker
@@ -48,7 +48,7 @@ RSpec.describe "Identity picker over sealed originals", type: :system do
     it "re-crops from the current cropped picture while the original still processes" do
       user = create(:user)
       user.identity.apply(image: gps_upload, image_original: gps_upload)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       visit edit_settings_profile_path
 
       open_identity_picker
@@ -62,7 +62,7 @@ RSpec.describe "Identity picker over sealed originals", type: :system do
       user = create(:user)
       user.identity.apply(image: gps_upload, image_original: gps_upload)
       perform_enqueued_jobs(only: StoredFile::ProcessJob)
-      sign_in_via_form(user)
+      sign_in_via_cookie(user)
       visit edit_settings_profile_path
 
       open_identity_picker
@@ -81,7 +81,7 @@ RSpec.describe "Identity picker over sealed originals", type: :system do
       create(:membership, :admin, user: admin, workspace: workspace)
       WorkspaceIdentity.new(workspace, by: owner).apply(image: gps_upload, image_original: gps_upload)
       perform_enqueued_jobs(only: StoredFile::ProcessJob)
-      sign_in_via_form(admin)
+      sign_in_via_cookie(admin)
       visit edit_workspace_path(workspace)
 
       open_identity_picker
@@ -93,7 +93,7 @@ RSpec.describe "Identity picker over sealed originals", type: :system do
       expect(browser_fetch(src)["status"]).to eq(200)
       expect(browser_fetch("#{src}/original")["status"]).to eq(404)
       Capybara.using_session(:uploader) do
-        sign_in_via_form(owner)
+        sign_in_via_cookie(owner)
         visit edit_workspace_path(workspace)
         expect(browser_fetch("#{src}/original")["status"]).to eq(200)
       end

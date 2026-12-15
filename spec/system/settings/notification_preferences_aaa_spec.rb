@@ -10,7 +10,7 @@ RSpec.describe "Account Notification Preferences — AAA accessibility", type: :
   def sign_in_user_with_preferences
     user = create(:user, password: "VerifyPrefs#42!")
     user.create_preferences!(timezone: "America/New_York")
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
   end
 
   it "passes AAA audit on the preferences edit page in both light + dark modes" do

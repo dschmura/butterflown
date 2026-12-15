@@ -13,7 +13,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
     workspace = user.workspaces.sole
     workspace.update!(file_limits:)
     project = create(:project, workspace: workspace, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit new_workspace_project_resource_path(workspace, project)
     expect(page).to have_css("lexxy-editor [contenteditable='true']")
   end

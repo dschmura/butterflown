@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Form draft round trip", type: :system do
   it "saves an encrypted draft, offers recovery, and restores every archetype" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit "/draft_harness"
 
@@ -51,7 +51,7 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "flushes immediately on navigation (no 300ms data-loss window)" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit "/draft_harness"
     fill_in "Title", with: "Typed then navigated"
@@ -76,7 +76,7 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "announces honestly when hidden-backed content cannot be restored" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     # A bare hidden input cannot be written back, so the restore says so. Not Lexxy,
     # which recovers (lexxy_recovery_spec.rb).
@@ -101,7 +101,7 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "dispatches input/change on recovered fields (sibling resync contract)" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit "/draft_harness"
     fill_in "Title", with: "Events"
@@ -118,7 +118,7 @@ RSpec.describe "Form draft round trip", type: :system do
 
   it "discards on request and announces it" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit "/draft_harness"
     fill_in "Title", with: "Discard me"
@@ -134,7 +134,7 @@ RSpec.describe "Form draft round trip", type: :system do
 
   # Axe teardown audits the FINAL DOM (CI-only AAA): end revealed.
   it "shows the revealed notice accessibly" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit "/draft_harness"
     fill_in "Title", with: "Axe state"
@@ -157,7 +157,7 @@ RSpec.describe "Form draft round trip", type: :system do
   # inherited it).
   it "recovers an invitation draft on the real adoption form" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     workspace = user.personal_workspace
     visit new_workspace_invitation_path(workspace)

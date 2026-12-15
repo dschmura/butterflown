@@ -2210,7 +2210,7 @@ RSpec.describe "Template invariants" do
     it "installs ffmpeg wherever CI installs qpdf, so the media cell's real-ffmpeg examples run" do
       lines = %w[ci fork_vocabulary].flat_map { |name| File.readlines(root.join(".github/workflows/#{name}.yml")).grep(/\bqpdf\b/) }
 
-      expect(lines.size).to eq(3)
+      expect(lines.size).to eq(2), "one shared list in ci.yml, and one install in fork_vocabulary.yml"
       expect(lines).to all(match(/\bffmpeg\b/))
     end
 

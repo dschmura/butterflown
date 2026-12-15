@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe "Form validation path", type: :system do
   it "sends a malformed email to the server, which answers with its own error summary" do
     operator = create(:user, :with_zero_workspaces).tap { |u| Operatorship.grant!(user: u) }
-    sign_in_via_form(operator)
+    sign_in_via_cookie(operator)
 
     visit new_operations_workspace_path
 

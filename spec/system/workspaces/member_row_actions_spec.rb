@@ -14,7 +14,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
   end
 
   def sign_in_and_visit_members(actor_membership)
-    sign_in_via_form(actor_membership.user)
+    sign_in_via_cookie(actor_membership.user)
     visit workspace_members_path(actor_membership.workspace)
   end
 
