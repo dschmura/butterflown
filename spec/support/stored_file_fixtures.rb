@@ -33,6 +33,15 @@ module StoredFileFixtures
     service.root = shared
   end
 
+  # A disk that fills before the sealed bytes are written; anything else is still stored.
+  def refuse_sealed_bytes
+    allow(ActiveStorage::Blob.service).to receive(:upload).and_wrap_original do |original, *args, **options|
+      options[:content_type] == StoredFile::Original::STORED_AS[:content_type] ? raise(Errno::ENOSPC) : original.call(*args, **options)
+    end
+  end
+
+  def accept_sealed_bytes = allow(ActiveStorage::Blob.service).to receive(:upload).and_call_original
+
   def files_holding(bytes, root) = files_under(root).select { File.binread(it).include?(bytes) }
 
   def stored_nodes(document) = document.reload.body.body.fragment.find_all("action-text-attachment")
