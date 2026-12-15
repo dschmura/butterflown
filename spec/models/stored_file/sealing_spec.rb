@@ -351,6 +351,114 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "#receive_upload!" do
+    # Runs the block once the bytes are sealed and before they are attached, as another request would land.
+    def once_sealed
+      allow(StoredFile::Original).to receive(:encrypt_file).and_wrap_original do |original, *args, **options|
+        original.call(*args, **options).tap { yield }
+      end
+    end
+
+    def sent_file(bytes) = Tempfile.new("sent", binmode: true).tap { it.write(bytes) }
+
+    it "seals the upload of a waiting file, which goes on waiting" do
+      stored_file = create(:stored_file)
+
+      answered = stored_file.receive_upload!(sent_file("plain bytes"))
+
+      expect(answered).to be(stored_file)
+      expect(stored_file.reload).to be_upload_sealed
+      expect(stored_file.state).to eq("waiting")
+      expect(opened(stored_file)).to eq("plain bytes")
+    end
+
+    it "seals before it opens a transaction" do
+      stored_file = create(:stored_file)
+      sent = sent_file("plain bytes")
+      open_while_sealing = nil
+      once_sealed { open_while_sealing = StoredFile.connection.open_transactions }
+      open_before = StoredFile.connection.open_transactions
+
+      stored_file.receive_upload!(sent)
+
+      expect(open_while_sealing).to eq(open_before)
+    end
+
+    it "refuses a second upload, keeping the first and storing nothing more" do
+      stored_file = create(:stored_file)
+
+      with_own_storage do |root|
+        stored_file.receive_upload!(sent_file("first bytes"))
+
+        expect do
+          expect { stored_file.receive_upload!(sent_file("second bytes")) }.to raise_error(StoredFile::Sealing::NotAwaitingUpload)
+        end.not_to change { kept(root) }
+        expect(opened(stored_file.reload)).to eq("first bytes")
+      end
+    end
+
+    it "keeps the upload that landed while this one was being sealed, and closes its own sealed file" do
+      stored_file = create(:stored_file)
+      sent = sent_file("later bytes")
+      landed = false
+      made = temporary_files_made
+      once_sealed do
+        next if landed
+
+        landed = true
+        StoredFile.find(stored_file.id).receive_upload!(StringIO.new("earlier bytes"))
+      end
+
+      expect { stored_file.receive_upload!(sent) }.to raise_error(StoredFile::Sealing::NotAwaitingUpload)
+
+      expect(opened(stored_file.reload)).to eq("earlier bytes")
+      expect(made.sole).to be_closed
+    end
+
+    it "refuses a file claimed while its upload was being sealed, leaving the claim as it was" do
+      stored_file = create(:stored_file)
+      holder = create(:document)
+      sent = sent_file("plain bytes")
+      once_sealed { StoredFile.find(stored_file.id).claim!(holder:) }
+
+      expect { stored_file.receive_upload!(sent) }.to raise_error(StoredFile::Sealing::NotAwaitingUpload)
+
+      expect(stored_file.reload).to have_attributes(state: "processing", holder:, original_key_fingerprint: nil)
+      expect(stored_file.upload).not_to be_attached
+    end
+
+    it "takes the upload off again when storage refuses its bytes, so the next send is taken whole" do
+      stored_file = create(:stored_file)
+      made = temporary_files_made
+
+      with_own_storage do |root|
+        refuse_sealed_bytes
+        perform_enqueued_jobs { expect { stored_file.receive_upload!(sent_file("first bytes")) }.to raise_error(Errno::ENOSPC) }
+
+        refused = StoredFile.find(stored_file.id)
+        expect(refused).to have_attributes(state: "waiting", original_key_fingerprint: nil)
+        expect(refused).to be_awaiting_upload
+        expect([ ActiveStorage::Blob.count, ActiveStorage::Attachment.count, files_under(root).size ]).to eq([ 0, 0, 0 ])
+        expect(made.select { it.path.nil? }).to all(be_closed)
+
+        accept_sealed_bytes
+        refused.receive_upload!(sent_file("second bytes"))
+        expect(opened(refused.reload)).to eq("second bytes")
+      end
+    end
+
+    it "still raises why storage refused the bytes when the upload can't be taken off" do
+      stored_file = create(:stored_file)
+      refuse_sealed_bytes
+      allow(StoredFile).to receive(:find).and_raise(ActiveRecord::StatementTimeout)
+      allow(Rails.error).to receive(:report)
+
+      expect { stored_file.receive_upload!(sent_file("plain bytes")) }.to raise_error(Errno::ENOSPC)
+
+      expect(Rails.error).to have_received(:report).with(an_instance_of(ActiveRecord::StatementTimeout), hash_including(handled: true))
+    end
+  end
+
   describe "#opened_upload" do
     it "opens the sealed upload" do
       stored_file = seal_new("plain bytes").reload
