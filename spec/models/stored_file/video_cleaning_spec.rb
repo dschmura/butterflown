@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # What a video keeps after cleaning: its picture upright in H.264 and one sound in AAC, in an MP4 bounded by frames, and nothing else.
-RSpec.describe StoredFile::VideoCleaning, skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH (on GitHub Actions their absence fails)") do
+RSpec.describe StoredFile::VideoCleaning, media_tools: %w[ffmpeg ffprobe exiftool perl] do
   before(:context) do
     @clips = Dir.mktmpdir("clips")
     system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, @clips, out: File::NULL, exception: true)

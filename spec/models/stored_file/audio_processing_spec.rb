@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # A recording's way from upload to ready, through the real ffmpeg the audio fixtures are made with.
-RSpec.describe StoredFile, "processing a recording", skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe and exiftool must be on the PATH") do
+RSpec.describe StoredFile, "processing a recording", media_tools: %w[ffmpeg ffprobe exiftool] do
   include StoredFileFixtures
   include ActiveJob::TestHelper
 

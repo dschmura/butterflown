@@ -4,7 +4,7 @@ require "rails_helper"
 
 # A recording added in the editor, cleaned through the real ffmpeg, and read back; see /docs/developer/stored-files.
 RSpec.describe "A recording in a saved document", type: :system,
-               skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe and exiftool must be on the PATH") do
+               media_tools: %w[ffmpeg ffprobe exiftool] do
   include EditorFilePicks
 
   before(:context) do
