@@ -21,7 +21,7 @@ RSpec.describe StoredFile do
       writer = create(:user)
       StoredFile::VIDEOS_WAITING_LIMIT.times { video_copy(copied_by: writer) }
 
-      expect(StoredFile.videos_waiting_full?(writer)).to be(true)
+      expect(StoredFile.waiting_full?(writer, "video")).to be(true)
     end
 
     it "counts a writer's own upload and their copy together" do
@@ -29,14 +29,14 @@ RSpec.describe StoredFile do
       create(:stored_file, kind: "video", uploader: writer, state: "waiting")
       video_copy(copied_by: writer)
 
-      expect(StoredFile.videos_waiting_full?(writer)).to be(true)
+      expect(StoredFile.waiting_full?(writer, "video")).to be(true)
     end
 
     it "never counts a copy against the source's uploader, so others pasting their video cannot block their uploads" do
       uploader = create(:user)
       StoredFile::VIDEOS_WAITING_LIMIT.times { video_copy(copied_by: create(:user), uploader:) }
 
-      expect(StoredFile.videos_waiting_full?(uploader)).to be(false)
+      expect(StoredFile.waiting_full?(uploader, "video")).to be(false)
     end
 
     it "counts no copy that is ready or failed" do
@@ -44,7 +44,7 @@ RSpec.describe StoredFile do
       video_copy(copied_by: writer, state: "ready")
       video_copy(copied_by: writer, state: "failed")
 
-      expect(StoredFile.videos_waiting_full?(writer)).to be(false)
+      expect(StoredFile.waiting_full?(writer, "video")).to be(false)
     end
 
     it "refuses a writer's next video copy at its insert once they have the limit waiting, storing nothing" do

@@ -133,7 +133,7 @@ RSpec.describe StoredFile do
   it "never answers that no one's videos fill the queue, however many wait" do
     2.times { uploaded_video(uploader: nil) }
 
-    expect(StoredFile.videos_waiting_full?(nil)).to be(false)
+    expect(StoredFile.waiting_full?(nil, "video")).to be(false)
   end
 
   it "keeps caption types out of what the document upload route takes, and takes audio and video" do
