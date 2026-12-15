@@ -25,21 +25,25 @@ RSpec.describe "Project stored file uploads", type: :request do
                            content_type: "image/png" }.merge(overrides) }
   end
 
+  def send_to_answered_address(bytes)
+    sending = response.parsed_body.fetch("direct_upload")
+    put sending["url"], params: bytes, headers: sending["headers"]
+  end
+
   def expect_no_blob_or_stored_file_created
     counts = -> { [ ActiveStorage::Blob.count, StoredFile.count ] }
     expect { yield }.not_to change(&counts)
   end
 
-  it "creates a waiting image held by the uploader and workspace, named upload, and answers its attachable_sgid" do
+  it "creates a waiting image held by the uploader and workspace, with no blob, and answers its attachable_sgid" do
     user, project = project_with(role: "editor")
     sign_in(user)
 
-    upload(project)
+    expect { upload(project) }.not_to change(ActiveStorage::Blob, :count)
 
-    stored_file = StoredFile.last
+    stored_file = StoredFile.sole
     expect(stored_file).to have_attributes(state: "waiting", kind: "image", uploader: user, workspace: project.workspace)
-    expect(stored_file.upload.blob.filename.to_s).to eq("upload")
-    expect(stored_file.upload.blob.metadata).to include("identified" => true, "analyzed" => true)
+    expect(stored_file).to be_awaiting_upload
     expect(response.parsed_body["attachable_sgid"]).to eq(stored_file.attachable_sgid)
   end
 
@@ -58,7 +62,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     expect(response.parsed_body["error"]).to eq(StoredFiles.turned_off_sentence(:audio))
   end
 
-  it "answers the preview path and the stored file's signed id, never the blob's" do
+  it "answers the preview path and the stored file's signed id" do
     user, project = project_with(role: "editor")
     sign_in(user)
 
@@ -68,17 +72,56 @@ RSpec.describe "Project stored file uploads", type: :request do
     signed_id = response.parsed_body["signed_id"]
     expect(StoredFile.find_signed(signed_id, purpose: :stored_file)).to eq(stored_file)
     expect(response.parsed_body["url"]).to eq(stored_file_preview_path(signed_id))
-    expect(response.body).not_to include(stored_file.upload.blob.signed_id)
   end
 
-  it "answers the parent's direct upload url and headers" do
+  it "answers what the editor reads and nothing else: no blob's id, key or service" do
     user, project = project_with(role: "editor")
     sign_in(user)
 
-    upload(project)
+    upload(project, filename: "board-minutes.pdf", content_type: "application/pdf", byte_size: 2.megabytes)
 
-    expect(response.parsed_body.dig("direct_upload", "url")).to be_present
-    expect(response.parsed_body.dig("direct_upload", "headers")).to be_present
+    answer = response.parsed_body
+    expect(answer.keys).to contain_exactly("attachable_sgid", "signed_id", "url", "filename", "content_type", "byte_size", "previewable", "direct_upload")
+    expect(answer).to include("filename" => "upload", "content_type" => "application/pdf", "byte_size" => 2.megabytes, "previewable" => false)
+  end
+
+  it "answers the app's own address for the bytes, signed with what was declared" do
+    user, project = project_with(role: "editor")
+    sign_in(user)
+
+    upload(project, byte_size: 11)
+
+    address = URI.parse(response.parsed_body.dig("direct_upload", "url"))
+    declared = StoredFile::DeclaredUpload.from_token(Rack::Utils.parse_query(address.query)["token"])
+    expect(address.path).to eq(stored_file_upload_path)
+    expect(declared).to have_attributes(stored_file_id: StoredFile.sole.id, byte_size: 11, checksum: checksum_of("photo bytes"))
+    expect(response.parsed_body.dig("direct_upload", "headers")).to eq("Content-Type" => "image/png")
+  end
+
+  it "takes the bytes the stock client then sends to that address, sealed" do
+    user, project = project_with(role: "editor")
+    sign_in(user)
+    upload(project, byte_size: 11)
+
+    send_to_answered_address("photo bytes")
+
+    expect(response).to have_http_status(:no_content)
+    expect(StoredFile.sole.opened_upload.read).to eq("photo bytes")
+  end
+
+  it "drops an upload that arrives after its file was claimed, which then fails as having none" do
+    user, project = project_with(role: "editor")
+    document = create(:resource, project:, created_by: user, resourceable: create(:document)).resourceable
+    sign_in(user)
+    upload(project, byte_size: 11)
+    address = response.parsed_body
+    document.write(%(<action-text-attachment sgid="#{address["attachable_sgid"]}"></action-text-attachment>), by: user, workspace: project.workspace)
+
+    send_to_answered_address("photo bytes")
+    StoredFile.sole.then { it.process(it.revision) }
+
+    expect(response).to have_http_status(:conflict)
+    expect(StoredFile.sole).to have_attributes(state: "failed", failure: "no_upload", holder: document)
   end
 
   it "accepts an image declared at the configured image size" do
@@ -152,7 +195,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
   end
 
-  it "creates a waiting PDF held by the uploader and workspace, named upload, and answers as it does for an image" do
+  it "creates a waiting PDF held by the uploader and workspace, and answers as it does for an image" do
     user, project = project_with(role: "editor")
     sign_in(user)
 
@@ -161,10 +204,9 @@ RSpec.describe "Project stored file uploads", type: :request do
     stored_file = StoredFile.last
     signed_id = response.parsed_body["signed_id"]
     expect(stored_file).to have_attributes(state: "waiting", kind: "pdf", uploader: user, workspace: project.workspace)
-    expect(stored_file.upload.blob.filename.to_s).to eq("upload")
     expect(response.parsed_body).to include("attachable_sgid" => stored_file.attachable_sgid, "url" => stored_file_preview_path(signed_id))
     expect(StoredFile.find_signed(signed_id, purpose: :stored_file)).to eq(stored_file)
-    expect(response.body).not_to include(stored_file.upload.blob.signed_id, "board-minutes")
+    expect(response.body).not_to include("board-minutes")
   end
 
   it "accepts a PDF declared at the configured PDF size" do
@@ -310,7 +352,7 @@ RSpec.describe "Project stored file uploads", type: :request do
   end
 
   describe "a recording" do
-    it "creates a waiting audio file for an MP3 declared audio/mpeg, named upload" do
+    it "creates a waiting audio file for an MP3 declared audio/mpeg, named upload in the answer" do
       user, project = project_with(role: "editor")
       sign_in(user)
 
@@ -319,11 +361,11 @@ RSpec.describe "Project stored file uploads", type: :request do
       stored_file = StoredFile.last
       expect(response).to have_http_status(:ok)
       expect(stored_file).to have_attributes(state: "waiting", kind: "audio", uploader: user, workspace: project.workspace)
-      expect(stored_file.upload.blob.filename.to_s).to eq("upload")
+      expect(response.parsed_body["filename"]).to eq("upload")
       expect(response.body).not_to include("standup")
     end
 
-    it "creates a waiting audio file for a WAV declared audio/wav, stored under the type Marcel knows" do
+    it "creates a waiting audio file for a WAV declared audio/wav, answered under the type Marcel knows" do
       user, project = project_with(role: "editor")
       sign_in(user)
 
@@ -331,18 +373,18 @@ RSpec.describe "Project stored file uploads", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(StoredFile.last).to have_attributes(kind: "audio", state: "waiting")
-      expect(StoredFile.last.upload.blob.content_type).to eq("audio/x-wav")
+      expect(response.parsed_body["content_type"]).to eq("audio/x-wav")
     end
 
     StoredFile::AUDIO_TYPE_ALIASES.each do |declared, canonical|
-      it "stores a recording a browser declares as #{declared} under #{canonical}" do
+      it "answers a recording a browser declares as #{declared} under #{canonical}" do
         user, project = project_with(role: "editor")
         sign_in(user)
 
         upload(project, filename: "a", content_type: declared, byte_size: 1.kilobyte)
 
         expect(StoredFile.last).to have_attributes(kind: "audio", state: "waiting")
-        expect(StoredFile.last.upload.blob.content_type).to eq(canonical)
+        expect(response.parsed_body["content_type"]).to eq(canonical)
       end
     end
 
@@ -444,7 +486,7 @@ RSpec.describe "Project stored file uploads", type: :request do
   describe "a video" do
     def videos_waiting_for(user, project) = 2.times { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace, state: "processing") }
 
-    it "creates a waiting video for an MP4 declared video/mp4, named upload, while the app has video on" do
+    it "creates a waiting video for an MP4 declared video/mp4, named upload in the answer, while the app has video on" do
       user, project = project_with(role: "editor")
       switch_video_on
       sign_in(user)
@@ -454,7 +496,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       stored_file = StoredFile.last
       expect(response).to have_http_status(:ok)
       expect(stored_file).to have_attributes(state: "waiting", kind: "video", uploader: user, workspace: project.workspace)
-      expect(stored_file.upload.blob.filename.to_s).to eq("upload")
+      expect(response.parsed_body["filename"]).to eq("upload")
       expect(response.body).not_to include("walkthrough")
     end
 
@@ -519,6 +561,19 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
 
       expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
+    end
+
+    it "counts videos declared and not sent yet, so a third is refused before any bytes are" do
+      user, project = project_with(role: "editor")
+      switch_video_on
+      sign_in(user)
+      declare = -> { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
+      StoredFile::VIDEOS_WAITING_LIMIT.times { declare.call }
+
+      expect_no_blob_or_stored_file_created(&declare)
+
+      expect(StoredFile.all).to all(be_awaiting_upload)
       expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
     end
 
