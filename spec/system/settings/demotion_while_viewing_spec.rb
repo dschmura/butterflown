@@ -23,7 +23,7 @@ RSpec.describe "Settings hub — demotion while viewing", type: :system do
     member = create(:user)
     member_membership = create(:membership, :admin, user: member, workspace: workspace)
     viewer_role = Role.find_or_create_by!(slug: "viewer", workspace_id: nil) { |r| r.name = "Viewer" }
-    sign_in_via_form(member)
+    sign_in_via_cookie(member)
     visit workspace_members_path(workspace)
 
     within(sidebar_selector) do

@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Form draft isolation", type: :system do
   it "keeps two forms on one page isolated" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit "/draft_harness"
     fill_in "Title", with: "Main only"
     wait_for_draft("harness-main")
@@ -21,7 +21,7 @@ RSpec.describe "Form draft isolation", type: :system do
   it "hides and sweeps user A's draft when user B signs in on the same browser" do
     user = create(:user)
     other = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit "/draft_harness"
     fill_in "Title", with: "User A private"
     wait_for_draft("harness-main")
@@ -33,7 +33,7 @@ RSpec.describe "Form draft isolation", type: :system do
     click_button I18n.t("navigation.sign_out")
     expect(page).to have_current_path(new_session_path)
 
-    sign_in_via_form(other)
+    sign_in_via_cookie(other)
     # The connect-time foreign-scope sweep only runs inside form-draft
     # controller#connect — visiting a draft-enabled page as B is what
     # triggers it (the sign-in/callback pages carry no form-draft controller).
@@ -50,7 +50,7 @@ RSpec.describe "Form draft isolation", type: :system do
 
   it "expires drafts after the window (Date.now override, not timing races)" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit "/draft_harness"
     fill_in "Title", with: "Old draft"
     wait_for_draft("harness-main")
@@ -71,7 +71,7 @@ RSpec.describe "Form draft isolation", type: :system do
 
   it "disarms a stale tab when the draft is cleared in another tab" do
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit "/draft_harness"
     fill_in "Title", with: "Two tabs"
     wait_for_draft("harness-main")
@@ -96,7 +96,7 @@ RSpec.describe "Form draft isolation", type: :system do
     user = create(:user)
     # Pure fallback-chain contract via the harness ids (kept alongside the
     # concrete real-form proof below).
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit "/draft_harness"
     expect(page.evaluate_script("window.formDraftHarness.draftKeyFor(document.querySelector('#harness-main'), '')")).to eq("harness-main")
     expect(page.evaluate_script("window.formDraftHarness.draftKeyFor(document.querySelector('#harness-mini'), '')")).to eq("harness-mini")
@@ -113,7 +113,7 @@ RSpec.describe "Form draft isolation", type: :system do
     workspace = user.personal_workspace
     existing_project = create(:project, workspace: workspace, created_by: user, name: "Existing Project")
 
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit new_workspace_project_path(workspace)
     fill_in I18n.t("workspaces.projects.new.name_label"), with: "Draft-only project name"
     wait_for_draft("new_project")

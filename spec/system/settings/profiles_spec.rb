@@ -6,7 +6,7 @@ RSpec.describe "Account profile — identity picker", type: :system do
   end
 
   def sign_in_and_open_profile(user = create(:user))
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit edit_settings_profile_path
     user
   end

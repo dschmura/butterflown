@@ -8,7 +8,7 @@ RSpec.describe "Uploading into the document editor", type: :system do
     user = create(:user)
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit new_workspace_project_resource_path(workspace, project)
     attach_through_editor("details.jpg", "image/jpeg")
@@ -21,7 +21,7 @@ RSpec.describe "Uploading into the document editor", type: :system do
     user = create(:user)
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit new_workspace_project_resource_path(workspace, project)
     attach_through_editor("sample.pdf", "application/pdf")

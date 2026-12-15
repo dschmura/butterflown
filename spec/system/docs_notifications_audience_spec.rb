@@ -6,7 +6,7 @@ RSpec.describe "Docs notifications audience", type: :system do
   it "renders both notifications docs and a developer-mode index AAA-clean in both themes" do
     reader = create(:user)
     reader.create_preferences!(docs_mode: "developer")
-    sign_in_via_form(reader)
+    sign_in_via_cookie(reader)
 
     visit "/docs"
     expect(page).to have_link("Notifications — Technical Reference")

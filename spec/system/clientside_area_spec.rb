@@ -21,7 +21,7 @@ RSpec.describe "Client area", type: :system do
     project = create(:client_access, user: client).project
     create_shared_resource(project)
     create_internal_resource(project)
-    sign_in_via_form(client)
+    sign_in_via_cookie(client)
 
     visit clientside_project_path(project)
 
@@ -35,7 +35,7 @@ RSpec.describe "Client area", type: :system do
     project = create(:client_access, user: client).project
     shared_resource = create_shared_resource(project)
     create_internal_resource(project)
-    sign_in_via_form(client)
+    sign_in_via_cookie(client)
 
     visit clientside_project_resource_path(project, shared_resource)
 

@@ -6,7 +6,7 @@ RSpec.describe "A stored file's details page", type: :system do
   def owner_on_the_details_page(details: { "taken_at" => "2026-05-04T10:20:30+02:00", "gps_latitude" => 51.5, "keywords" => %w[shore dusk] })
     stored_file = ready_stored_file
     stored_file.update!(details:)
-    sign_in_via_form(stored_file.uploader)
+    sign_in_via_cookie(stored_file.uploader)
     visit stored_file_details_path(stored_file.signed_id(purpose: :stored_file))
     stored_file
   end

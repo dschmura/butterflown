@@ -12,7 +12,7 @@ RSpec.describe "Resources index", type: :system do
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
     create(:resource, project: project, title: "Kickoff notes")
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit workspace_project_resources_path(workspace, project)
     expect(page).to have_link("Kickoff notes")

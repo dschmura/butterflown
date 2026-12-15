@@ -9,7 +9,7 @@ RSpec.describe "Lexxy editor aria contract", type: :system do
     user = create(:user)
     workspace = user.workspaces.sole
     project = create(:project, workspace: workspace, created_by: user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     # Document#write is the dependency, not the subject: this spec proves only how a body error reaches the editor.
     allow_any_instance_of(Document).to receive(:write) { |doc| doc.tap { doc.errors.add(:body, "is too plain") } }

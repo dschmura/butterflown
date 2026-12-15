@@ -18,7 +18,7 @@ RSpec.describe "Mobile workspace switcher — content column", type: :system, js
 
   # Starts on the personal workspace so picking another one is a real navigation.
   def sign_in_on_phone(user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     cdp_resize(375, 667)
     user.reload
     visit workspace_path(user.personal_workspace)

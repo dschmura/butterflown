@@ -7,7 +7,7 @@ require "rails_helper"
 RSpec.describe "Form drafts on a Lexxy-backed resource form", type: :system do
   def sign_in_member_with_project
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     create(:project, workspace: user.workspaces.sole, created_by: user)
   end
 

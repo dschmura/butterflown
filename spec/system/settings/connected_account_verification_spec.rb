@@ -10,7 +10,7 @@ RSpec.describe "Connected account verification", type: :system do
   it "renders the confirmation accessibly in both themes and verifies nothing on GET" do
     user = create(:user)
     auth = unverified_google_authentication(user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     token = auth.generate_token_for(:email_verification)
     visit settings_connected_account_verification_path(token: token)
 
@@ -27,7 +27,7 @@ RSpec.describe "Connected account verification", type: :system do
   it "verifies via keyboard activation and shows the in-document success banner on the index" do
     user = create(:user)
     auth = unverified_google_authentication(user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     token = auth.generate_token_for(:email_verification)
     visit settings_connected_account_verification_path(token: token)
 
