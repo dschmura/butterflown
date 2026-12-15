@@ -24,13 +24,11 @@ module StoredFilesMediaCommand
 
   FLAGS = %w[
     -map -map_metadata -map_chapters -fflags -c:a -c:v -b:a -ac -ar -t -vf -r -pix_fmt -profile:v -crf -preset -movflags -frames:v
-    -ss -metadata -f -a53cc -maxrate -bufsize
+    -metadata -f -a53cc -maxrate -bufsize
   ].freeze
   SWITCHES = %w[-dn -sn -an -vn].freeze
   FILTERS = %w[scale zscale tonemap format fps transpose setsar sidedata].freeze
   FORMATS = %w[mp4 ipod mp3 webvtt image2 wav].freeze
-  # A seek is a plain count of seconds, never a timestamp, an expression or a negative.
-  SECONDS = /\A\d+(?:\.\d+)?\z/
   PROTOCOL = /(?:\A|[=,])(?:concat|file|pipe|subfile|data):/i
   # Fixes ffmpeg's decoding and encoding thread count whatever the host's cores; by default the count grows with them.
   THREADS = %w[-threads 2].freeze
@@ -92,7 +90,6 @@ module StoredFilesMediaCommand
 
     case flag
     when "-f" then FORMATS.include?(value)
-    when "-ss" then value.match?(SECONDS)
     when "-a53cc" then value == "0"
     when "-vf" then filters?(value)
     else true
