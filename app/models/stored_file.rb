@@ -78,12 +78,13 @@ class StoredFile < ApplicationRecord
 
   def self.canonical_content_type(declared) = AUDIO_TYPE_ALIASES.fetch(declared, declared)
 
-  # In any workspace: a kind's queue is shared by them all. See /docs/developer/stored-files.
-  # Nobody is never full: a re-homed file has no uploader, and no user can make one, so it is exempt.
-  def self.waiting_full?(user, kind)
+  # In any workspace; nobody is never full, so a re-homed file with no uploader is exempt. See /docs/developer/stored-files.
+  # A claim counts only `processing`, so one save's claims count against each other.
+  def self.waiting_full?(user, kind, claiming: false)
     return false unless user
 
-    queued = where(kind:).where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
+    counted = claiming ? where(state: "processing") : where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
+    queued = where(kind:).merge(counted)
     queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= WAITING_LIMITS.fetch(kind)
   end
 
