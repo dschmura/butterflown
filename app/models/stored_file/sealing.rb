@@ -13,20 +13,26 @@ class StoredFile < ApplicationRecord
     end
 
     # Replaces any upload the file has; the earlier one is purged once this commits, and kept if it rolls back.
-    # Before the outermost commit, never reload this file or save its row through another instance: the sealed bytes would be lost.
     def seal_upload!(io)
       raise ArgumentError, "stored file is not saved, so it has no id to seal to" unless persisted?
 
       sealed = sealed_bytes(io)
       transaction do |current|
-        current.after_commit { sealed.close }
         current.after_rollback { sealed.close }
-        update!(upload: { io: sealed, **SEALED_UPLOAD }, original_key_fingerprint: Original.fingerprint(Original.key))
+        blob = ActiveStorage::Blob.build_after_unfurling(io: sealed, **SEALED_UPLOAD)
+        # Written by the transaction, not by Active Storage's callback on this instance, which a reload or another instance loses.
+        # A blob replaced before the commit is already being purged, so writing it would leave a file with no row.
+        current.after_commit do
+          blob.upload_without_unfurling(sealed) if blob.attachments.exists?
+        ensure
+          sealed.close
+        end
+        update!(upload: blob, original_key_fingerprint: Original.fingerprint(Original.key))
       end
       self
     end
 
-    def upload_sealed? = upload.attached? && upload.content_type == Original::STORED_AS[:content_type]
+    def upload_sealed? = original_key_fingerprint.present? && upload.attached? && upload.content_type == Original::STORED_AS[:content_type]
 
     private
 

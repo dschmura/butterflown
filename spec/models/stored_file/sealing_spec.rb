@@ -191,6 +191,46 @@ RSpec.describe StoredFile do
       expect(made.sole.path).to be_nil
     end
 
+    { "the file is reloaded" => ->(stored_file) { stored_file.reload },
+      "the file is locked" => ->(stored_file) { stored_file.with_lock { stored_file.update!(position: 2) } },
+      "its row is updated through another instance" => ->(stored_file) { StoredFile.find(stored_file.id).update!(position: 2) },
+      "its row is touched through another instance" => ->(stored_file) { StoredFile.find(stored_file.id).touch } }.each do |change, apply|
+      it "stores the bytes when #{change} before the outer commit" do
+        stored_file = StoredFile.transaction { seal_new("plain bytes").tap(&apply) }
+
+        expect(opened(StoredFile.find(stored_file.id))).to eq("plain bytes")
+      end
+    end
+
+    it "has the bytes in storage by the time a job queued in the same transaction is enqueued" do
+      adapter = StoredFile::ProcessJob.queue_adapter
+      stored_at_enqueue = []
+      allow(adapter).to receive(:enqueue).and_wrap_original do |original, job|
+        if job.is_a?(StoredFile::ProcessJob)
+          blob = job.arguments.first.upload.blob
+          stored_at_enqueue << blob.service.exist?(blob.key)
+        end
+        original.call(job)
+      end
+
+      StoredFile.transaction { seal_new("plain bytes").tap { StoredFile::ProcessJob.perform_later(it, it.revision) } }
+
+      expect(stored_at_enqueue).to eq([ true ])
+    end
+
+    it "raises when storage refuses the bytes after the commit, closing the temporary file and queueing no job" do
+      uploader = create(:user)
+      made = temporary_files_made
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(Errno::ENOSPC)
+
+      expect do
+        StoredFile.transaction { seal_from_disk(uploader:).tap { StoredFile::ProcessJob.perform_later(it, it.revision) } }
+      end.to raise_error(Errno::ENOSPC)
+
+      expect(made.sole).to be_closed
+      expect(StoredFile::ProcessJob).not_to have_been_enqueued
+    end
+
     it "refuses a recording past its uploader's waiting cap, keeping nothing" do
       uploader = create(:user)
       StoredFile::VIDEOS_WAITING_LIMIT.times { seal_new("video bytes", kind: "video", uploader:) }
@@ -250,6 +290,20 @@ RSpec.describe StoredFile do
       expect(stored_file.original_key_fingerprint).to eq(fingerprint)
     end
 
+    it "stores only the last bytes when a file is sealed twice in one transaction" do
+      uploader = create(:user)
+
+      with_own_storage do |root|
+        perform_enqueued_jobs do
+          StoredFile.transaction { seal_new("first bytes", uploader:).seal_upload!(StringIO.new("second bytes")) }
+        end
+
+        expect(opened(StoredFile.last)).to eq("second bytes")
+        expect(ActiveStorage::Blob.count).to eq(1)
+        expect(files_under(root).size).to eq(1)
+      end
+    end
+
     it "refuses a file not saved yet, which has no id to bind the seal to" do
       stored_file = build(:stored_file)
 
@@ -267,6 +321,22 @@ RSpec.describe StoredFile do
       raw = create(:stored_file, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type: "image/jpeg", identify: false })
 
       expect(create(:stored_file)).not_to be_upload_sealed
+      expect(raw).not_to be_upload_sealed
+    end
+
+    it "is false for a raw upload that replaces a sealed one, though the fingerprint stays" do
+      stored_file = seal_new("plain bytes")
+
+      stored_file.update!(upload: { io: StringIO.new("raw bytes"), filename: "upload", content_type: "image/jpeg", identify: false })
+
+      expect(stored_file.original_key_fingerprint).to be_present
+      expect(stored_file).not_to be_upload_sealed
+    end
+
+    it "is false for raw bytes declared as the type sealed bytes have" do
+      raw = create(:stored_file, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type: "application/octet-stream", identify: false })
+
+      expect(raw.upload.content_type).to eq("application/octet-stream")
       expect(raw).not_to be_upload_sealed
     end
   end
