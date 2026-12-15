@@ -312,7 +312,7 @@ RSpec.describe "The media cell's operations" do
     poster = with_generated_tone do |_tone, directory|
       video = generated(directory, "video.mp4", "-f", "lavfi", "-i", "testsrc=duration=2:size=16x16:rate=10", "-c:v", "libx264")
       File.open(video, "rb") do |source|
-        File.open(File.join(directory, "poster"), "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: %w[-ss 1 -frames:v 1 -c:v png -f image2]) }
+        File.open(File.join(directory, "poster"), "wb") { ffmpeg_operation.new.perform([ HotCell::Input.new(source) ], [ HotCell::Output.new(it) ], args: %w[-frames:v 1 -c:v png -f image2], seek: 1) }
       end
       File.binread(File.join(directory, "poster"))
     end
