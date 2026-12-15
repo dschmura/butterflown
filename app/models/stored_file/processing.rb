@@ -66,7 +66,7 @@ class StoredFile < ApplicationRecord
         next false if unchanged_by?(edits)
         raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
         refuse_unavailable!
-        refuse_another_video! if kind == "video"
+        refuse_another_waiting! if kind.in?(WAITING_LIMITS)
 
         moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
                           .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: edited_with(edits), processing_started_at: nil, updated_at: Time.current)
@@ -302,8 +302,8 @@ class StoredFile < ApplicationRecord
       StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil) if parent_id.nil? && holder&.holds_one_file_in?(slot)
     end
 
-    # The same count as an upload's, against whoever this video counts against once it is processing again.
-    def refuse_another_video!
+    # The same count as an upload's, against whoever this file counts against once it is processing again.
+    def refuse_another_waiting!
       room_for_another_video
       raise ActiveRecord::RecordInvalid, self if errors.of_kind?(:base, :videos_waiting)
     end
