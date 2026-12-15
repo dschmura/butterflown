@@ -31,6 +31,16 @@ class StoredFile < ApplicationRecord
 
     def fingerprints = keys.map { |candidate| fingerprint(candidate) }
 
+    # Files sealed with a key the app no longer holds. A file with no fingerprint yet was never sealed, so it isn't counted.
+    # An app with no usable key holds none, so every sealed file counts; sealing still raises.
+    def unreadable_count = StoredFile.where.not(original_key_fingerprint: [ nil, *held_fingerprints ]).count
+
+    def held_fingerprints
+      fingerprints
+    rescue ActiveRecord::Encryption::Errors::Configuration
+      []
+    end
+
     # Nonce, then tag, then ciphertext. Bound to its record, so it opens under no other stored file.
     def encrypt(bytes, stored_file_id:)
       cipher, nonce = sealing(stored_file_id)
