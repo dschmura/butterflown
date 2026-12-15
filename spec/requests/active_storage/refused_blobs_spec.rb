@@ -143,13 +143,51 @@ RSpec.describe "Active Storage's stock routes", type: :request do
       expect(response).to have_http_status(:found)
       expect(URI(response.location).path).to end_with("/file.jpg")
     end
+  end
 
-    it "leaves a rich text's attachment that is not an image alone" do
+  describe "for a non-image blob a rich text still embeds, from before stored files" do
+    def embedded(bytes, filename:, content_type:)
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(bytes), filename:, content_type:)
+      create(:document).update!(body: %(<action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+      blob
+    end
+
+    def stock_paths(blob)
+      variation_key = ActiveStorage::Variation.wrap(resize_to_limit: [ 10, 10 ]).key
+      {
+        "blob redirect" => rails_storage_redirect_path(blob),
+        "blob proxy" => rails_storage_proxy_path(blob),
+        "representation redirect" => rails_blob_representation_path(blob.signed_id, variation_key, blob.filename),
+        "representation proxy" => rails_blob_representation_proxy_path(blob.signed_id, variation_key, blob.filename)
+      }
+    end
+
+    def refused_on_every_route?(blob)
+      stock_paths(blob).map { |_name, path| get(path) && response.status }.uniq == [ 404 ]
+    end
+
+    it "refuses a PDF on every stock route" do
+      blob = embedded(fixture_bytes("sample.pdf"), filename: "agenda.pdf", content_type: "application/pdf")
+
+      expect(refused_on_every_route?(blob)).to be(true)
+    end
+
+    it "refuses a recording on every stock route" do
+      blob = embedded("not really audio", filename: "minutes.mp3", content_type: "audio/mpeg")
+
+      expect(refused_on_every_route?(blob)).to be(true)
+    end
+
+    it "refuses a video on every stock route" do
+      blob = embedded("not really video", filename: "tour.mp4", content_type: "video/mp4")
+
+      expect(refused_on_every_route?(blob)).to be(true)
+    end
+
+    it "refuses any other type on every stock route" do
       blob = embedded("Minutes", filename: "minutes.txt", content_type: "text/plain")
 
-      get rails_storage_redirect_path(blob)
-
-      expect(response).to have_http_status(:found)
+      expect(refused_on_every_route?(blob)).to be(true)
     end
   end
 
@@ -158,6 +196,15 @@ RSpec.describe "Active Storage's stock routes", type: :request do
       sign_in(create(:user))
 
       get rails_storage_redirect_path(other_blob)
+
+      expect(response).to have_http_status(:found)
+    end
+
+    it "leaves a PDF that no rich text embeds alone" do
+      sign_in(create(:user))
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(fixture_bytes("sample.pdf")), filename: "agenda.pdf", content_type: "application/pdf")
+
+      get rails_storage_redirect_path(blob)
 
       expect(response).to have_http_status(:found)
     end
