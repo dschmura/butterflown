@@ -12,12 +12,14 @@ RSpec.describe "Videos in a saved document", type: :system do
     resource = create(:resource, project:, title: "Site walk", resourceable: create(:document))
     videos = 3.times.map { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace) }
     nodes = videos.zip([ "Ready clip", nil, nil ]).map { |video, caption| %(<action-text-attachment sgid="#{video.attachable_sgid}"#{%( caption="#{caption}") if caption}></action-text-attachment>) }
+    ready, preparing, failed = videos
+    # Two videos may be processing at once, so the third is added once the others are done.
+    resource.resourceable.write(nodes.values_at(0, 2).join, by: user, workspace: project.workspace)
+    ready.reload.update!(state: "ready", details: { "duration" => 42 }, width: 64, height: 36)
+    failed.reload.update!(state: "failed", failure: "not_cleaned")
     resource.resourceable.write(nodes.join, by: user, workspace: project.workspace)
-    ready, preparing, failed = videos.map(&:reload)
-    ready.update!(state: "ready", details: { "duration" => 42 }, width: 64, height: 36)
     ready_stored_file(parent: ready, workspace: project.workspace, uploader: user, slot: "poster")
     create(:stored_file, parent: ready, workspace: project.workspace, uploader: user, kind: "caption", state: "ready", label: "English", edits: { "shown" => true })
-    failed.update!(state: "failed", failure: "not_cleaned")
     [ user, resource, preparing ]
   end
 
