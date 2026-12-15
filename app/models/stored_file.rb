@@ -34,6 +34,7 @@ class StoredFile < ApplicationRecord
   # A waiting row holds no worker time, and an abandoned upload stays until the sweep, so it counts only this long.
   WAITING_COUNTS_FOR = 1.hour
 
+  include Sealing
   include Processing
   include Poster
   include Holding
@@ -58,11 +59,11 @@ class StoredFile < ApplicationRecord
   normalizes :description, with: ->(text) { Details.text(text) }
 
   validates :kind, inclusion: { in: CONTENT_TYPES_BY_KIND.keys }
-  validates :upload, content_type: { in: ->(record) { CONTENT_TYPES_BY_KIND.fetch(record.kind, []) } }, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
+  validates :upload, content_type: { in: ->(record) { [ *CONTENT_TYPES_BY_KIND.fetch(record.kind, []), Original::STORED_AS[:content_type] ] } }, size: { less_than_or_equal_to: -> { StoredFiles.largest_size + SEALING_ROOM } }
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
   # Counted in the INSERT's own transaction, which SQLite opens IMMEDIATE, so two uploads at once cannot both pass.
-  validate :room_for_another_waiting, on: :create, if: -> { kind.in?(WAITING_LIMITS) && (upload.attached? || copied_by) }
+  validate :room_for_another_waiting, on: :create, if: -> { kind.in?(WAITING_LIMITS) }
 
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
@@ -83,8 +84,10 @@ class StoredFile < ApplicationRecord
   def self.waiting_full?(user, kind, claiming: false)
     return false unless user
 
-    counted = claiming ? where(state: "processing") : where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
-    queued = where(kind:).merge(counted)
+    # Called through a holder's association, a bare `where` would count that holder's files alone.
+    rows = unscoped
+    counted = claiming ? rows.where(state: "processing") : rows.where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
+    queued = counted.where(kind:)
     queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= WAITING_LIMITS.fetch(kind)
   end
 

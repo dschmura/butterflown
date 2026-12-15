@@ -60,8 +60,8 @@ RSpec.describe StoredFile do
       it "counts what is already processing against the claim" do
         project = create(:project)
         limit = StoredFile::WAITING_LIMITS.fetch(kind)
+        waiting = waiting_upload(kind, project:, age: 2.hours)
         create_list(:stored_file, limit, kind:, uploader: project.created_by, state: "processing")
-        waiting = waiting_upload(kind, project:)
 
         document = saved_with(project, [ waiting ])
 
