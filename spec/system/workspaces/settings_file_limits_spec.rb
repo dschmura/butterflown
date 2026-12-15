@@ -35,7 +35,7 @@ RSpec.describe "Workspace file limits", type: :system do
     expect(page).to have_css("input#file_limits_pdf_size_mb[aria-invalid='true']")
     expect(find("input#file_limits_pdf_size_mb")["aria-describedby"]).to start_with("file_limits_pdf_size_mb-error")
     expect(page).to have_field("Largest PDF (MB)", with: megabytes_over_the_pdf_ceiling)
-    expect(page.evaluate_script("document.activeElement.dataset.slot")).to eq("error-summary")
+    expect(page).to have_css("[data-slot='error-summary']", focused: true)
   end
 
   it "passes axe on the settings page with the form filled and refused, in both themes" do

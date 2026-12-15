@@ -17,5 +17,6 @@ shared:
     short_side: 1080
     frames_per_second: 60
   caption:
+    enabled: false
     size: <%= 1.megabyte %>
   sweep_after: <%= 2.days.to_i %>
