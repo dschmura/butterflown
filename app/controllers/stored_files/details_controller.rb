@@ -60,9 +60,9 @@ module StoredFiles
     rescue StoredFile::Processing::Unavailable => refusal
       refuse_pick(pick, refusal.reason == :media_unavailable ? StoredFiles.media_unavailable_sentence(@stored_file.kind) : StoredFiles.turned_off_sentence(@stored_file.kind))
     rescue ActiveRecord::RecordInvalid => error
-      raise unless error.record.errors.of_kind?(:base, :videos_waiting)
+      raise unless error.record.waiting_refused?
 
-      refuse_pick(pick, t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
+      refuse_pick(pick, StoredFile.waiting_sentence(error.record.kind))
     end
 
     # Base ten only, so "0x1" is no number rather than one; an empty track is the one as uploaded.
