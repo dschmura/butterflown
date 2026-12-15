@@ -77,7 +77,7 @@ class StoredFile < ApplicationRecord
     end
 
     # The frame from the cleaned file only, never the upload.
-    def poster_frame_blob(video_path) = picture_blob(video_path) { [ "-ss", poster_seek(video_path).to_s, "-map", "0:v:0" ] }
+    def poster_frame_blob(video_path) = picture_blob(video_path, seek: -> { poster_seek(video_path) }) { [ "-map", "0:v:0" ] }
 
     # The attached picture of the bytes being cleaned, since the cleaned file keeps none; nil when there is none.
     def cover_blob(source_path)
@@ -88,11 +88,12 @@ class StoredFile < ApplicationRecord
     end
 
     # One picture as an unattached PNG blob, from the stream the block picks; nil, reported, when it cannot be made.
-    def picture_blob(path)
+    def picture_blob(path, seek: nil)
       picking = yield or return
+      second = seek&.call
       Tempfile.create([ "picture", ".png" ]) do |frame|
         frame.close
-        MediaTools.ffmpeg(path, frame.path, [ *picking, *MediaCleaning::STRIPPING, "-frames:v", "1", "-c:v", "png", "-f", "image2" ])
+        MediaTools.ffmpeg(path, frame.path, [ *picking, *MediaCleaning::STRIPPING, "-frames:v", "1", "-c:v", "png", "-f", "image2" ], seek: second)
         raise Cleaning::Refused.new(:not_cleaned) if File.zero?(frame.path)
 
         File.open(frame.path, "rb") { |io| ActiveStorage::Blob.create_and_upload!(io:, **POSTER_STORED_AS) }

@@ -49,15 +49,15 @@ class StoredFile < ApplicationRecord
     end
 
     # Writes the cleaned recording to output_path. The args are checked by the cell's own rules wherever they run.
-    def ffmpeg(source_path, output_path, args)
+    def ffmpeg(source_path, output_path, args, seek: nil)
       if StoredFiles::HotCell::Media::Ffmpeg.enabled?
         in_cell do
-          File.open(source_path, "rb") { |source| File.open(output_path, "wb") { StoredFiles::HotCell::Media::Ffmpeg.perform_in_hotcell([ source ], [ it ], { args: }) } }
+          File.open(source_path, "rb") { |source| File.open(output_path, "wb") { StoredFiles::HotCell::Media::Ffmpeg.perform_in_hotcell([ source ], [ it ], { args:, seek: }.compact) } }
         end
         nil
       else
         refuse_in_production
-        local("ffmpeg", DEADLINE) { |command, run| run.call(command.ffmpeg(source_path, output_path, args)) }
+        local("ffmpeg", DEADLINE) { |command, run| run.call(command.ffmpeg(source_path, output_path, args, seek:)) }
         nil
       end
     end
