@@ -84,6 +84,15 @@ RSpec.describe Workspace, type: :model do
       expect(workspace.file_limit(:video, :seconds)).to be(false)
     end
 
+    it "answers false for a file type a fork's own config/stored_files.yml has no section for" do
+      workspace = build(:workspace, file_limits: {})
+      allow(Rails.application).to receive(:config_for).with(:stored_files).and_return(Rails.application.config_for(:stored_files).except(:audio, :video, :caption))
+      allow(StoredFiles).to receive(:config).and_return(StoredFiles.load_config)
+
+      expect(%i[audio video caption].map { workspace.file_limit(it, :size) }).to eq([ false, false, false ])
+      expect(workspace.file_limit(:pdf, :size)).to eq(StoredFiles.config.pdf[:size])
+    end
+
     it "answers a file type's limits again once the app turns it on, from what the workspace kept" do
       workspace = build(:workspace, file_limits: { "video" => { "size" => 5.megabytes } })
       video_on = StoredFiles.config.deep_dup.tap { it.video.enabled = true }
@@ -110,6 +119,15 @@ RSpec.describe Workspace, type: :model do
 
       expect(workspace.file_limit(:pdf, :size)).to eq(StoredFiles.config.pdf[:size])
     end
+  end
+
+  it "answers false for a file type whose section is a heading with nothing under it" do
+    workspace = create(:workspace)
+    sections = Rails.application.config_for(:stored_files).merge(audio: nil)
+    allow(Rails.application).to receive(:config_for).with(:stored_files).and_return(sections)
+    allow(StoredFiles).to receive(:config).and_return(StoredFiles.load_config)
+
+    expect(workspace.file_limit(:audio, :size)).to be(false)
   end
 
   describe "file_limits validation" do
