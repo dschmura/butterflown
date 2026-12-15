@@ -42,7 +42,7 @@ class StoredFile < ApplicationRecord
 
     # For another holder in this file's own workspace; the job reads this file's original and seals it again under the copy's id.
     # Nothing is shown: the source owner chose that for the source's readers. `by`, the writer, is who the video cap counts.
-    def copy_for(holder:, workspace:, by: nil)
+    def copy_for(holder:, workspace:, by:)
       # Not original.attached?, which loads the blob through Attachment's delegate_missing_to.
       raise NotCopyable, "stored file #{id} is not ready with an original" unless state == "ready" && original_attachment
       raise NotCopyable, "stored file #{id} is another workspace's" unless workspace && workspace_id == workspace.id
