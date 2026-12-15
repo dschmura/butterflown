@@ -4,6 +4,8 @@
   <%= link_to t("clientside.area.back"), clientside_project_path(@project),
         class: "text-sm text-interactive hover:underline focus-ring rounded" %>
   <h1 class="mt-4 text-3xl font-bold text-text-heading"><%= @resource.title %></h1>
+  <%# The refresh carries nothing, so this page re-fetches under the client's own access; see /docs/developer/stored-files. %>
+  <%= turbo_stream_from @resource.resourceable %>
   <div class="mt-6 prose max-w-none">
     <%= @resource.resourceable.body %>
   </div>

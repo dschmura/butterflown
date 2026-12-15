@@ -10,7 +10,7 @@ require "rails_helper"
 RSpec.describe "Personal workspace Profile", type: :system do
   def sign_in_personal_user_workspace
     user = create(:user)
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     user.workspaces.kept.sole
   end
 

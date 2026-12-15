@@ -3,6 +3,7 @@ en:
     projects:
       resources:
         invalid_type: "Invalid resource type."
+        rate_limited: "Too many saves in a few minutes. Wait a moment, then save again."
         index:
           title: "Resources"
           new_resource: "New document"

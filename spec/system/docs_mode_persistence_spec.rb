@@ -19,7 +19,7 @@ RSpec.describe "Docs mode persistence (markdowndocs gem)", type: :system do
   it "persists the chosen mode to user_preferences.docs_mode" do
     user = create(:user)
     user.create_preferences!
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
 
     visit "/docs/developer/local-development"
     expect(user.preferences.reload.docs_mode).to be_nil
@@ -38,13 +38,13 @@ RSpec.describe "Docs mode persistence (markdowndocs gem)", type: :system do
   it "survives cookie clears (the cookie path is now backup, not source of truth)" do
     user = create(:user)
     user.create_preferences!
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     user.preferences.update!(docs_mode: "developer")
 
     # Drop all cookies (simulates fresh-browser scenario).
     cdp_clear_cookies
     # Re-establish the session via sign-in.
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     visit "/docs/developer/local-development"
 
     # The switcher reflects the DB-stored mode, not the gem default.

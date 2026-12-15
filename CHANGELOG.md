@@ -4,6 +4,14 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+### Added
+
+- System specs can sign in with `sign_in_via_cookie(user)`, which sets the session cookie without loading a page; `sign_in_via_form` remains for specs about sign-in itself.
+
+### Fixed
+
+- A connected account's "Cancel link" button now carries its visible words in its accessible name ("Cancel link for Google"), so voice-control users can activate it by what they see.
+
 ## v2026.12.09
 
 ### Fixed

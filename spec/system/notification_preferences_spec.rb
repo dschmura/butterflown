@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Notification preferences", type: :system do
   def sign_in_with_preferences
     user = create(:user, password: "SecureP@ssw0rd123!")
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     user.preferences!.update!(timezone: "America/New_York") # one row, never a racing second (#884)
     # Sign-in dispatches a SignInFromNewDeviceNotifier; clearing keeps the
     # bell-tooltip DND test deterministic about the unread count.

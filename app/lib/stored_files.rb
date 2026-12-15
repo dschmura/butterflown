@@ -7,6 +7,9 @@ module StoredFiles
     @config ||= options_from(Rails.application.config_for(:stored_files)).tap { |options| options.sweep_after = options.sweep_after.seconds }
   end
 
+  # The largest size any file type takes, so a stored file holds what a fork's raised ceiling lets through.
+  def largest_size = config.values.grep(Hash).filter_map { it[:size] }.max
+
   def options_from(value)
     return value unless value.is_a?(Hash)
 

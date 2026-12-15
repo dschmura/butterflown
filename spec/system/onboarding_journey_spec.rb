@@ -18,7 +18,7 @@ RSpec.describe "Onboarding journey", type: :system do
   def sign_in_newcomer
     Role.system_default!("owner")
     Role.system_default!("member")
-    create(:user, :with_zero_workspaces).tap { |user| sign_in_via_form(user) }
+    create(:user, :with_zero_workspaces).tap { |user| sign_in_via_cookie(user) }
   end
 
   describe "happy path: workspace → project → invite → project home" do

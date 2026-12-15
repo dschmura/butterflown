@@ -26,4 +26,36 @@ RSpec.describe StoredFilePolicy do
     expect(described_class.new(owner, stored_file).original?).to be(true)
     expect(described_class.new(other, stored_file).original?).to be(false)
   end
+
+  it "lets the file's owner change its details and description" do
+    stored_file = create(:stored_file)
+
+    expect(described_class.new(stored_file.uploader, stored_file).update?).to be(true)
+  end
+
+  it "refuses the change to an owner who may no longer see the file" do
+    workspace = create(:workspace)
+    uploader = add_member(workspace).user
+    logo = create(:stored_file, holder: workspace, workspace:, uploader:)
+    workspace.memberships.find_by!(user: uploader).destroy!
+
+    expect(logo.visible_to?(uploader)).to be(false)
+    expect(described_class.new(uploader, logo).update?).to be(false)
+  end
+
+  it "refuses the change to a reader who may see the file but does not own it" do
+    workspace = create(:workspace)
+    logo = create(:stored_file, holder: workspace, workspace:)
+    reader = add_member(workspace).user
+
+    expect(logo.visible_to?(reader)).to be(true)
+    expect(described_class.new(reader, logo).update?).to be(false)
+  end
+
+  it "refuses the change to everyone, no one signed in included, when the file has no uploader" do
+    stored_file = create(:stored_file, uploader: nil)
+
+    expect(described_class.new(create(:user), stored_file).update?).to be(false)
+    expect(described_class.new(nil, stored_file).update?).to be(false)
+  end
 end

@@ -22,25 +22,37 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
   end
 
   context "authenticated" do
-    it "mints a blob and a signed direct-upload URL for an allowed image type" do
+    it "refuses an image with 422 and no blob, since a document uploads through its project" do
       sign_in(create(:user))
 
       expect {
         post rails_direct_uploads_path, params: { blob: png_args }
-      }.to change { ActiveStorage::Blob.count }.by(1)
+      }.not_to change { ActiveStorage::Blob.count }
 
-      body = response.parsed_body
-      expect(body["signed_id"]).to be_present
-      expect(body.dig("direct_upload", "url")).to be_present
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.type_not_allowed"))
     end
 
-    it "accepts application/pdf (documents are the editor's point)" do
+    it "refuses an SVG with 422 and no blob" do
+      sign_in(create(:user))
+
+      expect {
+        post rails_direct_uploads_path,
+             params: { blob: png_args.merge(filename: "a.svg", content_type: "image/svg+xml") }
+      }.not_to change { ActiveStorage::Blob.count }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "refuses application/pdf with 422 and no blob" do
       sign_in(create(:user))
 
       expect {
         post rails_direct_uploads_path,
              params: { blob: png_args.merge(filename: "a.pdf", content_type: "application/pdf") }
-      }.to change { ActiveStorage::Blob.count }.by(1)
+      }.not_to change { ActiveStorage::Blob.count }
+
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "rejects a disallowed content type with 422 and no blob row" do
@@ -53,18 +65,6 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.type_not_allowed"))
-    end
-
-    it "rejects an over-cap declared byte_size with 422 and no blob row" do
-      sign_in(create(:user))
-
-      expect {
-        post rails_direct_uploads_path,
-             params: { blob: png_args.merge(byte_size: 11.megabytes) }
-      }.not_to change { ActiveStorage::Blob.count }
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["error"]).to be_present
     end
 
     it "rate limits uploads per user" do

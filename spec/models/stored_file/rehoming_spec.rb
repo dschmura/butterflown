@@ -1,0 +1,453 @@
+require "rails_helper"
+
+RSpec.describe StoredFile do
+  include ActiveJob::TestHelper
+  include StoredFileFixtures
+
+  def blob_from_before(bytes = fixture_bytes("gps.jpg"), filename: "chart.jpg", content_type: "image/jpeg")
+    ActiveStorage::Blob.create_and_upload!(io: StringIO.new(bytes), filename:, content_type:)
+  end
+
+  def body_naming(*attachables) = attachables.map { |attachable| ActionText::Attachment.from_attachable(attachable).to_html }.join
+
+  def resource_embedding(*blobs, **attributes)
+    create(:resource, **attributes).tap { |resource| resource.resourceable.update!(body: body_naming(*blobs)) }
+  end
+
+  describe "rehoming" do
+    describe ".rehome_blob!" do
+      it "makes the blob's bytes a processing stored file the document holds, in its workspace, with no uploader" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(stored_file.reload).to have_attributes(holder: resource.resourceable, uploader: nil, workspace: resource.project.workspace,
+                                                      kind: "image", state: "processing")
+        expect(stored_file.upload.download).to eq(fixture_bytes("gps.jpg"))
+        expect(stored_file.upload.filename.to_s).to eq("upload")
+      end
+
+      it "serves the processed file's original to nobody, while its document's readers still see the cleaned file" do
+        project = create(:project, clientside_enabled: true)
+        blob = blob_from_before
+        resource = resource_embedding(blob, project:, status: "published", shared_with_client: true)
+        client = create(:client_access, project:).user
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        stored_file.process(stored_file.revision)
+
+        readers = [ resource.created_by, client ]
+
+        expect(stored_file.reload.state).to eq("ready")
+        expect(readers.map { |reader| stored_file.original_for?(reader) }).to eq([ false, false ])
+        expect(readers.map { |reader| stored_file.visible_to?(reader) }).to eq([ true, true ])
+      end
+
+      it "re-homes a copy pasted from another workspace once the uploading workspace removes its own, with no uploader and no original for anyone" do
+        blob = blob_from_before
+        owner = resource_embedding(blob)
+        pasted_into = resource_embedding(blob)
+        owner.resourceable.update!(body: "<p>The figure is gone</p>")
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: pasted_into.resourceable)
+
+        expect(stored_file.uploader).to be_nil
+        expect([ pasted_into.created_by, owner.created_by ].map { |user| stored_file.original_for?(user) }).to eq([ false, false ])
+      end
+
+      it "re-homes a copy pasted from another workspace once the uploading workspace's rich text is destroyed, with no uploader and no original for anyone" do
+        blob = blob_from_before
+        owner = resource_embedding(blob)
+        pasted_into = resource_embedding(blob)
+        owner.resourceable.body.destroy!
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: pasted_into.resourceable)
+
+        expect(stored_file.uploader).to be_nil
+        expect([ pasted_into.created_by, owner.created_by ].map { |user| stored_file.original_for?(user) }).to eq([ false, false ])
+      end
+
+      it "enqueues processing at the new file's revision" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision)
+      end
+
+      it "returns the same stored file, processed since, and enqueues nothing more, when the same blob is re-homed again for the same document" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        first = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        first.process(first.revision)
+        clear_enqueued_jobs
+
+        again = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(again).to eq(first)
+        expect(again.state).to eq("ready")
+        expect(StoredFile.where(holder: resource.resourceable).count).to eq(1)
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      def named_in(document) = stored_nodes(document).map { |node| GlobalID::Locator.locate_signed(node["sgid"], for: ActionText::Attachable::LOCATOR_NAME) }
+
+      %w[cleaner_unavailable stuck].each do |failure|
+        it "retries the file re-homed earlier that failed as #{failure} in place, so a body naming it still names it" do
+          blob = blob_from_before
+          resource = resource_embedding(blob)
+          failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+          failed.update!(state: "failed", failure:)
+          failed.upload.purge
+          resource.resourceable.update!(body: body_naming(blob, failed))
+          clear_enqueued_jobs
+
+          retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+          expect([ retried.id, retried.state, retried.revision ]).to eq([ failed.id, "processing", failed.revision + 1 ])
+          expect(retried.upload.download).to eq(fixture_bytes("gps.jpg"))
+          expect(named_in(resource.resourceable)).to eq([ blob, failed ])
+          expect(StoredFile::ProcessJob).to have_been_enqueued.with(retried, retried.revision)
+        end
+      end
+
+      it "retries in place a copy that carries the blob it came from, so the body naming the copy still names it" do
+        blob = blob_from_before
+        source = resource_embedding(blob)
+        rehomed = StoredFile.rehome_blob!(blob, holder: source.resourceable)
+        rehomed.process(rehomed.revision)
+        document = create(:resource, project: source.project).resourceable
+        copy = rehomed.reload.copy_for(holder: document, workspace: source.project.workspace)
+        copy.update!(state: "failed", failure: "cleaner_unavailable")
+        document.update!(body: body_naming(copy))
+
+        retried = StoredFile.rehome_blob!(blob, holder: document)
+
+        expect([ retried.id, retried.state ]).to eq([ copy.id, "processing" ])
+        expect(named_in(document)).to eq([ copy ])
+      end
+
+      it "retries nothing, and enqueues nothing, when another caller moved the file on since it was read" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        stale = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        stale.update!(state: "failed", failure: "stuck")
+        StoredFile.where(id: stale.id).update_all(state: "processing", failure: nil, revision: stale.revision + 1)
+        clear_enqueued_jobs
+
+        retried = stale.retry_rehoming(blob)
+
+        expect(retried).to be(false)
+        expect(stale.reload.revision).to eq(stale.revision)
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "leaves the file failed for good on the fourth meeting, once three retries have failed too" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        3.times do
+          stored_file.update!(state: "failed", failure: "stuck")
+          stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        end
+        stored_file.update!(state: "failed", failure: "stuck")
+        clear_enqueued_jobs
+
+        fourth = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect([ fourth.id, fourth.state, fourth.failure ]).to eq([ stored_file.id, "failed", "stuck" ])
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "keeps the file re-homed earlier that processing refused for good, and makes no fresh one" do
+        blob = blob_from_before("notes", filename: "chart.jpg", content_type: "image/jpeg")
+        resource = resource_embedding(blob)
+        refused = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        refused.process(refused.revision)
+        clear_enqueued_jobs
+
+        again = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect([ again, again.state, again.failure ]).to eq([ refused, "failed", "not_allowed" ])
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "makes another document its own stored file from the same blob" do
+        blob = blob_from_before
+        first = resource_embedding(blob)
+        second = resource_embedding(blob, project: first.project)
+        held_by_first = StoredFile.rehome_blob!(blob, holder: first.resourceable)
+
+        held_by_second = StoredFile.rehome_blob!(blob, holder: second.resourceable)
+
+        expect(held_by_second).not_to eq(held_by_first)
+        expect(held_by_second.holder).to eq(second.resourceable)
+      end
+
+      it "makes a PDF blob a PDF stored file" do
+        blob = blob_from_before(fixture_bytes("sample.pdf"), filename: "report.pdf", content_type: "application/pdf")
+        resource = resource_embedding(blob)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(stored_file).to have_attributes(kind: "pdf", state: "processing")
+        expect(stored_file.upload.content_type).to eq("application/pdf")
+      end
+
+      it "refuses a blob that is neither an image nor a PDF, and makes no stored file" do
+        blob = blob_from_before("notes", filename: "notes.txt", content_type: "text/plain")
+        resource = resource_embedding(blob)
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable)
+        expect(StoredFile.count).to eq(0)
+      end
+
+      it "makes an image of an SVG blob, held and processing like any other" do
+        blob = blob_from_before("<svg xmlns='http://www.w3.org/2000/svg'/>", filename: "mark.svg", content_type: "image/svg+xml")
+        resource = resource_embedding(blob)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect([ stored_file.kind, stored_file.state, stored_file.holder ]).to eq([ "image", "processing", resource.resourceable ])
+      end
+
+      it "refuses a holder that is not a document, by name, and makes no stored file" do
+        blob = blob_from_before
+        resource_embedding(blob)
+        user = create(:user)
+
+        expect { StoredFile.rehome_blob!(blob, holder: user) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /only a document/)
+        expect(StoredFile.count).to eq(0)
+      end
+
+      it "refuses a document that is no resource's, which has no workspace" do
+        blob = blob_from_before
+        document = create(:document, body: body_naming(blob))
+
+        expect { StoredFile.rehome_blob!(blob, holder: document) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /no workspace/)
+      end
+
+      it "refuses another document's blob, which this document's saved body does not embed, while that document re-homes it" do
+        blob = blob_from_before
+        owner = resource_embedding(blob)
+        other = resource_embedding(blob_from_before, project: owner.project)
+
+        expect { StoredFile.rehome_blob!(blob, holder: other.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+        expect(StoredFile.rehome_blob!(blob, holder: owner.resourceable).holder).to eq(owner.resourceable)
+      end
+
+      it "refuses a blob embedded nowhere" do
+        blob = blob_from_before
+        resource = create(:resource)
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+        expect(StoredFile.count).to eq(0)
+      end
+
+      it "refuses a blob any other workspace's body embeds, in both workspaces, failing closed" do
+        blob = blob_from_before
+        owner = resource_embedding(blob)
+        pasted_into = resource_embedding(blob)
+
+        expect { StoredFile.rehome_blob!(blob, holder: pasted_into.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+        expect { StoredFile.rehome_blob!(blob, holder: owner.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+      end
+
+      it "refuses a stored file's own blobs, its file and its original, even when a body embeds them, while a blob from before re-homes" do
+        resource = create(:resource)
+        stored_file = ready_stored_file(workspace: resource.project.workspace, holder: create(:resource, project: resource.project).resourceable)
+        legacy = blob_from_before
+        resource.resourceable.update!(body: body_naming(stored_file.file.blob, stored_file.original.blob, legacy))
+        document = resource.resourceable
+
+        expect { StoredFile.rehome_blob!(stored_file.file.blob, holder: document) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+        expect { StoredFile.rehome_blob!(stored_file.original.blob, holder: document) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable)
+        expect(StoredFile.rehome_blob!(legacy, holder: document).holder).to eq(document)
+      end
+
+      it "refuses a blob a rich text that is no document's embeds as well" do
+        blob = blob_from_before
+        ActionText::RichText.create!(record: create(:project), name: "body", body: body_naming(blob))
+        resource = resource_embedding(blob)
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+      end
+
+      it "refuses a blob another kind of record attaches under the same name and id as a body here" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        ActiveStorage::Attachment.insert!({ record_type: "User", record_id: resource.resourceable.body.id, name: "embeds", blob_id: blob.id, created_at: Time.current })
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+      end
+
+      it "refuses a blob embedded by another kind of record's rich text whose id matches a document here" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        now = Time.current
+        ActionText::RichText.insert!({ record_type: "Project", record_id: resource.resourceable.id, name: "body", body: "", created_at: now, updated_at: now })
+        rich_text_id = ActionText::RichText.find_by!(record_type: "Project", record_id: resource.resourceable.id).id
+        ActiveStorage::Attachment.insert!({ record_type: "ActionText::RichText", record_id: rich_text_id, name: "embeds", blob_id: blob.id, created_at: now })
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+      end
+
+      it "refuses a blob another record attaches as well, such as an avatar" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        ActiveStorage::Attachment.create!(record: create(:user), name: "avatar", blob:)
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+      end
+
+      it "still returns the file already made once the document's body no longer embeds the blob, as when an old form is posted again" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        first = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        resource.resourceable.update!(body: body_naming(first))
+
+        again = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(again).to eq(first)
+      end
+
+      it "raises the upload validation, not NotRehomable, for a blob over the largest size a stored file keeps" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        allow(blob).to receive(:download).and_return("x" * (StoredFiles.largest_size + 1))
+
+        expect { StoredFile.rehome_blob!(blob, holder: resource.resourceable) }
+          .to raise_error(ActiveRecord::RecordInvalid)
+        expect(StoredFile.count).to eq(0)
+      end
+
+      it "keeps the blob's own name as the file's filename detail" do
+        blob = blob_from_before(filename: "chart.jpg")
+        resource = resource_embedding(blob)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(stored_file.reload.details).to include("filename" => "chart.jpg")
+      end
+    end
+
+    describe ".legacy_blob" do
+      def node_with(sgid: nil, url: nil)
+        attributes = { "sgid" => sgid, "url" => url, "content-type" => "image/jpeg" }.compact.map { |name, value| %(#{name}="#{value}") }.join(" ")
+        ActionText::Fragment.wrap("<action-text-attachment #{attributes}></action-text-attachment>").find_all("action-text-attachment").sole
+      end
+
+      it "finds the blob a node's sgid names, before its url" do
+        named = blob_from_before
+        elsewhere = blob_from_before
+
+        found = StoredFile.legacy_blob(node_with(sgid: named.attachable_sgid, url: Rails.application.routes.url_helpers.rails_blob_path(elsewhere, only_path: true)))
+
+        expect(found).to eq(named)
+      end
+
+      it "finds the blob by the raw blob address it was uploaded with, when no sgid names one" do
+        blob = blob_from_before
+
+        found = StoredFile.legacy_blob(node_with(url: Rails.application.routes.url_helpers.rails_blob_url(blob, host: "app.example.com")))
+
+        expect(found).to eq(blob)
+      end
+
+      it "finds the blob by the stripping representation address the editor saves, when no sgid names one" do
+        blob = blob_from_before
+
+        found = StoredFile.legacy_blob(node_with(sgid: "not-a-signed-id", url: RichTextImage.path(blob, [ 1024, 768 ])))
+
+        expect(found).to eq(blob)
+      end
+
+      it "finds nothing for a stored file's node, whatever its url says" do
+        stored_file = create(:stored_file)
+
+        found = StoredFile.legacy_blob(node_with(sgid: stored_file.attachable_sgid, url: RichTextImage.path(blob_from_before, [ 1024, 768 ])))
+
+        expect(found).to be_nil
+      end
+
+      it "finds the blob by its address when the sgid names a record that no longer exists" do
+        gone = create(:stored_file)
+        sgid = gone.attachable_sgid
+        gone.destroy!
+        blob = blob_from_before
+
+        found = StoredFile.legacy_blob(node_with(sgid:, url: RichTextImage.path(blob, [ 1024, 768 ])))
+
+        expect(found).to eq(blob)
+      end
+
+      it "finds nothing for an address that is not a blob's" do
+        found = StoredFile.legacy_blob(node_with(url: "/files/preview"))
+
+        expect(found).to be_nil
+      end
+
+      it "finds nothing for a blob route whose signed id names no blob" do
+        found = StoredFile.legacy_blob(node_with(url: "/rails/active_storage/blobs/redirect/not a signed id/chart.jpg"))
+
+        expect(found).to be_nil
+      end
+    end
+
+    describe ".legacy_rows_remaining" do
+      it "counts each document body that still names an image or a PDF blob, once" do
+        pdf = blob_from_before(fixture_bytes("sample.pdf"), filename: "report.pdf", content_type: "application/pdf")
+        create(:document, body: body_naming(blob_from_before, pdf))
+        create(:document, body: body_naming(blob_from_before))
+        create(:document, body: "No files at all")
+
+        remaining = StoredFile.legacy_rows_remaining
+
+        expect(remaining).to eq(2)
+      end
+
+      it "stops counting a document once its node names a stored file instead" do
+        document = create(:document, body: body_naming(blob_from_before))
+        counted_before = StoredFile.legacy_rows_remaining
+        document.update!(body: body_naming(create(:stored_file, holder: document)))
+
+        remaining = StoredFile.legacy_rows_remaining
+
+        expect(counted_before).to eq(1)
+
+        expect(remaining).to eq(0)
+      end
+
+      it "counts only a document's body, which is what re-homing reaches" do
+        ActionText::RichText.create!(record: create(:project), name: "body", body: body_naming(blob_from_before))
+        ActionText::RichText.create!(record: create(:document), name: "summary", body: body_naming(blob_from_before))
+
+        remaining = StoredFile.legacy_rows_remaining
+
+        expect(remaining).to eq(0)
+      end
+
+      it "does not count a body naming only a blob that is never re-homed" do
+        create(:document, body: body_naming(blob_from_before("notes", filename: "notes.txt", content_type: "text/plain")))
+
+        remaining = StoredFile.legacy_rows_remaining
+
+        expect(remaining).to eq(0)
+      end
+    end
+  end
+end

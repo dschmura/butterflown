@@ -8,13 +8,13 @@ require "rails_helper"
 # means adding it here, with the call site that supplies it.
 RSpec.describe "Code smell: every locale interpolation token is supplied" do
   caller_supplied = %w[
-    accepter action added_user_name address app_name cap count current date
-    decliner_email device duration email first_name from hours_remaining initials
+    accepter action added_user_name address app_name cap caption count current date
+    decliner_email device duration email file_type first_name from hours_remaining initials
     invitee_email inviter kind limit link max member metric minutes mode name
     names new_email new_role nickname os percent period phrase project_name
     provider query relative role sender sent shown size skipped summary time title to
     user_name workspace_name zone
-  ]
+  ] # caption: the PDF card's link in app/views/stored_files/_stored_file.html.erb
   # Non-vocabulary tokens a caller supplies; `count` and `name` come from JavaScript.
   js_filled_keys = %w[form_draft.restored_other identity_picker.js.color_announce]
 

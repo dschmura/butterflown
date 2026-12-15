@@ -4,10 +4,15 @@ RSpec.describe StoredFile::ProcessJob do
   include ActiveJob::TestHelper
   include StoredFileFixtures
 
-  def processing_upload(bytes = fixture_bytes("gps.jpg"), content_type: "image/jpeg", **attributes)
-    stored_file = create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(bytes), filename: "upload", content_type:)
-    [ stored_file, stored_file.begin_processing! ]
+  it "pins enqueue_after_transaction_commit, even in an app whose jobs enqueue at once" do
+    app_default = ActiveJob::Base.enqueue_after_transaction_commit
+    ActiveJob::Base.enqueue_after_transaction_commit = false
+
+    after_commit = described_class.enqueue_after_transaction_commit
+
+    expect(after_commit).to be(true)
+  ensure
+    ActiveJob::Base.enqueue_after_transaction_commit = app_default
   end
 
   it "makes a waiting upload ready" do
@@ -38,7 +43,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   it "keeps a PNG with transparency as file.png" do
-    stored_file, revision = processing_upload(fixture_bytes("alpha.png"), content_type: "image/png")
+    stored_file, revision = processing_upload(fixture_bytes("alpha.png"), declared: "image/png")
 
     described_class.perform_now(stored_file, revision)
 
@@ -65,7 +70,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   it "refuses a stored file larger than its ceiling on the stored size, even when the declared size was smaller" do
-    stored_file, revision = processing_upload("\0" * (20.megabytes + 1))
+    stored_file, revision = processing_upload("\0" * (StoredFiles.config.image[:size] + 1))
     stored_file.upload.blob.update_column(:byte_size, 1)
     allow(StoredFile::Cleaning).to receive(:clean_image).and_call_original
 
@@ -75,13 +80,284 @@ RSpec.describe StoredFile::ProcessJob do
     expect(StoredFile::Cleaning).not_to have_received(:clean_image)
   end
 
-  it "fails a PDF closed, since only images are processed so far" do
-    stored_file, revision = processing_upload("%PDF-1.7\n%%EOF\n", content_type: "application/pdf", kind: "pdf")
+  describe "a PDF" do
+    include QpdfHelpers
+
+    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, declared: "application/pdf", kind: "pdf", **attributes)
+
+    it "makes a waiting PDF ready as a cleaned file.pdf, with its original sealed and no sized copies" do
+      stored_file, revision = processing_pdf
+
+      described_class.perform_now(stored_file, revision)
+
+      stored_file.reload
+      aggregate_failures do
+        expect([ stored_file.state, stored_file.original_content_type, stored_file.width, stored_file.height ]).to eq([ "ready", "application/pdf", nil, nil ])
+        expect([ stored_file.file.filename.to_s, stored_file.file.content_type ]).to eq([ "file.pdf", "application/pdf" ])
+        expect(pdf_trailer(stored_file.file.download)).not_to have_key("/Info")
+        expect(StoredFile::Original.decrypt(stored_file.original.download, stored_file_id: stored_file.id)).to eq(sample_pdf)
+        expect(stored_file.file.blob.variant_records).to be_empty
+        expect(stored_file.upload).not_to be_attached
+      end
+    end
+
+    it "reads no details from a PDF, keeping the name its details already hold" do
+      stored_file, revision = processing_pdf(details: { "filename" => "minutes.pdf" })
+      allow(StoredFile::Details).to receive(:extract).and_call_original
+
+      described_class.perform_now(stored_file, revision)
+
+      expect(stored_file.reload.details).to eq("filename" => "minutes.pdf")
+      expect(StoredFile::Details).not_to have_received(:extract)
+    end
+
+    it "fails a PDF that needs a password as locked, and purges its upload" do
+      stored_file, revision = processing_pdf(sample_pdf_with_password)
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "locked" ])
+      expect([ stored_file.upload, stored_file.file, stored_file.original ]).to all(satisfy { |attached| !attached.attached? })
+    end
+
+    it "fails bytes that are not a PDF as not_allowed" do
+      stored_file, revision = processing_pdf(fixture_bytes("gps.jpg"))
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "not_allowed" ])
+    end
+
+    it "fails a PDF qpdf cannot read as not_cleaned" do
+      stored_file, revision = processing_pdf("%PDF-1.7\nnot a pdf at all\n")
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "not_cleaned" ])
+    end
+
+    it "refuses a PDF past the PDF ceiling on the stored size, even when the declared size was smaller, without cleaning it" do
+      stored_file, revision = processing_pdf
+      stored_file.upload.blob.upload(StringIO.new("%PDF-1.7\n" + ("\0" * StoredFiles.config.pdf[:size])))
+      allow(StoredFile::PdfCleaning).to receive(:clean).and_call_original
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "too_large" ])
+      expect(StoredFile::PdfCleaning).not_to have_received(:clean)
+    end
+
+    it "refuses a PDF whose cleaned copy is past its limit as too_large, making and attaching nothing" do
+      holder = create(:user)
+      stored_file, revision = processing_pdf(holder:, uploader: holder)
+      allow(stored_file.holder).to receive(:stored_file_limits).and_return(pdf: { size: 1.kilobyte })
+      grown = StoredFile::Cleaning::Cleaned.new(bytes: "%PDF-1.7\n" + ("\0" * 2.kilobytes), content_type: "application/pdf", extension: "pdf", width: nil, height: nil)
+      allow(StoredFile::PdfCleaning).to receive(:clean).and_return(grown)
+      allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_call_original
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "too_large" ])
+      expect(ActiveStorage::Blob).not_to have_received(:create_and_upload!)
+      expect([ stored_file.upload, stored_file.file, stored_file.original ]).to all(satisfy { |attached| !attached.attached? })
+    end
+
+    it "keeps a PDF processing with its upload, and retries, when the cell fails transiently" do
+      stored_file, revision = processing_pdf
+      allow(StoredFile::PdfCleaning).to receive(:clean).and_raise(HotCell::TransientFailure, "restarting")
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "processing", nil ])
+      expect(stored_file.upload).to be_attached
+      expect(described_class).to have_been_enqueued.with(stored_file, revision)
+    end
+  end
+
+  def cell_header_failing(*failures)
+    cell = Class.new { def self.name = "ActiveStorage::HotCell::Client::Transformers::Image::Vips" }
+    allow(ActiveStorage).to receive(:variant_transformer).and_return(cell)
+    allow(StoredFiles::HotCell::Images::Header).to receive(:perform_in_hotcell).and_raise(*failures)
+  end
+
+  it "keeps the file processing with its upload, and retries, when the cell fails transiently" do
+    stored_file, revision = processing_upload
+    cell_header_failing(HotCell::TransientFailure.new("restarting"))
 
     described_class.perform_now(stored_file, revision)
 
-    expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "not_allowed" ])
+    stored_file.reload
+    expect([ stored_file.state, stored_file.failure ]).to eq([ "processing", nil ])
+    expect(stored_file.upload).to be_attached
+    expect(described_class).to have_been_enqueued.with(stored_file, revision)
+  end
+
+  it "makes the file ready when a retry at the same revision finds the cell back" do
+    stored_file, revision = processing_upload
+    cleanings = 0
+    allow(StoredFile::Cleaning).to receive(:clean_image).and_wrap_original do |clean, *arguments, **options|
+      raise HotCell::TransientFailure, "restarting" if (cleanings += 1) == 1
+
+      clean.call(*arguments, **options)
+    end
+
+    perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+    expect(stored_file.reload.state).to eq("ready")
+    expect(StoredFile::Cleaning).to have_received(:clean_image).twice
+  end
+
+  it "retries a transient failure while making the sized copies" do
+    stored_file, revision = processing_upload
+    transforms = 0
+    allow(ActiveStorage::Transformers::Vips).to receive(:new).and_wrap_original do |transformer, *arguments, **options|
+      raise HotCell::TransientFailure, "full" if (transforms += 1) == 2
+
+      transformer.call(*arguments, **options)
+    end
+
+    described_class.perform_now(stored_file, revision)
+
+    expect(stored_file.reload.state).to eq("processing")
+    expect(stored_file.upload).to be_attached
+    expect(described_class).to have_been_enqueued.with(stored_file, revision)
+  end
+
+  it "fails the file as cleaner_unavailable, and purges its upload, once the last attempt fails transiently" do
+    stored_file, revision = processing_upload
+    cell_header_failing(HotCell::TransientFailure.new("restarting"))
+
+    perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+    stored_file.reload
+    expect([ stored_file.state, stored_file.failure ]).to eq([ "failed", "cleaner_unavailable" ])
     expect(stored_file.upload).not_to be_attached
+    expect(StoredFiles::HotCell::Images::Header).to have_received(:perform_in_hotcell).exactly(5).times
+  end
+
+  it "waits less, across all its retries, than a processing row takes to count as stuck" do
+    stored_file, revision = processing_upload
+    cell_header_failing(HotCell::TransientFailure.new("restarting"))
+    waits = []
+    record_wait = ->(*, payload) { waits << payload[:wait] }
+
+    ActiveSupport::Notifications.subscribed(record_wait, "enqueue_retry.active_job") do
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+    end
+
+    expect(waits.size).to eq(4)
+    expect(waits.sum).to be < 10.minutes.to_i
+    expect(10.minutes).to be < StoredFile::STUCK_AFTER
+  end
+
+  it "fails a permanent cell failure at once, without a retry" do
+    stored_file, revision = processing_upload
+    cell_header_failing(HotCell::PermanentFailure.new("unreadable"))
+
+    described_class.perform_now(stored_file, revision)
+
+    expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "not_cleaned" ])
+    expect(stored_file.upload).not_to be_attached
+    expect(described_class).not_to have_been_enqueued
+  end
+
+  describe "an SVG whose drawing hits the deadline" do
+    def slow_svg_upload = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>), declared: "image/svg+xml")
+
+    def drawings_stopped_at_the_deadline
+      allow(StoredFile::SvgDrawing).to receive(:draw).and_raise(StoredFile::Cleaning::Refused.new(:too_large, deadline: true))
+    end
+
+    it "keeps the file processing with its upload, and retries once after five minutes, on the first deadline" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+
+      waits = []
+      ActiveSupport::Notifications.subscribed(->(*, payload) { waits << payload[:wait] }, "enqueue_retry.active_job") do
+        described_class.perform_now(stored_file, revision)
+      end
+
+      expect(waits.size).to eq(1)
+      expect(waits.first).to be_between(5.minutes.to_i, 6.minutes.to_i)
+      expect(described_class).to have_been_enqueued.with(stored_file, revision)
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "processing", nil ])
+      expect(stored_file.upload).to be_attached
+    end
+
+    it "makes the file ready when the retry draws within the deadline" do
+      stored_file, revision = slow_svg_upload
+      drawings = 0
+      allow(StoredFile::SvgDrawing).to receive(:draw).and_wrap_original do |draw, *arguments, **options|
+        raise StoredFile::Cleaning::Refused.new(:too_large, deadline: true) if (drawings += 1) == 1
+
+        draw.call(*arguments, **options)
+      end
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      expect(stored_file.reload.state).to eq("ready")
+    end
+
+    it "fails the file as too_large, purging its upload, at the second deadline, and never draws a third time" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      stored_file.reload
+      expect([ stored_file.state, stored_file.failure ]).to eq([ "failed", "too_large" ])
+      expect(stored_file.upload).not_to be_attached
+      expect(StoredFile::SvgDrawing).to have_received(:draw).twice
+    end
+
+    it "enqueues the retry behind every first run, and a fresh upload with no priority of its own" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+
+      described_class.perform_later(stored_file, revision)
+      fresh = enqueued_jobs.last
+      clear_enqueued_jobs
+      described_class.perform_now(stored_file, revision)
+
+      expect(fresh["priority"]).to be_nil
+      expect(enqueued_jobs.last["priority"]).to eq(10)
+    end
+
+    it "gives each error its own count: transient failures between deadlines draw at most six times, then fail too_large" do
+      stored_file, revision = slow_svg_upload
+      drawings = 0
+      allow(StoredFile::SvgDrawing).to receive(:draw) do
+        drawings += 1
+        raise StoredFile::Cleaning::Refused.new(:too_large, deadline: true) if [ 1, 6 ].include?(drawings)
+
+        raise HotCell::TransientFailure, "restarting"
+      end
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      expect([ stored_file.reload.state, stored_file.failure, drawings ]).to eq([ "failed", "too_large", 6 ])
+    end
+
+    it "reports the file's id, and nothing the uploader wrote, when the retries run out" do
+      stored_file, revision = slow_svg_upload
+      drawings_stopped_at_the_deadline
+      allow(Rails.error).to receive(:report)
+
+      perform_enqueued_jobs { described_class.perform_later(stored_file, revision) }
+
+      expect(Rails.error).to have_received(:report)
+        .with(an_instance_of(StoredFile::Processing::SlowDrawing), handled: true, severity: :warning, context: { stored_file_id: stored_file.id }, source: "stored_file.process")
+    end
+
+    it "fails a drawing refused for its size at once, without a retry" do
+      stored_file, revision = slow_svg_upload
+      allow(StoredFile::SvgDrawing).to receive(:draw).and_raise(StoredFile::Cleaning::Refused.new(:too_large))
+
+      described_class.perform_now(stored_file, revision)
+
+      expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "too_large" ])
+      expect(described_class).not_to have_been_enqueued
+    end
   end
 
   def editing_while_cleaning(stored_file)
@@ -183,6 +459,76 @@ RSpec.describe StoredFile::ProcessJob do
     described_class.perform_now(stored_file, revision)
 
     expect([ stored_file.reload.state, stored_file.failure ]).to eq([ "failed", "no_upload" ])
+  end
+
+  describe "a copy" do
+    # As copy_for leaves it: processing, naming its source, with no upload of its own.
+    def processing_copy(source, holder: create(:user))
+      copy = create(:stored_file, state: "processing", copied_from: source, workspace: source.workspace, holder:, uploader: source.uploader, kind: source.kind)
+      [ copy, copy.revision ]
+    end
+
+    it "fails a copy whose source is gone" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      source.release!
+      copy.reload
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure, copy.copied_from_id ]).to eq([ "failed", "no_upload", nil ])
+    end
+
+    it "fails a copy whose source's original does not open, and reports it" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      source.original.attach(io: StringIO.new(StoredFile::Original.encrypt("bytes", stored_file_id: source.id + 1)), **StoredFile::Original::STORED_AS)
+      allow(Rails.error).to receive(:report)
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure ]).to eq([ "failed", "source_unreadable" ])
+      expect(Rails.error).to have_received(:report).with(an_instance_of(StoredFile::Original::Unreadable), hash_including(context: { stored_file_id: copy.id }))
+    end
+
+    it "refuses a copy over the size limit at job time" do
+      workspace = create(:workspace)
+      copy, revision = processing_copy(ready_stored_file(workspace:), holder: create(:document))
+      workspace.update!(file_limits: { "image" => { "size" => fixture_bytes("gps.jpg").bytesize - 1 } })
+      copy.reload
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure ]).to eq([ "failed", "too_large" ])
+    end
+
+    it "re-reads its source when a retry at the same revision finds the cell back" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      cleanings = 0
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_wrap_original do |clean, *arguments, **options|
+        raise HotCell::TransientFailure, "restarting" if (cleanings += 1) == 1
+
+        clean.call(*arguments, **options)
+      end
+      allow(StoredFile::Original).to receive(:decrypt).and_call_original
+
+      perform_enqueued_jobs { described_class.perform_later(copy, revision) }
+
+      expect(copy.reload.state).to eq("ready")
+      expect(StoredFile::Original).to have_received(:decrypt).with(anything, stored_file_id: source.id).twice
+    end
+
+    it "makes a copy of a copy ready from its own source, sealed under its own id" do
+      first, first_revision = processing_copy(ready_stored_file(workspace: create(:workspace)))
+      described_class.perform_now(first, first_revision)
+      second, revision = processing_copy(first.reload)
+
+      described_class.perform_now(second, revision)
+
+      expect([ second.reload.state, second.copied_from ]).to eq([ "ready", first ])
+      expect(StoredFile::Original.decrypt(second.original.download, stored_file_id: second.id)).to eq(fixture_bytes("gps.jpg"))
+    end
   end
 
   it "stores the four sized copies" do

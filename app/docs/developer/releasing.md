@@ -668,7 +668,9 @@ automatic start in `.github/workflows/next_release.yml`, the
 steps in the release_flow gem behind `bin/release`, and this page, the release template in
 `.github/PULL_REQUEST_TEMPLATE/release.md` and the PR template in
 `.github/PULL_REQUEST_TEMPLATE.md` describe them. Change all of them
-together.
+together. To rename a branch, change it in `.release_flow.yml` first:
+`spec/config/release_branch_names_spec.rb` then fails, naming each ruleset,
+workflow and `bin/branch-rules` constant that still says the old name.
 
 `bin/release` takes its names from `.release_flow.yml` at the repository's
 root. A setting the file leaves out takes the gem's default:

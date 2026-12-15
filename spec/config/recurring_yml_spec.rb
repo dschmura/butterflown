@@ -49,6 +49,13 @@ RSpec.describe "config/recurring.yml", type: :config do
     expect(entry["command"]).to include("SolidQueue::Job.clear_finished_in_batches")
   end
 
+  it "sweeps stored files hourly on the low queue, on a schedule Solid Queue can read" do
+    entry = production_entry("stored_files_sweep")
+
+    expect(entry).to include("class" => "StoredFilesSweepJob", "queue" => "low")
+    expect(Fugit.parse(entry["schedule"])).to be_a(Fugit::Cron)
+  end
+
   it "sends the access-request digest daily at 9am by default, on the mailers queue" do
     entry = production_entry("access_request_digest")
 

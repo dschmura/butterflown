@@ -4,7 +4,7 @@ RSpec.describe "Settings section-nav strip (mobile)", type: :system do
   before { cdp_resize(390, 780) }
 
   it "shows the identity section nav as an in-page strip, not in the hamburger" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit edit_settings_profile_path
     # The strip is a labeled nav in the content, current page marked
@@ -14,7 +14,7 @@ RSpec.describe "Settings section-nav strip (mobile)", type: :system do
   end
 
   it "navigates to a sibling page from the strip" do
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
 
     visit edit_settings_profile_path
     within("nav[aria-labelledby='section-nav-strip-heading']") do

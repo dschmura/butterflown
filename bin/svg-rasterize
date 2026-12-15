@@ -1,0 +1,24 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Draws one already-checked SVG from stdin to a PNG on stdout, for StoredFile::SvgDrawing's child process.
+# It loads ruby-vips only, never Rails, and reads the bytes with libvips's SVG loader alone. See /docs/developer/stored-files.
+require "vips"
+
+TOO_MANY_PIXELS = 3
+TOO_SLOW = 4
+
+pixels, side = ARGV.first(2).map { Integer(it) }
+deadline = Float(ARGV.fetch(2))
+# Its own clock, so it ends at the deadline even when the parent that would kill it is gone.
+Thread.new do
+  sleep(deadline)
+  exit!(TOO_SLOW)
+end
+
+source = $stdin.binmode.read
+header = Vips::Image.svgload_buffer(source)
+exit TOO_MANY_PIXELS if header.width * header.height > pixels
+
+scale = [ 1.0, side.to_f / [ header.width, header.height ].max ].min
+$stdout.binmode.write(Vips::Image.svgload_buffer(source, scale:).write_to_buffer(".png", strip: true))

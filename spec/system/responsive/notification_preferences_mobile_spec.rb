@@ -11,7 +11,7 @@ RSpec.describe "Notification preferences — mobile viewport", type: :system, js
   def sign_in_preferences_user_at_phone_width
     user = create(:user, password: "MobilePrefs#42!")
     user.create_preferences!(timezone: "America/New_York")
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     # iPhone SE viewport — tightest realistic phone we target. Capybara
     # spawns the Cuprite session lazily on first visit (via sign_in
     # above), so the page is live by the time we resize.

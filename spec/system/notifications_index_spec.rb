@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Notifications index page", type: :system do
   def sign_in_new_user_via_form
     user = create(:user, password: "SecureP@ssw0rd123!")
-    sign_in_via_form(user)
+    sign_in_via_cookie(user)
     user
   end
 

@@ -11,7 +11,7 @@ require "rails_helper"
 RSpec.describe "Resource forms", type: :system do
   def project_of_signed_in_author
     author = create(:user)
-    sign_in_via_form(author)
+    sign_in_via_cookie(author)
     create(:project, workspace: author.workspaces.sole, created_by: author)
   end
 

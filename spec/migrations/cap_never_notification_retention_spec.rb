@@ -7,9 +7,7 @@ require_relative "../../db/migrate/20260902120000_cap_never_notification_retenti
 # is the invariant), so what matters is that it touches exactly the rows it
 # should and is safe to run twice.
 RSpec.describe CapNeverNotificationRetention do
-  def run_up
-    ActiveRecord::Migration.suppress_messages { described_class.new.migrate(:up) }
-  end
+  include MigrationRunner
 
   def stored_retention(prefs)
     ActiveRecord::Base.connection.select_value(

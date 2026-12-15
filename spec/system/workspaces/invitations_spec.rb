@@ -10,8 +10,7 @@ RSpec.describe "Workspace invitations", type: :system do
       admin = create(:user, first_name: "Owner", last_name: "User")
       workspace = create(:workspace, max_members: 50)
       create(:membership, :owner, user: admin, workspace: workspace)
-      sign_in_via_form(admin)
-      expect(page).to have_css("#user-menu-button")
+      sign_in_via_cookie(admin)
 
       expect {
         visit new_workspace_invitation_path(workspace)

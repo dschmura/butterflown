@@ -27,7 +27,7 @@ RSpec.describe "Operations activity ledger", type: :system do
   end
 
   def sign_in_operator
-    sign_in_via_form(create(:user, :with_zero_workspaces, :operator))
+    sign_in_via_cookie(create(:user, :with_zero_workspaces, :operator))
   end
 
   def within_results(&) = within("turbo-frame#activity_results", &)
@@ -313,15 +313,6 @@ RSpec.describe "Operations activity ledger", type: :system do
     expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
   end
 
-  it "changes rows per page from the footer" do
-    ledger_scene
-    sign_in_operator
-    visit operations_activity_logs_path
-    within_results { click_link "25" }
-    expect(page).to have_current_path(/rows=25/)
-    within_results { expect(page).to have_css("nav a[aria-current='true']", text: "25") }
-  end
-
   # Every control that must navigate the whole page hands focus back to
   # itself — or to the choice it just made — in the new document (2.4.3), via
   # data-focus-key (navigation_focus.js). Read from document.activeElement:
@@ -339,6 +330,7 @@ RSpec.describe "Operations activity ledger", type: :system do
 
     within_results { click_link "100" }
     within_results { expect(page).to have_css("nav a[aria-current='true']", text: "100") }
+    expect(page).to have_current_path(/rows=100/)
     expect(active_element("getAttribute('aria-current')")).to eq("true")
     expect(active_element("textContent.trim()")).to eq("100")
 

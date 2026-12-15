@@ -1,14 +1,7 @@
 require "rails_helper"
 
-# Guards the layout chrome shared between application.html.erb and
-# settings.html.erb via shared/_layout_head and shared/_layout_tail (#146):
-# both layouts render the same head, skip link, and tail.
-#
-# Turbo morph (#327) is enabled wherever same-URL saves need to preserve
-# scroll: unconditionally on the settings layout, and workspace-gated on the
-# application layout (Current.workspace). Both provide the turbo-refresh-method
-# meta through the shared head's yield :head hook; a plain application page
-# with no active workspace does not.
+# The application and settings layouts share their head, skip link and tail (#146). Settings and workspace pages
+# morph same-URL refreshes and keep scroll (#327); a plain application page with no workspace sets neither.
 RSpec.describe "Shared layout chrome", type: :request do
   shared_examples "shared layout chrome" do |page_path|
     it "renders the shared head, skip link, and notifications live region" do
@@ -56,19 +49,21 @@ RSpec.describe "Shared layout chrome", type: :request do
       meta = doc.at_css('meta[name="turbo-refresh-method"]')
       expect(meta).not_to be_nil
       expect(meta["content"]).to eq("morph")
+      expect(doc.at_css('meta[name="turbo-refresh-scroll"]')&.[]("content")).to eq("preserve")
     end
   end
 
   context "settings layout" do
     include_examples "shared layout chrome", :edit_settings_theme_preference_path
 
-    it "enables Turbo morph for the settings hub (#327)" do
+    it "enables Turbo morph for the settings hub (#327), keeping the reader's scroll on a save that returns to the page" do
       sign_in(create(:user))
       get edit_settings_theme_preference_path
       doc = Nokogiri::HTML(response.body)
       meta = doc.at_css('meta[name="turbo-refresh-method"]')
       expect(meta).not_to be_nil
       expect(meta["content"]).to eq("morph")
+      expect(doc.at_css('meta[name="turbo-refresh-scroll"]')&.[]("content")).to eq("preserve")
     end
   end
 end

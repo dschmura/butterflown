@@ -18,8 +18,7 @@ RSpec.describe "Pagination accessibility (Pagy series_nav)", type: :system do
       create(:membership, user: member, workspace: workspace)
     end
 
-    sign_in_via_form(user)
-    expect(page).to have_css("#user-menu-button")
+    sign_in_via_cookie(user)
 
     visit workspace_members_path(workspace)
 

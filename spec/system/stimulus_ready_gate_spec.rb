@@ -24,8 +24,7 @@ RSpec.describe "Stimulus readiness gate", type: :system do
   end
 
   # A page with nothing to wait for must not spend the barrier's budget and
-  # must not raise — otherwise widening the gate would turn every
-  # controller-less page into a 2.5s timeout failure.
+  # must not raise, or every controller-less page would time out.
   it "treats a page with no controllers as ready" do
     visit new_session_path
     page.execute_script(
@@ -33,7 +32,7 @@ RSpec.describe "Stimulus readiness gate", type: :system do
     )
 
     expect(all_stimulus_controllers_connected?).to be(true)
-    expect { wait_for_stimulus_controllers(attempts: 2, interval: 0.05) }.not_to raise_error
+    expect { using_wait_time(0.1) { wait_for_stimulus_controllers } }.not_to raise_error
   end
 
   # The barrier's value is that an exhausted wait is distinguishable from a
@@ -46,7 +45,19 @@ RSpec.describe "Stimulus readiness gate", type: :system do
       document.body.appendChild(el);
     JS
 
-    expect { wait_for_stimulus_controllers(attempts: 3, interval: 0.05) }
+    expect { using_wait_time(0.2) { wait_for_stimulus_controllers } }
       .to raise_error(/never-going-to-connect/)
+  end
+
+  it "waits as long as Capybara waits, not a shorter budget of its own" do
+    visit new_session_path
+    page.execute_script(<<~JS)
+      const el = document.createElement("div");
+      el.setAttribute("data-controller", "never-going-to-connect");
+      document.body.appendChild(el);
+    JS
+
+    expect { using_wait_time(0.3) { wait_for_stimulus_controllers } }
+      .to raise_error(/never connected after 0\.3s/)
   end
 end

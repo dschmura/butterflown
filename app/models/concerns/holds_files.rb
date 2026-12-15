@@ -18,4 +18,7 @@ module HoldsFiles
 
   # A holder's own lower limits, e.g. { image: { size: 5.megabytes } }.
   def stored_file_limits = {}
+
+  # Whether its workspace's own file limits govern its files; avatars and logos keep the app's.
+  def workspace_file_limits_apply? = false
 end

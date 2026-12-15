@@ -1,0 +1,222 @@
+# Fork recipe: /docs/developer/rich-text-images.
+module WritesRichTextFiles
+  extend ActiveSupport::Concern
+  # Below this concern in any include order, so a writer's answers override the holder defaults.
+  include HoldsFiles
+
+  included do
+    class_attribute :rich_text_with_files, instance_writer: false
+  end
+
+  class_methods do
+    def writes_rich_text_files(name) = self.rich_text_with_files = name
+  end
+
+  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible].freeze
+  # What a stored file's node never keeps: the file says these itself, to whoever may see it.
+  NODE_ATTRIBUTES_STRIPPED = %w[url filename filesize].freeze
+
+  # Rich text is the workspace's own content, so its admins' file limits govern it.
+  def workspace_file_limits_apply? = true
+
+  def write(html, by:, workspace:)
+    fragment = ActionText::Fragment.wrap(html)
+    nodes = fragment.find_all(ActionText::Attachment.tag_name)
+    named, legacy = stored_files_and_blobs_named(nodes)
+    decided = decide(named.values.uniq, by:, workspace:)
+    return self if refuse_before_writing(decided, legacy, by)
+
+    transaction(requires_new: true) do |transaction|
+      give_back_on_rollback(transaction, decided, by)
+      save! if new_record?
+      rehomed = rehome_legacy_blobs(legacy)
+      name_by_sgid(legacy)
+      claim_waiting(decided)
+      release_unnamed(decided.merge(rehomed.index_with(:keep)))
+      copies = copies_by_source(decided, workspace:)
+      rewrite(named, decided, copies)
+      public_send(:"#{written_field}=", fragment.to_html)
+      save!
+    end
+    self
+  rescue StoredFile::Holding::NotCopyable
+    refuse([ :file_not_ready ])
+  rescue StoredFile::Holding::NotClaimable
+    refuse([ :file_changed ])
+  end
+
+  # Whether a file this holder holds belongs to its written field. A holder holding files for that field alone may answer true.
+  def stored_file_in_rich_text?(stored_file) = saved_stored_file_ids.include?(stored_file.id)
+
+  # The posted body as the editor redraws it after a refusal: without each pasted blob, which it would draw and name.
+  def without_pasted(html)
+    fragment = ActionText::Fragment.wrap(html)
+    _, legacy = stored_files_and_blobs_named(fragment.find_all(ActionText::Attachment.tag_name))
+    pasted(legacy).each(&:remove)
+    fragment.to_html
+  end
+
+  private
+
+  def stored_files_and_blobs_named(nodes)
+    blobs = blobs_named(nodes)
+    named = stored_files_named(nodes, blobs)
+    [ named, blobs.except(*named.keys) ]
+  end
+
+  def claim_waiting(decided) = decided.each { |stored_file, verb| stored_file.claim!(holder: self) if verb == :claim }
+
+  def release_unnamed(decided)
+    named_ids = decided.filter_map { |stored_file, verb| stored_file.id if verb.in?(%i[keep claim]) }
+    stored_files.where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
+  end
+
+  def copies_by_source(decided, workspace:)
+    sources = decided.filter_map { |stored_file, verb| stored_file if verb == :copy }
+    # For copy_for's uploader and original check, which only a ready source reaches.
+    preload(sources.select { |stored_file| stored_file.state == "ready" }, [ :uploader, :original_attachment ])
+    sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:) ] }
+  end
+
+  def decide(stored_files, by:, workspace:)
+    held_elsewhere = stored_files.select { |stored_file| held_elsewhere_in?(stored_file, workspace) }
+    preload(held_elsewhere, :holder)
+    held_elsewhere.filter_map(&:holder).uniq.group_by(&:class).each { |holder_class, holders| holder_class.try(:preload_stored_file_visibility, holders) }
+    stored_files.index_with { |stored_file| decision(stored_file, by:, workspace:) }
+  end
+
+  def held_elsewhere_in?(stored_file, workspace)
+    stored_file && !held?(stored_file) && stored_file.workspace_id == workspace.id && stored_file.holder_id
+  end
+
+  def preload(records, associations)
+    ActiveRecord::Associations::Preloader.new(records:, associations:).call if records.any?
+  end
+
+  def rewrite(named, decided, copies)
+    named.each do |node, stored_file|
+      next node.remove if decided[stored_file] == :drop
+
+      node["sgid"] = copies.fetch(stored_file, stored_file).attachable_sgid
+      strip(node)
+    end
+  end
+
+  def stored_files_named(nodes, blobs)
+    rehomed = rehomed_files_for(blobs.values)
+    ids = nodes.to_h { |node| [ node, stored_file_id(node["sgid"]) || rehomed[blobs[node]]&.id ] }.compact
+    stored_files = StoredFile.where(id: ids.values).index_by(&:id)
+    ids.transform_values { |id| stored_files[id] }
+  end
+
+  def blobs_named(nodes)
+    nodes.reject { |node| stored_file_id(node["sgid"]) }.to_h { |node| [ node, blob_id(node["sgid"]) || StoredFile.legacy_blob(node)&.id ] }.compact
+  end
+
+  # A node naming its blob by address alone is a remote image to Action Text, which would drop the blob from embeds.
+  def name_by_sgid(legacy)
+    sgids = ActiveStorage::Blob.where(id: legacy.values).to_h { |blob| [ blob.id, blob.attachable_sgid ] }
+    legacy.each { |node, id| node["sgid"] = sgids[id] }
+  end
+
+  # A posted blob the saved field does not embed was pasted from elsewhere, or never saved: Action Text rebuilds embeds on every save.
+  def pasted?(legacy) = pasted(legacy).any?
+
+  def pasted(legacy)
+    return [] if legacy.empty?
+
+    embedded = embedded_blob_ids
+    legacy.reject { |_, blob_id| blob_id.in?(embedded) }.keys
+  end
+
+  # The budget is spent last, so a write another check refuses spends nothing.
+  def refuse_before_writing(decided, legacy, by)
+    refused = refusals(decided, legacy)
+    copying = copy_count(decided)
+    if refused.any? then refuse(refused)
+    elsif copying > StoredFile::MAX_COPIES_PER_WRITE then refuse_copying_too_many
+    elsif !StoredFile::NewFileBudget.spend(by, copying) then refuse([ :new_files_spent ])
+    else return false
+    end
+    true
+  end
+
+  def copy_count(decided) = decided.count { |_, verb| verb == :copy }
+
+  # A savepoint that commits hands this to the transaction around it, so a save refused after this write (a blank title) still gives back.
+  def give_back_on_rollback(transaction, decided, by)
+    copying = copy_count(decided)
+    transaction.after_rollback { StoredFile::NewFileBudget.give_back(by, copying) } if copying.positive?
+  end
+
+  def refusals(decided, legacy) = (decided.values & REFUSED_BEFORE_WRITING) | (pasted?(legacy) ? [ :file_pasted ] : [])
+
+  # Only the written field's own embeds: a blob from another of the holder's fields may reach a wider audience here.
+  def embedded_blob_ids
+    rich_texts = ActionText::RichText.where(record: self, name: written_field)
+    ActiveStorage::Attachment.where(record_type: ActionText::RichText.polymorphic_name, record_id: rich_texts.select(:id), name: "embeds").pluck(:blob_id)
+  end
+
+  # The node stays on its blob until the file is ready, and the file counts as named in any state, so no save redoes its cleaning.
+  def rehome_legacy_blobs(legacy)
+    ActiveStorage::Blob.where(id: legacy.values).filter_map do |blob|
+      StoredFile.rehome_blob!(blob, holder: self)
+    rescue StoredFile::Rehoming::NotRehomable, ActiveRecord::RecordInvalid, ActiveStorage::FileNotFoundError
+      nil
+    end
+  end
+
+  def stored_file_id(sgid) = model_id(sgid, StoredFile)
+
+  # A form loaded before re-homing posts the blob's node, and the blob may be purged: its id is read from the sgid alone.
+  def blob_id(sgid) = model_id(sgid, ActiveStorage::Blob)
+
+  # Only a ready file takes the node, as in the re-homing job. Read only when a node names a blob, since it decrypts each file's details.
+  def rehomed_files_for(blob_ids)
+    return {} if blob_ids.empty?
+
+    stored_files.where(state: "ready").to_h { |stored_file| [ stored_file.details.to_h["rehomed_from_blob_id"], stored_file ] }.slice(*blob_ids)
+  end
+
+  def model_id(sgid, model)
+    global_id = SignedGlobalID.parse(sgid, for: ActionText::Attachable::LOCATOR_NAME)
+    global_id.model_id.to_i if global_id&.model_name == model.name
+  end
+
+  # Only a figure another holder's written field names is copied; an avatar or a logo is refused as not the writer's to reuse.
+  def decision(stored_file, by:, workspace:)
+    if stored_file.nil? then :drop
+    elsif held?(stored_file) then stored_file_in_rich_text?(stored_file) ? :keep : :file_not_visible
+    elsif stored_file.workspace_id != workspace.id then :file_from_another_workspace
+    elsif stored_file.holder_id.nil? then claimable?(stored_file, by) ? :claim : :drop
+    elsif copyable?(stored_file, by) then :copy
+    else :file_not_visible
+    end
+  end
+
+  # Only a stale draft or a forged sgid names someone else's unclaimed upload, so it goes without a word.
+  def claimable?(stored_file, by) = stored_file.state == "waiting" && stored_file.uploader_id == by.id
+
+  def copyable?(stored_file, by)
+    holder = stored_file.holder
+    holder.is_a?(WritesRichTextFiles) && holder.stored_file_in_rich_text?(stored_file) && stored_file.visible_to?(by)
+  end
+
+  def refuse(reasons) = tap { reasons.each { |reason| errors.add(written_field, reason) } }
+
+  def refuse_copying_too_many = tap { errors.add(written_field, :too_many_copies, count: StoredFile::MAX_COPIES_PER_WRITE) }
+
+  def written_field
+    rich_text_with_files or raise NotImplementedError, "#{self.class.name} includes WritesRichTextFiles but names no rich text: call writes_rich_text_files :field"
+  end
+
+  # Read from the saved field, not the attribute, so a posted body never vouches for itself.
+  def saved_stored_file_ids
+    saved = ActionText::RichText.find_by(record: self, name: written_field)
+    saved ? saved.body.fragment.find_all(ActionText::Attachment.tag_name).filter_map { |node| stored_file_id(node["sgid"]) } : []
+  end
+
+  def held?(stored_file) = stored_file.holder_type == self.class.polymorphic_name && stored_file.holder_id == id
+
+  def strip(node) = NODE_ATTRIBUTES_STRIPPED.each { |name| node.remove_attribute(name) }
+end

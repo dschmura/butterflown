@@ -22,6 +22,7 @@ sudo apt-get install --no-install-recommends -y \
   libimage-exiftool-perl \
   libyaml-dev \
   pkg-config \
+  qpdf \
   sqlite3
 sudo rm -rf /var/lib/apt/lists /var/cache/apt/archives
 

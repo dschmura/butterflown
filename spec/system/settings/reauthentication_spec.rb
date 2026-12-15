@@ -3,8 +3,7 @@ require "rails_helper"
 RSpec.describe "Re-authentication interstitial", type: :system do
   def sign_in_passwordless_user
     user = create(:user, :passwordless, first_name: "Rae", last_name: "Auth")
-    sign_in_via_form(user)
-    expect(page).to have_css("#user-menu-button")
+    sign_in_via_cookie(user)
     user
   end
 

@@ -11,7 +11,7 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
   end
 
   def sign_in_and_open_notification_preferences
-    sign_in_via_form(create(:user))
+    sign_in_via_cookie(create(:user))
     visit edit_settings_notification_preferences_path
   end
 

@@ -90,6 +90,17 @@ RSpec.describe "Account Connected Accounts", type: :request do
         expect(connect_buttons).to be_empty
         expect(response.body).not_to include(I18n.t("settings.connected_accounts.index.connect_heading"))
       end
+
+      it "names the address a provider link is waiting to confirm" do
+        user = signed_in_user_with_email_auth
+        create(:authentication, :google, user: user, verified_at: nil, email: "alice.work@example.com")
+
+        get settings_connected_accounts_path
+
+        expect(Capybara.string(response.body)).to have_text(
+          I18n.t("settings.connected_accounts.index.pending_label", email: "alice.work@example.com")
+        )
+      end
     end
 
     describe "GET /account/connected_accounts (verified banner)" do

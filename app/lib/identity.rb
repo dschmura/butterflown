@@ -55,6 +55,8 @@ class Identity
     image_original.attached? ? image_original : image
   end
 
+  def cropper_url(&attachment_url) = attachment_url.call(croppable_image)
+
   def gravatar_url(size: 256) = nil
 
   def resolve_source(requested)

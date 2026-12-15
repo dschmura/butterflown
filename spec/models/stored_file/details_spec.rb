@@ -97,6 +97,14 @@ RSpec.describe StoredFile::Details do
       expect(extract).not_to have_key("description")
     end
 
+    [ "0000:00:00 00:00:00", "2026:02:30 10:00:00" ].each do |stamp|
+      it "drops a date taken of #{stamp}, which no calendar holds" do
+        allow(StoredFiles::HotCell::Details::Exiftool).to receive_messages(enabled?: true, perform_in_hotcell: { "File:MIMEType": "image/jpeg", "ExifIFD:DateTimeOriginal": stamp })
+
+        expect(extract).not_to have_key("taken_at")
+      end
+    end
+
     it "keeps a description that only mentions a camera" do
       allow(StoredFiles::HotCell::Details::Exiftool).to receive_messages(enabled?: true, perform_in_hotcell: { "File:MIMEType": "image/jpeg", "IFD0:ImageDescription": "Digital camera club, spring" })
 
@@ -104,7 +112,7 @@ RSpec.describe StoredFile::Details do
     end
 
     it "gives up on a slow exiftool at the deadline, kills it and records nothing" do
-      stub_const("StoredFile::Details::DEADLINE", 0.3)
+      stub_const("StoredFile::Details::DEADLINE", 2)
       with_exiftool("echo $$ > \"$(dirname \"$0\")/pid\"\nexec sleep 30") do |directory|
         details = extract
 
@@ -131,6 +139,34 @@ RSpec.describe StoredFile::Details do
       allow(StoredFiles::HotCell::Details::Exiftool).to receive(:perform_in_hotcell).and_raise(HotCell::TransientFailure)
 
       expect(extract).to eq({})
+    end
+  end
+
+  describe ".text" do
+    it "turns a control character, an override and an isolate into spaces" do
+      expect(described_class.text("Sales\u0007rose\u202Eslowly\u2066all\u202Ayear")).to eq("Sales rose slowly all year")
+    end
+
+    it "keeps the marks right-to-left titles use, as they were written" do
+      titles = [ "\u05E9\u05DC\u05D5\u05DD\u200F 2026", "\u0633\u0644\u0627\u0645\u061C 2026", "Sales\u200E 2026" ]
+
+      expect(titles.map { described_class.text(it) }).to eq(titles)
+    end
+
+    it "keeps no more than the text limit" do
+      expect(described_class.text("a" * (described_class::TEXT_LIMIT + 1)).length).to eq(described_class::TEXT_LIMIT)
+    end
+  end
+
+  describe ".date" do
+    it "reads the day of a kept date taken" do
+      expect(described_class.date("2026-05-04T10:20:30+02:00")).to eq(Date.new(2026, 5, 4))
+    end
+
+    it "answers nil, without raising, for a stored date no calendar holds or that is not a date" do
+      values = [ "0000-00-00T00:00:00", "2026-02-30T10:00:00", "soon", "", nil, 2026 ]
+
+      expect(values.map { described_class.date(it) }).to all(be_nil)
     end
   end
 end

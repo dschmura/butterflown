@@ -179,7 +179,7 @@ en:
         pending_state_sr: ", pending verification"
         verified_state_sr: ", verified"
         resend_action_aria_label: "Resend confirmation for %{provider}"
-        cancel_action_aria_label: "Cancel %{provider} link"
+        cancel_action_aria_label: "Cancel link for %{provider}"
         disconnect_action_aria_label: "Unlink %{provider}"
         verified_banner: "%{email} is verified."
       destroy:

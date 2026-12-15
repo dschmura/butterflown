@@ -6,8 +6,6 @@ module StoredFiles
       authorize @stored_file, :original?
 
       bytes = StoredFile::Original.decrypt(@stored_file.original.download, stored_file_id: @stored_file.id)
-      # An SVG opened from disk or a new tab could still run its scripts; sandboxed, it runs none.
-      response.headers["Content-Security-Policy"] = "sandbox" if @stored_file.original_content_type == "image/svg+xml"
       send_bytes(bytes, @stored_file.original_content_type.presence || "application/octet-stream", disposition: "attachment", name: "original")
     rescue StoredFile::Original::Unreadable => error
       Rails.logger.warn("The original of stored file #{@stored_file.id} does not open: #{error.message}")
