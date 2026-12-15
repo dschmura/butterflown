@@ -52,6 +52,19 @@ RSpec.describe "GET /up", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it "answers 200 through the real count when no encryption key is configured and nothing is sealed" do
+    configure_health_check(fail_when_unreadable: false)
+    config = ActiveRecord::Encryption.config
+    kept = config.primary_key
+    config.primary_key = nil
+
+    get "/up"
+
+    expect(response).to have_http_status(:ok)
+  ensure
+    config.primary_key = kept
+  end
+
   it "counts once for two requests" do
     configure_health_check(fail_when_unreadable: false)
     allow(StoredFile::Original).to receive(:unreadable_count).and_return(0)
