@@ -304,8 +304,8 @@ class StoredFile < ApplicationRecord
 
     # The same count as an upload's, against whoever this file counts against once it is processing again.
     def refuse_another_waiting!
-      room_for_another_video
-      raise ActiveRecord::RecordInvalid, self if errors.of_kind?(:base, :videos_waiting)
+      room_for_another_waiting
+      raise ActiveRecord::RecordInvalid, self if waiting_refused?
     end
 
     def refuse(revision, reason)
