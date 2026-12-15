@@ -33,9 +33,9 @@ class RichTextUploadsController < DirectUploadsController
     # One transaction, so a video refused at its insert takes its blob's row with it.
     StoredFile.transaction { super }
   rescue ActiveRecord::RecordInvalid => error
-    raise unless error.record.is_a?(StoredFile) && error.record.errors.of_kind?(:base, :videos_waiting)
+    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
 
-    render json: { error: t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT) }, status: :unprocessable_content
+    render json: { error: StoredFile.waiting_sentence(error.record.kind) }, status: :unprocessable_content
   end
 
   private

@@ -60,7 +60,7 @@ RSpec.describe "A stored file's picks on its details page", type: :system do
 
     message = I18n.t("stored_files.details.refused.video_track")
     expect(page).to have_css("[data-slot='error-summary'] [role='alert']", text: message)
-    expect(page.evaluate_script("document.activeElement.dataset.slot")).to eq("error-summary")
+    expect(page).to have_css("[data-slot='error-summary']", focused: true)
     expect(page).to have_link(message, href: "#pick_video_track")
     expect(page).to have_css("select#pick_video_track[aria-invalid='true'][aria-describedby~='pick_video_track-error']")
     expect(page).to have_css("#pick_video_track-error", text: message)

@@ -1,10 +1,18 @@
 # What a stored file may be, from config/stored_files.yml; read a limit as `image[:size]`, since `size` is also Hash#size.
 # See /docs/developer/stored-files.
 module StoredFiles
+  FILE_TYPES = %i[image svg pdf audio video caption].freeze
+
   module_function
 
   def config
-    @config ||= options_from(Rails.application.config_for(:stored_files)).tap { |options| options.sweep_after = options.sweep_after.seconds }
+    @config ||= load_config
+  end
+
+  # A fork keeps its own file, so a section added upstream may never reach it: that file type is off there, never an error.
+  def load_config
+    options_from(FILE_TYPES.index_with { { enabled: false } }.merge(Rails.application.config_for(:stored_files).compact))
+      .tap { |options| options.sweep_after = options.sweep_after.seconds }
   end
 
   # The largest size any file type that is on takes, so a stored file holds what a fork's raised ceiling lets through.
