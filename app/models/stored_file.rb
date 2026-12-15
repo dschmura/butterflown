@@ -28,6 +28,7 @@ class StoredFile < ApplicationRecord
   MAX_COPIES_PER_WRITE = 20
   # One video can hold the one video worker for half an hour, so one writer keeps at most this many waiting.
   VIDEOS_WAITING_LIMIT = 2
+  WAITING_LIMITS = { "video" => VIDEOS_WAITING_LIMIT }.freeze
 
   include Processing
   include Poster
@@ -57,7 +58,7 @@ class StoredFile < ApplicationRecord
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
   # Counted in the INSERT's own transaction, which SQLite opens IMMEDIATE, so two uploads at once cannot both pass.
-  validate :room_for_another_video, on: :create, if: -> { kind == "video" && (upload.attached? || copied_by) }
+  validate :room_for_another_video, on: :create, if: -> { kind.in?(WAITING_LIMITS) && (upload.attached? || copied_by) }
 
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
@@ -73,13 +74,13 @@ class StoredFile < ApplicationRecord
 
   def self.canonical_content_type(declared) = AUDIO_TYPE_ALIASES.fetch(declared, declared)
 
-  # In any workspace: the video queue is shared by them all. See /docs/developer/stored-files.
-  # Nobody is never full: a re-homed video has no uploader, and no user can make one, so it is exempt.
-  def self.videos_waiting_full?(user)
+  # In any workspace: a kind's queue is shared by them all. See /docs/developer/stored-files.
+  # Nobody is never full: a re-homed file has no uploader, and no user can make one, so it is exempt.
+  def self.waiting_full?(user, kind)
     return false unless user
 
-    queued = where(kind: "video", state: %w[waiting processing])
-    queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= VIDEOS_WAITING_LIMIT
+    queued = where(kind:, state: %w[waiting processing])
+    queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= WAITING_LIMITS.fetch(kind)
   end
 
   def owner = holder ? holder.stored_file_owner(answered_as) : uploader
@@ -163,7 +164,7 @@ class StoredFile < ApplicationRecord
   end
 
   def room_for_another_video
-    errors.add(:base, :videos_waiting, message: I18n.t("stored_files.videos_waiting", count: VIDEOS_WAITING_LIMIT)) if StoredFile.videos_waiting_full?(copied_by || uploader)
+    errors.add(:base, :videos_waiting, message: I18n.t("stored_files.videos_waiting", count: VIDEOS_WAITING_LIMIT)) if StoredFile.waiting_full?(copied_by || uploader, kind)
   end
 
   def known_detail!(field, by)
