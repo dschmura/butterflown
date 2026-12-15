@@ -3,7 +3,7 @@
 require "rails_helper"
 
 # What a reader's page keeps of a recording, through the real ffmpeg the audio fixtures are made with.
-RSpec.describe "A recording in a document", type: :request, skip: (%w[ffmpeg ffprobe exiftool].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } ? false : "ffmpeg, ffprobe and exiftool must be on the PATH") do
+RSpec.describe "A recording in a document", type: :request, media_tools: %w[ffmpeg ffprobe exiftool] do
   include StoredFileFixtures
 
   before(:context) do
