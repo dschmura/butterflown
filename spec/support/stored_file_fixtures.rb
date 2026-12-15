@@ -19,6 +19,22 @@ module StoredFileFixtures
     [ stored_file, stored_file.begin_processing! ]
   end
 
+  def files_under(root) = Dir.glob("#{root}/**/*").select { File.file?(it) }
+
+  # A storage root of its own, because parallel workers share the test service's and would change what is in it.
+  def with_own_storage
+    service = ActiveStorage::Blob.service
+    shared = service.root
+    Dir.mktmpdir do |root|
+      service.root = root
+      yield root
+    end
+  ensure
+    service.root = shared
+  end
+
+  def files_holding(bytes, root) = files_under(root).select { File.binread(it).include?(bytes) }
+
   def stored_nodes(document) = document.reload.body.body.fragment.find_all("action-text-attachment")
 
   # Request specs: the serving route for a stored file, by its signed id.
