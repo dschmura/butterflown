@@ -160,8 +160,8 @@ RSpec.describe "A video in a document", type: :request do
     expect(page.at_css("figure.attachment .attachment__label").text).to eq(I18n.t("stored_files.stored_file.failed_video"))
   end
 
-  it "takes a video with no sound track to ready, and draws it with its length",
-     skip: (%w[ffmpeg ffprobe exiftool perl].all? { |tool| ENV.fetch("PATH").split(File::PATH_SEPARATOR).any? { File.executable?(File.join(it, tool)) } } || ENV["GITHUB_ACTIONS"].present? ? false : "ffmpeg, ffprobe, exiftool and perl must be on the PATH") do
+  it "takes a video with no sound track to ready, and draws it with its length" do
+    require_media_tools("ffmpeg", "ffprobe", "exiftool", "perl")
     video, resource = video_in_a_document(state: "processing", details: {})
     Dir.mktmpdir("videos") do |made|
       system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, made, out: File::NULL, exception: true)

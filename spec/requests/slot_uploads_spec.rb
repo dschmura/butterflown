@@ -205,7 +205,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
   end
 
   it "keeps a Matroska video, whose bytes Marcel names application/x-matroska, and cleans it to a ready MP4" do
-    skip "ffmpeg and ffprobe must be on the PATH (on GitHub Actions their absence fails)" unless StoredFile::MediaTools.available? || ENV["GITHUB_ACTIONS"].present?
+    require_media_tools("ffmpeg", "ffprobe")
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace:)

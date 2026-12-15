@@ -102,7 +102,7 @@ RSpec.describe "The media cell's operations" do
   end
 
   def with_generated_tone
-    skip "ffmpeg or ffprobe is not on this machine's PATH; the media cell's image carries it" unless %w[ffmpeg ffprobe].all? { system(it, "-version", out: File::NULL, err: File::NULL) }
+    require_media_tools("ffmpeg", "ffprobe")
     Dir.mktmpdir("media") do |directory|
       path = File.join(directory, "tone.m4a")
       system("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-ac", "2", "-metadata", "title=Song", path, exception: true)
