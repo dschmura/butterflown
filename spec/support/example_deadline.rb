@@ -3,7 +3,7 @@
 require "timeout"
 
 module ExampleDeadline
-  class Exceeded < StandardError; end
+  class Exceeded < Exception; end # rubocop:disable Lint/InheritException
 
   def within_example_deadline(seconds, &)
     Timeout.timeout(seconds, Exceeded, "example still running after #{seconds} seconds", &)
