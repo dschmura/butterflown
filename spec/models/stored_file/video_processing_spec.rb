@@ -124,11 +124,21 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
   # Each poster frame's seek, and the name of the file it was taken from, as processing asks ffmpeg for them.
   def poster_seeks
     seeks = []
-    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
-      seeks << [ File.basename(source)[/\A[a-z]+/], args.each_cons(2).find { |flag, _| flag == "-ss" }&.last ] if args.include?("image2")
-      original.call(source, output, args)
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args, **options|
+      seeks << [ File.basename(source)[/\A[a-z]+/], options[:seek]&.to_s ] if args.include?("image2")
+      original.call(source, output, args, **options)
     end
     seeks
+  end
+
+  # The flags each poster frame was asked for; the seek is never one of them.
+  def poster_flags
+    flags = []
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args, **options|
+      flags << args if args.include?("image2")
+      original.call(source, output, args, **options)
+    end
+    flags
   end
 
   it "makes a poster from the cleaned video's frame a second in, a child image cleaned through the image path" do
@@ -150,9 +160,9 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
   # The bytes of each file a poster frame was taken from.
   def poster_sources
     sources = []
-    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args|
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args, **options|
       sources << File.binread(source) if args.include?("image2")
-      original.call(source, output, args)
+      original.call(source, output, args, **options)
     end
     sources
   end
@@ -161,6 +171,16 @@ RSpec.describe StoredFile, "processing a video", skip: (%w[ffmpeg ffprobe exifto
     stored_file, revision = processing_video(name, workspace: create(:workspace))
     perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
     stored_file.reload
+  end
+
+  it "asks for a poster's seek as its own option, never as a flag among the arguments" do
+    turn_video_on
+    flags = poster_flags
+    stored_file = ready_video
+
+    expect(flags).to be_present
+    expect(flags).to all(satisfy { |args| args.exclude?("-ss") })
+    expect(stored_file.poster).to be_present
   end
 
   it "remakes only the poster, at the second its owner picks, from the cleaned file, on the video queue, leaving the video's revision" do
