@@ -17,9 +17,11 @@ RSpec.describe "Project stored file uploads", type: :request do
     [ user, project ]
   end
 
+  def checksum_of(bytes) = OpenSSL::Digest::MD5.base64digest(bytes)
+
   def upload(project, **overrides)
     post workspace_project_stored_file_uploads_path(project.workspace, project),
-         params: { blob: { filename: "photo.png", byte_size: 1.megabyte, checksum: "abc123==",
+         params: { blob: { filename: "photo.png", byte_size: 1.megabyte, checksum: checksum_of("photo bytes"),
                            content_type: "image/png" }.merge(overrides) }
   end
 
@@ -98,6 +100,56 @@ RSpec.describe "Project stored file uploads", type: :request do
     expect(response.parsed_body["error"]).to eq(
       I18n.t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(StoredFiles.config.image[:size]))
     )
+  end
+
+  describe "a size or checksum the app can't hold the bytes to" do
+    { "a negative size" => { byte_size: -1 }, "no size" => { byte_size: nil }, "a blank size" => { byte_size: "" }, "a size in words" => { byte_size: "ten" },
+      "a size with a unit" => { byte_size: "5 MB" }, "a fractional size" => { byte_size: "1.5" },
+      "no checksum" => { checksum: nil }, "a blank checksum" => { checksum: "" }, "a short checksum" => { checksum: "abc123==" },
+      "a checksum of another length" => { checksum: OpenSSL::Digest::SHA256.base64digest("photo bytes") },
+      "a checksum with a line after it" => { checksum: "#{OpenSSL::Digest::MD5.base64digest("photo bytes")}\nx" } }.each do |what, declared|
+      it "refuses #{what}, creating nothing" do
+        user, project = project_with(role: "editor")
+        sign_in(user)
+
+        expect_no_blob_or_stored_file_created { upload(project, **declared) }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.not_described"))
+      end
+    end
+
+    it "refuses them left out altogether, as a JSON client would" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      expect_no_blob_or_stored_file_created do
+        post workspace_project_stored_file_uploads_path(project.workspace, project), params: { blob: { filename: "photo.png", content_type: "image/png" } }, as: :json
+      end
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "still answers a type the route never takes, and a size over the limit, as it always has" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      upload(project, content_type: "application/zip", byte_size: nil, checksum: nil)
+      wrong_type = response.parsed_body["error"]
+      upload(project, byte_size: StoredFiles.config.image[:size] + 1, checksum: "abc123==")
+
+      expect(wrong_type).to eq(I18n.t("direct_uploads.type_not_allowed"))
+      expect(response.parsed_body["error"]).to start_with("Files must be smaller than")
+    end
+
+    it "takes an empty file, which processing refuses" do
+      user, project = project_with(role: "editor")
+      sign_in(user)
+
+      upload(project, byte_size: 0, checksum: checksum_of(""))
+
+      expect(response).to have_http_status(:ok)
+    end
   end
 
   it "creates a waiting PDF held by the uploader and workspace, named upload, and answers as it does for an image" do
