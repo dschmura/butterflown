@@ -21,6 +21,8 @@ en:
             upload:
               content_type_invalid: "isn't encrypted, so it can't be stored."
               not_sealed: "isn't encrypted, so it can't be stored."
+            transcript:
+              holds_media: "can hold only text. Remove the picture or file, then save again."
   stored_files:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
@@ -97,6 +99,7 @@ en:
       preparing_pdf: "This PDF is being prepared."
       preparing_video: "This video is being prepared."
       taken_on_html: "Taken %{date}"
+      transcript: "Transcript"
       video: "Video, %{duration}"
       video_caption: ": %{caption}"
       video_unlengthed: "Video"
@@ -132,6 +135,10 @@ en:
     posters:
       create:
         uploaded: "Your poster is being prepared. It replaces the current one once it's ready."
+    transcripts:
+      update:
+        filled: "The transcript now holds the words of those captions. Check it, since captions can leave things out."
+        saved: "Transcript saved."
     details:
       captions:
         add: "Add captions"
@@ -153,6 +160,14 @@ en:
         show: "Show"
         shown: "Anyone who sees the file"
         track: "Subtitle track %{count}"
+      transcript:
+        fill: "Fill from captions:"
+        fill_confirm: "Replace what is in the transcript now with the words of these captions?"
+        heading: "Transcript"
+        hint: "Write what is said, who says it, and the sounds that matter. Text only."
+        label: "Transcript of this recording"
+        lede: "A transcript lets people read the recording instead of playing it. Anyone who sees the file can read it. Leave it empty to show none."
+        save: "Save transcript"
       fields:
         album: "Album"
         alt: "Suggested description"

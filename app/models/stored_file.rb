@@ -42,6 +42,7 @@ class StoredFile < ApplicationRecord
   include Poster
   include Captions
   include EmbeddedCaptions
+  include Transcript
   include Holding
   include Rehoming
   include ActionText::Attachable
