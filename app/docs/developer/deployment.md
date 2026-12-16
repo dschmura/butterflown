@@ -1127,7 +1127,7 @@ hands the container. It adds what a deploy needs that the guard can't see:
   front that handles HTTPS once `proxy.run` moves kamal-proxy off port 80, as in
   [Hardware you run yourself](#hardware-you-run-yourself))
 - a stored file whose upload or original was sealed with a key the app no longer has
-  ([Sealed originals](stored-files#sealed-originals)). It counts the database it
+  ([Sealed originals](files-security#sealed-originals)). It counts the database it
   runs against, so it stops a deploy only when it runs in production. On your
   laptop it warns, and can't see production's files: run
   `bin/rails stored_files:check_keys` on the server for those
@@ -1196,7 +1196,7 @@ return empty, a production-only failure CI can't catch. The announce-per-request
 mechanism is deployment-agnostic; leave it alone.
 
 Files in documents are the exception. The app decrypts or streams them itself
-([Serving](stored-files#serving)), so each download uses a Puma thread until the
+([Serving](files-security#serving)), so each download uses a Puma thread until the
 response is handed over.
 
 ## Large uploads
