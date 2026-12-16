@@ -360,7 +360,7 @@ A rich-text field gets attachments only when it passes its own upload route (`da
 
 ### Cleaning a file again
 
-`StoredFile#reprocess!(by:, edits: {})` cleans a file again from its own sealed bytes, the one way to do so. The owner's picks on [the details page](#the-owners-details-page) use it, and later work that must re-read old files (extracting captions, say) is meant to use it too.
+`StoredFile#reprocess!(by:, edits: {})` (`app/models/stored_file/reprocessing.rb`) cleans a file again from its own sealed bytes, the one way to do so. The owner's picks on [the details page](#the-owners-details-page) use it, and later work that must re-read old files (extracting captions, say) is meant to use it too.
 
 - **Who and when.** `by` must be the file's `owner`, or it raises `StoredFile::NotOwner`. The file must be `ready` or `failed` with its `original` attached, or with the sealed upload a refusal kept because its key was missing, or it raises `StoredFile::Processing::NotReprocessable` and nothing moves. A file whose original was [removed](#removing-only-the-original) always raises it.
 - **Off is refused first.** When the file's type is turned off for its workspace, or a recording's media tools are unavailable (`MediaTools.available?`, the slot route's check), it raises `StoredFile::Processing::Unavailable` with `reason` `:file_type_turned_off` or `:media_unavailable`, and nothing moves: a pick never turns a playing file into a failed one.

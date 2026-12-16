@@ -38,6 +38,7 @@ class StoredFile < ApplicationRecord
 
   include Sealing
   include Processing
+  include Reprocessing
   include Poster
   include Holding
   include Rehoming
