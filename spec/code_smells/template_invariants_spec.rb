@@ -213,6 +213,22 @@ RSpec.describe "Template invariants" do
         "expected MALLOC_CONF to include muzzy_decay_ms:0"
     end
 
+    it "gives a slow upload 15 minutes to arrive and another minute for its answer, within the life of its address" do
+      environment = dockerfile[/^ENV RAILS_ENV=(?:.*\\\n)*.*/]
+      timeouts = %w[HTTP_READ_TIMEOUT HTTP_WRITE_TIMEOUT].index_with { |name| environment[/\b#{name}="(\d+)"/, 1].to_i }
+
+      expect(timeouts).to eq("HTTP_READ_TIMEOUT" => 900, "HTTP_WRITE_TIMEOUT" => 960),
+        "Thruster cuts a request off after 30 seconds by default, and starts both clocks together, so an upload that arrives at the read limit needs the rest of the write limit for its answer: #{timeouts}"
+      expect(StoredFile::DeclaredUpload::LIFETIME).to be > timeouts.values.sum.seconds
+    end
+
+    it "limits a request's body, with room for the largest upload a video app takes" do
+      limit = dockerfile[/^ENV RAILS_ENV=(?:.*\\\n)*.*/][/\bMAX_REQUEST_BODY="(\d+)"/, 1].to_i
+
+      expect(limit).to be > StoredFiles.config.values.grep(Hash).filter_map { it[:size] }.max,
+        "Thruster takes a body of any size without MAX_REQUEST_BODY, and refuses uploads the app allows when it is too low: #{limit}"
+    end
+
     it "copies Gemfile and runs bundle install BEFORE copying vendor/" do
       gemfile_copy = line_index(/^COPY Gemfile/)
       bundle_install = line_index(/^\s*RUN bundle install/)

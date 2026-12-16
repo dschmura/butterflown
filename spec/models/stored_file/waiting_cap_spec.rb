@@ -7,12 +7,6 @@ RSpec.describe StoredFile do
 
   def queued(kind, count, **attributes) = Array.new(count) { create(:stored_file, kind:, state: "processing", **attributes) }
 
-  def audio_upload(uploader:)
-    build(:stored_file, kind: "audio", uploader:).tap do |stored_file|
-      stored_file.upload.attach(io: StringIO.new("recording bytes"), filename: "upload", content_type: "audio/mpeg")
-    end
-  end
-
   def ready_audio_with_original(uploader:, workspace:)
     create(:stored_file, kind: "audio", uploader:, workspace:, state: "ready", original_content_type: "audio/mpeg").tap do |stored_file|
       stored_file.original.attach(io: StringIO.new(StoredFile::Original.encrypt("recording bytes", stored_file_id: stored_file.id)), **StoredFile::Original::STORED_AS)
@@ -27,10 +21,10 @@ RSpec.describe StoredFile do
     it "takes a tenth recording and refuses the eleventh, naming the kind and the count" do
       uploader = create(:user)
       queued("audio", 9, uploader:)
-      expect(audio_upload(uploader:)).to be_valid
+      expect(build(:stored_file, kind: "audio", uploader:)).to be_valid
       queued("audio", 1, uploader:)
 
-      refused = audio_upload(uploader:)
+      refused = build(:stored_file, kind: "audio", uploader:)
 
       expect(refused).not_to be_valid
       expect(refused.errors[:base]).to eq([ "You already have 10 recordings being prepared. Add another once one of them is ready." ])

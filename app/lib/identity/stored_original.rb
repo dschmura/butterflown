@@ -32,21 +32,38 @@ class Identity
       refusal = refused_original(stored_file)
       return refusal if refusal
 
-      blob = uploaded_blob
+      result = storing_original(stored_file) { super() }
+      StoredFile.current_transaction.after_commit { release_before(stored_file) } if result.success?
+      result
+    end
+
+    # Its own savepoint, so a refused save keeps no original when a caller's transaction goes on to commit.
+    # Storage can refuse the bytes once the outermost transaction has committed, so the new file is released and the refusal raised.
+    def storing_original(stored_file)
       result = nil
-      model.transaction do
-        result = store_original(stored_file, blob)
-        result = super if result.success?
+      model.transaction(requires_new: true) do
+        stored_file.save!
+        stored_file.seal_upload!(@incoming_original) { stored_file.release_unstored }
+        StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
+        result = yield
         raise ActiveRecord::Rollback unless result.success?
       end
-      result.success? ? image_original.purge : blob.purge
       result
+    rescue StandardError
+      stored_file.release_unstored
+      raise
+    end
+
+    # Only once the new original is stored, and never one a later upload made meanwhile.
+    def release_before(stored_file)
+      model.stored_files.where(id: ...stored_file.id).order(:id).each(&:release!)
+      image_original.purge
     end
 
     # Runs before any blob is written or earlier original released.
     def refused_original(stored_file)
       return refused(:invalid) unless %i[read content_type size].all? { |reader| @incoming_original.respond_to?(reader) }
-      return refused(:invalid) unless StoredFile::Cleaning.image_bytes?(@incoming_original)
+      return refused(:invalid) unless StoredFile.kind_of_type(@incoming_original.content_type) == "image" && StoredFile::Cleaning.image_bytes?(@incoming_original)
 
       limit = stored_file.limit_for(:size)
       refused(:less_than_or_equal_to, count: ActiveSupport::NumberHelper.number_to_human_size(limit)) if @incoming_original.size > limit
@@ -56,27 +73,10 @@ class Identity
       Result.new(success: false, error: :invalid, error_message: ActiveModel::Error.new(model, image_original.name, type, **options).full_message)
     end
 
-    # Under a neutral name, and never analyzed here: the job is what opens its bytes.
-    def uploaded_blob
-      ActiveStorage::Blob.create_and_upload!(io: @incoming_original, filename: "upload", content_type: @incoming_original.content_type,
-                                             identify: false, metadata: { identified: true, analyzed: true })
-    end
-
-    def store_original(stored_file, blob)
-      earlier = model.stored_files.order(:id).to_a
-      stored_file.upload = blob
-      unless stored_file.save
-        return Result.new(success: false, error: :invalid, error_message: stored_file.errors.full_messages.to_sentence)
-      end
-
-      earlier.each(&:release!)
-      StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
-      Result.new(success: true)
-    end
-
-    def purge_images
+    def purge_images_on_commit
       super
-      model.stored_files.order(:id).each(&:release!)
+      held_ids = model.stored_files.order(:id).ids
+      StoredFile.current_transaction.after_commit { model.stored_files.where(id: held_ids).order(:id).each(&:release!) }
     end
   end
 end

@@ -262,6 +262,25 @@ Every production deploy needs these:
 Everything inside `production.yml.enc` is only as safe as `production.key`:
 lose the key, and the copy in git can't be opened.
 
+**Changing the primary key.** Keep the old key, so what it sealed still opens,
+and list the new one last. The last key is the one that encrypts:
+
+```yaml
+active_record_encryption:
+  primary_key:
+    - the old key
+    - the new key
+```
+
+Then run
+`bin/rails stored_files:check_keys` on the server, against production's own
+database. It stops when any stored file's upload or original was sealed with
+a key the app no longer has, with a count and the files' ids, and says every key
+is held when none was. [Processing](stored-files#processing) says how to recover
+those files, and what to do if the key is lost for good.
+`bin/rails deploy:check` runs the same count, but only against the database it
+runs on.
+
 These are optional. The app reads each one only when it's there:
 
 | Key | Where it comes from | Can it be regenerated? | Where it's backed up |
@@ -1107,6 +1126,11 @@ hands the container. It adds what a deploy needs that the guard can't see:
   servers behind your own load balancer are left to it, and so is a server in
   front that handles HTTPS once `proxy.run` moves kamal-proxy off port 80, as in
   [Hardware you run yourself](#hardware-you-run-yourself))
+- a stored file whose upload or original was sealed with a key the app no longer has
+  ([Sealed originals](stored-files#sealed-originals)). It counts the database it
+  runs against, so it stops a deploy only when it runs in production. On your
+  laptop it warns, and can't see production's files: run
+  `bin/rails stored_files:check_keys` on the server for those
 - a shared preset with no `TENANCY_OWNER_EMAIL`
 
 It warns, without stopping anything, when backups are off, when `servers:` still
@@ -1170,6 +1194,43 @@ deploy where Thruster isn't in front — a managed platform's nginx, bare
 `rails server` — Rack::Sendfile strips the response body and file downloads
 return empty, a production-only failure CI can't catch. The announce-per-request
 mechanism is deployment-agnostic; leave it alone.
+
+Files in documents are the exception. The app decrypts or streams them itself
+([Serving](stored-files#serving)), so each download uses a Puma thread until the
+response is handed over.
+
+## Large uploads
+
+Every [stored file](stored-files)'s upload passes through the app, which encrypts
+it before it's stored. That includes the editor's files, and it's true even when
+your files end up in a bucket. The largest upload is the largest `size` of a file type that's on in
+`config/stored_files.yml`: 100 MB as shipped, 500 MB with video on.
+
+**A proxy in front of the app** must allow a body of that size, and the time a
+slow connection takes to send it. Kamal's proxy needs no change for the size: it
+takes bodies up to 1 GB by default (`proxy.buffering.max_request_body`). It
+collects the whole body first, then gives the app `proxy.response_timeout`, 30
+seconds by default, to answer. In that time the app checks, encrypts and stores
+the file, so raise it if you take large videos and store them in a bucket.
+
+**The image allows 15 minutes.** The `Dockerfile` sets Thruster's
+`HTTP_READ_TIMEOUT` to 900 seconds and its `HTTP_WRITE_TIMEOUT` to 960; both
+default to 30. The write timeout starts when a request's headers have been read,
+so it covers the upload and its answer. Keep it above the read timeout, or an
+upload that takes the whole 15 minutes gets no answer.
+
+**The image takes bodies up to 1 GB**, through Thruster's `MAX_REQUEST_BODY`, in
+bytes. Thruster has no limit of its own, and a request's body arrives before the
+app knows who sent it. If you raise a file type's `size` near 1 GB, raise this and
+Kamal's limit too.
+
+**Without a proxy that collects responses**, a slow download can hold one of
+Puma's three threads for up to the write timeout, 16 minutes. Kamal's proxy collects them by
+default.
+
+**Leave room on the disk.** Taking one upload briefly needs about four times its
+size: the request as it arrives, the checked copy, the encrypted copy and the
+stored file. A proxy that collects the request on the same server holds one more.
 
 ## Common commands
 

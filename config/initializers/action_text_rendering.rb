@@ -46,6 +46,12 @@ Rails.application.config.after_initialize do
 end
 
 # The editor draws a pre-stored-files image from its stripping representation, since the raw blob route refuses it.
-Rails.application.config.to_prepare do
-  ActionText::Attachment.prepend(RichTextImage::EditorUrl) unless ActionText::Attachment < RichTextImage::EditorUrl
+# One module for the life of the process: prepending it again after a reload does nothing.
+editor_url = Module.new do
+  def to_editor_attachment!
+    super.tap do
+      node["url"] = RichTextImage.editor_path(attachable) if attachable.is_a?(ActiveStorage::Blob) && attachable.variable?
+    end
+  end
 end
+Rails.application.config.to_prepare { ActionText::Attachment.prepend(editor_url) }

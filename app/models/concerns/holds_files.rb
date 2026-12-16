@@ -1,4 +1,4 @@
-# What a model holding stored files answers about them: who owns one, who sees it, who gets its original.
+# What a model holding stored files answers about them: who owns one, who sees it, who gets its original, who may copy it.
 # The defaults query the holder's own records, never Current. See /docs/developer/stored-files.
 module HoldsFiles
   extend ActiveSupport::Concern
@@ -32,6 +32,9 @@ module HoldsFiles
 
   def stored_file_original_for?(user, stored_file) = user == stored_file_owner(stored_file)
 
+  # Whether someone who sees the file may copy it into other writing; the writing checks that they see it.
+  def stored_file_copyable_by?(_user, _stored_file) = false
+
   # Whether everyone sees the file cut to its owner's crop: avatars and logos.
   def stored_file_cropped?(_stored_file) = false
 
@@ -49,14 +52,22 @@ module HoldsFiles
     held.find_by(state: "ready") || held.first
   end
 
-  # Kind by the bytes, never a declared type, and never analyzed here: the job is what opens them.
+  # Kind by the bytes, never a declared type.
   def replace_held_file!(slot, kinds, upload:, uploader:)
-    type = StoredFile.content_type_of_bytes(upload)
-    kind = StoredFile.kind_of_type(type)
+    kind = StoredFile.kind_of_type(StoredFile.content_type_of_bytes(upload))
     raise WrongKind, "the #{slot} slot takes #{kinds.join(", ")}, not #{kind || "these bytes"}" unless kind&.to_sym.in?(kinds)
 
-    unanalyzed = { io: upload, filename: "upload", content_type: type, identify: false, metadata: { identified: true, analyzed: true } }
-    stored_files.create!(uploader:, workspace: try(:workspace), kind:, slot:, state: "processing", upload: unanalyzed)
-                .tap { |stored_file| StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision) }
+    hold_sealed!(upload, uploader:, workspace: try(:workspace), kind:, slot:)
+  end
+
+  # Reset, since create_sealed! leaves the file out of an association already loaded.
+  def hold_sealed!(upload, **attributes)
+    stored_file = stored_files.create_sealed!(upload, state: "processing", **attributes)
+    stored_files.reset
+    StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
+    stored_file
+  rescue StandardError
+    stored_file&.release_unstored
+    raise
   end
 end

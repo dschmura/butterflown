@@ -56,7 +56,7 @@ module StoredFiles
     rescue StoredFile::Processing::NotAPick
       refuse_pick(pick, t("stored_files.details.refused.#{pick}", max: @stored_file.details.to_h["duration"].to_f.floor))
     rescue StoredFile::Processing::NotReprocessable
-      refuse_pick(pick, t("stored_files.details.refused.preparing"))
+      refuse_pick(pick, @stored_file.original_removed? ? t("stored_files.details.refused.original_removed") : t("stored_files.details.refused.preparing"))
     rescue StoredFile::Processing::Unavailable => refusal
       refuse_pick(pick, refusal.reason == :media_unavailable ? StoredFiles.media_unavailable_sentence(@stored_file.kind) : StoredFiles.turned_off_sentence(@stored_file.kind))
     rescue ActiveRecord::RecordInvalid => error

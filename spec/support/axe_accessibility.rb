@@ -104,7 +104,7 @@ module AxeAccessibility
   # messages reveal the cascade reality at scan time. See §2b flake
   # investigation for the motivating case.
   def run_axe_audit(options = {}, exclude: [], include: nil)
-    wait_for_turbo_to_settle if page.has_css?("[aria-busy='true']", wait: 0)
+    wait_for_turbo_to_settle if page_busy?
     result = audit_page_as_is(options, exclude: exclude, include: include)
     return result unless caught_turbo_mid_visit?(result)
 
@@ -559,15 +559,23 @@ module AxeAccessibility
   def wait_for_turbo_to_settle(wait: Capybara.default_max_wait_time)
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + wait
 
-    loop do
-      remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      return false if remaining <= 0
-      return false unless page.has_no_css?("[aria-busy='true']", wait: remaining)
+    until quiet_for_now?
+      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
 
-      sleep QUIET_FOR
-      return true if page.has_no_css?("[aria-busy='true']", wait: 0)
+      sleep 0.05
     end
+    true
   end
+
+  def quiet_for_now?
+    return false if page_busy?
+
+    sleep QUIET_FOR
+    !page_busy?
+  end
+
+  # Asked in the browser: Capybara's has_no_css? reads the node it found, and raises when Turbo has already replaced it.
+  def page_busy? = page.evaluate_script(%q(document.querySelector("[aria-busy='true']") !== null))
 
   # Real (non-memoized) audits this example has run — the observability handle
   # for axe_audit_memo_spec.

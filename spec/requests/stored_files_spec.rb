@@ -250,7 +250,7 @@ RSpec.describe "Stored files", type: :request do
 
       def ready_pdf(uploader)
         stored_file = create(:stored_file, kind: "pdf", uploader:)
-        stored_file.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+        stored_file.seal_upload!(StringIO.new(sample_pdf))
         stored_file.process(stored_file.begin_processing!)
         stored_file.reload
       end
@@ -445,6 +445,36 @@ RSpec.describe "Stored files", type: :request do
       get original_path_for(stored_file)
 
       expect(response).to have_http_status(:not_found)
+    end
+
+    it "answers not found once the original is removed, and still serves the file" do
+      stored_file, uploader = logo_with_member
+      stored_file.remove_original!
+      sign_in(uploader)
+
+      get original_path_for(stored_file)
+      expect(response).to have_http_status(:not_found)
+
+      get served_path(stored_file)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "serves the earlier cleaned file after a removal and a refused second cleaning, in either order" do
+      removed_first, uploader = logo_with_member
+      refused_first = ready_stored_file(holder: removed_first.holder, workspace: removed_first.workspace, uploader:)
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_raise(StoredFile::Cleaning::Refused.new(:not_cleaned))
+      [ removed_first, refused_first ].each { it.reprocess!(by: uploader) }
+      removed_first.remove_original!
+      [ removed_first, refused_first ].each { it.process(it.revision) }
+      refused_first.remove_original!
+      sign_in(uploader)
+
+      statuses = [ removed_first, refused_first ].map do |stored_file|
+        get served_path(stored_file)
+        response.status
+      end
+
+      expect(statuses).to eq([ 200, 200 ])
     end
 
     it "refuses the original to a member who sees the file" do

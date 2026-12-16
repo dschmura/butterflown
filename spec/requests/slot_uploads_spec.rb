@@ -25,7 +25,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
 
     expect(response).to redirect_to("http://www.example.com/somewhere")
     expect(response).to have_http_status(:see_other)
-    expect(holder.stored_files.last.upload.download).to eq(fixture_bytes("gps.jpg"))
+    expect(holder.stored_files.last.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
   end
 
   it "keeps a recording uploaded into a recording slot" do

@@ -5,9 +5,7 @@ RSpec.describe StoredFile do
   include StoredFileFixtures
 
   def waiting_upload
-    stored_file = create(:stored_file)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
-    stored_file
+    create(:stored_file).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
   describe "holding" do
@@ -226,6 +224,14 @@ RSpec.describe StoredFile do
         source.original.purge
 
         expect { source.reload.copy_for(holder: create(:user), workspace:, by: create(:user)) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
+      end
+
+      it "refuses a file whose original was removed, creating nothing" do
+        workspace = create(:workspace)
+        source = copyable(workspace)
+        source.remove_original!
+
+        expect { source.copy_for(holder: create(:user), workspace:, by: create(:user)) }.to raise_error(StoredFile::Holding::OriginalRemoved).and(change(StoredFile, :count).by(0))
       end
 
       it "refuses another workspace, creating nothing" do

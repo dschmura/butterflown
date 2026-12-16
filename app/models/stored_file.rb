@@ -5,7 +5,7 @@ class StoredFile < ApplicationRecord
   # Marcel names Matroska bytes application/x-matroska, and video/x-matroska only when it is told a .mkv name.
   VIDEO_CONTENT_TYPES = %w[video/mp4 video/quicktime video/x-m4v video/webm video/x-matroska application/x-matroska].freeze
   CAPTION_CONTENT_TYPES = %w[text/vtt application/x-subrip text/plain].freeze
-  # Types browsers declare for audio, each answered by the kind's own type: that is the one the `upload` validation checks.
+  # Types browsers declare for audio, each answered by the kind's own type.
   AUDIO_TYPE_ALIASES = {
     "audio/mp3" => "audio/mpeg", "audio/mpeg3" => "audio/mpeg", "audio/x-mpeg" => "audio/mpeg",
     "audio/wav" => "audio/x-wav", "audio/wave" => "audio/x-wav", "audio/x-wave" => "audio/x-wav", "audio/vnd.wave" => "audio/x-wav",
@@ -34,6 +34,7 @@ class StoredFile < ApplicationRecord
   # A waiting row holds no worker time, and an abandoned upload stays until the sweep, so it counts only this long.
   WAITING_COUNTS_FOR = 1.hour
 
+  include Sealing
   include Processing
   include Poster
   include Holding
@@ -58,11 +59,13 @@ class StoredFile < ApplicationRecord
   normalizes :description, with: ->(text) { Details.text(text) }
 
   validates :kind, inclusion: { in: CONTENT_TYPES_BY_KIND.keys }
-  validates :upload, content_type: { in: ->(record) { CONTENT_TYPES_BY_KIND.fetch(record.kind, []) } }, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
+  # A raw upload stored before uploads were sealed may stay until the job cleans it, so only a changed one is checked.
+  validates :upload, content_type: [ Original::STORED_AS[:content_type] ], size: { less_than_or_equal_to: -> { StoredFiles.largest_size + SEALING_ROOM } }, if: -> { attachment_changes.key?("upload") }
+  validate :upload_is_sealed, if: -> { attachment_changes.key?("upload") }
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
   # Counted in the INSERT's own transaction, which SQLite opens IMMEDIATE, so two uploads at once cannot both pass.
-  validate :room_for_another_waiting, on: :create, if: -> { kind.in?(WAITING_LIMITS) && (upload.attached? || copied_by) }
+  validate :room_for_another_waiting, on: :create, if: -> { kind.in?(WAITING_LIMITS) }
 
   def self.kind_for(content_type)
     return unless UPLOAD_CONTENT_TYPES.include?(content_type)
@@ -83,8 +86,10 @@ class StoredFile < ApplicationRecord
   def self.waiting_full?(user, kind, claiming: false)
     return false unless user
 
-    counted = claiming ? where(state: "processing") : where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
-    queued = where(kind:).merge(counted)
+    # Called through a holder's association, a bare `where` would count that holder's files alone.
+    rows = unscoped
+    counted = claiming ? rows.where(state: "processing") : rows.where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
+    queued = counted.where(kind:)
     queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= WAITING_LIMITS.fetch(kind)
   end
 
@@ -97,7 +102,12 @@ class StoredFile < ApplicationRecord
   # Someone not signed in is refused first, so no holder or missing uploader can match them nil to nil.
   def visible_to?(user) = !user.nil? && (holder ? holder.stored_file_visible_to?(user, answered_as) : user == uploader)
 
-  def original_for?(user) = !user.nil? && uploaded? && (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader)
+  # A re-homed file's uploader is the one its holder named, who may never have had the bytes, so the holder must also show it to them.
+  def original_for?(user)
+    return false if user.nil? || !uploaded? || original_removed?
+
+    (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader) && (!rehomed? || visible_to?(user))
+  end
 
   def uploaded? = uploader_id.present?
 
@@ -122,7 +132,7 @@ class StoredFile < ApplicationRecord
   def to_editor_content_attachment_partial_path = nil
 
   def attachable_content_type
-    (file.attached? && file.content_type) || (upload.attached? && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
+    (file.attached? && file.content_type) || (upload.attached? && upload.content_type != Original::STORED_AS[:content_type] && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
   end
 
   # [start, label] for each chapter a ready recording's player can seek to; a title joins only once its owner shows the chapters.
@@ -170,6 +180,13 @@ class StoredFile < ApplicationRecord
     return routes.stored_file_preview_path(id) unless state == "ready"
 
     kind == "pdf" ? routes.stored_file_path(id) : routes.stored_file_path(id, size: DOCUMENT_SIZE)
+  end
+
+  # The sealer alone writes the fingerprint with the upload. One error for one raw upload, so a wrong type or size speaks first.
+  def upload_is_sealed
+    return if !upload.attached? || errors.include?(:upload)
+
+    errors.add(:upload, :not_sealed) unless original_key_fingerprint_changed? && original_key_fingerprint.present?
   end
 
   def room_for_another_waiting

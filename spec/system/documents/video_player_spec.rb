@@ -6,18 +6,21 @@ require "rails_helper"
 RSpec.describe "Videos in a saved document", type: :system do
   include StoredFileFixtures
 
+  def video_node(video, caption: nil)
+    %(<action-text-attachment sgid="#{video.attachable_sgid}"#{%( caption="#{caption}") if caption}></action-text-attachment>)
+  end
+
   def document_with_three_videos
     project = create(:project)
     user = project.created_by
     resource = create(:resource, project:, title: "Site walk", resourceable: create(:document))
-    videos = 3.times.map { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace) }
-    nodes = videos.zip([ "Ready clip", nil, nil ]).map { |video, caption| %(<action-text-attachment sgid="#{video.attachable_sgid}"#{%( caption="#{caption}") if caption}></action-text-attachment>) }
-    ready, preparing, failed = videos
-    # Two videos may be processing at once, so the third is added once the others are done.
-    resource.resourceable.write(nodes.values_at(0, 2).join, by: user, workspace: project.workspace)
+    ready, failed = 2.times.map { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace) }
+    resource.resourceable.write([ video_node(ready, caption: "Ready clip"), video_node(failed) ].join, by: user, workspace: project.workspace)
     ready.reload.update!(state: "ready", details: { "duration" => 42 }, width: 64, height: 36)
     failed.reload.update!(state: "failed", failure: "not_cleaned")
-    resource.resourceable.write(nodes.join, by: user, workspace: project.workspace)
+    # Only two videos may wait at once, so the third is made once the others are done.
+    preparing = create(:stored_file, kind: "video", uploader: user, workspace: project.workspace)
+    resource.resourceable.write([ video_node(ready, caption: "Ready clip"), video_node(preparing), video_node(failed) ].join, by: user, workspace: project.workspace)
     ready_stored_file(parent: ready, workspace: project.workspace, uploader: user, slot: "poster")
     create(:stored_file, parent: ready, workspace: project.workspace, uploader: user, kind: "caption", state: "ready", label: "English", edits: { "shown" => true })
     [ user, resource, preparing ]

@@ -252,7 +252,7 @@ RSpec.describe "A document's stored PDFs", type: :request do
     resource = create(:resource, project:, created_by: user, resourceable: create(:document))
     stored_file = create(:stored_file, kind: "pdf", uploader: user, workspace: project.workspace, holder: resource.resourceable, state: state == "ready" ? "waiting" : state)
     if state == "ready"
-      stored_file.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+      stored_file.seal_upload!(StringIO.new(sample_pdf))
       stored_file.process(stored_file.begin_processing!)
     end
     node = { sgid: stored_file.attachable_sgid, "content-type": "application/pdf", filename: "board-minutes.pdf", filesize: 2048, caption: }.compact
@@ -391,9 +391,8 @@ RSpec.describe StoredFile, "as a document's attachable", type: :model do
     expect(stored_file.attachable_content_type).to eq("image/jpeg")
   end
 
-  it "names the upload's type while there is no cleaned file" do
-    stored_file = create(:stored_file)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("alpha.png")), filename: "upload", content_type: "image/png")
+  it "names the type of a raw upload from before while there is no cleaned file" do
+    stored_file = hold_raw_upload_from_before(create(:stored_file), fixture_bytes("alpha.png"), declared: "image/png")
 
     expect(stored_file.attachable_content_type).to eq("image/png")
   end

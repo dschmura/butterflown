@@ -6,16 +6,15 @@ RSpec.describe StoredFile do
   include StoredFileFixtures
 
   def waiting_upload(kind, project:, age: 5.minutes)
-    type = { "audio" => "audio/mpeg", "video" => "video/mp4" }.fetch(kind)
     create(:stored_file, kind:, uploader: project.created_by, workspace: project.workspace, state: "waiting").tap do |stored_file|
-      stored_file.upload.attach(io: StringIO.new("#{kind} bytes"), filename: "upload", content_type: type)
+      stored_file.seal_upload!(StringIO.new("#{kind} bytes"))
       stored_file.update_columns(created_at: age.ago)
     end
   end
 
   def saved_with(project, stored_files)
     document = create(:resource, project:).resourceable
-    html = stored_files.map { |stored_file| %(<action-text-attachment sgid="#{stored_file.attachable_sgid}" content-type="#{stored_file.upload.content_type}"></action-text-attachment>) }.join
+    html = stored_files.map { |stored_file| %(<action-text-attachment sgid="#{stored_file.attachable_sgid}" content-type="#{stored_file.attachable_content_type}"></action-text-attachment>) }.join
     document.write(html, by: project.created_by, workspace: project.workspace)
     document
   end
@@ -60,8 +59,8 @@ RSpec.describe StoredFile do
       it "counts what is already processing against the claim" do
         project = create(:project)
         limit = StoredFile::WAITING_LIMITS.fetch(kind)
+        waiting = waiting_upload(kind, project:, age: 2.hours)
         create_list(:stored_file, limit, kind:, uploader: project.created_by, state: "processing")
-        waiting = waiting_upload(kind, project:)
 
         document = saved_with(project, [ waiting ])
 
