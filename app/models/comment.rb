@@ -3,6 +3,7 @@
 class Comment < ApplicationRecord
   include SeenThrough
   include WrittenWords
+  include Moderation::Reviewable
   COMMENTABLE_TYPES = %w[Memory MemoryResource].freeze
 
   belongs_to :memory

@@ -1,7 +1,7 @@
 module Workspaces
-  # Images, PDFs and audio for a memory's words, from someone who may post or reflect in this community, each
-  # marked with who uploaded it. See /docs/developer/memories.
-  class WordUploadsController < DirectUploadsController
+  # Images, PDFs and audio for a memory's or a comment's words, from someone who may post or reflect in this community.
+  # See /docs/developer/memories.
+  class WordUploadsController < RichTextUploadsController
     include WorkspaceScoped
 
     def create
@@ -11,12 +11,6 @@ module Workspaces
 
     private
 
-    def allowed_content_types = WrittenWords::FILE_TYPES
-
-    def max_byte_size = WrittenWords.max_bytes_for(blob_args[:content_type])
-
-    def blob_args
-      @word_blob_args ||= super.then { |args| args.merge(metadata: args.fetch(:metadata, {}).merge(WrittenWords::UPLOADED_BY => Current.user.id)) }
-    end
+    def upload_workspace = @workspace
   end
 end

@@ -2,18 +2,15 @@
 # community's route. A written part's and a comment's. See /docs/developer/memories.
 module WrittenWords
   extend ActiveSupport::Concern
+  include WritesRichTextFiles
 
   AUDIO_TYPES = %w[audio/mpeg audio/mp4 audio/x-m4a audio/aac audio/wav audio/x-wav audio/ogg audio/webm audio/flac].freeze
   FILE_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf] + AUDIO_TYPES).freeze
-  MAX_BYTES = 10.megabytes
-  MAX_AUDIO_BYTES = 25.megabytes
-  # Set by the community's upload route alone, never taken from the browser.
+  # On a file from before stored files: who uploaded it, set by the upload route alone.
   UPLOADED_BY = "word_upload_by".freeze
   REFUSED = "img, picture, figure, video, audio, iframe, object, embed, svg".freeze
 
-  def self.max_bytes_for(content_type) = AUDIO_TYPES.include?(content_type) ? MAX_AUDIO_BYTES : MAX_BYTES
-
-  # A file made by the community's upload route, of a type the words take, whose upload finished.
+  # A file from before stored files that the community's upload route made, of a type the words take, whose upload finished.
   def self.uploaded_for_words?(blob)
     blob.is_a?(ActiveStorage::Blob) && blob.metadata[UPLOADED_BY].present? && FILE_TYPES.include?(blob.content_type) &&
       blob.service.exist?(blob.key)
@@ -27,12 +24,9 @@ module WrittenWords
   module Assigning
     def words=(html)
       fragment = Nokogiri::HTML5.fragment(html.to_s)
-      refused = fragment.css(REFUSED).to_a + fragment.css(ActionText::Attachment.tag_name).reject do |node|
-        WrittenWords.uploaded_for_words?(ActionText::Attachable.from_attachable_sgid(node["sgid"].to_s))
-      rescue ActiveRecord::RecordNotFound
-        false
-      end
+      refused = fragment.css(REFUSED).to_a + files_not_for_words(fragment.css(ActionText::Attachment.tag_name).to_a)
       @words_held_attachment = refused.any?
+      @words_written = true
       refused.each(&:remove)
       super(fragment.to_html)
     end
@@ -51,8 +45,37 @@ module WrittenWords
 
   included do
     has_rich_text :words, encrypted: true
+    writes_rich_text_files :words
     prepend Assigning
+
+    validate :word_files_allowed, if: :word_files_unsettled?
+    after_save :take_up_word_files, if: :word_files_unsettled?
   end
+
+  class_methods do
+    def in_community(workspace) = joins(:memory).where(memories: { workspace_id: workspace.id })
+  end
+
+  # The words are all it holds files for, so every file it holds is theirs, one whose node still names its older blob included.
+  def stored_file_in_rich_text?(_stored_file) = true
+
+  # Whoever sees the words, or an admin with an open item about them to review.
+  def stored_file_visible_to?(user, _stored_file)
+    return false unless words_workspace&.opens_for?(user)
+
+    self.class.visible_to(user).exists?(id) || reviewable_by?(user)
+  end
+
+  # As for a photo's original: not while moderation hides what it is in.
+  def stored_file_original_for?(user, stored_file) = super && hidden_at.nil?
+
+  def stored_file_copyable_by?(user, stored_file) = user == stored_file.uploader
+
+  def rehoming_workspace = words_workspace
+
+  def rehoming_neighbours(workspace) = [ MemoryResource.unscoped.in_community(workspace), Comment.unscoped.in_community(workspace) ]
+
+  def rehomed_uploader(blob) = User.find_by(id: blob.metadata[UPLOADED_BY])
 
   # The words alone, for excerpts: Action Text's plain text would name each file, and a file's name could name an
   # anonymous author.
@@ -64,9 +87,69 @@ module WrittenWords
 
   private
 
-  # Only the writer's own uploads: a file is never moved into someone else's words.
+  # Found by id: several parts are read together, and only the one with files asks for its writer.
+  def words_writer = User.find_by(id: words_writer_id)
+
+  def words_workspace = memory&.workspace
+
+  def word_files_unsettled? = @words_written && !@taking_up_word_files && words_writer_id.present? && words_workspace.present?
+
+  # Before the save, so what can be refused then is refused beside the form's other errors.
+  def word_files_allowed
+    return if word_file_nodes.empty?
+
+    named, = stored_files_and_blobs_named(word_file_nodes)
+    refuse(refusals(decide(named.values.uniq, by: words_writer, workspace: words_workspace), {}))
+  end
+
+  # Once the record is saved, since a file is claimed for a holder with an id; `write` saves it again, which takes up nothing.
+  # A refusal only `write` can find undoes the save it came in, and stays on this record for its form.
+  def take_up_word_files
+    @taking_up_word_files = true
+    write(words.body.to_html, by: words_writer, workspace: words_workspace) if word_file_nodes.any? || stored_files.any?
+    raise ActiveRecord::RecordInvalid, self if errors.any?
+
+    @words_written = false
+  ensure
+    @taking_up_word_files = false
+  end
+
+  # The words as HTML, once the block has changed the node of each stored file they name; the words themselves stay.
+  def words_changing_files(&block)
+    fragment = ActionText::Fragment.wrap(words.body.to_html)
+    named, = stored_files_and_blobs_named(fragment.find_all(ActionText::Attachment.tag_name))
+    named.each(&block)
+    fragment.to_html
+  end
+
+  def word_file_nodes = words.body ? words.body.fragment.find_all(ActionText::Attachment.tag_name) : []
+
+  # Only the writer's own, wherever it is copied from: a file is never moved into someone else's words.
+  def copy_decision(stored_file, by)
+    decided = super
+    decided == :copy && stored_file.uploader_id != by.id ? :file_not_copyable : decided
+  end
+
+  # An older file is refused by whose it is (words_hold_no_attachments), not by where it was pasted from.
+  def pasted(_legacy) = []
+
+  # A stored file is settled as the words are saved; an older one must be a finished upload the community's route made.
+  def files_not_for_words(nodes)
+    return [] if nodes.empty?
+
+    named, = stored_files_and_blobs_named(nodes)
+    older = nodes.reject { |node| named.key?(node) }.index_with { |node| blob_id(node["sgid"]) }
+    uploads = ActiveStorage::Blob.where(id: older.values.compact).select { |blob| WrittenWords.uploaded_for_words?(blob) }.map(&:id)
+    older.reject { |_, id| uploads.include?(id) }.keys
+  end
+
+  # Only the writer's own uploads, of those from before stored files.
   def words_hold_no_attachments
-    others = words.body&.attachables.to_a.any? { |file| !file.is_a?(ActiveStorage::Blob) || file.metadata[UPLOADED_BY] != words_writer_id }
+    others = words.body&.attachables.to_a.any? do |file|
+      next if file.is_a?(StoredFile) || file.is_a?(ActionText::Attachables::MissingAttachable)
+
+      !file.is_a?(ActiveStorage::Blob) || file.metadata[UPLOADED_BY] != words_writer_id
+    end
     errors.add(:words, :attachment) if @words_held_attachment || others
   end
 

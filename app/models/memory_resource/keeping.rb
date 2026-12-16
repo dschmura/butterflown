@@ -5,6 +5,8 @@ class MemoryResource < ApplicationRecord
     extend ActiveSupport::Concern
 
     class NotKeepable < StandardError; end
+    # One of its files is still being prepared, so it can't be copied yet.
+    class FilesNotReady < NotKeepable; end
 
     included do
       belongs_to :kept_as_memory, class_name: "Memory", optional: true
@@ -58,7 +60,24 @@ class MemoryResource < ApplicationRecord
     # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.
     def held_by_moderation? = memory.resources.where(contributor_id: memory.author_id).where.not(hidden_at: nil).exists?
 
-    def written_part = { kind: "written_reflection", words: words.body.to_html }
+    def written_part = { kind: "written_reflection", words: words_to_keep }
+
+    # A ready file is copied as the new words are saved. One that failed has nothing to bring, so it stays behind.
+    def words_to_keep
+      words_changing_files do |node, stored_file|
+        if stored_file.nil? || stored_file.state == "failed" then node.remove
+        elsif stored_file.state != "ready" then raise FilesNotReady, "stored file #{stored_file.id} is #{stored_file.state}"
+        elsif stored_file.original_removed? then node["sgid"] = upload_of_cleaned(stored_file).attachable_sgid
+        end
+      end
+    end
+
+    # A copy is made from the original, so one whose original is gone starts again from its cleaned file.
+    def upload_of_cleaned(stored_file)
+      stored_file.file.open do |cleaned|
+        StoredFile.create_sealed!(cleaned, uploader: contributor, workspace: memory.workspace, kind: stored_file.kind, state: "waiting")
+      end
+    end
 
     # Their own photos on the original, out of moderation's reach, re-uploaded so each is cleaned like any new one.
     def photo_parts

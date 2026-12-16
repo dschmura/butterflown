@@ -45,7 +45,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/controllers/concerns/refuses_memory_photo_blobs.rb" => "checks whether a blob is a memory photo, to refuse it; never shows",
     "app/controllers/workspaces/word_uploads_controller.rb" => "reads the words' upload rules; never reads a memory",
     "app/helpers/word_files_helper.rb" => "finds the community of words already shown, to address a file there; WordFilesController checks every request",
-    "app/models/concerns/written_words.rb" => "looks up a file being put into the writer's own words, to refuse it; never shows",
+    "app/models/concerns/written_words.rb" => "takes up and refuses files in the writer's own words; its stored_file_visible_to? asks visible_to, or an open item's review",
     "app/models/membership/departure.rb" => "unnames pending mentions when someone goes; writes, never shows",
     "app/models/mention.rb" => "defines the model and Mention.visible_to",
     "app/models/workspace/memories.rb" => "declares the association and builds new memories",
@@ -68,10 +68,10 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/views/exits/show.html.erb" => "lists the exit page's memories and the person's own parts, read through on_exit_page_of",
     "app/views/exits/downloads/show.html.erb" => "the exit page's memories and own parts as a file, read through on_exit_page_of",
     "app/helpers/exits_helper.rb" => "names the exit page's memories and reflections, already read through on_exit_page_of",
-    "app/models/concerns/writes_rich_text_files.rb" => "a project document's own rich text (Document is its one includer); never a memory's words",
+    "app/models/concerns/writes_rich_text_files.rb" => "writes a record's own rich text and takes up its files; never shows",
     "app/models/stored_file.rb" => "declares the stored file attachable to rich text; reads no memory",
-    "app/models/stored_file/rehoming.rb" => "re-homes files in project documents' bodies only; never a memory's words",
-    "app/jobs/stored_file/rehome_job.rb" => "rewrites one project document's body; never a memory's words"
+    "app/models/stored_file/rehoming.rb" => "moves older files onto the writing that holds them; never shows",
+    "app/jobs/stored_file/rehome_job.rb" => "points one text at its moved files; never shows"
   }
 
   # Constants under Memory that read nothing themselves, or only through visible_to. Reviewed; add with a reason.
