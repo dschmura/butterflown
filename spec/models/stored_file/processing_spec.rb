@@ -689,7 +689,7 @@ RSpec.describe StoredFile do
       expect(stored_file.reload).to have_attributes(state: "failed", failure: "too_large")
     end
 
-    it "refuses a kind with no cleaner yet, and keeps nothing of its upload" do
+    it "refuses a picture sent as a caption, and keeps nothing of its upload" do
       stored_file, revision = processing_upload(Rails.root.join("spec/fixtures/files/avatar.png").binread, kind: "caption")
 
       stored_file.process(revision)

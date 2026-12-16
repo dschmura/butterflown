@@ -284,7 +284,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
     expect(StoredFile.where(uploader:, kind: "video").count).to eq(1)
   end
 
-  it "refuses a caption slot's file, which nothing cleans" do
+  it "refuses a caption, which belongs to a recording and not to a slot, even where the slot names the kind" do
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace:)

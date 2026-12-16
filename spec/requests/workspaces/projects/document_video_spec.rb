@@ -134,12 +134,12 @@ RSpec.describe "A video in a document", type: :request do
   it "draws a caption track for each shown caption child, and none for a hidden one" do
     video, resource = video_in_a_document
     shown = create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, kind: "caption", state: "ready",
-                                 label: "English", edits: { "shown" => true })
+                                 label: "English", edits: { "language" => "en", "shown" => true })
     create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, kind: "caption", state: "ready", label: "Hidden")
 
     tracks = page_of(resource).css("figure.attachment video > track")
 
-    expect(tracks.map { it.attributes.transform_values(&:value) }).to eq([ { "kind" => "captions", "src" => served_path(shown), "label" => "English" } ])
+    expect(tracks.map { it.attributes.transform_values(&:value) }).to eq([ { "kind" => "captions", "src" => served_path(shown), "srclang" => "en", "label" => "English" } ])
   end
 
   it "says a video still being cleaned is being prepared, with no player" do
