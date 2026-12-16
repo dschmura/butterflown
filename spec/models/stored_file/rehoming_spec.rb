@@ -374,13 +374,13 @@ RSpec.describe StoredFile do
         expect([ stored_file.kind, stored_file.state, stored_file.holder ]).to eq([ "image", "processing", resource.resourceable ])
       end
 
-      it "refuses a holder that is not a document, by name, and makes no stored file" do
+      it "refuses a holder whose model does not write rich text files, by name, and makes no stored file" do
         blob = blob_from_before
         resource_embedding(blob)
         user = create(:user)
 
         expect { StoredFile.rehome_blob!(blob, holder: user) }
-          .to raise_error(StoredFile::Rehoming::NotRehomable, /only a document/)
+          .to raise_error(StoredFile::Rehoming::NotRehomable, /User does not write rich text files/)
         expect(StoredFile.count).to eq(0)
       end
 
@@ -504,6 +504,324 @@ RSpec.describe StoredFile do
         stored_file = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
         expect(stored_file.reload.details).to include("filename" => "chart.jpg")
+      end
+    end
+
+    describe "a holder that is not a document" do
+      # Over the documents table, so no migration is needed. Each record is told what it answers; unset, the defaults answer.
+      def define_logbook(encrypted: false)
+        stub_const("Logbook", Class.new(ApplicationRecord) do
+          self.table_name = "documents"
+          include WritesRichTextFiles
+
+          has_rich_text(:entries, encrypted:)
+          has_rich_text :summary
+          writes_rich_text_files :entries
+          attr_accessor :workspace, :neighbours, :sender, :hidden
+
+          def rehoming_neighbours(workspace) = neighbours || super
+          def rehomed_uploader(blob) = sender || super
+          def stored_file_visible_to?(user, stored_file) = !hidden && super
+        end)
+      end
+
+      def define_checklist
+        stub_const("Checklist", Class.new(ApplicationRecord) do
+          self.table_name = "documents"
+          include WritesRichTextFiles
+
+          has_rich_text :steps
+          has_rich_text :summary
+          writes_rich_text_files :steps
+        end)
+      end
+
+      def define_plain_note
+        stub_const("PlainNote", Class.new(ApplicationRecord) do
+          self.table_name = "documents"
+          has_rich_text :steps
+        end)
+      end
+
+      def legacy_video = blob_from_before("video bytes", filename: "walk.mp4", content_type: "video/mp4")
+
+      def videos_taken
+        switch_video_on
+        allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+      end
+
+      def expect_refused(blob, holder)
+        expect { StoredFile.rehome_blob!(blob, holder:) }.to raise_error(StoredFile::Rehoming::NotRehomable, /not embedded/)
+        expect(StoredFile.where(holder:)).to be_empty
+      end
+
+      it "holds the file in the workspace and with the uploader it answers" do
+        blob = blob_from_before
+        sender = create(:user)
+        workspace = create(:workspace)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace:, sender:)
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: logbook)
+
+        expect(stored_file.reload).to have_attributes(holder: logbook, workspace:, uploader: sender, kind: "image", state: "processing")
+        expect(stored_file.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+      end
+
+      it "answers nobody as the uploader unless it says otherwise, so nobody gets the original" do
+        blob = blob_from_before
+        workspace = create(:workspace)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace:)
+
+        perform_enqueued_jobs { StoredFile.rehome_blob!(blob, holder: logbook) }
+
+        expect(logbook.stored_files.sole).to have_attributes(state: "ready", uploader: nil)
+        expect(logbook.stored_files.sole.original_for?(create(:user))).to be(false)
+      end
+
+      it "re-homes a blob its encrypted text embeds" do
+        blob = blob_from_before
+        logbook = define_logbook(encrypted: true).create!(entries: body_naming(blob), workspace: create(:workspace))
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: logbook)
+
+        expect(stored_file.holder).to eq(logbook)
+      end
+
+      it "re-homes a blob that the written text of its neighbours, of either model, embeds as well" do
+        blob = blob_from_before
+        beside = define_logbook.create!(entries: body_naming(blob))
+        checklist = define_checklist.create!(steps: body_naming(blob))
+        logbook = Logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ Logbook.where(id: beside.id), Checklist.where(id: checklist.id) ])
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: logbook)
+
+        expect(stored_file.holder).to eq(logbook)
+      end
+
+      it "never loads its neighbours" do
+        blob = blob_from_before
+        neighbours = define_checklist.where(id: Checklist.create!.id)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ neighbours ])
+
+        StoredFile.rehome_blob!(blob, holder: logbook)
+
+        expect(neighbours).not_to be_loaded
+      end
+
+      it "takes neighbours answered with columns of their own" do
+        blob = blob_from_before
+        checklist = define_checklist.create!(steps: body_naming(blob))
+        neighbours = Checklist.where(id: checklist.id).select(:id, :created_at)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ neighbours ])
+
+        stored_file = StoredFile.rehome_blob!(blob, holder: logbook)
+
+        expect(stored_file.holder).to eq(logbook)
+      end
+
+      it "refuses a blob shared with any other record while it answers no neighbours" do
+        blob = blob_from_before
+        define_logbook.create!(entries: body_naming(blob))
+        logbook = Logbook.create!(entries: body_naming(blob), workspace: create(:workspace))
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob embedded by a record of its neighbours' model that is not one of them" do
+        blob = blob_from_before
+        neighbour = define_checklist.create!(steps: body_naming(blob))
+        Checklist.create!(steps: body_naming(blob))
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ Checklist.where(id: neighbour.id) ])
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob another workspace's document embeds" do
+        blob = blob_from_before
+        resource_embedding(blob)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace))
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob a neighbour embeds outside its written text" do
+        blob = blob_from_before
+        neighbour = define_checklist.create!(steps: body_naming(blob), summary: body_naming(blob))
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ Checklist.where(id: neighbour.id) ])
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob a neighbour's written text attaches under another name" do
+        blob = blob_from_before
+        neighbour = define_checklist.create!(steps: "<p>Steps</p>")
+        ActiveStorage::Attachment.create!(record: neighbour.steps, name: "cover", blob:)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ Checklist.where(id: neighbour.id) ])
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob embedded by a neighbour whose model does not write rich text files" do
+        blob = blob_from_before
+        neighbour = define_plain_note.create!(steps: body_naming(blob))
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), neighbours: [ PlainNote.where(id: neighbour.id) ])
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob another kind of record attaches, such as an avatar" do
+        blob = blob_from_before
+        ActiveStorage::Attachment.create!(record: create(:user), name: "avatar", blob:)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace))
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses a blob that its other rich text embeds, alone or beside its written text" do
+        outside = blob_from_before
+        both = blob_from_before
+        logbook = define_logbook.create!(entries: body_naming(both), summary: body_naming(outside, both), workspace: create(:workspace))
+
+        [ outside, both ].each { |blob| expect_refused(blob, logbook) }
+      end
+
+      it "refuses a blob that only its unsaved text embeds" do
+        blob = blob_from_before
+        logbook = define_logbook.create!(entries: "<p>Agenda</p>", workspace: create(:workspace))
+        logbook.entries = body_naming(blob)
+
+        expect_refused(blob, logbook)
+      end
+
+      it "refuses every blob while it has no workspace" do
+        blob = blob_from_before
+        logbook = define_logbook.create!(entries: body_naming(blob))
+
+        expect { StoredFile.rehome_blob!(blob, holder: logbook) }.to raise_error(StoredFile::Rehoming::NotRehomable, /no workspace/)
+      end
+
+      it "has no workspace when its model names none" do
+        checklist = define_checklist.create!
+
+        expect(checklist.rehoming_workspace).to be_nil
+      end
+
+      it "gives the uploader it answers the original once the file is ready, and nobody else" do
+        blob = blob_from_before
+        sender = create(:user)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), sender:)
+
+        perform_enqueued_jobs { StoredFile.rehome_blob!(blob, holder: logbook) }
+
+        stored_file = logbook.stored_files.sole
+        expect(stored_file.state).to eq("ready")
+        expect([ sender, create(:user) ].map { |user| stored_file.original_for?(user) }).to eq([ true, false ])
+        expect([ sender, create(:user) ].map { |user| StoredFilePolicy.new(user, stored_file).original? }).to eq([ true, false ])
+      end
+
+      it "shows the uploader it answers nothing while it does not let them see the file" do
+        blob = blob_from_before
+        sender = create(:user)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), sender:)
+        stored_file = StoredFile.rehome_blob!(blob, holder: logbook)
+        policy = StoredFilePolicy.new(sender, stored_file)
+        asked = %i[show? original? preview? update?]
+        seen = [ *asked.map { policy.public_send(it) }, stored_file.original_for?(sender) ]
+
+        logbook.hidden = true
+
+        expect(seen).to eq([ true ] * 5)
+        expect([ *asked.map { policy.public_send(it) }, stored_file.original_for?(sender) ]).to eq([ false ] * 5)
+      end
+
+      it "takes an uploader deleted since, or never saved, as nobody, and saves no one" do
+        deleted = create(:user).tap(&:destroy!)
+        unsaved = build(:user)
+        define_logbook
+        people = User.count
+
+        uploaders = [ deleted, unsaved ].map do |sender|
+          blob = blob_from_before
+          StoredFile.rehome_blob!(blob, holder: Logbook.create!(entries: body_naming(blob), workspace: create(:workspace), sender:)).uploader
+        end
+
+        expect(uploaders).to eq([ nil, nil ])
+        expect(unsaved).not_to be_persisted
+        expect(User.count).to eq(people)
+      end
+
+      it "re-homes more of one uploader's videos than may wait at once" do
+        videos_taken
+        sender = create(:user)
+        blobs = Array.new(StoredFile::VIDEOS_WAITING_LIMIT + 1) { legacy_video }
+        logbook = define_logbook.create!(entries: body_naming(*blobs), workspace: create(:workspace), sender:)
+
+        blobs.each { |blob| StoredFile.rehome_blob!(blob, holder: logbook) }
+
+        expect(logbook.stored_files.pluck(:state, :uploader_id)).to eq([ [ "processing", sender.id ] ] * blobs.size)
+      end
+
+      it "still counts those videos when their uploader sends another, or has one cleaned again" do
+        videos_taken
+        sender = create(:user)
+        blobs = Array.new(StoredFile::VIDEOS_WAITING_LIMIT + 1) { legacy_video }
+        logbook = define_logbook.create!(entries: body_naming(*blobs), workspace: create(:workspace), sender:)
+        first, * = blobs.map { |blob| StoredFile.rehome_blob!(blob, holder: logbook) }
+        first.update!(state: "failed", failure: "cleaner_unavailable")
+
+        another = build(:stored_file, kind: "video", uploader: sender)
+
+        expect(another).not_to be_valid
+        expect(another).to be_waiting_refused
+        expect { first.reload.reprocess!(by: sender) }.to raise_error(ActiveRecord::RecordInvalid)
+        expect(first.reload.state).to eq("failed")
+      end
+
+      it "keeps no file when its bytes cannot be sealed" do
+        blob = blob_from_before
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: create(:workspace), sender: create(:user))
+        allow(StoredFile::Original).to receive(:key).and_raise(ActiveRecord::Encryption::Errors::Configuration)
+
+        expect { StoredFile.rehome_blob!(blob, holder: logbook) }.to raise_error(ActiveRecord::Encryption::Errors::Configuration)
+        expect(StoredFile.count).to eq(0)
+      end
+
+      it "re-homes on its first save, and names the file on the first save after it is ready" do
+        blob = blob_from_before
+        project = create(:project)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: project.workspace)
+        html = body_naming(blob)
+
+        perform_enqueued_jobs { logbook.write(html, by: project.created_by, workspace: project.workspace) }
+        written = logbook.reload.write(html, by: project.created_by, workspace: project.workspace)
+
+        expect(written.errors.details).to be_empty
+        stored_file = logbook.stored_files.sole
+        expect(stored_file.state).to eq("ready")
+        expect(logbook.reload.entries.body.fragment.find_all("action-text-attachment").sole["sgid"]).to eq(stored_file.attachable_sgid)
+      end
+
+      it "looks up no blob to say whether a file that was never re-homed belongs to its text" do
+        logbook = define_logbook.create!(entries: "<p>Agenda</p>")
+        logo = create(:stored_file, holder: logbook)
+        in_text = nil
+
+        queries = count_queries_touching("active_storage_attachments") { in_text = logbook.stored_file_in_rich_text?(logo) }
+
+        expect(in_text).to be(false)
+        expect(queries).to eq(0)
+      end
+
+      it "releases the re-homed file when the text is saved without it, though the saved text still names its blob" do
+        blob = blob_from_before
+        project = create(:project)
+        logbook = define_logbook.create!(entries: body_naming(blob), workspace: project.workspace)
+        logbook.write(body_naming(blob), by: project.created_by, workspace: project.workspace)
+        held = logbook.stored_files.count
+
+        logbook.reload.write("<p>No figures now</p>", by: project.created_by, workspace: project.workspace)
+
+        expect([ held, logbook.stored_files.count ]).to eq([ 1, 0 ])
       end
     end
 
