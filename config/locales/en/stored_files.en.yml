@@ -21,6 +21,8 @@ en:
             upload:
               content_type_invalid: "isn't encrypted, so it can't be stored."
               not_sealed: "isn't encrypted, so it can't be stored."
+            transcript:
+              holds_media: "can hold only text. Remove the picture or file, then save again."
   stored_files:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
