@@ -10,6 +10,9 @@ class StoredFile < ApplicationRecord
     # Short of a day, so a daily job finds them lapsed though its last retries came after it started.
     RETRIES_LAPSE_AFTER = 20.hours
 
+    # A poster or cover comes from its recording, so it is re-homed if its recording is.
+    def rehomed? = (parent || self).details.to_h.key?("rehomed_from_blob_id")
+
     def rehomed_from?(blob) = details.to_h["rehomed_from_blob_id"] == blob.id
 
     # Guarded on the failed revision, so two callers never both retry it, and on the removal of its original, which the old
