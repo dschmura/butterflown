@@ -75,4 +75,33 @@ RSpec.describe "A video's captions on its details page", type: :system do
     expect(page).to have_button("#{captions('remove')} Français")
     expect_aaa_in_both_themes
   end
+
+  it "asks for the language of a subtitle track that came with the video before showing it, passing AAA in both themes" do
+    video = owner_on_a_video
+    unnamed = create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, kind: "caption", state: "ready",
+                                   edits: { "track" => 1, "shown" => false })
+    track = I18n.t("stored_files.details.captions.track", count: 2)
+    visit current_path
+    expect(page).to have_select("#{captions('language')} #{track}", selected: captions("pick_language"))
+    expect(page).to have_css("li", text: /#{track}\s+#{captions('embedded')}/)
+    expect_aaa_in_both_themes
+
+    select "Deutsch", from: "#{captions('language')} #{track}"
+    click_button "#{captions('show')} #{track}"
+
+    expect(page).to have_button("#{captions('hide')} Deutsch", focused: true)
+    expect(unnamed.reload.language).to eq("de")
+    expect_aaa_in_both_themes
+  end
+
+  it "refuses to show a track while no language is picked" do
+    video = owner_on_a_video
+    create(:stored_file, parent: video, workspace: video.workspace, uploader: video.uploader, kind: "caption", state: "ready", edits: { "track" => 0, "shown" => false })
+    visit current_path
+
+    click_button "#{captions('show')} #{I18n.t('stored_files.details.captions.track', count: 1)}"
+
+    expect(page).to have_text(I18n.t("stored_files.captions.refused.language"))
+    expect(video.captions.sole.edits["shown"]).to be(false)
+  end
 end
