@@ -121,9 +121,14 @@ class StoredFile < ApplicationRecord
     def sealed_bytes(io)
       io.rewind
       path = io.path if io.respond_to?(:path)
-      return StringIO.new(Original.encrypt(io.read, stored_file_id: id)) unless path
+      return sealed_file(path).tap(&:unlink) if path
 
-      Original.encrypt_file(path, stored_file_id: id).tap(&:unlink)
+      bytes = io.read
+      StringIO.new(Timing.publish("seal", self, bytes: bytes.bytesize) { Original.encrypt(bytes, stored_file_id: id) })
+    end
+
+    def sealed_file(path)
+      Timing.publish("seal", self, bytes: File.size(path)) { Original.encrypt_file(path, stored_file_id: id) }
     end
   end
 end
