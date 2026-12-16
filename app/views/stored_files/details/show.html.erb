@@ -22,6 +22,9 @@
     <% when "image" %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::SIZES.first), alt: t(".preview"),
             width: @stored_file.width, height: @stored_file.height, class: "mt-6 max-h-48 w-auto rounded-md border border-border" %>
+      <% if @stored_file.animation_left_out? %>
+        <p class="mt-4 text-text-body"><%= t(".animation_left_out") %></p>
+      <% end %>
     <% when "audio" %>
       <audio controls preload="none" class="mt-6 w-full" src="<%= stored_file_path(signed_id) %>" aria-label="<%= t(".preview_audio") %>" data-chapters-target="player"></audio>
     <% when "video" %>
