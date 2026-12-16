@@ -78,7 +78,7 @@ class StoredFile < ApplicationRecord
       raise ArgumentError, "a #{kind} copy names the writer the waiting cap counts it against (by:)" if kind.in?(WAITING_LIMITS) && by.nil?
 
       StoredFile.transaction do
-        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details:, edits: edits.except("frame_queued_at"), description:, original_content_type:, copied_from: self,
+        copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details: details&.except("requeued_revision"), edits: edits.except("frame_queued_at"), description:, original_content_type:, copied_from: self,
                                   copied_by: by)
         ProcessJob.perform_later(copy, copy.revision)
         copy

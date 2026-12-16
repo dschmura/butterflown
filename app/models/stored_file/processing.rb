@@ -119,7 +119,13 @@ class StoredFile < ApplicationRecord
       file.variant(cropping) if cropping
     end
 
-    # For the sweep: the same guarded refusal, so a job that finishes first wins.
+    # A file whose job never started is queued once more before it is failed.
+    def sweep_stuck
+      never_started = processing_started_at.nil? && details.to_h["requeued_revision"] != revision
+      never_started ? requeue : fail_stuck!(revision)
+    end
+
+    # The same guarded refusal, so a job that finishes first wins.
     def fail_stuck!(revision) = refuse(revision, "stuck")
 
     # For the sweep: asked again under the lock, so an upload sealed since the sweep found the row is kept.
@@ -162,6 +168,20 @@ class StoredFile < ApplicationRecord
     end
 
     private
+
+    # Marked only once queued, so a job the queue refused is tried again at the next sweep. A second job for a file already cleaned writes nothing.
+    def requeue
+      queued_at = revision
+      return unless ProcessJob.perform_later(self, queued_at)
+
+      with_lock do
+        next unless state == "processing"
+
+        # A lowered size limit would make an earlier file invalid, and leave it to be queued at every sweep.
+        self.details = details.to_h.merge("requeued_revision" => queued_at)
+        save!(validate: false)
+      end
+    end
 
     # A nil edit removes its key, so the cleaner falls back to what the upload plays.
     def edited_with(changes) = edits.to_h.merge(changes).reject { |key, value| value.nil? && changes.key?(key) }
