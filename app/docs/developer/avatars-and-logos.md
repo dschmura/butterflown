@@ -40,7 +40,7 @@ The identity picker is a two-view component:
 
 - `avatar` is the cropped image everyone sees, drawn by the browser (max 5 MB).
 - The full upload, kept for re-cropping, is a [stored file](files-images.md#avatar-originals) the user holds, encrypted before it's stored and cleaned like any image. Its crop coordinates are in the stored file's `edits["crop"]`.
-- Users who uploaded before stored files still have an `avatar_original` attachment, with the crop in its blob's metadata, until `StoredFile::RehomeOriginalsJob` moves it onto a stored file the user holds and uploaded, keeping the crop. The attachment is purged only once that file is ready, and stays for good if processing refuses it ([Avatar and logo originals from before stored files](stored-files.md#avatar-and-logo-originals-from-before-stored-files)). A new upload purges it too.
+- Users who uploaded before stored files still have an `avatar_original` attachment, with the crop in its blob's metadata, until `StoredFile::RehomeOriginalsJob` moves it onto a stored file the user holds and uploaded, keeping the crop. The attachment is purged only once that file is ready, and stays for good if processing refuses it ([Avatar and logo originals from before stored files](files-upgrading.md#avatar-and-logo-originals-from-before-stored-files)). A new upload purges it too.
 
 When switching away from the upload source, both attachments are purged to save storage, after the save succeeds: a failed save keeps both.
 
@@ -109,7 +109,7 @@ When a user re-opens the crop view for an existing upload, the uncropped image i
 - **A stored original, once ready:** its cleaned copy through the files route (`/files/:id`), never the original and never an Active Storage URL. A user's is served to that user alone. A workspace's is served to its members, so any admin can re-crop it; only the admin who uploaded it gets the original.
 - **Otherwise**, while the newest stored original is `waiting` or `processing`, after it `failed`, or when there is none: `Identity#croppable_image` through its Active Storage URL. That is an `avatar_original` or `logo_original` attachment from before stored files while one is still there, and the current cropped avatar or logo when there is none.
   - **A new upload:** it purges any old attachment when it saves, so until its file is ready, or if it failed, the cropper gets the current cropped avatar or logo.
-  - **An original from before stored files:** the cropper gets the old attachment while the [re-homing job's](stored-files.md#avatar-and-logo-originals-from-before-stored-files) file is `waiting` or `processing`, and for good if that file `failed`. Once it is `ready`, the job purges the attachment and the cropper gets the cleaned copy from `/files/:id`.
+  - **An original from before stored files:** the cropper gets the old attachment while the [re-homing job's](files-upgrading.md#avatar-and-logo-originals-from-before-stored-files) file is `waiting` or `processing`, and for good if that file `failed`. Once it is `ready`, the job purges the attachment and the cropper gets the cleaned copy from `/files/:id`.
 
 ## Removing an Image
 
