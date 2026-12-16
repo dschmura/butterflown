@@ -23,7 +23,7 @@ class Workspace < ApplicationRecord
       [ ceiling, integer_limit(file_type, key, own_file_limits.dig(file_type.to_s, key.to_s)) ].compact.min
     end
 
-    # Neither the app nor this workspace turned it off. An embed has no size, so this is all its setting answers.
+    # An embed has no size, so this is all its setting answers.
     def file_type_on?(file_type)
       StoredFiles.config[file_type.to_sym][:enabled] != false && own_file_limits.dig(file_type.to_s, "enabled") != false
     end

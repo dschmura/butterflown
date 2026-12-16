@@ -10,6 +10,5 @@ Rails.application.config.filter_parameters += [
   # An upload's file name (`blob[filename]`), which the app never stores; also hides every blob's stored
   # filename wherever a record is inspected (console, error messages), legacy blobs' included.
   :filename,
-  # What is said in a recording, stored encrypted.
   :transcript
 ]
