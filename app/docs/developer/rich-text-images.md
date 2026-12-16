@@ -286,6 +286,31 @@ Each action finds the note through `@workspace.notes`, never `Note.find`. `note_
 
 `spec/models/concerns/writes_rich_text_files_spec.rb` covers the concern's rules with a stand-in holder. You don't need to test them again for the note.
 
+## The address the editor uses for older images
+
+An image from before stored files is a bare Active Storage blob until it is [moved into a stored file](/docs/developer/stored-files#files-from-before-stored-files). Until then, the editor draws it from `RichTextImage.path`, a copy with its metadata stripped. If your app already serves those images from a route of its own, tell the editor to use that instead, in an initializer of your own:
+
+```ruby
+# config/initializers/older_images.rb
+Rails.application.config.to_prepare do
+  RichTextImage.editor_address = ->(blob) do
+    file = CommunityFile.find_by(blob_id: blob.id)
+    Rails.application.routes.url_helpers.community_file_path(file) if file
+  end
+end
+```
+
+`CommunityFile` and its route stand for your own.
+
+- **Keep the `to_prepare` block.** Without it the app doesn't boot, because an initializer can't name a class in `app/models`. It also runs again each time development reloads your code, which clears the setting.
+- **What it answers.** It is given the blob and returns the address as a string. For `nil` or a blank string, the editor uses the stock address.
+- **The address must check for itself who may see the image.** The setting is given the blob and no user, and nothing in the base checks a request to your route. The route must refuse anyone who may not see the image, and serve a copy without the photo's metadata, such as its GPS location.
+- **Only the editor uses it.** It is asked about every older image the editor would otherwise draw from `RichTextImage.path`. SVGs, and images named only by their address, keep the address they have. Readers still get the stock address. `write` stores the stock address too, whichever one the editor drew from. A model that saves its rich text without `write` stores what the editor posts, your address included.
+- **An error in it is raised.** The edit page fails, and the saved text is unchanged.
+- **Another host needs your content security policy.** Add it to `img_src` in `config/initializers/content_security_policy.rb`, or the browser blocks the image.
+
+Once an image has been moved, the setting is no longer asked about it.
+
 ## Warnings
 
 - **Never put the concern on `User`, `Workspace` or `Project`.** Their own file code assumes that every stored file they hold is their avatar or logo:
