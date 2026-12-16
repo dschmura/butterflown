@@ -160,7 +160,9 @@ class StoredFile < ApplicationRecord
 
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if recording?
-      made = made_blobs(cleaned, rewound(source))
+      moving = moving_copy(rewound(source)) if file_type == :image
+      found = found.merge(moving.details) if moving
+      made = made_blobs(cleaned, rewound(source), moving&.cleaned)
       picture = recording_picture(cleaned.path, rewound(source).path)
       return drop_losing_run(revision, made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
@@ -217,7 +219,7 @@ class StoredFile < ApplicationRecord
     end
 
     def ready_changes(cleaned, found, source)
-      { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
+      { state: "ready", details: details.to_h.except(*Animation::DETAILS).merge(found), width: cleaned.width, height: cleaned.height,
         original_content_type: kind == "caption" ? CaptionCleaning.type_of(source) : content_type_of(source) }
     end
 
@@ -257,6 +259,7 @@ class StoredFile < ApplicationRecord
 
         reload
         file.attach!(made.fetch(:file))
+        keep_animation(made[:animation])
         original_removed? ? drop_sealed_bytes!(made[:original]) : keep_original(made[:original])
         release_replaced
         true
@@ -373,17 +376,19 @@ class StoredFile < ApplicationRecord
     def content_type_of(source) = Marcel::MimeType.for(rewound(source))
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
-    def made_blobs(cleaned, source)
+    def made_blobs(cleaned, source, moving)
       original = sealed_from(source) unless keeps_sealed_bytes?
-      file = cleaned.reading do |io|
-        ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
-                                               identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      file, animation = [ cleaned, moving ].map do |made|
+        made&.reading do |io|
+          ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{made.extension}", content_type: made.content_type,
+                                                 identify: false, metadata: { analyzed: true, width: made.width, height: made.height }.compact)
+        end
       end
       if kind == "image"
         SIZES.each { |width| file.variant(sized_to(width)).processed }
         cropped(file)&.then { |cropping| file.variant(cropping).processed }
       end
-      { file:, original: }
+      { file:, original:, animation: }
     end
 
     def sealed_from(source)
