@@ -5,6 +5,7 @@ class StoredFile < ApplicationRecord
 
     class NotClaimable < StandardError; end
     class NotCopyable < StandardError; end
+    class OriginalRemoved < NotCopyable; end
 
     # A caption or poster has its recording's holder, so its recording's holder answers for it.
     included do
@@ -70,6 +71,7 @@ class StoredFile < ApplicationRecord
     # For another holder in this file's own workspace; the job reads this file's original and seals it again under the copy's id.
     # Nothing is shown: the source owner chose that for the source's readers. `by`, the writer, is who the video cap counts.
     def copy_for(holder:, workspace:, by:)
+      raise OriginalRemoved, "stored file #{id} had its original removed" if original_removed?
       # Not original.attached?, which loads the blob through Attachment's delegate_missing_to.
       raise NotCopyable, "stored file #{id} is not ready with an original" unless state == "ready" && original_attachment
       raise NotCopyable, "stored file #{id} is another workspace's" unless workspace && workspace_id == workspace.id
