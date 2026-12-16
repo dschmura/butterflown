@@ -48,6 +48,7 @@ en:
         audio: "Audio"
         video: "Video"
         caption: "Captions"
+        embed: "Embeds"
       form:
         accept:
           image: "Accept images"
@@ -56,6 +57,7 @@ en:
           audio: "Accept audio"
           video: "Accept video"
           caption: "Accept captions"
+          embed: "Turn a pasted YouTube, Vimeo or SoundCloud link into a player"
         description: "These limits cover files in documents and rich text. Logos and avatars keep the app's own limits."
         size_hint: "Leave empty to use the app's limit: up to %{max}."
         size_label:
