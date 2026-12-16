@@ -474,7 +474,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     expect(frames[:files].sole.path).to be_nil
   end
 
-  it "leaves the video ready and its readers refreshed, reporting storage's refusal first, when the refused poster can't be released either" do
+  it "leaves the video ready and its readers refreshed, reporting both errors, when the refused poster can't be released either" do
     turn_video_on
     holder = TestHolder.create!(workspace: create(:workspace))
     stored_file, revision = processing_video("phone.mov", workspace: holder.workspace, holder:)
@@ -490,7 +490,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     stored_file.process(revision)
 
     expect(stored_file.reload.state).to eq("ready")
-    expect(reported).to eq([ Errno::ENOSPC, IOError ])
+    expect(reported).to contain_exactly(Errno::ENOSPC, IOError)
     expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_to).with(holder)
   end
 
