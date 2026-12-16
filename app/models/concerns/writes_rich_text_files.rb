@@ -230,9 +230,12 @@ module WritesRichTextFiles
 
   # Read from the saved field, not the attribute, so a posted body never vouches for itself.
   def saved_stored_file_ids
-    saved = ActionText::RichText.find_by(record: self, name: written_field)
-    saved ? saved.body.fragment.find_all(ActionText::Attachment.tag_name).filter_map { |node| stored_file_id(node["sgid"]) } : []
+    body = written_rich_text_class.find_by(record: self, name: written_field)&.body
+    body ? body.fragment.find_all(ActionText::Attachment.tag_name).filter_map { |node| stored_file_id(node["sgid"]) } : []
   end
+
+  # An encrypted field has a class of its own, and plain ActionText::RichText reads its body as ciphertext.
+  def written_rich_text_class = self.class.reflect_on_association(:"rich_text_#{written_field}")&.klass || ActionText::RichText
 
   def held?(stored_file) = stored_file.holder_type == self.class.polymorphic_name && stored_file.holder_id == id
 
