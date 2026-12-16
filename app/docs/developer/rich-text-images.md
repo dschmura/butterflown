@@ -52,7 +52,7 @@ end
   The original stays with its uploader: `HoldsFiles`'s default `stored_file_original_for?` answers yes for the uploader alone.
 - **`self.preload_stored_file_visibility(holders)`** is optional. Define it when `stored_file_visible_to?` reads associations, as the note's reads `workspace`. `write` calls it once with all the holders of one class that a save copies from, so it can load what the check reads in one go, for example `ActiveRecord::Associations::Preloader.new(records: holders, associations: :workspace).call`. `Document` defines one. Without it, a save that copies from several notes loads each note's associations one at a time, and Bullet's N+1 check fails the fork's request specs.
 - **`stored_file_in_rich_text?(stored_file)`** says whether a file the note holds belongs to its written field. `write` keeps or releases a held file, and lets someone copy it, only when this is true. The default reads the saved field, never the posted body, and is true for a file that field names. Keep the default. Override it to answer `true` only for a model that holds files through that one field and nothing else. `Document` overrides it, because the nodes of its re-homed files still name their old blobs (see [Files from before stored files](/docs/developer/stored-files#files-from-before-stored-files)).
-- **The refusal messages.** `write` adds each refusal to `errors` on the written field, under one of seven keys. Copy the document's messages from `config/locales/en/stored_files.en.yml` and change "document" to your model's word where it names the field being saved:
+- **The refusal messages.** `write` adds each refusal to `errors` on the written field, under a key of its own. Copy the document's messages from `config/locales/en/stored_files.en.yml` and change "document" to your model's word where it names the field being saved:
 
   ```yaml
   # config/locales/en/notes.en.yml
@@ -66,6 +66,7 @@ end
                 file_from_another_workspace: "A file you added belongs to another %{workspace}. Remove it, or upload it here, then save again."
                 file_not_visible: "A file you added comes from somewhere you can't open. Remove it, or upload it yourself, then save again."
                 file_not_ready: "A file you added is still being prepared. Wait a moment and save again, or remove it."
+                file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
                 file_changed: "A file you added changed while you were saving. Reload the page and save again."
                 file_pasted: "An image or PDF in this edit isn't part of the note as it was last saved. Remove it, or upload it here, then save again."
                 new_files_spent: "Many images and PDFs were added in the last few minutes. Wait a few minutes, then save again."
