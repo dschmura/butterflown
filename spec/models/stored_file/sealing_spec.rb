@@ -98,6 +98,14 @@ RSpec.describe StoredFile do
       expect(stored_file.upload.filename.to_s).to eq("original")
     end
 
+    it "seals an uploaded file whose bytes are in memory" do
+      upload = ActionDispatch::Http::UploadedFile.new(tempfile: StringIO.new("plain bytes"), filename: "holiday.jpg", type: "image/jpeg")
+
+      stored_file = StoredFile.create_sealed!(upload, kind: "image", state: "processing", uploader: create(:user))
+
+      expect(opened(stored_file.reload)).to eq("plain bytes")
+    end
+
     it "makes no temporary file for an io that is not on disk, as it does for one that is" do
       uploader = create(:user)
       allow(Dir).to receive(:tmpdir).and_call_original
