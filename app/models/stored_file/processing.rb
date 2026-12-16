@@ -21,8 +21,6 @@ class StoredFile < ApplicationRecord
     STUCK_AFTER = 30.minutes
     # Kinds with a cleaner; any other is refused before its bytes are read.
     CLEANED_KINDS = %w[image pdf audio video].freeze
-    # Their tags are read from the upload before cleaning drops them all.
-    RECORDING_KINDS = %w[audio video].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
     REPROCESSABLE_STATES = %w[ready failed].freeze
@@ -193,7 +191,7 @@ class StoredFile < ApplicationRecord
     def refuse_unavailable!
       limit = workspace_limit(kind_file_type, :size)
       raise Unavailable.new(:file_type_turned_off) if !limit || limit.zero?
-      raise Unavailable.new(:media_unavailable) if kind.in?(RECORDING_KINDS) && !MediaTools.available?
+      raise Unavailable.new(:media_unavailable) if recording? && !MediaTools.available?
     end
 
     def process_copy(source, revision)
@@ -202,13 +200,13 @@ class StoredFile < ApplicationRecord
       return refuse(revision, reason) if reason
 
       # A recording's tags are read before cleaning, which drops them; every other kind's after, so a refused file is never read.
-      recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
+      recorded = details_from(rewound(source), file_type) if recording?
       cleaned = Timing.publish("clean", self, bytes: source.size) { cleaned_from(rewound(source), file_type) }
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
       return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
       found = recorded || details_from(rewound(source), file_type)
-      found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
+      found = found.merge("duration" => duration_of(cleaned)) if recording?
       made = made_blobs(cleaned, rewound(source))
       picture = recording_picture(cleaned.path, rewound(source).path)
       return drop_losing_run(revision, made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
@@ -223,7 +221,7 @@ class StoredFile < ApplicationRecord
 
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
     def processed_file_type(source)
-      return kind.to_sym if kind.in?(%w[pdf audio video])
+      return kind.to_sym unless kind == "image"
 
       content_type_of(source) == SVG_CONTENT_TYPE ? :svg : :image
     end
