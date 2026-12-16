@@ -226,6 +226,14 @@ RSpec.describe StoredFile do
         expect { source.reload.copy_for(holder: create(:user), workspace:, by: create(:user)) }.to raise_error(StoredFile::Holding::NotCopyable).and(change(StoredFile, :count).by(0))
       end
 
+      it "refuses a file whose original was removed, creating nothing" do
+        workspace = create(:workspace)
+        source = copyable(workspace)
+        source.remove_original!
+
+        expect { source.copy_for(holder: create(:user), workspace:, by: create(:user)) }.to raise_error(StoredFile::Holding::OriginalRemoved).and(change(StoredFile, :count).by(0))
+      end
+
       it "refuses another workspace, creating nothing" do
         source = copyable(create(:workspace))
 
