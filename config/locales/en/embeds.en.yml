@@ -1,0 +1,9 @@
+en:
+  embeds:
+    editor: "%{provider}: %{name}"
+    made: "The %{provider} link is now a player. Undo to keep the link."
+    open: "Open the player from %{provider}"
+    player: "%{name}, on %{provider}"
+    provider_page: "Open on %{provider}"
+    unavailable: "%{provider} no longer offers this."
+    unnamed: "From %{provider}"
