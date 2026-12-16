@@ -167,6 +167,7 @@ class StoredFile < ApplicationRecord
       attach_recording_picture(picture) if picture
       upload.purge
       refresh_holder
+      keep_embedded_captions(source.path)
     ensure
       picture&.close!
       cleaned&.discard
@@ -274,7 +275,7 @@ class StoredFile < ApplicationRecord
 
     # A slot's files, a parent's children in a slot it holds one of, or its captions in one language; nil for any other file.
     def replaced_files
-      return StoredFile.where(id: parent.captions.select { it.language == language }) if kind == "caption" && parent_id
+      return StoredFile.where(id: parent.captions.select { it.language == language }) if kind == "caption" && parent_id && !embedded?
       return StoredFile.where(parent_id:, slot:) if parent_id && slot.in?(ONE_CHILD_SLOTS)
 
       StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil) if parent_id.nil? && holder&.holds_one_file_in?(slot)
