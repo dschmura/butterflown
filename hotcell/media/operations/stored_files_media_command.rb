@@ -12,7 +12,11 @@ module StoredFilesMediaCommand
     mp3float mp3 aac aac_fixed alac flac vorbis opus amrnb amrwb pcm_u8 pcm_s8 pcm_s16le pcm_s16be pcm_s24le pcm_s24be pcm_s32le pcm_s32be
     pcm_f32le pcm_f32be pcm_f64le pcm_f64be pcm_alaw pcm_mulaw h264 hevc vp8 vp9 av1 libdav1d mpeg4 mov_text subrip srt webvtt mjpeg png
   ].freeze
-  OPENS = [ "-protocol_whitelist", "file,pipe", "-format_whitelist", DEMUXERS.join(","), "-codec_whitelist", DECODERS.join(",") ].freeze
+  # ffprobe refuses a whole file for a subtitle it cannot open, too; cleaning drops these, so ffmpeg never gets to open one.
+  PROBED_SUBTITLES = %w[ssa ass dvdsub pgssub dvbsub cc_dec].freeze
+  READS = [ "-protocol_whitelist", "file,pipe", "-format_whitelist", DEMUXERS.join(",") ].freeze
+  OPENS = [ *READS, "-codec_whitelist", DECODERS.join(",") ].freeze
+  PROBES = [ *READS, "-codec_whitelist", [ *DECODERS, *PROBED_SUBTITLES ].join(",") ].freeze
 
   # tags and side_data_list are strings the uploader wrote; the app must treat every one as untrusted.
   FORMAT_FIELDS = %w[format_name duration bit_rate tags].freeze
@@ -36,7 +40,7 @@ module StoredFilesMediaCommand
   module_function
 
   def probe(source)
-    [ "-v", "error", *OPENS, "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", source ]
+    [ "-v", "error", *PROBES, "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", source ]
   end
 
   def ffmpeg(source, output, args, seek: nil)
