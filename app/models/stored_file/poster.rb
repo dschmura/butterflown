@@ -65,16 +65,20 @@ class StoredFile < ApplicationRecord
     end
 
     # Its own transaction, after the recording's: the bytes are stored at the commit, and storage refusing them must not reach it.
+    # A picture of a recording whose original was removed keeps none either, though removed since this instance was read.
     def attach_picture(slot, picture)
       child = nil
-      transaction(requires_new: true) { child = seal_picture!(slot, picture, uploader:, edits: yield) }
+      transaction(requires_new: true) do
+        original_removed_at = StoredFile.where(id:).pick(:original_removed_at)
+        child = seal_picture!(slot, picture, uploader:, edits: yield, original_removed_at:)
+      end
     rescue StandardError => error
       poster_failed(error)
       child&.release_unstored
     end
 
-    def seal_picture!(slot, picture, uploader:, edits:)
-      StoredFile.create_sealed!(picture, parent: self, kind: "image", slot:, uploader:, workspace:, state: "processing", edits:)
+    def seal_picture!(slot, picture, **attributes)
+      StoredFile.create_sealed!(picture, parent: self, kind: "image", slot:, workspace:, state: "processing", **attributes)
                 .tap { ProcessJob.perform_later(it, it.revision) }
     end
 

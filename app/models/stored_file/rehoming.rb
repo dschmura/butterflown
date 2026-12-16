@@ -12,7 +12,8 @@ class StoredFile < ApplicationRecord
 
     def rehomed_from?(blob) = details.to_h["rehomed_from_blob_id"] == blob.id
 
-    # Guarded on the failed revision, so two callers never both retry it; a retry that can't be sealed leaves the file failed.
+    # Guarded on the failed revision, so two callers never both retry it, and on the removal of its original, which the old
+    # blob would bring back. A retry that can't be sealed leaves the file failed.
     def retry_rehoming(blob)
       return false if kind.in?(Processing::RECORDING_KINDS) && !MediaTools.available?
 
@@ -20,7 +21,7 @@ class StoredFile < ApplicationRecord
       return false unless rehoming_retryable? && retries < MAX_REHOMING_RETRIES
 
       transaction(requires_new: true) do
-        moved = StoredFile.where(id:, state: "failed", revision:)
+        moved = StoredFile.where(id:, state: "failed", revision:, original_removed_at: nil)
                           .update_all(state: "processing", failure: nil, revision: revision + 1, processing_started_at: nil, updated_at: Time.current)
         next false if moved.zero?
 
