@@ -184,6 +184,7 @@ en:
             too_long: "It is longer than the length limit allows."
             too_many_pixels: "Its picture is larger than the limit allows."
             stuck: "Preparing it took too long."
+            original_removed: "The original it was being copied from was removed. Remove this file, or upload it yourself."
             other: "It couldn't be prepared from what you uploaded."
           mono: "mono"
           stereo: "stereo"
@@ -221,6 +222,7 @@ en:
         poster_at: "Give a whole number of seconds, from 0 to %{max}."
         cover_shown: "This recording has no cover art."
         preparing: "This file is being prepared. Pick again once it's ready."
+        original_removed: "This file's original was removed, so its tracks can't be changed."
       update:
         cover_hidden: "The cover art is hidden from readers."
         cover_shown: "The cover art is shown beside the recording."
