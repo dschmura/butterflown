@@ -84,6 +84,23 @@ RSpec.describe WritesRichTextFiles do
     expect(document.stored_files).to be_empty
   end
 
+  it "says a file can't be reused when its holder names a field it never declared as rich text" do
+    undeclared = stub_const("Undeclared", Class.new(ApplicationRecord) do
+      self.table_name = "documents"
+      include WritesRichTextFiles
+
+      writes_rich_text_files :notes
+    end)
+    project = create(:project)
+    figure = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: undeclared.create!)
+    document = create(:resource, project:).resourceable
+
+    document.write(node_naming(figure), by: project.created_by, workspace: project.workspace)
+
+    expect(document.errors.details[:body]).to eq([ { error: :file_not_copyable } ])
+    expect(document.stored_files).to be_empty
+  end
+
   it "releases only the files its written field named, never one its holder holds outside it" do
     memo = define_memo.create!
     project = create(:project)
@@ -129,6 +146,27 @@ RSpec.describe WritesRichTextFiles do
 
     expect(memo.errors.details).to eq(notes: [ { error: :file_not_visible } ])
     expect(memo.reload.notes.to_plain_text).to be_empty
+  end
+
+  it "finds no file in a saved text that has no body" do
+    memo = define_memo.create!(notes: nil)
+    logo = ready_stored_file(workspace: create(:project).workspace, holder: memo)
+
+    in_text = memo.stored_file_in_rich_text?(logo)
+
+    expect(in_text).to be(false)
+  end
+
+  it "writes over a saved text that has no body, and keeps the file its holder holds outside it" do
+    memo = define_memo.create!(notes: nil)
+    project = create(:project)
+    logo = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: memo)
+
+    written = memo.write("<p>Agenda</p>", by: project.created_by, workspace: project.workspace)
+
+    expect(written.errors.details).to be_empty
+    expect(memo.reload.notes.to_plain_text).to eq("Agenda")
+    expect(logo.reload.holder).to eq(memo)
   end
 
   it "names the missing call when a holder includes the concern but names no rich text" do
@@ -276,6 +314,110 @@ RSpec.describe WritesRichTextFiles do
 
       expect(document.errors.details[:body]).to eq([ { error: :file_not_copyable } ])
       expect(queries).to eq(1)
+    end
+  end
+
+  describe "an encrypted rich text" do
+    def define_diary
+      stub_const("Diary", Class.new(ApplicationRecord) do
+        self.table_name = "documents"
+        include WritesRichTextFiles
+
+        has_rich_text :words, encrypted: true
+        writes_rich_text_files :words
+      end)
+    end
+
+    def write_upload(holder, project)
+      upload = create(:stored_file, uploader: project.created_by, workspace: project.workspace)
+      upload.seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
+      holder.write(node_naming(upload), by: project.created_by, workspace: project.workspace)
+      upload
+    end
+
+    it "knows the file its saved text names, and no other file its holder holds" do
+      diary = define_diary.create!
+      project = create(:project)
+      named = write_upload(diary, project)
+      logo = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: diary)
+
+      answers = [ named, logo ].map { Diary.find(diary.id).stored_file_in_rich_text?(it) }
+
+      expect(answers).to eq([ true, false ])
+      expect(diary.words.encrypted_attribute?(:body)).to be(true)
+    end
+
+    it "keeps its file when the same text is saved again" do
+      diary = define_diary.create!
+      project = create(:project)
+      upload = write_upload(diary, project)
+
+      written = Diary.find(diary.id).write(node_naming(upload), by: project.created_by, workspace: project.workspace)
+
+      expect(written.errors.details).to be_empty
+      expect(upload.reload.holder).to eq(diary)
+      expect(Diary.find(diary.id).words.body.fragment.find_all("action-text-attachment").sole["sgid"]).to eq(upload.attachable_sgid)
+    end
+
+    it "releases its file when the text is saved without it" do
+      diary = define_diary.create!
+      project = create(:project)
+      upload = write_upload(diary, project)
+
+      written = Diary.find(diary.id).write("<p>No figures now</p>", by: project.created_by, workspace: project.workspace)
+
+      expect(written.errors.details).to be_empty
+      expect(StoredFile.exists?(upload.id)).to be(false)
+    end
+
+    it "lets another holder copy a file it names" do
+      diary = define_diary.create!
+      project = create(:project)
+      source = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: diary)
+      diary.update!(words: node_naming(source))
+      document = create(:resource, project:).resourceable
+
+      written = document.write(node_naming(source), by: project.created_by, workspace: project.workspace)
+
+      expect(written.errors.details).to be_empty
+      expect(document.stored_files.sole.copied_from).to eq(source)
+    end
+
+    it "refuses a file its holder holds outside the saved text, even once the posted text is assigned" do
+      diary = define_diary.create!(words: "<p>Agenda</p>")
+      project = create(:project)
+      logo = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: diary)
+      diary.words = node_naming(logo)
+
+      diary.write(node_naming(logo), by: project.created_by, workspace: project.workspace)
+
+      expect(diary.errors.details).to eq(words: [ { error: :file_not_visible } ])
+      expect(Diary.find(diary.id).words.to_plain_text).to eq("Agenda")
+    end
+
+    it "refuses a blob its saved text does not embed, as pasted" do
+      diary = define_diary.create!(words: "<p>Agenda</p>")
+      project = create(:project)
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "chart.jpg", content_type: "image/jpeg")
+
+      diary.write(ActionText::Attachment.from_attachable(blob).to_html, by: project.created_by, workspace: project.workspace)
+
+      expect(diary.errors.details).to eq(words: [ { error: :file_pasted } ])
+      expect(Diary.find(diary.id).words.to_plain_text).to eq("Agenda")
+    end
+
+    it "keeps its file when a fork's own rich text class encrypts the text with a key of its own" do
+      stub_const("DiaryText", Class.new(ActionText::RichText)).encrypts(:body, key: "a key only diaries use")
+      diary = define_diary.tap do |holder_class|
+        holder_class.has_one :rich_text_words, -> { where(name: "words") }, class_name: "DiaryText", as: :record, inverse_of: :record, autosave: true, dependent: :destroy
+      end.create!
+      project = create(:project)
+      upload = write_upload(diary, project)
+
+      written = Diary.find(diary.id).write(node_naming(upload), by: project.created_by, workspace: project.workspace)
+
+      expect(written.errors.details).to be_empty
+      expect(upload.reload.holder).to eq(diary)
     end
   end
 
