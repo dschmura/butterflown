@@ -11,7 +11,7 @@ class StoredFile < ApplicationRecord
     "audio/wav" => "audio/x-wav", "audio/wave" => "audio/x-wav", "audio/x-wave" => "audio/x-wav", "audio/vnd.wave" => "audio/x-wav",
     "audio/aiff" => "audio/x-aiff", "audio/x-m4a" => "audio/mp4", "audio/m4a" => "audio/mp4", "audio/3gpp" => "audio/amr"
   }.freeze
-  # What a document or a slot takes; a caption belongs to a video, so it has a route of its own.
+  # Captions are left out: they have a route of their own.
   UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ] + AUDIO_CONTENT_TYPES + VIDEO_CONTENT_TYPES).freeze
   CONTENT_TYPES_BY_KIND = {
     "image" => (ApplicationRecord::IMAGE_CONTENT_TYPES + [ SVG_CONTENT_TYPE ]).freeze,
@@ -20,7 +20,6 @@ class StoredFile < ApplicationRecord
     "video" => VIDEO_CONTENT_TYPES,
     "caption" => CAPTION_CONTENT_TYPES
   }.freeze
-  # The kinds the media tools clean.
   RECORDING_KINDS = %w[audio video].freeze
   FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4 text/vtt].freeze
   # The sized copy a document draws, and the editor with it.
