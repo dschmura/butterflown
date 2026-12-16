@@ -15,7 +15,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
   def video_bytes(name) = File.binread(File.join(@made_videos, name))
 
   def processing_video(name, **attributes)
-    processing_upload(video_bytes(name), declared: "video/mp4", kind: "video", **attributes)
+    processing_upload(video_bytes(name), kind: "video", **attributes)
   end
 
   def turn_video_on
@@ -79,7 +79,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
              "-map_chapters", "1", "-c", "copy", File.join(directory, "chaptered.mp4"), exception: true)
       File.binread(File.join(directory, "chaptered.mp4"))
     end
-    stored_file, revision = processing_upload(chaptered, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(chaptered, kind: "video", workspace: create(:workspace))
 
     stored_file.process(revision)
 
@@ -99,7 +99,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
 
   it "keeps the streams it cleaned from, by kind, ordinal, language code and channels, and never a stream's title" do
     turn_video_on
-    stored_file, revision = processing_upload(titled_tracks, declared: "video/x-matroska", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(titled_tracks, kind: "video", workspace: create(:workspace))
 
     stored_file.process(revision)
 
@@ -111,7 +111,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
 
   it "reads the streams again from the original when it is cleaned again" do
     turn_video_on
-    stored_file, revision = processing_upload(titled_tracks, declared: "video/x-matroska", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(titled_tracks, kind: "video", workspace: create(:workspace))
     stored_file.process(revision)
     stored_file.reload.update!(details: stored_file.details.merge("streams" => []))
 
@@ -457,7 +457,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
   it "leaves a cleaned video ready, with no poster, blob or temporary file, when storage refuses the poster's bytes" do
     turn_video_on
     stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
-    raw = stored_file.upload.blob
+    sealed = stored_file.upload.blob
     frames = poster_frames
     allow(ActiveStorage::Blob.service).to receive(:upload).and_wrap_original do |original, *args, **options|
       stored_file.children.exists?(slot: "poster") ? raise(Errno::ENOSPC) : original.call(*args, **options)
@@ -468,7 +468,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
 
     expect(stored_file.reload).to have_attributes(state: "ready", poster: nil)
     expect(unattached_blobs).to be_empty
-    expect(raw.service.exist?(raw.key)).to be(false)
+    expect([ stored_file.upload.attached?, stored_file.original.blob ]).to eq([ false, sealed ])
     expect(StoredFile::ProcessJob).not_to have_been_enqueued
     expect(Rails.error).to have_received(:report).with(Errno::ENOSPC, hash_including(handled: true))
     expect(frames[:files].sole.path).to be_nil
@@ -496,12 +496,12 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
 
   it "keeps its poster when a raw upload can't be purged" do
     turn_video_on
-    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    stored_file = hold_raw_upload_from_before(create(:stored_file, kind: "video", state: "processing", workspace: create(:workspace)), video_bytes("phone.mov"), declared: "video/mp4")
     raw = stored_file.upload.blob
     allow(raw.service).to receive(:delete).and_call_original
     allow(raw.service).to receive(:delete).with(raw.key).and_raise(Errno::EIO)
 
-    expect { stored_file.process(revision) }.to raise_error(Errno::EIO)
+    expect { stored_file.process(stored_file.revision) }.to raise_error(Errno::EIO)
 
     expect(stored_file.reload.state).to eq("ready")
     expect(stored_file.poster).to be_upload_sealed
@@ -657,7 +657,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
              "-c:v:0", "copy", "-c:a", "copy", "-c:v:1", "png", "-disposition:v:1", "attached_pic", File.join(directory, "covered.mp4"), exception: true)
       File.binread(File.join(directory, "covered.mp4"))
     end
-    stored_file, revision = processing_upload(covered, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(covered, kind: "video", workspace: create(:workspace))
 
     stored_file.process(revision)
 
