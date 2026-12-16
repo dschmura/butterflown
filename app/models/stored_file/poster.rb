@@ -14,7 +14,11 @@ class StoredFile < ApplicationRecord
       uploaded_kind = StoredFile.kind_of_type(StoredFile.content_type_of_bytes(upload))
       raise HoldsFiles::WrongKind, "a poster is an image, not #{uploaded_kind || "these bytes"}" unless kind == "video" && uploaded_kind == "image"
 
-      with_lock { seal_picture!("poster", upload, uploader:, edits: { "poster_pick" => picked_poster! }) }
+      child = nil
+      with_lock { child = seal_picture!("poster", upload, uploader:, edits: { "poster_pick" => picked_poster! }) }
+    rescue StandardError
+      child&.release_unstored
+      raise
     end
 
     # A second of the recording, clamped to its length; only the poster is remade, so the video's revision stays.
