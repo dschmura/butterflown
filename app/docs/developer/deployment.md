@@ -276,7 +276,7 @@ Then run
 `bin/rails stored_files:check_keys` on the server, against production's own
 database. It stops when any stored file's upload or original was sealed with
 a key the app no longer has, with a count and the files' ids, and says every key
-is held when none was. [Processing](stored-files#processing) says how to recover
+is held when none was. [Processing](files-processing#processing) says how to recover
 those files, and what to do if the key is lost for good.
 `bin/rails deploy:check` runs the same count, but only against the database it
 runs on.
