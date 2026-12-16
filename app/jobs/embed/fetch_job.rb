@@ -1,5 +1,4 @@
 class Embed < ApplicationRecord
-  # Reads an embed's title and thumbnail from its provider.
   class FetchJob < ApplicationJob
     self.enqueue_after_transaction_commit = true
     queue_as :low
@@ -16,7 +15,6 @@ class Embed < ApplicationRecord
 
     private
 
-    # Cleaned and served as any image is; bytes of another kind leave the embed without one.
     def keep_thumbnail(embed, bytes)
       embed.replace_thumbnail!(upload: bytes, uploader: nil) if bytes
     rescue HoldsFiles::WrongKind, ActiveRecord::RecordInvalid => error

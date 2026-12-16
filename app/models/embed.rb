@@ -1,5 +1,4 @@
-# A video or sound on another site: its title and thumbnail, kept here so a reader's page asks the site for nothing
-# until they open the player. See /docs/developer/embeds.
+# See /docs/developer/embeds.
 class Embed < ApplicationRecord
   include HoldsFiles
   include ActionText::Attachable
@@ -26,7 +25,6 @@ class Embed < ApplicationRecord
 
   delegate :page_url, :player_url, :oembed_url, to: :media
 
-  # nil for an address that is no provider's; the caller keeps its link.
   def self.from_address(address, by:, workspace:, holder: nil)
     media = Provider.media_in(address) or return
 
@@ -39,14 +37,12 @@ class Embed < ApplicationRecord
 
   def visible_to?(user) = !user.nil? && (holder ? holder.embed_visible_to?(user, self) : user == creator)
 
-  # One guarded write, so two saves never both take it.
   def claim!(holder:)
     Embed.where(id:, holder_id: nil).update_all(holder_type: holder.class.polymorphic_name, holder_id: holder.id, updated_at: Time.current).positive? && reload
   end
 
   def sweep_unclaimed = with_lock { destroy! if holder_id.nil? }
 
-  # The site is asked again when its holder is saved, at most once a day.
   def check_again_if_old = (FetchJob.perform_later(self) if checked_at.nil? || checked_at < CHECKED_FOR.ago)
 
   def learned!(title:)
@@ -54,18 +50,15 @@ class Embed < ApplicationRecord
     refresh_holder
   end
 
-  # The title and thumbnail it had stay.
   def lost!(state)
     update!(state:, checked_at: Time.current)
     refresh_holder
   end
 
-  # The thumbnail is for whoever sees the embed, and nobody uploaded it.
   def stored_file_visible_to?(user, _stored_file) = visible_to?(user)
   def stored_file_original_for?(_user, _stored_file) = false
   def stored_file_owner(_stored_file) = nil
 
-  # A page shows the holder, never an embed by itself.
   def refreshed_for_stored_files = holder
 
   def attachable_content_type = CONTENT_TYPE

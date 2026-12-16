@@ -1,8 +1,7 @@
 require "net/http"
 
 class Embed < ApplicationRecord
-  # Asks an embed's provider for its title and thumbnail. See /docs/developer/embeds.
-  # Both addresses are on a fixed list of https hosts, and no redirect is followed, so an answer can't send us elsewhere.
+  # No redirect is followed, so an answer can't send us off the fixed list of hosts. See /docs/developer/embeds.
   class Oembed
     class Unavailable < StandardError; end
     class NoAnswer < StandardError; end
@@ -18,7 +17,6 @@ class Embed < ApplicationRecord
 
     def title = answer["title"].then { it if it.is_a?(String) }
 
-    # Bytes in memory, or nil for a missing, oversized or foreign one: a thumbnail never fails an embed.
     def thumbnail
       uri = URI.parse(answer["thumbnail_url"].to_s)
       return unless uri.is_a?(URI::HTTPS) && uri.port == 443 && uri.userinfo.nil? && uri.host.in?(@media.provider.thumbnail_hosts)
