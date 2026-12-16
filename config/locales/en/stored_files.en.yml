@@ -14,6 +14,10 @@ en:
               too_many_copies: "This edit adds more than %{count} images or PDFs from other documents. Add up to %{count} at a time, saving in between."
               videos_waiting: "You already have %{count} videos being prepared. Remove a video you added from another document, or save again once one of them is ready."
               audios_waiting: "You already have %{count} recordings being prepared. Remove a recording you added from another document, or save again once one of them is ready."
+        stored_file:
+          attributes:
+            upload:
+              not_sealed: "isn't encrypted, so it can't be stored."
   stored_files:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
