@@ -1202,12 +1202,13 @@ seconds by default, to answer. In that time the app checks, encrypts and stores
 the file, so raise it if you take large videos and store them in a bucket.
 
 **The image allows 15 minutes.** The `Dockerfile` sets Thruster's
-`HTTP_READ_TIMEOUT` and `HTTP_WRITE_TIMEOUT` to 900 seconds; both default to 30.
-The write timeout starts when a request's headers have been read, so lowering it
-also shortens the time an upload may take.
+`HTTP_READ_TIMEOUT` to 900 seconds and its `HTTP_WRITE_TIMEOUT` to 960; both
+default to 30. The write timeout starts when a request's headers have been read,
+so it covers the upload and its answer. Keep it above the read timeout, or an
+upload that takes the whole 15 minutes gets no answer.
 
 **Without a proxy that collects responses**, a slow download can hold one of
-Puma's three threads for up to those 15 minutes. Kamal's proxy collects them by
+Puma's three threads for up to the write timeout, 16 minutes. Kamal's proxy collects them by
 default.
 
 **Leave room on the disk.** Taking one upload briefly needs about four times its

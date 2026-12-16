@@ -114,6 +114,14 @@ RSpec.describe StoredFile do
     expect(refusals).to all(eq([ :content_type_invalid ]))
   end
 
+  it "says a raw upload isn't encrypted, whatever its type" do
+    stored_file = build(:stored_file, upload: raw_photo)
+
+    stored_file.valid?
+
+    expect(stored_file.errors.full_messages).to eq([ "Upload isn't encrypted, so it can't be stored." ])
+  end
+
   it "raises on a new row given a raw upload, and stores nothing" do
     uploader = create(:user)
 
