@@ -125,7 +125,9 @@ class StoredFile < ApplicationRecord
     end
 
     # An io with no path is sealed in memory, so its plaintext never gets a file; a large upload comes as a file with a path.
+    # An uploaded file answers `path` by asking what it wraps, which may have none.
     def sealed_bytes(io)
+      io = io.tempfile if io.respond_to?(:tempfile)
       io.rewind
       path = io.path if io.respond_to?(:path)
       return sealed_file(path).tap(&:unlink) if path
