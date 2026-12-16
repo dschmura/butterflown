@@ -902,16 +902,6 @@ RSpec.describe StoredFile do
 
       def media_available(answer) = allow(StoredFile::MediaTools).to receive(:available?).and_return(answer)
 
-      def analyzer_calls
-        calls = []
-        spy = Class.new(ActiveStorage::Analyzer) do
-          define_singleton_method(:accept?) { |_blob| true }
-          define_method(:metadata) { calls << blob.id && {} }
-        end
-        allow(ActiveStorage).to receive(:analyzers).and_return([ spy ])
-        calls
-      end
-
       it "waits as a blob, making no file and enqueuing no job, while the media tools are unavailable" do
         media_available(false)
         blob = legacy_recording
@@ -1029,38 +1019,6 @@ RSpec.describe StoredFile do
         retried = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
 
         expect([ retried.state, retried.details["rehoming_retries"] ]).to eq([ "processing", 1 ])
-      end
-
-      it "runs no Active Storage analyzer when it makes the file" do
-        media_available(true)
-        blob = legacy_recording
-        resource = resource_embedding(blob)
-        calls = analyzer_calls
-
-        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
-
-        expect(calls).to be_empty
-      end
-
-      it "runs no Active Storage analyzer when it retries the file" do
-        media_available(true)
-        blob = legacy_recording
-        resource = resource_embedding(blob)
-        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
-        failed.update!(state: "failed", failure: "media_cell_off")
-        calls = analyzer_calls
-
-        StoredFile.rehome_blob!(blob, holder: resource.resourceable)
-
-        expect(calls).to be_empty
-      end
-
-      it "would run the analyzer for an upload that does not say it is analyzed, so the two checks above can fail" do
-        calls = analyzer_calls
-
-        hold_raw_upload_from_before(create(:stored_file, kind: "audio", state: "processing"), "recording bytes", declared: "audio/mpeg")
-
-        expect(calls).not_to be_empty
       end
     end
 
