@@ -130,7 +130,9 @@ class Project < ApplicationRecord
     raise NotAnImage unless StoredFile::Cleaning.image_bytes?(io)
     raise LogoTooLarge if io.size > StoredFile.new(holder: self, workspace:, kind: "image").limit_for(:size)
 
-    hold_sealed!(io, uploader: by, workspace:, kind: "image").tap { |logo| stored_files.where(id: ...logo.id).destroy_all }
+    hold_sealed!(io, uploader: by, workspace:, kind: "image").tap do |logo|
+      StoredFile.current_transaction.after_commit { stored_files.where(id: ...logo.id).destroy_all }
+    end
   end
 
   private

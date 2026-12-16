@@ -358,6 +358,38 @@ RSpec.describe Project, type: :model do
       expect(StoredFile::ProcessJob).not_to have_been_enqueued
     end
 
+    it "keeps the earlier logo alone when storage refuses the new one as the caller's transaction commits" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+      refuse_sealed_bytes
+
+      expect { Project.transaction { project.upload_logo!(StringIO.new(fixture_bytes("details.jpg")), by: project.created_by) } }.to raise_error(Errno::ENOSPC)
+
+      expect(project.reload.stored_files).to eq([ earlier ])
+      expect(earlier.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "keeps the earlier logo alone when the caller's transaction rolls back" do
+      project = create(:project)
+      earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+
+      Project.transaction do
+        project.upload_logo!(StringIO.new(fixture_bytes("details.jpg")), by: project.created_by)
+        raise ActiveRecord::Rollback
+      end
+
+      expect(project.reload.stored_files).to eq([ earlier ])
+    end
+
+    it "releases the earlier logo once the caller's transaction commits" do
+      project = create(:project)
+      project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
+
+      newer = Project.transaction { project.upload_logo!(StringIO.new(fixture_bytes("details.jpg")), by: project.created_by) }
+
+      expect(project.reload.stored_files).to eq([ newer ])
+    end
+
     it "takes another logo after storage refused one" do
       project = create(:project)
       earlier = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: project.created_by)
