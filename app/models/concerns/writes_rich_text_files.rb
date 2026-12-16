@@ -50,10 +50,23 @@ module WritesRichTextFiles
   end
 
   # Whether a file this holder holds belongs to its written field. A holder holding files for that field alone may answer true.
-  def stored_file_in_rich_text?(stored_file) = saved_stored_file_ids.include?(stored_file.id)
+  # A re-homed file belongs before its node names it, while the field still embeds the blob it came from.
+  def stored_file_in_rich_text?(stored_file)
+    rehomed_from = stored_file.details.to_h["rehomed_from_blob_id"]
+    saved_stored_file_ids.include?(stored_file.id) || (rehomed_from.present? && embedded_blob_ids.include?(rehomed_from))
+  end
 
   # Whoever sees the text may copy its files, and only its files: a logo the holder also holds stays put.
   def stored_file_copyable_by?(_user, stored_file) = stored_file_in_rich_text?(stored_file)
+
+  # Where this holder's older blobs go as stored files. With no workspace, they stay blobs.
+  def rehoming_workspace = try(:workspace)
+
+  # Relations of the other records whose written field may embed the same blob. One embedded anywhere else stays a blob.
+  def rehoming_neighbours(_workspace) = []
+
+  # Who uploaded an older blob; they get its original, so never a guess, or anything a browser can write.
+  def rehomed_uploader(_blob) = nil
 
   # The posted body as the editor redraws it after a refusal: without each pasted blob, which it would draw and name.
   def without_pasted(html)
