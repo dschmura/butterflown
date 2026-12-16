@@ -451,7 +451,7 @@ RSpec.describe Document do
 
         document.write(figure(logo.attachable_sgid), by: project.created_by, workspace: project.workspace)
 
-        expect(document.errors.details[:body]).to include({ error: :file_not_visible })
+        expect(document.errors.details[:body]).to include({ error: :file_not_copyable })
         expect(document.reload.body.to_plain_text).to eq("Default content")
         expect(document.stored_files).to be_empty
         expect(StoredFile::ProcessJob).not_to have_been_enqueued

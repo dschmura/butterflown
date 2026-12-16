@@ -73,14 +73,14 @@ RSpec.describe WritesRichTextFiles do
     expect(stored_nodes(document).sole["sgid"]).to eq(document.stored_files.sole.attachable_sgid)
   end
 
-  it "never copies a file its holder holds outside the written field, as a fork's holder would hold a logo" do
+  it "says a file its holder holds outside the written field can't be reused, as a fork's holder would hold a logo" do
     project = create(:project)
     logo = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: define_memo.create!)
     document = create(:resource, project:).resourceable
 
     document.write(node_naming(logo), by: project.created_by, workspace: project.workspace)
 
-    expect(document.errors.details[:body]).to eq([ { error: :file_not_visible } ])
+    expect(document.errors.details[:body]).to eq([ { error: :file_not_copyable } ])
     expect(document.stored_files).to be_empty
   end
 
@@ -143,15 +143,170 @@ RSpec.describe WritesRichTextFiles do
       .to raise_error(NotImplementedError, /Draft .* writes_rich_text_files/)
   end
 
-  it "refuses a user's avatar original even to that user, since no rich text holds it" do
+  it "says a project's logo can't be reused, and a user's own avatar, which has no workspace, comes from another one" do
     project = create(:project)
     user = project.created_by
-    avatar = ready_stored_file(uploader: user, workspace: project.workspace, holder: user)
+    logo = project.upload_logo!(StringIO.new(fixture_bytes("gps.jpg")), by: user)
+    picture = fixture_file_upload("stored_files/gps.jpg", "image/jpeg")
+    user.identity.apply(image: picture, image_original: picture)
+    avatar = user.stored_files.sole
     document = create(:resource, project:).resourceable
 
-    document.write(node_naming(avatar), by: user, workspace: project.workspace)
+    refused = [ logo, avatar ].map do |pasted|
+      Document.find(document.id).write(node_naming(pasted), by: user, workspace: project.workspace)
+    end
+
+    expect(refused.map { it.errors.details[:body] }).to eq([ [ { error: :file_not_copyable } ], [ { error: :file_from_another_workspace } ] ])
+    expect(document.stored_files).to be_empty
+  end
+
+  describe "a holder that decides who may copy its files" do
+    # A model of a fork's own that every signed-in user may read, with its own answer to who may copy.
+    def define_post(&copyable)
+      stub_const("Post", Class.new(ApplicationRecord) do
+        self.table_name = "documents"
+        include WritesRichTextFiles
+
+        has_rich_text :body
+        writes_rich_text_files :body
+        define_method(:stored_file_visible_to?) { |_user, _stored_file| true }
+        define_method(:stored_file_copyable_by?, &copyable)
+      end)
+    end
+
+    def post_figure(project, uploader: create(:user), **attributes)
+      ready_stored_file(uploader:, workspace: project.workspace, holder: Post.create!, **attributes)
+    end
+
+    it "copies for the uploader alone, and tells another reader nothing about who that is" do
+      define_post { |user, stored_file| user == stored_file.uploader }
+      project = create(:project)
+      uploader = create(:user, first_name: "Wilhelmina", last_name: "Oakhurst")
+      figure = post_figure(project, uploader:)
+      own, other = Array.new(2) { create(:resource, project:).resourceable }
+
+      own.write(node_naming(figure), by: uploader, workspace: project.workspace)
+      other.write(node_naming(figure), by: project.created_by, workspace: project.workspace)
+
+      expect(own.errors).to be_empty
+      expect(own.stored_files.sole.copied_from).to eq(figure)
+      expect(other.errors.details[:body]).to eq([ { error: :file_not_copyable } ])
+      expect(other.errors.messages_for(:body)).to eq([ "A file you added can't be reused here. Remove it, or upload your own copy, then save again." ])
+      expect(other.stored_files).to be_empty
+    end
+
+    it "claims nothing and spends none of the writer's new files when it refuses a copy" do
+      define_post { |user, stored_file| user == stored_file.uploader }
+      project = create(:project)
+      writer = project.created_by
+      refused, allowed = post_figure(project), post_figure(project, uploader: writer)
+      upload = create(:stored_file, uploader: writer, workspace: project.workspace)
+      document = create(:resource, project:).resourceable
+      allow(StoredFile::NewFileBudget).to receive(:spend).and_call_original
+
+      document.write([ refused, allowed, upload ].map { node_naming(it) }.join, by: writer, workspace: project.workspace)
+
+      expect(document.errors.details[:body]).to eq([ { error: :file_not_copyable } ])
+      expect(document.reload.body.to_plain_text).to eq("Default content")
+      expect(document.stored_files).to be_empty
+      expect(upload.reload).to have_attributes(holder: nil, state: "waiting")
+      expect(StoredFile::NewFileBudget).not_to have_received(:spend)
+    end
+
+    it "still refuses a file the writer can't see, when the holder lets everyone copy" do
+      define_post { |_user, _stored_file| true }
+      Post.define_method(:stored_file_visible_to?) { |_user, _stored_file| false }
+      project = create(:project)
+      document = create(:resource, project:).resourceable
+
+      document.write(node_naming(post_figure(project)), by: project.created_by, workspace: project.workspace)
+
+      expect(document.errors.details[:body]).to eq([ { error: :file_not_visible } ])
+      expect(document.stored_files).to be_empty
+    end
+
+    it "still refuses another file's child, such as a hidden cover, when the holder lets everyone copy" do
+      define_post { |_user, _stored_file| true }
+      project = create(:project)
+      recording = post_figure(project)
+      cover = ready_stored_file(uploader: recording.uploader, workspace: project.workspace, holder: recording.holder, parent: recording, slot: "cover")
+      document = create(:resource, project:).resourceable
+
+      document.write(node_naming(cover), by: project.created_by, workspace: project.workspace)
+
+      expect(document.errors.details[:body]).to eq([ { error: :file_not_visible } ])
+      expect(document.stored_files).to be_empty
+    end
+
+    it "never tells someone who may not copy a file that its original was removed" do
+      define_post { |user, stored_file| user == stored_file.uploader }
+      project = create(:project)
+      figure = post_figure(project)
+      figure.remove_original!
+      documents = Array.new(2) { create(:resource, project:).resourceable }
+
+      documents.zip([ project.created_by, figure.uploader ]) { |document, by| document.write(node_naming(figure), by:, workspace: project.workspace) }
+
+      expect(documents.map { it.errors.details[:body] }).to eq([ [ { error: :file_not_copyable } ], [ { error: :file_original_removed } ] ])
+    end
+
+    it "keeps the figures it holds itself, even when it lets nobody copy" do
+      define_post { |_user, _stored_file| false }
+      project = create(:project)
+      figure = post_figure(project)
+      post = figure.holder
+      post.update!(body: node_naming(figure))
+
+      post.write("<p>Edited</p>#{node_naming(figure)}", by: project.created_by, workspace: project.workspace)
+
+      expect(post.errors).to be_empty
+      expect(post.stored_files.reload).to eq([ figure ])
+      expect(stored_nodes(post).sole["sgid"]).to eq(figure.attachable_sgid)
+    end
+
+    it "loads the uploaders its answer reads in one query, however many files are pasted" do
+      define_post { |user, stored_file| user == stored_file.uploader }
+      project = create(:project)
+      figures = Array.new(3) { post_figure(project) }
+      document = create(:resource, project:).resourceable
+
+      queries = count_selects_touching('FROM "users"') do
+        document.write(figures.map { node_naming(it) }.join, by: project.created_by, workspace: project.workspace)
+      end
+
+      expect(document.errors.details[:body]).to eq([ { error: :file_not_copyable } ])
+      expect(queries).to eq(1)
+    end
+  end
+
+  it "refuses a file whose holder is gone, even to its uploader" do
+    project = create(:project)
+    memo = define_memo.create!
+    orphan = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: memo)
+    memo.delete
+    document = create(:resource, project:).resourceable
+
+    document.write(node_naming(orphan), by: project.created_by, workspace: project.workspace)
 
     expect(document.errors.details[:body]).to eq([ { error: :file_not_visible } ])
+    expect(document.stored_files).to be_empty
+  end
+
+  it "refuses a file held by a model that never says who may see or copy it" do
+    silent = stub_const("Silent", Class.new(ApplicationRecord) { self.table_name = "documents" })
+    sighted = stub_const("Sighted", Class.new(ApplicationRecord) do
+      self.table_name = "documents"
+      define_method(:stored_file_visible_to?) { |_user, _stored_file| true }
+    end)
+    project = create(:project)
+    files = [ silent, sighted ].map do |holder_class|
+      ready_stored_file(uploader: project.created_by, workspace: project.workspace).tap { it.update_columns(holder_type: holder_class.name, holder_id: holder_class.create!.id) }
+    end
+    document = create(:resource, project:).resourceable
+
+    refused = files.map { Document.find(document.id).write(node_naming(it), by: project.created_by, workspace: project.workspace) }
+
+    expect(refused.map { it.errors.details[:body] }).to eq([ [ { error: :file_not_visible } ], [ { error: :file_not_copyable } ] ])
     expect(document.stored_files).to be_empty
   end
 end

@@ -7,6 +7,7 @@ en:
             body:
               file_from_another_workspace: "A file you added belongs to another %{workspace}. Remove it, or upload it here, then save again."
               file_not_visible: "A file you added comes from somewhere you can't open. Remove it, or upload it yourself, then save again."
+              file_not_copyable: "A file you added can't be reused here. Remove it, or upload your own copy, then save again."
               file_not_ready: "A file you added is still being prepared. Wait a moment and save again, or remove it."
               file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
               file_changed: "A file you added changed while you were saving. Reload the page and save again."
