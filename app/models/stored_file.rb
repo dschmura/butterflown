@@ -20,6 +20,8 @@ class StoredFile < ApplicationRecord
     "video" => VIDEO_CONTENT_TYPES,
     "caption" => CAPTION_CONTENT_TYPES
   }.freeze
+  # The kinds the media tools clean.
+  RECORDING_KINDS = %w[audio video].freeze
   FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4].freeze
   # The sized copy a document draws, and the editor with it.
   DOCUMENT_SIZE = 1280
@@ -36,6 +38,7 @@ class StoredFile < ApplicationRecord
 
   include Sealing
   include Processing
+  include Reprocessing
   include Poster
   include Holding
   include Rehoming
@@ -135,9 +138,11 @@ class StoredFile < ApplicationRecord
     (file.attached? && file.content_type) || (upload.attached? && upload.content_type != Original::STORED_AS[:content_type] && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
   end
 
+  def recording? = kind.in?(RECORDING_KINDS)
+
   # [start, label] for each chapter a ready recording's player can seek to; a title joins only once its owner shows the chapters.
   def seekable_chapters
-    return [] unless state == "ready" && kind.in?(%w[audio video])
+    return [] unless state == "ready" && recording?
 
     titled = shown_details.include?("chapters")
     Array(details.to_h["chapters"]).filter_map do |chapter|

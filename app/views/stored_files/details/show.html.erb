@@ -47,7 +47,7 @@
   </div>
 
   <% pick_errors = @pick_errors.to_h %>
-  <% recording = kind.in?(StoredFile::Processing::RECORDING_KINDS) %>
+  <% recording = @stored_file.recording? %>
   <% preparing = @stored_file.state.in?(%w[waiting processing]) %>
   <% failed = @stored_file.state == "failed" %>
   <% pickable = @stored_file.state.in?(StoredFile::Processing::REPROCESSABLE_STATES) && @stored_file.original.attached? %>
