@@ -19,6 +19,7 @@ en:
         stored_file:
           attributes:
             upload:
+              content_type_invalid: "isn't encrypted, so it can't be stored."
               not_sealed: "isn't encrypted, so it can't be stored."
   stored_files:
     originals:
