@@ -24,8 +24,7 @@ class DirectUploadsController < ApplicationController
     end
     return render json: { error: t("direct_uploads.not_described") }, status: :unprocessable_content unless described?
 
-    blob = ActiveStorage::Blob.create_before_direct_upload!(**blob_args)
-    render json: direct_upload_json(blob)
+    render json: accepted_upload_json
   end
 
   private
@@ -44,6 +43,8 @@ class DirectUploadsController < ApplicationController
     @blob_args ||= params.expect(blob: [ :filename, :byte_size, :checksum, :content_type, metadata: {} ])
                          .to_h.symbolize_keys
   end
+
+  def accepted_upload_json = direct_upload_json(ActiveStorage::Blob.create_before_direct_upload!(**blob_args))
 
   def direct_upload_json(blob)
     blob.as_json(root: false, methods: :signed_id).merge(direct_upload: {
