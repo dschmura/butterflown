@@ -53,7 +53,7 @@ workers:
 | `stored_files` | Processing an uploaded image or PDF, in a worker of its own with one thread | `StoredFile::ProcessJob` |
 | `stored_files_media` | Processing an uploaded recording of sound, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `audio` |
 | `stored_files_video` | Processing an uploaded video, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `video`, and `StoredFile::PosterJob` (a "Use another frame" pick, which waits behind an encode that can run about 30 minutes) |
-| `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `StoredFilesSweepJob`, `StoredFile::RehomeJob` (moves older documents' images and PDFs onto stored files; see [Stored Files](/docs/developer/stored-files#the-re-homing-job)), `AccessRequestSweepJob`, `ActivityLogRetentionSweepJob` |
+| `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `StoredFilesSweepJob`, `StoredFile::RehomeJob` (moves older files in documents, and in a fork's own rich text models, onto stored files; see [Stored Files](/docs/developer/stored-files#the-re-homing-job)), `AccessRequestSweepJob`, `ActivityLogRetentionSweepJob` |
 
 ### Why stored files have workers of their own
 
@@ -106,7 +106,7 @@ Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Qu
 | `notification_cleanup` | Daily at 3am UTC | `low` | Batched deletion of old notifications (chunks of 100 with SQLite lock release between transactions) |
 | `expired_sessions_sweep` | Daily at 4am | `low` | Batched delete of sessions past the idle/absolute timeouts (expiry is already enforced at read time) |
 | `webauthn_challenges_sweep` | Daily at 4:30am | `low` | Deletes WebAuthn challenge rows past a 1-day grace, consumed or not |
-| `stored_files_rehoming` | Daily at 1am | `low` | Moves files that documents embedded before stored files onto stored files, and retries the ones that failed; see [Stored Files](/docs/developer/stored-files#the-re-homing-job) |
+| `stored_files_rehoming` | Daily at 1am | `low` | Moves files that documents, and a fork's own rich text models, embedded before stored files onto stored files, and retries the ones that failed; see [Stored Files](/docs/developer/stored-files#the-re-homing-job) |
 | `unattached_blobs_sweep` | Daily at 5am | `low` | Purges blobs that were never attached, such as those a crashed run left, after a 2-day grace |
 | `stored_files_sweep` | Every hour at :42 | `low` | Destroys uploads nobody saved, marks files a crash left `processing` as failed, and purges raw uploads from an earlier version that a `ready` file still holds; see [Stored files](/docs/developer/stored-files#sweeping) |
 | `activity_log_retention_sweep` | Weekly, Sunday 3:30am | `low` | Bounds the activity trail at the job's `RETENTION_WINDOW`, minus the security retention floor |
