@@ -1,0 +1,53 @@
+require "rails_helper"
+
+# A recording's owner writes its transcript on the details page, or fills it from the recording's captions.
+RSpec.describe "A recording's transcript", type: :request do
+  include ActiveJob::TestHelper
+
+  def page_path(route, recording) = public_send(:"stored_file_#{route}_path", recording.signed_id(purpose: :stored_file))
+
+  def recording_of(kind, **attributes) = create(:stored_file, kind:, state: "ready", workspace: create(:workspace), **attributes)
+
+  def captioned(video)
+    perform_enqueued_jobs { video.replace_caption!(upload: StringIO.new("WEBVTT\n\n00:01.000 --> 00:02.000\nFrom captions\n"), language: "en", by: video.uploader) }.reload
+  end
+
+  it "saves what the owner writes" do
+    interview = recording_of("audio")
+    sign_in(interview.uploader)
+
+    patch page_path(:transcript, interview), params: { stored_file: { transcript: "<p>Hello there.</p>" } }
+
+    expect(response).to redirect_to(page_path(:details, interview))
+    expect(flash[:notice]).to eq(I18n.t("stored_files.transcripts.update.saved"))
+    expect(interview.reload.transcript.to_plain_text).to eq("Hello there.")
+  end
+
+  it "fills it from a caption, in place of what it held" do
+    video = recording_of("video")
+    caption = captioned(video)
+    video.write_transcript!("<p>Earlier</p>", by: video.uploader)
+    sign_in(video.uploader)
+
+    patch page_path(:transcript, video), params: { caption_id: caption.id }
+
+    expect(flash[:notice]).to eq(I18n.t("stored_files.transcripts.update.filled"))
+    expect(video.reload.transcript.to_plain_text).to eq("From captions")
+  end
+
+  it "is not found for a reader who may see the recording, a file that is no recording, and another video's caption" do
+    workspace = create(:workspace)
+    video = recording_of("video", holder: workspace, workspace:)
+    elsewhere = captioned(recording_of("video", uploader: video.uploader))
+    picture = recording_of("image", uploader: video.uploader)
+    writing = { stored_file: { transcript: "<p>Words</p>" } }
+    sign_in(video.uploader)
+
+    statuses = [ patch(page_path(:transcript, picture), params: writing), patch(page_path(:transcript, video), params: { caption_id: elsewhere.id }) ]
+    sign_in(add_member(workspace).user)
+    statuses << patch(page_path(:transcript, video), params: writing)
+
+    expect(statuses).to eq([ 404, 404, 404 ])
+    expect([ video, picture ].map { it.reload.transcript? }).to eq([ false, false ])
+  end
+end
