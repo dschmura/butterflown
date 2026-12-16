@@ -38,7 +38,7 @@ class Note < ApplicationRecord
   has_rich_text :content
   writes_rich_text_files :content
 
-  # Who is served this note's figures, and who may copy them into another field.
+  # Who is served this note's figures and, unless the note says otherwise, who may copy them.
   def stored_file_visible_to?(user, _stored_file) = workspace.opens_for?(user)
 end
 ```
@@ -47,11 +47,18 @@ end
 - **`WritesRichTextFiles`** (`app/models/concerns/writes_rich_text_files.rb`) gives the note `write` and `without_pasted` (step 4). `writes_rich_text_files :content` names the field the same way `has_rich_text` does. A model that includes the concern but never makes that call raises `NotImplementedError` when it writes, and the error names the missing call.
 - **`stored_file_visible_to?(user, stored_file)`** should match who may open the page that shows the note. `Workspace#opens_for?` is true for a current member of a workspace that is neither deleted nor suspended. The answer decides two things:
   - who is served the cleaned file through `/files` (`StoredFilePolicy#show?`);
-  - who may copy it. When a writer puts one of the note's figures into a document, or into another note, `write` copies it for them if this method says yes for that writer. The copy then reaches the new holder's readers, who may include clients. If this method lets too many people see the file, it lets too many people copy it as well.
+  - who may copy it. When a writer puts one of the note's figures into a document, or into another note, `write` copies it for them if this method says yes for that writer and `stored_file_copyable_by?` (below) does too. The copy then reaches the new holder's readers, who may include clients. By default, letting too many people see the file lets too many people copy it as well.
 
   The original stays with its uploader: `HoldsFiles`'s default `stored_file_original_for?` answers yes for the uploader alone.
-- **`self.preload_stored_file_visibility(holders)`** is optional. Define it when `stored_file_visible_to?` reads associations, as the note's reads `workspace`. `write` calls it once with all the holders of one class that a save copies from, so it can load what the check reads in one go, for example `ActiveRecord::Associations::Preloader.new(records: holders, associations: :workspace).call`. `Document` defines one. Without it, a save that copies from several notes loads each note's associations one at a time, and Bullet's N+1 check fails the fork's request specs.
-- **`stored_file_in_rich_text?(stored_file)`** says whether a file the note holds belongs to its written field. `write` keeps or releases a held file, and lets someone copy it, only when this is true. The default reads the saved field, never the posted body, and is true for a file that field names. Keep the default. Override it to answer `true` only for a model that holds files through that one field and nothing else. `Document` overrides it, because the nodes of its re-homed files still name their old blobs (see [Files from before stored files](/docs/developer/stored-files#files-from-before-stored-files)).
+- **`stored_file_copyable_by?(user, stored_file)`** is optional. It says whether someone who can see one of the note's figures may copy it into other writing. The default says yes to everyone for a file in the note's own text. Override it to narrow that, for example to the uploader alone:
+
+  ```ruby
+  def stored_file_copyable_by?(user, stored_file) = user == stored_file.uploader
+  ```
+
+  Anyone else who pastes the figure gets `:file_not_copyable`. `write` checks that the writer can see the file before it asks, so an override can't open up a file they can't see. The note's own saves never ask, so it keeps its figures. See [Who may copy a file](/docs/developer/stored-files#who-may-copy-a-file).
+- **`self.preload_stored_file_visibility(holders)`** is optional. Define it when `stored_file_visible_to?` reads associations, as the note's reads `workspace`. `write` calls it once with all the holders of one class whose files a save pastes, so it can load what the check reads in one go, for example `ActiveRecord::Associations::Preloader.new(records: holders, associations: :workspace).call`. `Document` defines one. Without it, a save that copies from several notes loads each note's associations one at a time, and Bullet's N+1 check fails the fork's request specs.
+- **`stored_file_in_rich_text?(stored_file)`** says whether a file the note holds belongs to its written field. `write` keeps or releases a held file only when this is true, and the default `stored_file_copyable_by?` gives the same answer. The default reads the saved field, never the posted body, and is true for a file that field names. Keep the default. Override it to answer `true` only for a model that holds files through that one field and nothing else. `Document` overrides it, because the nodes of its re-homed files still name their old blobs (see [Files from before stored files](/docs/developer/stored-files#files-from-before-stored-files)).
 - **The refusal messages.** `write` adds each refusal to `errors` on the written field, under a key of its own. Copy the document's messages from `config/locales/en/stored_files.en.yml` and change "document" to your model's word where it names the field being saved:
 
   ```yaml
@@ -65,6 +72,7 @@ end
               content:
                 file_from_another_workspace: "A file you added belongs to another %{workspace}. Remove it, or upload it here, then save again."
                 file_not_visible: "A file you added comes from somewhere you can't open. Remove it, or upload it yourself, then save again."
+                file_not_copyable: "A file you added can't be reused here. Remove it, or upload your own copy, then save again."
                 file_not_ready: "A file you added is still being prepared. Wait a moment and save again, or remove it."
                 file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
                 file_changed: "A file you added changed while you were saving. Reload the page and save again."
