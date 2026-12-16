@@ -9,6 +9,8 @@ class TestHolder < ApplicationRecord
   holds_file :recording, kinds: %i[audio video]
   holds_file :picture, kinds: %i[image]
   holds_file :caption, kinds: %i[caption]
+  holds_files :photos, kinds: %i[image], labels: %w[front back], limit: 3
+  holds_files :papers, kinds: %i[image pdf]
 
   def workspace_file_limits_apply? = true
 end
