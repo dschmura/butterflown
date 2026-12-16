@@ -250,7 +250,7 @@ RSpec.describe "Stored files", type: :request do
 
       def ready_pdf(uploader)
         stored_file = create(:stored_file, kind: "pdf", uploader:)
-        stored_file.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+        stored_file.seal_upload!(StringIO.new(sample_pdf))
         stored_file.process(stored_file.begin_processing!)
         stored_file.reload
       end
