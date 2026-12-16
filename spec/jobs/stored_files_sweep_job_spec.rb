@@ -8,8 +8,8 @@ RSpec.describe StoredFilesSweepJob do
     create(:stored_file, **attributes).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
-  def claimed_by_a_holder
-    stored_file = waiting_upload(holder: create(:user))
+  def claimed_by_a_holder(**attributes)
+    stored_file = waiting_upload(holder: create(:user), **attributes)
     stored_file.begin_processing!
     stored_file
   end
@@ -75,12 +75,80 @@ RSpec.describe StoredFilesSweepJob do
     expect(stored_file.reload.state).to eq("processing")
   end
 
-  it "fails as stuck a file whose job never started, once it was claimed more than sweep_after ago" do
-    stored_file = travel_to(StoredFiles.config.sweep_after.ago - 1.minute) { claimed_by_a_holder }
+  def never_started(**attributes)
+    travel_to(StoredFiles.config.sweep_after.ago - 1.minute) { claimed_by_a_holder(**attributes) }
+  end
+
+  it "queues a file whose job never started once more, keeping its upload" do
+    stored_file = never_started
 
     described_class.perform_now
 
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision).once
+    expect(stored_file.reload.state).to eq("processing")
+    expect(stored_file.upload).to be_attached
+  end
+
+  it "cleans a file whose job never started, through the job it queues" do
+    stored_file = never_started
+
+    perform_enqueued_jobs { described_class.perform_now }
+
+    expect(stored_file.reload.state).to eq("ready")
+  end
+
+  it "queues such a file only once while its second job waits" do
+    stored_file = never_started
+
+    2.times { described_class.perform_now }
+
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision).once
+    expect(stored_file.reload.state).to eq("processing")
+  end
+
+  it "fails such a file as stuck once its second job has not started for sweep_after either" do
+    stored_file = never_started
+    described_class.perform_now
+
+    travel_to(StoredFiles.config.sweep_after.from_now + 1.minute) { described_class.perform_now }
+
     expect(stored_file.reload).to have_attributes(state: "failed", failure: "stuck")
+  end
+
+  it "queues only once a file larger than a size limit the app has since lowered" do
+    stored_file = ready_stored_file
+    stored_file.original.blob.update_column(:byte_size, StoredFiles.largest_size * 2)
+    travel_to(StoredFiles.config.sweep_after.ago - 1.minute) { stored_file.reprocess!(by: stored_file.owner) }
+    clear_enqueued_jobs
+
+    2.times { described_class.perform_now }
+
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision).once
+  end
+
+  it "queues such a file again at the next sweep when the queue refused the job" do
+    stored_file = never_started
+    allow(StoredFile::ProcessJob).to receive(:perform_later).and_return(false)
+    described_class.perform_now
+    allow(StoredFile::ProcessJob).to receive(:perform_later).and_call_original
+
+    described_class.perform_now
+
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision).once
+  end
+
+  it "gives a copy of a file it queued again a second job of its own" do
+    source = never_started(workspace: create(:workspace))
+    described_class.perform_now
+    perform_enqueued_jobs
+    copy = travel_to(StoredFiles.config.sweep_after.ago - 1.minute) do
+      source.reload.copy_for(holder: create(:user), workspace: source.workspace, by: source.uploader)
+    end
+    clear_enqueued_jobs
+
+    described_class.perform_now
+
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(copy, copy.revision).once
   end
 
   it "leaves a file whose job never started, claimed a little less than sweep_after ago" do

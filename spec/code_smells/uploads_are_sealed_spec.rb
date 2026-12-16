@@ -34,7 +34,14 @@ RSpec.describe "Code smell: uploads are sealed" do
 
   constant = ->(node) { node.slice.delete_prefix("::") if node.is_a?(Prism::ConstantReadNode) || node.is_a?(Prism::ConstantPathNode) }
 
-  smell_of_call = lambda do |call, place|
+  # These skip the model's validation, so this scan alone refuses them.
+  writes_by_name = lambda do |call|
+    named = arguments.call(call).map { literal.call(it) }
+    named.unshift(call.name.to_s) unless %w[public_send send].include?(call.name.to_s)
+    %w[update_attribute update_attribute!].include?(named[0]) && names.include?(named[1])
+  end
+
+  smell_of_call = lambda do |call, place, exempt|
     name = call.name.to_s
     if %w[attach attach!].include?(name)
       target = attached_to.call(call)
@@ -43,16 +50,16 @@ RSpec.describe "Code smell: uploads are sealed" do
     end
     next "assigns upload" if names.any? { name == "#{it}=" }
     next "assigns upload by key" if name == "[]=" && names.include?(literal.call(arguments.call(call).first))
-    next "writes upload by name" if name == "update_attribute" && names.include?(literal.call(arguments.call(call).first))
+    next "writes upload by name" if writes_by_name.call(call)
     next "makes upload's blob or attachment" if name.match?(/\A(build|create)_upload_(blob|attachment)!?\z/)
 
     making = name.match?(/\A(create|build|new|insert|upsert)/)
     next "makes an attachment by hand" if making && constant.call(call.receiver)&.end_with?("Attachment")
-    "makes a blob not listed here" if making && constant.call(call.receiver)&.end_with?("Blob") && !blobs.key?(place)
+    "makes a blob not listed here" if making && constant.call(call.receiver)&.end_with?("Blob") && !exempt.key?(place)
   end
 
   # Every site in one file that writes an upload, or that can't be told from one, as "path:line what".
-  smells = lambda do |path, source|
+  smells = lambda do |path, source, exempt = blobs|
     parsed = Prism.parse(source)
     raise "#{path} does not parse" unless parsed.success?
 
@@ -60,7 +67,7 @@ RSpec.describe "Code smell: uploads are sealed" do
     walk = lambda do |node, method, argument_of, permitted|
       method = node.name if node.is_a?(Prism::DefNode)
       what = case node
-      when Prism::CallNode then smell_of_call.call(node, "#{path}##{method}")
+      when Prism::CallNode then smell_of_call.call(node, "#{path}##{method}", exempt)
       when Prism::CallOrWriteNode, Prism::CallAndWriteNode, Prism::CallOperatorWriteNode, Prism::CallTargetNode
         "assigns upload" if names.include?((node.is_a?(Prism::CallTargetNode) ? node.name : node.write_name).to_s.delete_suffix("="))
       when Prism::IndexOrWriteNode, Prism::IndexAndWriteNode, Prism::IndexOperatorWriteNode, Prism::IndexTargetNode
@@ -112,12 +119,21 @@ RSpec.describe "Code smell: uploads are sealed" do
     expect(found).to contain_exactly("makes a blob not listed here", "gives an upload: that nothing is known to seal")
   end
 
+  it "reads both trees, so a folder it misses is not a pass" do
+    counts = sources.call.keys.map { it.split("/").first }.tally
+
+    expect(counts).to match("app" => be > 300, "lib" => be > 25)
+  end
+
   it "lists only methods that still make a blob" do
-    making = sources.call.flat_map do |path, source|
-      blobs.keys.select { it.start_with?("#{path}#") && source.include?("def #{it.split("#").last}") && source.include?("ActiveStorage::Blob.create") }
+    scanned = sources.call
+
+    stale = blobs.keys.select do |place|
+      path = place.split("#").first
+      smells.call(path, scanned.fetch(path), blobs.except(place)).empty?
     end
 
-    expect(making).to match_array(blobs.keys)
+    expect(stale).to eq([]), "These no longer make a blob, so take them out of `blobs` here: #{stale.join(", ")}"
   end
 
   [
@@ -142,6 +158,8 @@ RSpec.describe "Code smell: uploads are sealed" do
     "stored_file.upload, other = files" => "assigns upload",
     "stored_file.public_send(:upload=, file)" => "names upload=",
     "stored_file.update_attribute(:upload, file)" => "writes upload by name",
+    "stored_file.update_attribute!(:upload, file)" => "writes upload by name",
+    "stored_file.public_send(:update_attribute!, :upload, file)" => "writes upload by name",
     "stored_file.upload.attach(file)" => "attaches to upload",
     "stored_file&.upload&.attach(file)" => "attaches to upload",
     "upload.attach(io:, filename: 'a.jpg')" => "attaches to upload",

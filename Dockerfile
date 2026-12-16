@@ -28,6 +28,7 @@ RUN apt-get update -qq && \
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 # Thruster's two timeouts (seconds) let a slow upload arrive and be answered; keep them under StoredFile::DeclaredUpload::LIFETIME.
+# Its body limit (bytes) covers every request, signed in or not: /docs/developer/deployment (Large uploads).
 ENV RAILS_ENV="production" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
@@ -35,7 +36,8 @@ ENV RAILS_ENV="production" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
     MALLOC_CONF="dirty_decay_ms:1000,muzzy_decay_ms:0" \
     HTTP_READ_TIMEOUT="900" \
-    HTTP_WRITE_TIMEOUT="960"
+    HTTP_WRITE_TIMEOUT="960" \
+    MAX_REQUEST_BODY="1073741824"
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build

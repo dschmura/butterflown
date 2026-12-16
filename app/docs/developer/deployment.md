@@ -262,11 +262,22 @@ Every production deploy needs these:
 Everything inside `production.yml.enc` is only as safe as `production.key`:
 lose the key, and the copy in git can't be opened.
 
-**Changing the primary key.** Add the new key and keep the old one listed after
-the change, so what it sealed still opens. Then run
+**Changing the primary key.** Keep the old key, so what it sealed still opens,
+and list the new one last. The last key is the one that encrypts:
+
+```yaml
+active_record_encryption:
+  primary_key:
+    - the old key
+    - the new key
+```
+
+Then run
 `bin/rails stored_files:check_keys` on the server, against production's own
-database. It stops with a count when any stored file's upload or original was sealed with
-a key the app no longer has, and says every key is held when none was.
+database. It stops when any stored file's upload or original was sealed with
+a key the app no longer has, with a count and the files' ids, and says every key
+is held when none was. [Processing](stored-files#processing) says how to recover
+those files, and what to do if the key is lost for good.
 `bin/rails deploy:check` runs the same count, but only against the database it
 runs on.
 
@@ -1117,8 +1128,9 @@ hands the container. It adds what a deploy needs that the guard can't see:
   [Hardware you run yourself](#hardware-you-run-yourself))
 - a stored file whose upload or original was sealed with a key the app no longer has
   ([Sealed originals](stored-files#sealed-originals)). It counts the database it
-  runs against, so on your laptop it doesn't see production's: run
-  `bin/rails stored_files:check_keys` on the server for that
+  runs against, so it stops a deploy only when it runs in production. On your
+  laptop it warns, and can't see production's files: run
+  `bin/rails stored_files:check_keys` on the server for those
 - a shared preset with no `TENANCY_OWNER_EMAIL`
 
 It warns, without stopping anything, when backups are off, when `servers:` still
@@ -1206,6 +1218,11 @@ the file, so raise it if you take large videos and store them in a bucket.
 default to 30. The write timeout starts when a request's headers have been read,
 so it covers the upload and its answer. Keep it above the read timeout, or an
 upload that takes the whole 15 minutes gets no answer.
+
+**The image takes bodies up to 1 GB**, through Thruster's `MAX_REQUEST_BODY`, in
+bytes. Thruster has no limit of its own, and a request's body arrives before the
+app knows who sent it. If you raise a file type's `size` near 1 GB, raise this and
+Kamal's limit too.
 
 **Without a proxy that collects responses**, a slow download can hold one of
 Puma's three threads for up to the write timeout, 16 minutes. Kamal's proxy collects them by

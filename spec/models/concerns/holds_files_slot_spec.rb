@@ -179,20 +179,6 @@ RSpec.describe HoldsFiles do
 
       expect(StoredFile.where(holder:)).to be_empty
     end
-
-    it "never analyzes the upload here, leaving its bytes to the job" do
-      holder = TestHolder.create!
-      analyzed = []
-      count_analysis = ->(*, payload) { analyzed << payload[:analyzer] }
-
-      held = ActiveSupport::Notifications.subscribed(count_analysis, "analyze.active_storage") do
-        [ holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader: create(:user)),
-          holder.replace_recording!(upload: StringIO.new(silent_wav), uploader: create(:user)) ]
-      end
-
-      expect(analyzed).to be_empty
-      held.each { |stored_file| expect(stored_file.upload.blob.metadata.keys).not_to include("width", "height", "duration", "bit_rate", "sample_rate") }
-    end
   end
 
   describe "#<slot>_file" do

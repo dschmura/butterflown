@@ -368,6 +368,21 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "Active Storage's analyzers" do
+    # As a fork's own analyzer might: the stock ones never take sealed bytes.
+    def analyze_every_blob
+      allow(ActiveStorage).to receive(:analyzers).and_return([ Class.new(ActiveStorage::Analyzer) { define_singleton_method(:accept?) { |_blob| true } } ])
+    end
+
+    it "are never sent a sealed upload" do
+      analyze_every_blob
+
+      stored_file = seal_new("plain bytes")
+
+      expect(ActiveStorage::AnalyzeJob).not_to have_been_enqueued.with(stored_file.upload.blob)
+    end
+  end
+
   describe "#receive_upload!" do
     # Runs the block once the bytes are sealed and before they are attached, as another request would land.
     def once_sealed
@@ -399,6 +414,22 @@ RSpec.describe StoredFile do
       stored_file.receive_upload!(sent)
 
       expect(open_while_sealing).to eq(open_before)
+    end
+
+    it "reads the sealed file's checksum and names its key before it opens a transaction" do
+      stored_file = create(:stored_file)
+      open_before = StoredFile.connection.open_transactions
+      open_at = Hash.new { |seen, work| seen[work] = [] }
+      allow(ActiveStorage::Blob).to receive(:build_after_unfurling).and_wrap_original do |original, **options|
+        original.call(**options).tap { open_at[:checksum] << StoredFile.connection.open_transactions }
+      end
+      allow(StoredFile::Original).to receive(:fingerprint).and_wrap_original do |original, *args|
+        original.call(*args).tap { open_at[:key] << StoredFile.connection.open_transactions }
+      end
+
+      stored_file.receive_upload!(sent_file("plain bytes"))
+
+      expect(open_at).to eq(checksum: [ open_before ], key: [ open_before ])
     end
 
     it "refuses a second upload, keeping the first and storing nothing more" do

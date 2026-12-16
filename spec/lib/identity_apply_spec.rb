@@ -132,14 +132,6 @@ RSpec.describe "Identity#apply" do
         expect(result).to be_success
       end
 
-      it "never analyzes the raw original in the app" do
-        user = create(:user)
-
-        user.identity.apply(image: avatar_upload, image_original: avatar_upload)
-
-        expect(ActiveStorage::AnalyzeJob).not_to have_been_enqueued.with(StoredFile.find_by!(holder: user).upload.blob)
-      end
-
       it "is cleaned and sealed by the job like any image" do
         user = create(:user)
         user.identity.apply(image: avatar_upload, image_original: avatar_upload)

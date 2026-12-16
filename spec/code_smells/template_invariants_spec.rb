@@ -222,6 +222,13 @@ RSpec.describe "Template invariants" do
       expect(StoredFile::DeclaredUpload::LIFETIME).to be > timeouts.values.sum.seconds
     end
 
+    it "limits a request's body, with room for the largest upload a video app takes" do
+      limit = dockerfile[/^ENV RAILS_ENV=(?:.*\\\n)*.*/][/\bMAX_REQUEST_BODY="(\d+)"/, 1].to_i
+
+      expect(limit).to be > StoredFiles.config.values.grep(Hash).filter_map { it[:size] }.max,
+        "Thruster takes a body of any size without MAX_REQUEST_BODY, and refuses uploads the app allows when it is too low: #{limit}"
+    end
+
     it "copies Gemfile and runs bundle install BEFORE copying vendor/" do
       gemfile_copy = line_index(/^COPY Gemfile/)
       bundle_install = line_index(/^\s*RUN bundle install/)
