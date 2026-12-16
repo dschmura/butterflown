@@ -38,6 +38,9 @@ module HoldsFiles
   # Whether everyone sees the file cut to its owner's crop: avatars and logos.
   def stored_file_cropped?(_stored_file) = false
 
+  # Whose pages are refreshed when a file changes state; a holder another record draws names that record.
+  def refreshed_for_stored_files = self
+
   # A holder's own lower limits, e.g. { image: { size: 5.megabytes } }.
   def stored_file_limits = {}
 

@@ -83,6 +83,7 @@ The default (and currently only) resource type. Documents use **Action Text** fo
 - Unsaved edits survive a closed tab — see [Form drafts (developer)](/docs/developer/form-drafts)
 - To describe an image for people who can't see it, move to it with the arrow keys (or click it), press **Alt+F10** to reach its toolbar, and choose **ALT**. An image left undescribed is skipped by screen readers, and its caption names the file
 - To add a recording, drop an audio file into the document like an image. Readers see a player labelled with its length, such as "Audio, 3:12", and it never plays until they press play. The file is cleaned of personal details first, so it shows a short note that it is being prepared until it is ready.
+- To add a video from YouTube or Vimeo, or a track from SoundCloud, paste its link on its own. It becomes a titled card that readers open to play. Nothing loads from that site until they do. To keep a plain link, undo.
 
 ### Resource Status
 
