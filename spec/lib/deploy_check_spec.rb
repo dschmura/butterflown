@@ -101,12 +101,12 @@ RSpec.describe DeployCheck do
     end
 
     it "counts every sealed original and still lists another refusal when no encryption key is configured" do
+      config = ActiveRecord::Encryption.config
+      kept = config.primary_key
       scaffold_root
       deploy(env: ready_env.except("RAILS_HOST"))
       credentials
-      create(:stored_file, original_key_fingerprint: "0" * 16)
-      config = ActiveRecord::Encryption.config
-      kept = config.primary_key
+      create(:stored_file).seal_upload!(StringIO.new("bytes"))
       config.primary_key = nil
       output = StringIO.new
 

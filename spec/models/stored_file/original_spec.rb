@@ -62,7 +62,9 @@ RSpec.describe StoredFile::Original do
   end
 
   describe ".unreadable_count" do
-    def sealed_under(fingerprint) = create(:stored_file, original_key_fingerprint: fingerprint)
+    def sealed_under(fingerprint)
+      create(:stored_file).seal_upload!(StringIO.new("bytes")).tap { it.update_columns(original_key_fingerprint: fingerprint) }
+    end
 
     def without_encryption(setting)
       config = ActiveRecord::Encryption.config
@@ -76,9 +78,23 @@ RSpec.describe StoredFile::Original do
     it "counts files sealed with a key the app no longer holds, and not files with no fingerprint" do
       sealed_under(described_class.fingerprint(described_class.key))
       sealed_under("0" * 16)
-      sealed_under(nil)
+      create(:stored_file)
 
       expect(described_class.unreadable_count).to eq(1)
+    end
+
+    it "counts a sealed original as it does a sealed upload" do
+      stored_file = create(:stored_file, original_key_fingerprint: "0" * 16)
+      stored_file.original.attach(io: StringIO.new(described_class.encrypt("bytes", stored_file_id: stored_file.id)), **described_class::STORED_AS)
+
+      expect(described_class.unreadable_count).to eq(1)
+    end
+
+    it "leaves out a file refused by the version before, which purged its upload and kept the fingerprint" do
+      refused = sealed_under("0" * 16)
+      refused.upload.purge
+
+      expect(described_class.unreadable_count).to eq(0)
     end
 
     it "counts nothing for a file sealed with an older key that is still held" do
@@ -94,7 +110,7 @@ RSpec.describe StoredFile::Original do
     %i[primary_key key_derivation_salt].each do |setting|
       it "holds no key, so counts every fingerprinted file, when the #{setting} is not configured" do
         sealed_under("0" * 16)
-        sealed_under(nil)
+        create(:stored_file)
 
         without_encryption(setting) do
           expect(described_class.unreadable_count).to eq(1)
@@ -103,7 +119,7 @@ RSpec.describe StoredFile::Original do
       end
 
       it "counts none, when the #{setting} is not configured and nothing is sealed" do
-        sealed_under(nil)
+        create(:stored_file)
 
         without_encryption(setting) { expect(described_class.unreadable_count).to eq(0) }
       end
