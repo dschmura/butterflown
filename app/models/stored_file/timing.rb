@@ -15,7 +15,7 @@ class StoredFile < ApplicationRecord
 
     def tell_subscribers(event)
       ActiveSupport::Notifications.publish_event(event)
-    rescue StandardError => error
+    rescue StandardError, ScriptError => error
       Rails.error.report(error, handled: true, severity: :warning, context: { stored_file_id: event.payload[:id] }, source: event.name)
     end
   end

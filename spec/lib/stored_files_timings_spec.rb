@@ -19,8 +19,8 @@ RSpec.describe "Stored file timings" do
     published
   end
 
-  def with_a_failing_subscriber(name, &)
-    ActiveSupport::Notifications.subscribed(->(_event) { raise "the subscriber broke" }, name, &)
+  def with_a_failing_subscriber(name, error = "the subscriber broke", &)
+    ActiveSupport::Notifications.subscribed(->(_event) { raise error }, name, &)
   end
 
   def line(done, stored_file, bytes) = /\A#{done} stored file #{stored_file.id}: image, #{bytes} bytes, \d+\.\d ms\z/
@@ -98,6 +98,16 @@ RSpec.describe "Stored file timings" do
 
     expect(stored_file.reload).to be_upload_sealed
     expect(Rails.error).to have_received(:report).with(having_attributes(message: "the subscriber broke"), hash_including(context: { stored_file_id: stored_file.id }))
+  end
+
+  it "keeps the upload, and reports the failure, when a subscriber calls something not implemented" do
+    allow(Rails.error).to receive(:report)
+    stored_file = create(:stored_file)
+
+    with_a_failing_subscriber("seal.stored_file", NotImplementedError) { stored_file.seal_upload!(StringIO.new("bytes")) }
+
+    expect(stored_file.reload).to be_upload_sealed
+    expect(Rails.error).to have_received(:report).with(an_instance_of(NotImplementedError), hash_including(context: { stored_file_id: stored_file.id }))
   end
 
   it "finishes the job when a subscriber fails" do
