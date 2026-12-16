@@ -21,7 +21,7 @@ RSpec.describe "A saved document's PDF card", type: :system do
     project = create(:project, workspace:, created_by: user)
     resource = create(:resource, project:, created_by: user)
     stored_file = create(:stored_file, kind: "pdf", uploader: user, workspace:, holder: resource.resourceable)
-    stored_file.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+    stored_file.seal_upload!(StringIO.new(sample_pdf))
     revision = stored_file.begin_processing!
     node = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: stored_file.attachable_sgid, "content-type": "application/pdf", caption: "Minutes of the meeting")
     resource.resourceable.update!(body: ActionText::Content.new(node))

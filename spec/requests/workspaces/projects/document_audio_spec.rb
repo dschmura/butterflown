@@ -17,8 +17,7 @@ RSpec.describe "A recording in a document", type: :request, media_tools: %w[ffmp
     project = create(:project)
     sign_in(project.created_by)
     stored_file = create(:stored_file, kind: "audio", uploader: project.created_by, workspace: project.workspace)
-    stored_file.upload.attach(io: StringIO.new(File.binread(File.join(@made_recordings, "tagged.m4a"))), filename: "upload",
-                              content_type: "audio/mp4", identify: false)
+    stored_file.seal_upload!(StringIO.new(File.binread(File.join(@made_recordings, "tagged.m4a"))))
     resource = create(:resource, project:, resourceable: create(:document))
     resource.resourceable.write(%(<action-text-attachment sgid="#{stored_file.attachable_sgid}"#{%( caption="#{caption}") if caption}></action-text-attachment>),
                                 by: project.created_by, workspace: project.workspace)

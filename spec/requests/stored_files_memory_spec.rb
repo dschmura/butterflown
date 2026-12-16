@@ -52,7 +52,7 @@ RSpec.describe "Stored files and large files", type: :request, media_tools: %w[f
       source = File.join(directory, "large.wav")
       system("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", seconds.to_s, "-c:a", "pcm_s16le", source, exception: true)
       stored_file = create(:stored_file, kind: "audio")
-      File.open(source, "rb") { |io| stored_file.upload.attach(io:, filename: "upload", content_type: "audio/wav", identify: false) }
+      File.open(source, "rb") { |io| stored_file.seal_upload!(io) }
       revision = stored_file.begin_processing!
       sign_in(stored_file.uploader)
 

@@ -344,7 +344,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
     path_requests = with_file("walkthrough.mp4", 25.megabytes) do |path|
       upload_requests do
         add_files_through_editor(path)
-        expect(page).to have_css("lexxy-editor figure.attachment .attachment__name", text: "upload", exact_text: true)
+        expect(page).to have_css("lexxy-editor figure.attachment--file .attachment__caption-text", text: "upload", exact_text: true)
       end
     end
 

@@ -8,15 +8,18 @@ class DeployCheck
   STATUS_MARKS = { set: "✓", missing: "✗", conflict: "✗", placeholder: "⚠", optional_unset: "○", uncheckable: "–", unknown: "?" }.freeze
   HOME_LABELS = { "env" => "deploy.yml env", "credentials" => "credentials", "kamal_secret" => "Kamal secret", "dns" => "DNS", "dashboard" => "dashboard" }.freeze
   INPUTS_PAGE = "/docs/developer/required-production-config"
+  ORIGINALS_REFUSAL = "Stored files in the %<environment>s database whose upload or original was sealed with a key this app no longer has: %<count>d. " \
+                      "They cannot be opened again. Put the old key back in active_record_encryption.primary_key before deploying."
 
-  def initialize(root:, destination: nil, compact: false)
+  def initialize(root:, destination: nil, compact: false, unreadable_originals: -> { StoredFile::Original.unreadable_count })
     @root = Pathname(root)
     @destination = destination.presence
     @compact = compact
+    @unreadable_originals = unreadable_originals
   end
 
   def refusals
-    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal ].compact.uniq
+    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal, originals_refusal ].compact.uniq
   end
 
   def warnings
@@ -89,6 +92,14 @@ class DeployCheck
     @containers = []
     @unreadable_deploy = "Deploy check failed: Kamal can't read this deploy: #{e.message.strip}\n\n" \
       "bin/kamal deploy stops on the same thing. Details: /docs/developer/deployment"
+  end
+
+  # Counts the database this runs against only; one it can't reach, or hasn't migrated yet, is not a refusal.
+  def originals_refusal
+    count = @unreadable_originals.call
+    format(ORIGINALS_REFUSAL, environment: Rails.env, count:) if count.positive?
+  rescue ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished
+    nil
   end
 
   def proxy_refusal

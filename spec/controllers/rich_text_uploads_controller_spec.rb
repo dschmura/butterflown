@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe RichTextUploadsController, type: :controller do
   def upload
-    post :create, params: { blob: { filename: "photo.png", byte_size: 1.kilobyte, checksum: "abc123==",
+    post :create, params: { blob: { filename: "photo.png", byte_size: 1.kilobyte, checksum: OpenSSL::Digest::MD5.base64digest("photo bytes"),
                                      content_type: "image/png" } }
   end
 

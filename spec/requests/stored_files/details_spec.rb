@@ -455,6 +455,31 @@ RSpec.describe "A stored file's details", type: :request do
       expect(field_named("audio_track")).to be_nil
     end
 
+    it "says why a copy failed when the original it came from was removed" do
+      copy = create(:stored_file, kind: "video", state: "failed", failure: "original_removed", uploader: create(:user))
+      sign_in(copy.uploader)
+
+      get details_path_for(copy)
+
+      expect(picks_page.at_css("#picks-failed").text.squish).to include(I18n.t("stored_files.details.show.picks.failed.original_removed"))
+    end
+
+    it "offers no track picker once the original is removed, and says so to a pick from a page loaded before" do
+      video = ready_video
+      video.remove_original!
+      sign_in(video.uploader)
+
+      get details_path_for(video)
+      expect(response).to have_http_status(:ok)
+      expect(field_named("audio_track")).to be_nil
+
+      patch details_path_for(video), params: { audio_track: "1" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(picks_page.text.squish).to include(I18n.t("stored_files.details.refused.original_removed"))
+      expect(video.reload).to have_attributes(state: "ready", edits: {})
+    end
+
     it "selects the track as uploaded while no pick is stored, and the stored pick once one is" do
       video = ready_video
       sign_in(video.uploader)

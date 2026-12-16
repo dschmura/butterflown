@@ -15,7 +15,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
   def video_bytes(name) = File.binread(File.join(@made_videos, name))
 
   def processing_video(name, **attributes)
-    processing_upload(video_bytes(name), declared: "video/mp4", kind: "video", **attributes)
+    processing_upload(video_bytes(name), kind: "video", **attributes)
   end
 
   def turn_video_on
@@ -79,7 +79,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
              "-map_chapters", "1", "-c", "copy", File.join(directory, "chaptered.mp4"), exception: true)
       File.binread(File.join(directory, "chaptered.mp4"))
     end
-    stored_file, revision = processing_upload(chaptered, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(chaptered, kind: "video", workspace: create(:workspace))
 
     stored_file.process(revision)
 
@@ -99,7 +99,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
 
   it "keeps the streams it cleaned from, by kind, ordinal, language code and channels, and never a stream's title" do
     turn_video_on
-    stored_file, revision = processing_upload(titled_tracks, declared: "video/x-matroska", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(titled_tracks, kind: "video", workspace: create(:workspace))
 
     stored_file.process(revision)
 
@@ -111,7 +111,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
 
   it "reads the streams again from the original when it is cleaned again" do
     turn_video_on
-    stored_file, revision = processing_upload(titled_tracks, declared: "video/x-matroska", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(titled_tracks, kind: "video", workspace: create(:workspace))
     stored_file.process(revision)
     stored_file.reload.update!(details: stored_file.details.merge("streams" => []))
 
@@ -384,8 +384,202 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     poster = video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader:)
 
     expect(poster).to have_attributes(parent: video, kind: "image", slot: "poster", state: "processing", uploader:, workspace: video.workspace)
-    expect(poster.upload.blob).to have_attributes(content_type: "image/png", filename: ActiveStorage::Filename.new("upload"))
+    expect(poster.reload).to be_upload_sealed
+    expect(poster.opened_upload.read).to eq(fixture_bytes("alpha.png"))
     expect(StoredFile::ProcessJob).to have_been_enqueued.with(poster, poster.revision)
+  end
+
+  it "stores an uploaded poster sealed, and no file in storage holds its bytes" do
+    video = create(:stored_file, kind: "video", state: "ready")
+
+    with_own_storage do |root|
+      video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader)
+
+      expect(files_under(root).size).to eq(1)
+      expect(files_holding(fixture_bytes("alpha.png"), root)).to be_empty
+    end
+  end
+
+  it "keeps the video's pick, and no poster or blob, when an uploaded poster can't be sealed" do
+    video = create(:stored_file, kind: "video", state: "ready")
+    allow(StoredFile::Original).to receive(:key).and_raise(ActiveRecord::Encryption::Errors::Configuration)
+
+    expect { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }.to raise_error(ActiveRecord::Encryption::Errors::Configuration)
+
+    expect(video.reload).to have_attributes(edits: {}, children: [])
+    expect(ActiveStorage::Blob.count).to eq(0)
+  end
+
+  def video_with_poster
+    video = create(:stored_file, kind: "video", state: "ready")
+    [ video, create(:stored_file, parent: video, kind: "image", slot: "poster", state: "ready", uploader: video.uploader) ]
+  end
+
+  it "keeps the earlier poster shown and no new row or blob, and raises why, when storage refuses an uploaded poster" do
+    video, earlier = video_with_poster
+    refuse_sealed_bytes
+
+    perform_enqueued_jobs(except: StoredFile::ProcessJob) do
+      expect { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }.to raise_error(Errno::ENOSPC)
+    end
+
+    expect(video.reload.children).to eq([ earlier ])
+    expect(video.player_children.poster).to eq(earlier)
+    expect(ActiveStorage::Blob.count).to eq(0)
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued
+  end
+
+  it "keeps the earlier poster and no new row when storage refuses an uploaded poster as the caller's transaction commits" do
+    video, earlier = video_with_poster
+    refuse_sealed_bytes
+
+    expect do
+      StoredFile.transaction { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }
+    end.to raise_error(Errno::ENOSPC)
+
+    expect(video.reload.children).to eq([ earlier ])
+  end
+
+  it "keeps the earlier poster and no new row when an uploaded poster's job can't be queued" do
+    video, earlier = video_with_poster
+    allow(StoredFile::ProcessJob).to receive(:perform_later) { StoredFile.current_transaction.after_commit { raise ActiveJob::EnqueueError } }
+
+    expect { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }.to raise_error(ActiveJob::EnqueueError)
+
+    expect(video.reload.children).to eq([ earlier ])
+  end
+
+  # The temporary file each poster frame was written to, and its bytes, as the sealing reads them.
+  def poster_frames
+    frames = { files: [], bytes: [] }
+    allow(Tempfile).to receive(:new).and_wrap_original do |original, *args, **options|
+      original.call(*args, **options).tap { frames[:files] << it if Array(args.first).first == "picture" }
+    end
+    allow(StoredFile::Original).to receive(:encrypt_file).and_wrap_original do |original, path, **options|
+      frames[:bytes] << File.binread(path) if File.basename(path).start_with?("picture")
+      original.call(path, **options)
+    end
+    frames
+  end
+
+  it "stores a video's own poster frame sealed, holding its bytes nowhere in storage, and deletes the temporary file" do
+    turn_video_on
+    frames = poster_frames
+    poster = nil
+
+    with_own_storage do |root|
+      stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+      stored_file.process(revision)
+      poster = stored_file.reload.poster
+
+      expect(poster).to be_upload_sealed
+      expect(poster.opened_upload.read).to eq(frames[:bytes].sole)
+      expect(files_holding(frames[:bytes].sole, root)).to be_empty
+    end
+    expect(frames[:files].sole.path).to be_nil
+  end
+
+  it "stores a picked frame sealed, and deletes its temporary file" do
+    turn_video_on
+    stored_file = ready_video
+    frames = poster_frames
+    stored_file.pick_poster_frame!(1, by: stored_file.uploader)
+
+    perform_enqueued_jobs(only: StoredFile::PosterJob)
+
+    poster = waiting_posters(stored_file).sole
+    expect(poster).to be_upload_sealed
+    expect(poster.opened_upload.read).to eq(frames[:bytes].sole)
+    expect(frames[:files].sole.path).to be_nil
+  end
+
+  it "leaves a cleaned video ready, with no poster, blob or temporary file, when storage refuses the poster's bytes" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    sealed = stored_file.upload.blob
+    frames = poster_frames
+    allow(ActiveStorage::Blob.service).to receive(:upload).and_wrap_original do |original, *args, **options|
+      stored_file.children.exists?(slot: "poster") ? raise(Errno::ENOSPC) : original.call(*args, **options)
+    end
+    allow(Rails.error).to receive(:report).and_call_original
+
+    perform_enqueued_jobs(except: StoredFile::ProcessJob) { stored_file.process(revision) }
+
+    expect(stored_file.reload).to have_attributes(state: "ready", poster: nil)
+    expect(unattached_blobs).to be_empty
+    expect([ stored_file.upload.attached?, stored_file.original.blob ]).to eq([ false, sealed ])
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued
+    expect(Rails.error).to have_received(:report).with(Errno::ENOSPC, hash_including(handled: true))
+    expect(frames[:files].sole.path).to be_nil
+  end
+
+  it "leaves the video ready and its readers refreshed, reporting both errors, when the refused poster can't be released either" do
+    turn_video_on
+    holder = TestHolder.create!(workspace: create(:workspace))
+    stored_file, revision = processing_video("phone.mov", workspace: holder.workspace, holder:)
+    reported = []
+    stuck = IOError.new("queue away")
+    allow(ActiveStorage::Blob.service).to receive(:upload).and_wrap_original do |original, *args, **options|
+      stored_file.children.exists?(slot: "poster") ? raise(Errno::ENOSPC) : original.call(*args, **options)
+    end
+    allow(ActiveStorage::PurgeJob).to receive(:perform_later).and_raise(stuck)
+    allow(Rails.error).to receive(:report).and_wrap_original { |original, error, **options| reported << error.class and original.call(error, **options) }
+    allow(Turbo::StreamsChannel).to receive(:broadcast_refresh_to).and_call_original
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload.state).to eq("ready")
+    expect(reported).to contain_exactly(Errno::ENOSPC, IOError)
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_to).with(holder)
+  end
+
+  it "keeps its poster when a raw upload can't be purged" do
+    turn_video_on
+    stored_file = hold_raw_upload_from_before(create(:stored_file, kind: "video", state: "processing", workspace: create(:workspace)), video_bytes("phone.mov"), declared: "video/mp4")
+    raw = stored_file.upload.blob
+    allow(raw.service).to receive(:delete).and_call_original
+    allow(raw.service).to receive(:delete).with(raw.key).and_raise(Errno::EIO)
+
+    expect { stored_file.process(stored_file.revision) }.to raise_error(Errno::EIO)
+
+    expect(stored_file.reload.state).to eq("ready")
+    expect(stored_file.poster).to be_upload_sealed
+  end
+
+  it "deletes the poster frame's temporary file when an edit moved the video on" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    allow(StoredFile::VideoCleaning).to receive(:clean).and_wrap_original { |original, *args, **options| original.call(*args, **options).tap { stored_file.bump_revision! } }
+    frames = poster_frames
+
+    stored_file.process(revision)
+
+    expect(frames[:files].sole.path).to be_nil
+  end
+
+  it "deletes the poster frame's temporary file when ffmpeg fails after writing to it" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    allow(StoredFile::MediaTools).to receive(:ffmpeg).and_wrap_original do |original, source, output, args, **options|
+      original.call(source, output, args, **options).tap { raise Errno::ENOSPC if args.include?("image2") }
+    end
+    frames = poster_frames
+
+    stored_file.process(revision)
+
+    expect(stored_file.reload).to have_attributes(state: "ready", poster: nil)
+    expect(frames[:files].sole.path).to be_nil
+  end
+
+  it "deletes the poster frame's temporary file when the video can't be made ready" do
+    turn_video_on
+    stored_file, revision = processing_video("phone.mov", workspace: create(:workspace))
+    frames = poster_frames
+    allow(StoredFile).to receive(:transaction).and_wrap_original { |original, *args, **options, &block| frames[:files].any? ? raise(IOError) : original.call(*args, **options, &block) }
+
+    expect { stored_file.process(revision) }.to raise_error(IOError)
+
+    expect(frames[:files].sole.path).to be_nil
   end
 
   it "refuses bytes that are not an image as a poster, and a poster for a file that is not a video, keeping nothing" do
@@ -502,7 +696,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
              "-c:v:0", "copy", "-c:a", "copy", "-c:v:1", "png", "-disposition:v:1", "attached_pic", File.join(directory, "covered.mp4"), exception: true)
       File.binread(File.join(directory, "covered.mp4"))
     end
-    stored_file, revision = processing_upload(covered, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(covered, kind: "video", workspace: create(:workspace))
 
     stored_file.process(revision)
 
@@ -516,7 +710,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     stored_file.process(revision)
 
     expect(stored_file.reload.children).to be_empty
-    expect(ActiveStorage::Blob.where(content_type: "image/png")).to be_empty
+    expect(unattached_blobs).to be_empty
   end
 
   it "leaves no poster, and no poster frame in storage, when an edit moved the video on while it was cleaned" do
@@ -527,7 +721,7 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     stored_file.process(revision)
 
     expect(stored_file.reload.children).to be_empty
-    expect(ActiveStorage::Blob.where(content_type: "image/png")).to be_empty
+    expect(unattached_blobs).to be_empty
   end
 
   it "keeps the cleaned file's length, never the upload's claim" do

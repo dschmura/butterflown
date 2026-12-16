@@ -29,7 +29,7 @@ RSpec.describe "Uploading a video's poster", type: :request do
     expect(response).to have_http_status(:see_other)
     expect(flash[:notice]).to eq(I18n.t("stored_files.posters.create.uploaded"))
     expect(posters_of(video)).to contain_exactly(have_attributes(kind: "image", state: "processing", uploader: video.uploader, workspace: video.workspace))
-    expect(posters_of(video).sole.upload.download).to eq(fixture_bytes("gps.jpg"))
+    expect(posters_of(video).sole.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
   end
 
   it "replaces the old poster once the uploaded one is ready through the image path" do
@@ -80,7 +80,7 @@ RSpec.describe "Uploading a video's poster", type: :request do
     post poster_path_for(video), params: { file: upload(small.sub("<rect", "<rect x=\"0\""), "image/svg+xml") }, headers: back_to(video)
 
     expect(flash[:alert]).to eq(I18n.t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(small.bytesize)))
-    expect(posters_of(video).sole.upload.content_type).to eq(StoredFile::SVG_CONTENT_TYPE)
+    expect(posters_of(video).sole.opened_upload.read).to eq(small)
   end
 
   it "refuses an image over the image limit before anything is stored" do

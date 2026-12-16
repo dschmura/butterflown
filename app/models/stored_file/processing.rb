@@ -56,15 +56,16 @@ class StoredFile < ApplicationRecord
 
     def bump_revision! = increment!(:revision, touch: true)
 
-    # Cleans the file again from its own sealed original under a new revision, so a job at the old one writes nothing.
+    # Cleans the file again from its own sealed bytes under a new revision, so a job at the old one writes nothing.
     # Under the row's lock, so another pick's edit written since this file was read is kept; the revision read first still guards.
     def reprocess!(by:, edits: {})
       raise NotOwner unless owner && by == owner
 
       read_at = revision
       with_lock do
+        raise NotReprocessable, "stored file #{id} had its original removed" if original_removed?
         next false if unchanged_by?(edits)
-        raise NotReprocessable, "stored file #{id} has no original" unless original.attached?
+        raise NotReprocessable, "stored file #{id} has no original or sealed upload" unless original.attached? || upload_sealed?
         refuse_unavailable!
         refuse_another_waiting! if kind.in?(WAITING_LIMITS)
 
@@ -87,25 +88,16 @@ class StoredFile < ApplicationRecord
       reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
     end
 
-    # The sealed original opened into a temporary file, never one String; a changed blob or a failed tag is Unreadable.
-    def opened_original
-      raise Original::Unreadable, "no original attached" unless original.attached?
+    def opened_original = unsealed(original)
 
-      opened = nil
-      original.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
-      opened
-    rescue ActiveStorage::IntegrityError
-      raise Original::Unreadable, "changed in storage"
-    end
-
-    # The raw upload and the type its bytes are, for an image still waiting or processing; else nil.
+    # The upload's plain bytes and the type its bytes are, for an image still waiting or processing; else nil.
     def preview_upload
       return unless kind == "image" && upload.attached? && upload.content_type != "application/pdf" && state.in?(%w[waiting processing])
 
-      bytes = upload.download
+      bytes = upload_sealed? ? opened_upload.then { |opened| opened.read.tap { opened.close! } } : upload.download
       type = Marcel::MimeType.for(StringIO.new(bytes))
       [ bytes, type ] if ApplicationRecord::IMAGE_CONTENT_TYPES.include?(type)
-    rescue ActiveStorage::FileNotFoundError
+    rescue ActiveStorage::FileNotFoundError, Original::Unreadable
       nil
     end
 
@@ -136,6 +128,7 @@ class StoredFile < ApplicationRecord
     def process(revision)
       return unless start_attempt(revision)
       return refuse(revision, "not_allowed") unless kind.in?(CLEANED_KINDS)
+      return refuse(revision, "original_removed") if copying_removed_original?
       return refuse(revision, "no_upload") unless upload.attached? || sealed_source&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
@@ -152,7 +145,10 @@ class StoredFile < ApplicationRecord
     rescue HotCell::TransientFailure
       end_attempt(revision)
       raise
-    rescue Original::Unreadable => error
+    rescue Original::Unreadable, ActiveStorage::FileNotFoundError => error
+      return refuse(revision, "original_removed") if copying_removed_original?
+      raise if error.is_a?(ActiveStorage::FileNotFoundError)
+
       Rails.error.report(error, handled: true, severity: :warning, context: { stored_file_id: id }, source: "stored_file.process")
       refuse(revision, "source_unreadable")
     end
@@ -179,20 +175,21 @@ class StoredFile < ApplicationRecord
 
       # A recording's tags are read before cleaning, which drops them; every other kind's after, so a refused file is never read.
       recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
-      cleaned = cleaned_from(rewound(source), file_type)
+      cleaned = Timing.publish("clean", self, bytes: source.size) { cleaned_from(rewound(source), file_type) }
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
       return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
       found = recorded || details_from(rewound(source), file_type)
       found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
       made = made_blobs(cleaned, rewound(source))
-      made[:poster] = poster_frame_blob(cleaned.path) if kind == "video"
-      made[:cover] = cover_blob(rewound(source).path) if kind == "audio"
-      return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
+      picture = recording_picture(cleaned.path, rewound(source).path)
+      return drop_losing_run(revision, made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
+      attach_recording_picture(picture) if picture
       upload.purge
       refresh_holder
     ensure
+      picture&.close!
       cleaned&.discard
     end
 
@@ -240,7 +237,7 @@ class StoredFile < ApplicationRecord
 
     def ready_changes(cleaned, found, source)
       { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
-        original_content_type: content_type_of(source), original_key_fingerprint: Original.fingerprint(Original.key) }
+        original_content_type: content_type_of(source) }
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
@@ -272,14 +269,14 @@ class StoredFile < ApplicationRecord
 
     # Attaches this run's blobs only in the transaction that wins the row, so a losing run never touches the winner's.
     def conclude_with(revision, made, **changes)
+      changes[:original_key_fingerprint] = newest_key_fingerprint if made[:original]
       StoredFile.transaction do
+        next false if copying_removed_original?
         next false unless conclude(revision, **changes)
 
         reload
         file.attach!(made.fetch(:file))
-        original.attach!(made.fetch(:original))
-        attach_poster(made[:poster]) if made[:poster]
-        attach_cover(made[:cover]) if made[:cover]
+        original_removed? ? drop_sealed_bytes!(made[:original]) : keep_original(made[:original])
         release_replaced
         true
       end
@@ -308,13 +305,25 @@ class StoredFile < ApplicationRecord
       raise ActiveRecord::RecordInvalid, self if waiting_refused?
     end
 
+    # Read afresh once the row is won, since its upload may have been sealed, or its original removed, after this instance was read.
     def refuse(revision, reason)
-      conclude(revision, state: "failed", failure: reason).tap do |won|
-        next unless won
+      refused_upload = nil
+      won = StoredFile.transaction do
+        next false unless conclude(revision, state: "failed", failure: reason)
 
-        upload.purge
-        refresh_holder
+        current = StoredFile.find(id)
+        if current.original_removed? then current.drop_sealed_bytes!
+        elsif !current.upload_key_missing?
+          current.update_columns(original_key_fingerprint: nil) unless original_stored?
+          refused_upload = current.upload_attachment
+        end
+        true
       end
+      return false unless won
+
+      refused_upload&.purge
+      refresh_holder
+      true
     end
 
     # The holder's readers redraw the figure; a refresh carries no content, and its failure never undoes the conclusion.
@@ -331,6 +340,12 @@ class StoredFile < ApplicationRecord
 
       side = [ width, height ].min
       [ (width - side) / 2, (height - side) / 2, side, side ]
+    end
+
+    # The refusal is guarded as every write is, so a run an edit overtook writes nothing.
+    def drop_losing_run(revision, made)
+      purge_made(made)
+      refuse(revision, "original_removed") if copying_removed_original?
     end
 
     # Never attached, so purging them leaves every attachment as it was.
@@ -353,11 +368,12 @@ class StoredFile < ApplicationRecord
       true
     end
 
-    # A copy has no upload: its bytes are its source's original, opened here rather than in the save that made it.
+    # An upload from the version before sealing is read raw. A copy has none: its bytes are its source's original,
+    # opened here rather than in the save that made it.
     def each_chunk_to_process(&)
-      return upload.download(&) if upload.attached?
+      return upload.download(&) if upload.attached? && !upload_sealed?
 
-      opened = sealed_source.opened_original
+      opened = upload_sealed? ? opened_upload : sealed_source.opened_original
       opened.each(nil, Original::CHUNK_BYTES, &)
     ensure
       opened&.close!
@@ -365,6 +381,11 @@ class StoredFile < ApplicationRecord
 
     # A file cleaned before has its own original, which a reprocess reads; a first copy has only its source's.
     def sealed_source = original.attached? ? self : copied_from
+
+    # Asked of the database each time, since the source's original can be removed while this copy is being made.
+    def copying_removed_original?
+      !upload.attached? && !original.attached? && StoredFile.where(id: copied_from_id).where.not(original_removed_at: nil).exists?
+    end
 
     def rewound(source)
       source.flush
@@ -375,7 +396,7 @@ class StoredFile < ApplicationRecord
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
     def made_blobs(cleaned, source)
-      original = sealed_from(source)
+      original = sealed_from(source) unless keeps_sealed_bytes?
       file = cleaned.reading do |io|
         ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
                                                identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
@@ -388,7 +409,7 @@ class StoredFile < ApplicationRecord
     end
 
     def sealed_from(source)
-      sealed = Original.encrypt_file(source.path, stored_file_id: id)
+      sealed = sealed_file(source.path)
       ActiveStorage::Blob.create_and_upload!(io: sealed, **Original::STORED_AS)
     ensure
       sealed&.close!
