@@ -189,6 +189,7 @@ Rails.application.routes.draw do
     resource :details, only: %i[show update], module: :stored_files
     resource :poster, only: :create, module: :stored_files
     resources :captions, only: %i[create update destroy], module: :stored_files
+    resource :transcript, only: :update, module: :stored_files
   end
 
   resources :embeds, only: :show

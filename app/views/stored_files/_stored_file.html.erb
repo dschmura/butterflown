@@ -27,6 +27,7 @@
         <% end %>
         <audio controls preload="none" class="w-full max-w-full min-w-0" src="<%= stored_file_path(signed_id) %>" title="<%= label + caption_suffix %>"></audio>
       <% end %>
+      <%= render "stored_files/transcript", stored_file: %>
     <% elsif video %>
       <%# Named as audio is: a visible label, and a title the sanitizer keeps. %>
       <% length = stored_file.recording_length %>
@@ -34,6 +35,7 @@
       <% caption_suffix = stored_file.caption.present? ? t(".video_caption", caption: stored_file.caption) : "" %>
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
       <%= render "stored_files/video_player", stored_file:, attributes: { class: "h-auto w-full max-w-full", title: label + caption_suffix } %>
+      <%= render "stored_files/transcript", stored_file: %>
     <% else %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::DOCUMENT_SIZE),
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),

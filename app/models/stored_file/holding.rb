@@ -69,7 +69,7 @@ class StoredFile < ApplicationRecord
     end
 
     # For another holder in this file's own workspace; the job reads this file's original and seals it again under the copy's id.
-    # Nothing is shown: the source owner chose that for the source's readers. `by`, the writer, is who the video cap counts.
+    # No detail is shown: the source owner chose that for the source's readers. `by`, the writer, is who the video cap counts.
     def copy_for(holder:, workspace:, by:)
       raise OriginalRemoved, "stored file #{id} had its original removed" if original_removed?
       # Not original.attached?, which loads the blob through Attachment's delegate_missing_to.
@@ -81,7 +81,20 @@ class StoredFile < ApplicationRecord
         copy = StoredFile.create!(uploader:, workspace:, holder:, kind:, state: "processing", details: details&.except("requeued_revision"), edits: edits.except("frame_queued_at"), description:, original_content_type:, copied_from: self,
                                   copied_by: by)
         ProcessJob.perform_later(copy, copy.revision)
+        copy_words_to(copy) if recording?
         copy
+      end
+    end
+
+    private
+
+    # Its transcript and ready captions, which a reader who can't hear it needs wherever it is.
+    def copy_words_to(copy)
+      copy.update!(transcript: transcript.body.to_html) if transcript?
+      captions.where(state: "ready").each do |caption|
+        copied = StoredFile.create!(parent: copy, copied_from: caption, uploader:, workspace:, kind: "caption", state: "processing", label: caption.label, edits: caption.edits,
+                                    original_content_type: caption.original_content_type)
+        ProcessJob.perform_later(copied, copied.revision)
       end
     end
 
