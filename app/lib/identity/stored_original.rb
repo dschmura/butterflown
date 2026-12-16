@@ -33,16 +33,17 @@ class Identity
       return refusal if refusal
 
       result = storing_original(stored_file) { super() }
-      release_before(stored_file) if result.success?
+      StoredFile.current_transaction.after_commit { release_before(stored_file) } if result.success?
       result
     end
 
-    # Storage can refuse the bytes once the save has committed, so the new file is released and the refusal raised.
+    # Its own savepoint, so a refused save keeps no original when a caller's transaction goes on to commit.
+    # Storage can refuse the bytes once the outermost transaction has committed, so the new file is released and the refusal raised.
     def storing_original(stored_file)
       result = nil
-      model.transaction do
+      model.transaction(requires_new: true) do
         stored_file.save!
-        stored_file.seal_upload!(@incoming_original)
+        stored_file.seal_upload!(@incoming_original) { stored_file.release_unstored }
         StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
         result = yield
         raise ActiveRecord::Rollback unless result.success?
@@ -72,9 +73,10 @@ class Identity
       Result.new(success: false, error: :invalid, error_message: ActiveModel::Error.new(model, image_original.name, type, **options).full_message)
     end
 
-    def purge_images
+    def purge_images_on_commit
       super
-      model.stored_files.order(:id).each(&:release!)
+      held_ids = model.stored_files.order(:id).ids
+      StoredFile.current_transaction.after_commit { model.stored_files.where(id: held_ids).order(:id).each(&:release!) }
     end
   end
 end

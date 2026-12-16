@@ -438,6 +438,135 @@ RSpec.describe "Identity#apply" do
         expect(Rails.error).to have_received(:report).with(stuck, hash_including(handled: true))
       end
 
+      describe "inside a transaction of the caller's own" do
+        it "keeps an original from before stored files, and its bytes, when that transaction rolls back" do
+          user = create(:user, :with_avatar)
+          legacy = user.avatar_original.blob
+
+          perform_enqueued_jobs(except: StoredFile::ProcessJob) do
+            User.transaction do
+              user.identity.apply(image: avatar_upload, image_original: gps_upload)
+              raise ActiveRecord::Rollback
+            end
+          end
+
+          expect(user.reload.avatar_original.blob).to eq(legacy)
+          expect(legacy.service.exist?(legacy.key)).to be(true)
+          expect(StoredFile.where(holder: user)).to be_empty
+        end
+
+        it "keeps the picture and its original when a switch to initials rolls back" do
+          user = create(:user, :with_avatar)
+          keys = [ user.avatar.blob.key, user.avatar_original.blob.key ]
+
+          User.transaction do
+            user.identity.apply(source: "initials")
+            raise ActiveRecord::Rollback
+          end
+
+          expect(user.reload.avatar).to be_attached
+          expect(keys.map { |key| ActiveStorage::Blob.service.exist?(key) }).to eq([ true, true ])
+        end
+
+        it "keeps a picture and original uploaded after a switch to initials, and none from before it" do
+          user = create(:user, :with_avatar)
+          user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+
+          User.transaction do
+            user.identity.apply(source: "initials")
+            user.identity.apply(image: avatar_upload, image_original: gps_upload)
+          end
+
+          expect(user.reload).to have_attributes(avatar_source: "upload", avatar: be_attached)
+          expect(user.avatar.service.exist?(user.avatar.key)).to be(true)
+          expect(StoredFile.where(holder: user).sole.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+        end
+
+        it "keeps a picture and original another instance uploads after a switch to initials" do
+          user = create(:user, :with_avatar)
+
+          User.transaction do
+            user.identity.apply(source: "initials")
+            User.find(user.id).identity.apply(image: avatar_upload, image_original: gps_upload)
+          end
+
+          expect(user.reload).to have_attributes(avatar_source: "upload", avatar: be_attached)
+          expect(StoredFile.where(holder: user).sole.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+        end
+
+        %w[initials gravatar].each do |source|
+          it "keeps no picture or original uploaded before a switch to #{source}" do
+            user = create(:user, has_gravatar: true)
+
+            User.transaction do
+              user.identity.apply(image: avatar_upload, image_original: gps_upload)
+              user.identity.apply(source:)
+            end
+
+            expect(user.reload.avatar_source).to eq(source)
+            expect(user.avatar).not_to be_attached
+            expect(StoredFile.where(holder: user)).to be_empty
+          end
+        end
+
+        it "drops the original from before a switch to initials when only a picture is uploaded after it" do
+          user = create(:user)
+          user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+
+          User.transaction do
+            user.identity.apply(source: "initials")
+            user.identity.apply(image: avatar_upload)
+          end
+
+          expect(user.reload.avatar).to be_attached
+          expect(StoredFile.where(holder: user)).to be_empty
+        end
+
+        it "still purges the picture from before a switch to initials when a later upload is refused" do
+          user = create(:user, :with_avatar)
+          user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+
+          User.transaction do
+            user.identity.apply(source: "initials")
+            user.identity.apply(image: avatar_upload, image_original: gps_upload, color: "999")
+          end
+
+          expect(user.reload.avatar_source).to eq("initials")
+          expect(user.avatar).not_to be_attached
+          expect(StoredFile.where(holder: user)).to be_empty
+        end
+
+        it "keeps the earlier original alone when storage refuses the new one as that transaction commits" do
+          user = create(:user)
+          user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+          earlier = StoredFile.find_by!(holder: user)
+          refuse_sealed_bytes
+
+          expect { User.transaction { user.identity.apply(image: avatar_upload, image_original: gps_upload) } }.to raise_error(Errno::ENOSPC)
+
+          expect(StoredFile.where(holder: user)).to eq([ earlier ])
+        end
+
+        it "releases the earlier original once that transaction commits" do
+          user = create(:user, :with_avatar)
+          user.identity.apply(image: avatar_upload, image_original: avatar_upload)
+
+          User.transaction { user.identity.apply(image: avatar_upload, image_original: gps_upload) }
+
+          expect(StoredFile.where(holder: user).sole.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+          expect(user.reload.avatar_original).not_to be_attached
+        end
+
+        it "keeps no new original when the model's save fails and that transaction commits" do
+          user = create(:user)
+
+          result = User.transaction { user.identity.apply(image: avatar_upload, image_original: gps_upload, color: "999") }
+
+          expect(result).not_to be_success
+          expect(StoredFile.where(holder: user)).to be_empty
+        end
+      end
+
       it "leaves a prior avatar intact when a replacement fails (single-save semantics)" do
         user = create(:user, :with_avatar)
         old_blob_id = user.avatar.blob.id
