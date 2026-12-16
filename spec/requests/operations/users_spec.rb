@@ -154,7 +154,7 @@ RSpec.describe "Operations users", type: :request do
 
     def badges_in(html) = html.all("span[data-variant='soft']").map(&:text).map(&:strip)
 
-    def page_of(user)
+    def operations_page_of(user)
       get operations_user_path(user)
       Capybara.string(response.body)
     end
@@ -187,7 +187,7 @@ RSpec.describe "Operations users", type: :request do
     it "says on a pending account's page when it was asked and when it completes, with no Suspended badge, and offers Suspend" do
       sign_in(create(:user, :operator))
       @shown = pending_target
-      html = page_of(@shown)
+      html = operations_page_of(@shown)
 
       expect(state_badges_in(html)).to eq([ I18n.t("operations.users.show.deletion_pending") ])
       expect(html).to have_text("Asked to delete their account on March 05, 2026. It is deleted on April 04, 2026 unless they sign in first.")
@@ -197,7 +197,7 @@ RSpec.describe "Operations users", type: :request do
     it "shows a suspended account with its deletion pending as both, and offers Reinstate" do
       sign_in(create(:user, :operator))
       @shown = pending_target.tap { |user| user.suspend!(by: create(:user, :operator)) }
-      html = page_of(@shown)
+      html = operations_page_of(@shown)
 
       expect(state_badges_in(html)).to eq([ I18n.t("operations.users.show.suspended"), I18n.t("operations.users.show.deletion_pending") ])
       expect(suspension_buttons_in(html)).to eq([ I18n.t("operations.users.show.reinstate") ])
@@ -206,7 +206,7 @@ RSpec.describe "Operations users", type: :request do
     it "shows a deleted account's page with its label and when, and neither Suspend nor Reinstate" do
       sign_in(create(:user, :operator))
       @shown = deleted_target
-      html = page_of(@shown)
+      html = operations_page_of(@shown)
 
       expect(response).to have_http_status(:ok)
       expect(state_badges_in(html)).to eq([ I18n.t("operations.users.show.deleted") ])
@@ -218,7 +218,7 @@ RSpec.describe "Operations users", type: :request do
     it "shows a deleted account that had been suspended as deleted only: no Suspended badge or since line" do
       sign_in(create(:user, :operator))
       @shown = deleted_target(suspended: true)
-      html = page_of(@shown)
+      html = operations_page_of(@shown)
 
       expect(@shown.reload.suspended_at).to be_present
       expect(state_badges_in(html)).to eq([ I18n.t("operations.users.show.deleted") ])
@@ -250,7 +250,7 @@ RSpec.describe "Operations users", type: :request do
     it "refuses to unlock a deleted account, and doesn't offer to" do
       sign_in(create(:user, :operator))
       deleted = deleted_target.tap { |user| user.update_columns(locked_at: Time.current) }
-      expect(page_of(deleted)).to have_no_button(I18n.t("operations.users.show.clear_lockout"))
+      expect(operations_page_of(deleted)).to have_no_button(I18n.t("operations.users.show.clear_lockout"))
 
       delete operations_user_lock_path(deleted)
 

@@ -38,7 +38,7 @@ class Note < ApplicationRecord
   has_rich_text :content
   writes_rich_text_files :content
 
-  # Who is served this note's figures, and who may copy them into another field.
+  # Who is served this note's figures and, unless the note says otherwise, who may copy them.
   def stored_file_visible_to?(user, _stored_file) = workspace.opens_for?(user)
 end
 ```
@@ -47,12 +47,19 @@ end
 - **`WritesRichTextFiles`** (`app/models/concerns/writes_rich_text_files.rb`) gives the note `write` and `without_pasted` (step 4). `writes_rich_text_files :content` names the field the same way `has_rich_text` does. A model that includes the concern but never makes that call raises `NotImplementedError` when it writes, and the error names the missing call.
 - **`stored_file_visible_to?(user, stored_file)`** should match who may open the page that shows the note. `Workspace#opens_for?` is true for a current member of a workspace that is neither deleted nor suspended. The answer decides two things:
   - who is served the cleaned file through `/files` (`StoredFilePolicy#show?`);
-  - who may copy it. When a writer puts one of the note's figures into a document, or into another note, `write` copies it for them if this method says yes for that writer. The copy then reaches the new holder's readers, who may include clients. If this method lets too many people see the file, it lets too many people copy it as well.
+  - who may copy it. When a writer puts one of the note's figures into a document, or into another note, `write` copies it for them if this method says yes for that writer and `stored_file_copyable_by?` (below) does too. The copy then reaches the new holder's readers, who may include clients. By default, letting too many people see the file lets too many people copy it as well.
 
   The original stays with its uploader: `HoldsFiles`'s default `stored_file_original_for?` answers yes for the uploader alone.
-- **`self.preload_stored_file_visibility(holders)`** is optional. Define it when `stored_file_visible_to?` reads associations, as the note's reads `workspace`. `write` calls it once with all the holders of one class that a save copies from, so it can load what the check reads in one go, for example `ActiveRecord::Associations::Preloader.new(records: holders, associations: :workspace).call`. `Document` defines one. Without it, a save that copies from several notes loads each note's associations one at a time, and Bullet's N+1 check fails the fork's request specs.
-- **`stored_file_in_rich_text?(stored_file)`** says whether a file the note holds belongs to its written field. `write` keeps or releases a held file, and lets someone copy it, only when this is true. The default reads the saved field, never the posted body, and is true for a file that field names. Keep the default. Override it to answer `true` only for a model that holds files through that one field and nothing else. `Document` overrides it, because the nodes of its re-homed files still name their old blobs (see [Files from before stored files](/docs/developer/stored-files#files-from-before-stored-files)).
-- **The refusal messages.** `write` adds each refusal to `errors` on the written field, under one of seven keys. Copy the document's messages from `config/locales/en/stored_files.en.yml` and change "document" to your model's word where it names the field being saved:
+- **`stored_file_copyable_by?(user, stored_file)`** is optional. It says whether someone who can see one of the note's figures may copy it into other writing. The default says yes to everyone for a file in the note's own text. Override it to narrow that, for example to the uploader alone:
+
+  ```ruby
+  def stored_file_copyable_by?(user, stored_file) = user == stored_file.uploader
+  ```
+
+  Anyone else who pastes the figure gets `:file_not_copyable`. `write` checks that the writer can see the file before it asks, so an override can't open up a file they can't see. The note's own saves never ask, so it keeps its figures. See [Who may copy a file](/docs/developer/stored-files#who-may-copy-a-file).
+- **`self.preload_stored_file_visibility(holders)`** is optional. Define it when `stored_file_visible_to?` reads associations, as the note's reads `workspace`. `write` calls it once with all the holders of one class whose files a save pastes, so it can load what the check reads in one go, for example `ActiveRecord::Associations::Preloader.new(records: holders, associations: :workspace).call`. `Document` defines one. Without it, a save that copies from several notes loads each note's associations one at a time, and Bullet's N+1 check fails the fork's request specs.
+- **`stored_file_in_rich_text?(stored_file)`** says whether a file the note holds belongs to its written field. `write` keeps or releases a held file only when this is true, and the default `stored_file_copyable_by?` gives the same answer. The default reads the saved field, never the posted body, and is true for a file that field names, or one re-homed from a blob that field still embeds. Keep the default. Override it to answer `true` only for a model that holds files through that one field and nothing else. `Document` overrides it, because a document holds files for its body and nothing else.
+- **The refusal messages.** `write` adds each refusal to `errors` on the written field, under a key of its own. Copy the document's messages from `config/locales/en/stored_files.en.yml` and change "document" to your model's word where it names the field being saved:
 
   ```yaml
   # config/locales/en/notes.en.yml
@@ -65,7 +72,9 @@ end
               content:
                 file_from_another_workspace: "A file you added belongs to another %{workspace}. Remove it, or upload it here, then save again."
                 file_not_visible: "A file you added comes from somewhere you can't open. Remove it, or upload it yourself, then save again."
+                file_not_copyable: "A file you added can't be reused here. Remove it, or upload your own copy, then save again."
                 file_not_ready: "A file you added is still being prepared. Wait a moment and save again, or remove it."
+                file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
                 file_changed: "A file you added changed while you were saving. Reload the page and save again."
                 file_pasted: "An image or PDF in this edit isn't part of the note as it was last saved. Remove it, or upload it here, then save again."
                 new_files_spent: "Many images and PDFs were added in the last few minutes. Wait a few minutes, then save again."
@@ -131,10 +140,10 @@ module Workspaces
 end
 ```
 
-`RichTextUploadsController` (`app/controllers/rich_text_uploads_controller.rb`) does the rest. It takes images, SVG images and PDFs, makes a `waiting` stored file that its uploader owns and that no record holds yet, and answers the JSON the editor needs. A subclass supplies one call and one method:
+`RichTextUploadsController` (`app/controllers/rich_text_uploads_controller.rb`) does the rest. Always subclass it, never `DirectUploadsController`, which would store the file unencrypted and make no stored file. It takes images, SVG images and PDFs, makes a `waiting` stored file that its uploader owns and that no record holds yet, and answers the JSON the editor needs. The editor then sends the bytes to the app's own `PUT /files/upload`, which encrypts them before they are stored ([Sending the bytes](/docs/developer/stored-files#sending-the-bytes)); you draw no route for that. A subclass supplies one call and one method:
 
-- **The call: `authorize` in the subclass's own `create`, before `super`.** The base's `create` calls `verify_authorized` first, so a subclass that never authorizes raises `Pundit::AuthorizationNotPerformedError` before any blob exists. `spec/code_smells/mutating_actions_are_authorized_spec.rb` reads the routed controller's own `create`, so that is where the call has to be. Never use `skip_authorization`. It satisfies both of those checks, and it checks nothing.
-- **The method: a private `upload_workspace`.** It returns the request's scoped workspace, the same one the `authorize` call checked. Here that is `@workspace`, which `WorkspaceScoped` finds from the URL among the signed-in user's own workspaces, and which also gives the policy its `Current.workspace`. Never look the workspace up from a param. If the subclass doesn't define the method, the base raises `NotImplementedError`; if the method returns `nil`, the base raises too. Both happen before any blob or stored file is written.
+- **The call: `authorize` in the subclass's own `create`, before `super`.** The base's `create` calls `verify_authorized` first, so a subclass that never authorizes raises `Pundit::AuthorizationNotPerformedError` before any stored file exists. `spec/code_smells/mutating_actions_are_authorized_spec.rb` reads the routed controller's own `create`, so that is where the call has to be. Never use `skip_authorization`. It satisfies both of those checks, and it checks nothing.
+- **The method: a private `upload_workspace`.** It returns the request's scoped workspace, the same one the `authorize` call checked. Here that is `@workspace`, which `WorkspaceScoped` finds from the URL among the signed-in user's own workspaces, and which also gives the policy its `Current.workspace`. Never look the workspace up from a param. If the subclass doesn't define the method, the base raises `NotImplementedError`; if the method returns `nil`, the base raises too. Both happen before any stored file is written.
 - **Don't override the base's limits in a subclass.** The form's `editor_messages_data(workspace)` helper reads `RichTextUploadsController.editor_limits(workspace)`, which reads the base's `CONTENT_TYPES` and the workspace's own limits (never above the app's in `config/stored_files.yml`), not the subclass's `allowed_content_types` or `max_byte_size`. A subclass that overrides those would refuse files its editor lets through, or let through files its editor refuses. To change what rich text takes, change the base, as [Security](/docs/developer/security) describes under Rich-Text Direct Uploads.
 
 An upload that no save claims is destroyed by `StoredFilesSweepJob` once it is older than `sweep_after` (see [Sweeping](/docs/developer/stored-files#sweeping)).
@@ -277,12 +286,38 @@ Each action finds the note through `@workspace.notes`, never `Note.find`. `note_
 
 `spec/models/concerns/writes_rich_text_files_spec.rb` covers the concern's rules with a stand-in holder. You don't need to test them again for the note.
 
+## The address the editor uses for older images
+
+An image from before stored files is a bare Active Storage blob until it is [moved into a stored file](/docs/developer/stored-files#files-from-before-stored-files). Until then, the editor draws it from `RichTextImage.path`, a copy with its metadata stripped. If your app already serves those images from a route of its own, tell the editor to use that instead, in an initializer of your own:
+
+```ruby
+# config/initializers/older_images.rb
+Rails.application.config.to_prepare do
+  RichTextImage.editor_address = ->(blob) do
+    file = CommunityFile.find_by(blob_id: blob.id)
+    Rails.application.routes.url_helpers.community_file_path(file) if file
+  end
+end
+```
+
+`CommunityFile` and its route stand for your own.
+
+- **Keep the `to_prepare` block.** Without it the app doesn't boot, because an initializer can't name a class in `app/models`. It also runs again each time development reloads your code, which clears the setting.
+- **What it answers.** It is given the blob and returns the address as a string. For `nil` or a blank string, the editor uses the stock address.
+- **The address must check for itself who may see the image.** The setting is given the blob and no user, and nothing in the base checks a request to your route. The route must refuse anyone who may not see the image, and serve a copy without the photo's metadata, such as its GPS location.
+- **Only the editor uses it.** It is asked about every older image the editor would otherwise draw from `RichTextImage.path`. SVGs, and images named only by their address, keep the address they have. Readers still get the stock address. `write` stores the stock address too, whichever one the editor drew from. A model that saves its rich text without `write` stores what the editor posts, your address included.
+- **An error in it is raised.** The edit page fails, and the saved text is unchanged.
+- **Another host needs your content security policy.** Add it to `img_src` in `config/initializers/content_security_policy.rb`, or the browser blocks the image.
+
+Once an image has been moved, the setting is no longer asked about it.
+
 ## Warnings
 
 - **Never put the concern on `User`, `Workspace` or `Project`.** Their own file code assumes that every stored file they hold is their avatar or logo:
   - `Identity::StoredOriginal` (`app/lib/identity/stored_original.rb`) takes the newest file as the cropper's original, and releases every file the model holds when a new original is saved, or when the model switches from an uploaded picture to another source;
-  - `Project#logo_file` is `stored_files.take`, and `Project#upload_logo!` destroys every stored file the project holds.
+  - `Project#logo_file` is the newest stored file the project holds, and `Project#upload_logo!` destroys every earlier one.
 
   On one of those models, an image claimed into the field could become the logo, or a new logo could destroy the field's images. If the content belongs to one of them, put the field on a record of its own that belongs to it.
 - **One holder, one audience, one written field.** `writes_rich_text_files` names one field, and calling it again replaces that name. `stored_file_visible_to?` answers for the whole record, not for a single field. A second field that takes files, or a field with a narrower audience, belongs on its own record.
-- **Re-homing covers documents only.** `StoredFile.rehome_blob!` raises `NotRehomable` for any holder that is not a `Document`, and `write` rescues that. A bare Active Storage blob already in the note's saved field therefore keeps its node and is drawn as before; nothing turns it into a stored file. A new field holds none, since the global upload route refuses images and PDFs.
+- **Older images move by themselves.** A bare Active Storage blob already in the note's saved field becomes a stored file in the note's workspace, unless anything else embeds or attaches that blob. The daily `StoredFile::RehomeJob` does it, and so does `write` when the note is saved. Override `stored_file_visible_to?` before you deploy, as the note does: its default shows a file to its uploader alone, and a moved image has none unless the model names one, so nobody would see it. Until a blob is moved, and for a blob that is left alone, the node is drawn as before. A new field holds no such blobs, since the global upload route refuses images and PDFs. If notes share images, or you know who uploaded them, see [What a model says about its older files](/docs/developer/stored-files#what-a-model-says-about-its-older-files).
+- **Key cached text on the rich text.** The job changes the note's text without touching the note, so a fragment cached on `note` would go on naming images that are gone. Use `cache note.content`.

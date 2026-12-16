@@ -1,11 +1,12 @@
-# Clears the uploads nobody saved and unsticks files a crash left behind. See /docs/developer/stored-files.
+# Clears uploads nobody needs and unsticks files a crash left behind. See /docs/developer/stored-files.
 class StoredFilesSweepJob < ApplicationJob
   queue_as :low
 
   def perform
     swept(unclaimed, &:sweep_unclaimed)
-    swept(StoredFile.stuck) { |stored_file| stored_file.fail_stuck!(stored_file.revision) }
+    swept(StoredFile.stuck, &:sweep_stuck)
     swept(StoredFile.where(state: "ready", updated_at: ...StoredFile::Processing::STUCK_AFTER.ago).joins(:upload_attachment)) { |stored_file| stored_file.upload.purge }
+    swept(StoredFile.refused_upload_left.joins(:upload_attachment), &:sweep_refused_upload)
   end
 
   private

@@ -31,9 +31,15 @@ class MemoryResource < ApplicationRecord
 
       def fingerprints = keys.map { |candidate| fingerprint(candidate) }
 
-      # Originals encrypted with a key the app no longer holds, which nothing can read again.
+      # An app with no usable key holds none, so every original counts; encrypting still raises.
       def unreadable_count
-        MemoryResource.where.not(original_key_fingerprint: nil).where.not(original_key_fingerprint: fingerprints).count
+        MemoryResource.where.not(original_key_fingerprint: nil).where.not(original_key_fingerprint: held_fingerprints).count
+      end
+
+      def held_fingerprints
+        fingerprints
+      rescue ActiveRecord::Encryption::Errors::Configuration
+        []
       end
 
       # Nonce, then tag, then ciphertext. Bound to its owner, so it opens under nobody else's photo.

@@ -7,7 +7,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
 
   def upload(community, content_type:, byte_size: 1.megabyte, filename: "file")
     post workspace_word_uploads_path(community), params: { blob: { filename: filename, byte_size: byte_size,
-      checksum: "abc123==", content_type: content_type } }, as: :json
+      checksum: Digest::MD5.base64digest("a file"), content_type: content_type } }, as: :json
   end
 
   def attachment_of(blob, alt: nil)
@@ -55,7 +55,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     ana = member_in(community)
     sign_in(ana)
 
-    post workspace_word_uploads_path(community), params: { blob: { filename: "dock.jpg", byte_size: 100, checksum: "abc123==",
+    post workspace_word_uploads_path(community), params: { blob: { filename: "dock.jpg", byte_size: 100, checksum: Digest::MD5.base64digest("a file"),
       content_type: "image/jpeg", metadata: { WrittenWords::UPLOADED_BY => ana.id + 1 } } }, as: :json
 
     expect(ActiveStorage::Blob.last.metadata[WrittenWords::UPLOADED_BY]).to eq(ana.id)
@@ -103,7 +103,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     ben = member_in(community)
     sign_in(ana)
     bens = uploaded(by: ben)
-    unfinished = ActiveStorage::Blob.create_before_direct_upload!(filename: "x.jpg", byte_size: 10, checksum: "abc123==",
+    unfinished = ActiveStorage::Blob.create_before_direct_upload!(filename: "x.jpg", byte_size: 10, checksum: Digest::MD5.base64digest("a file"),
       content_type: "image/jpeg", metadata: { WrittenWords::UPLOADED_BY => ana.id })
     photo = photo_on(community_memory(community, ana), by: ana).photo.blob
 

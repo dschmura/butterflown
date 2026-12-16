@@ -1,6 +1,6 @@
 name: Hot Cell Image Scan
 
-# Builds the Hot Cell image from scratch and scans its OS packages on cell changes; weekly only with
+# Builds the Hot Cell and media cell images from scratch and scans their OS packages on cell changes; weekly only with
 # the HOTCELL_SCAN repository variable set, so a fork that keeps the cell off pays nothing. /docs/developer/hot-cell
 
 on:
@@ -51,6 +51,28 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: butterflown-hotcell:scan-${{ github.sha }}
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          ignore-unfixed: true
+
+      - name: Build the media cell image
+        if: ${{ !cancelled() }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: hotcell
+          file: hotcell/media/Dockerfile
+          push: false
+          load: true
+          no-cache: true
+          pull: true
+          platforms: linux/amd64
+          tags: butterflown-hotcell:media-scan-${{ github.sha }}
+
+      - name: Scan the media cell image for HIGH/CRITICAL CVEs with a fix available
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: butterflown-hotcell:media-scan-${{ github.sha }}
           severity: CRITICAL,HIGH
           exit-code: "1"
           ignore-unfixed: true

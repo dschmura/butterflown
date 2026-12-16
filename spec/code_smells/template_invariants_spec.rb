@@ -199,11 +199,34 @@ RSpec.describe "Template invariants" do
       end
     end
 
+    it "installs ffmpeg in the dev container, as the media cell and CI do" do
+      setup_sh = File.read(root.join(".devcontainer/setup.sh"))
+
+      expect(setup_sh).to match(/^\s+ffmpeg \\$/),
+        "expected .devcontainer/setup.sh to apt-install ffmpeg: media cleaning runs it locally in dev"
+    end
+
     it "sets MALLOC_CONF for jemalloc tuning (tighter RSS on long-running Puma workers)" do
       expect(dockerfile).to match(/MALLOC_CONF=.*dirty_decay_ms:1000/),
         "expected Dockerfile ENV block to set MALLOC_CONF including dirty_decay_ms:1000"
       expect(dockerfile).to match(/MALLOC_CONF=.*muzzy_decay_ms:0/),
         "expected MALLOC_CONF to include muzzy_decay_ms:0"
+    end
+
+    it "gives a slow upload 15 minutes to arrive and another minute for its answer, within the life of its address" do
+      environment = dockerfile[/^ENV RAILS_ENV=(?:.*\\\n)*.*/]
+      timeouts = %w[HTTP_READ_TIMEOUT HTTP_WRITE_TIMEOUT].index_with { |name| environment[/\b#{name}="(\d+)"/, 1].to_i }
+
+      expect(timeouts).to eq("HTTP_READ_TIMEOUT" => 900, "HTTP_WRITE_TIMEOUT" => 960),
+        "Thruster cuts a request off after 30 seconds by default, and starts both clocks together, so an upload that arrives at the read limit needs the rest of the write limit for its answer: #{timeouts}"
+      expect(StoredFile::DeclaredUpload::LIFETIME).to be > timeouts.values.sum.seconds
+    end
+
+    it "limits a request's body, with room for the largest upload a video app takes" do
+      limit = dockerfile[/^ENV RAILS_ENV=(?:.*\\\n)*.*/][/\bMAX_REQUEST_BODY="(\d+)"/, 1].to_i
+
+      expect(limit).to be > StoredFiles.config.values.grep(Hash).filter_map { it[:size] }.max,
+        "Thruster takes a body of any size without MAX_REQUEST_BODY, and refuses uploads the app allows when it is too low: #{limit}"
     end
 
     it "copies Gemfile and runs bundle install BEFORE copying vendor/" do
@@ -700,6 +723,8 @@ RSpec.describe "Template invariants" do
 
       expect(command["glob"].to_s).to include("hotcell/**")
       expect(command["run"].to_s).to include("docker build --pull hotcell")
+      expect(command["run"].to_s).to include("docker build --pull -f hotcell/media/Dockerfile hotcell"),
+        "the media cell's image is built from the same context and must break the push when it does not build"
       expect(command["files"].to_s).to eq("bin/branch-changes"),
         "diffed against main, like docker_build, so a rebase replay still builds the cell"
     end
@@ -2006,7 +2031,7 @@ RSpec.describe "Template invariants" do
 
       expect(hits).to be_empty,
         "the Hot Cell flip lives only in config/initializers/hotcell.rb, keyed on the cell being enabled: #{hits.join(", ")}"
-      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"')
+      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"', 'HotCell.register "media"')
     end
 
     it "loads the client everywhere and the server only in test" do
@@ -2162,6 +2187,12 @@ RSpec.describe "Template invariants" do
     def trivy_step
       Array(scan_job["steps"]).find { |step| step["uses"].to_s.include?("aquasecurity/trivy-action") } || {}
     end
+    def media_build_step
+      Array(scan_job["steps"]).find { |step| step.dig("with", "file") == "hotcell/media/Dockerfile" } || {}
+    end
+    def media_trivy_step
+      Array(scan_job["steps"]).find { |step| step["uses"].to_s.include?("aquasecurity/trivy-action") && step.dig("with", "image-ref") == media_build_step.dig("with", "tags") } || {}
+    end
 
     it "runs on changes to the cell, and weekly only where a fork asks" do
       expect(triggers.dig("pull_request", "paths")).to include("hotcell/**", ".github/workflows/hotcell_image_scan.yml")
@@ -2182,6 +2213,28 @@ RSpec.describe "Template invariants" do
       expect(trivy_step.dig("with", "exit-code")).to eq("1")
       expect(trivy_step.dig("with", "image-ref")).to eq(build_step.dig("with", "tags"))
     end
+
+    it "builds the media cell's image from scratch with the same context and tag family" do
+      expect(media_build_step.dig("with", "context")).to eq("hotcell")
+      expect(media_build_step.dig("with", "load")).to be(true)
+      expect(media_build_step.dig("with", "no-cache")).to be(true)
+      expect(media_build_step.dig("with", "tags").split(":").first).to eq(build_step.dig("with", "tags").split(":").first),
+        "the media tag shares the image cell's name, which bin/fork renames"
+      expect(media_build_step.dig("with", "tags")).not_to eq(build_step.dig("with", "tags"))
+    end
+
+    it "installs ffmpeg wherever CI installs qpdf, so the media cell's real-ffmpeg examples run" do
+      lines = %w[ci fork_vocabulary].flat_map { |name| File.readlines(root.join(".github/workflows/#{name}.yml")).grep(/\bqpdf\b/) }
+
+      expect(lines.size).to eq(2), "one shared list in ci.yml, and one install in fork_vocabulary.yml"
+      expect(lines).to all(match(/\bffmpeg\b/))
+    end
+
+    it "fails on a fixable HIGH or CRITICAL finding in the media cell's image too" do
+      expect(media_trivy_step.dig("with", "severity")).to eq(trivy_step.dig("with", "severity"))
+      expect(media_trivy_step.dig("with", "exit-code")).to eq("1")
+      expect(media_trivy_step.dig("with", "ignore-unfixed")).to be(true)
+    end
   end
 
   describe "Hot Cell ships wired but off" do
@@ -2190,7 +2243,7 @@ RSpec.describe "Template invariants" do
 
       expect(hits).to be_empty,
         "the Hot Cell flip lives only in config/initializers/hotcell.rb, keyed on the cell being enabled: #{hits.join(", ")}"
-      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"')
+      expect(File.read(root.join("config/initializers/hotcell.rb"))).to include('HotCell.register "active_storage"', 'HotCell.register "media"')
     end
 
     it "loads the client everywhere and the server only in test" do

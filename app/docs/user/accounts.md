@@ -77,8 +77,8 @@ The identity picker modal lets you choose between:
 1. Select or drag an image file.
 2. The cropper opens with a 1:1 aspect ratio overlay.
 3. Adjust zoom and position, then save.
-4. Two attachments are stored: `avatar` (cropped) and `avatar_original` (full image for re-cropping).
-5. Crop coordinates are preserved in the original's blob metadata.
+4. The cropped picture is stored as your avatar. The full image is kept, encrypted, so you can crop it again.
+5. Your crop is remembered with the full image.
 
 ### Color Picker
 

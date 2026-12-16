@@ -67,7 +67,7 @@ RSpec.describe Workspace, type: :model do
 
       expect { workspace.file_limit(:pdf, :bogus) }.to raise_error(ArgumentError)
       expect { workspace.file_limit(:pdf, :enabled) }.to raise_error(ArgumentError)
-      expect { workspace.file_limit(:video, :size) }.to raise_error(ArgumentError)
+      expect { workspace.file_limit(:hologram, :size) }.to raise_error(ArgumentError)
     end
 
     it "turns a file type off" do
@@ -77,6 +77,43 @@ RSpec.describe Workspace, type: :model do
       expect(workspace.file_limit(:image, :size)).to eq(StoredFiles.config.image[:size])
     end
 
+    it "answers false for a file type the app turned off, though the workspace sets nothing for it" do
+      workspace = build(:workspace, file_limits: {})
+
+      expect(workspace.file_limit(:video, :size)).to be(false)
+      expect(workspace.file_limit(:video, :seconds)).to be(false)
+    end
+
+    it "answers false for a file type a fork's own config/stored_files.yml has no section for" do
+      workspace = build(:workspace, file_limits: {})
+      allow(Rails.application).to receive(:config_for).with(:stored_files).and_return(Rails.application.config_for(:stored_files).except(:audio, :video, :caption))
+      allow(StoredFiles).to receive(:config).and_return(StoredFiles.load_config)
+
+      expect(%i[audio video caption].map { workspace.file_limit(it, :size) }).to eq([ false, false, false ])
+      expect(workspace.file_limit(:pdf, :size)).to eq(StoredFiles.config.pdf[:size])
+    end
+
+    it "answers a file type's limits again once the app turns it on, from what the workspace kept" do
+      workspace = build(:workspace, file_limits: { "video" => { "size" => 5.megabytes } })
+      video_on = StoredFiles.config.deep_dup.tap { it.video.enabled = true }
+      allow(StoredFiles).to receive(:config).and_return(video_on)
+
+      expect(workspace.file_limit(:video, :size)).to eq(5.megabytes)
+    end
+
+    it "turns audio, video and caption off like any file type" do
+      workspace = build(:workspace, file_limits: %w[audio video caption].index_with { { "enabled" => false } })
+
+      expect(%i[audio video caption].map { workspace.file_limit(it, :size) }).to eq([ false, false, false ])
+      expect(workspace).to be_valid
+    end
+
+    it "leaves the other file types on when audio is turned off" do
+      workspace = build(:workspace, file_limits: { "audio" => { "enabled" => false } })
+
+      expect(workspace.file_limit(:pdf, :size)).to eq(StoredFiles.config.pdf[:size])
+    end
+
     it "keeps a file type on when it is switched on explicitly" do
       workspace = build(:workspace, file_limits: { "pdf" => { "enabled" => true } })
 
@@ -84,7 +121,24 @@ RSpec.describe Workspace, type: :model do
     end
   end
 
+  it "answers false for a file type whose section is a heading with nothing under it" do
+    workspace = create(:workspace)
+    sections = Rails.application.config_for(:stored_files).merge(audio: nil)
+    allow(Rails.application).to receive(:config_for).with(:stored_files).and_return(sections)
+    allow(StoredFiles).to receive(:config).and_return(StoredFiles.load_config)
+
+    expect(workspace.file_limit(:audio, :size)).to be(false)
+  end
+
   describe "file_limits validation" do
+    it "does not check what is stored for a file type the app turned off, so a hidden row cannot block a save" do
+      workspace = create(:workspace)
+      workspace.update_column(:file_limits, { "video" => { "size" => StoredFiles.config.video[:size] + 1 } })
+      workspace.file_limits = workspace.file_limits.merge("pdf" => { "size" => 1.megabyte })
+
+      expect(workspace).to be_valid
+    end
+
     it "accepts an empty hash, a lowered value and a file type turned off" do
       workspace = build(:workspace, file_limits: { "image" => { "size" => 1 }, "pdf" => { "enabled" => false } })
 
@@ -125,10 +179,10 @@ RSpec.describe Workspace, type: :model do
     end
 
     it "refuses a file type the app does not know" do
-      workspace = build(:workspace, file_limits: { "video" => { "size" => 1 } })
+      workspace = build(:workspace, file_limits: { "hologram" => { "size" => 1 } })
 
       expect(workspace).not_to be_valid
-      expect(workspace.errors.details[:file_limits]).to eq([ { error: :unknown_file_type, file_type: "video" } ])
+      expect(workspace.errors.details[:file_limits]).to eq([ { error: :unknown_file_type, file_type: "hologram" } ])
     end
 
     it "refuses a key the file type does not have" do
@@ -179,7 +233,7 @@ RSpec.describe Workspace, type: :model do
         { "image" => { "size" => 0 } } => "Images: the file size must be more than zero.",
         { "svg" => { "size" => "big" } } => "SVG images: the file size must be a number like 2 or 0.5.",
         { "pdf" => { "pixels" => 1 } } => "PDFs have no pixel count limit.",
-        { "video" => { "size" => 1 } } => "\"video\" isn't a file type we keep.",
+        { "hologram" => { "size" => 1 } } => "\"hologram\" isn't a file type we keep.",
         { "pdf" => { "enabled" => "no" } } => "PDFs: choose whether they are accepted or not.",
         { "pdf" => 1 } => "File limits must be set per file type."
       }
@@ -190,7 +244,7 @@ RSpec.describe Workspace, type: :model do
     end
 
     it "has a label and a ceiling wording for every file type and limit the app configures" do
-      limits = StoredFiles.config.select { |_, value| value.is_a?(Hash) }
+      limits = StoredFiles.config.select { |_, value| value.is_a?(Hash) }.transform_values { it.except(:enabled) }
 
       expect(limits.keys.reject { |file_type| I18n.exists?("stored_files.limits.file_types.#{file_type}") }).to eq([])
       expect(limits.values.flat_map(&:keys).uniq.reject { |key| I18n.exists?("stored_files.limits.keys.#{key}") }).to eq([])

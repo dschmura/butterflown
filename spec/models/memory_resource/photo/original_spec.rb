@@ -255,6 +255,21 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
       expect(with_primary_keys(old_key, new_key) { described_class.unreadable_count }).to eq(0)
       expect(with_primary_keys(new_key) { described_class.unreadable_count }).to eq(1)
     end
+
+    it "counts every original when the app has no encryption key at all" do
+      community = create(:workspace, max_members: 20)
+      author = member_in(community)
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      photo_on(memory, by: author)
+      config = ActiveRecord::Encryption.config
+      kept = config.primary_key
+
+      config.primary_key = nil
+
+      expect(described_class.unreadable_count).to eq(1)
+    ensure
+      config.primary_key = kept
+    end
   end
 
   describe "letting it go" do

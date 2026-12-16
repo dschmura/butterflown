@@ -39,7 +39,7 @@ The identity picker is a two-view component:
 ### Storage
 
 - `avatar` is the cropped image everyone sees, drawn by the browser (max 5 MB).
-- The full upload, kept for re-cropping, is a [stored file](stored-files.md#avatar-originals) the user holds, cleaned and sealed like any image. Its crop coordinates are in the stored file's `edits["crop"]`.
+- The full upload, kept for re-cropping, is a [stored file](stored-files.md#avatar-originals) the user holds, encrypted before it's stored and cleaned like any image. Its crop coordinates are in the stored file's `edits["crop"]`.
 - Users who uploaded before stored files still have an `avatar_original` attachment, with the crop in its blob's metadata, until `StoredFile::RehomeOriginalsJob` moves it onto a stored file the user holds and uploaded, keeping the crop. The attachment is purged only once that file is ready, and stays for good if processing refuses it ([Avatar and logo originals from before stored files](stored-files.md#avatar-and-logo-originals-from-before-stored-files)). A new upload purges it too.
 
 When switching away from the upload source, both attachments are purged to save storage, after the save succeeds: a failed save keeps both.
@@ -57,7 +57,7 @@ This allowlist is also what keeps avatars and logos clear of the libvips loaders
 Same pattern as user avatars but without Gravatar. The cropped `logo` is an attachment everyone in the workspace sees, drawn by the browser (max 5 MB). The full upload, kept for re-cropping, is a [stored file](stored-files.md#workspace-logo-originals) the workspace holds, uploaded by the admin who saved it, with its crop in `edits["crop"]`. Workspaces that uploaded before stored files keep a `logo_original` attachment until `StoredFile::RehomeOriginalsJob` moves it onto a stored file the workspace holds, once that file is ready. Nobody recorded which admin uploaded it, so that file has no uploader and its original goes to nobody; members re-crop from its cleaned copy. A new upload purges it too.
 
 - **One original.** A new upload by any admin replaces (destroys) the earlier original, whoever uploaded it.
-- **No original until it is ready.** The job seals it; until then no one can download it.
+- **No original until it is ready.** It's encrypted before it's stored, and no one can download it until the job has cleaned the file.
 - **Who sees it.** Members see the cleaned copy, and no one does while the workspace is suspended or once it is deleted, the uploader included. The uploader alone gets the original, even after leaving the workspace, since those are their own bytes.
 - **A failed original.** The admin gets no message. The logo they saved keeps showing, and re-cropping works from it.
 

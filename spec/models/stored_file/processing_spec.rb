@@ -2,6 +2,18 @@ require "rails_helper"
 
 RSpec.describe StoredFile do
   include StoredFileFixtures
+  include ActiveJob::TestHelper
+
+  def sealed_upload(bytes = fixture_bytes("gps.jpg"), **attributes)
+    StoredFile.create_sealed!(StringIO.new(bytes), kind: "image", state: "processing", uploader: create(:user), **attributes).reload
+  end
+
+  def hold_a_newer_key
+    allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_wrap_original { |held| [ *Array(held.call), "b" * 32 ] }
+  end
+
+  # On disk alone, so the blob still has the checksum of the bytes it was given.
+  def change_in_storage(blob) = File.binwrite(blob.service.path_for(blob.key), "x" * blob.byte_size)
 
   def bar_svg(padding: 0) = %(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><title>A red bar</title><desc>Sales  rose</desc><!--#{" " * padding}--><rect width="40" height="20" fill="red"/></svg>)
 
@@ -168,8 +180,8 @@ RSpec.describe StoredFile do
   end
 
   describe "#fail_stuck!" do
-    it "fails a file still processing at that revision and purges its raw upload" do
-      stored_file, = processing_upload("raw")
+    it "fails a file still processing at that revision and purges its upload" do
+      stored_file, = processing_upload("plain bytes")
 
       stored_file.fail_stuck!(stored_file.reload.revision)
 
@@ -178,7 +190,7 @@ RSpec.describe StoredFile do
     end
 
     it "leaves a file whose revision moved on" do
-      stored_file, = processing_upload("raw")
+      stored_file, = processing_upload("plain bytes")
       read = stored_file.reload.revision
       stored_file.bump_revision!
 
@@ -188,7 +200,7 @@ RSpec.describe StoredFile do
     end
 
     it "leaves a file that is already ready" do
-      stored_file, = processing_upload("raw")
+      stored_file, = processing_upload("plain bytes")
       StoredFile.where(id: stored_file.id).update_all(state: "ready")
 
       stored_file.fail_stuck!(stored_file.reload.revision)
@@ -257,11 +269,278 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "a sealed upload" do
+    it "becomes ready, the sealed blob itself its original and nothing left as its upload" do
+      stored_file = sealed_upload
+      sealed = stored_file.upload.blob
+
+      perform_enqueued_jobs { stored_file.process(stored_file.revision) }
+
+      stored_file.reload
+      expect([ stored_file.state, stored_file.original.blob, stored_file.upload.attached? ]).to eq([ "ready", sealed, false ])
+      expect(stored_file.original_content_type).to eq("image/jpeg")
+      expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "is never queued to be purged when it becomes the original" do
+      stored_file = sealed_upload
+
+      stored_file.process(stored_file.revision)
+
+      expect(ActiveStorage::PurgeJob).not_to have_been_enqueued
+    end
+
+    it "has no original to open until it is ready" do
+      stored_file = sealed_upload
+
+      expect(stored_file.original).not_to be_attached
+      expect { stored_file.opened_original }.to raise_error(StoredFile::Original::Unreadable, "no original attached")
+    end
+
+    it "is ready under the key it was sealed with when a newer key arrived before its cleaning" do
+      stored_file = sealed_upload
+      fingerprint = stored_file.original_key_fingerprint
+      hold_a_newer_key
+
+      stored_file.process(stored_file.revision)
+
+      expect(stored_file.reload).to have_attributes(state: "ready", original_key_fingerprint: fingerprint)
+      expect(StoredFile::Original.fingerprints.last).not_to eq(fingerprint)
+      expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "keeps no upload, original or fingerprint when its first cleaning is refused" do
+      stored_file = sealed_upload("not an image")
+      sealed = stored_file.upload.blob
+
+      stored_file.process(stored_file.revision)
+
+      stored_file.reload
+      expect([ stored_file.state, stored_file.upload.attached?, stored_file.original.attached?, stored_file.original_key_fingerprint ]).to eq([ "failed", false, false, nil ])
+      expect(sealed.service.exist?(sealed.key)).to be(false)
+    end
+
+    it "leaves no sealed bytes when the instance refusing it was read before it was sealed" do
+      stale = create(:stored_file, state: "processing")
+      expect(stale.upload).not_to be_attached
+      sealed = StoredFile.find(stale.id).seal_upload!(StringIO.new(fixture_bytes("gps.jpg"))).upload.blob
+
+      perform_enqueued_jobs { stale.fail_stuck!(stale.revision) }
+
+      expect(stale.reload).to have_attributes(state: "failed", original_key_fingerprint: nil)
+      expect(stale.upload).not_to be_attached
+      expect(ActiveStorage::Blob.exists?(sealed.id)).to be(false)
+      expect(sealed.service.exist?(sealed.key)).to be(false)
+    end
+
+    it "is refused as unreadable when its stored bytes changed" do
+      stored_file = sealed_upload
+      change_in_storage(stored_file.upload.blob)
+
+      stored_file.process(stored_file.revision)
+
+      expect(stored_file.reload).to have_attributes(state: "failed", failure: "source_unreadable")
+    end
+
+    it "is held to its size limit by its plain bytes, not its sealed ones" do
+      size = fixture_bytes("gps.jpg").bytesize
+      fits, over = [ size, size - 1 ].map { |limit| sealed_upload(workspace: create(:workspace, file_limits: { "image" => { "size" => limit } })) }
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_raise(StoredFile::Cleaning::Refused.new(:not_cleaned))
+
+      [ fits, over ].each { |stored_file| stored_file.process(stored_file.revision) }
+
+      expect([ fits.reload.failure, over.reload.failure ]).to eq([ "not_cleaned", "too_large" ])
+    end
+
+    it "is still sealed after a transient failure of the cell" do
+      stored_file = sealed_upload
+      sealed = stored_file.upload.blob
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_raise(HotCell::TransientFailure, "restarting")
+
+      expect { stored_file.process(stored_file.revision) }.to raise_error(HotCell::TransientFailure)
+
+      expect(stored_file.reload).to be_upload_sealed
+      expect(stored_file.upload.blob).to eq(sealed)
+      expect(stored_file.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "stays the winner's original when an older run loses the row to a newer revision" do
+      stored_file = sealed_upload
+      sealed = stored_file.upload.blob
+      runs = 0
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_wrap_original do |clean, *arguments, **options|
+        if (runs += 1) == 1
+          StoredFile.find(stored_file.id).bump_revision!
+          StoredFile.find(stored_file.id).then { |newer| newer.process(newer.revision) }
+        end
+        clean.call(*arguments, **options)
+      end
+
+      perform_enqueued_jobs { stored_file.process(stored_file.revision) }
+
+      winner = StoredFile.find(stored_file.id)
+      expect([ runs, winner.state, winner.original.blob ]).to eq([ 2, "ready", sealed ])
+      expect(winner.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+      expect(winner.file.blob.service.exist?(winner.file.blob.key)).to be(true)
+    end
+
+    it "stays the upload when its run loses the row to a newer revision still processing" do
+      stored_file = sealed_upload
+      sealed = stored_file.upload.blob
+      allow(StoredFile::Cleaning).to receive(:clean_image).and_wrap_original do |clean, *arguments, **options|
+        StoredFile.find(stored_file.id).bump_revision!
+        clean.call(*arguments, **options)
+      end
+
+      perform_enqueued_jobs { stored_file.process(stored_file.revision) }
+
+      newer = StoredFile.find(stored_file.id)
+      expect([ newer.state, newer.upload.blob, newer.original.attached? ]).to eq([ "processing", sealed, false ])
+      expect(newer.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "is still the upload, and opens, when the transaction that made it ready rolls back" do
+      stored_file = sealed_upload
+
+      perform_enqueued_jobs do
+        StoredFile.transaction do
+          stored_file.process(stored_file.revision)
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      after = StoredFile.find(stored_file.id)
+      expect([ after.state, after.original.attached? ]).to eq([ "processing", false ])
+      expect(after.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+    end
+  end
+
+  describe "a sealed upload whose key the app no longer holds" do
+    def hold_only(*keys) = allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return(keys)
+
+    def sealed_under_a_lost_key
+      hold_only("a" * 32)
+      sealed_upload.tap { hold_only("b" * 32) }
+    end
+
+    def expect_upload_kept(stored_file, sealed:, fingerprint:)
+      expect(stored_file).to have_attributes(state: "failed", original_key_fingerprint: fingerprint)
+      expect(stored_file.upload.blob).to eq(sealed)
+      expect(sealed.service.exist?(sealed.key)).to be(true)
+      expect(StoredFile::Original.unreadable_count).to eq(1)
+    end
+
+    it "fails as unreadable, keeping its upload and fingerprint, and is counted" do
+      stored_file = sealed_under_a_lost_key
+      sealed, fingerprint = stored_file.upload.blob, stored_file.original_key_fingerprint
+
+      perform_enqueued_jobs { stored_file.process(stored_file.revision) }
+
+      expect(stored_file.reload.failure).to eq("source_unreadable")
+      expect_upload_kept(stored_file, sealed:, fingerprint:)
+    end
+
+    it "keeps them when it is refused for another reason" do
+      stored_file = sealed_under_a_lost_key
+      sealed, fingerprint = stored_file.upload.blob, stored_file.original_key_fingerprint
+
+      perform_enqueued_jobs { stored_file.fail_stuck!(stored_file.revision) }
+
+      expect(stored_file.reload.failure).to eq("stuck")
+      expect_upload_kept(stored_file, sealed:, fingerprint:)
+    end
+
+    it "keeps them when the instance refusing it was read before it was sealed" do
+      hold_only("a" * 32)
+      stale = create(:stored_file, state: "processing")
+      stored_file = StoredFile.find(stale.id).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
+      hold_only("b" * 32)
+
+      perform_enqueued_jobs { stale.fail_stuck!(stale.revision) }
+
+      expect_upload_kept(stale.reload, sealed: stored_file.upload.blob, fingerprint: stored_file.original_key_fingerprint)
+    end
+
+    it "opens again, and is no longer counted, once the key is held again" do
+      stored_file = sealed_under_a_lost_key
+      stored_file.process(stored_file.revision)
+      hold_only("a" * 32, "b" * 32)
+
+      expect(stored_file.reload.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+      expect(StoredFile::Original.unreadable_count).to eq(0)
+    end
+
+    it "is made ready by its owner cleaning it again once the key is held again" do
+      stored_file = sealed_under_a_lost_key
+      stored_file.process(stored_file.revision)
+      hold_only("a" * 32, "b" * 32)
+
+      perform_enqueued_jobs { stored_file.reload.reprocess!(by: stored_file.uploader) }
+
+      expect(stored_file.reload).to have_attributes(state: "ready", failure: nil)
+      expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+      expect(StoredFile::Original.unreadable_count).to eq(0)
+    end
+
+    it "fails again, its upload and fingerprint kept, when it is cleaned again while the key is still missing" do
+      stored_file = sealed_under_a_lost_key
+      sealed, fingerprint = stored_file.upload.blob, stored_file.original_key_fingerprint
+      revision = stored_file.revision
+      stored_file.process(revision)
+
+      perform_enqueued_jobs { stored_file.reload.reprocess!(by: stored_file.uploader) }
+
+      expect(stored_file.reload).to have_attributes(failure: "source_unreadable", revision: revision + 1)
+      expect_upload_kept(stored_file, sealed:, fingerprint:)
+    end
+
+    it "is purged, and no longer counted, once the file is released" do
+      stored_file = sealed_under_a_lost_key
+      sealed = stored_file.upload.blob
+      stored_file.process(stored_file.revision)
+
+      perform_enqueued_jobs { stored_file.reload.release! }
+
+      expect(sealed.service.exist?(sealed.key)).to be(false)
+      expect(ActiveStorage::Blob.exists?(sealed.id)).to be(false)
+      expect(StoredFile::Original.unreadable_count).to eq(0)
+    end
+  end
+
+  describe "a raw upload from the version before" do
+    it "becomes ready with a sealed original, its raw bytes purged" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"))
+      raw = stored_file.upload.blob
+
+      stored_file.process(stored_file.revision)
+
+      stored_file.reload
+      expect([ stored_file.state, stored_file.upload.attached?, raw.service.exist?(raw.key) ]).to eq([ "ready", false, false ])
+      expect(stored_file.original.download).not_to include(fixture_bytes("gps.jpg").byteslice(0, 64))
+      expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+      expect(stored_file.original_key_fingerprint).to eq(StoredFile::Original.fingerprints.last)
+    end
+  end
+
+  describe "a raw upload from before on a file that already has an original" do
+    it "becomes the original, sealed, and the earlier one is purged" do
+      stored_file = ready_stored_file
+      earlier = stored_file.original.blob
+      stored_file.update!(state: "processing")
+      hold_raw_upload_from_before(stored_file, fixture_bytes("alpha.png"), declared: "image/png")
+
+      perform_enqueued_jobs { stored_file.process(stored_file.revision) }
+
+      expect(stored_file.reload.opened_original.read).to eq(fixture_bytes("alpha.png"))
+      expect(earlier.service.exist?(earlier.key)).to be(false)
+    end
+  end
+
   describe "an SVG original" do
     def padded_to(size) = bar_svg(padding: size - bar_svg.bytesize)
 
     it "is drawn to a PNG, made ready with its sized copies like any image" do
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml")
+      stored_file, revision = processing_upload(bar_svg)
 
       stored_file.process(revision)
 
@@ -270,24 +549,24 @@ RSpec.describe StoredFile do
       expect([ stored_file.file.content_type, stored_file.file.filename.to_s, stored_file.file.blob.variant_records.count ]).to eq([ "image/png", "file.png", StoredFile::SIZES.size ])
     end
 
-    it "is known by its bytes, so an SVG declared as a PNG is drawn" do
-      stored_file, revision = processing_upload(bar_svg, declared: "image/png")
+    it "is known by its bytes, so a raw upload from before declared as a PNG is drawn" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"), bar_svg, declared: "image/png")
 
-      stored_file.process(revision)
+      stored_file.process(stored_file.revision)
 
       expect([ stored_file.reload.original_content_type, stored_file.file.content_type ]).to eq([ "image/svg+xml", "image/png" ])
     end
 
-    it "is known by its bytes, so a JPEG declared as an SVG is cleaned as a JPEG" do
-      stored_file, revision = processing_upload(fixture_bytes("gps.jpg"), declared: "image/svg+xml")
+    it "is known by its bytes, so a raw JPEG from before declared as an SVG is cleaned as a JPEG" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"), fixture_bytes("gps.jpg"), declared: "image/svg+xml")
 
-      stored_file.process(revision)
+      stored_file.process(stored_file.revision)
 
       expect([ stored_file.reload.original_content_type, stored_file.file.content_type ]).to eq([ "image/jpeg", "image/jpeg" ])
     end
 
     it "keeps its title and description as the suggested alt, beside the details it held" do
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml", details: { "filename" => "bar.svg" })
+      stored_file, revision = processing_upload(bar_svg, details: { "filename" => "bar.svg" })
 
       stored_file.process(revision)
 
@@ -296,7 +575,7 @@ RSpec.describe StoredFile do
 
     it "keeps its suggested alt to the text rules of every other detail" do
       title = "Sales\u202E#{"a" * StoredFile::Details::TEXT_LIMIT}"
-      stored_file, revision = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><title>#{title}</title></svg>), declared: "image/svg+xml")
+      stored_file, revision = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><title>#{title}</title></svg>))
 
       stored_file.process(revision)
 
@@ -305,7 +584,7 @@ RSpec.describe StoredFile do
 
     it "is never read by exiftool" do
       allow(StoredFile::Details).to receive(:extract).and_call_original
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml")
+      stored_file, revision = processing_upload(bar_svg)
 
       stored_file.process(revision)
 
@@ -316,7 +595,7 @@ RSpec.describe StoredFile do
       project = create(:project)
       document = create(:resource, project:).resourceable
       stored_file = create(:stored_file, uploader: project.created_by, workspace: project.workspace)
-      stored_file.upload.attach(io: StringIO.new(bar_svg), filename: "upload", content_type: "image/svg+xml")
+      stored_file.seal_upload!(StringIO.new(bar_svg))
       document.write(%(<action-text-attachment sgid="#{stored_file.attachable_sgid}" content-type="image/svg+xml" alt=""></action-text-attachment>),
                      by: project.created_by, workspace: project.workspace)
 
@@ -327,7 +606,7 @@ RSpec.describe StoredFile do
 
     it "is refused as too large past the SVG limit, before it is drawn" do
       allow(StoredFile::SvgDrawing).to receive(:draw).and_call_original
-      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1), declared: "image/svg+xml")
+      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1))
 
       stored_file.process(revision)
 
@@ -336,7 +615,7 @@ RSpec.describe StoredFile do
     end
 
     it "is refused as no PDF, never held to the SVG limit, when uploaded as a PDF" do
-      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1), declared: "application/pdf", kind: "pdf")
+      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1), kind: "pdf")
 
       stored_file.process(revision)
 
@@ -344,7 +623,7 @@ RSpec.describe StoredFile do
     end
 
     it "is drawn at exactly the SVG limit" do
-      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size]), declared: "image/svg+xml")
+      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size]))
 
       stored_file.process(revision)
 
@@ -403,11 +682,20 @@ RSpec.describe StoredFile do
 
     it "holds an SVG to the workspace's lowered SVG size" do
       workspace = create(:workspace, file_limits: { "svg" => { "size" => 200 } })
-      stored_file, revision = processing_upload(bar_svg(padding: 500), declared: "image/svg+xml", workspace:)
+      stored_file, revision = processing_upload(bar_svg(padding: 500), workspace:)
 
       stored_file.process(revision)
 
       expect(stored_file.reload).to have_attributes(state: "failed", failure: "too_large")
+    end
+
+    it "refuses a kind with no cleaner yet, and keeps nothing of its upload" do
+      stored_file, revision = processing_upload(Rails.root.join("spec/fixtures/files/avatar.png").binread, kind: "caption")
+
+      stored_file.process(revision)
+
+      expect(stored_file.reload).to have_attributes(state: "failed", failure: "not_allowed")
+      expect(stored_file.upload.attached?).to be(false)
     end
 
     it "refuses a file whose file type was turned off after it was uploaded, and keeps nothing of its upload" do
@@ -423,7 +711,7 @@ RSpec.describe StoredFile do
 
     it "refuses an SVG once the image file type is off" do
       workspace = create(:workspace, file_limits: { "image" => { "enabled" => false } })
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml", workspace:)
+      stored_file, revision = processing_upload(bar_svg, workspace:)
 
       stored_file.process(revision)
 
@@ -432,7 +720,7 @@ RSpec.describe StoredFile do
 
     it "refuses an SVG once SVGs alone are off" do
       workspace = create(:workspace, file_limits: { "svg" => { "enabled" => false } })
-      svg, revision = processing_upload(bar_svg, declared: "image/svg+xml", workspace:)
+      svg, revision = processing_upload(bar_svg, workspace:)
 
       svg.process(revision)
 
@@ -450,7 +738,7 @@ RSpec.describe StoredFile do
 
     it "refuses a PDF once PDFs alone are off" do
       workspace = create(:workspace, file_limits: { "pdf" => { "enabled" => false } })
-      pdf, revision = processing_upload(fixture_bytes("sample.pdf"), declared: "application/pdf", workspace:, kind: "pdf")
+      pdf, revision = processing_upload(fixture_bytes("sample.pdf"), workspace:, kind: "pdf")
 
       pdf.process(revision)
 
@@ -538,24 +826,34 @@ RSpec.describe StoredFile do
   end
 
   describe "#preview_upload" do
-    it "answers a waiting image's bytes and type" do
-      stored_file = create(:stored_file, state: "waiting")
-      stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+    it "answers the bytes and type of a waiting image's raw upload from before" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "waiting"))
 
-      expect(stored_file.preview_upload.last).to eq("image/jpeg")
+      expect(stored_file.preview_upload).to eq([ fixture_bytes("gps.jpg"), "image/jpeg" ])
     end
 
-    it "refuses a waiting PDF row, whatever type its upload declares, without downloading its upload" do
-      stored_file = create(:stored_file, kind: "pdf", state: "waiting")
-      stored_file.upload.attach(io: StringIO.new("opaque bytes"), filename: "upload", content_type: "application/octet-stream")
-      allow(stored_file.upload.blob).to receive(:download).and_raise("downloaded")
+    it "answers a sealed image's plain bytes and type, waiting or processing" do
+      answers = %w[waiting processing].map { |state| sealed_upload(state:).preview_upload }
+
+      expect(answers).to all(eq([ fixture_bytes("gps.jpg"), "image/jpeg" ]))
+    end
+
+    it "answers nothing for a sealed image whose stored bytes changed" do
+      stored_file = sealed_upload
+      change_in_storage(stored_file.upload.blob)
 
       expect(stored_file.preview_upload).to be_nil
     end
 
-    it "refuses an image row whose upload is declared a PDF without downloading it" do
-      stored_file = create(:stored_file, state: "waiting")
-      stored_file.upload.attach(io: StringIO.new("%PDF-1.4"), filename: "upload", content_type: "application/pdf")
+    it "refuses a waiting PDF row without opening its upload" do
+      stored_file = sealed_upload(fixture_bytes("sample.pdf"), kind: "pdf", state: "waiting")
+      allow(stored_file.upload.blob).to receive(:open).and_raise("opened")
+
+      expect(stored_file.preview_upload).to be_nil
+    end
+
+    it "refuses an image row whose raw upload from before is declared a PDF, without downloading it" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "waiting"), "%PDF-1.4", declared: "application/pdf")
       allow(stored_file.upload.blob).to receive(:download).and_raise("downloaded")
 
       expect(stored_file.preview_upload).to be_nil

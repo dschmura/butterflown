@@ -23,7 +23,7 @@ RSpec.describe "A saved document's processing figure", type: :system do
     project = create(:project, workspace:, created_by: user)
     resource = create(:resource, project:, created_by: user)
     stored_file = create(:stored_file, uploader: user, workspace:, holder: resource.resourceable)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+    stored_file.seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
     revision = stored_file.begin_processing!
     node = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: stored_file.attachable_sgid, "content-type": "image/jpeg", alt: "A bar chart")
     resource.resourceable.update!(body: ActionText::Content.new(filler_paragraphs(paragraphs_before) + node))
@@ -41,7 +41,7 @@ RSpec.describe "A saved document's processing figure", type: :system do
     project = create(:project, workspace: member.workspaces.sole, created_by: member, clientside_enabled: true)
     resource = create(:resource, project:, created_by: member, status: "published", shared_with_client: true)
     stored_file = create(:stored_file, uploader: member, workspace: project.workspace, holder: resource.resourceable)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+    stored_file.seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
     revision = stored_file.begin_processing!
     node = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: stored_file.attachable_sgid, "content-type": "image/jpeg", alt: "A bar chart")
     resource.resourceable.update!(body: ActionText::Content.new(filler_paragraphs(paragraphs_before) + node))

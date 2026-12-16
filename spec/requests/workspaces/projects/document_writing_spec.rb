@@ -11,9 +11,7 @@ RSpec.describe "Writing a document in a project", type: :request do
   end
 
   def waiting_upload(project)
-    stored_file = create(:stored_file, uploader: project.created_by, workspace: project.workspace)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
-    stored_file
+    create(:stored_file, uploader: project.created_by, workspace: project.workspace).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
   def figure(stored_file)

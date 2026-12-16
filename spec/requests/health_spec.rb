@@ -1,85 +1,97 @@
 require "rails_helper"
 
-RSpec.describe "The health check at /up", type: :request do
-  around do |example|
-    HealthController.forget_unreadable_originals!
-    example.run
-  ensure
-    HealthController.forget_unreadable_originals!
+RSpec.describe "GET /up", type: :request do
+  before { HealthController.forget_unreadable_originals! }
+  after { HealthController.forget_unreadable_originals! }
+
+  def configure_health_check(fail_when_unreadable: nil)
+    options = StoredFiles.config.dup
+    options.delete(:unreadable_originals_fail_health_check)
+    options.unreadable_originals_fail_health_check = fail_when_unreadable unless fail_when_unreadable.nil?
+    allow(StoredFiles).to receive(:config).and_return(options)
   end
 
-  def queries_while
-    count = 0
-    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:sql].start_with?("PRAGMA") }
-    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { yield }
-    count
-  end
+  def sentence(count) = format(DeployCheck::ORIGINALS_REFUSAL, environment: Rails.env, count:)
 
-  it "is up, as Rails' own check is, while every photo original's key is held" do
-    allow(MemoryResource::Photo::Original).to receive(:unreadable_count).and_return(0)
-
-    get "/up"
-
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include("background-color: green")
-  end
-
-  it "is down with a bare 503 while any original's key is gone, telling the log, not the world, how many" do
-    allow(MemoryResource::Photo::Original).to receive(:unreadable_count).and_return(3)
+  it "answers 200 and logs the problem as an error when originals are unreadable and the setting is off" do
+    configure_health_check(fail_when_unreadable: false)
+    allow(StoredFile::Original).to receive(:unreadable_count).and_return(1)
     allow(Rails.logger).to receive(:error)
 
     get "/up"
 
+    expect(response).to have_http_status(:ok)
+    expect(Rails.logger).to have_received(:error).with(sentence(1))
+  end
+
+  it "reads a config file without the setting as off" do
+    configure_health_check
+    allow(StoredFile::Original).to receive(:unreadable_count).and_return(1)
+
+    get "/up"
+
+    expect(response).to have_http_status(:ok)
+  end
+
+  it "answers 503 with nothing about the cause when originals are unreadable and the setting is on" do
+    configure_health_check(fail_when_unreadable: true)
+    allow(StoredFile::Original).to receive(:unreadable_count).and_return(1)
+
+    get "/up"
+
     expect(response).to have_http_status(:service_unavailable)
-    expect(response.media_type).to eq("text/plain")
     expect(response.body).to eq("Service unavailable")
-    expect(Rails.logger).to have_received(:error).with(a_string_including("no longer has: 3", "Restore the old key")).once
   end
 
-  it "is down for a real original whose key the app no longer holds, end to end" do
-    member = create(:membership)
-    memory = create(:memory, workspace: member.workspace, author: member.user, visibility: "community")
-    photo = MemoryResource.new(memory: memory, contributor: member.user, kind: "photo", alt_text: "x")
-    photo.photo.attach(io: StringIO.new(Vips::Image.black(8, 8, bands: 3).jpegsave_buffer), filename: "p.jpg", content_type: "image/jpeg")
-    photo.save!
+  it "answers 200 when every key is held and the setting is on" do
+    configure_health_check(fail_when_unreadable: true)
+    allow(StoredFile::Original).to receive(:unreadable_count).and_return(0)
+
     get "/up"
+
     expect(response).to have_http_status(:ok)
-
-    HealthController.forget_unreadable_originals!
-    photo.update_columns(original_key_fingerprint: "0000000000000000")
-    get "/up"
-
-    expect(response).to have_http_status(:service_unavailable)
   end
 
-  it "counts once per process, however often it is asked, and logs a failure once" do
-    allow(MemoryResource::Photo::Original).to receive(:unreadable_count).and_return(2)
+  it "answers 200 through the real count when no encryption key is configured and nothing is sealed" do
+    configure_health_check(fail_when_unreadable: false)
+    config = ActiveRecord::Encryption.config
+    kept = config.primary_key
+    config.primary_key = nil
+
+    get "/up"
+
+    expect(response).to have_http_status(:ok)
+  ensure
+    config.primary_key = kept
+  end
+
+  it "counts once for two requests" do
+    configure_health_check(fail_when_unreadable: false)
+    allow(StoredFile::Original).to receive(:unreadable_count).and_return(0)
+
+    2.times { get "/up" }
+
+    expect(StoredFile::Original).to have_received(:unreadable_count).once
+  end
+
+  it "answers 200 and logs the error when the count fails and the setting is off" do
+    configure_health_check(fail_when_unreadable: false)
+    allow(StoredFile::Original).to receive(:unreadable_count).and_raise(ActiveRecord::StatementInvalid, "locked")
     allow(Rails.logger).to receive(:error)
 
-    3.times { get "/up" }
-
-    expect(MemoryResource::Photo::Original).to have_received(:unreadable_count).once
-    expect(Rails.logger).to have_received(:error).once
-  end
-
-  it "runs its one query on the first check, and none after" do
-    first = queries_while { get "/up" }
-    later = queries_while { get "/up" }
-
-    expect([ first, later ]).to eq([ 1, 0 ])
-  end
-
-  it "fails, as for any database problem, when the database can't be read, and asks again next time" do
-    calls = 0
-    allow(MemoryResource::Photo::Original).to receive(:unreadable_count) do
-      calls += 1
-      calls == 1 ? raise(ActiveRecord::ConnectionNotEstablished) : 0
-    end
-
     get "/up"
-    expect(response).to have_http_status(:internal_server_error)
 
-    get "/up"
     expect(response).to have_http_status(:ok)
+    expect(Rails.logger).to have_received(:error).with(/locked/)
+  end
+
+  it "answers an error status when the count fails and the setting is on, and counts again on the next request" do
+    configure_health_check(fail_when_unreadable: true)
+    allow(StoredFile::Original).to receive(:unreadable_count).and_raise(ActiveRecord::StatementInvalid, "locked")
+
+    2.times { get "/up" }
+
+    expect(response).to have_http_status(:service_unavailable)
+    expect(StoredFile::Original).to have_received(:unreadable_count).twice
   end
 end

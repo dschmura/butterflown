@@ -5,16 +5,22 @@
 class RichTextUploadsController < DirectUploadsController
   CONTENT_TYPES = StoredFile::UPLOAD_CONTENT_TYPES
 
+  RECORDINGS = %i[audio video].freeze
+
   def self.limits_for(workspace)
-    return StoredFiles.config.slice(:image, :pdf, :svg).transform_values { it[:size] } unless workspace
+    return StoredFiles.config.slice(:image, :pdf, :svg, *RECORDINGS).transform_values { it[:enabled] != false && it[:size] } unless workspace
 
     image = workspace.file_limit(:image, :size)
-    { image:, pdf: workspace.file_limit(:pdf, :size), svg: image && workspace.file_limit(:svg, :size) }
+    { image:, pdf: workspace.file_limit(:pdf, :size), svg: image && workspace.file_limit(:svg, :size),
+      **RECORDINGS.index_with { workspace.file_limit(it, :size) } }
   end
 
   def self.editor_limits(workspace = nil)
     limits = limits_for(workspace)
-    types = CONTENT_TYPES.select { |type| limits[StoredFile.file_type_for(type)] }
+    RECORDINGS.each { limits[it] = false } unless StoredFile::MediaTools.available?
+    types = (CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys).select do |type|
+      limits[StoredFile.file_type_for(StoredFile.canonical_content_type(type))]
+    end
     { types:, **limits.transform_values { it || 0 } }
   end
 
@@ -22,8 +28,13 @@ class RichTextUploadsController < DirectUploadsController
     verify_authorized
     @holding_workspace = upload_workspace or raise "#{self.class}#upload_workspace answered no workspace"
     return refuse_file_type_turned_off if CONTENT_TYPES.include?(blob_args[:content_type]) && !file_type_size
+    return render json: { error: StoredFiles.media_unavailable_sentence(StoredFile.file_type_for(blob_args[:content_type])) }, status: :unprocessable_content if recording_without_cleaner?
 
     super
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
+
+    render json: { error: StoredFile.waiting_sentence(error.record.kind) }, status: :unprocessable_content
   end
 
   private
@@ -38,22 +49,30 @@ class RichTextUploadsController < DirectUploadsController
 
   def file_type_size = self.class.limits_for(@holding_workspace)[StoredFile.file_type_for(blob_args[:content_type])]
 
+  def recording_without_cleaner? = StoredFile.file_type_for(blob_args[:content_type]).in?(RECORDINGS) && !StoredFile::MediaTools.available?
+
   def refuse_file_type_turned_off
     file_type = StoredFile.file_type_for(blob_args[:content_type])
     off = file_type == :svg && !self.class.limits_for(@holding_workspace)[:image] ? :image : file_type
-    render json: { error: t("stored_files.file_type_turned_off", file_type: t("stored_files.limits.file_types.#{off}")) }, status: :unprocessable_content
+    render json: { error: StoredFiles.turned_off_sentence(off) }, status: :unprocessable_content
   end
 
-  # The blob is identified and analyzed up front: attaching would otherwise read bytes the browser has not PUT yet.
   def blob_args
-    @stored_file_blob_args ||= super.merge(filename: "upload", metadata: { identified: true, analyzed: true })
+    declared = super
+    @stored_file_blob_args ||= declared.merge(filename: "upload", content_type: StoredFile.canonical_content_type(declared[:content_type]))
   end
 
-  def direct_upload_json(blob)
-    stored_file = StoredFile.create!(state: "waiting", kind: StoredFile.kind_for(blob_args[:content_type]), uploader: Current.user,
-                                     workspace: @holding_workspace, upload: blob)
+  # A row and no blob: the bytes are sent to the app, which seals them before any is stored.
+  def accepted_upload_json
+    content_type = blob_args[:content_type]
+    byte_size = blob_args[:byte_size].to_i
+    stored_file = StoredFile.create!(state: "waiting", kind: StoredFile.kind_for(content_type), uploader: Current.user, workspace: @holding_workspace)
+    declared = StoredFile::DeclaredUpload.new(stored_file_id: stored_file.id, byte_size:, checksum: blob_args[:checksum])
     signed_id = stored_file.signed_id(purpose: :stored_file)
-    super.merge("attachable_sgid" => stored_file.attachable_sgid, "signed_id" => signed_id,
-                "url" => stored_file_preview_path(signed_id))
+
+    # Only what the editor reads; its own image preview never depends on `previewable`, and no other kind has one.
+    { attachable_sgid: stored_file.attachable_sgid, signed_id:, url: stored_file_preview_path(signed_id), previewable: false,
+      filename: blob_args[:filename], content_type:, byte_size:,
+      direct_upload: { url: stored_file_upload_path(token: declared.token), headers: { "Content-Type" => content_type } } }
   end
 end
