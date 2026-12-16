@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A reader opens the transcript folded under a recording, with the keyboard alone.
 RSpec.describe "A recording's transcript under its player", type: :system do
   it "is folded until it is opened from the keyboard, is at least 44 px tall to press, and passes AAA in both themes" do
     project = create(:project)

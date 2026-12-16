@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A recording's transcript on its details page, written and filled in a browser.
 RSpec.describe "A recording's transcript on its details page", type: :system do
   include ActiveJob::TestHelper
 
