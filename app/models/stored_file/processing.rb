@@ -37,6 +37,8 @@ class StoredFile < ApplicationRecord
         processing.where(processing_started_at: ...STUCK_AFTER.ago)
                   .or(processing.where(processing_started_at: nil, updated_at: ...StoredFiles.config.sweep_after.ago))
       }
+      # An upload kept because its key is missing has its fingerprint, so it is never one of these.
+      scope :refused_upload_left, -> { where(state: "failed", original_key_fingerprint: nil, updated_at: ...STUCK_AFTER.ago) }
     end
 
     class_methods do
@@ -119,6 +121,12 @@ class StoredFile < ApplicationRecord
 
     # For the sweep: the same guarded refusal, so a job that finishes first wins.
     def fail_stuck!(revision) = refuse(revision, "stuck")
+
+    # For the sweep: asked again under the lock, so an upload sealed since the sweep found the row is kept.
+    def sweep_refused_upload
+      left = with_lock { upload.blob.tap { upload.detach } if StoredFile.refused_upload_left.exists?(id) && upload.attached? }
+      left&.purge
+    end
 
     # For the job, once its retries of a transient cell failure run out.
     def fail_unavailable!(revision) = refuse(revision, "cleaner_unavailable")
