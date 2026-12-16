@@ -39,6 +39,7 @@ class StoredFile < ApplicationRecord
   include Sealing
   include Processing
   include Reprocessing
+  include Animation
   include Poster
   include Captions
   include EmbeddedCaptions

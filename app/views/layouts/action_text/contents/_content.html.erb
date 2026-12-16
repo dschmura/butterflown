@@ -1,3 +1,4 @@
-<div class="lexxy-content" data-controller="embed-player" data-action="click->embed-player#open turbo:before-morph-element->embed-player#keep">
+<div class="lexxy-content" data-controller="embed-player animation" data-animation-stop-value="<%= t("stored_files.stored_file.stop_animation") %>"
+     data-action="click->embed-player#open turbo:before-morph-element->embed-player#keep click->animation#play turbo:before-morph-element->animation#keep turbo:before-cache@document->animation#stopAll">
   <%= yield -%>
 </div>

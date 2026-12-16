@@ -31,7 +31,7 @@ class StoredFilesDetailsExiftool < ::HotCell::Operation
   end
 end
 
-# Width, height and alpha from the header alone, so cleaning keeps a photo without alpha as JPEG.
+# From the header alone: alpha, so cleaning keeps a photo without it as JPEG, and pages, so an animation is known.
 class StoredFilesImagesHeader < ActiveStorage::HotCell::Server::VipsOperation
   operation "stored_files.images.header"
 
@@ -42,7 +42,7 @@ class StoredFilesImagesHeader < ActiveStorage::HotCell::Server::VipsOperation
     raise ::HotCell::UnreadableInput, "this operation takes no options" unless options.empty?
 
     image = ::Vips::Image.new_from_file(source.fd_path, access: :sequential)
-    { width: image.width, height: image.height, has_alpha: image.has_alpha? }
+    { width: image.width, height: image.height, has_alpha: image.has_alpha?, pages: image.get_typeof("n-pages").zero? ? 1 : image.get("n-pages") }
   end
 end
 

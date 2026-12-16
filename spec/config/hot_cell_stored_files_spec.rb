@@ -50,7 +50,7 @@ RSpec.describe "Stored files through a Hot Cell" do
     photo = header(Rails.root.join("spec/fixtures/files/stored_files/gps.jpg"))
 
     expect(transparent).to include("has_alpha" => true)
-    expect(photo).to eq("width" => 1600, "height" => 1200, "has_alpha" => false)
+    expect(photo).to eq("width" => 1600, "height" => 1200, "has_alpha" => false, "pages" => 1)
   end
 
   it "refuses every payload option to the header read" do

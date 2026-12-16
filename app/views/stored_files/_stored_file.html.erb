@@ -41,6 +41,13 @@
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),
             sizes: "(min-width: 43rem) 40rem, calc(100vw - 3rem)",
             width: stored_file.width, height: stored_file.height, loading: :lazy, alt: stored_file.alt.presence || stored_file.description.to_s %>
+      <% if stored_file.animated? %>
+        <%# A link, since the readers' sanitizer drops a button's wiring; animation_controller.js plays it in place, and it never plays by itself. %>
+        <%# Hand-rolled like the PDF's link; important, since Lexxy's styles sit outside every layer and stretch a figure's link. %>
+        <%= link_to stored_file_path(signed_id, animation: true), class: "animation__play mt-2! inline-flex! min-h-input w-fit! max-w-full items-center rounded-md border border-border bg-surface-raised px-4 text-sm text-text-heading! underline focus-ring" do %>
+          <span class="animation__action"><%= t(".play_animation") %></span><% if (named = stored_file.caption.presence || stored_file.description.presence) %><span class="sr-only"><%= t(".play_animation_name", name: named) %></span><% end %>
+        <% end %>
+      <% end %>
     <% end %>
   <% when "failed" %>
     <span class="attachment__label text-text-body"><%= video ? t(".failed_video") : t(".failed") %></span>
