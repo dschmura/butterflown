@@ -120,6 +120,8 @@
     <% end %>
   <% end %>
 
+  <%= render "stored_files/details/captions", stored_file: @stored_file, signed_id: signed_id if @stored_file.captionable? %>
+
   <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t(".description.heading") %></h2>
   <% suggestion = details["alt"].presence %>
   <div data-controller="suggestion" data-suggestion-text-value="<%= suggestion %>"
