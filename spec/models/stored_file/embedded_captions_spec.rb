@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# The text subtitles inside an uploaded video, offered to its owner as hidden captions, through the real ffmpeg.
 RSpec.describe StoredFile, "subtitles inside a video", media_tools: %w[ffmpeg ffprobe exiftool perl] do
   include StoredFileFixtures
   include ActiveJob::TestHelper
