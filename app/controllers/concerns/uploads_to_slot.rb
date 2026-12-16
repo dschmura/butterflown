@@ -41,7 +41,7 @@ module UploadsToSlot
     kind = StoredFile.kind_of_type(type)
     return t("direct_uploads.type_not_allowed") unless kind&.to_sym.in?(holder.class.public_send(:"#{slot}_kinds"))
     return t("direct_uploads.type_not_allowed") unless kind.in?(StoredFile::Processing::CLEANED_KINDS)
-    return StoredFiles.media_unavailable_sentence(kind) if kind.in?(StoredFile::Processing::RECORDING_KINDS) && !StoredFile::MediaTools.available?
+    return StoredFiles.media_unavailable_sentence(kind) if kind.in?(StoredFile::RECORDING_KINDS) && !StoredFile::MediaTools.available?
 
     size_refusal(holder, kind, type, file.size)
   end
