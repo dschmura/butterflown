@@ -8,9 +8,7 @@ RSpec.describe Document do
   def document_in(project) = create(:resource, project:).resourceable
 
   def waiting_upload(uploader:, workspace:)
-    stored_file = create(:stored_file, uploader:, workspace:)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
-    stored_file
+    create(:stored_file, uploader:, workspace:).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
   # The node as Lexxy posts it, with the editor's own url, filename, size and dimensions.
@@ -105,7 +103,7 @@ RSpec.describe Document do
       project = create(:project)
       document = document_in(project)
       upload = create(:stored_file, kind: "pdf", uploader: project.created_by, workspace: project.workspace)
-      upload.upload.attach(io: StringIO.new("%PDF-1.7\n"), filename: "upload", content_type: "application/pdf")
+      upload.seal_upload!(StringIO.new("%PDF-1.7\n"))
       node = %(<action-text-attachment sgid="#{upload.attachable_sgid}" content-type="application/pdf" url="/files/preview" filename="minutes.pdf" filesize="2048" caption="Minutes"></action-text-attachment>)
 
       document.write(node, by: project.created_by, workspace: project.workspace)
@@ -119,7 +117,7 @@ RSpec.describe Document do
       project = create(:project)
       document = document_in(project)
       source = create(:stored_file, kind: "pdf", workspace: project.workspace, holder: document_in(project))
-      source.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+      source.seal_upload!(StringIO.new(sample_pdf))
       source.process(source.begin_processing!)
       node = %(<action-text-attachment sgid="#{source.attachable_sgid}" content-type="application/pdf"></action-text-attachment>)
 

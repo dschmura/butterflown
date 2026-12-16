@@ -5,9 +5,7 @@ RSpec.describe StoredFile do
   include StoredFileFixtures
 
   def waiting_upload
-    stored_file = create(:stored_file)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
-    stored_file
+    create(:stored_file).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
   describe "holding" do

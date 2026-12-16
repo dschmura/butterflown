@@ -22,7 +22,7 @@ RSpec.describe WritesRichTextFiles do
     memo = define_memo.create!
     project = create(:project)
     upload = create(:stored_file, uploader: project.created_by, workspace: project.workspace)
-    upload.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+    upload.seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
     html = "<p>Agenda</p>#{node_naming(upload)}"
 
     memo.write(html, by: project.created_by, workspace: project.workspace)
@@ -89,7 +89,7 @@ RSpec.describe WritesRichTextFiles do
     project = create(:project)
     logo = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: memo)
     upload = create(:stored_file, uploader: project.created_by, workspace: project.workspace)
-    upload.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+    upload.seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
     memo.write(node_naming(upload), by: project.created_by, workspace: project.workspace)
 
     written = memo.reload.write("<p>No figures now</p>", by: project.created_by, workspace: project.workspace)
