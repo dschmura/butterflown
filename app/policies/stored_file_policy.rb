@@ -6,5 +6,7 @@ class StoredFilePolicy < ApplicationPolicy
 
   def preview? = record.uploaded? && record.uploader_id == user&.id
 
+  def upload? = preview?
+
   def update? = record.owner == user && record.visible_to?(user)
 end

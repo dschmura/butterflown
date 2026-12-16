@@ -27,6 +27,15 @@ RSpec.describe StoredFilePolicy do
     expect(described_class.new(other, stored_file).original?).to be(false)
   end
 
+  it "takes an upload's bytes from its uploader alone, and from no one for a file with no uploader" do
+    stored_file = build_stubbed(:stored_file)
+    without_uploader = build_stubbed(:stored_file, uploader: nil)
+
+    expect(described_class.new(stored_file.uploader, stored_file).upload?).to be(true)
+    expect(described_class.new(build_stubbed(:user), stored_file).upload?).to be(false)
+    expect(described_class.new(nil, without_uploader).upload?).to be(false)
+  end
+
   it "lets the file's owner change its details and description" do
     stored_file = create(:stored_file)
 
