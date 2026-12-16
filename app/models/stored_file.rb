@@ -5,7 +5,7 @@ class StoredFile < ApplicationRecord
   # Marcel names Matroska bytes application/x-matroska, and video/x-matroska only when it is told a .mkv name.
   VIDEO_CONTENT_TYPES = %w[video/mp4 video/quicktime video/x-m4v video/webm video/x-matroska application/x-matroska].freeze
   CAPTION_CONTENT_TYPES = %w[text/vtt application/x-subrip text/plain].freeze
-  # Types browsers declare for audio, each answered by the kind's own type: that is the one the `upload` validation checks.
+  # Types browsers declare for audio, each answered by the kind's own type.
   AUDIO_TYPE_ALIASES = {
     "audio/mp3" => "audio/mpeg", "audio/mpeg3" => "audio/mpeg", "audio/x-mpeg" => "audio/mpeg",
     "audio/wav" => "audio/x-wav", "audio/wave" => "audio/x-wav", "audio/x-wave" => "audio/x-wav", "audio/vnd.wave" => "audio/x-wav",
@@ -59,7 +59,9 @@ class StoredFile < ApplicationRecord
   normalizes :description, with: ->(text) { Details.text(text) }
 
   validates :kind, inclusion: { in: CONTENT_TYPES_BY_KIND.keys }
-  validates :upload, content_type: { in: ->(record) { [ *CONTENT_TYPES_BY_KIND.fetch(record.kind, []), Original::STORED_AS[:content_type] ] } }, size: { less_than_or_equal_to: -> { StoredFiles.largest_size + SEALING_ROOM } }
+  # A raw upload stored before uploads were sealed may stay until the job cleans it, so only a changed one is checked.
+  validates :upload, content_type: [ Original::STORED_AS[:content_type] ], size: { less_than_or_equal_to: -> { StoredFiles.largest_size + SEALING_ROOM } }, if: -> { attachment_changes.key?("upload") }
+  validate :upload_is_sealed, if: -> { attachment_changes.key?("upload") }
   validates :file, content_type: FILE_CONTENT_TYPES, size: { less_than_or_equal_to: -> { StoredFiles.largest_size } }
   validates :original, content_type: %w[application/octet-stream], size: { less_than: -> { StoredFiles.largest_size + SEALING_ROOM } }
   # Counted in the INSERT's own transaction, which SQLite opens IMMEDIATE, so two uploads at once cannot both pass.
@@ -173,6 +175,13 @@ class StoredFile < ApplicationRecord
     return routes.stored_file_preview_path(id) unless state == "ready"
 
     kind == "pdf" ? routes.stored_file_path(id) : routes.stored_file_path(id, size: DOCUMENT_SIZE)
+  end
+
+  # The sealer alone writes the fingerprint with the upload. One error for one raw upload, so a wrong type or size speaks first.
+  def upload_is_sealed
+    return if !upload.attached? || errors.include?(:upload)
+
+    errors.add(:upload, :not_sealed) unless original_key_fingerprint_changed? && original_key_fingerprint.present?
   end
 
   def room_for_another_waiting

@@ -1,6 +1,7 @@
 require "rails_helper"
 
 RSpec.describe StoredFile do
+  include ActiveJob::TestHelper
   include StoredFileFixtures
 
   def attach_blob_as(stored_file, name, blob)
@@ -14,6 +15,13 @@ RSpec.describe StoredFile do
     blob.tap { it.update_column(:byte_size, byte_size) }
   end
 
+  def sealed_blob_declared_at(byte_size) = blob_declared_at(byte_size, content_type: "application/octet-stream")
+
+  # Sealed as the sealer saves one: its key's fingerprint changes with the upload.
+  def build_sealed(kind, byte_size)
+    build(:stored_file, kind:, upload: sealed_blob_declared_at(byte_size), original_key_fingerprint: "the sealing key")
+  end
+
   def configure_pdf_size(size)
     config = StoredFiles.config.deep_dup.tap { it.pdf[:size] = size }
     allow(StoredFiles).to receive(:config).and_return(config)
@@ -22,18 +30,16 @@ RSpec.describe StoredFile do
   describe "the largest upload, file and original it keeps" do
     it "keeps an upload between 50 MB and a fork's PDF size raised above it" do
       configure_pdf_size(60.megabytes)
-      stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.upload.attach(blob_declared_at(55.megabytes))
+      stored_file = build_sealed("pdf", 55.megabytes)
 
       expect(stored_file).to be_valid
     end
 
     it "refuses an upload one byte over the largest configured size and the sealer's room" do
       configure_pdf_size(60.megabytes)
-      stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte + 1))
+      stored_file = build_sealed("pdf", StoredFiles.largest_size + 1.kilobyte + 1)
 
       expect(stored_file).not_to be_valid
       expect(stored_file.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
@@ -52,17 +58,16 @@ RSpec.describe StoredFile do
       configure_pdf_size(60.megabytes)
       stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.original.attach(blob_declared_at(60.megabytes + 1.kilobyte - 1, content_type: "application/octet-stream"))
+      stored_file.original.attach(sealed_blob_declared_at(60.megabytes + 1.kilobyte - 1))
 
       expect(stored_file).to be_valid
     end
 
     it "refuses an upload one byte over the largest size the app ships with and the sealer's room" do
-      stored_file = build(:stored_file, kind: "pdf")
-
-      stored_file.upload.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte + 1))
+      stored_file = build_sealed("pdf", StoredFiles.largest_size + 1.kilobyte + 1)
 
       expect(stored_file).not_to be_valid
+      expect(stored_file.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
     end
   end
 
@@ -95,30 +100,186 @@ RSpec.describe StoredFile do
     end
   end
 
-  it "takes a type its own kind lists in an upload" do
-    audio = build(:stored_file, kind: "audio")
-    audio.upload.attach(blob_declared_at(1.kilobyte, content_type: "audio/mpeg"))
+  def raw_photo = { io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg" }
 
-    expect(audio).to be_valid
+  it "refuses a raw upload of every type each kind takes" do
+    refusals = StoredFile::CONTENT_TYPES_BY_KIND.flat_map do |kind, types|
+      types.map do |content_type|
+        stored_file = build(:stored_file, kind:, uploader: nil, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type:, identify: false })
+        stored_file.valid?
+        stored_file.errors.where(:upload).map(&:type)
+      end
+    end
+
+    expect(refusals).to all(eq([ :content_type_invalid ]))
   end
 
-  it "refuses a caption type declared by an image row" do
-    image = build(:stored_file, kind: "image")
-    image.upload.attach(blob_declared_at(1.kilobyte, content_type: "text/plain"))
+  it "raises on a new row given a raw upload, and stores nothing" do
+    uploader = create(:user)
 
-    expect(image).not_to be_valid
-    expect(image.errors.where(:upload).map(&:type)).to eq([ :content_type_invalid ])
+    with_own_storage do |root|
+      expect { StoredFile.create!(kind: "image", state: "waiting", uploader:, upload: raw_photo) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(files_under(root)).to eq([])
+    end
+    expect([ StoredFile.count, ActiveStorage::Blob.count ]).to eq([ 0, 0 ])
   end
 
-  it "refuses an audio type declared by an image row" do
-    image = build(:stored_file, kind: "image")
-    image.upload.attach(blob_declared_at(1.kilobyte, content_type: "audio/mpeg"))
+  it "stores nothing when a raw upload is attached to a saved row, and raises where the call can" do
+    stored_file = create(:stored_file)
 
-    expect(image).not_to be_valid
+    with_own_storage do |root|
+      expect { StoredFile.find(stored_file.id).update!(upload: raw_photo) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect { StoredFile.find(stored_file.id).upload.attach!(raw_photo) }.to raise_error(ActiveRecord::RecordNotSaved)
+      expect(StoredFile.find(stored_file.id).upload.attach(raw_photo)).to be_nil
+
+      expect(files_under(root)).to eq([])
+    end
+    expect(stored_file.reload.upload).not_to be_attached
+    expect(ActiveStorage::Blob.count).to eq(0)
+  end
+
+  describe "raw bytes of the type a sealed upload has" do
+    def unidentified = { io: StringIO.new("plain bytes"), filename: "upload" }
+
+    def declared_sealed
+      ActiveStorage::Blob.create_and_upload!(io: StringIO.new("plain bytes"), filename: "upload", content_type: "application/octet-stream", identify: false).signed_id
+    end
+
+    def refused(stored_file)
+      [ stored_file.errors.where(:upload).map(&:type), stored_file.errors.full_messages ]
+    end
+
+    def not_sealed = [ [ :not_sealed ], [ "Upload isn't encrypted, so it can't be stored." ] ]
+
+    it "are refused on a new row when Active Storage can't tell what they are" do
+      attributes = { kind: "image", state: "waiting", uploader: create(:user) }
+
+      with_own_storage do |root|
+        expect { StoredFile.create!(**attributes, upload: unidentified) }.to raise_error(ActiveRecord::RecordInvalid) { expect(refused(it.record)).to eq(not_sealed) }
+
+        expect(files_under(root)).to eq([])
+      end
+      expect([ StoredFile.count, ActiveStorage::Blob.count ]).to eq([ 0, 0 ])
+    end
+
+    it "are refused on a saved row when Active Storage can't tell what they are" do
+      stored_file = create(:stored_file)
+
+      with_own_storage do |root|
+        expect { stored_file.update!(upload: unidentified) }.to raise_error(ActiveRecord::RecordInvalid) { expect(refused(it.record)).to eq(not_sealed) }
+
+        expect(files_under(root)).to eq([])
+      end
+      expect([ stored_file.reload.upload.attached?, ActiveStorage::Blob.count ]).to eq([ false, 0 ])
+    end
+
+    it "are refused on a new row as a blob's signed id" do
+      attributes = { kind: "image", state: "waiting", uploader: create(:user) }
+
+      expect { StoredFile.create!(**attributes, upload: declared_sealed) }.to raise_error(ActiveRecord::RecordInvalid) { expect(refused(it.record)).to eq(not_sealed) }
+      expect([ StoredFile.count, ActiveStorage::Attachment.count ]).to eq([ 0, 0 ])
+    end
+
+    it "are refused on a saved row as a blob's signed id" do
+      stored_file = create(:stored_file)
+
+      expect { stored_file.update!(upload: declared_sealed) }.to raise_error(ActiveRecord::RecordInvalid) { expect(refused(it.record)).to eq(not_sealed) }
+      expect(ActiveStorage::Attachment.count).to eq(0)
+    end
+
+    it "are refused in place of a sealed upload, which stays" do
+      stored_file = StoredFile.create_sealed!(StringIO.new("first bytes"), kind: "image", state: "waiting", uploader: create(:user))
+
+      expect { stored_file.update!(upload: unidentified) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(StoredFile.find(stored_file.id).opened_upload.read).to eq("first bytes")
+    end
+
+    it "are refused when the same save clears the fingerprint" do
+      stored_file = StoredFile.create_sealed!(StringIO.new("first bytes"), kind: "image", state: "waiting", uploader: create(:user))
+
+      expect { stored_file.update!(upload: unidentified, original_key_fingerprint: nil) }.to raise_error(ActiveRecord::RecordInvalid)
+    end
+  end
+
+  it "takes a second sealed upload under the same key, on the same instance and on another" do
+    stored_file = StoredFile.create_sealed!(StringIO.new("first bytes"), kind: "image", state: "waiting", uploader: create(:user))
+
+    stored_file.seal_upload!(StringIO.new("second bytes"))
+    expect(StoredFile.find(stored_file.id).opened_upload.read).to eq("second bytes")
+
+    StoredFile.find(stored_file.id).seal_upload!(StringIO.new("third bytes"))
+    expect(StoredFile.find(stored_file.id).opened_upload.read).to eq("third bytes")
+  end
+
+  it "takes the upload the editor sends after its row was made" do
+    stored_file = create(:stored_file)
+
+    StoredFile.find(stored_file.id).receive_upload!(StringIO.new("sent bytes"))
+
+    expect(stored_file.reload.opened_upload.read).to eq("sent bytes")
+  end
+
+  it "lets an upload be removed or detached" do
+    removed, detached = Array.new(2) { hold_raw_upload_from_before(create(:stored_file)) }
+
+    removed.update!(upload: nil)
+    detached.upload.detach
+    detached.save!
+
+    expect([ removed, detached ].map { it.reload.upload.attached? }).to eq([ false, false ])
+  end
+
+  describe "a row that still holds a raw upload from the version before" do
+    it "can be updated, and keeps its upload" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file))
+
+      StoredFile.find(stored_file.id).update!(description: "A harbour", uploader: create(:user))
+
+      expect(stored_file.reload.description).to eq("A harbour")
+      expect(stored_file.upload.download).to eq(fixture_bytes("gps.jpg"))
+    end
+
+    it "is claimed by a save, and made ready" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file))
+
+      stored_file.claim!(holder: create(:user))
+      stored_file.process(stored_file.reload.revision)
+
+      expect(stored_file.reload.state).to eq("ready")
+    end
+
+    it "fails, its raw upload purged" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"))
+      raw = stored_file.upload.blob
+
+      stored_file.fail_stuck!(stored_file.revision)
+
+      expect(stored_file.reload).to have_attributes(state: "failed", failure: "stuck")
+      expect(raw.service.exist?(raw.key)).to be(false)
+    end
+
+    it "is released, its raw upload purged" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file))
+      raw = stored_file.upload.blob
+
+      perform_enqueued_jobs { stored_file.release! }
+
+      expect(StoredFile.exists?(stored_file.id)).to be(false)
+      expect(raw.service.exist?(raw.key)).to be(false)
+    end
+
+    it "takes a sealed upload in its place" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file))
+
+      stored_file.seal_upload!(StringIO.new("other bytes"))
+
+      expect(stored_file.reload.opened_upload.read).to eq("other bytes")
+    end
   end
 
   def uploaded_video(uploader:, state: "processing")
-    create(:stored_file, kind: "video", uploader:, state:, upload: { io: StringIO.new("video"), filename: "upload", content_type: "video/mp4", identify: false })
+    StoredFile.create_sealed!(StringIO.new("video"), kind: "video", uploader:, state:)
   end
 
   it "takes a re-homed video, which has no uploader, whatever videos anyone else has waiting" do
@@ -144,7 +305,7 @@ RSpec.describe StoredFile do
 
   it "takes a sealed upload of the largest size, with room for what the sealer adds, for any kind" do
     sealed = StoredFile::CONTENT_TYPES_BY_KIND.keys.map do |kind|
-      build(:stored_file, kind:).tap { it.upload.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte, content_type: "application/octet-stream")) }
+      build_sealed(kind, StoredFiles.largest_size + 1.kilobyte)
     end
 
     expect(sealed).to all(be_valid)
@@ -232,10 +393,8 @@ RSpec.describe StoredFile do
     it "is valid at 450 MB and refused one byte over the largest configured size, once video is on" do
       config = StoredFiles.config.deep_dup.tap { it.video[:enabled] = true }
       allow(StoredFiles).to receive(:config).and_return(config)
-      fits = build(:stored_file, kind: "video")
-      fits.upload.attach(blob_declared_at(450.megabytes, content_type: "video/mp4"))
-      over = build(:stored_file, kind: "video")
-      over.upload.attach(blob_declared_at(501.megabytes, content_type: "video/mp4"))
+      fits = build_sealed("video", 450.megabytes)
+      over = build_sealed("video", 501.megabytes)
 
       expect(fits).to be_valid
       expect(over).not_to be_valid
@@ -246,9 +405,9 @@ RSpec.describe StoredFile do
   describe "a sealed original" do
     it "may be the largest configured size plus the sealer's room, and no more" do
       fits = build(:stored_file)
-      fits.original.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte - 1, content_type: "application/octet-stream"))
+      fits.original.attach(sealed_blob_declared_at(StoredFiles.largest_size + 1.kilobyte - 1))
       over = build(:stored_file)
-      over.original.attach(blob_declared_at(StoredFiles.largest_size + 1.kilobyte, content_type: "application/octet-stream"))
+      over.original.attach(sealed_blob_declared_at(StoredFiles.largest_size + 1.kilobyte))
 
       expect(fits).to be_valid
       expect(over).not_to be_valid
@@ -407,7 +566,7 @@ RSpec.describe StoredFile do
     expect(stored_file.shown_details_hash).to eq({})
   end
 
-  it "refuses an upload outside the allowed types" do
+  it "refuses an upload of a type no kind takes" do
     stored_file = create(:stored_file)
     stored_file.upload.attach(io: StringIO.new("x"), filename: "upload", content_type: "text/html")
 
