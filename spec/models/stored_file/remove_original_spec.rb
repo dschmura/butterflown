@@ -351,5 +351,70 @@ RSpec.describe StoredFile do
 
       expect(parent.poster).to removed.and holding_no_sealed_bytes
     end
+
+    def source_and_copy
+      source = ready_stored_file(workspace: create(:workspace))
+      [ source, source.copy_for(holder: create(:user), workspace: source.workspace, by: create(:user)) ]
+    end
+
+    def refused_for_the_removal = have_attributes(state: "failed", failure: "original_removed").and(holding_no_sealed_bytes).and(satisfy("hold no file") { !it.file.attached? })
+
+    it "fails a copy not yet made from the file" do
+      source, copy = source_and_copy
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) { source.remove_original! }
+
+      copy.process(copy.revision)
+
+      expect(copy.reload).to refused_for_the_removal
+    end
+
+    it "fails a copy that has read the original but isn't finished, and leaves none of its blobs" do
+      source, copy = source_and_copy
+      while_cleaning { remove_elsewhere(source) }
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) { copy.process(copy.revision) }
+
+      expect(copy.reload).to refused_for_the_removal
+      expect(ActiveStorage::Blob.unattached).to be_empty
+    end
+
+    it "fails a copy that finds the original purged as it opens it, its blob already read or not" do
+      made = Array.new(2) { source_and_copy }
+      made.each_with_index do |(source, copy), index|
+        copy.copied_from.reload
+        allow(copy.copied_from).to receive(:opened_original).and_wrap_original do |open|
+          copy.copied_from.original.blob if index.zero?
+          perform_enqueued_jobs(only: ActiveStorage::PurgeJob) { remove_elsewhere(source) }
+          open.call
+        end
+      end
+
+      made.each { |_source, copy| copy.process(copy.revision) }
+
+      expect(made.map { |_source, copy| copy.reload }).to all(refused_for_the_removal)
+    end
+
+    it "fails a copy of a file being cleaned again, which still holds its original" do
+      source, copy = source_and_copy
+      source.reprocess!(by: source.uploader)
+      source.remove_original!
+
+      copy.process(copy.revision)
+
+      expect(source.reload.original).to be_attached
+      expect(copy.reload).to refused_for_the_removal
+    end
+
+    it "leaves a finished copy its own original, to be cleaned again from" do
+      source, copy = source_and_copy
+      copy.process(copy.revision)
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) { source.remove_original! }
+      copy.reload.reprocess!(by: copy.owner)
+      copy.process(copy.revision)
+
+      expect(copy.reload.state).to eq("ready")
+      expect(copy.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+    end
   end
 end
