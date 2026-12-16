@@ -30,7 +30,7 @@ module WritesRichTextFiles
       give_back_on_rollback(transaction, decided, by)
       save! if new_record?
       rehomed = rehome_legacy_blobs(legacy)
-      name_by_sgid(legacy)
+      name_by_blob(legacy)
       claim_waiting(decided)
       release_unnamed(decided.merge(rehomed.index_with(:keep)))
       copies = copies_by_source(decided, workspace:, by:)
@@ -139,9 +139,14 @@ module WritesRichTextFiles
   end
 
   # A node naming its blob by address alone is a remote image to Action Text, which would drop the blob from embeds.
-  def name_by_sgid(legacy)
-    sgids = ActiveStorage::Blob.where(id: legacy.values).to_h { |blob| [ blob.id, blob.attachable_sgid ] }
-    legacy.each { |node, id| node["sgid"] = sgids[id] }
+  # The editor posts back the address it drew from, and one RichTextImage.editor_address answered is never stored.
+  def name_by_blob(legacy)
+    blobs = ActiveStorage::Blob.where(id: legacy.values).index_by(&:id)
+    legacy.each do |node, id|
+      blob = blobs.fetch(id)
+      node["sgid"] = blob.attachable_sgid
+      node["url"] = RichTextImage.path(blob, RichTextImage::EDITOR_SIZE) if RichTextImage.editor_address && node.key?("url") && blob.variable?
+    end
   end
 
   # A posted blob the saved field does not embed was pasted from elsewhere, or never saved: Action Text rebuilds embeds on every save.
