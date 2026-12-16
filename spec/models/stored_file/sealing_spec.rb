@@ -368,6 +368,21 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "Active Storage's analyzers" do
+    # As a fork's own analyzer might: the stock ones never take sealed bytes.
+    def analyze_every_blob
+      allow(ActiveStorage).to receive(:analyzers).and_return([ Class.new(ActiveStorage::Analyzer) { define_singleton_method(:accept?) { |_blob| true } } ])
+    end
+
+    it "are never sent a sealed upload" do
+      analyze_every_blob
+
+      stored_file = seal_new("plain bytes")
+
+      expect(ActiveStorage::AnalyzeJob).not_to have_been_enqueued.with(stored_file.upload.blob)
+    end
+  end
+
   describe "#receive_upload!" do
     # Runs the block once the bytes are sealed and before they are attached, as another request would land.
     def once_sealed
