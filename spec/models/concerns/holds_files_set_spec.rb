@@ -8,6 +8,13 @@ RSpec.describe HoldsFiles do
     holder.public_send(:"add_to_#{slot}!", upload: StringIO.new(fixture_bytes(fixture)), uploader: create(:user), **options)
   end
 
+  def refusal_of
+    yield
+    nil
+  rescue ActiveRecord::RecordInvalid => error
+    error.record.errors.full_messages
+  end
+
   describe ".holds_files" do
     it "names the kinds a set takes" do
       expect(TestHolder.papers_kinds).to eq(%i[image pdf])
@@ -61,6 +68,26 @@ RSpec.describe HoldsFiles do
       expect(holder.stored_files).to be_empty
     end
 
+    it "refuses a file past the limit, storing nothing, and takes one again once another goes" do
+      holder = TestHolder.create!
+      files = Array.new(3) { hold_in_set(holder) }
+
+      refusal = refusal_of { hold_in_set(holder) }
+      files.first.release!
+      taken = hold_in_set(holder)
+
+      expect(refusal).to eq([ "There are already 3 files here, which is the most it can hold. Remove one, then add another." ])
+      expect(holder.photos_files).to eq([ *files.last(2), taken ])
+    end
+
+    it "refuses a label the set does not list, and takes any when it lists none" do
+      holder = TestHolder.create!
+
+      expect(refusal_of { hold_in_set(holder, label: "sideways") }).to eq([ "Pick one of the labels listed." ])
+      expect(holder.stored_files).to be_empty
+      expect(hold_in_set(holder, slot: :papers, label: "Lease, page 1").label).to eq("Lease, page 1")
+    end
+
     it "counts neither another set's files nor another holder's" do
       holder = TestHolder.create!
       3.times { hold_in_set(TestHolder.create!) }
@@ -107,6 +134,27 @@ RSpec.describe HoldsFiles do
       stored_file = create(:stored_file, holder: TestHolder.create!, slot: "picture")
 
       expect { stored_file.move_to!(0) }.to raise_error(StoredFile::InSet::NotInSet)
+    end
+  end
+
+  describe "a file's label" do
+    it "changes to one the set lists, or to none" do
+      photo = hold_in_set(TestHolder.create!, label: "front")
+
+      photo.update!(label: "back")
+      expect(refusal_of { photo.update!(label: "sideways") }).to eq([ "Pick one of the labels listed." ])
+      photo.update!(label: nil)
+
+      expect(photo.reload.label).to be_nil
+    end
+
+    it "may stay one the set no longer lists while the file is prepared" do
+      photo = hold_in_set(TestHolder.create!, label: "front")
+      photo.update_columns(label: "retired")
+
+      photo.process(photo.revision)
+
+      expect(photo.reload).to have_attributes(state: "ready", label: "retired")
     end
   end
 end

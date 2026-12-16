@@ -23,6 +23,9 @@ en:
               not_sealed: "isn't encrypted, so it can't be stored."
             transcript:
               holds_media: "can hold only text. Remove the picture or file, then save again."
+            base:
+              label_unknown: "Pick one of the labels listed."
+              set_full: "There are already %{count} files here, which is the most it can hold. Remove one, then add another."
   stored_files:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
