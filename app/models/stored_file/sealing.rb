@@ -11,16 +11,20 @@ class StoredFile < ApplicationRecord
 
     class_methods do
       # The row first, since the seal is bound to its id; its own savepoint, so a caller that rescues keeps no row without its bytes.
+      # Storage can refuse them only once the outermost transaction has committed, so the row is released there.
       def create_sealed!(io, **attributes)
-        transaction(requires_new: true) { create!(**attributes).seal_upload!(io) }
+        transaction(requires_new: true) do
+          create!(**attributes).tap { |stored_file| stored_file.seal_upload!(io) { stored_file.release_unstored } }
+        end
       end
     end
 
     # Replaces any upload the file has; the earlier one is purged once this commits, and kept if it rolls back.
-    def seal_upload!(io)
+    # The block runs if storage refuses the bytes, before the refusal is raised.
+    def seal_upload!(io, &unstored)
       raise ArgumentError, "stored file is not saved, so it has no id to seal to" unless persisted?
 
-      attach_sealed!(sealed_bytes(io))
+      attach_sealed!(sealed_bytes(io), &unstored)
       self
     end
 
@@ -53,7 +57,7 @@ class StoredFile < ApplicationRecord
 
     private
 
-    def attach_sealed!(sealed)
+    def attach_sealed!(sealed, &unstored)
       transaction do |current|
         current.after_rollback { sealed.close }
         if original_stored?
@@ -66,6 +70,9 @@ class StoredFile < ApplicationRecord
         # A blob replaced before the commit is already being purged, so writing it would leave a file with no row.
         current.after_commit do
           blob.upload_without_unfurling(sealed) if blob.attachments.exists?
+        rescue StandardError
+          unstored&.call
+          raise
         ensure
           sealed.close
         end
