@@ -12,7 +12,7 @@ module WritesRichTextFiles
     def writes_rich_text_files(name) = self.rich_text_with_files = name
   end
 
-  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible file_original_removed].freeze
+  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible file_not_copyable file_original_removed].freeze
   # What a stored file's node never keeps: the file says these itself, to whoever may see it.
   NODE_ATTRIBUTES_STRIPPED = %w[url filename filesize].freeze
 
@@ -83,14 +83,16 @@ module WritesRichTextFiles
 
   def copies_by_source(decided, workspace:, by:)
     sources = decided.filter_map { |stored_file, verb| stored_file if verb == :copy }
-    # For copy_for's uploader and original check, which only a ready source reaches.
-    preload(sources.select { |stored_file| stored_file.state == "ready" }, [ :uploader, :original_attachment ])
+    # For copy_for's original check, which only a ready source reaches.
+    preload(sources.select { |stored_file| stored_file.state == "ready" }, :original_attachment)
     sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:, by:) ] }
   end
 
   def decide(stored_files, by:, workspace:)
     held_elsewhere = stored_files.select { |stored_file| held_elsewhere_in?(stored_file, workspace) }
-    preload(held_elsewhere, :holder)
+    preload(held_elsewhere, [ :holder, :uploader ])
+    # Read at once, or Bullet reports the preload as unused whenever no holder's stored_file_copyable_by? reads it.
+    held_elsewhere.each(&:uploader)
     held_elsewhere.filter_map(&:holder).uniq.group_by(&:class).each { |holder_class, holders| holder_class.try(:preload_stored_file_visibility, holders) }
     stored_files.index_with { |stored_file| decision(stored_file, by:, workspace:) }
   end
@@ -193,24 +195,30 @@ module WritesRichTextFiles
     global_id.model_id.to_i if global_id&.model_name == model.name
   end
 
-  # Only a figure another holder's written field names is copied; an avatar or a logo is refused as not the writer's to reuse.
   def decision(stored_file, by:, workspace:)
     if stored_file.nil? then :drop
     elsif held?(stored_file) then stored_file_in_rich_text?(stored_file) ? :keep : :file_not_visible
     elsif stored_file.workspace_id != workspace.id then :file_from_another_workspace
     elsif stored_file.holder_id.nil? then claimable?(stored_file, by) ? :claim : :drop
-    elsif copyable?(stored_file, by) then stored_file.original_removed? ? :file_original_removed : :copy
-    else :file_not_visible
+    else copy_decision(stored_file, by)
     end
   end
 
+  # What the writer can't see is settled before the holder is asked, so no override reaches it, or a hidden cover.
+  # Asked before the original is checked, so someone who may not copy never learns it was removed.
+  def copy_decision(stored_file, by)
+    if stored_file.parent_id || !visible_through_holder?(stored_file, by) then :file_not_visible
+    elsif !stored_file.holder.try(:stored_file_copyable_by?, by, stored_file) then :file_not_copyable
+    elsif stored_file.original_removed? then :file_original_removed
+    else :copy
+    end
+  end
+
+  # A holder may be gone, or a model that never included HoldsFiles.
+  def visible_through_holder?(stored_file, by) = stored_file.holder.respond_to?(:stored_file_visible_to?) && stored_file.visible_to?(by)
+
   # Only a stale draft or a forged sgid names someone else's unclaimed upload, so it goes without a word.
   def claimable?(stored_file, by) = stored_file.state == "waiting" && stored_file.uploader_id == by.id
-
-  def copyable?(stored_file, by)
-    holder = stored_file.holder
-    holder.is_a?(WritesRichTextFiles) && holder.stored_file_in_rich_text?(stored_file) && stored_file.visible_to?(by)
-  end
 
   def refuse(reasons) = tap { reasons.each { |reason| errors.add(written_field, reason) } }
 
