@@ -3,6 +3,7 @@ module WritesRichTextFiles
   extend ActiveSupport::Concern
   # Below this concern in any include order, so a writer's answers override the holder defaults.
   include HoldsFiles
+  include HoldsEmbeds
 
   included do
     class_attribute :rich_text_with_files, instance_writer: false
@@ -24,17 +25,17 @@ module WritesRichTextFiles
     nodes = fragment.find_all(ActionText::Attachment.tag_name)
     named, legacy = stored_files_and_blobs_named(nodes)
     decided = decide(named.values.uniq, by:, workspace:)
-    return self if refuse_before_writing(decided, legacy, by)
+    named_embeds = embeds_named(nodes)
+    decided_embeds = decide_embeds(named_embeds, by:)
+    copying = copy_count(decided) + decided_embeds.values.count(:remake)
+    return self if refuse_before_writing(decided, legacy, by, copying)
 
     transaction(requires_new: true) do |transaction|
-      give_back_on_rollback(transaction, decided, by)
+      give_back_on_rollback(transaction, copying, by)
       save! if new_record?
-      rehomed = rehome_legacy_blobs(legacy)
-      name_by_blob(legacy)
-      claim_waiting(decided)
-      release_unnamed(decided.merge(rehomed.index_with(:keep)))
-      copies = copies_by_source(decided, workspace:, by:)
-      rewrite(named, decided, copies)
+      rehomed = rehome_legacy_blobs(legacy).tap { name_by_blob(legacy) }
+      settle(named, decided, rehomed, workspace:, by:)
+      write_embeds(named_embeds, decided_embeds, by:, workspace:)
       public_send(:"#{written_field}=", fragment.to_html)
       save!
     end
@@ -84,6 +85,12 @@ module WritesRichTextFiles
     blobs = blobs_named(nodes)
     named = stored_files_named(nodes, blobs)
     [ named, blobs.except(*named.keys) ]
+  end
+
+  def settle(named, decided, rehomed, workspace:, by:)
+    claim_waiting(decided)
+    release_unnamed(decided.merge(rehomed.index_with(:keep)))
+    rewrite(named, decided, copies_by_source(decided, workspace:, by:))
   end
 
   def claim_waiting(decided) = decided.each { |stored_file, verb| stored_file.claim!(holder: self) if verb == :claim }
@@ -160,9 +167,8 @@ module WritesRichTextFiles
   end
 
   # The budget is spent last, so a write another check refuses spends nothing.
-  def refuse_before_writing(decided, legacy, by)
+  def refuse_before_writing(decided, legacy, by, copying)
     refused = refusals(decided, legacy)
-    copying = copy_count(decided)
     if refused.any? then refuse(refused)
     elsif copying > StoredFile::MAX_COPIES_PER_WRITE then refuse_copying_too_many
     elsif !StoredFile::NewFileBudget.spend(by, copying) then refuse([ :new_files_spent ])
@@ -174,8 +180,7 @@ module WritesRichTextFiles
   def copy_count(decided) = decided.count { |_, verb| verb == :copy }
 
   # A savepoint that commits hands this to the transaction around it, so a save refused after this write (a blank title) still gives back.
-  def give_back_on_rollback(transaction, decided, by)
-    copying = copy_count(decided)
+  def give_back_on_rollback(transaction, copying, by)
     transaction.after_rollback { StoredFile::NewFileBudget.give_back(by, copying) } if copying.positive?
   end
 
