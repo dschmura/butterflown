@@ -61,6 +61,77 @@ RSpec.describe StoredFile::Original do
     expect { described_class.decrypt(changed, stored_file_id: 7) }.to raise_error(described_class::Unreadable)
   end
 
+  describe ".unreadable_count" do
+    def sealed_under(fingerprint)
+      create(:stored_file).seal_upload!(StringIO.new("bytes")).tap { it.update_columns(original_key_fingerprint: fingerprint) }
+    end
+
+    def without_encryption(setting)
+      config = ActiveRecord::Encryption.config
+      kept = config.public_send(setting)
+      config.public_send("#{setting}=", nil)
+      ActiveRecord::Encryption.with_encryption_context(key_generator: ActiveRecord::Encryption::KeyGenerator.new) { yield }
+    ensure
+      config.public_send("#{setting}=", kept)
+    end
+
+    it "counts files sealed with a key the app no longer holds, and not files with no fingerprint" do
+      sealed_under(described_class.fingerprint(described_class.key))
+      sealed_under("0" * 16)
+      create(:stored_file)
+
+      expect(described_class.unreadable_count).to eq(1)
+    end
+
+    it "counts a sealed original as it does a sealed upload" do
+      stored_file = create(:stored_file, original_key_fingerprint: "0" * 16)
+      stored_file.original.attach(io: StringIO.new(described_class.encrypt("bytes", stored_file_id: stored_file.id)), **described_class::STORED_AS)
+
+      expect(described_class.unreadable_count).to eq(1)
+    end
+
+    it "leaves out a file refused by the version before, which purged its upload and kept the fingerprint" do
+      refused = sealed_under("0" * 16)
+      refused.upload.purge
+
+      expect(described_class.unreadable_count).to eq(0)
+    end
+
+    it "counts nothing for a file sealed with an older key that is still held" do
+      allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32 ])
+      older = described_class.fingerprint(described_class.key)
+      sealed_under(older)
+
+      allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ "a" * 32, "b" * 32 ])
+
+      expect(described_class.unreadable_count).to eq(0)
+    end
+
+    %i[primary_key key_derivation_salt].each do |setting|
+      it "holds no key, so counts every fingerprinted file, when the #{setting} is not configured" do
+        sealed_under("0" * 16)
+        create(:stored_file)
+
+        without_encryption(setting) do
+          expect(described_class.unreadable_count).to eq(1)
+          expect { described_class.key }.to raise_error(ActiveRecord::Encryption::Errors::Configuration)
+        end
+      end
+
+      it "counts none, when the #{setting} is not configured and nothing is sealed" do
+        create(:stored_file)
+
+        without_encryption(setting) { expect(described_class.unreadable_count).to eq(0) }
+      end
+    end
+
+    it "reads fingerprints through an index" do
+      indexes = ActiveRecord::Base.connection.indexes(:stored_files)
+
+      expect(indexes.map(&:columns)).to include([ "original_key_fingerprint" ])
+    end
+  end
+
   describe "sealing a file in pieces" do
     def sealed_file_of(bytes)
       Tempfile.create("plain", binmode: true) do |plain|

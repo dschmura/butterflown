@@ -6,18 +6,47 @@ module StoredFileFixtures
 
   # Taken through the real job, so its file, sized copies and sealed original are what serving sees.
   def ready_stored_file(fixture = "gps.jpg", **attributes)
-    stored_file = FactoryBot.create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes(fixture)), filename: "upload", content_type: "image/jpeg")
-    stored_file.process(stored_file.begin_processing!)
+    stored_file, revision = processing_upload(fixture_bytes(fixture), **attributes)
+    stored_file.process(revision)
     stored_file.reload
   end
 
-  # identify: false keeps the declared type, so an example can declare one the bytes contradict.
-  def processing_upload(bytes = fixture_bytes("gps.jpg"), declared: "image/jpeg", **attributes)
-    stored_file = FactoryBot.create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(bytes), filename: "upload", content_type: declared, identify: false)
+  def processing_upload(bytes = fixture_bytes("gps.jpg"), **attributes)
+    stored_file = FactoryBot.create(:stored_file, **attributes).seal_upload!(StringIO.new(bytes))
     [ stored_file, stored_file.begin_processing! ]
   end
+
+  # A raw upload as the version before sealing stored it. It skips the validation, which refuses one now.
+  def hold_raw_upload_from_before(stored_file, bytes = fixture_bytes("gps.jpg"), declared: "image/jpeg")
+    stored_file.upload = { io: StringIO.new(bytes), filename: "upload", content_type: declared, identify: false }
+    stored_file.save!(validate: false)
+    stored_file.reload
+  end
+
+  def files_under(root) = Dir.glob("#{root}/**/*").select { File.file?(it) }
+
+  # A storage root of its own, because parallel workers share the test service's and would change what is in it.
+  def with_own_storage
+    service = ActiveStorage::Blob.service
+    shared = service.root
+    Dir.mktmpdir do |root|
+      service.root = root
+      yield root
+    end
+  ensure
+    service.root = shared
+  end
+
+  # A disk that fills before the sealed bytes are written; anything else is still stored.
+  def refuse_sealed_bytes
+    allow(ActiveStorage::Blob.service).to receive(:upload).and_wrap_original do |original, *args, **options|
+      options[:content_type] == StoredFile::Original::STORED_AS[:content_type] ? raise(Errno::ENOSPC) : original.call(*args, **options)
+    end
+  end
+
+  def accept_sealed_bytes = allow(ActiveStorage::Blob.service).to receive(:upload).and_call_original
+
+  def files_holding(bytes, root) = files_under(root).select { File.binread(it).include?(bytes) }
 
   def stored_nodes(document) = document.reload.body.body.fragment.find_all("action-text-attachment")
 

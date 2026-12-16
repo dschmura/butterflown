@@ -15,7 +15,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
 
   def upload_into(project)
     post workspace_project_stored_file_uploads_path(project.workspace, project),
-         params: { blob: { filename: "chart.jpg", byte_size: 1.kilobyte, checksum: "abc123==", content_type: "image/jpeg" } }
+         params: { blob: { filename: "chart.jpg", byte_size: 1.kilobyte, checksum: OpenSSL::Digest::MD5.base64digest("photo bytes"), content_type: "image/jpeg" } }
   end
 
   def ready_elsewhere(project, count)

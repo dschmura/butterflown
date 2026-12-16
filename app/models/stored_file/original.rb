@@ -31,6 +31,20 @@ class StoredFile < ApplicationRecord
 
     def fingerprints = keys.map { |candidate| fingerprint(candidate) }
 
+    # Files holding bytes sealed with a key the app no longer holds. Earlier versions left a refused file its fingerprint and no bytes.
+    # An app with no usable key holds none, so every sealed file counts; sealing still raises.
+    def unreadable_count
+      sealed_bytes = ActiveStorage::Attachment.where(record_type: StoredFile.polymorphic_name, name: %w[upload original])
+                                              .where("active_storage_attachments.record_id = stored_files.id")
+      StoredFile.where.not(original_key_fingerprint: [ nil, *held_fingerprints ]).where(sealed_bytes.arel.exists).count
+    end
+
+    def held_fingerprints
+      fingerprints
+    rescue ActiveRecord::Encryption::Errors::Configuration
+      []
+    end
+
     # Nonce, then tag, then ciphertext. Bound to its record, so it opens under no other stored file.
     def encrypt(bytes, stored_file_id:)
       cipher, nonce = sealing(stored_file_id)

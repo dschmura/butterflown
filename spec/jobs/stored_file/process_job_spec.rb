@@ -31,12 +31,12 @@ RSpec.describe StoredFile::ProcessJob do
     end
   end
 
-  it "seals the original with encrypt_file from the upload's temporary copy, never with the whole-string encrypt" do
-    stored_file, revision = processing_upload
+  it "seals a raw upload from before with encrypt_file from its temporary copy, never with the whole-string encrypt" do
+    stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"))
     allow(StoredFile::Original).to receive(:encrypt_file).and_call_original
     allow(StoredFile::Original).to receive(:encrypt).and_call_original
 
-    described_class.perform_now(stored_file, revision)
+    described_class.perform_now(stored_file, stored_file.revision)
 
     expect(stored_file.reload.state).to eq("ready")
     expect(StoredFile::Original).to have_received(:encrypt_file).with(a_string_matching(/stored_file/), stored_file_id: stored_file.id).once
@@ -55,7 +55,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   it "keeps a PNG with transparency as file.png" do
-    stored_file, revision = processing_upload(fixture_bytes("alpha.png"), declared: "image/png")
+    stored_file, revision = processing_upload(fixture_bytes("alpha.png"))
 
     described_class.perform_now(stored_file, revision)
 
@@ -95,7 +95,7 @@ RSpec.describe StoredFile::ProcessJob do
   describe "a PDF" do
     include QpdfHelpers
 
-    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, declared: "application/pdf", kind: "pdf", **attributes)
+    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, kind: "pdf", **attributes)
 
     it "makes a waiting PDF ready as a cleaned file.pdf, with its original sealed and no sized copies" do
       stored_file, revision = processing_pdf
@@ -149,8 +149,8 @@ RSpec.describe StoredFile::ProcessJob do
     end
 
     it "refuses a PDF past the PDF ceiling on the stored size, even when the declared size was smaller, without cleaning it" do
-      stored_file, revision = processing_pdf
-      stored_file.upload.blob.upload(StringIO.new("%PDF-1.7\n" + ("\0" * StoredFiles.config.pdf[:size])))
+      stored_file, revision = processing_pdf("%PDF-1.7\n" + ("\0" * StoredFiles.config.pdf[:size]))
+      stored_file.upload.blob.update_column(:byte_size, 1)
       allow(StoredFile::PdfCleaning).to receive(:clean).and_call_original
 
       described_class.perform_now(stored_file, revision)
@@ -274,7 +274,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   describe "an SVG whose drawing hits the deadline" do
-    def slow_svg_upload = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>), declared: "image/svg+xml")
+    def slow_svg_upload = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>))
 
     def drawings_stopped_at_the_deadline
       allow(StoredFile::SvgDrawing).to receive(:draw).and_raise(StoredFile::Cleaning::Refused.new(:too_large, deadline: true))

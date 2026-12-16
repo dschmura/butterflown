@@ -13,7 +13,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
   after(:context) { FileUtils.remove_entry(@made_videos) }
 
   def ready_video(name = "phone.mov", **attributes)
-    stored_file, revision = processing_upload(File.binread(File.join(@made_videos, name)), declared: "video/mp4", kind: "video", workspace: create(:workspace), **attributes)
+    stored_file, revision = processing_upload(File.binread(File.join(@made_videos, name)), kind: "video", workspace: create(:workspace), **attributes)
     perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
     stored_file.reload
   end
@@ -31,7 +31,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
     expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, revision + 1)
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
     expect(stored_file.reload).to have_attributes(state: "ready", failure: nil, width: 64, height: 96)
-    expect(stored_file.original.blob).not_to eq(original)
+    expect(stored_file.original.blob).to eq(original)
     expect(StoredFile::VideoCleaning).to have_received(:clean).once
     expect(stored_file.opened_original.read).to eq(File.binread(File.join(@made_videos, "phone.mov")))
   end
@@ -65,6 +65,37 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
     expect(stored_file.reload).to have_attributes(state: "ready", failure: nil)
   end
 
+  def reprocess_under_a_newer_key(stored_file)
+    allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_wrap_original { |held| [ *Array(held.call), "b" * 32 ] }
+    perform_enqueued_jobs { stored_file.reprocess!(by: stored_file.uploader) }
+    stored_file.reload
+  end
+
+  it "seals the original again under the newest key when it holds an older one, and purges the earlier blob" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    earlier = stored_file.original.blob
+
+    reprocess_under_a_newer_key(stored_file)
+
+    expect(stored_file).to have_attributes(state: "ready", original_key_fingerprint: StoredFile::Original.fingerprints.last)
+    expect(stored_file.original.blob).not_to eq(earlier)
+    expect(earlier.service.exist?(earlier.key)).to be(false)
+    expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+  end
+
+  it "keeps the original and the fingerprint of the key that seals it when a newer key's cleaning is refused" do
+    stored_file = ready_stored_file(uploader: create(:user))
+    original = stored_file.original.blob
+    fingerprint = stored_file.original_key_fingerprint
+    allow(StoredFile::Cleaning).to receive(:clean_image).and_raise(StoredFile::Cleaning::Refused.new(:not_cleaned))
+
+    reprocess_under_a_newer_key(stored_file)
+
+    expect(stored_file).to have_attributes(state: "failed", original_key_fingerprint: fingerprint)
+    expect(stored_file.original.blob).to eq(original)
+    expect(stored_file.opened_original.read).to eq(fixture_bytes("gps.jpg"))
+  end
+
   it "refuses a video's reprocess while the user it counts against already has the limit waiting, moving nothing" do
     switch_video_on
     stored_file = ready_video
@@ -84,6 +115,22 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
     stored_file.reprocess!(by: stored_file.uploader)
 
     expect(stored_file.reload.state).to eq("processing")
+  end
+
+  it "refuses a failed file that holds only a raw upload, moving nothing" do
+    stored_file = hold_raw_upload_from_before(create(:stored_file, state: "failed", failure: "not_cleaned"))
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotReprocessable, /no original or sealed upload/)
+
+    expect(stored_file.reload).to have_attributes(state: "failed", revision: stored_file.revision)
+  end
+
+  it "refuses a file being prepared whose upload is sealed, moving nothing" do
+    stored_file = StoredFile.create_sealed!(StringIO.new(fixture_bytes("gps.jpg")), kind: "image", state: "processing", uploader: create(:user))
+
+    expect { stored_file.reprocess!(by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotReprocessable, /not ready or failed/)
+
+    expect(stored_file.reload).to have_attributes(state: "processing", revision: 0)
   end
 
   it "refuses a file being prepared, and one with no original, moving nothing" do
@@ -151,7 +198,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
   it "keeps the later of two posters when the earlier one is ready first" do
     switch_video_on
     stored_file = ready_video
-    earlier, later = 2.times.map { processing_upload(fixture_bytes("alpha.png"), declared: "image/png", parent: stored_file, slot: "poster", uploader: stored_file.uploader).first }
+    earlier, later = 2.times.map { processing_upload(fixture_bytes("alpha.png"), parent: stored_file, slot: "poster", uploader: stored_file.uploader).first }
 
     earlier.process(earlier.revision)
     later.process(later.revision)
@@ -216,7 +263,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
 
   it "cleans a video again with the picture the owner picks" do
     switch_video_on
-    stored_file, revision = processing_upload(two_pictures, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(two_pictures, kind: "video", workspace: create(:workspace))
     stored_file.process(revision)
 
     perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.reload.pick_track!("video", 1, by: stored_file.uploader) }

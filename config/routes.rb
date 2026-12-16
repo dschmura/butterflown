@@ -176,6 +176,10 @@ Rails.application.routes.draw do
 
   resource :code_of_conduct, only: %i[show update], path: "code-of-conduct"
 
+  # The editor sends a declared file's bytes here. Rails' log filters the token in the query string; a proxy's request log
+  # doesn't, so it works for the uploader alone and for an hour (#916).
+  put "files/upload" => "stored_files/uploads#update", as: :stored_file_upload
+
   # A stored file by its signed id; who may see it is its holder's answer. See /docs/developer/stored-files.
   resources :stored_files, path: "files", only: :show do
     resource :original, only: :show, module: :stored_files
@@ -230,5 +234,5 @@ Rails.application.routes.draw do
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
-  get "up" => "rails/health#show", as: :rails_health_check
+  get "up" => "health#show", as: :rails_health_check
 end

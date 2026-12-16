@@ -7,6 +7,9 @@ class DirectUploadsController < ApplicationController
   # request; the disk service needs it to mint the signed upload URL.
   include ActiveStorage::SetCurrent
 
+  # An MD5 in base64, as the stock client sends it. Bytes are held to the declared size and checksum, so both must be usable.
+  CHECKSUM = %r{\A[A-Za-z0-9+/]{22}==\z}
+
   rate_limit to: StoredFile::NewFileBudget::LIMIT, within: StoredFile::NewFileBudget::WINDOW, scope: StoredFile::NewFileBudget::SCOPE,
     by: -> { Current.user&.id || request.remote_ip },
     with: -> { render json: { error: t("direct_uploads.rate_limited") }, status: :too_many_requests }
@@ -19,9 +22,9 @@ class DirectUploadsController < ApplicationController
       return render json: { error: t("direct_uploads.too_large", max: max_size_for_humans) },
                     status: :unprocessable_content
     end
+    return render json: { error: t("direct_uploads.not_described") }, status: :unprocessable_content unless described?
 
-    blob = ActiveStorage::Blob.create_before_direct_upload!(**blob_args)
-    render json: direct_upload_json(blob)
+    render json: accepted_upload_json
   end
 
   private
@@ -31,6 +34,8 @@ class DirectUploadsController < ApplicationController
 
   def max_byte_size = 0
 
+  def described? = blob_args[:byte_size].to_s.match?(/\A\d+\z/) && blob_args[:checksum].to_s.match?(CHECKSUM)
+
   # Params/JSON shapes mirror ActiveStorage::DirectUploadsController exactly,
   # so the stock @rails/activestorage DirectUpload client (used by Lexxy)
   # needs no changes.
@@ -38,6 +43,8 @@ class DirectUploadsController < ApplicationController
     @blob_args ||= params.expect(blob: [ :filename, :byte_size, :checksum, :content_type, metadata: {} ])
                          .to_h.symbolize_keys
   end
+
+  def accepted_upload_json = direct_upload_json(ActiveStorage::Blob.create_before_direct_upload!(**blob_args))
 
   def direct_upload_json(blob)
     blob.as_json(root: false, methods: :signed_id).merge(direct_upload: {

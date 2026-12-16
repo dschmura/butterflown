@@ -54,11 +54,9 @@ class StoredFile::RehomeOriginalsJob < ApplicationJob
     raise NotRehomed, "its bytes are not an image" unless StoredFile::Cleaning.image_bytes?(bytes)
 
     crop = blob.metadata["crop"]
-    stored_file = StoredFile.create!(holder:, uploader: (holder if holder.is_a?(User)), workspace: (holder if holder.is_a?(Workspace)),
-                                     kind: "image", state: "processing", edits: crop.is_a?(Hash) ? { "crop" => crop } : {},
-                                     details: { "rehomed_from_blob_id" => blob.id },
-                                     upload: { io: bytes, filename: "upload", content_type: blob.content_type,
-                                               identify: false, metadata: { identified: true, analyzed: true } })
+    stored_file = StoredFile.create_sealed!(bytes, holder:, uploader: (holder if holder.is_a?(User)), workspace: (holder if holder.is_a?(Workspace)),
+                                                   kind: "image", state: "processing", edits: crop.is_a?(Hash) ? { "crop" => crop } : {},
+                                                   details: { "rehomed_from_blob_id" => blob.id })
     StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
     stored_file
   end
