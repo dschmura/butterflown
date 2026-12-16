@@ -11,10 +11,8 @@ module StoredFileFixtures
     stored_file.reload
   end
 
-  # A type declared for the bytes means a raw upload from before: a sealed one declares nothing.
-  def processing_upload(bytes = fixture_bytes("gps.jpg"), declared: nil, **attributes)
-    stored_file = FactoryBot.create(:stored_file, **attributes)
-    declared ? hold_raw_upload_from_before(stored_file, bytes, declared:) : stored_file.seal_upload!(StringIO.new(bytes))
+  def processing_upload(bytes = fixture_bytes("gps.jpg"), **attributes)
+    stored_file = FactoryBot.create(:stored_file, **attributes).seal_upload!(StringIO.new(bytes))
     [ stored_file, stored_file.begin_processing! ]
   end
 
