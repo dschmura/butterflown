@@ -4,6 +4,51 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.16
+
+### Changed
+
+- Taking a large editor upload holds the database lock for less time: its checksum is read before the lock.
+- For a fork's own code: `create!` or `update!` with a raw `upload:` on a stored file is now refused. Use `StoredFile.create_sealed!`, or `seal_upload!` on a saved one; both encrypt the file before it's stored.
+- Files added in the editor now pass through the app's own server, even when they're stored in a bucket. If a proxy stands in front of the app, it must allow your largest upload and the time it takes to send.
+- An upload to an app run from the shipped image may now take up to 15 minutes to arrive, instead of 30 seconds. An app behind Kamal's own proxy wasn't cut off at 30 seconds, since that proxy collects a request before passing it on.
+- If you roll back, the old version refuses uploads that are still waiting or being prepared, and people must send them again. Let the stored files queues empty before you roll back.
+- For a fork's own code: `attach_poster` and `attach_cover` on a stored file now take an open picture file, not a blob.
+- For a fork's own code: writing that names a logo the writer can see is now refused with `:file_not_copyable`. It was `:file_not_visible`.
+
+### Fixed
+
+- For a fork's own code: changing an avatar, a workspace logo or a project logo inside a transaction of your own no longer loses the earlier picture or its original when that transaction rolls back or storage refuses the new one.
+- For a fork's own code: `bin/rails action_text:clear_filename_alts` also cleans encrypted rich text, which it used to skip without a word. If you already ran it and your app encrypts any rich text, run it again.
+- For a fork's own code: a model that writes files into encrypted rich text (`has_rich_text :notes, encrypted: true`) can be saved again with its files in place. The second save was refused with `:file_not_visible`, files taken out of the text were never removed, and other writing couldn't copy them. Files taken out of the text before this fix are still held, because the app can't tell them from files the model holds on purpose; remove one with `stored_file.release!`.
+- A refused file's upload no longer stays in storage when the app crashes before deleting it: the hourly sweep removes it.
+- When storage refuses an upload to a record's file slot or a video's poster, because the disk is full for example, nothing of it is kept. It used to leave an empty file behind, which counted toward the videos you can have waiting for two days.
+- A file whose cleaning job was lost is queued once more after two days. Before, it was marked failed and its upload deleted.
+- Saving a document at the moment one of its older images is being moved into a stored file no longer loses the image. The save asks you to reload the page and save again.
+- `bin/sync` picks up where it stopped after a failed push or a PR that didn't open, instead of starting the merge over and dropping the conflicts you resolved.
+
+### Added
+
+- For a fork's own code: `RichTextImage.editor_address` sets the address the editor draws an older image from, when your app serves those images from a route of its own. That route must check who may see the image. See [The address the editor uses for older images](/docs/developer/rich-text-images#the-address-the-editor-uses-for-older-images).
+- For a fork's own code: a model that includes `WritesRichTextFiles` has its older images moved into stored files, by the daily `StoredFile::RehomeJob` or when its text is next saved. `rehoming_workspace`, `rehoming_neighbours` and `rehomed_uploader` say where they go, who else may share them and who uploaded them. Before you deploy, check that the model answers `stored_file_visible_to?`. The default shows a file to its uploader alone, and a moved image has none. See [Files from before stored files](/docs/developer/stored-files#files-from-before-stored-files).
+- For a fork's own code: `StoredFile::RehomeJob` saves the rich text and no longer the document holding it, so a document's `updated_at` stays as it was. Key cached text on the rich text. The errors it reports are now `StoredFile::RehomeJob::Failed`, with a `record_type` and `record_id` in place of `document_id`.
+- A page open on a document shows its older images and PDFs as soon as they have been moved, without a reload.
+- For a fork's own code: `stored_file.remove_original!` removes a file's original and keeps the cleaned file. It also removes the originals of its poster and cover. Your code decides who may call it.
+- For a fork's own code: a model of its own that writes rich text with files needs a `file_original_removed` message beside the others it copied from the document's. See [Images in a Rich-Text Field](/docs/developer/rich-text-images).
+- The log says how long each stored file took to encrypt and to clean, with its id, kind and size. See [If cleaning gets too slow](/docs/developer/stored-files#if-cleaning-gets-too-slow).
+- `bin/rails stored_files:check_keys` refuses while a stored file's upload or original was sealed with a key the app no longer has, and lists the files. Run it on the server, since it counts the database it runs against. `bin/rails deploy:check` refuses too when it runs in production, and only warns elsewhere.
+- A file refused because the app no longer has its key keeps its encrypted upload instead of losing it. Put the key back, run `stored_files:check_keys` to list those files, then clean each again from a console with `stored_file.reprocess!(by: stored_file.owner)`.
+- `/up` logs an error when a stored file's upload or original was sealed with a key the app no longer has, and answers 503 for it when `unreadable_originals_fail_health_check` is on in `config/stored_files.yml`.
+- For a fork's own code: a model holding stored files decides who may copy them into other writing, by overriding `stored_file_copyable_by?(user, stored_file)`. By default, whoever can see a document may still copy its figures. See [Who may copy a file](/docs/developer/stored-files#who-may-copy-a-file).
+- For a fork's own code: a model of its own that writes rich text with files needs a `file_not_copyable` message beside the others it copied from the document's. See [Images in a Rich-Text Field](/docs/developer/rich-text-images).
+
+### Security
+
+- A file added in the editor is encrypted before it's stored, not only once its document is saved and the file is cleaned.
+- More uploads are encrypted before they're stored, not only once they've been cleaned: files added to a record's file slot, project logos, the originals of avatars and workspace logos, video posters and recording covers, and files brought over from before stored files.
+- Thruster 0.1.29 is built on Go 1.27.5 and x/net 0.65.0, which clears the five Go CVEs the image scan found in 0.1.28's binary.
+- The shipped image refuses a request body over 1 GB (Thruster's `MAX_REQUEST_BODY`). Raise it in the `Dockerfile` if your app takes larger files.
+
 ## v2026.12.15-2
 
 ### Added
