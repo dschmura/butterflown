@@ -8,7 +8,7 @@ class DeployCheck
   STATUS_MARKS = { set: "✓", missing: "✗", conflict: "✗", placeholder: "⚠", optional_unset: "○", uncheckable: "–", unknown: "?" }.freeze
   HOME_LABELS = { "env" => "deploy.yml env", "credentials" => "credentials", "kamal_secret" => "Kamal secret", "dns" => "DNS", "dashboard" => "dashboard" }.freeze
   INPUTS_PAGE = "/docs/developer/required-production-config"
-  ORIGINALS_REFUSAL = "Stored file originals in the %<environment>s database sealed with a key this app no longer has: %<count>d. " \
+  ORIGINALS_REFUSAL = "Stored files in the %<environment>s database whose upload or original was sealed with a key this app no longer has: %<count>d. " \
                       "They cannot be opened again. Put the old key back in active_record_encryption.primary_key before deploying."
 
   def initialize(root:, destination: nil, compact: false, unreadable_originals: -> { StoredFile::Original.unreadable_count })
