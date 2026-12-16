@@ -8,9 +8,7 @@ RSpec.describe Document do
   def document_in(project) = create(:resource, project:).resourceable
 
   def waiting_upload(uploader:, workspace:)
-    stored_file = create(:stored_file, uploader:, workspace:)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
-    stored_file
+    create(:stored_file, uploader:, workspace:).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
   # The node as Lexxy posts it, with the editor's own url, filename, size and dimensions.
@@ -105,7 +103,7 @@ RSpec.describe Document do
       project = create(:project)
       document = document_in(project)
       upload = create(:stored_file, kind: "pdf", uploader: project.created_by, workspace: project.workspace)
-      upload.upload.attach(io: StringIO.new("%PDF-1.7\n"), filename: "upload", content_type: "application/pdf")
+      upload.seal_upload!(StringIO.new("%PDF-1.7\n"))
       node = %(<action-text-attachment sgid="#{upload.attachable_sgid}" content-type="application/pdf" url="/files/preview" filename="minutes.pdf" filesize="2048" caption="Minutes"></action-text-attachment>)
 
       document.write(node, by: project.created_by, workspace: project.workspace)
@@ -119,7 +117,7 @@ RSpec.describe Document do
       project = create(:project)
       document = document_in(project)
       source = create(:stored_file, kind: "pdf", workspace: project.workspace, holder: document_in(project))
-      source.upload.attach(io: StringIO.new(sample_pdf), filename: "upload", content_type: "application/pdf")
+      source.seal_upload!(StringIO.new(sample_pdf))
       source.process(source.begin_processing!)
       node = %(<action-text-attachment sgid="#{source.attachable_sgid}" content-type="application/pdf"></action-text-attachment>)
 
@@ -225,7 +223,7 @@ RSpec.describe Document do
         document = document_in(project)
         other = document_in(project)
         source = ready_stored_file(workspace: project.workspace, holder: other)
-        copy = source.copy_for(holder: document, workspace: project.workspace)
+        copy = source.copy_for(holder: document, workspace: project.workspace, by: create(:user))
 
         document.write("<p>No figure</p>", by: project.created_by, workspace: project.workspace)
 
@@ -286,7 +284,7 @@ RSpec.describe Document do
       it "counts only new copies, never the copies the document already holds" do
         project = create(:project)
         document = document_in(project)
-        held = copyable_files(1, project:).sole.copy_for(holder: document, workspace: project.workspace)
+        held = copyable_files(1, project:).sole.copy_for(holder: document, workspace: project.workspace, by: create(:user))
         clear_enqueued_jobs
         html = ([ held ] + copyable_files(20, project:)).map { |stored_file| figure(stored_file.attachable_sgid) }.join
 
@@ -295,6 +293,83 @@ RSpec.describe Document do
         expect(document.errors).to be_empty
         expect(document.stored_files.count).to eq(21)
         expect(StoredFile::ProcessJob).to have_been_enqueued.exactly(20).times
+      end
+    end
+
+    describe "copying a video" do
+      def copyable_video(project:)
+        video = create(:stored_file, kind: "video", uploader: create(:user), workspace: project.workspace, holder: document_in(project), state: "ready",
+                                     original_content_type: "video/mp4")
+        video.original.attach(io: StringIO.new(StoredFile::Original.encrypt("video bytes", stored_file_id: video.id)), **StoredFile::Original::STORED_AS)
+        video
+      end
+
+      def videos_waiting(user, count) = count.times { create(:stored_file, kind: "video", uploader: user, state: "processing") }
+
+      it "names the writer as the one who made each copy, keeping the source's uploader" do
+        project = create(:project)
+        document = document_in(project)
+        source = copyable_video(project:)
+
+        document.write(figure(source.attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(document.stored_files.sole).to have_attributes(copied_by: project.created_by, uploader: source.uploader, kind: "video")
+      end
+
+      it "refuses a writer with the limit of videos waiting another pasted video, copying, enqueuing and saving nothing" do
+        project = create(:project)
+        document = document_in(project)
+        videos_waiting(project.created_by, StoredFile::VIDEOS_WAITING_LIMIT)
+        html = figure(copyable_video(project:).attachable_sgid)
+
+        document.write(html, by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors.details[:body]).to eq([ { error: :videos_waiting, count: StoredFile::VIDEOS_WAITING_LIMIT } ])
+        expect(document.errors.messages_for(:body)).to eq([ I18n.t("activerecord.errors.models.document.attributes.body.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT) ])
+        expect(document.stored_files).to be_empty
+        expect(document.reload.body.to_plain_text).to eq("Default content")
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "counts each video copy it makes in one save, refusing the one past the limit" do
+        project = create(:project)
+        document = document_in(project)
+        html = Array.new(StoredFile::VIDEOS_WAITING_LIMIT + 1) { figure(copyable_video(project:).attachable_sgid) }.join
+
+        document.write(html, by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors.details[:body]).to eq([ { error: :videos_waiting, count: StoredFile::VIDEOS_WAITING_LIMIT } ])
+        expect(document.stored_files).to be_empty
+      end
+
+      it "still raises a copy refused for any other reason, never answering it as the video cap" do
+        project = create(:project)
+        document = document_in(project)
+        html = figure(copyable_video(project:).attachable_sgid)
+        refused = StoredFile.new.tap { it.errors.add(:kind, :inclusion) }
+        allow(StoredFile).to receive(:create!).and_raise(ActiveRecord::RecordInvalid.new(refused))
+
+        expect { document.write(html, by: project.created_by, workspace: project.workspace) }.to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it "still raises the document's own refusal to save" do
+        project = create(:project)
+        document = document_in(project)
+        allow(document).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(document))
+
+        expect { document.write(figure(copyable_video(project:).attachable_sgid), by: project.created_by, workspace: project.workspace) }
+          .to raise_error(ActiveRecord::RecordInvalid)
+      end
+
+      it "gives the writer's new-file budget back when it refuses the copies" do
+        project = create(:project)
+        document = document_in(project)
+        videos_waiting(project.created_by, StoredFile::VIDEOS_WAITING_LIMIT)
+        allow(StoredFile::NewFileBudget).to receive(:give_back).and_call_original
+
+        document.write(figure(copyable_video(project:).attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(StoredFile::NewFileBudget).to have_received(:give_back).with(project.created_by, 1)
       end
     end
 
@@ -333,6 +408,17 @@ RSpec.describe Document do
         expect(StoredFile::ProcessJob).not_to have_been_enqueued
       end
 
+      it "says a file the writer can't see isn't visible, never that its original was removed" do
+        project = create(:project)
+        document = document_in(project)
+        unseen = ready_stored_file(workspace: project.workspace, holder: document_in(create(:project, workspace: project.workspace)))
+        unseen.remove_original!
+
+        document.write(figure(unseen.attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors.details[:body]).to eq([ { error: :file_not_visible } ])
+      end
+
       it "refuses an upload another save claims first, claiming, copying and releasing nothing" do
         project = create(:project)
         document = document_in(project)
@@ -365,10 +451,42 @@ RSpec.describe Document do
 
         document.write(figure(logo.attachable_sgid), by: project.created_by, workspace: project.workspace)
 
-        expect(document.errors.details[:body]).to include({ error: :file_not_visible })
+        expect(document.errors.details[:body]).to include({ error: :file_not_copyable })
         expect(document.reload.body.to_plain_text).to eq("Default content")
         expect(document.stored_files).to be_empty
         expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "refuses a file another document holds whose original was removed, ready or being cleaned again, saving and copying nothing" do
+        project = create(:project)
+        document = document_in(project)
+        ready, cleaning = Array.new(2) { ready_stored_file(workspace: project.workspace, holder: document_in(project), uploader: project.created_by) }
+        cleaning.reprocess!(by: project.created_by)
+        [ ready, cleaning ].each(&:remove_original!)
+        clear_enqueued_jobs
+
+        refused = [ [ ready ], [ cleaning ], [ ready, cleaning ] ].map do |removed|
+          Document.find(document.id).write(removed.map { figure(it.attachable_sgid) }.join, by: project.created_by, workspace: project.workspace)
+        end
+
+        expect(refused.map { it.errors.details[:body] }).to all(eq([ { error: :file_original_removed } ]))
+        expect(refused.first.errors.messages_for(:body)).to eq([ "A file you added can no longer be copied. Remove it, or upload it yourself, then save again." ])
+        expect(document.reload.body.to_plain_text).to eq("Default content")
+        expect(document.stored_files).to be_empty
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "keeps a figure the document holds itself after its original is removed" do
+        project = create(:project)
+        document = document_in(project)
+        held = ready_stored_file(workspace: project.workspace, holder: document, uploader: project.created_by)
+        document.update!(body: figure(held.attachable_sgid))
+        held.remove_original!
+
+        document.write(figure(held.attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors).to be_empty
+        expect(document.stored_files.reload).to eq([ held ])
       end
 
       it "refuses a file another document holds that is not ready to copy, saving and copying nothing" do
@@ -712,6 +830,76 @@ RSpec.describe Document do
           expect(document.reload.stored_files).to eq([ processing ])
           expect(processing.reload.state).to eq("processing")
         end
+      end
+
+      # The new-file budget is spent last before the write takes its lock, so what runs there runs between its read and its lock.
+      def once_read_before_the_lock(&block)
+        allow(StoredFile::NewFileBudget).to receive(:spend).once.and_wrap_original do |spend, *args|
+          block.call
+          spend.call(*args)
+        end
+      end
+
+      it "refuses a save the job and the purge overtake, losing neither text nor file and giving the budget back, and takes the next one" do
+        project = create(:project)
+        document, posted = legacy_body_in(project, legacy_blob_upload)
+        StoredFile::RehomeJob.perform_now
+        stored_file = document.stored_files.sole
+        pasted = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: document_in(project))
+        posted += figure(pasted.attachable_sgid)
+        once_read_before_the_lock { rehome_until_purged }
+        allow(StoredFile::NewFileBudget).to receive(:give_back).and_call_original
+
+        refused = Document.find(document.id).write("<p>Edited</p>#{posted}", by: project.created_by, workspace: project.workspace)
+
+        aggregate_failures do
+          expect(refused.errors.details[:body]).to eq([ { error: :file_changed } ])
+          expect(StoredFile::NewFileBudget).to have_received(:give_back).with(project.created_by, 1)
+          expect(document.reload.body.to_plain_text).to include("Quarterly notes")
+          expect(stored_nodes(document).map { it["sgid"] }).to eq([ stored_file.attachable_sgid ])
+          expect(stored_file.reload).to have_attributes(state: "ready", holder: document)
+        end
+
+        allow(StoredFile::NewFileBudget).to receive(:spend).and_call_original
+        saved = Document.find(document.id).write("<p>Edited</p>#{posted}", by: project.created_by, workspace: project.workspace)
+
+        expect(saved.errors).to be_empty
+        expect(document.reload.body.to_plain_text).to include("Edited")
+        expect(document.stored_files.count).to eq(2)
+        expect(stored_nodes(document).first["sgid"]).to eq(stored_file.attachable_sgid)
+      end
+
+      it "keeps the file when the job overtakes a save and the old blob is not purged yet, and once it would be" do
+        project = create(:project)
+        document, posted = legacy_body_in(project, legacy_blob_upload)
+        StoredFile::RehomeJob.perform_now
+        stored_file = document.stored_files.sole
+        once_read_before_the_lock do
+          stored_file.reload.process(stored_file.revision)
+          StoredFile::RehomeJob.perform_now
+        end
+
+        written = Document.find(document.id).write("<p>Edited</p>#{posted}", by: project.created_by, workspace: project.workspace)
+        perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
+
+        aggregate_failures do
+          expect(written.errors).to be_empty
+          expect(document.reload.body.to_plain_text).to include("Edited")
+          expect(stored_file.reload).to have_attributes(state: "ready", holder: document)
+          expect(stored_nodes(document).sole["sgid"]).to satisfy { GlobalID::Locator.locate_signed(it, for: ActionText::Attachable::LOCATOR_NAME) }
+        end
+      end
+
+      it "looks up old blobs only on a save whose nodes name one" do
+        project = create(:project)
+        with_blob, posted = legacy_body_in(project, legacy_blob_upload)
+        without = document_in(project)
+
+        reads = { with_blob => posted, without => "<p>Edited</p>" }.map do |document, html|
+          count_selects_touching('FROM "active_storage_blobs"') { document.write(html, by: project.created_by, workspace: project.workspace) }
+        end
+
+        expect(reads).to match([ be_positive, 0 ])
       end
 
       it "refuses a node naming a blob its saved body does not embed and no file it holds came from, releasing nothing" do

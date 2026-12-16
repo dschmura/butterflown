@@ -1,4 +1,9 @@
 Rails.application.routes.draw do
+  # A holder's route into one of its file slots: `concerns :holds_files, controller: "…"`, a controller including UploadsToSlot.
+  concern :holds_files do |options|
+    resource :slot_upload, **options, path: "slots/:slot", only: :create
+  end
+
   passwords = Rails.configuration.x.authentication.passwords == :enabled
 
   mount Markdowndocs::Engine, at: "/docs"
@@ -14,6 +19,13 @@ Rails.application.routes.draw do
   # Test-only harness exercising every form-draft field archetype (the real
   # adoption forms are text-only). Controller lives in spec/support/harness.
   resource :draft_harness, only: %i[show create], controller: "draft_harness" if Rails.env.test?
+
+  # Test-only holder of file slots (spec/support/test_holders.rb), standing in for a fork's own.
+  scope "/test_holders/:workspace_slug" do
+    get "test_holders/:id", to: "test_holders#slots_page", as: :test_holder
+    resources(:test_holders, only: []) { concerns :holds_files, controller: "test_holder_slot_uploads" }
+    resources(:test_loose_holders, path: "loose_holders", only: []) { concerns :holds_files, controller: "test_loose_holder_slot_uploads" }
+  end if Rails.env.test?
 
   resource :session, except: (passwords ? [] : [ :create ]) do
     scope module: :sessions do
@@ -278,11 +290,16 @@ Rails.application.routes.draw do
 
   resource :code_of_conduct, only: %i[show update], path: "code-of-conduct"
 
+  # The editor sends a declared file's bytes here. Rails' log filters the token in the query string; a proxy's request log
+  # doesn't, so it works for the uploader alone and for an hour (#916).
+  put "files/upload" => "stored_files/uploads#update", as: :stored_file_upload
+
   # A stored file by its signed id; who may see it is its holder's answer. See /docs/developer/stored-files.
   resources :stored_files, path: "files", only: :show do
     resource :original, only: :show, module: :stored_files
     resource :preview, only: :show, module: :stored_files
     resource :details, only: %i[show update], module: :stored_files
+    resource :poster, only: :create, module: :stored_files
   end
 
   resource :onboarding, only: %i[show update]
@@ -329,7 +346,7 @@ Rails.application.routes.draw do
   # the fork-owned config/routes/app.rb. See /docs/developer/forking.
   draw(:app)
 
-  # /up: Rails' health check for Kamal and uptime monitors (200 once booted, else 500), also 503 while a photo
+  # /up: Rails' health check for Kamal and uptime monitors (200 once booted, else 500), also 503 while an
   # original's key is gone (HealthController, /docs/developer/memories).
   get "up" => "health#show", as: :rails_health_check
 end

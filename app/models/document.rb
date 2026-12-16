@@ -12,6 +12,10 @@ class Document < ApplicationRecord
   # A document holds files for its body alone, including re-homed ones whose node still names a blob.
   def stored_file_in_rich_text?(_stored_file) = true
 
+  def rehoming_workspace = resource&.project&.workspace
+
+  def rehoming_neighbours(workspace) = [ Document.joins(resource: :project).where(projects: { workspace_id: workspace.id }) ]
+
   def self.preload_stored_file_visibility(documents)
     ActiveRecord::Associations::Preloader.new(records: documents, associations: { resource: { project: :workspace } }).call
   end

@@ -86,6 +86,33 @@ RSpec.describe "AAA teardown audit", type: :system do
     expect(page.evaluate_script("document.documentElement.hasAttribute('aria-busy')")).to be(false)
   end
 
+  # Turbo swaps a busy frame for a new one mid-load; this does it without pause, so a check holding a node loses it.
+  def swap_a_busy_element(from:, till:)
+    page.execute_script(<<~JS)
+      const channel = new MessageChannel();
+      const end = performance.now() + #{till};
+      const swap = () => {
+        document.getElementById("axe-busy-swap")?.remove();
+        if (performance.now() > end) return;
+        const busy = document.createElement("div");
+        busy.id = "axe-busy-swap";
+        busy.setAttribute("aria-busy", "true");
+        document.body.appendChild(busy);
+        channel.port2.postMessage(null);
+      };
+      channel.port1.onmessage = swap;
+      setTimeout(swap, #{from});
+    JS
+  end
+
+  it "keeps waiting when a busy element is swapped for another while it looks" do
+    visit new_session_path
+    swap_a_busy_element(from: 50, till: 600)
+
+    expect(wait_for_turbo_to_settle).to be(true)
+    expect(page).to have_no_css("#axe-busy-swap", visible: :all, wait: 0)
+  end
+
   it "gives up on work that never settles and lets the audit report it" do
     visit new_session_path
     page.execute_script("document.documentElement.setAttribute('aria-busy', 'true')")

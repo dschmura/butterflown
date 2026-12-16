@@ -8,25 +8,31 @@ class DeployCheck
   STATUS_MARKS = { set: "✓", missing: "✗", conflict: "✗", placeholder: "⚠", optional_unset: "○", uncheckable: "–", unknown: "?" }.freeze
   HOME_LABELS = { "env" => "deploy.yml env", "credentials" => "credentials", "kamal_secret" => "Kamal secret", "dns" => "DNS", "dashboard" => "dashboard" }.freeze
   INPUTS_PAGE = "/docs/developer/required-production-config"
+  ORIGINALS_REFUSAL = "Stored files in the %<environment>s database whose upload or original was sealed with a key this app no longer has: %<count>d. " \
+                      "They can't be opened until that key is back in active_record_encryption.primary_key, listed before the newest. " \
+                      "If it's lost for good: /docs/developer/stored-files (Processing)."
+  ORIGINALS_ELSEWHERE = "A deploy doesn't use this database: run bin/rails stored_files:check_keys on the server to count production's."
 
-  ORIGINALS_REFUSAL = "Photo originals encrypted with a key this app no longer has: %<count>d. They cannot be read again. " \
+  PHOTO_ORIGINALS_REFUSAL = "Photo originals encrypted with a key this app no longer has: %<count>d. They cannot be read again. " \
     "Restore the old key to active_record_encryption.primary_key before deploying."
 
-  # unreadable_originals: how many photo originals this environment's database holds under a key its credentials
-  # no longer have (/docs/developer/memories).
-  def initialize(root:, destination: nil, compact: false, unreadable_originals: -> { MemoryResource::Photo::Original.unreadable_count })
+  def initialize(root:, destination: nil, compact: false, production: Rails.env.production?, unreadable_originals: -> { StoredFile::Original.unreadable_count },
+                 unreadable_photo_originals: -> { MemoryResource::Photo::Original.unreadable_count })
     @root = Pathname(root)
     @destination = destination.presence
     @compact = compact
+    @production = production
+    @unreadable_photo_originals = unreadable_photo_originals
     @unreadable_originals = unreadable_originals
   end
 
   def refusals
-    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal, originals_refusal ].compact.uniq
+    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal, photo_originals_refusal,
+                                                                (originals_problem if @production) ].compact.uniq
   end
 
   def warnings
-    @warnings ||= unreadable_deploy ? [] : [ *containers.flat_map(&:warnings), servers_warning, backup_volume_warning ].compact.uniq
+    @warnings ||= unreadable_deploy ? [] : [ *containers.flat_map(&:warnings), servers_warning, backup_volume_warning, originals_warning ].compact.uniq
   end
 
   def run(output = $stdout)
@@ -42,9 +48,9 @@ class DeployCheck
   private
 
   # A database this environment can't reach, or one not migrated yet, holds no originals to lose.
-  def originals_refusal
-    count = @unreadable_originals.call
-    format(ORIGINALS_REFUSAL, count: count) if count.positive?
+  def photo_originals_refusal
+    count = @unreadable_photo_originals.call
+    format(PHOTO_ORIGINALS_REFUSAL, count:) if count.positive?
   rescue ActiveRecord::ActiveRecordError
     nil
   end
@@ -103,6 +109,20 @@ class DeployCheck
     @containers = []
     @unreadable_deploy = "Deploy check failed: Kamal can't read this deploy: #{e.message.strip}\n\n" \
       "bin/kamal deploy stops on the same thing. Details: /docs/developer/deployment"
+  end
+
+  def originals_warning
+    return if @production
+
+    originals_problem&.then { "#{it} #{ORIGINALS_ELSEWHERE}" }
+  end
+
+  # Counts the database this runs against only; one it can't reach, or hasn't migrated yet, is no problem.
+  def originals_problem
+    count = @unreadable_originals.call
+    format(ORIGINALS_REFUSAL, environment: Rails.env, count:) if count.positive?
+  rescue ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished
+    nil
   end
 
   def proxy_refusal

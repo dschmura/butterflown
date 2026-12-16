@@ -22,6 +22,7 @@ RSpec.describe "Code smell: memory photos are served through visibility" do
     "app/models/rich_text_image.rb" => "a project document's older image; the stock routes refuse any memory blob (RefusesMemoryPhotoBlobs)",
     "app/models/stored_file.rb" => "a stored file's own signed id",
     "app/models/stored_file/rehoming.rb" => "moves project documents' older blobs into stored files",
+    "app/views/stored_files/_video_player.html.erb" => "plays a stored video, checked by its holder; a memory holds none",
     "app/views/stored_files/_stored_file.html.erb" => "draws a stored file, never a memory photo",
     "app/views/stored_files/details/show.html.erb" => "a stored file's details, checked by its holder",
     "app/views/workspaces/projects/resources/types/_document_form.html.erb" => "a project document's editor"

@@ -173,6 +173,38 @@ RSpec.describe "Workspace Settings", type: :request do
       end
     end
 
+    describe "file types the app turned off" do
+      it "leaves a file type the app turned off out of the form, keeping the workspace's limits for it" do
+        workspace = create(:workspace, file_limits: { "video" => { "size" => 5.megabytes } })
+        sign_in_as_owner_of(workspace)
+        get edit_workspace_settings_path(workspace)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("input[name='workspace[file_limits][video][size_mb]']")).to be_nil
+        expect(page.at_css("input[name='workspace[file_limits][pdf][size_mb]']")).to be_present
+        patch workspace_settings_path(workspace), params: { workspace: { file_limits: { pdf: { size_mb: "2" } } } }
+        expect(workspace.reload.file_limits).to eq({ "video" => { "size" => 5.megabytes }, "pdf" => { "size" => 2.megabytes } })
+      end
+
+      it "shows no caption row while captions cannot be uploaded" do
+        workspace = create(:workspace)
+        sign_in_as_owner_of(workspace)
+        get edit_workspace_settings_path(workspace)
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("input[name='workspace[file_limits][caption][size_mb]']")).to be_nil
+        expect(page.at_css("input[name='workspace[file_limits][caption][enabled]']")).to be_nil
+        expect(page.at_css("input[name='workspace[file_limits][audio][size_mb]']")).to be_present
+      end
+
+      it "shows the file type once the app turns it on" do
+        workspace = create(:workspace)
+        sign_in_as_owner_of(workspace)
+        video_on = StoredFiles.config.deep_dup.tap { it.video.enabled = true }
+        allow(StoredFiles).to receive(:config).and_return(video_on)
+        get edit_workspace_settings_path(workspace)
+        expect(Nokogiri::HTML(response.body).at_css("input[name='workspace[file_limits][video][size_mb]']")).to be_present
+      end
+    end
+
     describe "PATCH with invalid params" do
       it "returns unprocessable entity for zero max_members" do
         workspace = create(:workspace)

@@ -48,8 +48,31 @@ The attachment guard (`spec/code_smells/attachments_are_validated_spec.rb`, see 
 
 - `config/initializers/hotcell.rb` is the only switch. It registers the `active_storage` cell and, when `HOTCELL_ROOT` is set, points `variant_processor` and `analyzers` at the Hot Cell classes and sets `previewers` to `[]`. No environment file mentions Hot Cell. In production with the cell off, it also logs a warning that uploads are processed in the web process.
 - `hotcell/` is the cell image: `Dockerfile`, `Gemfile` and `Gemfile.lock`, `config.rb` (limits) and `operations/` (what the cell serves). It installs libvips, libheif's HEVC and AV1 decoders, `exiftool`, `qpdf` and `librsvg2-2` by name and nothing else, and its build fails unless libvips registers its HEIF loader and decodes a sample AVIF and a sample HEIC.
+- `hotcell/media/` is the media cell's image, built from the same `hotcell/` context: its own `Dockerfile`, `config.rb` and `operations/` ([The media cell](#the-media-cell)).
 - A failed variant answers its image request instead of raising: a permanent failure redirects to a placeholder image, and a transient one (a cell restarting or unreachable) answers 503 `no-store`, so the next page view fetches it again ([Security](/docs/developer/security), Image Processing).
-- Gates: `hotcell_build` builds the image pre-push when `hotcell/` changes; `bundler-audit check hotcell` audits its gems pre-push and in CI; `hotcell_image_scan.yml` scans it with Trivy on pull requests that change `hotcell/`, and weekly once the `HOTCELL_SCAN` repository variable is `true`; template invariants keep the two lockfiles on one Hot Cell version and the cell's operations equal to what the initializer routes.
+- Gates: `hotcell_build` builds both images pre-push when `hotcell/` changes; `bundler-audit check hotcell` audits its gems pre-push and in CI; `hotcell_image_scan.yml` scans both with Trivy on pull requests that change `hotcell/`, and weekly once the `HOTCELL_SCAN` repository variable is `true`; template invariants keep the two lockfiles on one Hot Cell version and the cell's operations equal to what the initializer routes.
+
+## The media cell
+
+Audio and video get a second cell, built from `hotcell/media/`. It is its own image, so an app that never turns media on never builds ffmpeg. The image holds `ffmpeg` and `exiftool` (no libvips or qpdf), and it is hardened the way the image cell is: Debian's security patches, the same unprivileged `hotcell` user (uid and gid 10001), a code tree owned by root and read-only, and no setuid binaries. Its build fails unless `ffmpeg -version` and `exiftool -ver` run, ffmpeg carries the `libx264` and `aac` encoders cleaning writes with, and it has the `zscale` filter HDR video is tonemapped through (an image without it would refuse every HDR clip at run time). Build it from `hotcell/`, so it shares the cell's `Gemfile.lock`:
+
+```sh
+docker build --pull -f hotcell/media/Dockerfile hotcell
+```
+
+It serves three operations, from `hotcell/media/operations/stored_files_media.rb`:
+
+- `stored_files.media.probe` runs `ffprobe` on the recording and answers only the format, stream and chapter fields cleaning reads (duration, codecs, channels, size, the claimed and average frame rates, rotation, colour and tags, and each chapter's start, end and tags). It takes no options.
+- `stored_files.media.ffmpeg` cleans a recording into one output. The cell writes the command itself, with the one input and the one output it was handed. The app passes `args:` and, for the poster's frame, an optional `seek:` (a finite number of seconds, zero or more, as its own option and never a flag in `args`, so the allowlist of flags stays as narrow as it was). The cell writes it as `-ss` before the input, so ffmpeg reads to that second rather than decoding up to it. The cell checks every flag and value against the flags audio and video cleaning use. A value is refused before ffmpeg runs if it holds a NUL byte, a slash or a backslash (so no path or URL), or names a protocol (`concat:`, `file:`, `pipe:`, `subfile:`, `data:`) at its start or after `=` or a comma. A title like `Profile: x` still passes. So is an `-i`, a filter other than `scale`, `zscale`, `tonemap`, `format`, `fps`, `transpose`, `setsar` or `sidedata` (which deletes the HDR10 boxes an SDR output would otherwise keep), and an output format other than `mp4`, `ipod`, `mp3`, `webvtt`, `image2` or `wav` (the PCM WAV audio cleaning decodes a recording to, to measure it). `-ss` is no flag in `args` at all; the seek is its own option. One flag takes one shape of value only: `-a53cc`, only `0`, so an H.264 source's closed captions are never written back. The args must name their format with exactly one `-f`.
+- `stored_files.media.leftovers` runs `exiftool` on a cleaned recording for what cleaning must have taken out: `GPS*`, `Location*` (the `com.apple.quicktime.location.*` keys), `*Make`, `*Model`, `Software`, `Encoder`, `Author`, `Artist`, `Creator`, `Title`, `Comment`, `SoftwareVersion` (`©swr`), `CreatorTool` (XMP), `*Serial*`, `ContentIdentifier` (Apple's per-capture id), `DisplayName`, `Description` and `Copyright`, every copy and unknown tag included (`-a -u`), with `MIMEType` and exiftool's own `Error` and `Warning` (it reports a read that stopped early as a warning, not an error). It answers every tag found but the file's name, and the app judges each. A tag named twice is unreadable input rather than one copy silently kept. It takes no options.
+
+Both operations open their input only with the demuxers for the formats stored files accept: MP3, the MP4 and QuickTime family, WAV, AIFF, FLAC, Ogg, Matroska and WebM, AMR and AAC. They allow only the `file` and `pipe` protocols, and only the decoders those kinds need: the audio codecs, the PCM variants WAV and AIFF carry, H.264, HEVC, VP8, VP9, AV1, MPEG-4, three text subtitle formats, and JPEG and PNG for cover art. ffprobe refuses a whole file whose cover art it cannot decode, which is why JPEG and PNG stay. So an HLS playlist that names a local file, a concat list, an SVG, a still image or a video in a codec like FFV1 is refused before it opens anything the file names. `-threads 2` fixes ffmpeg's thread count whatever the host's cores. Its default count grows with them: about 17 threads under the cap against 91 without it, measured on one host.
+
+Its limits are in `hotcell/media/config.rb`: two workers, an 880-second deadline, a 15-second queue wait, 2 GiB of memory and 600 MiB of writes per worker, with up to four requests queued (`queue_size: 4`). The cell answers within 896 seconds, under the 900 seconds the app will wait for it.
+
+The app uses the media cell for audio. `config/initializers/hotcell.rb` registers it as `media` with a 900-second timeout, `StoredFile::MediaTools` calls both operations to clean a recording, and the work runs on the `stored_files_media` queue. Video is in `StoredFile::Processing::CLEANED_KINDS`, so `video.enabled` in `config/stored_files.yml` (shipped `false`) is the only switch: set it to `true` and the cell opens and cleans whatever video is uploaded, so turn it on only with the media cell on and its limits as above. The pre-push `hotcell_build` and `hotcell_image_scan.yml` build both images from `hotcell/`, and the scan fails a pull request on a fixable HIGH or CRITICAL finding in either. CI installs `ffmpeg` beside `qpdf`, so the real-ffmpeg examples in `spec/config/hot_cell_media_operation_spec.rb` run there instead of skipping.
+
+With `HOTCELL_ROOT` set and the media accessory not running, every audio upload fails as `cleaner_unavailable` after the job's retries, and the app never decodes it itself ([Reaching the media cell](/docs/developer/stored-files#reaching-the-media-cell)). Turn the media cell on, below, in the same deploy that sets `HOTCELL_ROOT`.
 
 ## Turn it on
 
@@ -142,6 +165,63 @@ These steps are for a fork's production host. Run them in order.
    end
    ```
 
+### Turn on the media cell
+
+Do this after the image cell's steps above, on the same host. The sample below is for a fork's own `config/deploy.yml`; this template's file is left as it is, and nothing here edits it for you. Merge these lines into the keys the file already has, as in step 2.
+
+1. **Build and push the media image**, from `hotcell/` so it shares the cell's `Gemfile.lock`, with the same tag as the image cell's (the Hot Cell version, never `:latest`):
+
+   ```sh
+   docker build --pull --platform linux/amd64 \
+     --build-arg RUBY_VERSION=$(awk '/^ruby/{print $2}' .tool-versions) \
+     -f hotcell/media/Dockerfile \
+     -t <registry>/<image>-hotcell-media:1.2.0 hotcell
+   docker push <registry>/<image>-hotcell-media:1.2.0
+   ```
+
+2. **Add a second accessory and a second socket volume** to `config/deploy.yml`. The app finds a cell at `$HOTCELL_ROOT/<cell name>`, so the media cell's sockets must appear at `/run/hotcell/media` in the web container. Each image keeps its sockets in `/run/hotcell/cell` (`HOTCELL_DIR`), so the media accessory mounts its own volume there; the image cell's volume can't be shared, or the two cells would write into one directory.
+
+   ```yaml
+   volumes:
+     - modelrails_base_hotcell_sockets:/run/hotcell/active_storage   # already there: keep it
+     - modelrails_base_hotcell_media_sockets:/run/hotcell/media
+   accessories:
+     media:
+       image: <registry>/<image>-hotcell-media:1.2.0
+       roles: [ web ]
+       network: none
+       volumes:
+         - modelrails_base_hotcell_media_sockets:/run/hotcell/cell
+       options:
+         cpus: 2
+         memory: 6g
+         memory-swap: 6g
+         read-only: true
+         tmpfs: /tmp:rw,nosuid,nodev,noexec,size=1280m
+         cap-drop: ALL
+         security-opt: no-new-privileges:true
+         user: "10001:10001"
+         pids-limit: 512
+   ```
+
+   `HOTCELL_ROOT` and `HOTCELL_GROUP` are already set for the image cell and serve both. The hardening options are the image cell's, and `network: none` is an accessory key, not an option, for the reason given in step 2. The 6g `memory` is a cgroup ceiling for the whole container, chosen with headroom over what `hotcell/media/config.rb` allows: two workers with a 2 GiB data limit each, plus the 1280m tmpfs their writes land in. The data limit caps each worker's address space and is mostly reservation, so that sum overstates what the cell really uses; the gem's configuration says not to multiply it by `concurrency`, and the cgroup bounds the real total. A ceiling reserves nothing, and one above what the host can spare protects nothing: the two cells' ceilings alone come to 8g before the app and the operating system, so give the host more than 8 GB. `cpus:` can't exceed the host's CPU count (Docker refuses a larger value). These figures, the host estimate included, are starting points worked out from those limits, not measured on a host, and Hot Cell's container reference was not available to check them against when this step was written; read its [container reference](https://github.com/basecamp/hotcell/blob/master/docs/container.md) before relying on them. Raise `memory` with the worker count.
+
+3. **Check the command, boot the cell, then deploy.** Step 3's check works for the media accessory with its name; `--network none` must appear exactly once:
+
+   ```sh
+   bundle exec ruby -rkamal -e '
+     config = Kamal::Configuration.create_from(config_file: Pathname.new("config/deploy.yml"), version: "check")
+     puts Kamal::Commands::Accessory.new(config, name: :media).run.flatten.join(" ")'
+   kamal accessory boot media
+   kamal deploy
+   ```
+
+4. **Check it is up** the way the image cell is checked. The app's boot log (`kamal app logs`) has no `hotcell` warning line naming the `media` cell: at boot the app asks every registered cell to describe itself, and warns about one that is unreachable, on another version or in a group the app doesn't hold. Then run the `docker inspect` of step 6 against the media container, expecting `NetworkMode: "none"`, `ReadonlyRootfs: true` and `CapDrop: ["ALL"]`. The image's own health check is `hotcell-health`; check it with `docker inspect --format '{{.State.Health.Status}}' <media container>`, which should answer `healthy`. Whether Kamal itself reports an accessory's health from it was not confirmed from the repository or the gems.
+
+After a change under `hotcell/media/`, build and push a new tag and run `kamal accessory reboot media`, as in [Upgrade it](#upgrade-it). An app deployed ahead of the media cell is refused the same way, with `cleaner_unavailable` once the retries are spent.
+
+**Deploy order for the release that adds `stored_files.media.leftovers`.** Rebuild and push the media image and run `kamal accessory reboot media` first, then deploy the app. Audio cleaning, not only video, now reads every cleaned recording through that operation, so an app deployed ahead of the cell gets `unsupported` (which Hot Cell treats as transient) for every recording, sound included, retries each five times and then fails it as `cleaner_unavailable`. Each of those attempts runs the whole clean again before it reaches the leftover read, up to 880 seconds of encoding for a video, so the media queues back up for as long as that window lasts: rebuild the cell first.
+
 ## Tune it
 
 | Setting | Where | Default | Keep together with |
@@ -161,9 +241,9 @@ The app's `hotcell-client` and the cell's `hotcell-server` must run the same ver
 
 1. Bump the version in `Gemfile` and `hotcell/Gemfile`; run `bundle update activestorage-hotcell-client` and, from the repository root, `BUNDLE_GEMFILE=hotcell/Gemfile bundle update hotcell-server activestorage-hotcell-server`. The lockfile-parity invariant fails if they disagree.
 2. Compare the gem's `install/*.tt` templates between the two versions and apply what changed to `hotcell/`. Re-running `bin/rails hotcell:install` shows nothing: it skips files that exist.
-3. After the pull request merges, build and push the new tag, change the accessory's `image:`, and run `kamal accessory reboot active_storage`. `kamal deploy` never touches accessories.
+3. After the pull request merges, build and push the new tag, change the accessory's `image:`, and run `kamal accessory reboot active_storage`. `kamal deploy` never touches accessories. A Hot Cell gem bump changes `hotcell/Gemfile.lock`, which the media image bundles too, so rebuild and push both images and reboot `active_storage` **and** `media`: a media cell left on the old version logs version skew at every boot, and after a protocol bump every audio clean ends as `cleaner_unavailable`.
 
-The same three steps follow any change under `hotcell/` (the `Dockerfile`, `config.rb`, an operation file), gem bump or not: the cell runs the image it was last rebooted with, so a deploy of the app alone leaves it on the old code. A release that adds an operation or an apt package says so in its changelog.
+The same three steps follow any change under `hotcell/` (the `Dockerfile`, `config.rb`, an operation file), gem bump or not: the cell runs the image it was last rebooted with, so a deploy of the app alone leaves it on the old code. A change under `hotcell/media/` reboots only `media`; a change to `hotcell/Gemfile.lock` or anything both images share reboots both. A release that adds an operation or an apt package says so in its changelog.
 
 If the app deploys before the cell is rebuilt, the cell answers a new operation with `unsupported`, which `hotcell-core` treats as transient. A stored file's `StoredFile::ProcessJob` retries it five times (about 13 minutes of waits), then marks the file failed with `cleaner_unavailable`. Rebuild and reboot the cell first, or right after the deploy.
 
@@ -198,4 +278,4 @@ Keep `--development`: without it the cell empties the system temporary directory
 ## Turn it off, or recover it
 
 - **Off.** Remove `HOTCELL_ROOT` and `HOTCELL_GROUP` from `env.clear` and `kamal deploy`. The app processes images itself again; the accessory can stay.
-- **A cell that can't create its sockets.** If the app's deploy created the socket volume before the cell's first boot, the cell's user may not own it. `kamal accessory remove active_storage`, `docker volume rm modelrails_base_hotcell_sockets` on the host, then `kamal accessory boot active_storage` and `kamal app boot`.
+- **A cell that can't create its sockets.** If the app's deploy created the socket volume before the cell's first boot, the cell's user may not own it. `kamal accessory remove active_storage`, `docker volume rm modelrails_base_hotcell_sockets` on the host, then `kamal accessory boot active_storage` and `kamal app boot`. The media cell is the same: `kamal accessory remove media`, `docker volume rm modelrails_base_hotcell_media_sockets`, `kamal accessory boot media`. Boot the media accessory from your edited local `config/deploy.yml` before you push a `deploy.yml` change that CI would deploy, so the app never deploys pointing at a cell that isn't there.

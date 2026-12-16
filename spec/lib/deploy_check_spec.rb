@@ -67,7 +67,7 @@ RSpec.describe DeployCheck do
   end
 
   describe "photo originals under a key the app no longer has" do
-    def check_with(count) = described_class.new(root: root, unreadable_originals: -> { count })
+    def check_with(count) = described_class.new(root: root, unreadable_photo_originals: -> { count })
 
     before do
       scaffold_root
@@ -96,7 +96,7 @@ RSpec.describe DeployCheck do
     end
 
     it "passes over a database it can't read, which holds nothing to lose" do
-      expect(described_class.new(root: root, unreadable_originals: -> { raise ActiveRecord::NoDatabaseError }).refusals).to be_empty
+      expect(described_class.new(root: root, unreadable_photo_originals: -> { raise ActiveRecord::NoDatabaseError }).refusals).to be_empty
     end
   end
 
@@ -109,6 +109,78 @@ RSpec.describe DeployCheck do
       .to contain_exactly(/RAILS_HOST is unset/, /SMTP_ADDRESS is unset/, /encryption keys are missing/, /OBJECT_STORAGE_REGION is unset/, /secret_key_base is missing/,
                           /smtp.user_name is missing/, /smtp.password is missing/,
                           /object_storage.access_key_id is missing/, /object_storage.secret_access_key is missing/)
+  end
+
+  describe "originals sealed with a key the app lost" do
+    def originals_check(unreadable_originals, production: true) = described_class.new(root: root, unreadable_originals:, production:)
+
+    it "refuses in production, with the count and the database it counted" do
+      scaffold_root
+      deploy
+      credentials
+      output = StringIO.new
+
+      status = originals_check(-> { 2 }).run(output)
+
+      expect(status).to eq(1)
+      expect(output.string).to include("sealed with a key this app no longer has: 2", "the test database")
+    end
+
+    it "warns outside production, whose database a deploy from this machine doesn't use" do
+      scaffold_root
+      deploy
+      credentials
+      output = StringIO.new
+
+      status = originals_check(-> { 2 }, production: false).run(output)
+
+      expect(status).to eq(0)
+      expect(output.string).to include("Warning: Stored files in the test database", "bin/rails stored_files:check_keys on the server")
+    end
+
+    it "knows production by the environment it runs in" do
+      scaffold_root
+      deploy
+      credentials
+      allow(Rails.env).to receive(:production?).and_return(true)
+
+      expect(described_class.new(root: root, unreadable_originals: -> { 2 }).refusals.join).to include("no longer has: 2")
+    end
+
+    it "neither refuses nor warns when every original's key is held" do
+      scaffold_root
+      deploy
+      credentials
+
+      expect(originals_check(-> { 0 }).refusals).to be_empty
+      expect(originals_check(-> { 0 }, production: false).warnings).to be_empty
+    end
+
+    it "counts every sealed original and still lists another refusal when no encryption key is configured" do
+      config = ActiveRecord::Encryption.config
+      kept = config.primary_key
+      scaffold_root
+      deploy(env: ready_env.except("RAILS_HOST"))
+      credentials
+      create(:stored_file).seal_upload!(StringIO.new("bytes"))
+      config.primary_key = nil
+      output = StringIO.new
+
+      status = described_class.new(root: root, production: true).run(output)
+
+      expect(status).to eq(1)
+      expect(output.string).to include("sealed with a key this app no longer has: 1", "RAILS_HOST is unset")
+    ensure
+      config.primary_key = kept
+    end
+
+    it "does not refuse when the database can't be counted" do
+      scaffold_root
+      deploy
+      credentials
+
+      expect(originals_check(-> { raise ActiveRecord::StatementInvalid, "no such table: stored_files" }).refusals).to be_empty
+    end
   end
 
   describe "reading the deploy as Kamal does" do

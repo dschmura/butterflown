@@ -25,7 +25,7 @@ It's the right default for a SQLite + one-VPS template. When it stops being enou
 
 ## Named queues (for observability)
 
-`config/queue.yml` declares four named queues instead of the `queues: "*"` wildcard, in two workers:
+`config/queue.yml` declares six named queues instead of the `queues: "*"` wildcard, in four workers:
 
 ```yaml
 workers:
@@ -36,6 +36,12 @@ workers:
   - queues: [ stored_files ]
     threads: 1
     polling_interval: 0.1
+  - queues: [ stored_files_media ]
+    threads: 1
+    polling_interval: 0.1
+  - queues: [ stored_files_video ]
+    threads: 1
+    polling_interval: 0.1
 ```
 
 **Why named queues?** With a single worker process + 3 threads sharing the GVL, splitting queues *doesn't* relieve contention — that's a multi-process win, not a multi-queue win. What named queues *do* give you is **observability**: when jobs pile up waiting in a queue, you can see which class of work is slow.
@@ -44,12 +50,14 @@ workers:
 |---|---|---|
 | `default` | Business logic, model callbacks, the notifier sweeps, anything you `perform_later` without specifying a queue | `WorkspaceInvitationExpiringSweepJob`, `WorkspaceCapacitySweepJob`, `NotificationDispatchReconcileJob`, custom callback jobs |
 | `mailers` | Action Mailer / mailer-class jobs (network-bound, slower) | `DigestMailerJob`, `MagicLinkMailer.sign_in_link(...).deliver_later` |
-| `stored_files` | Processing an uploaded file, in a worker of its own with one thread | `StoredFile::ProcessJob` |
-| `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `StoredFilesSweepJob`, `StoredFile::RehomeJob` (moves older documents' images and PDFs onto stored files; see [Stored Files](/docs/developer/stored-files#the-re-homing-job)), `AccessRequestSweepJob`, `ActivityLogRetentionSweepJob` |
+| `stored_files` | Processing an uploaded image or PDF, in a worker of its own with one thread | `StoredFile::ProcessJob` |
+| `stored_files_media` | Processing an uploaded recording of sound, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `audio` |
+| `stored_files_video` | Processing an uploaded video, in a worker of its own with one thread | `StoredFile::ProcessJob` for a stored file of kind `video`, and `StoredFile::PosterJob` (a "Use another frame" pick, which waits behind an encode that can run about 30 minutes) |
+| `low` | Best-effort cleanup and retention sweeps — nobody is waiting on it, and it must never delay work someone *is* waiting on | `clear_solid_queue_finished_jobs`, `NotificationCleanupJob`, `ExpiredSessionsSweepJob`, `WebauthnChallengesSweepJob`, `UnattachedBlobsSweepJob`, `StoredFilesSweepJob`, `StoredFile::RehomeJob` (moves older files in documents, and in a fork's own rich text models, onto stored files; see [Stored Files](/docs/developer/stored-files#the-re-homing-job)), `AccessRequestSweepJob`, `ActivityLogRetentionSweepJob` |
 
-### Why `stored_files` has its own worker
+### Why stored files have workers of their own
 
-Cleaning an upload can take seconds, so `stored_files` is not one more queue in the shared worker: a burst of uploads there would hold all three threads while a sign-in link waits in `mailers`. Its own worker has one thread, so stored files are processed one at a time and the other three queues keep their three threads. `StoredFile::ProcessJob` also holds a second job for the same stored file (`limits_concurrency`, from when the job is enqueued, for up to 30 minutes), and is discarded if the file is gone before it runs. A row still processing counts as stuck 30 minutes after its attempt started, or, when its job never started, once it was claimed more than `sweep_after` (2 days) ago, so a backlog shorter than that delays files rather than failing them. See [Stored Files](/docs/developer/stored-files).
+Cleaning an upload can take seconds, so `stored_files` is not one more queue in the shared worker: a burst of uploads there would hold all three threads while a sign-in link waits in `mailers`. Its own worker has one thread, so stored files are processed one at a time and the other three queues keep their three threads. A recording can take minutes to clean, so `StoredFile::ProcessJob` picks its queue from the stored file's `kind` when it is enqueued (`queue_as` with a block, through `StoredFile::ProcessJob::QUEUES`): a recording of sound waits on `stored_files_media` and a video on `stored_files_video`, each in a worker of its own with one thread, so neither delays an image and a video, which can hold its worker for half an hour, never delays a recording; every other kind stays on `stored_files`. At most three files are cleaned at once, one from each ([Sizing the video queue](/docs/developer/stored-files#sizing-the-video-queue)). `StoredFile::ProcessJob` also holds a second job for the same stored file (`limits_concurrency`, from when the job is enqueued, for up to 30 minutes), and is discarded if the file is gone before it runs. A row still processing counts as stuck 30 minutes after its attempt started, or, when its job never started, once it was claimed more than `sweep_after` (2 days) ago, so a backlog shorter than that delays files rather than failing them. See [Stored Files](/docs/developer/stored-files).
 
 ### Routing a job to a specific queue
 
@@ -83,7 +91,7 @@ rescue_from(ActiveJob::DeserializationError) { |error| raise error }
 
 ## Recurring jobs
 
-Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Queue's scheduler. The template ships fourteen:
+Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Queue's scheduler. The template ships fifteen:
 
 | Job | Cadence | Queue | What it does |
 |---|---|---|---|
@@ -98,8 +106,9 @@ Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Qu
 | `notification_cleanup` | Daily at 3am UTC | `low` | Batched deletion of old notifications (chunks of 100 with SQLite lock release between transactions) |
 | `expired_sessions_sweep` | Daily at 4am | `low` | Batched delete of sessions past the idle/absolute timeouts (expiry is already enforced at read time) |
 | `webauthn_challenges_sweep` | Daily at 4:30am | `low` | Deletes WebAuthn challenge rows past a 1-day grace, consumed or not |
-| `unattached_blobs_sweep` | Daily at 5am | `low` | Purges direct-upload blobs that were never attached, after a 2-day grace |
-| `stored_files_sweep` | Every hour at :42 | `low` | Destroys uploads nobody saved, marks files a crash left `processing` as failed, and purges raw uploads a `ready` file still holds; see [Stored files](/docs/developer/stored-files#sweeping) |
+| `stored_files_rehoming` | Daily at 1am | `low` | Moves files that documents, and a fork's own rich text models, embedded before stored files onto stored files, and retries the ones that failed; see [Stored Files](/docs/developer/stored-files#the-re-homing-job) |
+| `unattached_blobs_sweep` | Daily at 5am | `low` | Purges blobs that were never attached, such as those a crashed run left, after a 2-day grace |
+| `stored_files_sweep` | Every hour at :42 | `low` | Destroys uploads nobody saved, queues a file again when its job never started, marks other files a crash left `processing` as failed, and purges uploads left on files that are ready or were refused; see [Stored files](/docs/developer/stored-files#sweeping) |
 | `activity_log_retention_sweep` | Weekly, Sunday 3:30am | `low` | Bounds the activity trail at the job's `RETENTION_WINDOW`, minus the security retention floor |
 
 ### Why the sweeps are on the `low` queue
@@ -143,6 +152,8 @@ In production, mount it behind Pundit authorization so only admins can see it. T
 |---|---|---|---|
 | `JOB_CONCURRENCY` | `1` | `config/deploy.yml` env.clear | Increase only after migrating off `SOLID_QUEUE_IN_PUMA: true` — additional processes can't all run inside Puma |
 | `threads: 1` (`stored_files`) | 1 | `config/queue.yml` | Raise only with the cores and memory for several images at once; each thread cleans one file |
+| `threads: 1` (`stored_files_media`) | 1 | `config/queue.yml` | Raise only with the cores and memory for several recordings at once; each thread decodes and encodes one recording, through ffmpeg in the media cell or locally |
+| `threads: 1` (`stored_files_video`) | 1 | `config/queue.yml` | Raise only with the media cell's workers (`hotcell/media/config.rb`) and the host's cores and memory; each thread encodes one video or one poster frame, and a third media job waits for a cell worker |
 | `threads: 3` | 3 | `config/queue.yml` | Lower to `2` if you measure SQLite write-lock contention; higher buys little because the GVL serializes Ruby work anyway |
 | `polling_interval: 0.1` | 100ms | `config/queue.yml` | Lower = more responsive job pickup, more CPU spent polling. The default is fine for nearly all workloads |
 | `dispatchers.batch_size: 500` | 500 | `config/queue.yml` | Tune up if you have huge backlog dispatch storms; rarely needed |

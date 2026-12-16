@@ -1,0 +1,8 @@
+<%# locals: (url:, label:, accept: nil, id: nil) -%>
+<%# A record's file slot: posts one file to its UploadsToSlot route. See /docs/developer/stored-files. %>
+<%= form_with url: url, multipart: true, class: "space-y-3" do %>
+  <%= ui :form_field, id: id || "slot_file_#{url.parameterize}", label: label do |f| %>
+    <%= ui :file_input, name: "file", accept: accept, **f.input_attrs %>
+  <% end %>
+  <%= ui :button, type: :submit do %><%= t("stored_files.slot_field.submit") %><span class="sr-only"> <%= label %></span><% end %>
+<% end %>

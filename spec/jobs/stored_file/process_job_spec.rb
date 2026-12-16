@@ -31,6 +31,18 @@ RSpec.describe StoredFile::ProcessJob do
     end
   end
 
+  it "seals a raw upload from before with encrypt_file from its temporary copy, never with the whole-string encrypt" do
+    stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"))
+    allow(StoredFile::Original).to receive(:encrypt_file).and_call_original
+    allow(StoredFile::Original).to receive(:encrypt).and_call_original
+
+    described_class.perform_now(stored_file, stored_file.revision)
+
+    expect(stored_file.reload.state).to eq("ready")
+    expect(StoredFile::Original).to have_received(:encrypt_file).with(a_string_matching(/stored_file/), stored_file_id: stored_file.id).once
+    expect(StoredFile::Original).not_to have_received(:encrypt)
+  end
+
   it "records the cleaned size and what the original was sealed as" do
     stored_file, revision = processing_upload
 
@@ -43,7 +55,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   it "keeps a PNG with transparency as file.png" do
-    stored_file, revision = processing_upload(fixture_bytes("alpha.png"), declared: "image/png")
+    stored_file, revision = processing_upload(fixture_bytes("alpha.png"))
 
     described_class.perform_now(stored_file, revision)
 
@@ -83,7 +95,7 @@ RSpec.describe StoredFile::ProcessJob do
   describe "a PDF" do
     include QpdfHelpers
 
-    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, declared: "application/pdf", kind: "pdf", **attributes)
+    def processing_pdf(bytes = sample_pdf, **attributes) = processing_upload(bytes, kind: "pdf", **attributes)
 
     it "makes a waiting PDF ready as a cleaned file.pdf, with its original sealed and no sized copies" do
       stored_file, revision = processing_pdf
@@ -137,8 +149,8 @@ RSpec.describe StoredFile::ProcessJob do
     end
 
     it "refuses a PDF past the PDF ceiling on the stored size, even when the declared size was smaller, without cleaning it" do
-      stored_file, revision = processing_pdf
-      stored_file.upload.blob.upload(StringIO.new("%PDF-1.7\n" + ("\0" * StoredFiles.config.pdf[:size])))
+      stored_file, revision = processing_pdf("%PDF-1.7\n" + ("\0" * StoredFiles.config.pdf[:size]))
+      stored_file.upload.blob.update_column(:byte_size, 1)
       allow(StoredFile::PdfCleaning).to receive(:clean).and_call_original
 
       described_class.perform_now(stored_file, revision)
@@ -262,7 +274,7 @@ RSpec.describe StoredFile::ProcessJob do
   end
 
   describe "an SVG whose drawing hits the deadline" do
-    def slow_svg_upload = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>), declared: "image/svg+xml")
+    def slow_svg_upload = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>))
 
     def drawings_stopped_at_the_deadline
       allow(StoredFile::SvgDrawing).to receive(:draw).and_raise(StoredFile::Cleaning::Refused.new(:too_large, deadline: true))
@@ -491,6 +503,19 @@ RSpec.describe StoredFile::ProcessJob do
       expect(Rails.error).to have_received(:report).with(an_instance_of(StoredFile::Original::Unreadable), hash_including(context: { stored_file_id: copy.id }))
     end
 
+    it "fails a copy whose source's original was changed in storage, and reports it" do
+      source = ready_stored_file(workspace: create(:workspace))
+      copy, revision = processing_copy(source)
+      stored = ActiveStorage::Blob.service.path_for(source.original.key)
+      File.binwrite(stored, File.binread(stored).reverse)
+      allow(Rails.error).to receive(:report)
+
+      described_class.perform_now(copy, revision)
+
+      expect([ copy.reload.state, copy.failure ]).to eq([ "failed", "source_unreadable" ])
+      expect(Rails.error).to have_received(:report).with(an_instance_of(StoredFile::Original::Unreadable), hash_including(context: { stored_file_id: copy.id }))
+    end
+
     it "refuses a copy over the size limit at job time" do
       workspace = create(:workspace)
       copy, revision = processing_copy(ready_stored_file(workspace:), holder: create(:document))
@@ -511,12 +536,14 @@ RSpec.describe StoredFile::ProcessJob do
 
         clean.call(*arguments, **options)
       end
+      allow(StoredFile::Original).to receive(:decrypt_file).and_call_original
       allow(StoredFile::Original).to receive(:decrypt).and_call_original
 
       perform_enqueued_jobs { described_class.perform_later(copy, revision) }
 
       expect(copy.reload.state).to eq("ready")
-      expect(StoredFile::Original).to have_received(:decrypt).with(anything, stored_file_id: source.id).twice
+      expect(StoredFile::Original).to have_received(:decrypt_file).with(anything, stored_file_id: source.id).twice
+      expect(StoredFile::Original).not_to have_received(:decrypt)
     end
 
     it "makes a copy of a copy ready from its own source, sealed under its own id" do
@@ -575,10 +602,6 @@ RSpec.describe StoredFile::ProcessJob do
     expect(stored_file.reload.public_variant).to be_nil
   end
 
-  it "runs on the stored_files queue" do
-    expect(described_class.new.queue_name).to eq("stored_files")
-  end
-
   it "runs one job at a time for each stored file" do
     stored_file = create(:stored_file)
 
@@ -595,5 +618,23 @@ RSpec.describe StoredFile::ProcessJob do
     stored_file.destroy!
 
     expect { perform_enqueued_jobs(only: described_class) }.not_to raise_error
+  end
+
+  it "queues a recording of sound on stored_files_media, a video on stored_files_video, and any other kind on stored_files" do
+    stored_files = %w[audio video image pdf].index_with { |kind| create(:stored_file, kind:) }
+
+    queued = stored_files.transform_values { |stored_file| described_class.perform_later(stored_file, 1).queue_name }
+
+    expect(queued).to eq("audio" => "stored_files_media", "video" => "stored_files_video", "image" => "stored_files", "pdf" => "stored_files")
+  end
+
+  %w[stored_files_media stored_files_video].each do |queue|
+    it "has a worker of its own, one thread, polling #{queue} in every environment" do
+      queue_config = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))
+
+      polling = %w[development test production].map { |environment| queue_config.fetch(environment).fetch("workers").select { Array(it["queues"]).include?(queue) } }
+
+      expect(polling.map { |workers| workers.map { it.values_at("queues", "threads") } }).to all(eq([ [ [ queue ], 1 ] ]))
+    end
   end
 end

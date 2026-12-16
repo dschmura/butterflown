@@ -94,6 +94,53 @@ RSpec.describe "action_text rake tasks" do
       expect(Nokogiri::HTML5.fragment(stored_body(document)).text).to include("Edited after loading")
     end
 
+    describe "an encrypted text" do
+      def define_diary
+        stub_const("Diary", Class.new(ApplicationRecord) do
+          self.table_name = "documents"
+          has_rich_text :words, encrypted: true
+        end)
+      end
+
+      def diary_with(alt:) = Diary.create!(words: "<p>Trip</p>#{ActionText::Attachment.from_attachable(image_blob, alt:).to_html}")
+
+      def stored_words(diary) = ActionText::RichText.connection.select_value("SELECT body FROM action_text_rich_texts WHERE id = #{diary.words.id}")
+
+      it "is cleaned too, and stays ciphertext in its column" do
+        define_diary
+        diary = diary_with(alt: "IMG_2034.JPG")
+
+        expect { run_task("action_text:clear_filename_alts") }.to output(/1 rich text/).to_stdout
+
+        node = diary.reload.words.body.fragment.find_all("action-text-attachment").sole
+        expect([ node["alt"], node["filename"] ]).to eq([ nil, "IMG_2034.JPG" ])
+        expect(stored_words(diary)).not_to include("Trip")
+      end
+
+      it "is named by type and id, with none of its words, when it can't be read, and the rest are cleaned" do
+        define_diary
+        unreadable = diary_with(alt: "IMG_2034.JPG")
+        after = document_with(alt: "IMG_2034.JPG")
+        ActionText::RichText.where(id: unreadable.words.id).update_all(body: "{Passphrase")
+
+        expect { run_task("action_text:clear_filename_alts") }
+          .to output(/1 rich text/).to_stdout.and output("Skipped Diary #{unreadable.id}: its text can't be decrypted\n").to_stderr
+
+        expect(attachment_node(after)["alt"]).to be_nil
+      end
+    end
+
+    it "passes over a text with no body, and cleans one whose model is gone" do
+      emptied = document_with(alt: "IMG_2034.JPG")
+      ActionText::RichText.where(id: emptied.rich_text_body.id).update_all(body: nil)
+      orphaned = document_with(alt: "IMG_2034.JPG")
+      ActionText::RichText.where(id: orphaned.rich_text_body.id).update_all(record_type: "RenamedSince")
+
+      expect { run_task("action_text:clear_filename_alts") }.to output(/1 rich text/).to_stdout
+
+      expect(attachment_node(orphaned)["alt"]).to be_nil
+    end
+
     it "finds nothing to change on a second run" do
       document_with(alt: "IMG_2034.JPG")
       run_task("action_text:clear_filename_alts")

@@ -75,6 +75,12 @@ production:
     # Clears uploads nobody saved and unsticks files a crash left behind (see the job).
     schedule: every hour at minute 42
 
+  stored_files_rehoming:
+    class: StoredFile::RehomeJob
+    queue: low
+    # Readers get a 404 for an old PDF or recording until it is re-homed, and a media cell may start long after the deploy.
+    schedule: every day at 1am
+
   expired_sessions_sweep:
     class: ExpiredSessionsSweepJob
     queue: low

@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # Every upload is gated by type and size, and only validators known to leave its bytes alone may check it.
-# Rich-text direct uploads are gated in DirectUploadsController instead. See /docs/developer/testing.
+# Files added to rich text are gated by RichTextUploadsController too, before their row is made. See /docs/developer/testing.
 RSpec.describe "Code smell: attachments are validated" do
   reads_nothing = %i[content_type size total_size limit attached presence]
 
@@ -55,10 +55,13 @@ RSpec.describe "Code smell: attachments are validated" do
       .map { |a| "#{a[:file]}##{a[:name]}" }
   end
 
+  # The one condition a validation may carry: an attachment that doesn't change was checked when it was attached.
+  checked_on_change = ->(pair, name) { pair.key.unescaped == "if" && pair.value.slice == %(-> { attachment_changes.key?("#{name}") }) }
+
   decoding = lambda do |files|
     attachments.call(files).flat_map do |a|
       found = options.call(files.fetch(a[:file]), a[:name])
-      unknown = found.map { |pair| pair.key.unescaped.to_sym } - reads_nothing
+      unknown = found.reject { |pair| checked_on_change.call(pair, a[:name]) }.map { |pair| pair.key.unescaped.to_sym } - reads_nothing
       spoofing = found.select { |pair| spoofing_protected.call(pair) }.map { "content_type spoofing_protection" }
       (unknown.map(&:to_s) + spoofing).map { |validator| "#{a[:file]}##{a[:name]} #{validator}" }
     end
@@ -123,6 +126,15 @@ RSpec.describe "Code smell: attachments are validated" do
     RUBY
 
     expect(decoding.call(planted)).to eq([ "app/models/x.rb#photo pages" ])
+  end
+
+  it "catches a condition that could skip a changed attachment, and passes one that asks whether it changed" do
+    conditions = { "draft?" => "app/models/x.rb", 'attachment_changes.key?("photo")' => "app/models/y.rb" }
+    planted = conditions.to_h do |condition, path|
+      [ path, "class X < ApplicationRecord\n  has_one_attached :photo\n  validates :photo, content_type: %w[image/png], size: { less_than: 1 }, if: -> { #{condition} }\nend\n" ]
+    end
+
+    expect(decoding.call(planted)).to eq([ "app/models/x.rb#photo if" ])
   end
 
   it "catches content-type spoofing protection, which reads the upload" do

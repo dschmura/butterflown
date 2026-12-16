@@ -325,6 +325,22 @@ RSpec.describe HoldsFiles do
     expect(holder.new.workspace_file_limits_apply?).to be(true)
   end
 
+  it "lets nobody copy a file into other writing by default, its uploader included" do
+    uploader = create(:user)
+    holders = [ uploader, create(:workspace), create(:project) ]
+
+    answers = holders.map { |holder| holder.stored_file_copyable_by?(uploader, create(:stored_file, holder:, uploader:)) }
+
+    expect(answers).to all(be(false))
+  end
+
+  it "lets a file in a document's own text be copied, whoever uploaded it" do
+    document = create(:document)
+    figure = create(:stored_file, holder: document, uploader: create(:user))
+
+    expect(document.stored_file_copyable_by?(create(:user), figure)).to be(true)
+  end
+
   it "crops the public copy of a user's avatar and a workspace's logo, and of nothing else by default" do
     holders = [ create(:user), create(:workspace), create(:document) ]
 

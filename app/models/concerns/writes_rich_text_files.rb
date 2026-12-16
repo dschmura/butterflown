@@ -12,7 +12,7 @@ module WritesRichTextFiles
     def writes_rich_text_files(name) = self.rich_text_with_files = name
   end
 
-  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible].freeze
+  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible file_not_copyable file_original_removed].freeze
   # What a stored file's node never keeps: the file says these itself, to whoever may see it.
   NODE_ATTRIBUTES_STRIPPED = %w[url filename filesize].freeze
 
@@ -30,10 +30,10 @@ module WritesRichTextFiles
       give_back_on_rollback(transaction, decided, by)
       save! if new_record?
       rehomed = rehome_legacy_blobs(legacy)
-      name_by_sgid(legacy)
+      name_by_blob(legacy)
       claim_waiting(decided)
       release_unnamed(decided.merge(rehomed.index_with(:keep)))
-      copies = copies_by_source(decided, workspace:)
+      copies = copies_by_source(decided, workspace:, by:)
       rewrite(named, decided, copies)
       public_send(:"#{written_field}=", fragment.to_html)
       save!
@@ -43,10 +43,30 @@ module WritesRichTextFiles
     refuse([ :file_not_ready ])
   rescue StoredFile::Holding::NotClaimable
     refuse([ :file_changed ])
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
+
+    tap { refuse_waiting(error.record.kind) }
   end
 
   # Whether a file this holder holds belongs to its written field. A holder holding files for that field alone may answer true.
-  def stored_file_in_rich_text?(stored_file) = saved_stored_file_ids.include?(stored_file.id)
+  # A re-homed file belongs before its node names it, while the field still embeds the blob it came from.
+  def stored_file_in_rich_text?(stored_file)
+    rehomed_from = stored_file.details.to_h["rehomed_from_blob_id"]
+    saved_stored_file_ids.include?(stored_file.id) || (rehomed_from.present? && embedded_blob_ids.include?(rehomed_from))
+  end
+
+  # Whoever sees the text may copy its files, and only its files: a logo the holder also holds stays put.
+  def stored_file_copyable_by?(_user, stored_file) = stored_file_in_rich_text?(stored_file)
+
+  # Where this holder's older blobs go as stored files. With no workspace, they stay blobs.
+  def rehoming_workspace = try(:workspace)
+
+  # Relations of the other records whose written field may embed the same blob. One embedded anywhere else stays a blob.
+  def rehoming_neighbours(_workspace) = []
+
+  # Who uploaded an older blob; they get its original, so never a guess, or anything a browser can write.
+  def rehomed_uploader(_blob) = nil
 
   # The posted body as the editor redraws it after a refusal: without each pasted blob, which it would draw and name.
   def without_pasted(html)
@@ -58,6 +78,8 @@ module WritesRichTextFiles
 
   private
 
+  def refuse_waiting(kind) = errors.add(written_field, :"#{kind}s_waiting", count: StoredFile::WAITING_LIMITS.fetch(kind))
+
   def stored_files_and_blobs_named(nodes)
     blobs = blobs_named(nodes)
     named = stored_files_named(nodes, blobs)
@@ -66,21 +88,24 @@ module WritesRichTextFiles
 
   def claim_waiting(decided) = decided.each { |stored_file, verb| stored_file.claim!(holder: self) if verb == :claim }
 
+  # A slot's file and every child belong to the holder or a parent, never to the field, so a write never releases them.
   def release_unnamed(decided)
     named_ids = decided.filter_map { |stored_file, verb| stored_file.id if verb.in?(%i[keep claim]) }
-    stored_files.where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
+    stored_files.where(slot: nil, parent_id: nil).where.not(id: named_ids).find_each { |stored_file| stored_file.release! if stored_file_in_rich_text?(stored_file) }
   end
 
-  def copies_by_source(decided, workspace:)
+  def copies_by_source(decided, workspace:, by:)
     sources = decided.filter_map { |stored_file, verb| stored_file if verb == :copy }
-    # For copy_for's uploader and original check, which only a ready source reaches.
-    preload(sources.select { |stored_file| stored_file.state == "ready" }, [ :uploader, :original_attachment ])
-    sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:) ] }
+    # For copy_for's original check, which only a ready source reaches.
+    preload(sources.select { |stored_file| stored_file.state == "ready" }, :original_attachment)
+    sources.to_h { |stored_file| [ stored_file, stored_file.copy_for(holder: self, workspace:, by:) ] }
   end
 
   def decide(stored_files, by:, workspace:)
     held_elsewhere = stored_files.select { |stored_file| held_elsewhere_in?(stored_file, workspace) }
-    preload(held_elsewhere, :holder)
+    preload(held_elsewhere, [ :holder, :uploader ])
+    # Read at once, or Bullet reports the preload as unused whenever no holder's stored_file_copyable_by? reads it.
+    held_elsewhere.each(&:uploader)
     held_elsewhere.filter_map(&:holder).uniq.group_by(&:class).each { |holder_class, holders| holder_class.try(:preload_stored_file_visibility, holders) }
     stored_files.index_with { |stored_file| decision(stored_file, by:, workspace:) }
   end
@@ -114,9 +139,14 @@ module WritesRichTextFiles
   end
 
   # A node naming its blob by address alone is a remote image to Action Text, which would drop the blob from embeds.
-  def name_by_sgid(legacy)
-    sgids = ActiveStorage::Blob.where(id: legacy.values).to_h { |blob| [ blob.id, blob.attachable_sgid ] }
-    legacy.each { |node, id| node["sgid"] = sgids[id] }
+  # The editor posts back the address it drew from, and one RichTextImage.editor_address answered is never stored.
+  def name_by_blob(legacy)
+    blobs = ActiveStorage::Blob.where(id: legacy.values).index_by(&:id)
+    legacy.each do |node, id|
+      blob = blobs.fetch(id)
+      node["sgid"] = blob.attachable_sgid
+      node["url"] = RichTextImage.path(blob, RichTextImage::EDITOR_SIZE) if RichTextImage.editor_address && node.key?("url") && blob.variable?
+    end
   end
 
   # A posted blob the saved field does not embed was pasted from elsewhere, or never saved: Action Text rebuilds embeds on every save.
@@ -159,11 +189,19 @@ module WritesRichTextFiles
 
   # The node stays on its blob until the file is ready, and the file counts as named in any state, so no save redoes its cleaning.
   def rehome_legacy_blobs(legacy)
-    ActiveStorage::Blob.where(id: legacy.values).filter_map do |blob|
+    blobs_still_here(legacy).filter_map do |blob|
       StoredFile.rehome_blob!(blob, holder: self)
     rescue StoredFile::Rehoming::NotRehomable, ActiveRecord::RecordInvalid, ActiveStorage::FileNotFoundError
       nil
     end
+  end
+
+  # Read before the lock, a blob may since be purged: the re-homing job named its file, which this write would release.
+  def blobs_still_here(legacy)
+    blobs = ActiveStorage::Blob.where(id: legacy.values).to_a
+    raise StoredFile::Holding::NotClaimable, "an older file was moved meanwhile" if blobs.size < legacy.values.uniq.size
+
+    blobs
   end
 
   def stored_file_id(sgid) = model_id(sgid, StoredFile)
@@ -183,24 +221,30 @@ module WritesRichTextFiles
     global_id.model_id.to_i if global_id&.model_name == model.name
   end
 
-  # Only a figure another holder's written field names is copied; an avatar or a logo is refused as not the writer's to reuse.
   def decision(stored_file, by:, workspace:)
     if stored_file.nil? then :drop
     elsif held?(stored_file) then stored_file_in_rich_text?(stored_file) ? :keep : :file_not_visible
     elsif stored_file.workspace_id != workspace.id then :file_from_another_workspace
     elsif stored_file.holder_id.nil? then claimable?(stored_file, by) ? :claim : :drop
-    elsif copyable?(stored_file, by) then :copy
-    else :file_not_visible
+    else copy_decision(stored_file, by)
     end
   end
 
+  # What the writer can't see is settled before the holder is asked, so no override reaches it, or a hidden cover.
+  # Asked before the original is checked, so someone who may not copy never learns it was removed.
+  def copy_decision(stored_file, by)
+    if stored_file.parent_id || !visible_through_holder?(stored_file, by) then :file_not_visible
+    elsif !stored_file.holder.try(:stored_file_copyable_by?, by, stored_file) then :file_not_copyable
+    elsif stored_file.original_removed? then :file_original_removed
+    else :copy
+    end
+  end
+
+  # A holder may be gone, or a model that never included HoldsFiles.
+  def visible_through_holder?(stored_file, by) = stored_file.holder.respond_to?(:stored_file_visible_to?) && stored_file.visible_to?(by)
+
   # Only a stale draft or a forged sgid names someone else's unclaimed upload, so it goes without a word.
   def claimable?(stored_file, by) = stored_file.state == "waiting" && stored_file.uploader_id == by.id
-
-  def copyable?(stored_file, by)
-    holder = stored_file.holder
-    holder.is_a?(WritesRichTextFiles) && holder.stored_file_in_rich_text?(stored_file) && stored_file.visible_to?(by)
-  end
 
   def refuse(reasons) = tap { reasons.each { |reason| errors.add(written_field, reason) } }
 
@@ -212,9 +256,12 @@ module WritesRichTextFiles
 
   # Read from the saved field, not the attribute, so a posted body never vouches for itself.
   def saved_stored_file_ids
-    saved = ActionText::RichText.find_by(record: self, name: written_field)
-    saved ? saved.body.fragment.find_all(ActionText::Attachment.tag_name).filter_map { |node| stored_file_id(node["sgid"]) } : []
+    body = written_rich_text_class.find_by(record: self, name: written_field)&.body
+    body ? body.fragment.find_all(ActionText::Attachment.tag_name).filter_map { |node| stored_file_id(node["sgid"]) } : []
   end
+
+  # An encrypted field has a class of its own, and plain ActionText::RichText reads its body as ciphertext.
+  def written_rich_text_class = self.class.reflect_on_association(:"rich_text_#{written_field}")&.klass || ActionText::RichText
 
   def held?(stored_file) = stored_file.holder_type == self.class.polymorphic_name && stored_file.holder_id == id
 

@@ -19,7 +19,20 @@ class StoredFile < ApplicationRecord
       def deadline? = @deadline
     end
 
-    Cleaned = Data.define(:bytes, :content_type, :extension, :width, :height)
+    # Carries its content as bytes or as a file at path, never both; a file is the caller's to discard once stored.
+    Cleaned = Data.define(:bytes, :path, :content_type, :extension, :width, :height) do
+      def initialize(content_type:, extension:, width:, height:, bytes: nil, path: nil)
+        raise ArgumentError, "a cleaned file carries bytes or a path, not both and not neither" unless bytes.nil? ^ path.nil?
+
+        super
+      end
+
+      def size = path ? File.size(path) : bytes.bytesize
+
+      def reading(&) = path ? File.open(path, "rb", &) : yield(StringIO.new(bytes))
+
+      def discard = (FileUtils.rm_f(path) if path)
+    end
     FORMATS = { true => [ "png", "image/png" ], false => [ "jpg", "image/jpeg" ] }.freeze
     # Only vips strips with `strip: true`; under any other processor an upload is refused, not stored raw.
     STRIPPING_TRANSFORMERS = %w[ActiveStorage::Transformers::Vips ActiveStorage::HotCell::Client::Transformers::Image::Vips].freeze
@@ -137,6 +150,6 @@ class StoredFile < ApplicationRecord
       false
     end
 
-    private_class_method :transform, :sniffed_type, :header_of, :jpeg_metadata_free?, :png_metadata_free?, :srgb_profile?
+    private_class_method :transform, :header_of, :jpeg_metadata_free?, :png_metadata_free?, :srgb_profile?
   end
 end

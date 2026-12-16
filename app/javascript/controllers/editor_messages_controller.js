@@ -8,9 +8,13 @@ export default class extends Controller {
     imageLimit: Number,
     pdfLimit: Number,
     svgLimit: Number,
+    audioLimit: Number,
+    videoLimit: Number,
     imageLimitLabel: String,
     pdfLimitLabel: String,
     svgLimitLabel: String,
+    audioLimitLabel: String,
+    videoLimitLabel: String,
     messages: Object
   }
 
@@ -63,6 +67,8 @@ export default class extends Controller {
 
   #fileType(file) {
     if (file.type === "application/pdf") return "pdf"
+    if (file.type.startsWith("audio/")) return "audio"
+    if (file.type.startsWith("video/")) return "video"
     const svgHeld = this.hasSvgLimitValue && this.svgLimitValue > 0 && this.svgLimitLabelValue
     return file.type === "image/svg+xml" && svgHeld ? "svg" : "image"
   }
@@ -71,6 +77,8 @@ export default class extends Controller {
     return {
       pdf: { limit: this.pdfLimitValue, label: this.pdfLimitLabelValue, message: this.messagesValue.too_large_pdf },
       svg: { limit: this.svgLimitValue, label: this.svgLimitLabelValue, message: this.messagesValue.too_large_svg },
+      audio: { limit: this.audioLimitValue, label: this.audioLimitLabelValue, message: this.messagesValue.too_large_audio },
+      video: { limit: this.videoLimitValue, label: this.videoLimitLabelValue, message: this.messagesValue.too_large_video },
       image: { limit: this.imageLimitValue, label: this.imageLimitLabelValue, message: this.messagesValue.too_large_image }
     }
   }

@@ -63,6 +63,15 @@ RSpec.describe "config/recurring.yml", type: :config do
     expect(Fugit.parse(entry["schedule"])).to be_a(Fugit::Cron)
   end
 
+  it "re-homes files from before stored files every day on the low queue, with the gap between runs longer than the retries take to lapse" do
+    entry = production_entry("stored_files_rehoming")
+    schedule = Fugit.parse(entry["schedule"])
+
+    expect(entry).to include("class" => "StoredFile::RehomeJob", "queue" => StoredFile::RehomeJob.queue_name)
+    expect(schedule).to be_a(Fugit::Cron)
+    expect(schedule.rough_frequency).to eq(1.day.to_i).and be > StoredFile::Rehoming::RETRIES_LAPSE_AFTER.to_i
+  end
+
   it "sends the access-request digest daily at 9am by default, on the mailers queue" do
     entry = production_entry("access_request_digest")
 

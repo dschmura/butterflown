@@ -96,7 +96,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       memory_form_errors: "reads the errors on the people the author named, on their own form"
     },
     "app/controllers/health_controller.rb" => {
-      unreadable_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"
+      unreadable_photo_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"
     },
     "lib/deploy_check.rb" => {
       initialize: "defaults to counting photo originals by their key's fingerprint; never reads one"

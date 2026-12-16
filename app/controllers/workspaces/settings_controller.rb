@@ -40,7 +40,7 @@ module Workspaces
     end
 
     def file_types_with_limits
-      StoredFiles.config.select { |_, ceilings| ceilings.is_a?(Hash) }.keys.map(&:to_s)
+      StoredFiles.config.select { |_, ceilings| ceilings.is_a?(Hash) && ceilings[:enabled] != false }.keys.map(&:to_s)
     end
 
     def file_limits_from_form

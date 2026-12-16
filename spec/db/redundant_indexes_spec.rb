@@ -30,6 +30,10 @@ RSpec.describe "Redundant single-column indexes" do
     "workspace_join_links" => [
       [ "index_workspace_join_links_on_workspace_id", "index_workspace_join_links_on_workspace_id_and_revoked_at", %w[workspace_id revoked_at] ]
     ],
+    "stored_files" => [
+      [ "index_stored_files_on_holder_type_and_holder_id", "index_stored_files_on_holder_type_and_holder_id_and_slot",
+        %w[holder_type holder_id slot] ]
+    ],
     "noticed_notifications" => [
       [ "index_noticed_notifications_on_recipient", "index_noticed_notifications_on_recipient_read_created",
         %w[recipient_type recipient_id read_at created_at] ],
