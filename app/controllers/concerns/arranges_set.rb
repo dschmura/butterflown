@@ -1,5 +1,4 @@
-# Moving, labelling and removing the files of a record's set, beside adding them, which UploadsToSlot does.
-# The including controller names the holder through `slot_holder`. See /docs/developer/stored-files.
+# The including controller defines `slot_holder`, found through the workspace. See /docs/developer/files-on-records.
 module ArrangesSet
   extend ActiveSupport::Concern
   include UploadsToSlot
@@ -26,7 +25,6 @@ module ArrangesSet
 
   private
 
-  # Whoever may edit the record may arrange its files; a file of another record, or of no set, is not found.
   def file_to_arrange
     holder = slot_holder
     authorize holder, :update?

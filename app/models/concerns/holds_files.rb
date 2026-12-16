@@ -5,7 +5,7 @@ module HoldsFiles
 
   class WrongKind < StandardError; end
 
-  # What a slot holding many files takes: the kinds, the labels its files may carry (any when nil), and how many (nil for no limit).
+  # Any label when `labels` is nil, and no limit when `limit` is.
   FileSet = Data.define(:kinds, :labels, :limit)
 
   included do
@@ -25,7 +25,7 @@ module HoldsFiles
       define_method(:"replace_#{slot}!") { |upload:, uploader:| replace_held_file!(slot, kinds, upload:, uploader:) }
     end
 
-    # Many files in a named slot, in order, e.g. `holds_files :photos, kinds: %i[image], labels: %w[front back], limit: 12`.
+    # See /docs/developer/files-on-records.
     def holds_files(slot, kinds:, labels: nil, limit: nil)
       slot = undeclared_slot(slot)
       kinds = kinds.map(&:to_sym).freeze
@@ -46,11 +46,9 @@ module HoldsFiles
 
   def holds_set_in?(slot) = file_sets.key?(slot.to_s)
 
-  # Every file in a set, in its order and whatever its state; a reader's page draws the ready ones.
   def files_in_set(slot) = stored_files.where(slot:, parent_id: nil).order(:position, :id)
 
-  # The same for the page that arranges them. Each uploader is read at once, or Bullet calls the preload unused where a holder's
-  # own answer about who sees a file never asks for one.
+  # Each uploader is read at once, or Bullet calls the preload unused where a holder's own rule never asks for one.
   def arrangeable_files(slot) = files_in_set(slot).includes(:uploader).to_a.each(&:uploader)
 
   def stored_file_owner(stored_file) = stored_file.uploader
