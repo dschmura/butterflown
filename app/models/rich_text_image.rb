@@ -14,13 +14,4 @@ module RichTextImage
   end
 
   def editor_path(blob) = editor_address&.call(blob).presence || path(blob, EDITOR_SIZE)
-
-  # Prepended into ActionText::Attachment: only the HTML handed to the editor changes, never the stored body.
-  module EditorUrl
-    def to_editor_attachment!
-      super.tap do
-        node["url"] = RichTextImage.editor_path(attachable) if attachable.is_a?(ActiveStorage::Blob) && attachable.variable?
-      end
-    end
-  end
 end
