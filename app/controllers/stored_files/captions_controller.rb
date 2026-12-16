@@ -22,8 +22,10 @@ module StoredFiles
     def update
       authorize @video, :update?
       shown = params[:shown] == "true"
-      @caption.show_caption!(shown, by: Current.user)
+      @caption.show_caption!(shown, by: Current.user, language: params[:language])
       redirect_to details_path, status: :see_other, notice: shown ? t(".shown") : t(".hidden")
+    rescue StoredFile::Captions::NotCaptionable
+      redirect_to details_path, status: :see_other, alert: t("stored_files.captions.refused.language")
     end
 
     def destroy

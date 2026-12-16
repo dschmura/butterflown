@@ -10,15 +10,25 @@
     <ul class="mt-4 divide-y divide-border rounded-md border border-border">
       <% captions.each do |caption| %>
         <% shown = caption.edits.to_h["shown"] == true %>
+        <% name = caption.label.presence || t("stored_files.details.captions.track", count: caption.edits.to_h["track"].to_i + 1) %>
         <li class="flex flex-wrap items-center gap-3 p-4">
-          <span class="grow font-medium text-text-heading" lang="<%= caption.language %>"><%= caption.label %></span>
+          <div class="grow">
+            <%= tag.p name, class: "font-medium text-text-heading", lang: caption.language %>
+            <% if caption.embedded? %>
+              <p class="text-sm text-text-body"><%= t("stored_files.details.captions.embedded") %></p>
+            <% end %>
+          </div>
           <% case caption.state %>
           <% when "ready" %>
             <%= ui :badge, shown ? t("stored_files.details.captions.shown") : t("stored_files.details.captions.hidden"), variant: :soft, tone: shown ? :info : :neutral %>
-            <%= form_with url: stored_file_caption_path(signed_id, caption), method: :patch, data: { focus_key: "caption-#{caption.id}" } do %>
+            <%= form_with url: stored_file_caption_path(signed_id, caption), method: :patch, class: "flex flex-wrap items-center gap-3", data: { focus_key: "caption-#{caption.id}" } do %>
               <%= hidden_field_tag :shown, !shown, id: nil %>
+              <% unless caption.language %>
+                <%= ui :select, name: "language", id: "caption_#{caption.id}_language", class: "w-auto", options: { "" => t("stored_files.details.captions.pick_language") }.merge(StoredFile::Captions::LANGUAGES),
+                      "aria-label": "#{t("stored_files.details.captions.language")} #{name}" %>
+              <% end %>
               <%= ui :button, type: :submit, variant: :outline, tone: :neutral do %>
-                <%= shown ? t("stored_files.details.captions.hide") : t("stored_files.details.captions.show") %><span class="sr-only"> <%= caption.label %></span>
+                <%= shown ? t("stored_files.details.captions.hide") : t("stored_files.details.captions.show") %><span class="sr-only"> <%= name %></span>
               <% end %>
             <% end %>
           <% when "failed" %>
@@ -29,7 +39,7 @@
           <%= form_with url: stored_file_caption_path(signed_id, caption), method: :delete,
                 data: { focus_key: "captions", turbo_confirm: t("stored_files.details.captions.remove_confirm") } do %>
             <%= ui :button, type: :submit, variant: :text, tone: :danger do %>
-              <%= t("stored_files.details.captions.remove") %><span class="sr-only"> <%= caption.label %></span>
+              <%= t("stored_files.details.captions.remove") %><span class="sr-only"> <%= name %></span>
             <% end %>
           <% end %>
         </li>
