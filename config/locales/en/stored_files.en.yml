@@ -99,6 +99,7 @@ en:
       preparing_pdf: "This PDF is being prepared."
       preparing_video: "This video is being prepared."
       taken_on_html: "Taken %{date}"
+      transcript: "Transcript"
       video: "Video, %{duration}"
       video_caption: ": %{caption}"
       video_unlengthed: "Video"
