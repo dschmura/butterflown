@@ -35,7 +35,7 @@ There is no editor button or slot for a caption file: the slot route refuses one
 
 ## Captions
 
-A `ready` video's owner adds captions on [the details page](/docs/developer/stored-files), one file per language. Each is a child of the video with `kind: "caption"`, so whoever may see the video may read its captions, and nobody else.
+A `ready` video's owner adds captions on [the details page](/docs/developer/files-processing#the-owners-details-page), one file per language. Each is a child of the video with `kind: "caption"`, so whoever may see the video may read its captions, and nobody else.
 
 - **What is taken.** SubRip (`.srt`) or WebVTT (`.vtt`), as UTF-8 with or without a byte order mark, up to `caption.size` (1 MB). The bytes decide, not the name or the declared type: a file with no readable cue is refused, and so is one in an older encoding such as Windows-1252.
 - **What is kept.** `StoredFile::CaptionCleaning` (`app/models/stored_file/caption_cleaning.rb`) writes a new WebVTT file from the cues alone. `<b>`, `<i>`, `<u>` and `<v Name>` stay, as do a cue's `line`, `position`, `size`, `align` and `vertical` settings. Every other tag goes and its text stays. `STYLE`, `REGION` and `NOTE` blocks go, so a caption file cannot style the player. The parse runs in the app, not in the Hot Cell: it is plain Ruby over a small text file. The file as uploaded is kept as the [sealed original](/docs/developer/files-security#sealed-originals).
@@ -51,7 +51,7 @@ A `ready` video's owner adds captions on [the details page](/docs/developer/stor
 
 A recording of sound or a video holds one transcript: rich text, encrypted where it is stored (`has_rich_text :transcript, encrypted: true`), that whoever may see the recording may read. `StoredFile::Transcript` is `app/models/stored_file/transcript.rb`.
 
-- **Writing it.** The owner writes it in the editor on [the details page](/docs/developer/stored-files), or fills it from one of a video's `ready` captions, which replaces what it held. The editor takes no files, and the model refuses a transcript that holds a picture, a player or an attachment, because the transcript is drawn inside its recording's own figure.
+- **Writing it.** The owner writes it in the editor on [the details page](/docs/developer/files-processing#the-owners-details-page), or fills it from one of a video's `ready` captions, which replaces what it held. The editor takes no files, and the model refuses a transcript that holds a picture, a player or an attachment, because the transcript is drawn inside its recording's own figure.
 - **Filled from captions.** Each change of speaker (`<v Name>`) and each silence of 2 seconds (`CaptionCleaning::PAUSE`) starts a paragraph, and a speaker's name leads theirs in bold. It is a start, not a finished transcript: the owner adds what captions leave out.
 - **The route.** `PATCH /files/:id/transcript` (`StoredFiles::TranscriptsController`) takes `stored_file[transcript]` to save, or `caption_id` to fill. Anyone but the owner gets not found. `transcript` is filtered from the logs.
 - **The model.** `write_transcript!(html, by:)`, `fill_transcript!(caption, by:)` and `transcript?`. The first two raise `StoredFile::NotOwner` for anyone else and `StoredFile::Transcript::NotTranscribable` for a file that is not a recording, or a caption that is not a `ready` one of its own.
