@@ -202,6 +202,24 @@ RSpec.describe StoredFile do
         expect(blob.service).not_to have_received(:download).with(blob.key)
       end
 
+      it "never seals the old blob again for a failed file whose original was removed, even read before the removal" do
+        blob = blob_from_before
+        resource = resource_embedding(blob)
+        failed = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+        failed.fail_unavailable!(failed.revision)
+        read_before = StoredFile.find(failed.id)
+        failed.remove_original!
+        clear_enqueued_jobs
+
+        again = StoredFile.rehome_blob!(blob, holder: resource.resourceable)
+
+        expect(again).to eq(failed)
+        expect(read_before.retry_rehoming(blob)).to be(false)
+        expect(failed.reload).to have_attributes(state: "failed", revision: 0, original_key_fingerprint: nil)
+        expect(failed.upload).not_to be_attached
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
       it "leaves a failed file as it was, its retry unspent, when the old blob's bytes are gone" do
         blob = blob_from_before
         resource = resource_embedding(blob)

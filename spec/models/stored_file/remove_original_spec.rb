@@ -325,5 +325,31 @@ RSpec.describe StoredFile do
 
       expect([ poster, cover ].map(&:reload)).to all(removed.and(holding_no_sealed_bytes).and(have_attributes(state: "ready")))
     end
+
+    it "lets a poster or a cover made from the file afterwards keep no original either" do
+      parent = create(:stored_file, kind: "video", state: "ready")
+      read_before = StoredFile.find(parent.id)
+      parent.remove_original!
+
+      perform_enqueued_jobs do
+        read_before.attach_poster(StringIO.new(fixture_bytes("gps.jpg")))
+        read_before.attach_cover(StringIO.new(fixture_bytes("gps.jpg")))
+      end
+
+      made = parent.children.reload
+      expect(made.map(&:slot)).to contain_exactly("poster", "cover")
+      expect(made).to all(removed.and(holding_no_sealed_bytes).and(have_attributes(state: "ready")))
+    end
+
+    it "lets a poster uploaded afterwards keep its own original until the next removal" do
+      parent = create(:stored_file, kind: "video", state: "ready")
+      parent.remove_original!
+
+      perform_enqueued_jobs { parent.replace_poster!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader: parent.uploader) }
+      expect(parent.poster.original).to be_attached
+      parent.remove_original!
+
+      expect(parent.poster).to removed.and holding_no_sealed_bytes
+    end
   end
 end
