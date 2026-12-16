@@ -1,0 +1,30 @@
+<%# locals: (stored_file:, signed_id:) -%>
+<%# A recording's transcript in the editor, with attachments off, and a button to fill it from each ready caption. %>
+<section>
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading" data-focus-key="transcript"><%= t("stored_files.details.transcript.heading") %></h2>
+  <p class="mt-4 text-text-body"><%= t("stored_files.details.transcript.lede") %></p>
+  <% captions = stored_file.captions.where(state: "ready").to_a %>
+  <% if captions.any? %>
+    <ul class="mt-4 flex flex-wrap gap-2">
+      <% captions.each do |caption| %>
+        <% name = caption.label.presence || t("stored_files.details.captions.track", count: caption.edits.to_h["track"].to_i + 1) %>
+        <li>
+          <%= form_with url: stored_file_transcript_path(signed_id), method: :patch,
+                data: { focus_key: "transcript", turbo_confirm: t("stored_files.details.transcript.fill_confirm") } do %>
+            <%= hidden_field_tag :caption_id, caption.id, id: nil %>
+            <%= ui :button, type: :submit, variant: :outline, tone: :neutral do %>
+              <%= t("stored_files.details.transcript.fill") %> <%= tag.span name, lang: caption.language %>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= form_with model: stored_file, url: stored_file_transcript_path(signed_id), method: :patch, class: "mt-6 space-y-4", data: { focus_key: "transcript" } do |f| %>
+    <%= ui :form_field, id: "stored_file_transcript", label: t("stored_files.details.transcript.label"), hint: t("stored_files.details.transcript.hint"),
+          error: stored_file.errors.messages_for(:transcript).first do |field| %>
+      <%= f.rich_text_area :transcript, **field.html_input_attrs, attachments: "false", class: "lexxy-content block w-full" %>
+    <% end %>
+    <%= ui :button, t("stored_files.details.transcript.save"), type: :submit %>
+  <% end %>
+</section>

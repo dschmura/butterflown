@@ -35,6 +35,19 @@ RSpec.describe "A recording's transcript", type: :request do
     expect(video.reload.transcript.to_plain_text).to eq("From captions")
   end
 
+  it "shows the page again with the reason and the typed text when the text holds a picture" do
+    interview = recording_of("audio")
+    sign_in(interview.uploader)
+
+    patch page_path(:transcript, interview), params: { stored_file: { transcript: '<p>Typed words</p><img src="https://elsewhere.test/x.png">' } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    page = Nokogiri::HTML5(response.body)
+    expect(page.at_css("#stored_file_transcript-error").text).to include(I18n.t("activerecord.errors.models.stored_file.attributes.transcript.holds_media"))
+    expect(page.at_css("lexxy-editor")["value"]).to include("Typed words")
+    expect(interview.reload.transcript?).to be(false)
+  end
+
   it "is not found for a reader who may see the recording, a file that is no recording, and another video's caption" do
     workspace = create(:workspace)
     video = recording_of("video", holder: workspace, workspace:)
@@ -49,5 +62,11 @@ RSpec.describe "A recording's transcript", type: :request do
 
     expect(statuses).to eq([ 404, 404, 404 ])
     expect([ video, picture ].map { it.reload.transcript? }).to eq([ false, false ])
+  end
+
+  it "keeps the transcript's words out of the request log" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    expect(filter.filter("stored_file" => { "transcript" => "<p>Private</p>" })).to eq("stored_file" => { "transcript" => "[FILTERED]" })
   end
 end
