@@ -118,6 +118,17 @@ en:
         two_words_connector: " or "
         last_word_connector: " or "
       upload_failed: "%{name} couldn't be added. Try again, or add a smaller file of a supported type."
+    captions:
+      create:
+        added: "Your captions are being prepared. They show on the video once they're ready."
+      destroy:
+        removed: "Those captions are removed."
+      refused:
+        language: "Pick one of the languages listed."
+        unreadable: "That file has no captions we can read. Add an SRT or WebVTT file saved as UTF-8."
+      update:
+        hidden: "Those captions are hidden from readers."
+        shown: "Those captions are shown to readers."
     posters:
       create:
         uploaded: "Your poster is being prepared. It replaces the current one once it's ready."
