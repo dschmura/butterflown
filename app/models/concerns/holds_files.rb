@@ -1,4 +1,4 @@
-# What a model holding stored files answers about them: who owns one, who sees it, who gets its original.
+# What a model holding stored files answers about them: who owns one, who sees it, who gets its original, who may copy it.
 # The defaults query the holder's own records, never Current. See /docs/developer/stored-files.
 module HoldsFiles
   extend ActiveSupport::Concern
@@ -31,6 +31,9 @@ module HoldsFiles
   def stored_file_visible_to?(user, stored_file) = user == stored_file_owner(stored_file)
 
   def stored_file_original_for?(user, stored_file) = user == stored_file_owner(stored_file)
+
+  # Whether someone who sees the file may copy it into other writing; the writing checks that they see it.
+  def stored_file_copyable_by?(_user, _stored_file) = false
 
   # Whether everyone sees the file cut to its owner's crop: avatars and logos.
   def stored_file_cropped?(_stored_file) = false
