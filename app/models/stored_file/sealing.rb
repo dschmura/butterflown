@@ -5,6 +5,7 @@ class StoredFile < ApplicationRecord
 
     # One fingerprint can't name two keys, so a file holds one set of sealed bytes: its upload's or its original's.
     class HasOriginal < StandardError; end
+    class NotAwaitingUpload < StandardError; end
 
     SEALED_UPLOAD = Original::STORED_AS.merge(metadata: { identified: true, analyzed: true }).freeze
 
@@ -19,7 +20,40 @@ class StoredFile < ApplicationRecord
     def seal_upload!(io)
       raise ArgumentError, "stored file is not saved, so it has no id to seal to" unless persisted?
 
+      attach_sealed!(sealed_bytes(io))
+      self
+    end
+
+    # For an upload sent on its own after its row was made. Sealed before the lock, so of two sent at once the first to lock wins.
+    def receive_upload!(io)
       sealed = sealed_bytes(io)
+      received = nil
+      with_lock do
+        raise NotAwaitingUpload, "stored file #{id} is #{state}, or has its upload" unless awaiting_upload?
+
+        attach_sealed!(sealed)
+        received = upload.blob
+      end
+      self
+    rescue StandardError
+      sealed&.close
+      take_off_unstored(received) if received
+      raise
+    end
+
+    def awaiting_upload? = state == "waiting" && !upload.attached?
+
+    def upload_sealed? = original_key_fingerprint.present? && upload.attached? && upload.content_type == Original::STORED_AS[:content_type]
+
+    # Kept through a refusal, with its fingerprint: putting the key back opens it again.
+    def upload_key_missing? = upload_sealed? && !original_key_fingerprint.in?(Original.held_fingerprints)
+
+    # The sealed upload opened into a temporary file, as `opened_original` opens the original.
+    def opened_upload = unsealed(upload)
+
+    private
+
+    def attach_sealed!(sealed)
       transaction do |current|
         current.after_rollback { sealed.close }
         if original_stored?
@@ -39,18 +73,21 @@ class StoredFile < ApplicationRecord
         original_key_fingerprint_will_change!
         update!(upload: blob, original_key_fingerprint: newest_key_fingerprint)
       end
-      self
     end
 
-    def upload_sealed? = original_key_fingerprint.present? && upload.attached? && upload.content_type == Original::STORED_AS[:content_type]
+    # Left on, an upload storage refused would keep the file from ever taking another. Never raises, so its caller can still raise why.
+    def take_off_unstored(blob)
+      stored_file = StoredFile.find(id)
+      taken_off = stored_file.with_lock do
+        next unless stored_file.upload_attachment&.blob_id == blob.id
 
-    # Kept through a refusal, with its fingerprint: putting the key back opens it again.
-    def upload_key_missing? = upload_sealed? && !original_key_fingerprint.in?(Original.held_fingerprints)
-
-    # The sealed upload opened into a temporary file, as `opened_original` opens the original.
-    def opened_upload = unsealed(upload)
-
-    private
+        stored_file.upload.detach
+        stored_file.update!(original_key_fingerprint: nil)
+      end
+      blob.purge_later if taken_off
+    rescue StandardError => error
+      Rails.error.report(error, handled: true, severity: :warning, context: { stored_file_id: id }, source: "stored_file.receive_upload")
+    end
 
     # Never one String; a changed blob or a failed tag is Unreadable.
     def unsealed(attached)
