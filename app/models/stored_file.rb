@@ -102,7 +102,12 @@ class StoredFile < ApplicationRecord
   # Someone not signed in is refused first, so no holder or missing uploader can match them nil to nil.
   def visible_to?(user) = !user.nil? && (holder ? holder.stored_file_visible_to?(user, answered_as) : user == uploader)
 
-  def original_for?(user) = !user.nil? && uploaded? && !original_removed? && (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader)
+  # A re-homed file's uploader is the one its holder named, who may never have had the bytes, so the holder must also show it to them.
+  def original_for?(user)
+    return false if user.nil? || !uploaded? || original_removed?
+
+    (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader) && (!rehomed? || visible_to?(user))
+  end
 
   def uploaded? = uploader_id.present?
 

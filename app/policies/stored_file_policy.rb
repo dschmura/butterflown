@@ -4,7 +4,8 @@ class StoredFilePolicy < ApplicationPolicy
 
   def original? = record.original_for?(user)
 
-  def preview? = record.uploaded? && record.uploader_id == user&.id
+  # A re-homed file's uploader never sent it here, so the holder must also show it to them, as for its original.
+  def preview? = record.uploaded? && record.uploader_id == user&.id && (!record.rehomed? || record.visible_to?(user))
 
   def upload? = preview?
 
