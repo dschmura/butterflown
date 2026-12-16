@@ -128,6 +128,7 @@ class StoredFile < ApplicationRecord
     def process(revision)
       return unless start_attempt(revision)
       return refuse(revision, "not_allowed") unless kind.in?(CLEANED_KINDS)
+      return refuse(revision, "original_removed") if copying_removed_original?
       return refuse(revision, "no_upload") unless upload.attached? || sealed_source&.original&.attached?
       return refuse(revision, "file_type_turned_off") unless workspace_limit(kind_file_type, :size)
 
@@ -144,7 +145,10 @@ class StoredFile < ApplicationRecord
     rescue HotCell::TransientFailure
       end_attempt(revision)
       raise
-    rescue Original::Unreadable => error
+    rescue Original::Unreadable, ActiveStorage::FileNotFoundError => error
+      return refuse(revision, "original_removed") if copying_removed_original?
+      raise if error.is_a?(ActiveStorage::FileNotFoundError)
+
       Rails.error.report(error, handled: true, severity: :warning, context: { stored_file_id: id }, source: "stored_file.process")
       refuse(revision, "source_unreadable")
     end
@@ -179,7 +183,7 @@ class StoredFile < ApplicationRecord
       found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
       made = made_blobs(cleaned, rewound(source))
       picture = recording_picture(cleaned.path, rewound(source).path)
-      return purge_made(made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
+      return drop_losing_run(revision, made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
       attach_recording_picture(picture) if picture
       upload.purge
@@ -267,6 +271,7 @@ class StoredFile < ApplicationRecord
     def conclude_with(revision, made, **changes)
       changes[:original_key_fingerprint] = newest_key_fingerprint if made[:original]
       StoredFile.transaction do
+        next false if copying_removed_original?
         next false unless conclude(revision, **changes)
 
         reload
@@ -337,6 +342,12 @@ class StoredFile < ApplicationRecord
       [ (width - side) / 2, (height - side) / 2, side, side ]
     end
 
+    # The refusal is guarded as every write is, so a run an edit overtook writes nothing.
+    def drop_losing_run(revision, made)
+      purge_made(made)
+      refuse(revision, "original_removed") if copying_removed_original?
+    end
+
     # Never attached, so purging them leaves every attachment as it was.
     def purge_made(made)
       made.compact.each_value do |blob|
@@ -370,6 +381,11 @@ class StoredFile < ApplicationRecord
 
     # A file cleaned before has its own original, which a reprocess reads; a first copy has only its source's.
     def sealed_source = original.attached? ? self : copied_from
+
+    # Asked of the database each time, since the source's original can be removed while this copy is being made.
+    def copying_removed_original?
+      !upload.attached? && !original.attached? && StoredFile.where(id: copied_from_id).where.not(original_removed_at: nil).exists?
+    end
 
     def rewound(source)
       source.flush

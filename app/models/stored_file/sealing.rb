@@ -91,7 +91,8 @@ class StoredFile < ApplicationRecord
 
     # Never one String; a changed blob or a failed tag is Unreadable.
     def unsealed(attached)
-      raise Original::Unreadable, "no #{attached.name} attached" unless attached.attached?
+      # The blob can be purged after the attachment was read: a removal elsewhere takes both.
+      raise Original::Unreadable, "no #{attached.name} attached" unless attached.attached? && attached.blob
 
       opened = nil
       attached.open { |sealed| opened = Original.decrypt_file(sealed, stored_file_id: id) }
