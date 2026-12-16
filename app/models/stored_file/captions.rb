@@ -45,10 +45,17 @@ class StoredFile < ApplicationRecord
       raise
     end
 
-    def show_caption!(shown, by:)
+    # A caption with no language is shown only once its owner names one, since a browser announces a track by it.
+    def show_caption!(shown, by:, language: nil)
       raise NotOwner unless owner && by == owner
 
-      with_lock { update!(edits: edits.merge("shown" => shown == true)) }
+      with_lock do
+        named = shown == true && self.language.nil?
+        raise NotCaptionable, "#{language.inspect} is not a language captions come in" if named && !LANGUAGES.key?(language)
+
+        self.label = LANGUAGES.fetch(language) if named
+        update!(edits: edits.merge("shown" => shown == true).merge(named ? { "language" => language } : {}))
+      end
     end
   end
 end

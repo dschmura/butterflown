@@ -60,7 +60,7 @@ RSpec.describe "A video's captions", type: :request do
 
     post_caption(video, language: "xx")
 
-    expect(flash[:alert]).to eq(alert("language"))
+    expect(flash[:alert]).to eq(I18n.t("stored_files.captions.refused.language"))
     expect(video.captions).to be_empty
   end
 
@@ -112,6 +112,19 @@ RSpec.describe "A video's captions", type: :request do
     patch path_to(:stored_file_caption, video, caption), params: { shown: "true" }
     expect(flash[:notice]).to eq(I18n.t("stored_files.captions.update.shown"))
     expect(video.player_children.captions).to eq([ caption ])
+  end
+
+  it "asks for a language before it shows a caption that has none" do
+    video, caption = captioned_video
+    caption.update!(label: nil, edits: { "track" => 0, "shown" => false })
+    sign_in(video.uploader)
+
+    patch path_to(:stored_file_caption, video, caption), params: { shown: "true", language: "" }
+
+    expect(response).to redirect_to(path_to(:stored_file_details, video))
+    expect(flash[:alert]).to eq(I18n.t("stored_files.captions.refused.language"))
+    patch path_to(:stored_file_caption, video, caption), params: { shown: "true", language: "de" }
+    expect(caption.reload).to have_attributes(label: "Deutsch", edits: { "track" => 0, "language" => "de", "shown" => true })
   end
 
   it "removes a caption and its bytes" do
