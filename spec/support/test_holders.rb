@@ -33,6 +33,7 @@ module TestHolderTable
   def self.add
     ActiveRecord::Base.connection.create_table(:test_holders, if_not_exists: true) do |t|
       t.integer :workspace_id
+      t.string :type
       t.timestamps
     end
   end

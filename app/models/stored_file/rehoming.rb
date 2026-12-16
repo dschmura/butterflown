@@ -74,12 +74,24 @@ class StoredFile < ApplicationRecord
       def legacy_bodies
         embedding = ActiveStorage::Attachment.joins(:blob).where(record_type: ActionText::RichText.polymorphic_name, name: "embeds")
                                              .where(active_storage_blobs: { content_type: UPLOAD_CONTENT_TYPES })
-        ActionText::RichText.where(record_type: Document.polymorphic_name, name: "body", id: embedding.select(:record_id))
+        texts = ActionText::RichText.where(id: embedding.select(:record_id))
+        writers = texts.distinct.pluck(:record_type).flat_map { |record_type| writers_stored_as(record_type) }
+        writers.map { |writer| written_texts(writer.unscoped) }.reduce(ActionText::RichText.none, :or).merge(texts)
       end
 
       def legacy_rows_remaining = legacy_bodies.count
 
       private
+
+      # A subclass's rows carry its base class's name, and a fork may rename or drop the class a row names.
+      def writers_stored_as(record_type)
+        model = record_type.safe_constantize
+        return [] unless model.is_a?(Class) && model < ActiveRecord::Base
+
+        [ model, *model.descendants ].select do |writer|
+          writer.include?(WritesRichTextFiles) && writer.table_exists? && writer.reflect_on_association(:"rich_text_#{writer.rich_text_with_files}")
+        end
+      end
 
       def attachable_named(sgid)
         GlobalID::Locator.locate_signed(sgid, for: ActionText::Attachable::LOCATOR_NAME) if sgid.present?
@@ -148,7 +160,7 @@ class StoredFile < ApplicationRecord
       # may attach it as well. A copy anywhere else fails closed, since no surviving row says which workspace uploaded it.
       def embedded_here?(blob, holder, workspace)
         attachments = ActiveStorage::Attachment.where(blob_id: blob.id)
-        own = written_texts(holder.class.where(id: holder.id))
+        own = written_texts(holder.class.unscoped.where(id: holder.id))
         shared = holder.rehoming_neighbours(workspace).select { |records| records.klass.include?(WritesRichTextFiles) }.map { |records| written_texts(records) }
         attachments.exists?(embeds_of(own)) && attachments.where.not(embeds_of(shared.reduce(own, :or))).none?
       end
