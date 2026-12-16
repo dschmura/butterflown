@@ -410,6 +410,45 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     expect(ActiveStorage::Blob.count).to eq(0)
   end
 
+  def video_with_poster
+    video = create(:stored_file, kind: "video", state: "ready")
+    [ video, create(:stored_file, parent: video, kind: "image", slot: "poster", state: "ready", uploader: video.uploader) ]
+  end
+
+  it "keeps the earlier poster shown and no new row or blob, and raises why, when storage refuses an uploaded poster" do
+    video, earlier = video_with_poster
+    refuse_sealed_bytes
+
+    perform_enqueued_jobs(except: StoredFile::ProcessJob) do
+      expect { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }.to raise_error(Errno::ENOSPC)
+    end
+
+    expect(video.reload.children).to eq([ earlier ])
+    expect(video.player_children.poster).to eq(earlier)
+    expect(ActiveStorage::Blob.count).to eq(0)
+    expect(StoredFile::ProcessJob).not_to have_been_enqueued
+  end
+
+  it "keeps the earlier poster and no new row when storage refuses an uploaded poster as the caller's transaction commits" do
+    video, earlier = video_with_poster
+    refuse_sealed_bytes
+
+    expect do
+      StoredFile.transaction { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }
+    end.to raise_error(Errno::ENOSPC)
+
+    expect(video.reload.children).to eq([ earlier ])
+  end
+
+  it "keeps the earlier poster and no new row when an uploaded poster's job can't be queued" do
+    video, earlier = video_with_poster
+    allow(StoredFile::ProcessJob).to receive(:perform_later) { StoredFile.current_transaction.after_commit { raise ActiveJob::EnqueueError } }
+
+    expect { video.replace_poster!(upload: StringIO.new(fixture_bytes("alpha.png")), uploader: video.uploader) }.to raise_error(ActiveJob::EnqueueError)
+
+    expect(video.reload.children).to eq([ earlier ])
+  end
+
   # The temporary file each poster frame was written to, and its bytes, as the sealing reads them.
   def poster_frames
     frames = { files: [], bytes: [] }

@@ -61,7 +61,7 @@ class StoredFile < ApplicationRecord
 
     def original_removed? = original_removed_at.present?
 
-    # For a file whose bytes storage refused after its row committed. Never raises, so its caller can still raise why.
+    # For a file whose bytes storage refused, or whose job the queue did, after its row committed. Never raises, so its caller can still raise why.
     def release_unstored
       release! if persisted?
     rescue StandardError => error
