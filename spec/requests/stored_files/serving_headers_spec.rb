@@ -45,11 +45,7 @@ RSpec.describe "Stored file serving headers", type: :request do
     stored_file
   end
 
-  def waiting_upload(uploader, bytes, type)
-    stored_file = create(:stored_file, state: "waiting", uploader:)
-    stored_file.upload.attach(io: StringIO.new(bytes), filename: "upload", content_type: type)
-    stored_file
-  end
+  def waiting_upload(uploader, bytes) = create(:stored_file, state: "waiting", uploader:).seal_upload!(StringIO.new(bytes))
 
   def expect_sent(action)
     expect(response.body).to be_present, "#{action} sent no bytes"
@@ -137,7 +133,7 @@ RSpec.describe "Stored file serving headers", type: :request do
     ready = ready_stored_file
     sign_in(ready.uploader)
 
-    results = request_each(ready:, waiting: waiting_upload(ready.uploader, svg, "image/jpeg"), svg: true, outcomes: %i[refuses_svg])
+    results = request_each(ready:, waiting: waiting_upload(ready.uploader, svg), svg: true, outcomes: %i[refuses_svg])
 
     expect(results).not_to be_empty
   end
@@ -146,7 +142,7 @@ RSpec.describe "Stored file serving headers", type: :request do
     ready = ready_stored_file
     sign_in(ready.uploader)
 
-    results = request_each(ready:, waiting: waiting_upload(ready.uploader, fixture_bytes("gps.jpg"), "image/jpeg"), svg: false)
+    results = request_each(ready:, waiting: waiting_upload(ready.uploader, fixture_bytes("gps.jpg")), svg: false)
 
     expect(results).to include([ "stored_files/previews#show", :sends ])
   end
