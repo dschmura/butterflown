@@ -62,9 +62,12 @@ module HoldsFiles
 
   # Reset, since create_sealed! leaves the file out of an association already loaded.
   def hold_sealed!(upload, **attributes)
-    stored_files.create_sealed!(upload, state: "processing", **attributes).tap do |stored_file|
-      stored_files.reset
-      StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
-    end
+    stored_file = stored_files.create_sealed!(upload, state: "processing", **attributes)
+    stored_files.reset
+    StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
+    stored_file
+  rescue StandardError
+    stored_file&.release_unstored
+    raise
   end
 end

@@ -109,6 +109,15 @@ RSpec.describe StoredFile do
       expect(Dir).to have_received(:tmpdir)
     end
 
+    it "keeps no row, and raises why, when storage refuses the bytes as the outermost transaction commits" do
+      uploader = create(:user)
+      refuse_sealed_bytes
+
+      expect { StoredFile.transaction { seal_new("plain bytes", uploader:) } }.to raise_error(Errno::ENOSPC)
+
+      expect(StoredFile.where(uploader:)).to be_empty
+    end
+
     it "writes nothing to storage until the outermost transaction commits" do
       uploader = create(:user)
 

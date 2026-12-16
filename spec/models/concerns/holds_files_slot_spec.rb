@@ -7,6 +7,8 @@ RSpec.describe HoldsFiles do
 
   def silent_wav = "RIFF#{[ 36 ].pack("V")}WAVEfmt #{[ 16, 1, 1, 8000, 8000, 1, 8 ].pack("VvvVVvv")}data#{[ 0 ].pack("V")}".b
 
+  def mp4_header = [ 24 ].pack("N") + "ftypmp42" + [ 0 ].pack("N") + "mp42isom"
+
   def ready_picture(holder)
     picture = holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader: create(:user))
     picture.process(picture.revision)
@@ -120,6 +122,62 @@ RSpec.describe HoldsFiles do
         expect(files_under(root)).to be_empty
       end
       expect(holder.picture_file).to eq(earlier)
+    end
+
+    it "keeps the earlier file shown and no new row or blob, and raises why, when storage refuses the bytes" do
+      holder = TestHolder.create!
+      earlier = ready_picture(holder)
+      uploader = create(:user)
+      clear_enqueued_jobs
+      refuse_sealed_bytes
+
+      perform_enqueued_jobs(except: StoredFile::ProcessJob) do
+        expect do
+          expect { holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader:) }.to raise_error(Errno::ENOSPC)
+        end.not_to change { [ StoredFile.ids.sort, ActiveStorage::Blob.ids.sort ] }
+      end
+
+      expect(holder.reload.picture_file).to eq(earlier)
+      expect(StoredFile::ProcessJob).not_to have_been_enqueued
+    end
+
+    it "uses none of the uploader's places for waiting videos when storage refuses the bytes" do
+      holder = TestHolder.create!
+      uploader = create(:user)
+      refuse_sealed_bytes
+
+      StoredFile::VIDEOS_WAITING_LIMIT.times do
+        expect { holder.replace_recording!(upload: StringIO.new(mp4_header), uploader:) }.to raise_error(Errno::ENOSPC)
+      end
+
+      expect(StoredFile.waiting_full?(uploader, "video")).to be(false)
+    end
+
+    it "keeps what the caller's transaction wrote, the earlier file and no new row when storage refuses the bytes as it commits" do
+      holder = TestHolder.create!
+      earlier = ready_picture(holder)
+      uploader = create(:user)
+      workspace = create(:workspace)
+      refuse_sealed_bytes
+
+      expect do
+        StoredFile.transaction do
+          holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader:)
+          holder.update!(workspace:)
+        end
+      end.to raise_error(Errno::ENOSPC)
+
+      expect(holder.reload).to have_attributes(workspace:, picture_file: earlier, stored_files: [ earlier ])
+    end
+
+    it "keeps no new row when its job can't be queued" do
+      holder = TestHolder.create!
+      uploader = create(:user)
+      allow(StoredFile::ProcessJob).to receive(:perform_later).and_raise(ActiveJob::EnqueueError)
+
+      expect { holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader:) }.to raise_error(ActiveJob::EnqueueError)
+
+      expect(StoredFile.where(holder:)).to be_empty
     end
 
     it "never analyzes the upload here, leaving its bytes to the job" do

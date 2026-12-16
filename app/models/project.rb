@@ -130,19 +130,10 @@ class Project < ApplicationRecord
     raise NotAnImage unless StoredFile::Cleaning.image_bytes?(io)
     raise LogoTooLarge if io.size > StoredFile.new(holder: self, workspace:, kind: "image").limit_for(:size)
 
-    store_logo(io, by).tap { |logo| stored_files.where(id: ...logo.id).destroy_all }
+    hold_sealed!(io, uploader: by, workspace:, kind: "image").tap { |logo| stored_files.where(id: ...logo.id).destroy_all }
   end
 
   private
-
-  # Storage can refuse the bytes once the row has committed, so the row is released and the refusal raised.
-  def store_logo(io, by)
-    logo = nil
-    transaction { logo = hold_sealed!(io, uploader: by, workspace:, kind: "image") }
-  rescue StandardError
-    logo&.release_unstored
-    raise
-  end
 
   def broadcast_target
     workspace
