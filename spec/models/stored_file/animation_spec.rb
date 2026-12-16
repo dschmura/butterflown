@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe StoredFile::Animation do
   include StoredFileFixtures
 
-  def frames_in(attached) = Vips::Image.new_from_buffer(attached.download, "", n: -1).then { |image| image.get_typeof("n-pages").zero? ? 1 : image.get("n-pages") }
+  def frames_in(attached) = Vips::Image.new_from_buffer(attached.download, "").then { |image| image.get_typeof("n-pages").zero? ? 1 : image.get("n-pages") }
 
   def cleaned_again(stored_file)
     stored_file.reprocess!(by: stored_file.owner)
