@@ -165,7 +165,7 @@ RSpec.describe "A video in a document", type: :request do
     video, resource = video_in_a_document(state: "processing", details: {})
     Dir.mktmpdir("videos") do |made|
       system("sh", Rails.root.join("spec/fixtures/files/stored_files/video/make.sh").to_s, made, out: File::NULL, exception: true)
-      video.upload.attach(io: File.open(File.join(made, "tracks.mov")), filename: "upload", content_type: "video/quicktime", identify: false)
+      File.open(File.join(made, "tracks.mov"), "rb") { video.seal_upload!(it) }
     end
     switch_video_on
     video.process(video.revision)
