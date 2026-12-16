@@ -1219,6 +1219,11 @@ default to 30. The write timeout starts when a request's headers have been read,
 so it covers the upload and its answer. Keep it above the read timeout, or an
 upload that takes the whole 15 minutes gets no answer.
 
+**The image takes bodies up to 1 GB**, through Thruster's `MAX_REQUEST_BODY`, in
+bytes. Thruster has no limit of its own, and a request's body arrives before the
+app knows who sent it. If you raise a file type's `size` near 1 GB, raise this and
+Kamal's limit too.
+
 **Without a proxy that collects responses**, a slow download can hold one of
 Puma's three threads for up to the write timeout, 16 minutes. Kamal's proxy collects them by
 default.
