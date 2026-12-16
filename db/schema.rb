@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_15_090000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_15_150000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -330,6 +330,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_15_090000) do
     t.string "label"
     t.integer "parent_id"
     t.integer "copied_by_id"
+    t.datetime "original_removed_at"
     t.index ["copied_by_id"], name: "index_stored_files_on_copied_by_id"
     t.index ["copied_from_id"], name: "index_stored_files_on_copied_from_id"
     t.index ["holder_type", "holder_id", "slot"], name: "index_stored_files_on_holder_type_and_holder_id_and_slot"

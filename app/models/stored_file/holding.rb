@@ -49,6 +49,17 @@ class StoredFile < ApplicationRecord
     # Nothing holds it any more. Active Storage purges the blobs later, in its own jobs.
     def release! = destroy!
 
+    # Keeps the cleaned file. One still being prepared needs its bytes until it is ready or refused, and drops them then.
+    # A caller decides who may, as for `release!`.
+    def remove_original!
+      with_lock do
+        [ self, *children ].each { |stored_file| stored_file.remove_own_original! }
+      end
+      self
+    end
+
+    def original_removed? = original_removed_at.present?
+
     # For a file whose bytes storage refused after its row committed. Never raises, so its caller can still raise why.
     def release_unstored
       release! if persisted?
@@ -70,6 +81,27 @@ class StoredFile < ApplicationRecord
         ProcessJob.perform_later(copy, copy.revision)
         copy
       end
+    end
+
+    protected
+
+    # Marked once, but emptied every time: bytes can be sealed, or kept by an older version, after the mark.
+    def remove_own_original!
+      update_columns(original_removed_at: Time.current) unless original_removed?
+      return unless state.in?(Processing::REPROCESSABLE_STATES)
+
+      was = state
+      drop_sealed_bytes!
+      StoredFile.current_transaction.after_commit { refresh_holder } if state != was
+    end
+
+    # With any seal the caller made and never attached. UnattachedBlobsSweepJob purges what a crash after the commit leaves.
+    def drop_sealed_bytes!(unattached = nil)
+      dropped = [ upload, original ].select(&:attached?).map { |held| held.blob.tap { held.detach } }
+      update_columns(original_content_type: nil, original_key_fingerprint: nil)
+      # With nothing left to clean from, readers keep the earlier cleaned file.
+      update_columns(state: "ready", failure: nil) if state == "failed" && file.attached?
+      StoredFile.current_transaction.after_commit { [ *dropped, *unattached ].each(&:purge_later) }
     end
   end
 end

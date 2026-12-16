@@ -63,6 +63,7 @@ class StoredFile < ApplicationRecord
 
       read_at = revision
       with_lock do
+        raise NotReprocessable, "stored file #{id} had its original removed" if original_removed?
         next false if unchanged_by?(edits)
         raise NotReprocessable, "stored file #{id} has no original or sealed upload" unless original.attached? || upload_sealed?
         refuse_unavailable!
@@ -270,7 +271,7 @@ class StoredFile < ApplicationRecord
 
         reload
         file.attach!(made.fetch(:file))
-        keep_original(made[:original])
+        original_removed? ? drop_sealed_bytes!(made[:original]) : keep_original(made[:original])
         release_replaced
         true
       end
@@ -299,18 +300,25 @@ class StoredFile < ApplicationRecord
       raise ActiveRecord::RecordInvalid, self if waiting_refused?
     end
 
-    # Read afresh, since this instance may have been read before its upload was sealed.
+    # Read afresh once the row is won, since its upload may have been sealed, or its original removed, after this instance was read.
     def refuse(revision, reason)
-      current = StoredFile.find_by(id:)
-      held = current&.upload_attachment
-      key_missing = current&.upload_key_missing?
-      cleared = key_missing || original_stored? ? {} : { original_key_fingerprint: nil }
-      conclude(revision, state: "failed", failure: reason, **cleared).tap do |won|
-        next unless won
+      refused_upload = nil
+      won = StoredFile.transaction do
+        next false unless conclude(revision, state: "failed", failure: reason)
 
-        held&.purge unless key_missing
-        refresh_holder
+        current = StoredFile.find(id)
+        if current.original_removed? then current.drop_sealed_bytes!
+        elsif !current.upload_key_missing?
+          current.update_columns(original_key_fingerprint: nil) unless original_stored?
+          refused_upload = current.upload_attachment
+        end
+        true
       end
+      return false unless won
+
+      refused_upload&.purge
+      refresh_holder
+      true
     end
 
     # The holder's readers redraw the figure; a refresh carries no content, and its failure never undoes the conclusion.

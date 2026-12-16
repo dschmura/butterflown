@@ -102,7 +102,7 @@ class StoredFile < ApplicationRecord
   # Someone not signed in is refused first, so no holder or missing uploader can match them nil to nil.
   def visible_to?(user) = !user.nil? && (holder ? holder.stored_file_visible_to?(user, answered_as) : user == uploader)
 
-  def original_for?(user) = !user.nil? && uploaded? && (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader)
+  def original_for?(user) = !user.nil? && uploaded? && !original_removed? && (holder ? holder.stored_file_original_for?(user, answered_as) : user == uploader)
 
   def uploaded? = uploader_id.present?
 
