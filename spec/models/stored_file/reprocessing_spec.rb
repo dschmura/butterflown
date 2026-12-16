@@ -13,7 +13,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
   after(:context) { FileUtils.remove_entry(@made_videos) }
 
   def ready_video(name = "phone.mov", **attributes)
-    stored_file, revision = processing_upload(File.binread(File.join(@made_videos, name)), declared: "video/mp4", kind: "video", workspace: create(:workspace), **attributes)
+    stored_file, revision = processing_upload(File.binread(File.join(@made_videos, name)), kind: "video", workspace: create(:workspace), **attributes)
     perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.process(revision) }
     stored_file.reload
   end
@@ -118,8 +118,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
   end
 
   it "refuses a failed file that holds only a raw upload, moving nothing" do
-    stored_file, = processing_upload
-    stored_file.update!(state: "failed", failure: "not_cleaned")
+    stored_file = hold_raw_upload_from_before(create(:stored_file, state: "failed", failure: "not_cleaned"))
 
     expect { stored_file.reprocess!(by: stored_file.uploader) }.to raise_error(StoredFile::Processing::NotReprocessable, /no original or sealed upload/)
 
@@ -199,7 +198,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
   it "keeps the later of two posters when the earlier one is ready first" do
     switch_video_on
     stored_file = ready_video
-    earlier, later = 2.times.map { processing_upload(fixture_bytes("alpha.png"), declared: "image/png", parent: stored_file, slot: "poster", uploader: stored_file.uploader).first }
+    earlier, later = 2.times.map { processing_upload(fixture_bytes("alpha.png"), parent: stored_file, slot: "poster", uploader: stored_file.uploader).first }
 
     earlier.process(earlier.revision)
     later.process(later.revision)
@@ -264,7 +263,7 @@ RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exifto
 
   it "cleans a video again with the picture the owner picks" do
     switch_video_on
-    stored_file, revision = processing_upload(two_pictures, declared: "video/mp4", kind: "video", workspace: create(:workspace))
+    stored_file, revision = processing_upload(two_pictures, kind: "video", workspace: create(:workspace))
     stored_file.process(revision)
 
     perform_enqueued_jobs(only: StoredFile::ProcessJob) { stored_file.reload.pick_track!("video", 1, by: stored_file.uploader) }

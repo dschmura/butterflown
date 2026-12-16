@@ -6,17 +6,23 @@ module StoredFileFixtures
 
   # Taken through the real job, so its file, sized copies and sealed original are what serving sees.
   def ready_stored_file(fixture = "gps.jpg", **attributes)
-    stored_file = FactoryBot.create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes(fixture)), filename: "upload", content_type: "image/jpeg")
-    stored_file.process(stored_file.begin_processing!)
+    stored_file, revision = processing_upload(fixture_bytes(fixture), **attributes)
+    stored_file.process(revision)
     stored_file.reload
   end
 
-  # identify: false keeps the declared type, so an example can declare one the bytes contradict.
-  def processing_upload(bytes = fixture_bytes("gps.jpg"), declared: "image/jpeg", **attributes)
+  # A type declared for the bytes means a raw upload from before: a sealed one declares nothing.
+  def processing_upload(bytes = fixture_bytes("gps.jpg"), declared: nil, **attributes)
     stored_file = FactoryBot.create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(bytes), filename: "upload", content_type: declared, identify: false)
+    declared ? hold_raw_upload_from_before(stored_file, bytes, declared:) : stored_file.seal_upload!(StringIO.new(bytes))
     [ stored_file, stored_file.begin_processing! ]
+  end
+
+  # A raw upload as the version before sealing stored it. It skips the validation, which refuses one now.
+  def hold_raw_upload_from_before(stored_file, bytes = fixture_bytes("gps.jpg"), declared: "image/jpeg")
+    stored_file.upload = { io: StringIO.new(bytes), filename: "upload", content_type: declared, identify: false }
+    stored_file.save!(validate: false)
+    stored_file.reload
   end
 
   def files_under(root) = Dir.glob("#{root}/**/*").select { File.file?(it) }

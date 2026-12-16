@@ -467,7 +467,7 @@ RSpec.describe StoredFile do
     end
 
     it "is unreadable with no upload, for a raw one, and once its stored bytes change" do
-      raw = processing_upload.first
+      raw = hold_raw_upload_from_before(create(:stored_file))
       changed = seal_new("plain bytes").reload
       File.binwrite(changed.upload.blob.service.path_for(changed.upload.blob.key), "x" * 64)
 
@@ -487,7 +487,7 @@ RSpec.describe StoredFile do
 
   describe "#attachable_content_type for raw bytes declared as the type sealed bytes have" do
     it "answers by kind" do
-      raw = create(:stored_file, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type: "application/octet-stream", identify: false })
+      raw = hold_raw_upload_from_before(create(:stored_file), "plain bytes", declared: "application/octet-stream")
 
       expect(raw.attachable_content_type).to eq("image/*")
     end
@@ -499,7 +499,7 @@ RSpec.describe StoredFile do
     end
 
     it "is false with no upload, and for a raw one" do
-      raw = create(:stored_file, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type: "image/jpeg", identify: false })
+      raw = hold_raw_upload_from_before(create(:stored_file), "plain bytes", declared: "image/jpeg")
 
       expect(create(:stored_file)).not_to be_upload_sealed
       expect(raw).not_to be_upload_sealed
@@ -508,14 +508,14 @@ RSpec.describe StoredFile do
     it "is false for a raw upload that replaces a sealed one, though the fingerprint stays" do
       stored_file = seal_new("plain bytes")
 
-      stored_file.update!(upload: { io: StringIO.new("raw bytes"), filename: "upload", content_type: "image/jpeg", identify: false })
+      hold_raw_upload_from_before(stored_file, "raw bytes")
 
       expect(stored_file.original_key_fingerprint).to be_present
       expect(stored_file).not_to be_upload_sealed
     end
 
     it "is false for raw bytes declared as the type sealed bytes have" do
-      raw = create(:stored_file, upload: { io: StringIO.new("plain bytes"), filename: "upload", content_type: "application/octet-stream", identify: false })
+      raw = hold_raw_upload_from_before(create(:stored_file), "plain bytes", declared: "application/octet-stream")
 
       expect(raw.upload.content_type).to eq("application/octet-stream")
       expect(raw).not_to be_upload_sealed
