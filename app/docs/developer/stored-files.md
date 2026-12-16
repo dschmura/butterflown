@@ -492,11 +492,12 @@ A workspace's logo works as a user's avatar does (see [Avatar originals](#avatar
 
 ## Sweeping
 
-`StoredFilesSweepJob` runs every hour on the `low` queue and does three things, each in batches. One row's failure is reported with `Rails.error.report` and the sweep carries on.
+`StoredFilesSweepJob` runs every hour on the `low` queue and does four things, each in batches. One row's failure is reported with `Rails.error.report` and the sweep carries on.
 
 - **Unclaimed uploads.** A `waiting` file with no holder, created more than `sweep_after` ago, is destroyed, and its attachments are purged. `sweep_after` is 2 days, in `config/stored_files.yml`. A younger file is kept, and so is a `waiting` file that has a holder. The check and the destroy happen in one transaction (`StoredFile#sweep_unclaimed`, which answers whether it destroyed the file), so a save that claims the file first wins. A draft left open past the grace period therefore loses its unsaved uploads, and they are dropped on save.
 - **Stuck files.** A file counts as stuck `StoredFile::Processing::STUCK_AFTER` (30 minutes) after its processing started, not after it was claimed; one whose job never started counts only once it was claimed more than `sweep_after` (2 days) ago. Either is marked `failed` with the failure `stuck`, and its upload is purged unless [its key is missing](#processing). A backlog on the `stored_files` queue only delays files, for up to `sweep_after`, after which a file whose job never started is failed; `sweep_after` is the same grace an unsaved upload gets, though any other write to the row, such as an owner's re-crop, restarts it from that write's `updated_at`. One exception: a deploy that interrupts an attempt puts its job back with that attempt's start still stamped, so if the job then waits more than 30 minutes behind a backlog, it is failed as stuck. The write is guarded on the state and the revision, so a job that finishes at the same moment wins.
 - **Leftover raw uploads.** A `ready` file that still holds an `upload` an earlier version stored raw (its job crashed after it committed) has the upload purged, once it has been `ready` for longer than the stuck threshold, so the sweep never races a live job's own purge. Its `file`, `original` and sized copies are untouched.
+- **Uploads a refusal left.** A refusal marks the file `failed`, then purges its upload. If the process dies in between, the sweep purges it once the file has been `failed` for longer than the stuck threshold. An upload kept because [its key is missing](#processing) still has its fingerprint, so the sweep leaves it.
 
 Blobs a crashed run created but never attached are not this job's: `UnattachedBlobsSweepJob` purges them after its own 2-day grace.
 
