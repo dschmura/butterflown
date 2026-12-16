@@ -24,18 +24,20 @@ class StoredFile < ApplicationRecord
     def seal_upload!(io, &unstored)
       raise ArgumentError, "stored file is not saved, so it has no id to seal to" unless persisted?
 
-      attach_sealed!(sealed_bytes(io), &unstored)
+      sealed = sealed_bytes(io)
+      attach_sealed!(sealed, *blob_and_key(sealed), &unstored)
       self
     end
 
-    # For an upload sent on its own after its row was made. Sealed before the lock, so of two sent at once the first to lock wins.
+    # For an upload sent on its own after its row was made. Every pass over its bytes is made before the lock, which other writers wait on.
     def receive_upload!(io)
       sealed = sealed_bytes(io)
+      blob, key_fingerprint = blob_and_key(sealed)
       received = nil
       with_lock do
         raise NotAwaitingUpload, "stored file #{id} is #{state}, or has its upload" unless awaiting_upload?
 
-        attach_sealed!(sealed)
+        attach_sealed!(sealed, blob, key_fingerprint)
         received = upload.blob
       end
       self
@@ -57,7 +59,15 @@ class StoredFile < ApplicationRecord
 
     private
 
-    def attach_sealed!(sealed, &unstored)
+    # The blob reads the whole sealed file for its checksum, which takes longer than sealing it did.
+    def blob_and_key(sealed)
+      [ ActiveStorage::Blob.build_after_unfurling(io: sealed, **SEALED_UPLOAD), newest_key_fingerprint ]
+    rescue StandardError
+      sealed.close
+      raise
+    end
+
+    def attach_sealed!(sealed, blob, key_fingerprint, &unstored)
       transaction do |current|
         current.after_rollback { sealed.close }
         if original_stored?
@@ -65,7 +75,6 @@ class StoredFile < ApplicationRecord
           raise HasOriginal, "stored file #{id} already has an original"
         end
 
-        blob = ActiveStorage::Blob.build_after_unfurling(io: sealed, **SEALED_UPLOAD)
         # Written by the transaction, not by Active Storage's callback on this instance, which a reload or another instance loses.
         # A blob replaced before the commit is already being purged, so writing it would leave a file with no row.
         current.after_commit do
@@ -78,7 +87,7 @@ class StoredFile < ApplicationRecord
         end
         # Written even when this instance already reads the same one: a refusal on another instance may have cleared the row's.
         original_key_fingerprint_will_change!
-        update!(upload: blob, original_key_fingerprint: newest_key_fingerprint)
+        update!(upload: blob, original_key_fingerprint: key_fingerprint)
       end
     end
 

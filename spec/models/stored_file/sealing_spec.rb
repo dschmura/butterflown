@@ -401,6 +401,22 @@ RSpec.describe StoredFile do
       expect(open_while_sealing).to eq(open_before)
     end
 
+    it "reads the sealed file's checksum and names its key before it opens a transaction" do
+      stored_file = create(:stored_file)
+      open_before = StoredFile.connection.open_transactions
+      open_at = Hash.new { |seen, work| seen[work] = [] }
+      allow(ActiveStorage::Blob).to receive(:build_after_unfurling).and_wrap_original do |original, **options|
+        original.call(**options).tap { open_at[:checksum] << StoredFile.connection.open_transactions }
+      end
+      allow(StoredFile::Original).to receive(:fingerprint).and_wrap_original do |original, *args|
+        original.call(*args).tap { open_at[:key] << StoredFile.connection.open_transactions }
+      end
+
+      stored_file.receive_upload!(sent_file("plain bytes"))
+
+      expect(open_at).to eq(checksum: [ open_before ], key: [ open_before ])
+    end
+
     it "refuses a second upload, keeping the first and storing nothing more" do
       stored_file = create(:stored_file)
 
