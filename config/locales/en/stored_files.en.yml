@@ -30,11 +30,22 @@ en:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
     set:
+      add: "Add to %{name}"
+      failed: "Couldn't be prepared"
+      full: "This holds up to %{count} files. Remove one to add another."
+      item: "File %{place}"
       label: "Label"
       labelled: "Label saved."
+      move_down: "Move down"
+      move_up: "Move up"
       moved: "Moved to place %{place} of %{count}."
       no_label: "No label"
+      none: "Nothing here yet."
+      preparing: "Being prepared"
+      remove: "Remove"
+      remove_confirm: "Remove this file? You would need to upload it again to bring it back."
       removed: "That file is removed."
+      save_label: "Save label"
     slot_field:
       submit: "Upload"
     media_unavailable: "Recordings can't be added right now."

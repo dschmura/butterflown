@@ -59,7 +59,7 @@ class TestLooseHolderSlotUploadsController < ApplicationController
   def slot_holder = TestHolder.where(workspace: nil).find(params[:test_loose_holder_id])
 end
 
-# A page with a form for each slot, so a system spec can audit what a holder's page renders.
+# A page with a form for each slot, and one with a set, so a system spec can audit what a holder's page renders.
 class TestHoldersController < ApplicationController
   include WorkspaceScoped
 
@@ -70,5 +70,14 @@ class TestHoldersController < ApplicationController
     end
     render inline: "<h1>Slots</h1><% forms.each do |form| %><%= render 'stored_files/slot_field', **form %><% end %>",
            locals: { forms: }, layout: "application"
+  end
+
+  # Named HTML, since an inline render would answer the redirect after a form in Turbo's own format.
+  def set_page
+    holder = TestHolder.where(workspace: @workspace).find(params[:id])
+    place = { workspace_slug: @workspace.slug, test_holder_id: holder.id, slot: "photos" }
+    render inline: "<h1>Photos</h1><%= render 'stored_files/set', holder:, slot: 'photos', label: 'Photos', accept: 'image/*', upload_url:, file_url: %>",
+           locals: { holder:, upload_url: test_holder_slot_upload_path(place), file_url: ->(stored_file) { test_holder_slot_file_path(place.merge(id: stored_file.id)) } },
+           layout: "application", formats: [ :html ], content_type: "text/html"
   end
 end
