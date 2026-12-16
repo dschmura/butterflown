@@ -408,6 +408,17 @@ RSpec.describe Document do
         expect(StoredFile::ProcessJob).not_to have_been_enqueued
       end
 
+      it "says a file the writer can't see isn't visible, never that its original was removed" do
+        project = create(:project)
+        document = document_in(project)
+        unseen = ready_stored_file(workspace: project.workspace, holder: document_in(create(:project, workspace: project.workspace)))
+        unseen.remove_original!
+
+        document.write(figure(unseen.attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors.details[:body]).to eq([ { error: :file_not_visible } ])
+      end
+
       it "refuses an upload another save claims first, claiming, copying and releasing nothing" do
         project = create(:project)
         document = document_in(project)
@@ -444,6 +455,38 @@ RSpec.describe Document do
         expect(document.reload.body.to_plain_text).to eq("Default content")
         expect(document.stored_files).to be_empty
         expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "refuses a file another document holds whose original was removed, ready or being cleaned again, saving and copying nothing" do
+        project = create(:project)
+        document = document_in(project)
+        ready, cleaning = Array.new(2) { ready_stored_file(workspace: project.workspace, holder: document_in(project), uploader: project.created_by) }
+        cleaning.reprocess!(by: project.created_by)
+        [ ready, cleaning ].each(&:remove_original!)
+        clear_enqueued_jobs
+
+        refused = [ [ ready ], [ cleaning ], [ ready, cleaning ] ].map do |removed|
+          Document.find(document.id).write(removed.map { figure(it.attachable_sgid) }.join, by: project.created_by, workspace: project.workspace)
+        end
+
+        expect(refused.map { it.errors.details[:body] }).to all(eq([ { error: :file_original_removed } ]))
+        expect(refused.first.errors.messages_for(:body)).to eq([ "A file you added can no longer be copied. Remove it, or upload it yourself, then save again." ])
+        expect(document.reload.body.to_plain_text).to eq("Default content")
+        expect(document.stored_files).to be_empty
+        expect(StoredFile::ProcessJob).not_to have_been_enqueued
+      end
+
+      it "keeps a figure the document holds itself after its original is removed" do
+        project = create(:project)
+        document = document_in(project)
+        held = ready_stored_file(workspace: project.workspace, holder: document, uploader: project.created_by)
+        document.update!(body: figure(held.attachable_sgid))
+        held.remove_original!
+
+        document.write(figure(held.attachable_sgid), by: project.created_by, workspace: project.workspace)
+
+        expect(document.errors).to be_empty
+        expect(document.stored_files.reload).to eq([ held ])
       end
 
       it "refuses a file another document holds that is not ready to copy, saving and copying nothing" do

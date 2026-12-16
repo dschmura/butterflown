@@ -12,7 +12,7 @@ module WritesRichTextFiles
     def writes_rich_text_files(name) = self.rich_text_with_files = name
   end
 
-  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible].freeze
+  REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible file_original_removed].freeze
   # What a stored file's node never keeps: the file says these itself, to whoever may see it.
   NODE_ATTRIBUTES_STRIPPED = %w[url filename filesize].freeze
 
@@ -196,7 +196,7 @@ module WritesRichTextFiles
     elsif held?(stored_file) then stored_file_in_rich_text?(stored_file) ? :keep : :file_not_visible
     elsif stored_file.workspace_id != workspace.id then :file_from_another_workspace
     elsif stored_file.holder_id.nil? then claimable?(stored_file, by) ? :claim : :drop
-    elsif copyable?(stored_file, by) then :copy
+    elsif copyable?(stored_file, by) then stored_file.original_removed? ? :file_original_removed : :copy
     else :file_not_visible
     end
   end
