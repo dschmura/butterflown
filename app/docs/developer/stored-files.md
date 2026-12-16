@@ -22,7 +22,7 @@ Every image or PDF a document takes, and every avatar or workspace logo original
 
 What a fork maintainer needs first. Each point links to the section that explains it.
 
-- **The seams.** A model holding files includes `HoldsFiles` and answers who owns a file, who sees it and who gets its original (`stored_file_owner`, `stored_file_visible_to?`, `stored_file_original_for?`), plus its own lower limits and whether it is cropped; see [The record and who may see a file](#the-record-and-who-may-see-a-file). A rich-text field of a fork's own takes files through a subclass of `RichTextUploadsController` that authorizes and names its workspace; see [Uploading into a document](#uploading-into-a-document) and [Images in a Rich-Text Field](/docs/developer/rich-text-images).
+- **The seams.** A model holding files includes `HoldsFiles` and answers who owns a file, who sees it, who gets its original and who may copy it into other writing (`stored_file_owner`, `stored_file_visible_to?`, `stored_file_original_for?`, `stored_file_copyable_by?`), plus its own lower limits and whether it is cropped; see [The record and who may see a file](#the-record-and-who-may-see-a-file). A rich-text field of a fork's own takes files through a subclass of `RichTextUploadsController` that authorizes and names its workspace; see [Uploading into a document](#uploading-into-a-document) and [Images in a Rich-Text Field](/docs/developer/rich-text-images).
 - **The sealer's string.** `StoredFile::Original::KEY_INFO` (`stored file originals`) is part of every original's key. Never change it in an app that has originals: every one sealed before would stop opening. Rotate the Active Record encryption primary key instead, keeping the old one; see [Sealed originals](#sealed-originals).
 - **Keep a shared cache store in production.** The upload and copy budget lives in `Rails.cache`: a per-process store such as `:memory_store` gives each process its own budget. A store that is down, or a null store, answers nothing to the increment, and the budget then fails open and lets every write through, as Rails' `rate_limit` does; see [Writing a document](#writing-a-document).
 - **Rebuild the Hot Cell.** This release adds cell operations (`hotcell/operations/stored_files.rb`) and apt packages. A fork already running the cell builds and pushes the new image, changes the accessory's `image:` and runs `kamal accessory reboot active_storage`; `kamal deploy` never touches accessories. An app deployed ahead of the cell gets `unsupported` for the new operations: each stored file is retried five times, about 13 minutes, then fails as `cleaner_unavailable`. See [Upgrade it](/docs/developer/hot-cell#upgrade-it).
@@ -88,6 +88,7 @@ A model holding stored files includes `HoldsFiles`, directly or through `WritesR
 - `stored_file_owner(stored_file)` is the uploader. A document's card shows the Details link only when the file's uploader is the reader, so a holder that overrides `stored_file_owner` must change that check too: `StoredFile#details_link_for?(user)`, which makes the uploader check before it asks the policy.
 - `stored_file_visible_to?(user, stored_file)` is the owner alone, unless the holder answers otherwise.
 - `stored_file_original_for?(user, stored_file)` is the owner alone. It isn't asked once the original is [removed](#removing-only-the-original): then nobody gets it.
+- `stored_file_copyable_by?(user, stored_file)` is false: whether someone who sees the file may copy it into other writing. `WritesRichTextFiles` answers true for a file in its own text, whoever asks. See [Who may copy a file](#who-may-copy-a-file).
 - `stored_file_limits` is `{}`: a holder's own lower limits.
 - `workspace_file_limits_apply?` is false: whether the workspace's own file limits govern the holder's files (see the Limits bullet under [Processing](#processing)). `WritesRichTextFiles` answers true.
 - `stored_file_cropped?(stored_file)` is false: whether everyone sees the file cut to its owner's crop. `User` and `Workspace` answer true, for avatars and logos.
@@ -473,7 +474,7 @@ Each `action-text-attachment` node whose sgid names a `StoredFile` is decided be
 
 - **The writer's own unclaimed upload** (nobody holds it, `waiting`, uploaded by the writer, in this workspace) is claimed by the document.
 - **A file the document already holds** is kept.
-- **A file another holder's written field names** (another document's body, say), in this workspace, that the writer may see (`visible_to?`) is copied for the document with `copy_for`, and the node is changed to name the copy. A pasted figure is always a copy.
+- **A file another holder holds** (a figure in another document's body, say), in this workspace, that the writer may see and [may copy](#who-may-copy-a-file) is copied for the document with `copy_for`, and the node is changed to name the copy. A pasted figure is always a copy.
 - **Another writer's unclaimed upload** is dropped from the body without a word: only a stale draft or a forged sgid names one.
 - **A stored file that no longer exists** (released since the draft was opened) is dropped from the body too, so nothing the editor sent is stored for it.
 - **A blob a `ready` file the document holds was re-homed from** counts as naming that file, and the node is changed to name it: an edit form loaded before the re-homing job rewrote the node still posts the blob, which may already be purged, so the blob id is read from the sgid without finding the blob. A node with no blob sgid is matched by the blob its `url` names (see the `StoredFile.legacy_blob` bullet under [Files from before stored files](#files-from-before-stored-files)), so a node naming its blob by address alone takes its `ready` file the same way. Without this, saving that form would release the re-homed file, cleaned copy and sealed original with it. A file that is not `ready` does not take the node, as in the job: the node stays on its blob, and the blob is treated as below.
@@ -487,14 +488,37 @@ Each `action-text-attachment` node whose sgid names a `StoredFile` is decided be
 
 Every node kept, claimed or copied loses `url`, `filename` and `filesize` (`WritesRichTextFiles::NODE_ATTRIBUTES_STRIPPED`); its alt text, caption, size and content type stay. Afterwards, any file the document held that no node names any more is released. The same file named by two nodes stays while either node remains.
 
-The save, the claims, the releases and the copies run in one transaction, so a raise part way undoes them all and enqueues no job. Deciding and copying read and decrypt no stored file's bytes; a copy's job opens its source's original. Each lookup is one query however many files a save copies. Deciding loads the holder only for files another holder in the workspace holds, along with what that holder's `stored_file_visible_to?` reads, through its class's `preload_stored_file_visibility` if it defines one (`Document` does). Copying then loads each ready source's uploader and original attachment, once per save, and only when there are copies.
+The save, the claims, the releases and the copies run in one transaction, so a raise part way undoes them all and enqueues no job. Deciding and copying read and decrypt no stored file's bytes; a copy's job opens its source's original. Each lookup is one query however many files a save copies. Deciding loads the holder and the uploader only for files another holder in the workspace holds, along with what that holder's `stored_file_visible_to?` reads, through its class's `preload_stored_file_visibility` if it defines one (`Document` does). Copying then loads each ready source's original attachment, once per save, and only when there are copies.
 
-**Refusals.** The document is not saved, nothing is claimed, copied or released, and `errors.details[:body]` names why. `write` returns the document whether it saved or refused, so a caller reads `errors`, never the return value. The checks that need no write (`refuse_before_writing`) run first and spend the budget last, so a save another check refuses spends nothing; `:file_not_ready` and `:file_changed` are found while writing, and roll the write back. The messages, in `config/locales/en/stored_files.en.yml`, tell the writer what to do:
+### Who may copy a file
 
-- `:file_from_another_workspace`: a file from another workspace, even the writer's own.
-- `:file_not_visible`: a file another holder's written field names that the writer may not see, or a file no holder's written field names (an avatar, a workspace or project logo).
-- `:file_original_removed`: a file another holder's written field names, and the writer may see, whose original was [removed](#removing-only-the-original).
-- `:file_not_ready`: a file another holder's written field names that cannot be copied (`NotCopyable`): still processing, or with no original though nobody removed it. A source whose original does not open is still copied, and the copy fails in the job as `source_unreadable`.
+A file another holder in the workspace holds is checked in this order, and the first check it fails is the refusal:
+
+1. The writer can see it (`visible_to?`), and it is not another file's child, such as a caption or a cover. Otherwise `:file_not_visible`.
+2. Its holder's `stored_file_copyable_by?(writer, stored_file)` says yes. Otherwise `:file_not_copyable`.
+3. Its original was not [removed](#removing-only-the-original). Otherwise `:file_original_removed`.
+
+`write` makes the first check itself, so a holder's answer can't let anyone copy a file they can't see, or a cover its owner hid. The removed original comes last, so someone who may not copy a file isn't told about it. A file whose holder is gone, or whose holder doesn't define these methods, is never copied.
+
+In the base, whoever can see a document may copy its figures, and nobody may copy an avatar or a logo. A fork's holder changes that by overriding the method. An override can open up a logo, but not a file with no workspace, such as an avatar: that is refused as `:file_from_another_workspace` before its holder is asked. To let only the uploader copy:
+
+```ruby
+def stored_file_copyable_by?(user, stored_file) = user == stored_file.uploader
+```
+
+`write` loads the uploaders in one query, so this costs no query per file. The answer is asked only when another holder takes the file: a document keeps the figures it already holds, whatever its method says.
+
+A copied workspace logo is the whole cleaned picture, not the crop, so a fork that lets people copy one shows readers what the crop hid.
+
+### Refusals
+
+The document is not saved, nothing is claimed, copied or released, and `errors.details[:body]` names why. `write` returns the document whether it saved or refused, so a caller reads `errors`, never the return value. The checks that need no write (`refuse_before_writing`) run first and spend the budget last, so a save another check refuses spends nothing; `:file_not_ready` and `:file_changed` are found while writing, and roll the write back. The messages, in `config/locales/en/stored_files.en.yml`, tell the writer what to do:
+
+- `:file_from_another_workspace`: a file from another workspace, even the writer's own, or from no workspace, such as an avatar.
+- `:file_not_visible`: a file another holder holds that the writer may not see, or that is another file's child. Also a file the holder being saved holds outside its written field.
+- `:file_not_copyable`: a file the writer may see, but whose holder doesn't let them copy it, such as a workspace or project logo. The message doesn't say who uploaded it.
+- `:file_original_removed`: a file another holder holds, and the writer may see and copy, whose original was [removed](#removing-only-the-original).
+- `:file_not_ready`: a file another holder lets the writer copy that cannot be copied (`NotCopyable`): still processing, or with no original though nobody removed it. A source whose original does not open is still copied, and the copy fails in the job as `source_unreadable`.
 - `:file_changed`: the writer's own upload was claimed by another save between deciding and claiming (`NotClaimable`), as on a double submit.
 - `:file_pasted`: a blob the document's saved body does not already embed, and no `ready` file it holds came from, such as an image's sgid copied out of another document. This also meets a stale form whose image was removed, and its blob purged, after the form loaded. The writer sees "An image or PDF in this edit isn't part of the document as it was last saved. Remove it, or upload it here, then save again." This is the server's refusal of a node already in the body; it is not one of the editor's own messages (`stored_files.editor.*`), which refuse a new file by type or size before it uploads, and which never reach `write`.
 
