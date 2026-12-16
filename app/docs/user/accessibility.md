@@ -29,6 +29,8 @@ Captions say what is heard in a video, for people who can't hear it or have the 
 
 To add them to a video you uploaded, open its **Details** link, pick the language under **Captions**, and choose an SRT or WebVTT file saved as UTF-8. Add one file for each language. A new file in a language replaces the one you had, once it is ready. You can also hide captions from readers, or remove them.
 
+If the video file already had subtitles inside it, they are listed there too, marked "Came with the video". Readers don't see them until you choose **Show**. Check them first: a subtitle track may leave out sounds that captions should describe.
+
 ## Gaps that remain
 
 - **Videos with no captions.** A video with speech and no captions fails WCAG 1.2.2 (Captions, level A). The app doesn't write captions or ask for them, so the person who uploaded the video has to add them.

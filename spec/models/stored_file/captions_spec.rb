@@ -135,4 +135,27 @@ RSpec.describe "StoredFile captions", type: :model do
     expect(languages.values.uniq).to eq(languages.values)
     expect(languages).to include(I18n.default_locale.to_s)
   end
+
+  it "shows a caption with no language only once its owner names one from the list" do
+    recording = video
+    unnamed = caption_on(recording, language: nil).tap { |caption| caption.update!(edits: { "track" => 0, "shown" => false }) }
+
+    [ nil, "xx" ].each do |language|
+      expect { unnamed.show_caption!(true, by: recording.uploader, language:) }.to raise_error(StoredFile::Captions::NotCaptionable)
+    end
+    expect(unnamed.reload.edits["shown"]).to be(false)
+
+    unnamed.show_caption!(true, by: recording.uploader, language: "fr")
+
+    expect(unnamed.reload).to have_attributes(label: "Français", edits: { "track" => 0, "language" => "fr", "shown" => true })
+  end
+
+  it "keeps the language a caption has, whatever it is shown with" do
+    recording = video
+    english = caption_on(recording, label: "English")
+
+    english.show_caption!(true, by: recording.uploader, language: "fr")
+
+    expect(english.reload).to have_attributes(label: "English", language: "en")
+  end
 end
