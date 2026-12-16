@@ -304,7 +304,8 @@ class StoredFile < ApplicationRecord
 
     # The holder's readers redraw the figure; a refresh carries no content, and its failure never undoes the conclusion.
     def refresh_holder
-      broadcast_refresh_to(holder) if holder
+      shown_by = holder.try(:refreshed_for_stored_files) || holder
+      broadcast_refresh_to(shown_by) if shown_by
     rescue StandardError => error
       Rails.logger.error("Broadcast failed for StoredFile##{id}: #{error.class}: #{error.message}")
     end
