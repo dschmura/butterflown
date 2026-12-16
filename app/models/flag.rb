@@ -60,6 +60,8 @@ class Flag < ApplicationRecord
 
   def raised_by = flagger
 
+  def about?(user) = flagged_author_id == user.id
+
   # What an admin comes across themselves: hidden at once, and flagged in their name so another
   # admin decides, or they do when they are its only admin. FlagPolicy#hide_directly? decides who may.
   def self.hide_directly!(flaggable, by:, reason:)

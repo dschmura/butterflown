@@ -59,11 +59,13 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(page).to have_css("[data-memory-words] u", text: "boldly")
   end
 
-  it "uploads an image and audio into the words through the community's route, and shows them on the memory" do
+  it "uploads an image and audio into the words through the community's route, and shows them on the memory once they are ready" do
+    require_media_tools("ffmpeg", "ffprobe", "exiftool")
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     label = I18n.t("workspaces.memories.form.words_label")
-    audio = Tempfile.create([ "song", ".mp3" ], binmode: true).tap { |file| file.write("ID3 audio") && file.flush }.path
+    audio = Tempfile.create([ "song", ".mp3" ]).path
+    system("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", audio, exception: true)
 
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
@@ -78,10 +80,14 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     click_button I18n.t("workspaces.memories.form.save")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
-    image = find("[data-memory-words] img")
-    expect(image[:src]).to include("/workspaces/#{community.slug}/word_files/")
-    expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
-    expect(page).to have_css("[data-memory-words] audio[controls][src*='/workspaces/#{community.slug}/word_files/']")
+    expect(page).to have_text(I18n.t("stored_files.stored_file.preparing_audio"))
+    perform_enqueued_jobs(only: StoredFile::ProcessJob)
+    page.refresh
+    expect(find("[data-memory-words] img")[:src]).to include("/files/")
+    page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
+      expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
+    end
+    expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
   end
 

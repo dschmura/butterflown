@@ -58,6 +58,7 @@ class User
         leave_every_community(remove_name: deletion_removes_name)
         Memory.where(author: self, visibility: "only_me").find_each(&:destroy!)
         MemoryResource.where(contributor: self, kind: "photo").find_each(&:let_the_original_go!)
+        StoredFile.where(uploader: self).find_each(&:remove_original!)
         scrub!(remove_name: deletion_removes_name)
       end
     end

@@ -22,5 +22,5 @@ class FlagPolicy < ApplicationPolicy
 
   private
 
-  def about_them? = record.flagged_author_id == user.id
+  def about_them? = record.about?(user)
 end

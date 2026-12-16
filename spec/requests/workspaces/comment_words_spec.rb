@@ -18,7 +18,7 @@ RSpec.describe "A comment's words", :photos, type: :request, community_members: 
     community = lakeside
     memory = community_memory(community, member_in(community))
     cleo = member_in(community)
-    image = uploaded(by: cleo)
+    image = older_upload(by: cleo)
     sign_in(cleo)
 
     comment = comment_on(memory, "<p>The <strong>splash</strong>!</p>#{attachment_of(image)}")
@@ -36,7 +36,7 @@ RSpec.describe "A comment's words", :photos, type: :request, community_members: 
     cleo = member_in(community)
     sign_in(cleo)
 
-    comment_on(memory, "<p>Look.</p>#{attachment_of(uploaded(by: member_in(community)))}")
+    comment_on(memory, "<p>Look.</p>#{attachment_of(older_upload(by: member_in(community)))}")
     refused_file = response.status
     comment_on(memory, "<p><strong>#{'a' * 2001}</strong></p>")
 
@@ -49,7 +49,7 @@ RSpec.describe "A comment's words", :photos, type: :request, community_members: 
     memory = community_memory(community, member_in(community))
     cleo = member_in(community)
     ben = member_in(community)
-    image = uploaded(by: cleo)
+    image = older_upload(by: cleo)
     sign_in(cleo)
     comment = comment_on(memory, "<p>Look.</p>#{attachment_of(image)}")
 
@@ -68,7 +68,7 @@ RSpec.describe "A comment's words", :photos, type: :request, community_members: 
     sam = person_in(community, "Sam", "Hale", :admin)
     memory = community_memory(community, member_in(community))
     cleo = member_in(community)
-    image = uploaded(by: cleo)
+    image = older_upload(by: cleo)
     sign_in(cleo)
     comment = comment_on(memory, "<p>Look.</p>#{attachment_of(image)}")
     flag_on(comment, by: member_in(community)).hide_now!(by: sam)
@@ -83,12 +83,31 @@ RSpec.describe "A comment's words", :photos, type: :request, community_members: 
     community = lakeside
     memory = community_memory(community, member_in(community))
     cleo = member_in(community)
-    image = uploaded(by: cleo)
+    image = older_upload(by: cleo)
     sign_in(cleo)
     comment = comment_on(memory, "<p>Look.</p>#{attachment_of(image)}")
 
     perform_enqueued_jobs { comment.destroy! }
 
     expect(ActiveStorage::Blob.exists?(image.id)).to be(false)
+  end
+
+  it "holds the writer's own upload, and serves it to people who can see the comment, and not once it is hidden" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    cleo = member_in(community)
+    file = uploaded_into(community, by: cleo)
+    sign_in(cleo)
+    comment = comment_on(memory, words_with(file))
+    finish_preparing(file)
+
+    sign_in(member_in(community))
+    get served_path(file)
+    seen = response.status
+    comment.hide!
+    get served_path(file)
+
+    expect(file.holder).to eq(comment)
+    expect([ seen, response.status ]).to eq([ 200, 404 ])
   end
 end

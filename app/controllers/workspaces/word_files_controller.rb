@@ -3,7 +3,6 @@ module Workspaces
   # for its uploader alone. Images go out with their metadata stripped. See /docs/developer/memories.
   class WordFilesController < ApplicationController
     include WorkspaceScoped
-    include OpenItemsAboutAPart
 
     # Shown as uploaded: the browser can draw these, and any other image is drawn as a JPEG.
     DRAWN_AS_IS = %w[image/png image/gif image/webp image/jpeg].freeze
@@ -28,7 +27,7 @@ module Workspaces
       end
 
       MemoryResource.visible_to(Current.user).exists?(id: parts.map(&:id)) || Comment.visible_to(Current.user).exists?(id: comments.map(&:id)) ||
-        (parts + comments).any? { |holder| reviewable_item_about(holder) }
+        (parts + comments).any? { |holder| holder.reviewable_by?(Current.user) }
     end
 
     # The written parts, or the comments, in this community whose words hold the file.

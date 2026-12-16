@@ -15,7 +15,9 @@ module Workspaces
         authorize @reflection, :keep_as_memory?, policy_class: ReflectionPolicy
         kept = @reflection.keep_as_memory!(visibility: visibility)
         redirect_to workspace_memory_path(@workspace, kept), notice: t(".kept")
-      rescue MemoryResource::NotKeepable
+      rescue MemoryResource::FilesNotReady
+        redirect_to new_workspace_memory_resource_keeping_path(@workspace, @reflection), alert: t(".files_not_ready")
+      rescue MemoryResource::NotKeepable, ActiveRecord::RecordInvalid
         redirect_to home_path, alert: t(".not_keepable")
       end
 

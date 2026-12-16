@@ -27,9 +27,10 @@ class Workspace < ApplicationRecord
       memory = memories.build(attrs.merge(author: author))
       resources.each { |resource| memory.resources.build(resource.merge(contributor: author)) }
 
-      transaction do
+      # Its own savepoint: a part refused as it is saved, after its memory's row, leaves nothing behind.
+      transaction(requires_new: true) do
         lock! # serializes with archive and suspend, so the read-only check sees committed state
-        memory.save
+        memory.save || raise(ActiveRecord::Rollback)
       end
       memory
     end

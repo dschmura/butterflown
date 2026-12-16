@@ -92,7 +92,8 @@ Signing in during the hold doesn't cancel it. `AsksAboutPendingDeletion`, on eve
 
 1. **Leave again** any community an admin brought them back to during the hold. With the name choice, communities they had already left lose their name too.
 2. **Delete their private memories** in every community, with their resources and photos.
-3. **Scrub the account.**
+3. **Remove the originals** of every photo and [stored file](stored-files) they uploaded. The cleaned copies stay with what they shared.
+4. **Scrub the account.**
    - Sessions, OAuth links, passkeys, challenges, notifications, preferences and the picture go.
    - So does what the account was granted: operator status (revoked, with its audit row), client access, and being named on memories.
    - Their answers to "someone you blocked is here" go. Blocks they made and blocks of them stay, so a deleted account still never reaches the people it was kept from, and block reports stay as the admins' record (their foreign keys refuse a hard destroy of either person). Someone who blocked them sees them in Settings by name, or as "a former member" when the name was removed, and can still lift the block.

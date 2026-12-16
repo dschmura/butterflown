@@ -64,6 +64,13 @@ class Memory
       @tags_on.fetch([ record.class.name, record.id ], []).map(&:tag).sort_by(&:normalized_name)
     end
 
+    # The written parts and comments on the page with a file still being prepared, which the page listens to until it is ready.
+    def preparing_files
+      written = resources.select(&:kind_written_reflection?) + all_comments
+      waiting = StoredFile.where(holder: written, state: "processing").distinct.pluck(:holder_type, :holder_id).to_set
+      written.select { |record| waiting.include?([ record.class.polymorphic_name, record.id ]) }
+    end
+
     # Folded behind one line for a viewer who blocked its writer, never when credited anonymously, where the fold
     # would say who wrote it. A writer's block against the viewer already hides it through visible_to.
     def folded?(record)

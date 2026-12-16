@@ -46,7 +46,7 @@ class RemovalRequestPolicy < ApplicationPolicy
 
   private
 
-  def about_them? = record.answered_by_admins? && record.resource_author_id == user.id
+  def about_them? = record.about?(user)
 
   def answering_the_relay? =membership.present? && record.awaiting_relayed_answer? && record.resource_author_id == user.id
 

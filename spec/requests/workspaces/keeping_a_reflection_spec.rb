@@ -116,4 +116,23 @@ RSpec.describe "Keeping a reflection as your own memory", :photos, type: :reques
 
     expect(parsed_page.at_css("[data-home-section='keep']")).to be_nil
   end
+
+  it "asks them to wait while a file in their words is still being prepared, then keeps it" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    writer = member_in(community)
+    file = uploaded_into(community, by: writer)
+    reflection = MemoryResource.create!(memory: memory, contributor: writer, kind: "written_reflection", words: words_with(file))
+    memory.discard!
+    sign_in(writer)
+
+    post workspace_memory_resource_keeping_path(community, reflection), params: { keeping: { visibility: "only_me" } }
+    asked_to_wait = flash[:alert]
+    finish_preparing(file)
+    post workspace_memory_resource_keeping_path(community, reflection), params: { keeping: { visibility: "only_me" } }
+
+    expect(asked_to_wait).to eq(I18n.t("workspaces.memory_resources.keepings.create.files_not_ready"))
+    expect(flash[:notice]).to eq(I18n.t("workspaces.memory_resources.keepings.create.kept"))
+    expect(Memory.find_by!(author: writer).resources.first.stored_files.sole.copied_from).to eq(file)
+  end
 end

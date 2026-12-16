@@ -1,7 +1,7 @@
 require "rails_helper"
 
-# Images, PDFs and audio in a memory's words: uploaded only by someone who may post there, kept only when the
-# uploader is the one writing, and served only to people who can see the words, images with no location in them.
+# Uploaded by someone who may post there, kept only in their own words, served only to people who can see the words.
+# `older_upload` is a file from before stored files. See /docs/developer/memories.
 RSpec.describe "Files in a memory's words", :photos, type: :request, community_members: true, taking_part: true do
   include PhotoHelpers
 
@@ -21,24 +21,27 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
 
   def posted_memory = Memory.unscoped.order(:id).last
 
-  it "takes an image, a PDF and audio from someone who may post, at their sizes" do
+  it "takes an image, a PDF and audio from someone who may post, up to the community's sizes, as files waiting for their bytes" do
     community = lakeside
-    sign_in(member_in(community))
+    ana = member_in(community)
+    sign_in(ana)
 
-    accepted = [ [ "image/jpeg", 10.megabytes ], [ "application/pdf", 10.megabytes ], [ "audio/mpeg", 25.megabytes ] ].map do |type, size|
+    accepted = [ [ "image/jpeg", 20.megabytes ], [ "application/pdf", 50.megabytes ], [ "audio/mpeg", 100.megabytes ] ].map do |type, size|
       upload(community, content_type: type, byte_size: size)
       response.status
     end
 
     expect(accepted).to eq([ 200, 200, 200 ])
     expect(response.parsed_body).to include("signed_id", "attachable_sgid")
+    expect(StoredFile.all).to all(have_attributes(uploader: ana, workspace: community, holder: nil, state: "waiting"))
+    expect(ActiveStorage::Blob.count).to eq(0)
   end
 
   it "refuses a file over its size, a type it doesn't take, and anyone who may not post or reflect" do
     community = lakeside
     sign_in(member_in(community))
 
-    refused = [ [ "image/jpeg", 10.megabytes + 1 ], [ "audio/mpeg", 25.megabytes + 1 ], [ "text/html", 1.kilobyte ] ].map do |type, size|
+    refused = [ [ "image/jpeg", 20.megabytes + 1 ], [ "audio/mpeg", 100.megabytes + 1 ], [ "text/html", 1.kilobyte ] ].map do |type, size|
       upload(community, content_type: type, byte_size: size)
       response.status
     end
@@ -47,27 +50,110 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
 
     expect(refused).to eq([ 422, 422, 422 ])
     expect(response).not_to have_http_status(:ok)
-    expect(ActiveStorage::Blob.count).to eq(0)
+    expect(StoredFile.count).to eq(0)
   end
 
-  it "marks each upload with who made it, whatever the browser sent" do
+  it "shows a ready file in the words, at the route that asks who may see them, and never its name" do
     community = lakeside
     ana = member_in(community)
+    ben = member_in(community)
+    file = uploaded_into(community, by: ana)
+    sign_in(ana)
+    post workspace_memories_path(community), params: memory_form(words_with(file))
+    finish_preparing(file)
+    sign_in(ben)
+
+    get workspace_memory_path(community, posted_memory)
+    image = parsed_page.at_css("[data-memory-words] img")
+    get image["src"]
+
+    expect(image["src"]).to eq(served_path(file, size: StoredFile::DOCUMENT_SIZE))
+    expect(response).to have_http_status(:ok)
+    expect(embedded_location?(response.body)).to be(false)
+    expect(response.headers["Cache-Control"]).to include("no-store")
+  end
+
+  it "serves no file in words shared with nobody, once its link is known, nor after the reader leaves" do
+    community = lakeside
+    ana = member_in(community)
+    ben = member_in(community)
+    owner_in(community)
+    private_one, shared = Array.new(2) { uploaded_into(community, by: ana) }
+    memory_with_words(community, ana, words_with(private_one), visibility: "only_me")
+    memory_with_words(community, ana, words_with(shared))
+    [ private_one, shared ].each { |file| finish_preparing(file) }
+    sign_in(ben)
+
+    get served_path(private_one)
+    unshared = response.status
+    get served_path(shared)
+    while_a_member = response.status
+    membership_of(ben, community).leave!
+    get served_path(shared)
+
+    expect([ unshared, while_a_member, response.status ]).to eq([ 404, 200, 404 ])
+  end
+
+  it "puts a file still being prepared into the edit form as the editor's own, and keeps it through the save" do
+    community = lakeside
+    ana = member_in(community)
+    file = uploaded_into(community, by: ana)
+    memory = memory_with_words(community, ana, words_with(file))
     sign_in(ana)
 
-    post workspace_word_uploads_path(community), params: { blob: { filename: "dock.jpg", byte_size: 100, checksum: Digest::MD5.base64digest("a file"),
-      content_type: "image/jpeg", metadata: { WrittenWords::UPLOADED_BY => ana.id + 1 } } }, as: :json
+    get edit_workspace_memory_path(community, memory)
+    editor = parsed_page.at_css("lexxy-editor[name$='[words]']")
+    patch workspace_memory_path(community, memory), params: { memory: { visibility: "community", person_ids: [ "" ],
+      own_resources_attributes: { "0" => { id: memory.resources.first.id, words: editor["value"] } } } }
 
-    expect(ActiveStorage::Blob.last.metadata[WrittenWords::UPLOADED_BY]).to eq(ana.id)
+    expect(response).to redirect_to(workspace_memory_path(community, memory))
+    expect(file.reload.holder).to eq(memory.resources.first)
+  end
+
+  it "keeps a file added to words that have photos beside them, in a memory and in a reflection" do
+    community = lakeside
+    ana = member_in(community)
+    cleo = member_in(community)
+    memory = community_memory(community, ana)
+    2.times { photo_on(memory, by: ana) }
+    reflection = memory.add_reflection(by: cleo, body: "I was there.")
+    2.times { photo_on(memory, by: cleo) }
+    anas, cleos = [ ana, cleo ].map { |person| uploaded_into(community, by: person) }
+
+    sign_in(ana)
+    patch workspace_memory_path(community, memory), params: { memory: { visibility: "community", person_ids: [ "" ],
+      own_resources_attributes: { "0" => { id: memory.resources.first.id, words: words_with(anas) } } } }
+    sign_in(cleo)
+    patch workspace_memory_reflection_path(community, memory), params: { reflection: {
+      own_resources_attributes: { "0" => { id: reflection.id, words: words_with(cleos) } } } }
+
+    expect(anas.reload.holder).to eq(memory.resources.first)
+    expect(cleos.reload.holder).to eq(reflection)
+  end
+
+  it "says in the form why someone else's file can't be kept, and saves nothing" do
+    community = lakeside
+    file = uploaded_into(community, by: member_in(community))
+    memory_with_words(community, file.uploader, words_with(file))
+    finish_preparing(file)
+    ben = member_in(community)
+    sign_in(ben)
+
+    post workspace_memories_path(community), params: memory_form(words_with(file, text: "Mine now."))
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(parsed_page.text).to include(I18n.t("activerecord.errors.models.memory_resource.attributes.words.file_not_copyable"))
+    expect(parsed_page.at_css("lexxy-editor[name$='[words]']")["value"]).to include("Mine now.")
+    expect(Memory.where(author: ben)).to be_empty
   end
 
   it "keeps an image, a PDF and audio its writer uploaded, and shows them only through the community's own route" do
     community = lakeside
     ana = member_in(community)
     sign_in(ana)
-    image = uploaded(by: ana)
-    pdf = uploaded(by: ana, bytes: "%PDF-1.4\n%%EOF\n", content_type: "application/pdf", filename: "ana-ruiz-programme.pdf")
-    audio = uploaded(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
+    image = older_upload(by: ana)
+    pdf = older_upload(by: ana, bytes: "%PDF-1.4\n%%EOF\n", content_type: "application/pdf", filename: "ana-ruiz-programme.pdf")
+    audio = older_upload(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
 
     post workspace_memories_path(community),
       params: memory_form("<p>The concert.</p>#{attachment_of(image, alt: 'Two canoes')}#{attachment_of(pdf)}#{attachment_of(audio)}")
@@ -86,7 +172,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     community = lakeside
     ana = member_in(community)
     sign_in(ana)
-    image = uploaded(by: ana)
+    image = older_upload(by: ana)
     address = workspace_word_file_url(community, image.signed_id)
 
     post workspace_memories_path(community),
@@ -102,7 +188,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     ana = member_in(community)
     ben = member_in(community)
     sign_in(ana)
-    bens = uploaded(by: ben)
+    bens = older_upload(by: ben)
     unfinished = ActiveStorage::Blob.create_before_direct_upload!(filename: "x.jpg", byte_size: 10, checksum: Digest::MD5.base64digest("a file"),
       content_type: "image/jpeg", metadata: { WrittenWords::UPLOADED_BY => ana.id })
     photo = photo_on(community_memory(community, ana), by: ana).photo.blob
@@ -133,7 +219,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     community = lakeside
     ana = member_in(community)
     ben = member_in(community)
-    image = uploaded(by: ana)
+    image = older_upload(by: ana)
     sign_in(ana)
     post workspace_memories_path(community), params: memory_form("<p>The dock.</p>#{attachment_of(image)}")
     sign_in(ben)
@@ -150,8 +236,8 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
   it "serves a PDF as a download under a plain name, and audio to play" do
     community = lakeside
     ana = member_in(community)
-    pdf = uploaded(by: ana, bytes: "%PDF-1.4\n%%EOF\n", content_type: "application/pdf", filename: "ana-ruiz-programme.pdf")
-    audio = uploaded(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
+    pdf = older_upload(by: ana, bytes: "%PDF-1.4\n%%EOF\n", content_type: "application/pdf", filename: "ana-ruiz-programme.pdf")
+    audio = older_upload(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
     sign_in(ana)
     post workspace_memories_path(community), params: memory_form("<p>The concert.</p>#{attachment_of(pdf)}#{attachment_of(audio)}")
 
@@ -167,7 +253,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
   end
 
   def audio_in_words(community, ana, visibility: "community")
-    audio = uploaded(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
+    audio = older_upload(by: ana, bytes: "ID3 audio", content_type: "audio/mpeg", filename: "ana-ruiz-song.mp3")
     sign_in(ana)
     post workspace_memories_path(community), params: memory_form("<p>The concert.</p>#{attachment_of(audio)}", visibility: visibility)
     audio
@@ -239,7 +325,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     community = lakeside
     ana = member_in(community)
     ben = member_in(community)
-    image = uploaded(by: ana)
+    image = older_upload(by: ana)
     sign_in(ana)
     post workspace_memories_path(community), params: memory_form("<p>Mine.</p>#{attachment_of(image)}", visibility: "only_me")
     variation = ActiveStorage::Variation.encode(resize_to_limit: [ 8, 8 ])
@@ -257,7 +343,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     community = lakeside
     ana = member_in(community)
     ben = member_in(community)
-    image = uploaded(by: ana)
+    image = older_upload(by: ana)
 
     sign_in(ana)
     get workspace_word_file_path(community, image.signed_id)
@@ -274,7 +360,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
     sam = person_in(community, "Sam", "Hale", :admin)
     ana = person_in(community, "Ana", "Ruiz")
     ben = person_in(community, "Ben", "Okafor")
-    image = uploaded(by: ana)
+    image = older_upload(by: ana)
     sign_in(ana)
     post workspace_memories_path(community), params: { memory: { visibility: "specific_people", person_ids: [ ben.id ],
       own_resources_attributes: { "0" => { kind: "written_reflection", words: "<p>Hi.</p>#{attachment_of(image)}" } } } }
@@ -289,7 +375,7 @@ RSpec.describe "Files in a memory's words", :photos, type: :request, community_m
   it "lets the files go with the words" do
     community = lakeside
     ana = member_in(community)
-    image = uploaded(by: ana)
+    image = older_upload(by: ana)
     sign_in(ana)
     post workspace_memories_path(community), params: memory_form("<p>The dock.</p>#{attachment_of(image)}")
 

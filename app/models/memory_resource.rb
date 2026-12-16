@@ -10,6 +10,7 @@ class MemoryResource < ApplicationRecord
   include Keeping
   include Words
   include SeenThrough
+  include Moderation::Reviewable
 
   belongs_to :memory, inverse_of: :resources
   belongs_to :contributor, class_name: "User"

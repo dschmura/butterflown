@@ -15,6 +15,16 @@ en:
               format: "%{message}"
               blank: "Write something here, or add a photo instead."
               attachment: "A file in the words couldn’t be kept. Add it again with the editor’s own buttons; your words are kept."
+              file_from_another_workspace: "A file you added belongs to another community. Remove it, or add it here from your device, then save again."
+              file_not_visible: "A file you added comes from somewhere you can’t open. Remove it, or add your own from your device, then save again."
+              file_not_copyable: "A file you added is someone else’s, so it can’t be kept in your words. Remove it, then save again."
+              file_not_ready: "A file you added is still being prepared. Wait a moment and save again, or remove it."
+              file_original_removed: "A file you added can no longer be copied. Remove it, or add it again from your device, then save again."
+              file_changed: "A file you added changed while you were saving. Reload the page and save again."
+              new_files_spent: "You added many files in the last few minutes. Wait a few minutes, then save again."
+              too_many_copies: "This adds more than %{count} files from your other writing. Add up to %{count} at a time, saving in between."
+              videos_waiting: "You already have %{count} videos being prepared. Remove one you added, or save again once one of them is ready."
+              audios_waiting: "You already have %{count} recordings being prepared. Remove one you added, or save again once one of them is ready."
   active_storage:
     blobs:
       word_file:

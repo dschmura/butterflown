@@ -4,7 +4,6 @@ module Workspaces
     # they can't decide what they can't see. Anyone else finds nothing. See /docs/developer/moderation.
     class PhotosController < ApplicationController
       include WorkspaceScoped
-      include OpenItemsAboutAPart
 
       # Generous for a page of photos; a scraper waits.
       PHOTOS_AN_HOUR = 600
@@ -16,7 +15,7 @@ module Workspaces
 
       def show
         resource = MemoryResource.joins(:memory).where(memories: { workspace_id: @workspace.id }).find_by(id: params[:id])
-        item = resource && reviewable_item_about(resource)
+        item = resource&.open_item_reviewed_by(Current.user)
         return head(:not_found) unless resource&.kind_photo? && resource.ready_to_serve? && item
 
         authorize item, :review?

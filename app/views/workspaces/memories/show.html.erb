@@ -1,7 +1,12 @@
 <% memory = @reading.memory %>
 <% credit = credit_label(memory.credit) %>
 <% content_for(:title) { t(".title", credit: credit, community: @workspace.name) } %>
-<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+<%# Only while a file is being prepared: each finished one refreshes the page, which then stops listening. -%>
+<% @reading.preparing_files.each do |record| %>
+  <%= turbo_stream_from record %>
+<% end %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16" data-controller="keeps-place"
+     data-action="turbo:submit-end@document->keeps-place#submitted turbo:render@document->keeps-place#rendered turbo:before-morph-element->keeps-place#keepEditor turbo:before-morph-attribute->keeps-place#keepOpen">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
           { label: t(".back"), href: workspace_path(@workspace) },

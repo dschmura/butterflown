@@ -61,6 +61,9 @@ class RemovalRequest < ApplicationRecord
 
   def raised_by = requester
 
+  # Once the admins have it; until then it is the author's own to answer.
+  def about?(user) = answered_by_admins? && resource_author_id == user.id
+
   # The anonymous memory whose author a reveal through this request may name: when it is about the author's own
   # part, as AuthorReveal checks again. Nil otherwise.
   def memory_to_reveal

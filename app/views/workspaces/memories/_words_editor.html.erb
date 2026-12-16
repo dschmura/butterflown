@@ -3,8 +3,14 @@
 <%= render UI::FormFieldComponent.new(label: label, hint: hint, error: part.errors.full_messages_for(:words).first, id: id) do |field| %>
   <% attrs = field.html_input_attrs %>
   <% attrs["aria-describedby"] = [ attrs["aria-describedby"], "#{id}-keys" ].compact.join(" ") %>
-  <%= form.rich_text_area :words, preset: "memory", class: "lexxy-content block w-full font-serif text-lg leading-relaxed",
-        data: { memory_words: "", direct_upload_url: workspace_word_uploads_url(Current.workspace),
-                blob_url_template: workspace_word_file_url(Current.workspace, "SIGNED_ID").sub("SIGNED_ID", ":signed_id") }, **attrs %>
+  <%= tag.div data: editor_messages_data(Current.workspace) do %>
+    <%= form.rich_text_area :words, preset: "memory", class: "lexxy-content block w-full font-serif text-lg leading-relaxed",
+          data: { memory_words: "", direct_upload_url: workspace_word_uploads_url(Current.workspace),
+                  blob_url_template: stored_file_preview_path(":signed_id") }, **attrs %>
+    <div role="status" aria-live="polite" data-editor-messages-target="status"></div>
+    <template data-editor-messages-target="message">
+      <%= render UI::AlertComponent.new(tone: :warning, description: " ", class: "mt-2") %>
+    </template>
+  <% end %>
   <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.editor.keys_hint") %></p>
 <% end %>
