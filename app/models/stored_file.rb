@@ -45,6 +45,7 @@ class StoredFile < ApplicationRecord
   include EmbeddedCaptions
   include Transcript
   include Holding
+  include InSet
   include Rehoming
   include ActionText::Attachable
 

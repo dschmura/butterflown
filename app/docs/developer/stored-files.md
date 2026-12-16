@@ -27,6 +27,7 @@ What a fork maintainer needs first. Each point links to the section that explain
 - **Keep a shared cache store in production.** The upload and copy budget lives in `Rails.cache`: a per-process store such as `:memory_store` gives each process its own budget. A store that is down, or a null store, answers nothing to the increment, and the budget then fails open and lets every write through, as Rails' `rate_limit` does; see [Writing a document](#writing-a-document).
 - **Rebuild the Hot Cell.** This release adds cell operations (`hotcell/operations/stored_files.rb`) and apt packages. A fork already running the cell builds and pushes the new image, changes the accessory's `image:` and runs `kamal accessory reboot active_storage`; `kamal deploy` never touches accessories. An app deployed ahead of the cell gets `unsupported` for the new operations: each stored file is retried five times, about 13 minutes, then fails as `cleaner_unavailable`. See [Upgrade it](/docs/developer/hot-cell#upgrade-it).
 - **Rebuild it again for animated images.** The cell's `stored_files.images.header` operation now answers how many pages an image has. An app ahead of its cell keeps working, and keeps animated images as stills until the new cell image runs.
+- **Hold many files in one record.** `holds_files` gives a model an ordered, labelled set, with routes and a page part to arrange it. See [A set of files](#a-set-of-files).
 - **Copy the stored files queue workers.** `config/queue.yml` gains three workers, one thread each: `stored_files`, where images and PDFs are processed, `stored_files_media`, where recordings of sound are, and `stored_files_video`, where videos are. A fork with its own queue config copies all three in, or no file of that kind is ever processed.
 - **Run the Hot Cell in production.** With it off, uploads are cleaned in the web process and SVGs are drawn in a child process with a deadline; [Hot Cell](/docs/developer/hot-cell) says what the cell isolates that the child does not, and how to turn it on.
 - **`config/stored_files.yml` is the fork's.** It holds the app's ceilings, and `.gitattributes` marks it `merge=ours`, so with the merge driver `bin/setup` turns on, a sync that changes it on both sides keeps the fork's copy. A section or key upstream adds later does not arrive: copy it in by hand. A file type with no section (`audio`, `video` and `caption`, for a file from before recordings) is turned off: its uploads are refused, and an older recording embedded before stored files existed answers 404 to readers until you add the section. Recordings that are already ready still play. Inside a section you have, a missing key answers `nil`, and `Workspace#file_limit` raises for it; a missing `sweep_after` raises at its first read. See [Fork-owned files](/docs/developer/forking#fork-owned-files).
@@ -468,7 +469,7 @@ To send the times somewhere else, subscribe to `seal.stored_file` and `clean.sto
 
 ## One file in a slot
 
-A holder can keep one file in a named slot: a recording, a cover picture, a signed form. Three columns on `stored_files` say where a file sits in its holder: `slot` (a string, such as `"recording"`), and `position` and `label`, which nothing reads yet and which a later set of files uses. A file gets its slot only from `replace_<slot>!`: `claim!` refuses a slotted file and `copy_for` gives none.
+A holder can keep one file in a named slot: a recording, a cover picture, a signed form. Three columns on `stored_files` say where a file sits in its holder: `slot` (a string, such as `"recording"`), and `position` and `label`, which only [a set of files](#a-set-of-files) uses. A file gets its slot only from `replace_<slot>!`, or from a set's `add_to_<slot>!`: `claim!` refuses a slotted file and `copy_for` gives none.
 
 ```ruby
 class Keepsake < ApplicationRecord
@@ -492,14 +493,65 @@ end
 - **Proven on a test-only holder.** `TestHolder` (`spec/support/test_holders.rb`) has a recording slot and a picture slot. Its table is made only in the test database, before the suite, so `db/schema.rb` never has it.
 - **The upload route.** One route fills any holder's slot: `POST <holder's path>/slots/:slot` with a `file` field. A holder's controller includes `UploadsToSlot` (`app/controllers/concerns/uploads_to_slot.rb`) and defines `slot_holder`, which finds the record through the request's workspace (never `Model.find(params[:id])`), so a record from another workspace is not found. Draw the route with the `holds_files` concern in `config/routes.rb`: `resources(:projects, only: []) { concerns :holds_files, controller: "projects/slot_uploads" }` gives `project_slot_upload_path(project, slot: "cover")`. The test-only `TestHolderSlotUploadsController` in `spec/support/test_holders.rb` is a complete example.
   - **What the including controller provides.** It inherits `ApplicationController`, which supplies Pundit's `authorize` and the rescue of `Pundit::NotAuthorizedError`, and `Current.user`, the uploader. Beyond `slot_holder`, the holder needs a policy whose `update?` says who may fill its slots. `redirect_to_referer` (back to the referer when it is on this site, else the root) is a private method the controller may override to send people elsewhere.
-  - **Who.** `authorize holder, :update?`: whoever may edit the record may fill its slots, by the holder's own policy. Nothing is stored for anyone else, and the refusal is the app's own ("not authorized" flash). A slot the holder does not declare with `holds_file` answers 404.
+  - **Who.** `authorize holder, :update?`: whoever may edit the record may fill its slots, by the holder's own policy. Nothing is stored for anyone else, and the refusal is the app's own ("not authorized" flash). A slot the holder does not declare with `holds_file` or `holds_files` answers 404.
   - **What is refused, before anything is stored.** Each refusal redirects back with a flash (303) and creates no stored file and no blob. In this order: a `file` that is not an uploaded file, or bytes of a kind the slot does not take (`direct_uploads.type_not_allowed`; only the types in `StoredFile::UPLOAD_CONTENT_TYPES` are taken, so captions are refused whatever the slot declares, and a video is taken once `video.enabled` is on and then queued on `stored_files_video`; the kind is the sniffed bytes, never the declared type or name); audio or video while `StoredFile::MediaTools.available?` is false (`StoredFiles.media_unavailable_sentence`: "Recordings can't be added right now." or "Videos can't be added right now."); a file type that is off, whether the workspace turned it off (when the holder answers `workspace_file_limits_apply?` true) or the app did (`video` has `enabled: false` in `config/stored_files.yml`), naming it (`StoredFiles.turned_off_sentence`, which gives audio and video "is turned off"); a file larger than the lower of the app's, the workspace's and the holder's own `stored_file_limits` size for its kind, and for an SVG also the `svg` size (`direct_uploads.too_large`). Last, at the insert itself, a video from an uploader who already has two videos waiting or processing, in any workspace (`stored_files.videos_waiting`; see [Sizing the video queue](#the-waiting-cap)): it rolls back, storing nothing. The size is the upload's own, as the request carries it; the job still counts the bytes it stores.
   - **How it stores.** It calls `replace_<slot>!(upload:, uploader: Current.user)` and nothing else: the model sniffs again, seals the upload and enqueues the job. The route decodes nothing; it asks only what type the bytes are and how large the file is.
   - **Budget.** `rate_limit` counts each request in `StoredFile::NewFileBudget::SCOPE` per user, 20 every 3 minutes, so slot uploads and the editor's share one budget. Past it the user is sent back with `direct_uploads.rate_limited`.
-  - **The form.** `stored_files/_slot_field` renders one labelled file input and an upload button that post to the route: `render "stored_files/slot_field", url: project_slot_upload_path(project, slot: "cover"), label: t(".cover"), accept: "image/*"` (`accept` is optional and only a hint to the browser; the route decides). The partial takes strict locals `url:`, `label:`, `accept:` and `id:`. The input's id comes from the url, so two slots on one page never collide, even with the same label or a label with no Latin letters; pass `id:` to name it. The button reads "Upload" with the label after it for screen readers.
+  - **The form.** `stored_files/_slot_field` renders one labelled file input and an upload button that post to the route: `render "stored_files/slot_field", url: project_slot_upload_path(project, slot: "cover"), label: t(".cover"), accept: "image/*"` (`accept` is optional and only a hint to the browser; the route decides). The partial takes strict locals `url:`, `label:`, `accept:`, `id:` and `labels:` (a set's labels and their names, drawn as a list to pick from). The input's id comes from the url, so two slots on one page never collide, even with the same label or a label with no Latin letters; pass `id:` to name it. The button reads "Upload" with the label after it for screen readers.
   - **The holder's page shows what happened.** A successful upload sets no notice: the file is `processing` until the job finishes. The page that holds the form must draw the slot's file in its state (`<slot>_file`, and its `state`: `processing`, `ready` or `failed`), or the person sees nothing change.
 - **What it does not do yet.** `copy_for` copies no child but a video's captions, and the copy itself has no parent. A 3GP recording sniffs as `video/quicktime`, so it is a `video` file: refused as turned off while the app has video off, and cleaned as a video once it is on.
 - **Older one-file holders.** A user's avatar original, a workspace's logo original and a project's logo predate `holds_file` and still release the earlier file as the new one arrives ([Avatar originals](#avatar-originals), [Workspace logo originals](#workspace-logo-originals), the `Project` bullet under [The record and who may see a file](#the-record-and-who-may-see-a-file)). They could adopt `holds_file` later.
+
+## A set of files
+
+A holder can also keep many files in a named slot, in an order the people who edit it choose: photos of an object, the pages of a letter. Nothing in the base app does yet; it is proven on the test-only `TestHolder` (`spec/support/test_holders.rb`).
+
+```ruby
+class Keepsake < ApplicationRecord
+  include HoldsFiles
+
+  holds_files :photos, kinds: %i[image], labels: %w[front back], limit: 12
+end
+```
+
+`labels:` and `limit:` are optional. Without `labels:` a file's label is any text, and without `limit:` there is no most. A slot is declared once, as a set or for one file; a second declaration raises `ArgumentError`. `holds_files` gives the model:
+
+- **`Keepsake.photos_kinds`** is `[:image]`, the kinds the set takes.
+- **`keepsake.photos_files`** is every file in the set, in its order and whatever its state. A page for readers draws the `ready` ones (`photos_files.where(state: "ready")`) and, as anywhere, asks `visible_to?` of each.
+- **`keepsake.add_to_photos!(upload:, uploader:, label: nil)`** adds one file at the end. It reads the kind from the bytes, seals the upload and enqueues the job as `replace_<slot>!` does, and raises `HoldsFiles::WrongKind` the same way. A file past the limit, or a label the set does not list, raises `ActiveRecord::RecordInvalid` and stores nothing. Files still processing and files that failed count towards the limit, since each is in the set until it is removed.
+
+Each file then has its own verbs, and the caller decides who may use them:
+
+- **`stored_file.move_to!(place)`** moves it to a place counted from 0 and moves the others along. A place past either end is that end. A file in no set raises `StoredFile::InSet::NotInSet`.
+- **`stored_file.update!(label: "back")`** changes its label, held to the set's list. A label you later drop from the list stays on the files that have it.
+- **`stored_file.release!`** removes it, with its children. The others keep their order.
+
+`position` says only which file comes first, so removing one leaves a gap in the numbers. Show a place from the list's own order, never from `position`. An upload reads the count and takes the last place inside its own write, so two at once never share a place or pass the limit.
+
+### The set's routes and page
+
+One controller serves every set a record holds. It includes `ArrangesSet` (`app/controllers/concerns/arranges_set.rb`), which brings `UploadsToSlot` with it, and defines `slot_holder` in the same way. Draw its routes with the `holds_file_sets` concern, in place of `holds_files`: `resources(:keepsakes, only: []) { concerns :holds_file_sets, controller: "keepsake_files" }`.
+
+| Request | What it does |
+| --- | --- |
+| `POST …/slots/photos` with `file` and an optional `label` | Adds one file, with the checks and budget of [the upload route](#one-file-in-a-slot) |
+| `PATCH …/slots/photos/files/:id` with `position` | Moves it, and says its new place in the notice |
+| `PATCH …/slots/photos/files/:id` with `label` | Labels it; an empty label clears it |
+| `DELETE …/slots/photos/files/:id` | Removes it |
+
+Every one asks `authorize holder, :update?`: whoever may edit the record may arrange its files, whoever uploaded them. A file of another record, or a slot that is no set, answers 404. A `position` that is no whole number answers 400.
+
+`stored_files/_set` draws the set for the people who may edit it: a list with each file's picture, state, label, "Move up", "Move down" and "Remove", then the form that adds one, or a sentence when the set is full. Every button works by keyboard, and focus stays in the set after each change.
+
+```erb
+<%= render "stored_files/set", holder: @keepsake, slot: "photos", label: t(".photos"), accept: "image/*",
+      upload_url: keepsake_slot_upload_path(@keepsake, slot: "photos"),
+      file_url: ->(stored_file) { keepsake_slot_file_path(@keepsake, slot: "photos", id: stored_file.id) } %>
+```
+
+- **Who sees the pictures.** The list shows a picture only to someone its holder lets see the file, and by default that is its uploader alone. Answer `stored_file_visible_to?` on your model, or other editors see "File 2" with no picture.
+- **Names.** A file is named by its description, or "File 2" without one.
+- **Label names.** A label is stored as you declare it and shown through `human_attribute_name`, so translate it at `activerecord.attributes.keepsake/photos_labels.front`.
 
 ## Avatar originals
 
