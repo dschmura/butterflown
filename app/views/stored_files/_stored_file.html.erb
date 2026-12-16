@@ -20,7 +20,7 @@
       <% cover = stored_file.player_children.cover %>
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
       <%# The cover only decorates: the label and title already name the recording, so it has empty alt text. %>
-      <%= tag.div class: ("flex items-center gap-4" if cover) do %>
+      <%= tag.div class: [ "w-full", ("flex items-center gap-4" if cover) ] do %>
         <% if cover %>
           <%= ui :image, src: stored_file_path(cover.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first), alt: "",
                 width: cover.width, height: cover.height, class: "size-24 shrink-0 rounded-md object-cover" %>
