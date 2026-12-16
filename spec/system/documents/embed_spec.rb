@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A link pasted in the editor becomes an embed, and a reader opens its player in place.
 RSpec.describe "An embed in a document", type: :system do
   def paste(address)
     find("lexxy-editor [contenteditable='true']").click
