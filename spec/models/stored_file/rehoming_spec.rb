@@ -709,7 +709,7 @@ RSpec.describe StoredFile do
       it "would run the analyzer for an upload that does not say it is analyzed, so the two checks above can fail" do
         calls = analyzer_calls
 
-        StoredFile.create!(workspace: create(:workspace), kind: "audio", state: "processing", upload: { io: StringIO.new("recording bytes"), filename: "upload", content_type: "audio/mpeg" })
+        hold_raw_upload_from_before(create(:stored_file, kind: "audio", state: "processing"), "recording bytes", declared: "audio/mpeg")
 
         expect(calls).not_to be_empty
       end

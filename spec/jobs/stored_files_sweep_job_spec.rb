@@ -5,9 +5,7 @@ RSpec.describe StoredFilesSweepJob do
   include StoredFileFixtures
 
   def waiting_upload(**attributes)
-    stored_file = create(:stored_file, **attributes)
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
-    stored_file
+    create(:stored_file, **attributes).seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
   end
 
   def claimed_by_a_holder
@@ -93,19 +91,16 @@ RSpec.describe StoredFilesSweepJob do
     expect(stored_file.reload.state).to eq("processing")
   end
 
-  it "leaves the raw upload of a file that became ready a moment ago" do
-    stored_file = ready_stored_file
-    stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+  it "leaves the raw upload from before of a file that became ready a moment ago" do
+    stored_file = hold_raw_upload_from_before(ready_stored_file)
 
     described_class.perform_now
 
     expect(stored_file.reload.upload).to be_attached
   end
 
-  it "purges the raw upload a ready file still holds and keeps its file and original" do
-    stored_file = travel_to(1.hour.ago) do
-      ready_stored_file.tap { |ready| ready.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg") }
-    end
+  it "purges the raw upload from before a ready file still holds and keeps its file and original" do
+    stored_file = travel_to(1.hour.ago) { hold_raw_upload_from_before(ready_stored_file) }
 
     described_class.perform_now
 

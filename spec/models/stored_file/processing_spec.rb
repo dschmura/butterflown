@@ -180,8 +180,8 @@ RSpec.describe StoredFile do
   end
 
   describe "#fail_stuck!" do
-    it "fails a file still processing at that revision and purges its raw upload" do
-      stored_file, = processing_upload("raw")
+    it "fails a file still processing at that revision and purges its upload" do
+      stored_file, = processing_upload("plain bytes")
 
       stored_file.fail_stuck!(stored_file.reload.revision)
 
@@ -190,7 +190,7 @@ RSpec.describe StoredFile do
     end
 
     it "leaves a file whose revision moved on" do
-      stored_file, = processing_upload("raw")
+      stored_file, = processing_upload("plain bytes")
       read = stored_file.reload.revision
       stored_file.bump_revision!
 
@@ -200,7 +200,7 @@ RSpec.describe StoredFile do
     end
 
     it "leaves a file that is already ready" do
-      stored_file, = processing_upload("raw")
+      stored_file, = processing_upload("plain bytes")
       StoredFile.where(id: stored_file.id).update_all(state: "ready")
 
       stored_file.fail_stuck!(stored_file.reload.revision)
@@ -508,16 +508,8 @@ RSpec.describe StoredFile do
   end
 
   describe "a raw upload from the version before" do
-    def raw_upload
-      stored_file = create(:stored_file, state: "processing")
-      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg", identify: false)
-      stored_file.upload = blob
-      stored_file.save!(validate: false)
-      stored_file.reload
-    end
-
     it "becomes ready with a sealed original, its raw bytes purged" do
-      stored_file = raw_upload
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"))
       raw = stored_file.upload.blob
 
       stored_file.process(stored_file.revision)
@@ -530,11 +522,12 @@ RSpec.describe StoredFile do
     end
   end
 
-  describe "a raw upload on a file that already has an original" do
+  describe "a raw upload from before on a file that already has an original" do
     it "becomes the original, sealed, and the earlier one is purged" do
       stored_file = ready_stored_file
       earlier = stored_file.original.blob
-      stored_file.update!(state: "processing", upload: { io: StringIO.new(fixture_bytes("alpha.png")), filename: "upload", content_type: "image/png", identify: false })
+      stored_file.update!(state: "processing")
+      hold_raw_upload_from_before(stored_file, fixture_bytes("alpha.png"), declared: "image/png")
 
       perform_enqueued_jobs { stored_file.process(stored_file.revision) }
 
@@ -547,7 +540,7 @@ RSpec.describe StoredFile do
     def padded_to(size) = bar_svg(padding: size - bar_svg.bytesize)
 
     it "is drawn to a PNG, made ready with its sized copies like any image" do
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml")
+      stored_file, revision = processing_upload(bar_svg)
 
       stored_file.process(revision)
 
@@ -556,24 +549,24 @@ RSpec.describe StoredFile do
       expect([ stored_file.file.content_type, stored_file.file.filename.to_s, stored_file.file.blob.variant_records.count ]).to eq([ "image/png", "file.png", StoredFile::SIZES.size ])
     end
 
-    it "is known by its bytes, so an SVG declared as a PNG is drawn" do
-      stored_file, revision = processing_upload(bar_svg, declared: "image/png")
+    it "is known by its bytes, so a raw upload from before declared as a PNG is drawn" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"), bar_svg, declared: "image/png")
 
-      stored_file.process(revision)
+      stored_file.process(stored_file.revision)
 
       expect([ stored_file.reload.original_content_type, stored_file.file.content_type ]).to eq([ "image/svg+xml", "image/png" ])
     end
 
-    it "is known by its bytes, so a JPEG declared as an SVG is cleaned as a JPEG" do
-      stored_file, revision = processing_upload(fixture_bytes("gps.jpg"), declared: "image/svg+xml")
+    it "is known by its bytes, so a raw JPEG from before declared as an SVG is cleaned as a JPEG" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "processing"), fixture_bytes("gps.jpg"), declared: "image/svg+xml")
 
-      stored_file.process(revision)
+      stored_file.process(stored_file.revision)
 
       expect([ stored_file.reload.original_content_type, stored_file.file.content_type ]).to eq([ "image/jpeg", "image/jpeg" ])
     end
 
     it "keeps its title and description as the suggested alt, beside the details it held" do
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml", details: { "filename" => "bar.svg" })
+      stored_file, revision = processing_upload(bar_svg, details: { "filename" => "bar.svg" })
 
       stored_file.process(revision)
 
@@ -582,7 +575,7 @@ RSpec.describe StoredFile do
 
     it "keeps its suggested alt to the text rules of every other detail" do
       title = "Sales\u202E#{"a" * StoredFile::Details::TEXT_LIMIT}"
-      stored_file, revision = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><title>#{title}</title></svg>), declared: "image/svg+xml")
+      stored_file, revision = processing_upload(%(<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><title>#{title}</title></svg>))
 
       stored_file.process(revision)
 
@@ -591,7 +584,7 @@ RSpec.describe StoredFile do
 
     it "is never read by exiftool" do
       allow(StoredFile::Details).to receive(:extract).and_call_original
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml")
+      stored_file, revision = processing_upload(bar_svg)
 
       stored_file.process(revision)
 
@@ -602,7 +595,7 @@ RSpec.describe StoredFile do
       project = create(:project)
       document = create(:resource, project:).resourceable
       stored_file = create(:stored_file, uploader: project.created_by, workspace: project.workspace)
-      stored_file.upload.attach(io: StringIO.new(bar_svg), filename: "upload", content_type: "image/svg+xml")
+      stored_file.seal_upload!(StringIO.new(bar_svg))
       document.write(%(<action-text-attachment sgid="#{stored_file.attachable_sgid}" content-type="image/svg+xml" alt=""></action-text-attachment>),
                      by: project.created_by, workspace: project.workspace)
 
@@ -613,7 +606,7 @@ RSpec.describe StoredFile do
 
     it "is refused as too large past the SVG limit, before it is drawn" do
       allow(StoredFile::SvgDrawing).to receive(:draw).and_call_original
-      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1), declared: "image/svg+xml")
+      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1))
 
       stored_file.process(revision)
 
@@ -622,7 +615,7 @@ RSpec.describe StoredFile do
     end
 
     it "is refused as no PDF, never held to the SVG limit, when uploaded as a PDF" do
-      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1), declared: "application/pdf", kind: "pdf")
+      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size] + 1), kind: "pdf")
 
       stored_file.process(revision)
 
@@ -630,7 +623,7 @@ RSpec.describe StoredFile do
     end
 
     it "is drawn at exactly the SVG limit" do
-      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size]), declared: "image/svg+xml")
+      stored_file, revision = processing_upload(padded_to(StoredFiles.config.svg[:size]))
 
       stored_file.process(revision)
 
@@ -689,7 +682,7 @@ RSpec.describe StoredFile do
 
     it "holds an SVG to the workspace's lowered SVG size" do
       workspace = create(:workspace, file_limits: { "svg" => { "size" => 200 } })
-      stored_file, revision = processing_upload(bar_svg(padding: 500), declared: "image/svg+xml", workspace:)
+      stored_file, revision = processing_upload(bar_svg(padding: 500), workspace:)
 
       stored_file.process(revision)
 
@@ -697,7 +690,7 @@ RSpec.describe StoredFile do
     end
 
     it "refuses a kind with no cleaner yet, and keeps nothing of its upload" do
-      stored_file, revision = processing_upload(Rails.root.join("spec/fixtures/files/avatar.png").binread, declared: "text/vtt", kind: "caption")
+      stored_file, revision = processing_upload(Rails.root.join("spec/fixtures/files/avatar.png").binread, kind: "caption")
 
       stored_file.process(revision)
 
@@ -718,7 +711,7 @@ RSpec.describe StoredFile do
 
     it "refuses an SVG once the image file type is off" do
       workspace = create(:workspace, file_limits: { "image" => { "enabled" => false } })
-      stored_file, revision = processing_upload(bar_svg, declared: "image/svg+xml", workspace:)
+      stored_file, revision = processing_upload(bar_svg, workspace:)
 
       stored_file.process(revision)
 
@@ -727,7 +720,7 @@ RSpec.describe StoredFile do
 
     it "refuses an SVG once SVGs alone are off" do
       workspace = create(:workspace, file_limits: { "svg" => { "enabled" => false } })
-      svg, revision = processing_upload(bar_svg, declared: "image/svg+xml", workspace:)
+      svg, revision = processing_upload(bar_svg, workspace:)
 
       svg.process(revision)
 
@@ -745,7 +738,7 @@ RSpec.describe StoredFile do
 
     it "refuses a PDF once PDFs alone are off" do
       workspace = create(:workspace, file_limits: { "pdf" => { "enabled" => false } })
-      pdf, revision = processing_upload(fixture_bytes("sample.pdf"), declared: "application/pdf", workspace:, kind: "pdf")
+      pdf, revision = processing_upload(fixture_bytes("sample.pdf"), workspace:, kind: "pdf")
 
       pdf.process(revision)
 
@@ -833,15 +826,16 @@ RSpec.describe StoredFile do
   end
 
   describe "#preview_upload" do
-    it "answers a waiting image's bytes and type" do
-      stored_file = create(:stored_file, state: "waiting")
-      stored_file.upload.attach(io: StringIO.new(fixture_bytes("gps.jpg")), filename: "upload", content_type: "image/jpeg")
+    it "answers the bytes and type of a waiting image's raw upload from before" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "waiting"))
 
-      expect(stored_file.preview_upload.last).to eq("image/jpeg")
+      expect(stored_file.preview_upload).to eq([ fixture_bytes("gps.jpg"), "image/jpeg" ])
     end
 
-    it "answers a sealed image's plain bytes and type" do
-      expect(sealed_upload.preview_upload).to eq([ fixture_bytes("gps.jpg"), "image/jpeg" ])
+    it "answers a sealed image's plain bytes and type, waiting or processing" do
+      answers = %w[waiting processing].map { |state| sealed_upload(state:).preview_upload }
+
+      expect(answers).to all(eq([ fixture_bytes("gps.jpg"), "image/jpeg" ]))
     end
 
     it "answers nothing for a sealed image whose stored bytes changed" do
@@ -851,17 +845,15 @@ RSpec.describe StoredFile do
       expect(stored_file.preview_upload).to be_nil
     end
 
-    it "refuses a waiting PDF row, whatever type its upload declares, without downloading its upload" do
-      stored_file = create(:stored_file, kind: "pdf", state: "waiting")
-      stored_file.upload.attach(io: StringIO.new("opaque bytes"), filename: "upload", content_type: "application/octet-stream")
-      allow(stored_file.upload.blob).to receive(:download).and_raise("downloaded")
+    it "refuses a waiting PDF row without opening its upload" do
+      stored_file = sealed_upload(fixture_bytes("sample.pdf"), kind: "pdf", state: "waiting")
+      allow(stored_file.upload.blob).to receive(:open).and_raise("opened")
 
       expect(stored_file.preview_upload).to be_nil
     end
 
-    it "refuses an image row whose upload is declared a PDF without downloading it" do
-      stored_file = create(:stored_file, state: "waiting")
-      stored_file.upload.attach(io: StringIO.new("%PDF-1.4"), filename: "upload", content_type: "application/pdf")
+    it "refuses an image row whose raw upload from before is declared a PDF, without downloading it" do
+      stored_file = hold_raw_upload_from_before(create(:stored_file, state: "waiting"), "%PDF-1.4", declared: "application/pdf")
       allow(stored_file.upload.blob).to receive(:download).and_raise("downloaded")
 
       expect(stored_file.preview_upload).to be_nil

@@ -15,7 +15,7 @@ RSpec.describe StoredFile, "processing a recording", media_tools: %w[ffmpeg ffpr
   def recording_bytes(name) = File.binread(File.join(@made_recordings, name))
 
   def processing_recording(name, **attributes)
-    processing_upload(recording_bytes(name), declared: "audio/mp4", kind: "audio", **attributes)
+    processing_upload(recording_bytes(name), kind: "audio", **attributes)
   end
 
   it "makes a waiting recording ready as file.m4a, with no size and no sized copies" do
@@ -105,7 +105,7 @@ RSpec.describe StoredFile, "processing a recording", media_tools: %w[ffmpeg ffpr
              "-pix_fmt", "yuv420p", "-c:a", "aac", "-f", "mp4", "-brand", "M4A ", File.join(directory, "moving.m4a"), exception: true)
       File.binread(File.join(directory, "moving.m4a"))
     end
-    stored_file, revision = processing_upload(moving, declared: "audio/mp4", kind: "audio")
+    stored_file, revision = processing_upload(moving, kind: "audio")
 
     stored_file.process(revision)
 
@@ -367,7 +367,7 @@ RSpec.describe StoredFile, "processing a recording", media_tools: %w[ffmpeg ffpr
   end
 
   it "never probes bytes that are not a recording, though declared as one" do
-    stored_file, revision = processing_upload(fixture_bytes("gps.jpg"), declared: "audio/mp4", kind: "audio")
+    stored_file, revision = processing_upload(fixture_bytes("gps.jpg"), kind: "audio")
     allow(StoredFile::MediaTools).to receive(:probe).and_call_original
 
     stored_file.process(revision)
