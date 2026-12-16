@@ -28,6 +28,19 @@ RSpec.describe StoredFile do
         expect(stored_file.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
       end
 
+      it "keeps no row when storage refuses the bytes, so it makes the file once storage takes them" do
+        blob = blob_from_before
+        document = resource_embedding(blob).resourceable
+        refuse_sealed_bytes
+
+        expect { StoredFile.rehome_blob!(blob, holder: document) }.to raise_error(Errno::ENOSPC)
+        expect(StoredFile.where(holder: document)).to be_empty
+
+        accept_sealed_bytes
+        made = StoredFile.rehome_blob!(blob, holder: document)
+        expect(made.reload.opened_upload.read).to eq(fixture_bytes("gps.jpg"))
+      end
+
       it "leaves the old blob as the only file in storage holding its bytes" do
         with_own_storage do |root|
           blob = blob_from_before
