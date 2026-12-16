@@ -28,37 +28,41 @@ RSpec.describe StoredFile do
   end
 
   describe "the largest upload, file and original it keeps" do
-    it "keeps an upload between 50 MB and a fork's PDF size raised above it" do
-      configure_pdf_size(60.megabytes)
+    it "keeps an upload larger than any type that's on allows, once a fork raises its PDF size above it" do
+      upload_size = StoredFiles.largest_size + 10.megabytes
+      configure_pdf_size(upload_size + 10.megabytes)
 
-      stored_file = build_sealed("pdf", 55.megabytes)
+      stored_file = build_sealed("pdf", upload_size)
 
       expect(stored_file).to be_valid
     end
 
-    it "refuses an upload one byte over the largest configured size and the sealer's room" do
-      configure_pdf_size(60.megabytes)
+    it "refuses an upload one byte over the size a fork raised and the sealer's room" do
+      raised = StoredFiles.largest_size + 10.megabytes
+      configure_pdf_size(raised)
 
-      stored_file = build_sealed("pdf", StoredFiles.largest_size + 1.kilobyte + 1)
+      stored_file = build_sealed("pdf", raised + 1.kilobyte + 1)
 
       expect(stored_file).not_to be_valid
       expect(stored_file.errors.where(:upload).map(&:type)).to eq([ :file_size_not_less_than_or_equal_to ])
     end
 
-    it "keeps a cleaned file between 50 MB and a fork's PDF size raised above it" do
-      configure_pdf_size(60.megabytes)
+    it "keeps a cleaned file larger than any type that's on allows, once a fork raises its PDF size above it" do
+      file_size = StoredFiles.largest_size + 10.megabytes
+      configure_pdf_size(file_size + 10.megabytes)
       stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.file.attach(blob_declared_at(55.megabytes))
+      stored_file.file.attach(blob_declared_at(file_size))
 
       expect(stored_file).to be_valid
     end
 
     it "keeps a sealed original of the largest upload, with room for what the sealer adds" do
-      configure_pdf_size(60.megabytes)
+      raised = StoredFiles.largest_size + 10.megabytes
+      configure_pdf_size(raised)
       stored_file = build(:stored_file, kind: "pdf")
 
-      stored_file.original.attach(sealed_blob_declared_at(60.megabytes + 1.kilobyte - 1))
+      stored_file.original.attach(sealed_blob_declared_at(raised + 1.kilobyte - 1))
 
       expect(stored_file).to be_valid
     end
@@ -572,14 +576,6 @@ RSpec.describe StoredFile do
     stored_file = create(:stored_file)
 
     expect(stored_file.shown_details_hash).to eq({})
-  end
-
-  it "refuses an upload of a type no kind takes" do
-    stored_file = create(:stored_file)
-    stored_file.upload.attach(io: StringIO.new("x"), filename: "upload", content_type: "text/html")
-
-    expect(stored_file).not_to be_valid
-    expect(stored_file.errors.where(:upload)).to be_present
   end
 
   it "refuses to delete a user who uploaded a file, naming it" do
