@@ -112,6 +112,58 @@ RSpec.describe StoredFilesSweepJob do
     end
   end
 
+  # Refuses the file, and dies before its upload is purged.
+  def refused_and_died(stored_file)
+    allow_any_instance_of(ActiveStorage::Attachment).to receive(:purge).and_raise("the worker died")
+    expect { stored_file.fail_stuck!(stored_file.revision) }.to raise_error("the worker died")
+    stored_file
+  end
+
+  it "purges the upload a refusal left behind when it died before its own purge, keeping the failed row" do
+    stored_file = travel_to(1.hour.ago) { refused_and_died(claimed_by_a_holder) }
+    blob = stored_file.upload.blob
+
+    perform_enqueued_jobs { described_class.perform_now }
+
+    aggregate_failures do
+      expect(stored_file.reload).to have_attributes(state: "failed", failure: "stuck")
+      expect(stored_file.upload).not_to be_attached
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(blob.service.exist?(blob.key)).to be(false)
+    end
+  end
+
+  it "leaves the upload of a file refused a moment ago, whose own purge may still be running" do
+    stored_file = refused_and_died(claimed_by_a_holder)
+
+    described_class.perform_now
+
+    expect(stored_file.reload.upload).to be_attached
+  end
+
+  it "leaves a refused file's upload that was kept because its key is missing" do
+    stored_file = travel_to(1.hour.ago) do
+      claimed_by_a_holder.tap do |claimed|
+        claimed.update!(original_key_fingerprint: "0123456789abcdef")
+        claimed.fail_stuck!(claimed.revision)
+      end
+    end
+
+    described_class.perform_now
+
+    expect(stored_file.reload.upload).to be_attached
+  end
+
+  it "leaves the upload of a refused file that was sealed again after the sweep found it" do
+    stored_file = travel_to(1.hour.ago) { refused_and_died(claimed_by_a_holder) }
+    found = StoredFile.find(stored_file.id)
+    stored_file.seal_upload!(StringIO.new(fixture_bytes("gps.jpg")))
+
+    found.sweep_refused_upload
+
+    expect(stored_file.reload.upload).to be_attached
+  end
+
   it "carries on past a row that fails and reports it" do
     failing, swept = travel_to(3.days.ago) { [ waiting_upload, waiting_upload ] }
     allow(Rails.error).to receive(:report)
