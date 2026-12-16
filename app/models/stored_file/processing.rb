@@ -175,7 +175,7 @@ class StoredFile < ApplicationRecord
 
       # A recording's tags are read before cleaning, which drops them; every other kind's after, so a refused file is never read.
       recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
-      cleaned = cleaned_from(rewound(source), file_type)
+      cleaned = Timing.publish("clean", self, bytes: source.size) { cleaned_from(rewound(source), file_type) }
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
       return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
@@ -409,7 +409,7 @@ class StoredFile < ApplicationRecord
     end
 
     def sealed_from(source)
-      sealed = Original.encrypt_file(source.path, stored_file_id: id)
+      sealed = sealed_file(source.path)
       ActiveStorage::Blob.create_and_upload!(io: sealed, **Original::STORED_AS)
     ensure
       sealed&.close!
