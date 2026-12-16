@@ -29,6 +29,10 @@ en:
   stored_files:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
+    set:
+      labelled: "Label saved."
+      moved: "Moved to place %{place} of %{count}."
+      removed: "That file is removed."
     slot_field:
       submit: "Upload"
     media_unavailable: "Recordings can't be added right now."

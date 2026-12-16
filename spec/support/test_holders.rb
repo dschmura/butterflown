@@ -19,10 +19,11 @@ class TestHolderPolicy < ApplicationPolicy
   def update? = can?(:manage_projects)
 end
 
-# The route a fork's own holder would have: its controller finds the holder through the workspace and includes UploadsToSlot.
+# The route a fork's own holder would have: its controller finds the holder through the workspace and includes ArrangesSet,
+# or UploadsToSlot when it holds one file in each slot.
 class TestHolderSlotUploadsController < ApplicationController
   include WorkspaceScoped
-  include UploadsToSlot
+  include ArrangesSet
 
   private
 
