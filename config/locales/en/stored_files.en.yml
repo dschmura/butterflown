@@ -30,8 +30,10 @@ en:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
     set:
+      label: "Label"
       labelled: "Label saved."
       moved: "Moved to place %{place} of %{count}."
+      no_label: "No label"
       removed: "That file is removed."
     slot_field:
       submit: "Upload"

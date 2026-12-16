@@ -1,8 +1,13 @@
-<%# locals: (url:, label:, accept: nil, id: nil) -%>
-<%# A record's file slot: posts one file to its UploadsToSlot route. See /docs/developer/stored-files. %>
+<%# locals: (url:, label:, accept: nil, id: nil, labels: {}) -%>
+<%# A record's file slot: posts one file, and its label where the slot's set has labels, to its UploadsToSlot route. See /docs/developer/stored-files. %>
 <%= form_with url: url, multipart: true, class: "space-y-3" do %>
   <%= ui :form_field, id: id || "slot_file_#{url.parameterize}", label: label do |f| %>
     <%= ui :file_input, name: "file", accept: accept, **f.input_attrs %>
+  <% end %>
+  <% if labels.any? %>
+    <%= ui :form_field, id: "#{id || "slot_file_#{url.parameterize}"}_label", label: t("stored_files.set.label") do |f| %>
+      <%= ui :select, name: "label", options: { "" => t("stored_files.set.no_label") }.merge(labels), **f.input_attrs %>
+    <% end %>
   <% end %>
   <%= ui :button, type: :submit do %><%= t("stored_files.slot_field.submit") %><span class="sr-only"> <%= label %></span><% end %>
 <% end %>
