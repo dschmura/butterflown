@@ -13,17 +13,20 @@
       id: "document_body"
     ) do |field| %>
   <%# Messages arrive in one polite live region that is in the page, empty, from first render. %>
-  <%= tag.div data: editor_messages_data(@workspace) do %>
-    <%= fields_for :document, @resourceable do |document_form| %>
-      <%= document_form.rich_text_area :body,
-            **field.html_input_attrs,
-            data: { direct_upload_url: workspace_project_stored_file_uploads_path(@workspace, @project),
-                    blob_url_template: stored_file_preview_path(":signed_id") },
-            class: "lexxy-content block w-full" %>
+  <%= tag.div data: embed_links_data(@workspace, @project) do %>
+    <%= tag.div data: editor_messages_data(@workspace) do %>
+      <%= fields_for :document, @resourceable do |document_form| %>
+        <%= document_form.rich_text_area :body,
+              **field.html_input_attrs,
+              data: { direct_upload_url: workspace_project_stored_file_uploads_path(@workspace, @project),
+                      blob_url_template: stored_file_preview_path(":signed_id") },
+              class: "lexxy-content block w-full" %>
+      <% end %>
+      <div role="status" aria-live="polite" data-editor-messages-target="status"></div>
+      <template data-editor-messages-target="message">
+        <%= render UI::AlertComponent.new(tone: :warning, description: " ", class: "mt-2") %>
+      </template>
     <% end %>
-    <div role="status" aria-live="polite" data-editor-messages-target="status"></div>
-    <template data-editor-messages-target="message">
-      <%= render UI::AlertComponent.new(tone: :warning, description: " ", class: "mt-2") %>
-    </template>
+    <p role="status" class="sr-only" data-embed-links-target="status"></p>
   <% end %>
 <% end %>
