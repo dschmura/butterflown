@@ -104,6 +104,18 @@ RSpec.describe StoredFile::RehomeJob do
     expect(stored_nodes(document).map { |node| named_by(node) }).to eq([ made_again ])
   end
 
+  it "makes the file on a later run when storage refused its bytes as the text's transaction committed" do
+    document = legacy_document_embedding(bare_blob)
+    refuse_sealed_bytes
+    described_class.perform_now
+    expect(document.stored_files.reload).to be_empty
+
+    accept_sealed_bytes
+    described_class.perform_now
+
+    expect(document.stored_files.reload.sole).to have_attributes(state: "processing", upload: be_attached)
+  end
+
   it "retries the blob's file in place, and passes again after a wait, when it failed as stuck" do
     chart = bare_blob
     document = legacy_document_embedding(chart)

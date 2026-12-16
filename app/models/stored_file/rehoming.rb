@@ -137,7 +137,7 @@ class StoredFile < ApplicationRecord
                            details: { "filename" => blob.filename.to_s, "rehomed_from_blob_id" => blob.id })
             # Named after the insert, where the waiting cap counts: a person's older files are never refused by it.
             made.update!(uploader: rehomed_uploader(blob, holder))
-            made.seal_upload!(plain)
+            made.seal_upload!(plain) { made.release_unstored }
           end
         end
         ProcessJob.perform_later(stored_file, stored_file.revision)
