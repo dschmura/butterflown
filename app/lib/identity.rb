@@ -65,7 +65,7 @@ class Identity
   end
 
   # One save: everything lands or nothing does. Leaving "upload" IRREVERSIBLY purges both
-  # attachments, only after that save succeeds. See /docs/developer/avatars-and-logos (Saving a change).
+  # attachments, only once that save has committed. See /docs/developer/avatars-and-logos (Saving a change).
   def apply(image: nil, image_original: nil, crop_coordinates: nil, source: nil, color: nil, name: nil)
     incoming_image = image.presence
     incoming_original = image_original.presence
@@ -94,7 +94,7 @@ class Identity
     model.primary_color = incoming_color.to_i if incoming_color
 
     result = save_result
-    purge_images if result.success? && switching_source && incoming_source != "upload"
+    purge_images_on_commit if result.success? && switching_source && incoming_source != "upload"
     result
   end
 
@@ -146,11 +146,16 @@ class Identity
     end
   end
 
-  # Purge keyed on the RESULTING source; prior source is irrelevant (a
-  # gravatar-sourced user with a stale blob switching to initials still purges).
-  def purge_images
-    image.purge if image.attached?
-    image_original.purge if image_original.attached?
+  # Whatever the source was before, since a gravatar-sourced user may still hold an old picture.
+  # Only the images held at the switch: the same transaction may upload others before it commits.
+  def purge_images_on_commit
+    held = [ image, image_original ].filter_map(&:attachment)
+    model.class.current_transaction.after_commit do
+      held.each do |attachment|
+        attached = model.public_send(attachment.name)
+        (attached.attachment == attachment ? attached : attachment).purge
+      end
+    end
   end
 
   def safe_parse_coordinates(raw)
