@@ -35,7 +35,7 @@ ENV RAILS_ENV="production" \
     LD_PRELOAD="/usr/local/lib/libjemalloc.so" \
     MALLOC_CONF="dirty_decay_ms:1000,muzzy_decay_ms:0" \
     HTTP_READ_TIMEOUT="900" \
-    HTTP_WRITE_TIMEOUT="900"
+    HTTP_WRITE_TIMEOUT="960"
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build
