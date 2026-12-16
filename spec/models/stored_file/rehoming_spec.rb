@@ -1138,9 +1138,31 @@ RSpec.describe StoredFile do
         expect(remaining).to eq(0)
       end
 
-      it "counts only a document's body, which is what re-homing reaches" do
+      it "counts only the field a model writes files into, and no text of a model that writes none" do
         ActionText::RichText.create!(record: create(:project), name: "body", body: body_naming(blob_from_before))
         ActionText::RichText.create!(record: create(:document), name: "summary", body: body_naming(blob_from_before))
+
+        remaining = StoredFile.legacy_rows_remaining
+
+        expect(remaining).to eq(0)
+      end
+
+      it "skips a row nothing can re-home, whatever its type names, and still counts the rest" do
+        stub_const("Unnamed", Class.new(ApplicationRecord) { self.table_name = "documents" and include(WritesRichTextFiles) })
+        stub_const("Tableless", Class.new(ApplicationRecord) { self.table_name = "dropped" and include(WritesRichTextFiles) and has_rich_text(:body) and writes_rich_text_files(:body) })
+        stub_const("Undeclared", Class.new(ApplicationRecord) { self.table_name = "documents" and include(WritesRichTextFiles) and writes_rich_text_files(:body) })
+        counted, *rest = Array.new(9) { create(:document, body: body_naming(blob_from_before)) }
+        types = [ "RenamedSince", "not a class", "", "WritesRichTextFiles", "StoredFile::Details", "Unnamed", "Undeclared", "Tableless" ]
+        rest.zip(types) { |document, record_type| ActionText::RichText.where(id: document.body.id).update_all(record_type:) }
+
+        bodies = StoredFile.legacy_bodies
+
+        expect(bodies).to eq([ counted.body ])
+      end
+
+      it "does not count the text of a record that is gone" do
+        document = create(:document, body: body_naming(blob_from_before))
+        document.delete
 
         remaining = StoredFile.legacy_rows_remaining
 
