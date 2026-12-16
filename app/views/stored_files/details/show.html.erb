@@ -62,7 +62,7 @@
     <% if failed %>
       <% reason = case @stored_file.failure
                   when "cleaner_unavailable", "media_cell_off", "media_tool_missing" then "unavailable"
-                  when "file_type_turned_off", "too_large", "too_long", "too_many_pixels", "stuck" then @stored_file.failure
+                  when "file_type_turned_off", "too_large", "too_long", "too_many_pixels", "stuck", "original_removed" then @stored_file.failure
                   else "other"
                   end %>
       <p id="picks-failed" class="mt-4 text-text-body"><%= t(".picks.failed.lede") %> <%= t(".picks.failed.#{reason}") %><% if drawn.any? %> <%= t(".picks.failed.again") %><% end %></p>
