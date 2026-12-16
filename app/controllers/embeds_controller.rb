@@ -1,4 +1,3 @@
-# The page that holds an embed's player, which a document also loads in place. See /docs/developer/embeds.
 class EmbedsController < ApplicationController
   rescue_from Pundit::NotAuthorizedError, with: :not_found
 

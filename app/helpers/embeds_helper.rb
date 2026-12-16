@@ -1,5 +1,4 @@
 module EmbedsHelper
-  # Nothing where the workspace turned embeds off, so a pasted link stays one.
   def embed_links_data(workspace, project)
     return {} unless workspace.file_type_on?(:embed)
 
