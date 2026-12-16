@@ -70,7 +70,7 @@ RSpec.describe "The media cell's operations" do
       file.tap { instance.perform([ instance_double(HotCell::Descriptor, fd_path: file.path, to_io: file) ], []) }
     end
 
-    expect(commands.first).to eq([ "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", media_demuxers, "-codec_whitelist", media_decoders,
+    expect(commands.first).to eq([ "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe", "-format_whitelist", media_demuxers, "-codec_whitelist", "#{media_decoders},ssa,ass,dvdsub,pgssub,dvbsub,cc_dec",
                                     "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", Rails.root.join("spec/fixtures/files/stored_files/details.jpg").to_s ])
     expect(passes).to eq([ [ descriptor ] ])
   end
