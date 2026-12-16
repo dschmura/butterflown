@@ -88,6 +88,22 @@ RSpec.describe StoredFile::RehomeJob do
     end
   end
 
+  it "makes a file again from the blob once the one processing refused is released" do
+    document = legacy_document_embedding(bare_blob)
+    described_class.perform_now
+    refused = document.stored_files.sole
+    refused.update!(state: "failed", failure: "not_allowed")
+
+    perform_enqueued_jobs { refused.release! }
+    described_class.perform_now
+    process_rehomed_files
+    described_class.perform_now
+
+    made_again = document.stored_files.reload.sole
+    expect(made_again).to have_attributes(state: "ready", id: be > refused.id)
+    expect(stored_nodes(document).map { |node| named_by(node) }).to eq([ made_again ])
+  end
+
   it "retries the blob's file in place, and passes again after a wait, when it failed as stuck" do
     chart = bare_blob
     document = legacy_document_embedding(chart)
