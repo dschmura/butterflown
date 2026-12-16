@@ -26,17 +26,17 @@ A PDF that needs a password to open is refused, as `locked`.
 
 ## In a document
 
-A PDF shows as a card with a download link. It has no preview, and no details to show or hide, because a PDF's own fields name the program that made it and not a person's choices. The upload, the save and the card are in [Files in Documents](/docs/developer/stored-files).
+A PDF shows as a card with a download link. It has no preview, and no details to show or hide, because a PDF's own fields name the program that made it and not a person's choices. The upload, the save and the card are in [Files in Documents](/docs/developer/files-in-documents).
 
 ## Through a form
 
-`holds_file :contract, kinds: %i[pdf]` gives a record one, and `holds_files :papers, kinds: %i[image pdf]` gives it a set. See [Files on Your Own Records](/docs/developer/stored-files).
+`holds_file :contract, kinds: %i[pdf]` gives a record one, and `holds_files :papers, kinds: %i[image pdf]` gives it a set. See [Files on Your Own Records](/docs/developer/files-on-records).
 
 Link to the result with `stored_file_path(file.signed_id(purpose: :stored_file))`. It has no sizes.
 
 ## Cleaning PDFs
 
-`StoredFile::PdfCleaning` (`app/models/stored_file/pdf_cleaning.rb`) rewrites an uploaded PDF without the parts that can act on their own. [Processing](/docs/developer/stored-files) calls it for a stored file whose `kind` is `pdf`.
+`StoredFile::PdfCleaning` (`app/models/stored_file/pdf_cleaning.rb`) rewrites an uploaded PDF without the parts that can act on their own. [Processing](/docs/developer/files-processing#processing) calls it for a stored file whose `kind` is `pdf`.
 
 - **Entry point.** `StoredFile::PdfCleaning.clean(io)` returns the same `StoredFile::Cleaning::Cleaned` value as images, with `content_type` `application/pdf`, `extension` `pdf` and no width or height, or raises `StoredFile::Cleaning::Refused`, whose `reason` is `:not_allowed`, `:locked` or `:not_cleaned`.
 - **What the bytes are.** The type is sniffed from the bytes alone. Anything but a PDF is refused as `:not_allowed`.
