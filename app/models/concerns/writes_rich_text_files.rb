@@ -184,11 +184,19 @@ module WritesRichTextFiles
 
   # The node stays on its blob until the file is ready, and the file counts as named in any state, so no save redoes its cleaning.
   def rehome_legacy_blobs(legacy)
-    ActiveStorage::Blob.where(id: legacy.values).filter_map do |blob|
+    blobs_still_here(legacy).filter_map do |blob|
       StoredFile.rehome_blob!(blob, holder: self)
     rescue StoredFile::Rehoming::NotRehomable, ActiveRecord::RecordInvalid, ActiveStorage::FileNotFoundError
       nil
     end
+  end
+
+  # Read before the lock, a blob may since be purged: the re-homing job named its file, which this write would release.
+  def blobs_still_here(legacy)
+    blobs = ActiveStorage::Blob.where(id: legacy.values).to_a
+    raise StoredFile::Holding::NotClaimable, "an older file was moved meanwhile" if blobs.size < legacy.values.uniq.size
+
+    blobs
   end
 
   def stored_file_id(sgid) = model_id(sgid, StoredFile)

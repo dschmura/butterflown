@@ -832,6 +832,76 @@ RSpec.describe Document do
         end
       end
 
+      # The new-file budget is spent last before the write takes its lock, so what runs there runs between its read and its lock.
+      def once_read_before_the_lock(&block)
+        allow(StoredFile::NewFileBudget).to receive(:spend).once.and_wrap_original do |spend, *args|
+          block.call
+          spend.call(*args)
+        end
+      end
+
+      it "refuses a save the job and the purge overtake, losing neither text nor file and giving the budget back, and takes the next one" do
+        project = create(:project)
+        document, posted = legacy_body_in(project, legacy_blob_upload)
+        StoredFile::RehomeJob.perform_now
+        stored_file = document.stored_files.sole
+        pasted = ready_stored_file(uploader: project.created_by, workspace: project.workspace, holder: document_in(project))
+        posted += figure(pasted.attachable_sgid)
+        once_read_before_the_lock { rehome_until_purged }
+        allow(StoredFile::NewFileBudget).to receive(:give_back).and_call_original
+
+        refused = Document.find(document.id).write("<p>Edited</p>#{posted}", by: project.created_by, workspace: project.workspace)
+
+        aggregate_failures do
+          expect(refused.errors.details[:body]).to eq([ { error: :file_changed } ])
+          expect(StoredFile::NewFileBudget).to have_received(:give_back).with(project.created_by, 1)
+          expect(document.reload.body.to_plain_text).to include("Quarterly notes")
+          expect(stored_nodes(document).map { it["sgid"] }).to eq([ stored_file.attachable_sgid ])
+          expect(stored_file.reload).to have_attributes(state: "ready", holder: document)
+        end
+
+        allow(StoredFile::NewFileBudget).to receive(:spend).and_call_original
+        saved = Document.find(document.id).write("<p>Edited</p>#{posted}", by: project.created_by, workspace: project.workspace)
+
+        expect(saved.errors).to be_empty
+        expect(document.reload.body.to_plain_text).to include("Edited")
+        expect(document.stored_files.count).to eq(2)
+        expect(stored_nodes(document).first["sgid"]).to eq(stored_file.attachable_sgid)
+      end
+
+      it "keeps the file when the job overtakes a save and the old blob is not purged yet, and once it would be" do
+        project = create(:project)
+        document, posted = legacy_body_in(project, legacy_blob_upload)
+        StoredFile::RehomeJob.perform_now
+        stored_file = document.stored_files.sole
+        once_read_before_the_lock do
+          stored_file.reload.process(stored_file.revision)
+          StoredFile::RehomeJob.perform_now
+        end
+
+        written = Document.find(document.id).write("<p>Edited</p>#{posted}", by: project.created_by, workspace: project.workspace)
+        perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
+
+        aggregate_failures do
+          expect(written.errors).to be_empty
+          expect(document.reload.body.to_plain_text).to include("Edited")
+          expect(stored_file.reload).to have_attributes(state: "ready", holder: document)
+          expect(stored_nodes(document).sole["sgid"]).to satisfy { GlobalID::Locator.locate_signed(it, for: ActionText::Attachable::LOCATOR_NAME) }
+        end
+      end
+
+      it "looks up old blobs only on a save whose nodes name one" do
+        project = create(:project)
+        with_blob, posted = legacy_body_in(project, legacy_blob_upload)
+        without = document_in(project)
+
+        reads = { with_blob => posted, without => "<p>Edited</p>" }.map do |document, html|
+          count_selects_touching('FROM "active_storage_blobs"') { document.write(html, by: project.created_by, workspace: project.workspace) }
+        end
+
+        expect(reads).to match([ be_positive, 0 ])
+      end
+
       it "refuses a node naming a blob its saved body does not embed and no file it holds came from, releasing nothing" do
         project = create(:project)
         document, = legacy_body_in(project, legacy_blob_upload)
