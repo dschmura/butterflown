@@ -52,6 +52,9 @@ module WritesRichTextFiles
   # Whether a file this holder holds belongs to its written field. A holder holding files for that field alone may answer true.
   def stored_file_in_rich_text?(stored_file) = saved_stored_file_ids.include?(stored_file.id)
 
+  # Whoever sees the text may copy its files, and only its files: a logo the holder also holds stays put.
+  def stored_file_copyable_by?(_user, stored_file) = stored_file_in_rich_text?(stored_file)
+
   # The posted body as the editor redraws it after a refusal: without each pasted blob, which it would draw and name.
   def without_pasted(html)
     fragment = ActionText::Fragment.wrap(html)
