@@ -1,7 +1,7 @@
 module StoredFiles
   # An image a video's owner uploads as its poster, checked and budgeted as a slot's upload is. See /docs/developer/stored-files.
   class PostersController < ApplicationController
-    include UploadsToSlot
+    include ChecksUploads
 
     rescue_from Pundit::NotAuthorizedError, with: :not_found
 
@@ -11,7 +11,7 @@ module StoredFiles
       return not_found unless video.kind == "video" && video.state == "ready"
 
       refusal = poster_refusal(video)
-      return refuse_slot_upload(refusal) if refusal
+      return refuse_upload(refusal) if refusal
 
       video.replace_poster!(upload: params[:file], uploader: Current.user)
       redirect_to stored_file_details_path(params[:stored_file_id]), status: :see_other, notice: t(".uploaded")
