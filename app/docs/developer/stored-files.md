@@ -38,6 +38,7 @@ What a fork maintainer needs first. Each point links to the section that explain
 - **An embedded alt is only a suggestion.** An image's own alt text, and an SVG's `<title>` and `<desc>`, are kept in the file's `details` and never written into a figure's alt, because text a file carries can name a person and the writer never saw it. This departs on purpose from upload guidance that fills alt in from the file; don't "correct" it back. See [Drawing SVGs](#drawing-svgs) and [Details](#details).
 - **The migrations a fork runs.** An existing database's next `db:prepare` enqueues up to two jobs: one when any document has rich text (it then finds the images and PDFs to move), one when a legacy avatar or logo original exists. Each waits 10 minutes before it can run, so the old container of a rolling deploy never picks it up; the queue database must be ready first. Watch them with `StoredFile.legacy_rows_remaining` and `StoredFile::RehomeOriginalsJob.legacy_originals_remaining`. See [The re-homing job](#the-re-homing-job) and [Avatar and logo originals from before stored files](#avatar-and-logo-originals-from-before-stored-files).
 - **Removing an original.** `stored_file.remove_original!` removes the sealed original and keeps the cleaned file. Your code decides who may call it. A model of your own that writes rich text with files needs a `file_original_removed` message. See [Removing only the original](#removing-only-the-original).
+- **Timings.** The app logs how long each file took to seal and to clean, and publishes both as notifications your code can subscribe to. See [If cleaning gets too slow](#if-cleaning-gets-too-slow).
 - **Merge points.** Where a fork's own code meets this release:
   - Rich-text code of its own that checks `is_a?(ActiveStorage::Blob)` on attachments, or takes blobs where it now gets stored files, must update those call sites: a new image or PDF in a document is a `StoredFile`.
   - The global direct-upload route refuses every file. A form of the fork's own with `direct_upload: true`, or a rich-text field that took images through it, needs a route of its own; any other rich-text field shows no attach button ([Rich text without files](#rich-text-without-files)). For rich text, subclass `RichTextUploadsController`. A subclass of `DirectUploadsController` itself still stores the file raw, outside `StoredFile`.
@@ -368,6 +369,39 @@ A rich-text field gets attachments only when it passes its own upload route (`da
 - **The video cap.** For a video it counts as an upload does, in the same transaction ([The waiting cap](#the-waiting-cap)): when the user the video counts against (its uploader, or for a copy its writer, `copied_by`) already has two videos waiting or processing, it raises `ActiveRecord::RecordInvalid` with `errors[:base]` holding `stored_files.videos_waiting`, and nothing moves. So no pick reaches the video queue past the cap.
 - **Picking a track.** `tracks(kind)` answers the file's stored streams of `"audio"` or `"video"` ([A recording's streams](#details)), `[]` for a file processed before they were stored. `pick_track!(kind, track, by:)` takes a track only from that list: a kind other than `audio` or `video`, a track that is not an `Integer`, or one the list does not hold raises `StoredFile::Processing::NotAPick` (an `ArgumentError`) and nothing moves. Otherwise it reprocesses with `edits["audio_track"]` or `edits["video_track"]` set to it. Processing passes both edits to `VideoCleaning.clean` as `audio_track:` and `video_track:`, and `edits["audio_track"]` to `AudioCleaning.clean` as `track:`; with none set the cleaners choose as before. A `nil` track is the owner's "As uploaded": it removes that edit, so the cleaner chooses again. A pick that changes nothing on a `ready` file (the stored track again, or `nil` with none stored) returns `false` and cleans nothing; on a `failed` file it cleans again, so the owner can retry. The edits stay, so a later reprocess keeps the pick, and a copy keeps it with the rest of `edits`.
 - **The poster.** A reprocessed video makes a new poster child. A parent holds one poster (`Processing::ONE_CHILD_SLOTS`): when the new one is `ready`, it releases every earlier poster of the same parent, as a slot's replacement does ([One file in a slot](#one-file-in-a-slot)). Until then the old poster stays, and if no new poster can be made, the old one is kept.
+
+### If cleaning gets too slow
+
+The app logs one line each time it seals a file and one each time it cleans one, at the `info` level:
+
+```text
+Sealed stored file 812: video, 48211034 bytes, 61.4 ms
+Cleaned stored file 812: video, 48211034 bytes, 93410.7 ms
+```
+
+In production, `bin/kamal app logs --grep "stored file"` finds them. The size is the uploaded file's, before sealing or cleaning. An SVG's kind is `image`.
+
+**What each time covers:**
+
+- **Sealed** is the encryption alone. For a file on disk that includes reading it and writing the encrypted copy to a temporary file. It leaves out the browser's upload and the write to storage.
+- **Cleaned** is the cleaner's run alone. With the [Hot Cell](/docs/developer/hot-cell) on, that includes any wait for a free place in the cell. It leaves out the wait in the job queue, opening the stored file, reading its [details](#details), making its sized copies, the write to storage, and making a recording's poster or cover.
+
+**What has no line:** a sealing that raises, or a cleaning that refuses the file or has to be tried again. A refused file has its reason in `failure`. A line means the step finished, not that the file was kept: the save can still roll back, and a cleaned file can still be refused as too large.
+
+**What to look for.** Compare lines of the same kind and a similar size. A slow `Cleaned` line also delays every file behind it, because each of the three queues cleans one file at a time ([Processing](#processing)).
+
+**What you can change today.** Lower that kind's limits in `config/stored_files.yml`, or run the app on a faster server. Stored files can live in a bucket on another machine (`config.active_storage.service`), but that moves the files, not the cleaning.
+
+**What can't move yet.** No cleaning can run on another machine today, and no setting changes that:
+
+- The Hot Cell must be on the app's own server. The app hands it open files through a socket on that server.
+- The job must run there too, because the database is a file on that server.
+- One app key opens every original, so don't give it to another machine. An outside cleaner would have to be sent each opened file over an encrypted connection, and nothing here does that.
+- The job waits while a file is cleaned. Nothing lets a cleaner answer later.
+
+If you build one, start from what is already in place: the job needs only the row, its revision and its stored bytes, a late result is ignored ("A later edit always wins" under [Processing](#processing)), and every ffmpeg and ffprobe call goes through [`StoredFile::MediaTools`](#reaching-the-media-cell).
+
+To send the times somewhere else, subscribe to `seal.stored_file` and `clean.stored_file`. The payload is `id`, `kind` and `bytes`, and `event.duration` is the time in milliseconds. Subscribe in an initializer, outside `to_prepare`, as `config/initializers/stored_file_timings.rb` does, with a block that takes one argument. Both are published only after the work succeeds. A subscriber that raises is reported to `Rails.error`, and the upload or the job carries on.
 
 ## Holding
 
