@@ -9,21 +9,24 @@ class DeployCheck
   HOME_LABELS = { "env" => "deploy.yml env", "credentials" => "credentials", "kamal_secret" => "Kamal secret", "dns" => "DNS", "dashboard" => "dashboard" }.freeze
   INPUTS_PAGE = "/docs/developer/required-production-config"
   ORIGINALS_REFUSAL = "Stored files in the %<environment>s database whose upload or original was sealed with a key this app no longer has: %<count>d. " \
-                      "They cannot be opened again. Put the old key back in active_record_encryption.primary_key before deploying."
+                      "They can't be opened until that key is back in active_record_encryption.primary_key, listed before the newest. " \
+                      "If it's lost for good: /docs/developer/stored-files (Processing)."
+  ORIGINALS_ELSEWHERE = "A deploy doesn't use this database: run bin/rails stored_files:check_keys on the server to count production's."
 
-  def initialize(root:, destination: nil, compact: false, unreadable_originals: -> { StoredFile::Original.unreadable_count })
+  def initialize(root:, destination: nil, compact: false, production: Rails.env.production?, unreadable_originals: -> { StoredFile::Original.unreadable_count })
     @root = Pathname(root)
     @destination = destination.presence
     @compact = compact
+    @production = production
     @unreadable_originals = unreadable_originals
   end
 
   def refusals
-    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal, originals_refusal ].compact.uniq
+    @refusals ||= unreadable_deploy ? [ unreadable_deploy ] : [ *containers.flat_map(&:refusals), proxy_refusal, catalog_refusal, (originals_problem if @production) ].compact.uniq
   end
 
   def warnings
-    @warnings ||= unreadable_deploy ? [] : [ *containers.flat_map(&:warnings), servers_warning, backup_volume_warning ].compact.uniq
+    @warnings ||= unreadable_deploy ? [] : [ *containers.flat_map(&:warnings), servers_warning, backup_volume_warning, originals_warning ].compact.uniq
   end
 
   def run(output = $stdout)
@@ -94,8 +97,14 @@ class DeployCheck
       "bin/kamal deploy stops on the same thing. Details: /docs/developer/deployment"
   end
 
-  # Counts the database this runs against only; one it can't reach, or hasn't migrated yet, is not a refusal.
-  def originals_refusal
+  def originals_warning
+    return if @production
+
+    originals_problem&.then { "#{it} #{ORIGINALS_ELSEWHERE}" }
+  end
+
+  # Counts the database this runs against only; one it can't reach, or hasn't migrated yet, is no problem.
+  def originals_problem
     count = @unreadable_originals.call
     format(ORIGINALS_REFUSAL, environment: Rails.env, count:) if count.positive?
   rescue ActiveRecord::StatementInvalid, ActiveRecord::ConnectionNotEstablished
