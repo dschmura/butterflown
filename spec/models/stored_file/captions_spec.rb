@@ -72,4 +72,67 @@ RSpec.describe "StoredFile captions", type: :model do
 
     expect(caption.reload).to have_attributes(state: "failed", failure: "file_type_turned_off")
   end
+
+  it "keeps an owner's file as the video's caption in that language, shown once it is ready" do
+    recording = video
+
+    expect { recording.replace_caption!(upload: StringIO.new(srt), language: "es-MX", by: recording.uploader) }.to have_enqueued_job(StoredFile::ProcessJob)
+
+    expect(recording.captions.sole).to have_attributes(kind: "caption", state: "processing", label: "Español (México)", language: "es-MX",
+                                                       edits: { "language" => "es-MX", "shown" => true }, uploader: recording.uploader, workspace: recording.workspace)
+  end
+
+  it "leaves one caption in a language once the second is ready" do
+    recording = video
+
+    perform_enqueued_jobs do
+      recording.replace_caption!(upload: StringIO.new(srt.sub("Hello", "First")), language: "en", by: recording.uploader)
+      recording.replace_caption!(upload: StringIO.new(srt.sub("Hello", "Second")), language: "en", by: recording.uploader)
+    end
+
+    expect(recording.captions.sole.file.download).to include("Second.")
+  end
+
+  it "shows a video's captions in the order they were added, and hides one its owner hides" do
+    recording = video
+    perform_enqueued_jobs do
+      %w[es en].each { |language| recording.replace_caption!(upload: StringIO.new(srt), language:, by: recording.uploader) }
+    end
+    spanish, english = recording.captions.to_a
+    expect(recording.player_children.captions).to eq([ spanish, english ])
+
+    spanish.show_caption!(false, by: recording.uploader)
+
+    expect(recording.player_children.captions).to eq([ english ])
+    expect(spanish.reload.edits).to eq("language" => "es", "shown" => false)
+  end
+
+  it "takes a caption from its owner alone, whoever else may see the video" do
+    recording = video
+    recording.replace_caption!(upload: StringIO.new(srt), language: "en", by: recording.uploader)
+    stranger = create(:user)
+
+    expect { recording.replace_caption!(upload: StringIO.new(srt), language: "fr", by: stranger) }.to raise_error(StoredFile::NotOwner)
+    expect { recording.captions.sole.show_caption!(false, by: stranger) }.to raise_error(StoredFile::NotOwner)
+    expect(recording.captions.sole.edits["shown"]).to be(true)
+  end
+
+  it "refuses a language it does not list, a file that is no video, and a video still being prepared, storing nothing" do
+    uploader = create(:user)
+    refused = [ [ video(uploader:), "xx" ], [ video(uploader:), nil ], [ video(uploader:, kind: "image"), "en" ], [ video(uploader:, state: "processing"), "en" ] ]
+
+    refused.each do |recording, language|
+      expect { recording.replace_caption!(upload: StringIO.new(srt), language:, by: uploader) }.to raise_error(StoredFile::Captions::NotCaptionable)
+    end
+
+    expect(StoredFile.where(kind: "caption")).to be_empty
+  end
+
+  it "lists languages by tags a browser knows, each named once in its own language" do
+    languages = StoredFile::Captions::LANGUAGES
+
+    expect(languages.keys).to all(match(/\A[a-z]{2,3}(-([A-Z]{2}|[A-Z][a-z]{3}))?\z/))
+    expect(languages.values.uniq).to eq(languages.values)
+    expect(languages).to include(I18n.default_locale.to_s)
+  end
 end
