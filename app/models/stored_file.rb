@@ -22,7 +22,7 @@ class StoredFile < ApplicationRecord
   }.freeze
   # The kinds the media tools clean.
   RECORDING_KINDS = %w[audio video].freeze
-  FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4].freeze
+  FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4 text/vtt].freeze
   # The sized copy a document draws, and the editor with it.
   DOCUMENT_SIZE = 1280
   # Room over the largest upload for the nonce and tag the sealer adds.
@@ -160,6 +160,11 @@ class StoredFile < ApplicationRecord
     PlayerChildren.new(poster: ready.find { it.slot == "poster" }, captions: ready.select { it.kind == "caption" && shown.(it) },
                        cover: ready.find { it.slot == "cover" && shown.(it) })
   end
+
+  def captions = children.where(kind: "caption").order(:id)
+
+  # A caption's, as its owner chose it.
+  def language = edits.to_h["language"]
 
   # Every cover the recording holds, so one still being made takes the choice too.
   def show_cover!(shown, by:)

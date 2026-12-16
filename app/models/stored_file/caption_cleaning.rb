@@ -27,6 +27,12 @@ class StoredFile < ApplicationRecord
       end
     end
 
+    # What its owner sent, for the original's download.
+    def type_of(io)
+      io.rewind
+      io.read(9).to_s.b.delete_prefix("\uFEFF".b).start_with?("WEBVTT") ? CONTENT_TYPE : "application/x-subrip"
+    end
+
     def text_of(io)
       io.rewind
       text = io.read.to_s.dup.force_encoding(Encoding::UTF_8)

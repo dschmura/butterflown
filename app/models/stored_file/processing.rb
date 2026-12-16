@@ -20,7 +20,7 @@ class StoredFile < ApplicationRecord
 
     STUCK_AFTER = 30.minutes
     # Kinds with a cleaner; any other is refused before its bytes are read.
-    CLEANED_KINDS = %w[image pdf audio video].freeze
+    CLEANED_KINDS = %w[image pdf audio video caption].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
     REPROCESSABLE_STATES = %w[ready failed].freeze
@@ -191,6 +191,7 @@ class StoredFile < ApplicationRecord
       when :pdf then PdfCleaning.clean(source)
       when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds), track: edits.to_h["audio_track"])
       when :video then VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
+      when :caption then CaptionCleaning.clean(source)
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
@@ -199,7 +200,7 @@ class StoredFile < ApplicationRecord
     # A PDF's image tags mean something else (its Creator wrote it); an SVG's XML is never handed to exiftool.
     def details_from(source, file_type)
       case file_type
-      when :pdf then {}
+      when :pdf, :caption then {}
       when :audio, :video then recording_details(source)
       when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
       when :image then Details.extract(source, filename: details&.dig("filename"))
@@ -216,7 +217,7 @@ class StoredFile < ApplicationRecord
 
     def ready_changes(cleaned, found, source)
       { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
-        original_content_type: content_type_of(source) }
+        original_content_type: kind == "caption" ? CaptionCleaning.type_of(source) : content_type_of(source) }
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
@@ -271,8 +272,9 @@ class StoredFile < ApplicationRecord
 
     def superseded_poster? = slot == "poster" && parent_id && StoredFile.find(parent_id).edits.to_h["poster_pick"] != edits.to_h["poster_pick"]
 
-    # A slot's files, or a parent's children in a slot it holds one of; nil for any other file.
+    # A slot's files, a parent's children in a slot it holds one of, or its captions in one language; nil for any other file.
     def replaced_files
+      return StoredFile.where(id: parent.captions.select { it.language == language }) if kind == "caption" && parent_id
       return StoredFile.where(parent_id:, slot:) if parent_id && slot.in?(ONE_CHILD_SLOTS)
 
       StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil) if parent_id.nil? && holder&.holds_one_file_in?(slot)
