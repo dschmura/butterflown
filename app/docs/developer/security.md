@@ -20,8 +20,9 @@ Auth endpoints are rate-limited via Rails 8 `rate_limit` DSL:
 | POST /magic_link (magic link) | 5 requests | 3 minutes |
 | POST /passkeys/authentication/challenge (passkey challenge) | 60 requests | 3 minutes |
 | POST /passkeys/authentication/session (passkey sign-in) | 10 requests | 3 minutes |
+| PATCH /settings/profile (email change only) | 5 requests per person | 3 minutes |
 
-The sign-in page asks for a challenge each time it loads, so that limit is the higher one; a refused challenge on load only withholds the passkey suggestion. A public route that writes a row or sends mail needs a `rate_limit`; add one when you add such a route. These limits count by address. Someone with many addresses is not slowed, and one IPv6 host can rotate through the addresses of its own prefix; see Rack::Attack below.
+The sign-in page asks for a challenge each time it loads, so that limit is the higher one; a refused challenge on load only withholds the passkey suggestion. A public route that writes a row or sends mail needs a `rate_limit`; add one when you add such a route. Except where the table says per person, these limits count by IP address. Someone with many addresses is not slowed, and one IPv6 host can rotate through the addresses of its own prefix; see Rack::Attack below.
 
 ### Per-Recipient Email Throttle
 
@@ -48,6 +49,12 @@ so they must share one budget or endpoint-hopping resets it. The window
 matches the 15-minute token expiry: a throttled-out user is never stranded
 longer than their newest link's lifetime, and an attacker gets at most the cap
 in supersedes per window before the victim's link becomes untouchable.
+
+Email changes use kind `:email_change` with the default of 3 an hour, checked
+inside `AuthenticationMailer#email_change_verification` at send time. Two
+things stay open. One account can still ask for 100 changes an hour, to 100
+different addresses. Anyone signed in can use up one address's three links for
+the hour, which delays that address's owner by up to an hour.
 
 ### Verified addresses gate invitations
 
