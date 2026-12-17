@@ -68,6 +68,13 @@ RSpec.describe DatabaseBackup do
     end
   end
 
+  def yesterdays_backup_in(dir)
+    dir.join("out/backups/production/#{1.day.ago.utc.strftime('%Y-%m-%dT%H%M%SZ')}.tar.gz").tap do |path|
+      path.dirname.mkpath
+      path.write("yesterday")
+    end
+  end
+
   describe "#take!" do
     it "uploads one archive holding a copy of the database that opens with its rows" do
       in_temporary_dir do |dir|
@@ -231,6 +238,43 @@ RSpec.describe DatabaseBackup do
     it "is nothing when neither is set, so backups are off" do
       expect(described_class.destination({})).to be_nil
     end
+
+    [ nil, "", "  " ].each do |blank|
+      it "keeps backups 30 days when BACKUP_RETENTION_DAYS is #{blank.inspect}" do
+        in_temporary_dir do |dir|
+          destination = described_class.destination({ "BACKUP_PATH" => dir.to_s, "BACKUP_RETENTION_DAYS" => blank }.compact)
+
+          expect(destination.retention).to eq(30.days)
+          expect(destination.caveat.to_s).not_to include("BACKUP_RETENTION_DAYS")
+        end
+      end
+    end
+
+    it "reads a number with spaces around it" do
+      in_temporary_dir do |dir|
+        destination = described_class.destination({ "BACKUP_PATH" => dir.to_s, "BACKUP_RETENTION_DAYS" => " 14 " })
+
+        expect(destination.retention).to eq(14.days)
+      end
+    end
+
+    [ "0", "-7", "7.5", "abc", "30d", "14\n30" ].each do |value|
+      it "can't read a retention of #{value.inspect}, and says so instead of guessing" do
+        in_temporary_dir do |dir|
+          destination = described_class.destination({ "BACKUP_PATH" => dir.to_s, "BACKUP_RETENTION_DAYS" => value })
+
+          expect(destination.retention).to be_nil
+          expect(destination.caveat).to include("BACKUP_RETENTION_DAYS is #{value.inspect}")
+        end
+      end
+    end
+
+    it "ignores the retention when a bucket is the destination, which prunes by its own rule" do
+      destination = described_class.destination({ "OBJECT_STORAGE_BUCKET" => "app-backups", "BACKUP_RETENTION_DAYS" => "abc" })
+
+      expect(destination).to be_a(DatabaseBackup::Bucket)
+      expect(destination.caveat).to be_nil
+    end
   end
 
   describe ".files_root" do
@@ -262,6 +306,31 @@ RSpec.describe DatabaseBackup do
         key = backup_in(dir, destination: bucket).take!
 
         expect(bucket).to have_received(:prune).with("backups/production", keep: key)
+      end
+    end
+
+    it "keeps yesterday's backup when BACKUP_RETENTION_DAYS is blank" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        yesterday = yesterdays_backup_in(dir)
+        destination = described_class.destination({ "BACKUP_PATH" => dir.join("out").to_s, "BACKUP_RETENTION_DAYS" => "" })
+
+        backup_in(dir, destination: destination).take!
+
+        expect(yesterday).to exist
+      end
+    end
+
+    it "takes the backup and keeps yesterday's when BACKUP_RETENTION_DAYS can't be read" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        yesterday = yesterdays_backup_in(dir)
+        destination = described_class.destination({ "BACKUP_PATH" => dir.join("out").to_s, "BACKUP_RETENTION_DAYS" => "0" })
+
+        key = backup_in(dir, destination: destination).take!
+
+        expect(dir.join("out", key)).to exist
+        expect(yesterday).to exist
       end
     end
   end

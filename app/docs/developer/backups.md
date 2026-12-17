@@ -63,9 +63,12 @@ env:
 ```
 
 - **Retention:** after each backup the app deletes that deployment's backups
-  older than `BACKUP_RETENTION_DAYS`, 30 unless you set it. That means the
-  server can delete its own backups, so on a NAS turn on its snapshots, which
-  the server can't reach, against someone who breaks in.
+  older than `BACKUP_RETENTION_DAYS`, 30 unless you set it. It takes a whole
+  number of days, 1 or more. With anything else, `0` included, the backup
+  still runs but nothing is deleted, so the folder grows: every run logs a
+  warning and `backup:status` repeats it until you set a number. The server
+  can delete its own backups, so on a NAS turn on its snapshots, which the
+  server can't reach, against someone who breaks in.
 - **On the database's disk:** when the folder shares a disk with the database,
   every backup logs a warning and `backup:status` repeats it. The backup still
   runs. That's expected for `/srv/backups/<your_app>`. For a NAS it means the drive isn't

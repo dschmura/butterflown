@@ -13,11 +13,20 @@ class DatabaseBackup
 
   def self.destination(env = ENV)
     if env["BACKUP_PATH"].present?
-      Folder.new(env["BACKUP_PATH"], retention: env.fetch("BACKUP_RETENTION_DAYS", 30).to_i.days, apart_from: Rails.root.join("storage"))
+      Folder.new(env["BACKUP_PATH"], apart_from: Rails.root.join("storage"), **retention_from(env["BACKUP_RETENTION_DAYS"]))
     elsif env["OBJECT_STORAGE_BUCKET"].present?
       Bucket.new
     end
   end
+
+  def self.retention_from(setting)
+    days = setting.to_s.strip
+    return {} if days.empty?
+    return { retention: days.to_i.days } if days.match?(/\A\d+\z/) && days.to_i.positive?
+
+    { retention: nil, unreadable_retention: setting }
+  end
+  private_class_method :retention_from
 
   def self.files_root
     service = ActiveStorage::Blob.service
