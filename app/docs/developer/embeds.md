@@ -21,7 +21,7 @@ A link typed by hand, or pasted with other text, stays a link.
 
 Whoever sees the document that holds it. `Embed#visible_to?` asks the holder's `embed_visible_to?`, which answers as it does for the holder's stored files. Before it is claimed, only its creator sees it.
 
-An embed pasted into other writing by someone who sees it is made again there, from its public address, so each has one holder. It spends the writer's budget of new files, as a copied file does. One the writer can't see is dropped.
+An embed pasted into other writing by someone who sees it is made again there, from its public address, so each has one holder. It spends the writer's budget of new files, as a copied file does. One the writer can't see is dropped. One the writer made in another workspace is made again too, or becomes a link where embeds are off.
 
 ## What is fetched, and from where
 
