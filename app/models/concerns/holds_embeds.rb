@@ -17,11 +17,11 @@ module HoldsEmbeds
     ids.transform_values { |id| embeds[id] }
   end
 
-  def decide_embeds(named, by:)
+  def decide_embeds(named, by:, workspace:)
     named.values.uniq.index_with do |embed|
       if embed.nil? then :drop
       elsif embed.holder_type == self.class.polymorphic_name && embed.holder_id == id && persisted? then :keep
-      elsif embed.holder_id.nil? && embed.creator_id == by.id then :claim
+      elsif embed.holder_id.nil? && embed.creator_id == by.id && embed.workspace_id == workspace.id && workspace.file_type_on?(:embed) then :claim
       elsif embed.visible_to?(by) then :remake
       else :drop
       end

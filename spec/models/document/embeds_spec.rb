@@ -73,6 +73,28 @@ RSpec.describe Document, "embeds in what is written" do
     expect(source.embeds.reload).to contain_exactly(embed)
   end
 
+  it "becomes a link when the writer made it in another workspace and this one turned embeds off" do
+    project = create(:project)
+    document = document_in(project)
+    project.workspace.update!(file_limits: { "embed" => { "enabled" => false } })
+    embed = create(:embed, creator: project.created_by, workspace: create(:workspace))
+
+    document.write(node_for(embed), by: project.created_by, workspace: project.workspace)
+
+    expect(body_of(document)).to eq(%(<a href="#{embed.page_url}">#{embed.page_url}</a>))
+    expect(embed.reload.holder).to be_nil
+  end
+
+  it "makes its own of one the writer made in another workspace" do
+    project = create(:project)
+    document = document_in(project)
+    embed = create(:embed, creator: project.created_by, workspace: create(:workspace))
+
+    document.write(node_for(embed), by: project.created_by, workspace: project.workspace)
+
+    expect(document.embeds.reload.sole).to have_attributes(media_key: embed.media_key, workspace: project.workspace)
+  end
+
   it "spends the writer's budget of new files on each one it makes again" do
     project = create(:project)
     document = document_in(project)

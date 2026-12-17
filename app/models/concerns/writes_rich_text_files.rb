@@ -26,7 +26,7 @@ module WritesRichTextFiles
     named, legacy = stored_files_and_blobs_named(nodes)
     decided = decide(named.values.uniq, by:, workspace:)
     named_embeds = embeds_named(nodes)
-    decided_embeds = decide_embeds(named_embeds, by:)
+    decided_embeds = decide_embeds(named_embeds, by:, workspace:)
     copying = copy_count(decided) + decided_embeds.values.count(:remake)
     return self if refuse_before_writing(decided, legacy, by, copying)
 
