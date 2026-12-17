@@ -5,6 +5,8 @@ class StoredFile < ApplicationRecord
     CONTENT_TYPE = "image/webp"
     # What an animated WebP needs; EXIF, XMP, ICCP or a chunk we don't know refuses it.
     CHUNKS = %w[VP8X ANIM ANMF].freeze
+    # Tiny frames pass the pixel cap, and the encoder's time grows faster than their number.
+    FRAMES = 5_000
 
     module_function
 
@@ -13,6 +15,7 @@ class StoredFile < ApplicationRecord
     # Not turned upright: that would turn the whole strip of frames, not each one.
     def clean(source, pixels:, longest_side:)
       header = Cleaning.header_of(source.path)
+      raise Cleaning::Refused.new(:too_many_frames) if header.pages > FRAMES
       raise Cleaning::Refused.new(:too_many_pixels) if header.width * header.height * header.pages > pixels
 
       source.rewind
