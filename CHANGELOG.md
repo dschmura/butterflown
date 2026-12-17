@@ -4,6 +4,19 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.17-4
+
+### Fixed
+
+- The crop zoom announced to screen readers matches the percentage shown.
+- A Gravatar check that can't reach Gravatar retries instead of removing the person's Gravatar.
+- The picture picker shows why it refused a file or couldn't save, instead of only announcing it to screen readers, and a refused file can be chosen again.
+
+### Changed
+
+- Signing in with an OAuth provider no longer stores the provider's access and refresh tokens, which nothing read. The `oauth_token`, `oauth_refresh_token` and `oauth_expires_at` columns are ignored now and dropped in the next release, so deploy this release first. A fork that calls a provider's API keeps them: remove the `ignored_columns` line in `Authentication` and restore the three keys in `OauthIdentity#auth_attrs`. Clear or re-encrypt the stored values before adding `encrypts :oauth_token, :oauth_refresh_token`, since existing rows hold plaintext.
+- The image scan no longer ignores CVE-2026-33210: Ruby 4.0.10's bundled json has the fix. An accepted finding in `.trivyignore` now needs an `exp:` date, and the scan reports it again once the date passes.
+
 ## v2026.12.17-3
 
 ### Fixed
