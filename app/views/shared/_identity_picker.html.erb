@@ -22,6 +22,11 @@
   <%# ARIA live region for announcements %>
   <div aria-live="polite" class="sr-only"></div>
 
+  <%= render UI::AlertComponent.new(tone: :danger, role: :note, hidden: true, class: "mb-4",
+        data: { identity_picker_target: "error" }) do |alert| %>
+    <% alert.with_alert_description { tag.span(data: { identity_picker_target: "errorMessage" }) } %>
+  <% end %>
+
   <%# Hub view — lazy-loaded via Turbo Frame. `data-action` lives on THIS
       persistent element, not the hub partial's own <turbo-frame> tag: a
       frame navigation never copies the response tag's own attributes
