@@ -27,6 +27,7 @@ class StoredFilesController < ApplicationController
 
   # A sized copy only as the job made it: a width it never made, a PDF's, or a copy since lost, is not found rather than made now.
   def served_blob
+    return @stored_file.animation.attachment&.blob if params.key?(:animation)
     return @stored_file.file.blob unless params.key?(:size)
 
     width = StoredFile::SIZES.find { |size| size.to_s == params[:size] }

@@ -43,7 +43,11 @@ RSpec.describe "The stored files operations" do
 
   it "answers an image's size and whether it has alpha from its header" do
     expect(header_of("alpha.png")).to include(has_alpha: true)
-    expect(header_of("gps.jpg")).to eq(width: 1600, height: 1200, has_alpha: false)
+    expect(header_of("gps.jpg")).to eq(width: 1600, height: 1200, has_alpha: false, pages: 1)
+  end
+
+  it "answers how many frames an animation has, and the size of one" do
+    expect(header_of("two_frames.gif")).to include(height: 48, pages: 2)
   end
 
   it "answers unreadable input when asked with options" do
@@ -76,8 +80,8 @@ RSpec.describe "The stored files operations" do
   it "runs qpdf with exactly the arguments the app runs it with" do
     cell = pdf_operation
 
-    expect([ cell::DECRYPT, cell::STRUCTURE, cell::REWRITE, cell::SUCCEEDED ])
-      .to eq([ StoredFile::PdfCleaning::DECRYPT, StoredFile::PdfCleaning::STRUCTURE, StoredFile::PdfCleaning::REWRITE, StoredFile::PdfCleaning::SUCCEEDED ])
+    expect([ cell::DECRYPT, cell::STRUCTURE, cell::REWRITE, cell::SUCCEEDED, cell.limits[:file_size] ])
+      .to eq([ StoredFile::PdfCleaning::DECRYPT, StoredFile::PdfCleaning::STRUCTURE, StoredFile::PdfCleaning::REWRITE, StoredFile::PdfCleaning::SUCCEEDED, StoredFile::PdfCleaning::FILE_SIZE ])
   end
 
   def cell_ceiling

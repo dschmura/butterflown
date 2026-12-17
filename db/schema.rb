@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_15_150000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_16_140000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -116,6 +116,23 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_15_150000) do
   create_table "documents", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+  end
+
+  create_table "embeds", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "creator_id"
+    t.string "holder_type"
+    t.integer "holder_id"
+    t.string "provider", null: false
+    t.string "media_key", null: false
+    t.string "state", default: "waiting", null: false
+    t.text "title"
+    t.datetime "checked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["creator_id"], name: "index_embeds_on_creator_id"
+    t.index ["holder_type", "holder_id"], name: "index_embeds_on_holder"
+    t.index ["workspace_id"], name: "index_embeds_on_workspace_id"
   end
 
   create_table "invitation_blocks", force: :cascade do |t|
@@ -459,6 +476,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_15_150000) do
   add_foreign_key "authentications", "users"
   add_foreign_key "client_accesses", "projects"
   add_foreign_key "client_accesses", "users"
+  add_foreign_key "embeds", "users", column: "creator_id", on_delete: :nullify
+  add_foreign_key "embeds", "workspaces"
   add_foreign_key "invitation_blocks", "users", column: "inviter_id"
   add_foreign_key "invitations", "roles"
   add_foreign_key "invitations", "users", column: "accepted_by_id"

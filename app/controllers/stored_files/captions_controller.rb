@@ -1,6 +1,5 @@
 module StoredFiles
-  # A video's captions, added, hidden and removed by its owner; checked and budgeted as a slot's upload is.
-  # See /docs/developer/stored-files.
+  # See /docs/developer/files-captions.
   class CaptionsController < ApplicationController
     include ChecksUploads
 
@@ -22,8 +21,10 @@ module StoredFiles
     def update
       authorize @video, :update?
       shown = params[:shown] == "true"
-      @caption.show_caption!(shown, by: Current.user)
+      @caption.show_caption!(shown, by: Current.user, language: params[:language])
       redirect_to details_path, status: :see_other, notice: shown ? t(".shown") : t(".hidden")
+    rescue StoredFile::Captions::NotCaptionable
+      redirect_to details_path, status: :see_other, alert: t("stored_files.captions.refused.language")
     end
 
     def destroy
@@ -42,7 +43,7 @@ module StoredFiles
       @caption = @video.captions.find_by(id: params[:id]) or not_found
     end
 
-    # Parsed here as well as in the job, so a file with nothing to show is refused while its owner is looking; the size comes first.
+    # The job parses it again; parsed here too, so its owner is told at once.
     def caption_refusal
       return t("stored_files.captions.refused.language") unless StoredFile::Captions::LANGUAGES.key?(params[:language])
 

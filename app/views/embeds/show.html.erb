@@ -1,0 +1,15 @@
+<% name = @embed.title.presence || t("embeds.unnamed", provider: @embed.provider_label) %>
+<% content_for(:title) { name } %>
+<div class="mx-auto max-w-3xl px-4 py-16">
+  <h1 class="text-3xl font-bold text-text-heading"><%= name %></h1>
+  <div class="mt-8">
+    <%# Hand-rolled: ui(:embed) asks YouTube's tracking address, sends the page's referrer policy and allows autoplay. %>
+    <div data-embed-player>
+      <%= tag.iframe src: @embed.player_url, title: t("embeds.player", name:, provider: @embed.provider_label), allowfullscreen: true,
+            allow: "fullscreen; picture-in-picture; encrypted-media", sandbox: "allow-scripts allow-same-origin allow-presentation allow-popups",
+            referrerpolicy: @embed.media.provider.referrer_policy, class: [ "block w-full border-0 focus-ring", @embed.provider == "soundcloud" ? "h-[166px]" : "aspect-video" ] %>
+      <p class="p-2 text-sm"><%= link_to t("embeds.provider_page", provider: @embed.provider_label), @embed.page_url, rel: "noreferrer",
+            class: "inline-flex min-h-input items-center text-text-heading underline focus-ring" %></p>
+    </div>
+  </div>
+</div>

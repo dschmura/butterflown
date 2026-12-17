@@ -1,0 +1,59 @@
+<%# locals: (holder:, slot:, label:, upload_url:, file_url:, accept: nil) -%>
+<%# See /docs/developer/files-on-records. %>
+<% files = holder.arrangeable_files(slot) %>
+<% set = holder.class.file_sets.fetch(slot.to_s) %>
+<% labels = set.labels.to_a.index_with { holder.class.human_attribute_name("#{slot}_labels.#{it}") } %>
+<% key = "set-#{slot}" %>
+<%= tag.div tabindex: -1, role: "group", aria: { label: label }, data: { focus_key: key } do %>
+  <% if files.empty? %>
+    <p class="text-text-body"><%= t("stored_files.set.none") %></p>
+  <% else %>
+    <ol class="divide-y divide-border rounded-md border border-border">
+      <% files.each_with_index do |stored_file, index| %>
+        <% name = stored_file.description.presence || t("stored_files.set.item", place: index + 1) %>
+        <li class="flex flex-wrap items-center gap-3 p-4">
+          <% if stored_file.state == "ready" && stored_file.kind == "image" && stored_file.visible_to?(Current.user) %>
+            <%= ui :image, src: stored_file_path(stored_file.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first), alt: "",
+                  width: stored_file.width, height: stored_file.height, loading: :lazy, class: "size-16 shrink-0 rounded-md object-cover" %>
+          <% end %>
+          <div class="grow">
+            <p class="font-medium text-text-heading wrap-anywhere"><%= name %></p>
+            <% if stored_file.label.present? && labels.empty? %>
+              <p class="text-sm text-text-body wrap-anywhere"><%= stored_file.label %></p>
+            <% end %>
+          </div>
+          <% if stored_file.state == "failed" %>
+            <%= ui :badge, t("stored_files.set.failed"), variant: :soft, tone: :danger %>
+          <% elsif stored_file.state != "ready" %>
+            <%= ui :badge, t("stored_files.set.preparing"), variant: :soft, tone: :neutral %>
+          <% end %>
+          <% if labels.any? %>
+            <%= form_with url: file_url.(stored_file), method: :patch, class: "flex flex-wrap items-center gap-3", data: { focus_key: "#{key}-label-#{stored_file.id}" } do %>
+              <%# A label the set has since dropped stays in the list, so saving does not clear it unseen. %>
+              <%= ui :select, name: "label", id: "#{key}-label-#{stored_file.id}", class: "w-auto", selected: stored_file.label.to_s,
+                    options: { "" => t("stored_files.set.no_label"), **({ stored_file.label => stored_file.label } if stored_file.label) }.merge(labels),
+                    "aria-label": "#{t("stored_files.set.label")} #{name}" %>
+              <%= ui :button, type: :submit, variant: :outline, tone: :neutral do %><%= t("stored_files.set.save_label") %><span class="sr-only"> <%= name %></span><% end %>
+            <% end %>
+          <% end %>
+          <% { move_up: (index - 1 if index.positive?), move_down: (index + 1 if index < files.size - 1) }.compact.each do |move, position| %>
+            <%= form_with url: file_url.(stored_file), method: :patch, data: { focus_key: "#{key}-#{move}-#{stored_file.id}" } do %>
+              <%= hidden_field_tag :position, position, id: nil %>
+              <%= ui :button, type: :submit, variant: :outline, tone: :neutral do %><%= t("stored_files.set.#{move}") %><span class="sr-only"> <%= name %></span><% end %>
+            <% end %>
+          <% end %>
+          <%= form_with url: file_url.(stored_file), method: :delete, data: { focus_key: key, turbo_confirm: t("stored_files.set.remove_confirm") } do %>
+            <%= ui :button, type: :submit, variant: :text, tone: :danger do %><%= t("stored_files.set.remove") %><span class="sr-only"> <%= name %></span><% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+<% end %>
+<div class="mt-6">
+  <% if set.limit && files.size >= set.limit %>
+    <p class="text-text-body"><%= t("stored_files.set.full", count: set.limit) %></p>
+  <% else %>
+    <%= render "stored_files/slot_field", url: upload_url, label: t("stored_files.set.add", name: label), accept:, labels: %>
+  <% end %>
+</div>

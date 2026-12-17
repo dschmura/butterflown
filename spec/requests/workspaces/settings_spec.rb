@@ -196,6 +196,19 @@ RSpec.describe "Workspace Settings", type: :request do
         expect(page.at_css("input[type='checkbox'][name='workspace[file_limits][caption][enabled]']")).to be_present
       end
 
+      it "lets an admin turn embeds off, which have no size to lower" do
+        workspace = create(:workspace)
+        sign_in_as_owner_of(workspace)
+
+        get edit_workspace_settings_path(workspace)
+        page = Nokogiri::HTML(response.body)
+        patch workspace_settings_path(workspace), params: { workspace: { file_limits: { embed: { enabled: "0" } } } }
+
+        expect(page.at_css("input[name='workspace[file_limits][embed][enabled]']")).to be_present
+        expect(page.at_css("input[name='workspace[file_limits][embed][size_mb]']")).to be_nil
+        expect(workspace.reload.file_limits).to eq("embed" => { "enabled" => false })
+      end
+
       it "shows the file type once the app turns it on" do
         workspace = create(:workspace)
         sign_in_as_owner_of(workspace)

@@ -24,9 +24,11 @@
         <%= hidden_field_tag "workspace[file_limits][#{file_type}][enabled]", "0", id: nil %>
         <%= ui :checkbox, name: "workspace[file_limits][#{file_type}][enabled]", id: "file_limits_#{file_type}_enabled", value: "1",
               label: t("stored_files.limits.form.accept.#{file_type}"), checked: own["enabled"] != false %>
-        <%= ui :form_field, id: "file_limits_#{file_type}_size_mb", label: t("stored_files.limits.form.size_label.#{file_type}"), error: size_error,
-              hint: t("stored_files.limits.form.size_hint", max: number_to_human_size(StoredFiles.config[file_type][:size])) do |f| %>
-          <%= ui :input, name: "workspace[file_limits][#{file_type}][size_mb]", value: size_mb, inputmode: "decimal", **f.input_attrs %>
+        <% if (largest = StoredFiles.config[file_type][:size]) %>
+          <%= ui :form_field, id: "file_limits_#{file_type}_size_mb", label: t("stored_files.limits.form.size_label.#{file_type}"), error: size_error,
+                hint: t("stored_files.limits.form.size_hint", max: number_to_human_size(largest)) do |f| %>
+            <%= ui :input, name: "workspace[file_limits][#{file_type}][size_mb]", value: size_mb, inputmode: "decimal", **f.input_attrs %>
+          <% end %>
         <% end %>
       </fieldset>
     <% end %>

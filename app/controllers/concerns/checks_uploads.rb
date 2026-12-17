@@ -1,5 +1,4 @@
-# What every route that stores a posted file shares: one budget per user, the size limits, and the refusal's redirect.
-# See /docs/developer/stored-files.
+# See /docs/developer/files-security.
 module ChecksUploads
   extend ActiveSupport::Concern
 
@@ -11,7 +10,7 @@ module ChecksUploads
 
   private
 
-  # A limit of zero is a file type turned off, for the app or the workspace; svg answers to its own limit as well as images'.
+  # Zero means turned off; an SVG answers to its own limit as well as images'.
   def size_refusal(holder, kind, type, size, workspace: holder.try(:workspace))
     limits = { kind.to_sym => StoredFile.new(holder:, workspace:, kind:).limit_for(:size) }
     limits[:svg] = svg_limit(holder, workspace) if type == StoredFile::SVG_CONTENT_TYPE

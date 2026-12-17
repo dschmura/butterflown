@@ -18,11 +18,14 @@ class Workspace < ApplicationRecord
 
       ceiling = ceilings[key.to_sym]
       raise ArgumentError, "no #{key} limit for #{file_type}" unless ceiling
+      return false unless file_type_on?(file_type)
 
-      own = own_file_limits.fetch(file_type.to_s, {})
-      return false if own["enabled"] == false
+      [ ceiling, integer_limit(file_type, key, own_file_limits.dig(file_type.to_s, key.to_s)) ].compact.min
+    end
 
-      [ ceiling, integer_limit(file_type, key, own[key.to_s]) ].compact.min
+    # An embed has no size, so this is all its setting answers.
+    def file_type_on?(file_type)
+      StoredFiles.config[file_type.to_sym][:enabled] != false && own_file_limits.dig(file_type.to_s, "enabled") != false
     end
 
     private
