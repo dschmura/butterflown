@@ -12,7 +12,7 @@ class ResourcePolicy < ApplicationPolicy
   end
 
   def update?
-    resource_creator? || project_membership&.creator?
+    project_membership&.creator? || resource_creator?
   end
 
   def destroy?
@@ -34,7 +34,8 @@ class ResourcePolicy < ApplicationPolicy
     project_membership.present?
   end
 
+  # Access ends with membership, so a creator who has left the project keeps nothing here.
   def resource_creator?
-    record.created_by == user
+    project_member? && record.created_by == user
   end
 end
