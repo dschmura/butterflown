@@ -5,7 +5,7 @@ RSpec.describe "Identity picker errors", type: :system do
 
   def good_picture = Rails.root.join("spec/fixtures/files/avatar.png")
 
-  def not_a_picture = Rails.root.join("spec/fixtures/files/template_deploy.yml")
+  def not_a_picture = Rails.root.join("spec/fixtures/files/stored_files/sample.pdf")
 
   def with_oversized_picture
     Tempfile.create([ "oversized", ".png" ]) do |file|
