@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Account Profiles", type: :request do
+  include ActiveJob::TestHelper
+
   describe "unauthenticated access" do
     it "redirects GET /account/profile/edit to sign in" do
       get edit_settings_profile_path
@@ -11,6 +13,10 @@ RSpec.describe "Account Profiles", type: :request do
   context "authenticated" do
     def signed_in_user(**attributes)
       create(:user, **attributes).tap { |user| sign_in(user) }
+    end
+
+    def request_change_to(address, **names)
+      patch settings_profile_path, params: { user: { email_address: address, **names } }
     end
 
     describe "GET /account/profile/edit" do
@@ -165,6 +171,98 @@ RSpec.describe "Account Profiles", type: :request do
           patch settings_profile_path, params: { user: { first_name: "" } }
 
           expect(response).to have_http_status(:unprocessable_entity)
+        end
+      end
+
+      context "to an address another account uses" do
+        it "answers as it does for a free address" do
+          create(:user, email_address: "taken@example.com")
+          signed_in_user
+
+          request_change_to("taken@example.com")
+
+          expect(response).to redirect_to(edit_settings_profile_path)
+          expect(flash[:notice]).to eq(I18n.t("settings.profiles.update.verification_sent", email: "taken@example.com"))
+        end
+
+        it "shows the same pending notice and cancel link afterwards" do
+          create(:user, email_address: "taken@example.com")
+          signed_in_user
+
+          request_change_to("taken@example.com")
+          follow_redirect!
+
+          page = Capybara.string(response.body)
+          expect(page).to have_text(I18n.t("settings.profiles.edit.pending_email_notice", email: "taken@example.com"))
+          expect(page).to have_link(I18n.t("settings.profiles.edit.cancel_email_change"))
+        end
+
+        it "queues the same two mails" do
+          create(:user, email_address: "taken@example.com")
+          signed_in_user
+
+          expect { request_change_to("taken@example.com") }
+            .to have_enqueued_mail(AuthenticationMailer, :email_change_verification)
+            .and have_enqueued_mail(AuthenticationMailer, :email_change_notification)
+        end
+
+        it "delivers the notice to the current address and nothing to the taken one" do
+          create(:user, email_address: "taken@example.com")
+          user = signed_in_user
+
+          perform_enqueued_jobs { request_change_to("taken@example.com") }
+
+          expect(ActionMailer::Base.deliveries.map(&:to)).to eq([ [ user.email_address ] ])
+        end
+      end
+
+      context "to a free address" do
+        it "delivers the link to the new address and the notice to the current one" do
+          user = signed_in_user
+
+          perform_enqueued_jobs { request_change_to("new@example.com") }
+
+          expect(ActionMailer::Base.deliveries.map(&:to)).to contain_exactly([ "new@example.com" ], [ user.email_address ])
+        end
+      end
+
+      context "when someone registers the pending address" do
+        it "still saves a name" do
+          user = signed_in_user
+          request_change_to("new@example.com")
+          create(:user, email_address: "new@example.com")
+
+          patch settings_profile_path, params: { user: { first_name: "Updated" } }
+
+          expect(flash[:notice]).to eq(I18n.t("settings.profiles.update.success"))
+          expect(user.reload.first_name).to eq("Updated")
+        end
+      end
+
+      context "with a malformed address" do
+        it "says the address is invalid, on the email field, and starts no change" do
+          user = signed_in_user
+
+          request_change_to("not-an-email")
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          page = Capybara.string(response.body)
+          expect(page).to have_link(User.new.errors.full_message(:email_address, I18n.t("errors.messages.invalid")), href: "#user_email_address")
+          expect(page).to have_no_text(I18n.t("settings.profiles.edit.pending_email_notice", email: "not-an-email"))
+          expect(user.reload.pending_email).to be_nil
+        end
+      end
+
+      context "with a blank first name and a new address" do
+        it "reports the name and says nothing about the email" do
+          signed_in_user
+
+          request_change_to("new@example.com", first_name: "")
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          page = Capybara.string(response.body)
+          expect(page).to have_link(href: "#user_first_name")
+          expect(page).to have_no_link(href: "#user_email_address")
         end
       end
     end

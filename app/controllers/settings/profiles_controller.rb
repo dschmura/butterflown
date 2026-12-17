@@ -44,7 +44,7 @@ module Settings
         AuthenticationMailer.email_change_notification(@user).deliver_later
         redirect_to edit_settings_profile_path, notice: t("settings.profiles.update.verification_sent", email: @user.pending_email)
       else
-        @user.errors.add(:email_address, t("settings.profiles.update.email_unchanged"))
+        @user.errors.add(:email_address, :invalid) if @user.errors.delete(:pending_email)
         render :edit, status: :unprocessable_entity
       end
     end
