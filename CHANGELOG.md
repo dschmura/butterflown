@@ -4,6 +4,14 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.17-2
+
+### Fixed
+
+- A blank `BACKUP_RETENTION_DAYS` now keeps backups 30 days instead of deleting every earlier one.
+- A `BACKUP_RETENTION_DAYS` that isn't a whole number of days, 1 or more, no longer deletes earlier backups. If yours is `0`, backups now pile up until you set a number; each run and `backup:status` say so.
+- A backup no longer fails when an upload is deleted or still arriving while it runs; it logs how many files it left out or caught mid-change.
+
 ## v2026.12.17
 
 ### Added
