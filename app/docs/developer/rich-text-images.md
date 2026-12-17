@@ -247,7 +247,7 @@ module Workspaces
     end
 
     def render_refused(form)
-      @note.content = @note.without_pasted(note_params[:content].to_s)
+      @note.content = @note.without_pasted(note_params[:content].to_s, by: Current.user)
       render form, status: :unprocessable_entity
     end
   end
@@ -260,7 +260,7 @@ Each action finds the note through `@workspace.notes`, never `Note.find`. `note_
 - **`write(html, by:, workspace:)`.** `by:` is the writer, and `workspace:` is the note's workspace, the request's `@workspace`; the model never reads `Current`. A file from another workspace is refused, and a `waiting` upload is claimed only by the user who uploaded it. [Writing a document](/docs/developer/files-in-documents#writing-a-document) lists what happens to each node.
 - **Assign the other attributes before calling `write`.** `write` saves the record itself with `save!`, so it is what creates a new note. If the note fails its own validations, `save!` raises `ActiveRecord::RecordInvalid` and the whole write is rolled back.
 - **A refusal does not raise.** `write` returns the note unsaved, with the reason in `errors` on `:content`. Nothing is claimed, copied or released, and the field still holds its saved value.
-- **`without_pasted(html)`** is the posted body without each node that `:file_pasted` refuses. Set it back on the field before you re-render the form, so the writer keeps what they typed and the editor doesn't draw a blob that is not theirs.
+- **`without_pasted(html, by:)`** is the posted body without each node that `:file_pasted` refuses, and without each embed the writer (`by:`) can't see. Without `by:`, every embed is left out. Set it back on the field before you re-render the form, so the writer keeps what they typed and the editor doesn't draw a blob that is not theirs.
 - **Showing the note.** `<%= @note.content %>` draws each stored file with `app/views/stored_files/_stored_file.html.erb`, the partial documents use. Each file is drawn as "being prepared" until processing finishes. Processing then broadcasts a refresh to the file's holder (`StoredFile::Processing`), so add `turbo_stream_from @note` to the note's page to redraw it then.
 
 ## 5. Specs to write
