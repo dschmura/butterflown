@@ -54,6 +54,20 @@ RSpec.describe DatabaseBackup do
     bucket_in(dir).upload(key, StringIO.new(io.string))
   end
 
+  def as_it_opens(path)
+    allow(File).to receive(:open).and_wrap_original do |original, *args, **options, &block|
+      yield if args.first.to_s == path.to_s
+      original.call(*args, **options, &block)
+    end
+  end
+
+  def during_copy_of(path)
+    allow(IO).to receive(:copy_stream).and_wrap_original do |original, source, *rest|
+      yield if source.respond_to?(:path) && source.path == path.to_s
+      original.call(source, *rest)
+    end
+  end
+
   describe "#take!" do
     it "uploads one archive holding a copy of the database that opens with its rows" do
       in_temporary_dir do |dir|
@@ -102,6 +116,98 @@ RSpec.describe DatabaseBackup do
         staging.take!
 
         expect(production.latest).to eq(production_key)
+      end
+    end
+
+    it "leaves out an upload deleted just before it is opened, and says so" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        upload_file(dir, "abcdefgh", "kept")
+        upload_file(dir, "ijklmnop", "purged")
+        purged = files_in(dir).join("ij/kl/ijklmnop")
+        backup = backup_in(dir)
+        allow(Rails.logger).to receive(:warn)
+        as_it_opens(purged) { FileUtils.rm_f(purged) }
+
+        key = backup.take!
+
+        expect(entries_in(dir, key)).to include("files/ab/cd/abcdefgh" => "kept")
+        expect(entries_in(dir, key).keys).to contain_exactly("database.sqlite3", "files/ab/cd/abcdefgh")
+        expect(backup.latest).to eq(key)
+        expect(Rails.logger).to have_received(:warn).with(/#{Regexp.escape(key)}.*left out 1 uploaded file deleted while it ran.*\/docs\/developer\/backups/)
+      end
+    end
+
+    it "keeps an upload that is still arriving as it stood, and says so" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        upload_file(dir, "abcdefgh", "a photo")
+        arriving = files_in(dir).join("ab/cd/abcdefgh")
+        allow(Rails.logger).to receive(:warn)
+        during_copy_of(arriving) { File.write(arriving, " still arriving", mode: "a") }
+
+        key = backup_in(dir).take!
+
+        expect(entries_in(dir, key).fetch("files/ab/cd/abcdefgh")).to eq("a photo")
+        expect(Rails.logger).to have_received(:warn).with(/holds 1 uploaded file that changed while it was copied/)
+      end
+    end
+
+    it "reports both in one line when one upload goes and another changes" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        upload_file(dir, "abcdefgh", "a photo")
+        upload_file(dir, "ijklmnop", "purged")
+        arriving = files_in(dir).join("ab/cd/abcdefgh")
+        purged = files_in(dir).join("ij/kl/ijklmnop")
+        allow(Rails.logger).to receive(:warn)
+        during_copy_of(arriving) { File.write(arriving, " still arriving", mode: "a") }
+        as_it_opens(purged) { FileUtils.rm_f(purged) }
+
+        backup_in(dir).take!
+
+        expect(Rails.logger).to have_received(:warn).once.with(/left out 1 uploaded file deleted while it ran; it holds 1 uploaded file that changed/)
+      end
+    end
+
+    it "reports what it left out even when pruning fails" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        upload_file(dir, "ijklmnop", "purged")
+        purged = files_in(dir).join("ij/kl/ijklmnop")
+        destination = bucket_in(dir)
+        allow(destination).to receive(:prune).and_raise(Errno::EIO)
+        allow(Rails.logger).to receive(:warn)
+        as_it_opens(purged) { FileUtils.rm_f(purged) }
+
+        expect { backup_in(dir, destination: destination).take! }.to raise_error(Errno::EIO)
+
+        expect(Rails.logger).to have_received(:warn).with(/left out 1 uploaded file/)
+      end
+    end
+
+    it "still fails when an upload can't be read for any other reason" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        upload_file(dir, "abcdefgh", "locked")
+        backup = backup_in(dir)
+        as_it_opens(files_in(dir).join("ab/cd/abcdefgh")) { raise Errno::EACCES }
+
+        expect { backup.take! }.to raise_error(Errno::EACCES)
+
+        expect(backup.latest).to be_nil
+      end
+    end
+
+    it "says nothing when every upload held still" do
+      in_temporary_dir do |dir|
+        write_rows(database_in(dir), "ada")
+        upload_file(dir, "abcdefgh", "a photo")
+        allow(Rails.logger).to receive(:warn)
+
+        backup_in(dir).take!
+
+        expect(Rails.logger).not_to have_received(:warn)
       end
     end
   end

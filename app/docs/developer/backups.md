@@ -128,6 +128,14 @@ share the bucket, or the folder, without touching production's backups.
 its time should be within your schedule, a day by default. A backup that fails
 is a failed `DatabaseBackupJob`; the next scheduled run tries again.
 
+Uploads can be deleted or still arriving while a backup runs. A file that's
+gone is left out, and one that changes is kept as it stood when the backup
+reached it, which may be short of the whole file. The run then logs one
+warning with how many of each; search the log for "left out" or "changed
+while". The next backup holds the finished file. A restore never replaces a
+file that's already there, so if a restored file is short, delete it and
+restore a later backup to get the whole one.
+
 ## Restore
 
 A restore replaces the live database, so the app stops for it:

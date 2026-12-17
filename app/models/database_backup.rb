@@ -35,15 +35,17 @@ class DatabaseBackup
   def take!
     key = "#{@prefix}/#{timestamp}.tar.gz"
 
-    Dir.mktmpdir do |dir|
+    uploads = Dir.mktmpdir do |dir|
       copy = File.join(dir, DATABASE_ENTRY)
       SQLite3::Database.new(@database.to_s) { |db| db.execute("VACUUM INTO ?", [ copy ]) }
       check_integrity!(copy)
-      write_archive(File.join(dir, "backup.tar.gz"), copy)
-      File.open(File.join(dir, "backup.tar.gz"), "rb") { |file| @destination.upload(key, file) }
+      write_archive(File.join(dir, "backup.tar.gz"), copy).tap do
+        File.open(File.join(dir, "backup.tar.gz"), "rb") { |file| @destination.upload(key, file) }
+      end
     end
 
     @destination.upload(latest_pointer, StringIO.new(key))
+    warn_of_unsettled(key, **uploads)
     @destination.prune(@prefix, keep: key)
     key
   end
@@ -75,16 +77,37 @@ class DatabaseBackup
     def timestamp = Time.current.utc.strftime("%Y-%m-%dT%H%M%SZ")
 
     def write_archive(archive, database_copy)
+      outcomes = []
       Zlib::GzipWriter.open(archive) do |gzip|
         Gem::Package::TarWriter.new(gzip) do |tar|
           add(tar, DATABASE_ENTRY, database_copy)
-          uploaded_files.each { |path| add(tar, "#{FILES_ENTRY}#{path.relative_path_from(@files)}", path) }
+          outcomes = uploaded_files.map { |path| add_upload(tar, path) }
         end
+      end
+      { vanished: outcomes.count(:vanished), changed: outcomes.count(:changed) }
+    end
+
+    def add_upload(tar, path)
+      add(tar, "#{FILES_ENTRY}#{path.relative_path_from(@files)}", path) ? :held_still : :changed
+    rescue Errno::ENOENT
+      :vanished
+    end
+
+    # Open before the tar header is written: a header whose file has gone damages the archive.
+    def add(tar, name, path)
+      File.open(path, "rb") do |file|
+        size = file.size
+        tar.add_file_simple(name, 0o644, size) { |io| IO.copy_stream(file, io, size) }
+        file.size == size
       end
     end
 
-    def add(tar, name, path)
-      tar.add_file_simple(name, 0o644, File.size(path)) { |io| File.open(path, "rb") { |file| IO.copy_stream(file, io) } }
+    def warn_of_unsettled(key, vanished:, changed:)
+      clauses = []
+      clauses << "left out #{vanished} #{"uploaded file".pluralize(vanished)} deleted while it ran" if vanished.positive?
+      clauses << "holds #{changed} #{"uploaded file".pluralize(changed)} that changed while it was copied, possibly incomplete" if changed.positive?
+
+      Rails.logger.warn("Backup #{key} #{clauses.join("; it ")}. /docs/developer/backups") if clauses.any?
     end
 
     # The Disk service keeps each upload under two two-character folders; the databases sit beside them.
