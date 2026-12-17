@@ -49,7 +49,9 @@ On the same settings page, the **File limits** section lets an Owner or Admin tu
 1. On the workspace's **Members** page, choose **Invite member**. Enter their
    email address and the role they should have. You need to be an Owner or an
    Admin.
-2. They get an email. The invitation lasts 7 days.
+2. They get an email. The invitation lasts 7 days. You can resend only
+   an invitation whose role you could assign, so an Admin can't resend an Owner
+   invitation.
 3. Once they've accepted, add them to each project they need: on the
    project's members page, choose **Add member**.
 
@@ -84,7 +86,7 @@ Pick from the roles you're able to assign. You can only grant a role whose permi
 
 ### Deactivating a Member
 
-Deactivation is a **soft operation** — the membership is discarded (not destroyed), and the user is removed from all projects in that workspace. **Deactivate** asks you to confirm first, and the dialog says what the member loses. The last owner cannot be deactivated. Reactivating a member follows the same rule as changing a role: you can only restore a member to a role you could assign.
+Deactivation is a **soft operation** — the membership is discarded (not destroyed), and the user is removed from all projects in that workspace. **Deactivate** asks you to confirm first, and the dialog says what the member loses. The last owner cannot be deactivated. You can only deactivate a member whose role you could assign, so an Admin can't deactivate an Owner. Leaving a workspace yourself doesn't depend on this. Reactivating a member follows the same rule as changing a role: you can only restore a member to a role you could assign.
 
 ### Reactivating a Member
 

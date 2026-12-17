@@ -18,6 +18,11 @@ Auth endpoints are rate-limited via Rails 8 `rate_limit` DSL:
 | POST /session/lookup (email-first lookup) | 10 requests | 3 minutes |
 | POST /password_reset (reset) | 10 requests | 3 minutes |
 | POST /magic_link (magic link) | 5 requests | 3 minutes |
+| POST /passkeys/authentication/challenge (passkey challenge) | 60 requests | 3 minutes |
+| POST /passkeys/authentication/session (passkey sign-in) | 10 requests | 3 minutes |
+| PATCH /settings/profile (email change only) | 5 requests per person | 3 minutes |
+
+The sign-in page asks for a challenge each time it loads, so that limit is the higher one; a refused challenge on load only withholds the passkey suggestion. A public route that writes a row or sends mail needs a `rate_limit`; add one when you add such a route. Except where the table says per person, these limits count by IP address. Someone with many addresses is not slowed, and one IPv6 host can rotate through the addresses of its own prefix; see Rack::Attack below.
 
 ### Per-Recipient Email Throttle
 
@@ -45,9 +50,19 @@ matches the 15-minute token expiry: a throttled-out user is never stranded
 longer than their newest link's lifetime, and an attacker gets at most the cap
 in supersedes per window before the victim's link becomes untouchable.
 
+Email changes use kind `:email_change` with the default of 3 an hour, checked
+inside `AuthenticationMailer#email_change_verification` at send time. Two
+things stay open. One account can still ask for 100 changes an hour, to 100
+different addresses. Anyone signed in can use up one address's three links for
+the hour, which delays that address's owner by up to an hour.
+
 ### Verified addresses gate invitations
 
 Sending an invitation requires a **proven** address: `User#can_invite?` is true only when the user holds an authentication whose `verified_at` is set. Every writer of that column got there by demonstrating control of the mailbox — clicking a signed link sent to it (`Authentication#verify!`, the magic-link callback) or a provider vouching for it (`OauthLink`, gated on `identity.email_verified?`) — or an operator vouching for an address they typed on the command line (`rails operators:grant`, the `:shared` seed's reasoning for its bootstrap owner; both create the row and never convert a pending one). One writer used to prove nothing: `Settings::PasswordsController#create` stamped `verified_at` on a freshly minted email authentication, and setting a password demonstrates control of the *session*, not of the address. That stamp is gone, which is what lets the predicate stay a simple existence check. The gate is only as strong as the weakest path that sets the column: if you add a `verified_at` writer, add it to the inventory in `spec/requests/can_invite_gate_spec.rb`.
+
+### Invitation submissions are limited
+
+One person can submit an invitation form 10 times in 3 minutes. The limit is declared once, in `InvitationSending`, with `scope: "invitation-sending"`, so the workspace, project, client and onboarding forms count into one budget per person; without the scope Rails would count each controller separately. A fifth invitation surface that includes the concern shares the budget. Resending has its own limit of the same size. One submission carries up to `Invitation::MAX_EMAILS_PER_SUBMISSION` addresses, so the ceiling is 200 invitation emails in 3 minutes from one account. Invitations have no per-recipient throttle: an address can hold one pending invitation for each workspace or project, so a sender with several projects can still mail it several times.
 
 ### Invitation blocks (decline-and-block)
 
