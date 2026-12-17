@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe OauthLink do
   def google_hash(uid: "uid-123", email: "person@example.com", email_verified: nil,
-                  image: nil, token: "tok")
+                  image: nil)
     info = { email: email, first_name: "Pat", last_name: "Doe" }
     info[:email_verified] = email_verified unless email_verified.nil?
     info[:image] = image if image
@@ -10,7 +10,7 @@ RSpec.describe OauthLink do
       provider: "google_oauth2",
       uid: uid,
       info: info,
-      credentials: { token: token, refresh_token: "rtok", expires_at: 1.hour.from_now.to_i }
+      credentials: { token: "tok", refresh_token: "rtok", expires_at: 1.hour.from_now.to_i }
     )
   end
 
@@ -26,14 +26,14 @@ RSpec.describe OauthLink do
   end
 
   describe "existing identity (provider+uid already linked)" do
-    it "returns :signed_in with the identity's user and refreshes OAuth credentials" do
+    it "returns :signed_in with the identity's user and refreshes the avatar" do
       auth = linked_owner_identity
       owner = auth.user
-      outcome = described_class.new(google_hash(uid: "uid-1", token: "fresh")).claim
+      outcome = described_class.new(google_hash(uid: "uid-1", image: "https://img/fresh.png")).claim
 
       expect(outcome.code).to eq(:signed_in)
       expect(outcome.user).to eq(owner)
-      expect(auth.reload.oauth_token).to eq("fresh")
+      expect(auth.reload.avatar_url).to eq("https://img/fresh.png")
     end
 
     it "returns :collision and alerts the owner when a different signed-in user presents the identity" do
@@ -288,17 +288,17 @@ RSpec.describe OauthLink do
   end
 
   describe "a suspended account (#1129)" do
-    it "refuses an existing identity before refreshing its credentials" do
+    it "refuses an existing identity before refreshing its avatar" do
       owner = create(:user, :no_authentications, :suspended, email_address: "held@example.com")
       auth = owner.authentications.create!(
-        provider: "google", uid: "uid-held", email: "held@example.com", verified_at: Time.current, oauth_token: "stale"
+        provider: "google", uid: "uid-held", email: "held@example.com", verified_at: Time.current, avatar_url: "https://img/stale.png"
       )
 
-      outcome = described_class.new(google_hash(uid: "uid-held", email: "held@example.com", token: "fresh")).claim
+      outcome = described_class.new(google_hash(uid: "uid-held", email: "held@example.com", image: "https://img/fresh.png")).claim
 
       expect(outcome.code).to eq(:suspended)
       expect(outcome.user).to eq(owner)
-      expect(auth.reload.oauth_token).to eq("stale")
+      expect(auth.reload.avatar_url).to eq("https://img/stale.png")
     end
 
     it "refuses a new provider for a suspended address before linking it or spending a parked invitation" do

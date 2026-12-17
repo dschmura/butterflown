@@ -53,17 +53,16 @@ RSpec.describe OauthIdentity do
   end
 
   describe "#auth_attrs" do
-    it "carries credentials and includes the avatar only when present" do
+    it "carries the avatar and no provider credential" do
       attrs = described_class.new(auth_hash).auth_attrs
-      expect(attrs[:oauth_token]).to eq("tok")
-      expect(attrs[:oauth_refresh_token]).to eq("rtok")
-      expect(attrs[:oauth_expires_at]).to be_within(1.second).of(Time.at(auth_hash.credentials.expires_at))
-      expect(attrs[:avatar_url]).to eq("https://img/a.png")
+
+      expect(attrs).to eq(avatar_url: "https://img/a.png")
     end
 
-    it "omits avatar_url when the provider supplies no image" do
+    it "is empty when the provider supplies no image" do
       attrs = described_class.new(auth_hash(info: { image: nil })).auth_attrs
-      expect(attrs).not_to have_key(:avatar_url)
+
+      expect(attrs).to eq({})
     end
   end
 end
