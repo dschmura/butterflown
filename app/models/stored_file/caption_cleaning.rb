@@ -1,6 +1,5 @@
 class StoredFile < ApplicationRecord
-  # Writes an uploaded VTT or SRT again as WebVTT, from its cues alone. A sniffed type can't decide: Marcel doesn't know an
-  # SRT with Windows line endings. See /docs/developer/stored-files.
+  # A sniffed type can't decide: Marcel doesn't know an SRT with Windows line endings. See /docs/developer/files-captions.
   module CaptionCleaning
     CONTENT_TYPE = "text/vtt"
     Refused = StoredFile::Cleaning::Refused
@@ -29,7 +28,6 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # What its owner sent, for the original's download.
     def type_of(io)
       io.rewind
       io.read(9).to_s.b.delete_prefix("\uFEFF".b).start_with?("WEBVTT") ? CONTENT_TYPE : "application/x-subrip"
@@ -65,7 +63,6 @@ class StoredFile < ApplicationRecord
       text.delete_prefix("﻿").gsub(/\r\n?/, "\n").gsub(/[[:cntrl:]&&[^\n\t]]/, "")
     end
 
-    # A cue runs from its timing line to a blank line or the next arrow; whatever lies outside one is dropped.
     def cues_in(text)
       timing = nil
       lines = []
@@ -96,7 +93,6 @@ class StoredFile < ApplicationRecord
 
     def clock(parts) = format("%02d:%02d:%02d.%03d", *parts)
 
-    # Only these tags are written, each closed, and never one inside itself, so no more than four are ever open.
     def marked(text)
       open = []
       written = text.scan(TOKEN).map do |token|

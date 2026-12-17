@@ -1,5 +1,5 @@
 <%# locals: (holder:, slot:, label:, upload_url:, file_url:, accept: nil) -%>
-<%# A record's set of files for whoever may edit it: each one's place, label and removal, then the form that adds one. See /docs/developer/stored-files. %>
+<%# See /docs/developer/files-on-records. %>
 <% files = holder.arrangeable_files(slot) %>
 <% set = holder.class.file_sets.fetch(slot.to_s) %>
 <% labels = set.labels.to_a.index_with { holder.class.human_attribute_name("#{slot}_labels.#{it}") } %>

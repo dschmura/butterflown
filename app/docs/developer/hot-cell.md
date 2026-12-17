@@ -72,7 +72,7 @@ Its limits are in `hotcell/media/config.rb`: two workers, an 880-second deadline
 
 The app uses the media cell for audio. `config/initializers/hotcell.rb` registers it as `media` with a 900-second timeout, `StoredFile::MediaTools` calls both operations to clean a recording, and the work runs on the `stored_files_media` queue. Video is in `StoredFile::Processing::CLEANED_KINDS`, so `video.enabled` in `config/stored_files.yml` (shipped `false`) is the only switch: set it to `true` and the cell opens and cleans whatever video is uploaded, so turn it on only with the media cell on and its limits as above. The pre-push `hotcell_build` and `hotcell_image_scan.yml` build both images from `hotcell/`, and the scan fails a pull request on a fixable HIGH or CRITICAL finding in either. CI installs `ffmpeg` beside `qpdf`, so the real-ffmpeg examples in `spec/config/hot_cell_media_operation_spec.rb` run there instead of skipping.
 
-With `HOTCELL_ROOT` set and the media accessory not running, every audio upload fails as `cleaner_unavailable` after the job's retries, and the app never decodes it itself ([Reaching the media cell](/docs/developer/stored-files#reaching-the-media-cell)). Turn the media cell on, below, in the same deploy that sets `HOTCELL_ROOT`.
+With `HOTCELL_ROOT` set and the media accessory not running, every audio upload fails as `cleaner_unavailable` after the job's retries, and the app never decodes it itself ([Reaching the media cell](/docs/developer/files-processing#reaching-the-media-cell)). Turn the media cell on, below, in the same deploy that sets `HOTCELL_ROOT`.
 
 ## Turn it on
 

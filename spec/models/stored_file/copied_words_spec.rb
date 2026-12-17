@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A recording copied into other writing keeps the words its readers rely on: its captions and its transcript.
 RSpec.describe StoredFile, "the words a copied recording keeps", type: :model do
   include ActiveJob::TestHelper
 

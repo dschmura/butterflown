@@ -1,6 +1,5 @@
 class StoredFile < ApplicationRecord
-  # Makes the moving copy of an animated GIF or WebP, as one WebP with nothing it carried but its frames.
-  # The still copy is Cleaning's. See /docs/developer/stored-files.
+  # See /docs/developer/files-images.
   module AnimationCleaning
     SOURCE_TYPES = %w[image/gif image/webp].freeze
     CONTENT_TYPE = "image/webp"
@@ -9,10 +8,9 @@ class StoredFile < ApplicationRecord
 
     module_function
 
-    # 1 for a still image, and for a type whose pages are not frames, such as HEIC.
     def frames_in(source) = SOURCE_TYPES.include?(Cleaning.sniffed_type(source)) ? Cleaning.header_of(source.path).pages : 1
 
-    # Not turned upright, since that would turn the whole strip of frames and not each one. Every frame counts towards the pixels.
+    # Not turned upright: that would turn the whole strip of frames, not each one.
     def clean(source, pixels:, longest_side:)
       header = Cleaning.header_of(source.path)
       raise Cleaning::Refused.new(:too_many_pixels) if header.width * header.height * header.pages > pixels
@@ -29,7 +27,6 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # Reads chunk headers, never pixels, and wants more than one frame.
     def frames_alone?(bytes)
       return false unless bytes&.byteslice(0, 4) == "RIFF" && bytes.byteslice(8, 4) == "WEBP"
 

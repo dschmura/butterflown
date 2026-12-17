@@ -1,4 +1,4 @@
-# The embeds a rich text names, kept with the record that wrote it. Included by WritesRichTextFiles; see /docs/developer/embeds.
+# See /docs/developer/embeds.
 module HoldsEmbeds
   extend ActiveSupport::Concern
 
@@ -6,7 +6,6 @@ module HoldsEmbeds
 
   included { has_many :embeds, as: :holder, dependent: :destroy }
 
-  # An embed is shown to whoever sees the text's files, unless a holder says otherwise.
   def embed_visible_to?(user, embed) = stored_file_visible_to?(user, embed)
 
   private
@@ -29,7 +28,7 @@ module HoldsEmbeds
     end
   end
 
-  # One pasted from other writing is made again here from its public address, so each has one holder to answer for it.
+  # Made again here, not shared, so each embed has one holder to answer for it.
   def write_embeds(named, decided, by:, workspace:)
     kept = decided.to_h { |embed, verb| [ embed, kept_embed(embed, verb, by:, workspace:) ] }
     named.each do |node, embed|

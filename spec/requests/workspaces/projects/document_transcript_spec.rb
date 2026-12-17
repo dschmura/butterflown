@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# What a reader's page keeps of a recording's transcript; see /docs/developer/stored-files.
 RSpec.describe "A recording's transcript in a document", type: :request do
   include StoredFileFixtures
 

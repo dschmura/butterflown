@@ -1,7 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Plays an animated image in place of its still, and stops it; without this the link opens the animation on its own.
-// Sits outside the sanitized text, which keeps no data attributes. See /docs/developer/stored-files.
+// Sits outside the sanitized text, which keeps no data attributes. See /docs/developer/files-images.
 export default class extends Controller {
   static values = { stop: String }
 

@@ -1,6 +1,5 @@
 module Workspaces
   module Projects
-    # Makes an embed of a link pasted in the editor; anything else answers 422, and the editor keeps its link.
     class EmbedsController < ApplicationController
       include WorkspaceScoped
       include ProjectScoped

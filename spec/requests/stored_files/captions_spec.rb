@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A video's owner adds, hides and removes its captions, through the slot route's checks and budget.
 RSpec.describe "A video's captions", type: :request do
   include ActiveJob::TestHelper
 

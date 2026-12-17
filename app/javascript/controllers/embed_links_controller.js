@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Turns a provider's link pasted in the editor into an embed. Any other link, or a refusal, stays a link.
 export default class extends Controller {
   static targets = ["status"]
   static values = { url: String, hosts: Array, made: String }

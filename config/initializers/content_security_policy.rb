@@ -19,7 +19,7 @@ Rails.application.configure do
     # Security Policy).
     policy.style_src   :self, :unsafe_inline
     policy.connect_src :self
-    # An embed's player, and no other frame. Read per request, since the list is app code.
+    # Read per request, since the list is app code.
     policy.frame_src   -> { Embed::Provider::ALL.map(&:player_origin) }
     policy.base_uri    :self
     # Derived from the provider registry (#312): CSP evaluates the whole OAuth

@@ -1,6 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Opens an embed's player where its stand-in was; without this the stand-in's link opens the player's own page.
 // Sits outside the sanitized text, which keeps no data attributes. See /docs/developer/embeds.
 export default class extends Controller {
   async open(event) {

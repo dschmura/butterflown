@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A video's captions on its details page, added and changed in a browser.
 RSpec.describe "A video's captions on its details page", type: :system do
   include ActiveJob::TestHelper
 

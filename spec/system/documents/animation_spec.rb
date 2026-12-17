@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# An animated image shows its still until a reader plays it, and can be stopped. See /docs/developer/stored-files.
 RSpec.describe "An animated image in a document", type: :system do
   include StoredFileFixtures
 

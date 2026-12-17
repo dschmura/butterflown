@@ -1,6 +1,5 @@
 class StoredFile < ApplicationRecord
-  # What is said in a recording, as text its owner writes or fills from its captions, read by whoever may see the recording.
-  # See /docs/developer/stored-files.
+  # See /docs/developer/files-captions.
   module Transcript
     extend ActiveSupport::Concern
 
@@ -23,7 +22,6 @@ class StoredFile < ApplicationRecord
       update!(transcript: html)
     end
 
-    # In place of whatever the transcript held.
     def fill_transcript!(caption, by:)
       raise NotTranscribable, "stored file #{caption.id} is no ready caption of #{id}" unless caption.kind == "caption" && caption.parent_id == id && caption.state == "ready"
 

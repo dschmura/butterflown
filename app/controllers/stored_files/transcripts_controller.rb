@@ -1,5 +1,5 @@
 module StoredFiles
-  # A recording's transcript, written by its owner or filled from one of its captions. See /docs/developer/stored-files.
+  # See /docs/developer/files-captions.
   class TranscriptsController < ApplicationController
     rescue_from Pundit::NotAuthorizedError, with: :not_found
 

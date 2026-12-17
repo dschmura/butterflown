@@ -3,7 +3,7 @@ Rails.application.routes.draw do
   concern :holds_files do |options|
     resource :slot_upload, **options, path: "slots/:slot", only: :create
   end
-  # The same for a holder of sets, whose controller includes ArrangesSet: files are added, moved, labelled and removed.
+  # For a controller that includes ArrangesSet.
   concern :holds_file_sets do |options|
     concerns :holds_files, **options
     resources :slot_files, **options, path: "slots/:slot/files", only: %i[update destroy]
@@ -165,7 +165,6 @@ Rails.application.routes.draw do
           resource :tools, only: %i[edit update]
           # The editor's direct-upload URL: images become waiting stored files. See /docs/developer/stored-files.
           resources :stored_file_uploads, path: "files", only: :create
-          # The editor's target for a pasted provider's link.
           resources :embeds, only: :create
           resource :clientside, only: %i[edit update]
           resources :client_invitations, only: %i[new create]

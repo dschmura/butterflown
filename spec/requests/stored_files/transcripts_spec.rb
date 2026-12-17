@@ -1,6 +1,5 @@
 require "rails_helper"
 
-# A recording's owner writes its transcript on the details page, or fills it from the recording's captions.
 RSpec.describe "A recording's transcript", type: :request do
   include ActiveJob::TestHelper
 

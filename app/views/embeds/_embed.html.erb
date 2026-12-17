@@ -1,5 +1,4 @@
-<%# The stand-in a reader sees: a link to our own page for the player, so nothing is asked of the provider until it is followed. %>
-<%# Spans, since the editor keeps an embed inside a paragraph; the readers' sanitizer drops ids and data attributes. %>
+<%# Asks nothing of the provider. Spans, since the editor keeps an embed inside a paragraph. See /docs/developer/embeds. %>
 <% name = embed.title.presence || t("embeds.unnamed", provider: embed.provider_label) %>
 <% thumbnail = embed.thumbnail_file if embed.thumbnail_file&.state == "ready" %>
 <%# Important, since Lexxy's own image styles sit outside every layer and shrink a picture in a link. %>

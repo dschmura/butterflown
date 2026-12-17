@@ -19,11 +19,12 @@ Markdowndocs.configure do |config|
                                        developer/presets-solo developer/presets-single-tenant developer/presets-open-saas developer/presets-none],
     "Accounts & Authentication"  => %w[user/authentication user/accounts],
     "Workspaces & Collaboration" => %w[user/workspaces user/projects user/invitations user/clientside],
-    "Features"                   => %w[user/notifications user/emails user/accessibility],
+    "Features"                   => %w[user/files user/notifications user/emails user/accessibility],
     "Ship a change"              => %w[developer/how-code-ships developer/before-you-push developer/checks-on-github developer/testing developer/accessibility developer/releasing developer/conventions],
-    "Run it in production"       => %w[developer/deployment developer/backups developer/required-production-config developer/email-delivery developer/background-jobs developer/operations developer/security developer/hot-cell],
-    "Build features"             => %w[developer/extending developer/project-tools developer/onboarding developer/clientside developer/components developer/ui-patterns developer/form-drafts developer/rich-text-images developer/embeds developer/i18n developer/machine-clients],
-    "Reference"                  => %w[developer/architecture developer/application-flows developer/users-and-workspaces developer/avatars-and-logos developer/stored-files developer/membership-lifecycle developer/passkeys developer/notifications developer/qa-flows developer/troubleshooting]
+    "Run it in production"       => %w[developer/deployment developer/backups developer/required-production-config developer/email-delivery developer/background-jobs developer/operations developer/security],
+    "Files and media"            => %w[developer/stored-files developer/files-security developer/files-setup developer/hot-cell developer/files-images developer/files-pdfs developer/files-audio developer/files-video developer/files-captions developer/embeds developer/files-in-documents developer/rich-text-images developer/files-on-records developer/files-processing developer/files-upgrading],
+    "Build features"             => %w[developer/extending developer/project-tools developer/onboarding developer/clientside developer/components developer/ui-patterns developer/form-drafts developer/i18n developer/machine-clients],
+    "Reference"                  => %w[developer/architecture developer/application-flows developer/users-and-workspaces developer/avatars-and-logos developer/membership-lifecycle developer/passkeys developer/notifications developer/qa-flows developer/troubleshooting]
   }
 
   # Fork seam: a downstream fork registers its own docs pages in

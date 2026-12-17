@@ -1,14 +1,12 @@
 class StoredFile < ApplicationRecord
-  # The text subtitles inside an uploaded video, kept as captions hidden until its owner shows them, since cleaning drops
-  # them from the video. One that cannot be read never fails the video. See /docs/developer/stored-files.
+  # See /docs/developer/files-captions.
   module EmbeddedCaptions
     extend ActiveSupport::Concern
 
-    # What the media tools may decode and write as WebVTT; DVD and Blu-ray subtitles are pictures.
+    # DVD and Blu-ray subtitles are pictures, so they are not listed.
     TEXT_CODECS = %w[mov_text subrip srt webvtt].freeze
     # Each is another pass over the file on the one video worker.
     MOST = 10
-    # A container's three-letter language, as the tag captions come in.
     LANGUAGES_BY_CODE = {
       "ara" => "ar", "ben" => "bn", "bul" => "bg", "cat" => "ca", "hrv" => "hr", "cze" => "cs", "ces" => "cs", "dan" => "da", "dut" => "nl", "nld" => "nl",
       "eng" => "en", "est" => "et", "fil" => "fil", "fin" => "fi", "fre" => "fr", "fra" => "fr", "ger" => "de", "deu" => "de", "gre" => "el", "ell" => "el",
@@ -18,7 +16,6 @@ class StoredFile < ApplicationRecord
       "swa" => "sw", "swe" => "sv", "tam" => "ta", "tel" => "te", "tha" => "th", "tur" => "tr", "ukr" => "uk", "urd" => "ur", "vie" => "vi", "wel" => "cy", "cym" => "cy"
     }.freeze
 
-    # A caption that came inside its video, not one its owner added.
     def embedded? = edits.to_h.key?("track")
 
     private
@@ -55,7 +52,6 @@ class StoredFile < ApplicationRecord
                    .map { |stream, track| [ track, LANGUAGES_BY_CODE[(stream["tags"].is_a?(Hash) ? stream["tags"]["language"] : nil).to_s.downcase] ] }
     end
 
-    # Cleaned here as well as by its own job, so a track with nothing to read makes no file that fails; nil for one.
     def subtitle_words(source_path, track)
       Tempfile.create([ "subtitles", ".vtt" ], binmode: true) do |written|
         MediaTools.ffmpeg(source_path, written.path, [ "-map", "0:s:#{track}", *MediaCleaning::STRIPPING, "-f", "webvtt" ])

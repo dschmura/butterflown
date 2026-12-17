@@ -1,4 +1,4 @@
-# Clears uploads and embeds nobody kept and unsticks files a crash left behind. See /docs/developer/stored-files.
+# See /docs/developer/files-processing.
 class StoredFilesSweepJob < ApplicationJob
   queue_as :low
 

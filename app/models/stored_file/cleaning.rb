@@ -85,7 +85,7 @@ class StoredFile < ApplicationRecord
       Marcel::MimeType.for(source)
     end
 
-    # From the header alone: in the Hot Cell when it is on, here otherwise. A cell older than pages answers none, so its image is a still.
+    # A Hot Cell built before `pages` answers none, so its image is kept as a still.
     def header_of(path)
       if ActiveStorage.variant_transformer.name == HOT_CELL_TRANSFORMER
         measured = File.open(path, "rb") { |file| StoredFiles::HotCell::Images::Header.perform_in_hotcell([ file ], []) }

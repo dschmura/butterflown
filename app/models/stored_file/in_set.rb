@@ -1,5 +1,5 @@
 class StoredFile < ApplicationRecord
-  # A file's place and label in a set its holder declares with `holds_files`. See /docs/developer/stored-files.
+  # See /docs/developer/files-on-records.
   module InSet
     extend ActiveSupport::Concern
 
@@ -13,12 +13,11 @@ class StoredFile < ApplicationRecord
       validate :label_known_to_set, if: -> { label_changed? && file_set }
     end
 
-    # Its holder's declaration of the set it is in; nil for a child, and for a file in no set.
     def file_set = (holder.class.file_sets[slot] if slot && parent_id.nil? && holder.is_a?(HoldsFiles))
 
     def set_refused? = errors.of_kind?(:base, :set_full) || errors.of_kind?(:base, :label_unknown)
 
-    # To a place counted from 0; one past either end is that end. The caller decides who may, as for any holding verb.
+    # Places count from 0, and one past either end is that end.
     def move_to!(place)
       raise NotInSet, "stored file #{id} is in no set" unless file_set
 

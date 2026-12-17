@@ -1,6 +1,5 @@
 class Embed < ApplicationRecord
-  # A site whose media may be embedded, and the addresses built from a media's key. See /docs/developer/embeds.
-  # A pasted address only ever yields a key, so nothing else in it is stored, fetched or drawn.
+  # A pasted address only ever yields a key; nothing else in it is stored, fetched or drawn. See /docs/developer/embeds.
   class Provider
     Media = Data.define(:provider, :key) do
       delegate :name, :label, :player_origin, to: :provider
@@ -49,7 +48,6 @@ class Embed < ApplicationRecord
 
     def self.find(name) = ALL.find { it.name == name }
 
-    # nil for anything but a plain https address on a provider's own host that names one media.
     def self.media_in(address)
       uri = URI.parse(address.to_s.strip)
       return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && uri.port == 443
