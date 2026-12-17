@@ -265,6 +265,39 @@ RSpec.describe "Account Profiles", type: :request do
           expect(page).to have_no_link(href: "#user_email_address")
         end
       end
+
+      context "limits" do
+        it "refuses the sixth email change in three minutes and queues nothing" do
+          signed_in_user
+          count_rate_limits_in_memory
+          5.times { |n| request_change_to("new#{n}@example.com") }
+
+          expect { request_change_to("new5@example.com") }.not_to have_enqueued_mail
+
+          expect(response).to redirect_to(edit_settings_profile_path)
+          expect(flash[:alert]).to eq(I18n.t("settings.profiles.update.rate_limited"))
+        end
+
+        it "counts each person separately" do
+          signed_in_user
+          count_rate_limits_in_memory
+          5.times { |n| request_change_to("new#{n}@example.com") }
+          sign_in(create(:user))
+
+          expect { request_change_to("other@example.com") }
+            .to have_enqueued_mail(AuthenticationMailer, :email_change_verification)
+        end
+
+        it "never refuses a save that changes only the name" do
+          user = signed_in_user
+          count_rate_limits_in_memory
+
+          6.times { |n| patch settings_profile_path, params: { user: { first_name: "Name#{n}" } } }
+
+          expect(flash[:notice]).to eq(I18n.t("settings.profiles.update.success"))
+          expect(user.reload.first_name).to eq("Name5")
+        end
+      end
     end
   end
 end
