@@ -124,7 +124,7 @@ class StoredFile < ApplicationRecord
 
     # Killed at the deadline and its output discarded, so a hostile file cannot hold the process; stderr is read and dropped.
     def run_exiftool(path, *flags, tags: TAGS)
-      Open3.popen3(EXIFTOOL, "-j", "-n", *flags, "-G1", *tags.map { |tag| "-#{tag}" }, path) do |stdin, stdout, stderr, waiter|
+      Open3.popen3(ENV.slice("PATH"), EXIFTOOL, "-j", "-n", *flags, "-G1", *tags.map { |tag| "-#{tag}" }, path, unsetenv_others: true) do |stdin, stdout, stderr, waiter|
         stdin.close
         readers = [ stdout, stderr ].map { |stream| Thread.new { stream.read } }
         finished = waiter.join(DEADLINE)
