@@ -417,6 +417,32 @@ RSpec.describe "Workspace Members", type: :request do
       expect(deactivated_owner.reload).to be_discarded
       expect(response).to have_http_status(:redirect)
     end
+
+    it "refuses an admin deactivating an owner and leaves them a member" do
+      workspace = create(:membership, :owner).workspace
+      co_owner = add_member(workspace, role: :owner)
+      sign_in_as(add_member(workspace, role: :admin))
+
+      delete workspace_member_path(workspace, co_owner)
+
+      expect(co_owner.reload).not_to be_discarded
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+
+    it "offers an admin no Deactivate control on an owner's row, and one on a member's" do
+      workspace = create(:membership, :owner).workspace
+      owner = add_member(workspace, role: :owner, user: create(:user, first_name: "Olive", last_name: "Owner"))
+      member = add_member(workspace, user: create(:user, first_name: "Mel", last_name: "Member"))
+      sign_in_as(add_member(workspace, role: :admin))
+
+      get workspace_members_path(workspace)
+
+      page = Capybara.string(response.body)
+      deactivate = ->(membership) { I18n.t("workspaces.members.index.deactivate_aria", name: membership.user.full_name) }
+      expect(page).to have_text(owner.user.full_name)
+      expect(page).to have_button(deactivate.call(member))
+      expect(page).to have_no_button(deactivate.call(owner))
+    end
   end
 
   describe "PATCH .../members/:id — viewer actor" do

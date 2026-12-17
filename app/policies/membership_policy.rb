@@ -10,7 +10,7 @@ class MembershipPolicy < ApplicationPolicy
   def destroy?
     return false if record.workspace.discarded?
 
-    self_leave? ? may_leave? : can?("manage_members")
+    self_leave? ? may_leave? : can?("manage_members") && may_grant?(record.role)
   end
 
   def reactivate?
