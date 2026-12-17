@@ -117,7 +117,7 @@ export default class extends Controller {
     const value = parseInt(this.sliderTarget.value, 10)
     const image = this._cropper.getCropperImage()
     const baseScale = this._baseTransform[0]
-    const targetScale = baseScale * Math.pow(3, value / 100)
+    const targetScale = baseScale * this.#zoomFactor(value)
 
     const newTransform = [...this._baseTransform]
     newTransform[0] = targetScale
@@ -321,9 +321,17 @@ export default class extends Controller {
     this.handleSlider()
   }
 
+  #zoomFactor(sliderValue) {
+    return Math.pow(3, sliderValue / 100)
+  }
+
+  #zoomPercent(sliderValue) {
+    return Math.round(100 * this.#zoomFactor(sliderValue))
+  }
+
   _announceZoom(value) {
     if (!this.hasLiveRegionTarget) return
-    const percent = Math.round(100 + value * 2)
+    const percent = this.#zoomPercent(value)
     const template = this.zoomAnnounceValue || "Zoom %{percent}%"
     this.liveRegionTarget.textContent = template.replace("%{percent}", percent)
   }
@@ -340,7 +348,7 @@ export default class extends Controller {
 
   _updateZoomPercent(sliderValue) {
     if (!this.hasZoomPercentTarget) return
-    const percent = Math.round(100 * Math.pow(3, sliderValue / 100))
+    const percent = this.#zoomPercent(sliderValue)
     this.zoomPercentTarget.textContent = `${percent}%`
   }
 
