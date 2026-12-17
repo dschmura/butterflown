@@ -18,6 +18,10 @@ Auth endpoints are rate-limited via Rails 8 `rate_limit` DSL:
 | POST /session/lookup (email-first lookup) | 10 requests | 3 minutes |
 | POST /password_reset (reset) | 10 requests | 3 minutes |
 | POST /magic_link (magic link) | 5 requests | 3 minutes |
+| POST /passkeys/authentication/challenge (passkey challenge) | 60 requests | 3 minutes |
+| POST /passkeys/authentication/session (passkey sign-in) | 10 requests | 3 minutes |
+
+The sign-in page asks for a challenge each time it loads, so that limit is the higher one; a refused challenge on load only withholds the passkey suggestion. A public route that writes a row or sends mail needs a `rate_limit`; add one when you add such a route. These limits count by address. Someone with many addresses is not slowed, and one IPv6 host can rotate through the addresses of its own prefix; see Rack::Attack below.
 
 ### Per-Recipient Email Throttle
 
