@@ -4,6 +4,39 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.17
+
+### Added
+
+- An animated GIF or WebP in a document keeps its animation. Readers see its first frame and play or stop it themselves. An app that runs the Hot Cell rebuilds its image first; until then, animations stay stills.
+- Text subtitles inside an uploaded video are kept as captions that only its owner sees until they choose to show them.
+- A YouTube, Vimeo or SoundCloud link pasted in the document editor becomes a titled stand-in. Nothing loads from the provider until a reader opens the player. A fork turns it on by copying the `embed` section into its own `config/stored_files.yml`.
+- A model can hold an ordered set of files, each with a label and up to a limit (`holds_files`). A ready-made page part adds, moves, labels and removes them. No page in the base app uses it yet.
+- A recording or a video can have a transcript, written on its details page or filled from its captions, that readers open under the player.
+
+### Fixed
+
+- A recording's player in a saved document is as wide as the document again. It was drawn 0 px wide in browsers such as Chrome, so readers could not see or click it.
+- A video with styled (ASS), DVD or Blu-ray subtitles inside it is no longer refused. Rebuild the media cell's image to get the fix.
+
+### Changed
+
+- The content security policy's `frame-src` allows the players of those three sites, and still no others.
+- The docs on files are split into pages: how files are protected, setting up, and one page for each kind of file with its risks. Start at [Files and Media](/docs/developer/stored-files).
+- Someone who has left a project can no longer edit or delete the documents they made there.
+- An animation of more than 5,000 frames is kept as a still.
+- A video copied into another document keeps its captions.
+
+### Security
+
+- A crafted PDF can no longer hold up everyone's image and PDF cleaning, or take gigabytes of the app's memory.
+- A PDF's launch and form actions are removed however the PDF writes them.
+- Malformed text can no longer show the transcript, description or title of a file its writer can't see.
+- A refused document form no longer shows the title of an embed its writer can't see.
+- An embed made in one workspace no longer gets past another workspace's setting.
+- The text of a document and the address of an embed stay out of the log.
+- Saving a transcript has a rate limit, and a transcript has a longest length.
+
 ## v2026.12.16-2
 
 ### Added
