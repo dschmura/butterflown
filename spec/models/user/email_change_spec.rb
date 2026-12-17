@@ -172,6 +172,25 @@ RSpec.describe User::EmailChange, type: :model do
     end
   end
 
+  describe "#address_free?" do
+    it "is true while no other account uses the pending address" do
+      user = create(:user)
+      change = described_class.new(user)
+      change.initiate!("new@example.com")
+
+      expect(change.address_free?).to be true
+    end
+
+    it "is false once another account uses it" do
+      user = create(:user)
+      change = described_class.new(user)
+      change.initiate!("new@example.com")
+      create(:user, email_address: "new@example.com")
+
+      expect(change.address_free?).to be false
+    end
+  end
+
   describe "#cancel!" do
     it "clears all pending fields" do
       user = create(:user)

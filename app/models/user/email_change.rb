@@ -57,6 +57,8 @@ class User < ApplicationRecord
         @user.pending_email_sent_at > TOKEN_TTL.ago
     end
 
+    def address_free? = !User.where.not(id: @user.id).exists?(email_address: @user.pending_email)
+
     private
 
     def clear_fields
