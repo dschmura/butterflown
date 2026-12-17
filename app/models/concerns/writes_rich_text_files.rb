@@ -68,12 +68,15 @@ module WritesRichTextFiles
   # Who uploaded an older blob; they get its original, so never a guess, or anything a browser can write.
   def rehomed_uploader(_blob) = nil
 
-  # The posted body as the editor redraws it after a refusal: without each pasted blob, which it would draw and name.
-  def without_pasted(html)
-    fragment = ActionText::Fragment.wrap(html)
-    _, legacy = stored_files_and_blobs_named(fragment.find_all(ActionText::Attachment.tag_name))
-    pasted(legacy).each(&:remove)
-    fragment.to_html
+  # The posted body as the editor redraws it after a refusal: without each pasted blob or embed the writer can't see, which it would name.
+  def without_pasted(html, by: nil)
+    fragment = read_without_loose_html(html)
+    nodes = fragment.find_all(ActionText::Attachment.tag_name)
+    _, legacy = stored_files_and_blobs_named(nodes)
+    (pasted(legacy) + embeds_unseen(nodes, by)).each(&:remove)
+    settled_naming_the_same(fragment)
+  rescue SettledRichText::Unsettled
+    "<p>#{ERB::Util.html_escape(ActionText::Fragment.wrap(html).to_plain_text)}</p>"
   end
 
   private

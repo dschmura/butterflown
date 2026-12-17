@@ -81,6 +81,12 @@ RSpec.describe Document do
       expect(document.errors.details[:body]).to eq([ { error: :unreadable } ])
     end
 
+    it "draws text that can't be read again as its words alone" do
+      stub_const("SettledRichText::READS", 1)
+
+      expect(Document.new.without_pasted("<p>Open <b>bold<div>words")).to eq("<p>Open bold\n\nwords</p>")
+    end
+
     it "refuses when a file's original is removed between deciding and copying" do
       project = create(:project)
       document = document_in(project)

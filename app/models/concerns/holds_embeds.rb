@@ -17,6 +17,8 @@ module HoldsEmbeds
     ids.transform_values { |id| embeds[id] }
   end
 
+  def embeds_unseen(nodes, by) = embeds_named(nodes).reject { |_, embed| embed&.visible_to?(by) }.keys
+
   def decide_embeds(named, by:, workspace:)
     named.values.uniq.index_with do |embed|
       if embed.nil? then :drop
