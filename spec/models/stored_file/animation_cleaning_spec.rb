@@ -106,6 +106,14 @@ RSpec.describe StoredFile::AnimationCleaning do
     end
   end
 
+  describe ".clean, on an animation of many small frames" do
+    it "refuses more frames than the cap, whatever their size" do
+      stub_const("#{described_class}::FRAMES", 1)
+
+      expect(refusal_of { clean(fixture_bytes("two_frames.gif")) }).to eq(:too_many_frames)
+    end
+  end
+
   describe ".frames_alone?" do
     it "is false for a WebP that still carries metadata, a still, and bytes that are not a WebP" do
       still = Vips::Image.new_from_buffer(fixture_bytes("two_frames.gif"), "").write_to_buffer(".webp", strip: true)

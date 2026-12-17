@@ -48,6 +48,30 @@ RSpec.describe "An embed in a document, as its readers get it", type: :request d
     expect(stand_in.at_css("a")).to be_nil
   end
 
+  it "says nothing about an embed the writer can't see when a save is refused and its form drawn again" do
+    elsewhere, * = document_with(title: "A private talk")
+    project = create(:project)
+    sign_in(project.created_by)
+
+    post workspace_project_resources_path(project.workspace, project),
+         params: { resource: { title: "", type: "Document" }, document: { body: %(<p>Typed</p><action-text-attachment sgid="#{elsewhere.attachable_sgid}"></action-text-attachment>) } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(Nokogiri::HTML5(response.body).at_css("lexxy-editor")["value"]).to include("Typed")
+    expect(response.body).not_to include("A private talk")
+  end
+
+  it "keeps the writer's own embed in the form when a save is refused" do
+    project = create(:project)
+    embed = create(:embed, creator: project.created_by, workspace: project.workspace, title: "My talk")
+    sign_in(project.created_by)
+
+    post workspace_project_resources_path(project.workspace, project),
+         params: { resource: { title: "", type: "Document" }, document: { body: %(<action-text-attachment sgid="#{embed.attachable_sgid}"></action-text-attachment>) } }
+
+    expect(Nokogiri::HTML5(response.body).at_css("lexxy-editor")["value"]).to include("My talk")
+  end
+
   it "lets the page frame the providers' players and no other address" do
     get new_session_path
 

@@ -15,18 +15,20 @@ module WritesRichTextFiles
 
   REFUSED_BEFORE_WRITING = %i[file_from_another_workspace file_not_visible file_not_copyable file_original_removed].freeze
   # What a stored file's node never keeps: the file says these itself, to whoever may see it.
-  NODE_ATTRIBUTES_STRIPPED = %w[url filename filesize].freeze
+  NODE_ATTRIBUTES_STRIPPED = %w[url filename filesize content].freeze
+
+  REFUSED_WHILE_WRITING = { SettledRichText::Unsettled => :unreadable, StoredFile::Holding::NotCopyable => :file_not_ready, StoredFile::Holding::NotClaimable => :file_changed }.freeze
 
   # Rich text is the workspace's own content, so its admins' file limits govern it.
   def workspace_file_limits_apply? = true
 
   def write(html, by:, workspace:)
-    fragment = ActionText::Fragment.wrap(html)
+    fragment = read_without_loose_html(html)
     nodes = fragment.find_all(ActionText::Attachment.tag_name)
     named, legacy = stored_files_and_blobs_named(nodes)
     decided = decide(named.values.uniq, by:, workspace:)
     named_embeds = embeds_named(nodes)
-    decided_embeds = decide_embeds(named_embeds, by:)
+    decided_embeds = decide_embeds(named_embeds, by:, workspace:)
     copying = copy_count(decided) + decided_embeds.values.count(:remake)
     return self if refuse_before_writing(decided, legacy, by, copying)
 
@@ -36,14 +38,11 @@ module WritesRichTextFiles
       rehomed = rehome_legacy_blobs(legacy).tap { name_by_blob(legacy) }
       settle(named, decided, rehomed, workspace:, by:)
       write_embeds(named_embeds, decided_embeds, by:, workspace:)
-      public_send(:"#{written_field}=", fragment.to_html)
-      save!
+      save_text!(fragment)
     end
     self
-  rescue StoredFile::Holding::NotCopyable
-    refuse([ :file_not_ready ])
-  rescue StoredFile::Holding::NotClaimable
-    refuse([ :file_changed ])
+  rescue *REFUSED_WHILE_WRITING.keys => error
+    refuse([ REFUSED_WHILE_WRITING.find { |kind, _| error.is_a?(kind) }.last ])
   rescue ActiveRecord::RecordInvalid => error
     raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
 
@@ -69,15 +68,42 @@ module WritesRichTextFiles
   # Who uploaded an older blob; they get its original, so never a guess, or anything a browser can write.
   def rehomed_uploader(_blob) = nil
 
-  # The posted body as the editor redraws it after a refusal: without each pasted blob, which it would draw and name.
-  def without_pasted(html)
-    fragment = ActionText::Fragment.wrap(html)
-    _, legacy = stored_files_and_blobs_named(fragment.find_all(ActionText::Attachment.tag_name))
-    pasted(legacy).each(&:remove)
-    fragment.to_html
+  # The posted body as the editor redraws it after a refusal: without each pasted blob or embed the writer can't see, which it would name.
+  def without_pasted(html, by: nil)
+    fragment = read_without_loose_html(html)
+    nodes = fragment.find_all(ActionText::Attachment.tag_name)
+    _, legacy = stored_files_and_blobs_named(nodes)
+    (pasted(legacy) + embeds_unseen(nodes, by)).each(&:remove)
+    settled_naming_the_same(fragment)
+  rescue SettledRichText::Unsettled
+    "<p>#{ERB::Util.html_escape(ActionText::Fragment.wrap(html).to_plain_text)}</p>"
   end
 
   private
+
+  def save_text!(fragment)
+    public_send(:"#{written_field}=", settled_naming_the_same(fragment))
+    save!
+  end
+
+  # Taking nodes out can change how the rest is read, so the text is settled again and must name only what was decided.
+  def settled_naming_the_same(fragment)
+    settled = SettledRichText.of(fragment.to_html)
+    raise SettledRichText::Unsettled, "names other files once settled" unless names_in(settled) == names_in(fragment)
+
+    settled.to_html
+  end
+
+  def names_in(fragment) = fragment.find_all(ActionText::Attachment.tag_name).map { |node| [ node["sgid"], node["url"] ] }
+
+  # Action Text would draw a node's own HTML when its sgid names nothing.
+  def read_without_loose_html(html)
+    SettledRichText.of(html).tap do |fragment|
+      fragment.find_all("#{ActionText::Attachment.tag_name}[content]").each do |node|
+        node.remove unless SignedGlobalID.parse(node["sgid"], for: ActionText::Attachable::LOCATOR_NAME)
+      end
+    end
+  end
 
   def refuse_waiting(kind) = errors.add(written_field, :"#{kind}s_waiting", count: StoredFile::WAITING_LIMITS.fetch(kind))
 
@@ -152,6 +178,7 @@ module WritesRichTextFiles
     legacy.each do |node, id|
       blob = blobs.fetch(id)
       node["sgid"] = blob.attachable_sgid
+      node.remove_attribute("content")
       node["url"] = RichTextImage.path(blob, RichTextImage::EDITOR_SIZE) if RichTextImage.editor_address && node.key?("url") && blob.variable?
     end
   end

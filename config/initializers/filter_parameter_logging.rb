@@ -10,5 +10,7 @@ Rails.application.config.filter_parameters += [
   # An upload's file name (`blob[filename]`), which the app never stores; also hides every blob's stored
   # filename wherever a record is inspected (console, error messages), legacy blobs' included.
   :filename,
-  :transcript
+  :transcript,
+  # A document's text, which names its files, and a pasted link, which may be unlisted.
+  /\Abody\z/, /\Aaddress\z/
 ]

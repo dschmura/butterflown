@@ -110,6 +110,72 @@ RSpec.describe StoredFile::PdfCleaning do
       expect(catalog_of(cleaned)).not_to include("/Metadata")
     end
 
+    it "drops an action whose name is kept in an object of its own, however the name is written" do
+      pdf = pdf_from(
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 200 200 ] /Resources << >> /Annots [ 4 0 R 5 0 R ] >>",
+        "<< /Type /Annot /Subtype /Link /Rect [ 0 0 10 10 ] /A << /S 6 0 R /F (tool) >> >>",
+        "<< /Type /Annot /Subtype /Link /Rect [ 10 0 20 10 ] /A << /S 7 0 R /F (https://example.com/submit) >> >>",
+        "/Launch",
+        "/Submit#46orm"
+      )
+
+      cleaned = structure_of(described_class.clean(StringIO.new(pdf)).bytes)
+
+      expect(names_in(structure_of(pdf))).to include("/Launch", "/SubmitForm")
+      expect(names_in(cleaned) & %w[/Launch /SubmitForm]).to be_empty
+    end
+
+    it "drops the script a 3D drawing runs when it opens" do
+      pdf = pdf_from(
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 200 200 ] /Resources << >> /Annots [ 4 0 R ] >>",
+        "<< /Type /Annot /Subtype /3D /Rect [ 0 0 10 10 ] /3DD 5 0 R >>",
+        "<< /Type /3D /Subtype /U3D /OnInstantiate 6 0 R /Length 5 >> stream\nhello\nendstream",
+        "<< /Length 5 >> stream\nalert\nendstream"
+      )
+
+      cleaned = structure_of(described_class.clean(StringIO.new(pdf)).bytes)
+
+      expect(names_in(structure_of(pdf))).to include("/OnInstantiate")
+      expect(names_in(cleaned)).not_to include("/OnInstantiate")
+    end
+
+    it "cleans a PDF of many dropped actions and many references in seconds" do
+      dropped = 20_000
+      pdf = pdf_from(
+        "<< /Type /Catalog /Pages 2 0 R /Gone [ #{(5...5 + dropped).map { "#{it} 0 R" }.join(" ")} ] /Kept 4 0 R >>",
+        "<< /Type /Pages /Kids [ 3 0 R ] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 200 200 ] /Resources << >> >>",
+        "[ #{"3 0 R " * 200_000} ]",
+        *Array.new(dropped, "<< /S /Launch >>")
+      )
+
+      expect { Timeout.timeout(8) { described_class.clean(StringIO.new(pdf)) } }.not_to raise_error
+    end
+
+    it "refuses a PDF whose structure would be larger than the limit" do
+      pdf = plain_pdf
+      stub_const("#{described_class}::FILE_SIZE", 100)
+
+      expect(refusal_of(pdf)).to eq(:not_cleaned)
+    end
+
+    it "gives qpdf nothing from the app's environment but the path" do
+      pdf = plain_pdf
+      environments = []
+      allow(Open3).to receive(:popen3).and_wrap_original do |original, *arguments, **options, &block|
+        environments << [ arguments.first, options[:unsetenv_others] ]
+        original.call(*arguments, **options, &block)
+      end
+
+      described_class.clean(StringIO.new(pdf))
+
+      expect(environments.uniq).to eq([ [ { "PATH" => ENV["PATH"] }, true ] ])
+    end
+
     it "keeps a link to a web address" do
       cleaned = structure_of(described_class.clean(StringIO.new(booby_trapped_pdf)).bytes)
 
@@ -134,7 +200,7 @@ RSpec.describe StoredFile::PdfCleaning do
       pdf = plain_pdf
       paths = []
       allow(Open3).to receive(:popen3).and_wrap_original do |original, *arguments, &block|
-        paths.concat(arguments.select { |argument| argument.start_with?("/") })
+        paths.concat(arguments.grep(%r{\A/}))
         original.call(*arguments, &block)
       end
 

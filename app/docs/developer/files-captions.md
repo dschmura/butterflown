@@ -25,6 +25,7 @@ Neither needs the Hot Cell. The recording does.
 | Subtitles inside a video say something its owner never noticed | They are kept hidden until the owner shows them |
 | A transcript holds private speech | It is encrypted in the database and left out of the logs. Anyone who may see the recording can read it |
 | A huge caption file slows the app | 1 MB at most, checked before it is read |
+| Crafted text in a transcript shows someone else's file | The text is read until it stops changing, and refused if it holds any file then |
 | Someone adds captions to another person's video | Only its owner can. Anyone else gets not found |
 
 ## In a document and through a form
@@ -51,9 +52,9 @@ A `ready` video's owner adds captions on [the details page](/docs/developer/file
 
 A recording of sound or a video holds one transcript: rich text, encrypted where it is stored (`has_rich_text :transcript, encrypted: true`), that whoever may see the recording may read. `StoredFile::Transcript` is `app/models/stored_file/transcript.rb`.
 
-- **Writing it.** The owner writes it in the editor on [the details page](/docs/developer/files-processing#the-owners-details-page), or fills it from one of a video's `ready` captions, which replaces what it held. The editor takes no files, and the model refuses a transcript that holds a picture, a player or an attachment, because the transcript is drawn inside its recording's own figure.
-- **Filled from captions.** Each change of speaker (`<v Name>`) and each silence of 2 seconds (`CaptionCleaning::PAUSE`) starts a paragraph, and a speaker's name leads theirs in bold. It is a start, not a finished transcript: the owner adds what captions leave out.
-- **The route.** `PATCH /files/:id/transcript` (`StoredFiles::TranscriptsController`) takes `stored_file[transcript]` to save, or `caption_id` to fill. Anyone but the owner gets not found. `transcript` is filtered from the logs.
+- **Writing it.** The owner writes it in the editor on [the details page](/docs/developer/files-processing#the-owners-details-page), or fills it from one of a video's `ready` captions, which replaces what it held. The editor takes no files, and the model refuses a transcript that holds a picture, a player or an attachment, because the transcript is drawn inside its recording's own figure. A transcript holds 500,000 characters of HTML at most (`Transcript::LENGTH`).
+- **Filled from captions.** Each change of speaker (`<v Name>`) and each silence of 2 seconds (`CaptionCleaning::PAUSE`) starts a paragraph, and a speaker's name leads theirs in bold. It is a start, not a finished transcript: the owner adds what captions leave out. At most 5,000 paragraphs are filled (`Transcript::PARAGRAPHS`).
+- **The route.** `PATCH /files/:id/transcript` (`StoredFiles::TranscriptsController`) takes `stored_file[transcript]` to save, or `caption_id` to fill. Anyone but the owner gets not found. `transcript` is filtered from the logs. One person may save 30 times in 3 minutes.
 - **The model.** `write_transcript!(html, by:)`, `fill_transcript!(caption, by:)` and `transcript?`. The first two raise `StoredFile::NotOwner` for anyone else and `StoredFile::Transcript::NotTranscribable` for a file that is not a recording, or a caption that is not a `ready` one of its own.
 - **Reading it.** In a document it is folded under the player in a `<details>`, opened from the keyboard or with a press. `config/initializers/action_text_rendering.rb` lets `details` and `summary` through the readers' sanitizer. A recording with no transcript draws nothing.
 - **Copies.** A copy takes the transcript as it was when the copy was made. Later edits to either leave the other alone.

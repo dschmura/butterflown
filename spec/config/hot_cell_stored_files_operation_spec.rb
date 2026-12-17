@@ -80,8 +80,8 @@ RSpec.describe "The stored files operations" do
   it "runs qpdf with exactly the arguments the app runs it with" do
     cell = pdf_operation
 
-    expect([ cell::DECRYPT, cell::STRUCTURE, cell::REWRITE, cell::SUCCEEDED ])
-      .to eq([ StoredFile::PdfCleaning::DECRYPT, StoredFile::PdfCleaning::STRUCTURE, StoredFile::PdfCleaning::REWRITE, StoredFile::PdfCleaning::SUCCEEDED ])
+    expect([ cell::DECRYPT, cell::STRUCTURE, cell::REWRITE, cell::SUCCEEDED, cell.limits[:file_size] ])
+      .to eq([ StoredFile::PdfCleaning::DECRYPT, StoredFile::PdfCleaning::STRUCTURE, StoredFile::PdfCleaning::REWRITE, StoredFile::PdfCleaning::SUCCEEDED, StoredFile::PdfCleaning::FILE_SIZE ])
   end
 
   def cell_ceiling
