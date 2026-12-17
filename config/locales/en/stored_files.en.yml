@@ -12,6 +12,7 @@ en:
               file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
               file_changed: "A file you added changed while you were saving. Reload the page and save again."
               file_pasted: "An image or PDF in this edit isn't part of the document as it was last saved. Remove it, or upload it here, then save again."
+              unreadable: "Some formatting in this text couldn't be read, so it was taken out. Check the text, then save again."
               new_files_spent: "Many images and PDFs were added in the last few minutes. Wait a few minutes, then save again."
               too_many_copies: "This edit adds more than %{count} images or PDFs from other documents. Add up to %{count} at a time, saving in between."
               videos_waiting: "You already have %{count} videos being prepared. Remove a video you added from another document, or save again once one of them is ready."
@@ -21,9 +22,33 @@ en:
             upload:
               content_type_invalid: "isn't encrypted, so it can't be stored."
               not_sealed: "isn't encrypted, so it can't be stored."
+            transcript:
+              holds_media: "can hold only text. Remove the picture or file, then save again."
+              too_long: "is too long. Shorten it, then save again."
+              unreadable: "has formatting that couldn't be read. Paste it as plain text, then save again."
+            base:
+              label_unknown: "Pick one of the labels listed."
+              set_full: "There are already %{count} files here, which is the most it can hold. Remove one, then add another."
   stored_files:
     originals:
       rate_limited: "Too many downloads. Please try again in a few minutes."
+    set:
+      add: "Add to %{name}"
+      failed: "Couldn't be prepared"
+      full: "This holds up to %{count} files. Remove one to add another."
+      item: "File %{place}"
+      label: "Label"
+      labelled: "Label saved."
+      move_down: "Move down"
+      move_up: "Move up"
+      moved: "Moved to place %{place} of %{count}."
+      no_label: "No label"
+      none: "Nothing here yet."
+      preparing: "Being prepared"
+      remove: "Remove"
+      remove_confirm: "Remove this file? You would need to upload it again to bring it back."
+      removed: "That file is removed."
+      save_label: "Save label"
     slot_field:
       submit: "Upload"
     media_unavailable: "Recordings can't be added right now."
@@ -48,6 +73,7 @@ en:
         audio: "Audio"
         video: "Video"
         caption: "Captions"
+        embed: "Embeds"
       form:
         accept:
           image: "Accept images"
@@ -56,6 +82,7 @@ en:
           audio: "Accept audio"
           video: "Accept video"
           caption: "Accept captions"
+          embed: "Turn a pasted YouTube, Vimeo or SoundCloud link into a player"
         description: "These limits cover files in documents and rich text. Logos and avatars keep the app's own limits."
         size_hint: "Leave empty to use the app's limit: up to %{max}."
         size_label:
@@ -92,11 +119,15 @@ en:
       download_pdf_caption: ": %{caption}"
       failed: "This file could not be kept."
       failed_video: "This video could not be kept."
+      play_animation: "Play the animation"
+      play_animation_name: ": %{name}"
       preparing: "This image is being prepared."
       preparing_audio: "This recording is being prepared."
       preparing_pdf: "This PDF is being prepared."
       preparing_video: "This video is being prepared."
+      stop_animation: "Stop the animation"
       taken_on_html: "Taken %{date}"
+      transcript: "Transcript"
       video: "Video, %{duration}"
       video_caption: ": %{caption}"
       video_unlengthed: "Video"
@@ -132,9 +163,15 @@ en:
     posters:
       create:
         uploaded: "Your poster is being prepared. It replaces the current one once it's ready."
+    transcripts:
+      update:
+        filled: "The transcript now holds the words of those captions. Check it, since captions can leave things out."
+        saved: "Transcript saved."
+        too_often: "You've saved many transcripts in the last few minutes. Wait a few minutes, then save again."
     details:
       captions:
         add: "Add captions"
+        embedded: "Came with the video"
         failed: "Couldn't be prepared"
         file: "Caption file"
         file_hint: "An SRT or WebVTT file, saved as UTF-8."
@@ -145,11 +182,21 @@ en:
         language_hint: "Captions you add in a language replace the ones it already has."
         lede: "Captions say what is heard, for people who can't hear it or have the sound off. Readers turn them on in the player."
         none: "This video has no captions yet."
+        pick_language: "Pick a language"
         preparing: "Being prepared"
         remove: "Remove"
         remove_confirm: "Remove these captions? You would need to add the file again to bring them back."
         show: "Show"
         shown: "Anyone who sees the file"
+        track: "Subtitle track %{count}"
+      transcript:
+        fill: "Fill from captions:"
+        fill_confirm: "Replace what is in the transcript now with the words of these captions?"
+        heading: "Transcript"
+        hint: "Write what is said, who says it, and the sounds that matter. Text only."
+        label: "Transcript of this recording"
+        lede: "A transcript lets people read the recording instead of playing it. Anyone who sees the file can read it. Leave it empty to show none."
+        save: "Save transcript"
       fields:
         album: "Album"
         alt: "Suggested description"
@@ -169,6 +216,7 @@ en:
         title: "Title"
         width: "Width in pixels"
       show:
+        animation_left_out: "This animation is too large to play here, so people see its first frame."
         back: "Back to the document"
         preview: "The image these details belong to"
         preview_audio: "The recording these details belong to"

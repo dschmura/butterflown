@@ -1,6 +1,5 @@
 class StoredFile < ApplicationRecord
-  # Writes an uploaded VTT or SRT again as WebVTT, from its cues alone. A sniffed type can't decide: Marcel doesn't know an
-  # SRT with Windows line endings. See /docs/developer/stored-files.
+  # A sniffed type can't decide: Marcel doesn't know an SRT with Windows line endings. See /docs/developer/files-captions.
   module CaptionCleaning
     CONTENT_TYPE = "text/vtt"
     Refused = StoredFile::Cleaning::Refused
@@ -14,6 +13,8 @@ class StoredFile < ApplicationRecord
     CLOSING = %r{\A</(b|i|u|v)\s*>\z}i
     # SubRip's own placing and styling, such as {\an8}.
     DRAWING_CODE = /\{\\[^{}]*\}/
+    # Seconds of silence that start a new paragraph in a transcript.
+    PAUSE = 2
     LOOSE_AMPERSAND = /&(?!(?:amp|lt|gt|nbsp|lrm|rlm);)/
 
     module_function
@@ -27,11 +28,32 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # What its owner sent, for the original's download.
     def type_of(io)
       io.rewind
       io.read(9).to_s.b.delete_prefix("\uFEFF".b).start_with?("WEBVTT") ? CONTENT_TYPE : "application/x-subrip"
     end
+
+    # [speaker, words] for each paragraph of a caption this module wrote; the speaker is nil where a cue names none.
+    def spoken_in(vtt)
+      ended = nil
+      vtt.dup.force_encoding(Encoding::UTF_8).split("\n\n").drop(1).each_with_object([]) do |cue, paragraphs|
+        timing, words = cue.split("\n", 2)
+        starts, ends = timing.scan(/(\d+):(\d+):(\d+\.\d+)/).map { |hours, minutes, seconds| hours.to_i * 3600 + minutes.to_i * 60 + seconds.to_f }
+        paused = ended && starts - ended >= PAUSE
+        words.to_s.split(/(?=<v )/).each do |part|
+          speaker = plain(part[/\A<v ([^>]+)>/, 1]).presence
+          said = plain(part)
+          next if said.blank?
+
+          last = paragraphs.last
+          last && !paused && last.first == speaker ? last.last << " " << said : paragraphs << [ speaker, +said ]
+          paused = false
+        end
+        ended = ends
+      end
+    end
+
+    def plain(markup) = Nokogiri::HTML5.fragment(markup.to_s).text.squish
 
     def text_of(io)
       io.rewind
@@ -41,7 +63,6 @@ class StoredFile < ApplicationRecord
       text.delete_prefix("﻿").gsub(/\r\n?/, "\n").gsub(/[[:cntrl:]&&[^\n\t]]/, "")
     end
 
-    # A cue runs from its timing line to a blank line or the next arrow; whatever lies outside one is dropped.
     def cues_in(text)
       timing = nil
       lines = []
@@ -72,7 +93,6 @@ class StoredFile < ApplicationRecord
 
     def clock(parts) = format("%02d:%02d:%02d.%03d", *parts)
 
-    # Only these tags are written, each closed, and never one inside itself, so no more than four are ever open.
     def marked(text)
       open = []
       written = text.scan(TOKEN).map do |token|
@@ -102,6 +122,6 @@ class StoredFile < ApplicationRecord
 
     def escaped(text) = text.gsub(LOOSE_AMPERSAND, "&amp;").gsub("<", "&lt;").gsub(">", "&gt;")
 
-    private_class_method :text_of, :cues_in, :cue, :timing_of, :clock, :marked, :opened, :closed, :escaped
+    private_class_method :plain, :text_of, :cues_in, :cue, :timing_of, :clock, :marked, :opened, :closed, :escaped
   end
 end

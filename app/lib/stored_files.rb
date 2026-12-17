@@ -1,7 +1,7 @@
 # What a stored file may be, from config/stored_files.yml; read a limit as `image[:size]`, since `size` is also Hash#size.
 # See /docs/developer/stored-files.
 module StoredFiles
-  FILE_TYPES = %i[image svg pdf audio video caption].freeze
+  FILE_TYPES = %i[image svg pdf audio video caption embed].freeze
 
   module_function
 

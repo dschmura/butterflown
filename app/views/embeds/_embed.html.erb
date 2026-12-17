@@ -1,0 +1,23 @@
+<%# Asks nothing of the provider. Spans, since the editor keeps an embed inside a paragraph. See /docs/developer/embeds. %>
+<% name = embed.title.presence || t("embeds.unnamed", provider: embed.provider_label) %>
+<% thumbnail = embed.thumbnail_file if embed.thumbnail_file&.state == "ready" %>
+<%# Important, since Lexxy's own image styles sit outside every layer and shrink a picture in a link. %>
+<% picture = thumbnail && ui(:image, src: stored_file_path(thumbnail.signed_id(purpose: :stored_file), size: 640), alt: "", width: thumbnail.width, height: thumbnail.height, loading: :lazy, class: "m-0! aspect-video w-full! max-h-none! object-cover!") %>
+<span class="embed my-4 block w-xl max-w-full overflow-hidden rounded-md border border-border bg-surface-raised">
+  <% if embed.state == "unavailable" %>
+    <%= picture %>
+    <span class="block p-4">
+      <span class="block font-medium text-text-heading"><%= name %></span>
+      <span class="block text-sm text-text-body"><%= t("embeds.unavailable", provider: embed.provider_label) %></span>
+    </span>
+  <% else %>
+    <%# Hand-rolled: the whole card is the link, which no button or link primitive draws. %>
+    <%= link_to embed_path(embed.signed_id(purpose: :embed)), class: "embed__open block! min-h-input focus-ring" do %>
+      <%= picture %>
+      <span class="block p-4">
+        <span class="block font-medium text-text-heading underline"><%= name %></span>
+        <span class="block text-sm text-text-body"><%= t("embeds.open", provider: embed.provider_label) %></span>
+      </span>
+    <% end %>
+  <% end %>
+</span>

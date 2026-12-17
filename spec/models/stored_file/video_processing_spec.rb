@@ -71,6 +71,32 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     expect(probed).to include(video_bytes("phone.mov")).and(satisfy { !it.include?(video_bytes("sound.m4a")) })
   end
 
+  # ffmpeg writes no picture subtitles from text, so those are an SRT track renamed to the codec a DVD's or a Blu-ray's has.
+  def video_with_subtitles(codec, renamed: nil)
+    Dir.mktmpdir("subtitled") do |directory|
+      File.write(File.join(directory, "words.srt"), "1\n00:00:00,000 --> 00:00:01,000\nPlanted subtitle\n")
+      system("ffmpeg", "-v", "error", "-i", File.join(@made_videos, "plain.mkv"), "-i", File.join(directory, "words.srt"), "-map", "0", "-map", "1",
+             "-c", "copy", "-c:s", codec, File.join(directory, "made.mkv"), exception: true)
+      bytes = File.binread(File.join(directory, "made.mkv"))
+      renamed ? bytes.sub("S_TEXT/UTF8".b, renamed.ljust(11, "\0").b) : bytes
+    end
+  end
+
+  it "makes a video ready whatever subtitles came inside it, and keeps none of them in the cleaned file" do
+    turn_video_on
+    uploads = [ video_with_subtitles("ass"), video_with_subtitles("srt", renamed: "S_VOBSUB"), video_with_subtitles("srt", renamed: "S_HDMV/PGS") ]
+
+    videos = uploads.map do |bytes|
+      stored_file, revision = processing_upload(bytes, kind: "video", workspace: create(:workspace))
+      stored_file.process(revision)
+      stored_file.reload
+    end
+
+    expect(videos.map { [ it.state, it.failure ] }).to all(eq([ "ready", nil ]))
+    streams = videos.map { |video| video.file.open { StoredFile::MediaTools.probe(it.path)["streams"].pluck("codec_type") } }
+    expect(streams).to all(contain_exactly("video", "audio"))
+  end
+
   it "keeps a video's chapters as details, read from the upload, though cleaning drops them from the file" do
     turn_video_on
     chaptered = Dir.mktmpdir("chapters") do |directory|

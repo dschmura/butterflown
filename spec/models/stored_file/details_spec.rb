@@ -219,7 +219,8 @@ RSpec.describe StoredFile::Details do
 
       described_class.leftovers(photo_path)
 
-      expect(Open3).to have_received(:popen3).with("exiftool", "-j", "-n", "-a", "-u", "-G1", *described_class::LEFTOVER_TAGS.map { "-#{it}" }, photo_path)
+      expect(Open3).to have_received(:popen3)
+        .with({ "PATH" => ENV["PATH"] }, "exiftool", "-j", "-n", "-a", "-u", "-G1", *described_class::LEFTOVER_TAGS.map { "-#{it}" }, photo_path, unsetenv_others: true)
     end
 
     it "refuses as not_cleaned a read in which exiftool stopped at an error, or named a tag twice" do

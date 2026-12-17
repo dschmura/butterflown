@@ -18,5 +18,7 @@ shared:
     frames_per_second: 60
   caption:
     size: <%= 1.megabyte %>
+  embed:
+    enabled: true
   unreadable_originals_fail_health_check: false
   sweep_after: <%= 2.days.to_i %>

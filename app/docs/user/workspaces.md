@@ -40,7 +40,7 @@ These limits are enforced when creating new memberships or projects. The validat
 
 ### File limits
 
-On the same settings page, the **File limits** section lets an Owner or Admin turn a file type off, such as images, PDFs or captions, or lower the largest file size (in MB) the workspace accepts. Each size field shows the app's own limit under it ("up to 50 MB"); leave a field empty to use that limit, and a value above it is refused. These limits cover files in documents and rich text, not logos or avatars.
+On the same settings page, the **File limits** section lets an Owner or Admin turn a file type off, such as images, PDFs or captions, or lower the largest file size (in MB) the workspace accepts. Each size field shows the app's own limit under it ("up to 50 MB"); leave a field empty to use that limit, and a value above it is refused. Under **Embeds** you can stop pasted YouTube, Vimeo and SoundCloud links from becoming players. These limits cover files in documents and rich text, not logos or avatars.
 
 ## Common People Tasks
 

@@ -8,20 +8,27 @@ module UploadsToSlot
     holder = slot_holder
     authorize holder, :update?
     slot = params[:slot].to_s
-    return head :not_found unless holder.holds_one_file_in?(slot)
+    return head :not_found unless holder.holds_one_file_in?(slot) || holder.holds_set_in?(slot)
 
     refusal = slot_refusal(holder, slot)
     return refuse_upload(refusal) if refusal
 
-    holder.public_send(:"replace_#{slot}!", upload: params[:file], uploader: Current.user)
+    keep_in_slot(holder, slot)
     redirect_to_referer
   rescue ActiveRecord::RecordInvalid => error
-    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
+    stored_file = error.record
+    raise unless stored_file.is_a?(StoredFile) && (stored_file.waiting_refused? || stored_file.set_refused?)
 
-    refuse_upload(StoredFile.waiting_sentence(error.record.kind))
+    refuse_upload(stored_file.waiting_refused? ? StoredFile.waiting_sentence(stored_file.kind) : stored_file.errors.full_messages.first)
   end
 
   private
+
+  def keep_in_slot(holder, slot)
+    return holder.public_send(:"add_to_#{slot}!", upload: params[:file], uploader: Current.user, label: params[:label]) if holder.holds_set_in?(slot)
+
+    holder.public_send(:"replace_#{slot}!", upload: params[:file], uploader: Current.user)
+  end
 
   def slot_holder
     raise NotImplementedError, "#{self.class} must define slot_holder, the record whose slot the upload fills"
