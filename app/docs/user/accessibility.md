@@ -23,8 +23,15 @@ A PDF in a document is drawn as a card with a download link.
 - When the PDF has a description, the link says "Download" followed by that description. PDFs with different descriptions get links that say which PDF each one downloads.
 - When the writer gave the PDF a caption, a screen reader hears the caption as part of the link's name too.
 
+## Captions on a video
+
+Captions say what is heard in a video, for people who can't hear it or have the sound off. Readers turn them on in the video's player.
+
+To add them to a video you uploaded, open its **Details** link, pick the language under **Captions**, and choose an SRT or WebVTT file saved as UTF-8. Add one file for each language. A new file in a language replaces the one you had, once it is ready. You can also hide captions from readers, or remove them.
+
 ## Gaps that remain
 
+- **Videos with no captions.** A video with speech and no captions fails WCAG 1.2.2 (Captions, level A). The app doesn't write captions or ask for them, so the person who uploaded the video has to add them.
 - **Images with no text alternative.** An image whose writer gave no alt text, and whose uploader wrote no description, gets an empty text alternative. Screen readers then skip it as if it were decoration, which fails WCAG 1.1.1 (Non-text Content, level A) for any image that carries meaning. A caption, if the writer gave one, is still read. Close it by giving the image alt text in the editor, or a description on its details page.
 - **PDF links that sound the same.** A PDF with neither a description nor a caption links as "Download the PDF". When a document has two or more of those, their links sound the same out of context, which falls short of WCAG 2.4.9 (Link Purpose, Link Only, level AAA). Give each PDF a description or a caption to close it.
 - **Details links that sound the same.** The **Details** link under each of your own files is named with the file's caption or description. A file with neither gets a link named just "Details", so two such files in one document give you links that sound the same out of context (WCAG 2.4.9). Only you, the files' owner, see these links.

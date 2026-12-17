@@ -186,6 +186,7 @@ Rails.application.routes.draw do
     resource :preview, only: :show, module: :stored_files
     resource :details, only: %i[show update], module: :stored_files
     resource :poster, only: :create, module: :stored_files
+    resources :captions, only: %i[create update destroy], module: :stored_files
   end
 
   resource :onboarding, only: %i[show update]

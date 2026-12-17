@@ -1,0 +1,48 @@
+<%# locals: (stored_file:, signed_id:) -%>
+<%# A video's captions, one row per file, and the form that adds one. See /docs/developer/stored-files. %>
+<section>
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading" data-focus-key="captions"><%= t("stored_files.details.captions.heading") %></h2>
+  <p class="mt-4 text-text-body"><%= t("stored_files.details.captions.lede") %></p>
+  <% captions = stored_file.captions.to_a %>
+  <% if captions.empty? %>
+    <p class="mt-4 text-text-body"><%= t("stored_files.details.captions.none") %></p>
+  <% else %>
+    <ul class="mt-4 divide-y divide-border rounded-md border border-border">
+      <% captions.each do |caption| %>
+        <% shown = caption.edits.to_h["shown"] == true %>
+        <li class="flex flex-wrap items-center gap-3 p-4">
+          <span class="grow font-medium text-text-heading" lang="<%= caption.language %>"><%= caption.label %></span>
+          <% case caption.state %>
+          <% when "ready" %>
+            <%= ui :badge, shown ? t("stored_files.details.captions.shown") : t("stored_files.details.captions.hidden"), variant: :soft, tone: shown ? :info : :neutral %>
+            <%= form_with url: stored_file_caption_path(signed_id, caption), method: :patch, data: { focus_key: "caption-#{caption.id}" } do %>
+              <%= hidden_field_tag :shown, !shown, id: nil %>
+              <%= ui :button, type: :submit, variant: :outline, tone: :neutral do %>
+                <%= shown ? t("stored_files.details.captions.hide") : t("stored_files.details.captions.show") %><span class="sr-only"> <%= caption.label %></span>
+              <% end %>
+            <% end %>
+          <% when "failed" %>
+            <%= ui :badge, t("stored_files.details.captions.failed"), variant: :soft, tone: :danger %>
+          <% else %>
+            <%= ui :badge, t("stored_files.details.captions.preparing"), variant: :soft, tone: :neutral %>
+          <% end %>
+          <%= form_with url: stored_file_caption_path(signed_id, caption), method: :delete,
+                data: { focus_key: "captions", turbo_confirm: t("stored_files.details.captions.remove_confirm") } do %>
+            <%= ui :button, type: :submit, variant: :text, tone: :danger do %>
+              <%= t("stored_files.details.captions.remove") %><span class="sr-only"> <%= caption.label %></span>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= form_with url: stored_file_captions_path(signed_id), multipart: true, class: "mt-6 space-y-4", data: { focus_key: "captions" } do %>
+    <%= ui :form_field, id: "caption_language", label: t("stored_files.details.captions.language"), hint: t("stored_files.details.captions.language_hint") do |f| %>
+      <%= ui :select, name: "language", options: StoredFile::Captions::LANGUAGES, selected: I18n.locale.to_s, **f.input_attrs %>
+    <% end %>
+    <%= ui :form_field, id: "caption_file", label: t("stored_files.details.captions.file"), hint: t("stored_files.details.captions.file_hint") do |f| %>
+      <%= ui :file_input, name: "file", accept: ".srt,.vtt", **f.input_attrs %>
+    <% end %>
+    <%= ui :button, t("stored_files.details.captions.add"), type: :submit %>
+  <% end %>
+</section>

@@ -11,7 +11,7 @@ class StoredFile < ApplicationRecord
     "audio/wav" => "audio/x-wav", "audio/wave" => "audio/x-wav", "audio/x-wave" => "audio/x-wav", "audio/vnd.wave" => "audio/x-wav",
     "audio/aiff" => "audio/x-aiff", "audio/x-m4a" => "audio/mp4", "audio/m4a" => "audio/mp4", "audio/3gpp" => "audio/amr"
   }.freeze
-  # What the document upload route takes today; captions join it when a route and a cleaner exist for them.
+  # What a document or a slot takes; a caption belongs to a video, so it has a route of its own.
   UPLOAD_CONTENT_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + [ "application/pdf", SVG_CONTENT_TYPE ] + AUDIO_CONTENT_TYPES + VIDEO_CONTENT_TYPES).freeze
   CONTENT_TYPES_BY_KIND = {
     "image" => (ApplicationRecord::IMAGE_CONTENT_TYPES + [ SVG_CONTENT_TYPE ]).freeze,
@@ -20,7 +20,9 @@ class StoredFile < ApplicationRecord
     "video" => VIDEO_CONTENT_TYPES,
     "caption" => CAPTION_CONTENT_TYPES
   }.freeze
-  FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4].freeze
+  # The kinds the media tools clean.
+  RECORDING_KINDS = %w[audio video].freeze
+  FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4 text/vtt].freeze
   # The sized copy a document draws, and the editor with it.
   DOCUMENT_SIZE = 1280
   # Room over the largest upload for the nonce and tag the sealer adds.
@@ -36,7 +38,9 @@ class StoredFile < ApplicationRecord
 
   include Sealing
   include Processing
+  include Reprocessing
   include Poster
+  include Captions
   include Holding
   include Rehoming
   include ActionText::Attachable
@@ -135,9 +139,11 @@ class StoredFile < ApplicationRecord
     (file.attached? && file.content_type) || (upload.attached? && upload.content_type != Original::STORED_AS[:content_type] && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
   end
 
+  def recording? = kind.in?(RECORDING_KINDS)
+
   # [start, label] for each chapter a ready recording's player can seek to; a title joins only once its owner shows the chapters.
   def seekable_chapters
-    return [] unless state == "ready" && kind.in?(%w[audio video])
+    return [] unless state == "ready" && recording?
 
     titled = shown_details.include?("chapters")
     Array(details.to_h["chapters"]).filter_map do |chapter|
@@ -150,7 +156,7 @@ class StoredFile < ApplicationRecord
 
   # A player's poster, caption tracks and cover art, from its ready children in one query; a caption or a cover is drawn once its owner shows it.
   def player_children
-    ready = children.where(state: "ready").to_a
+    ready = children.where(state: "ready").order(:id).to_a
     shown = ->(child) { child.edits["shown"] == true }
     PlayerChildren.new(poster: ready.find { it.slot == "poster" }, captions: ready.select { it.kind == "caption" && shown.(it) },
                        cover: ready.find { it.slot == "cover" && shown.(it) })
