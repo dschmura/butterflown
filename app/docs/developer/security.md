@@ -49,6 +49,10 @@ in supersedes per window before the victim's link becomes untouchable.
 
 Sending an invitation requires a **proven** address: `User#can_invite?` is true only when the user holds an authentication whose `verified_at` is set. Every writer of that column got there by demonstrating control of the mailbox — clicking a signed link sent to it (`Authentication#verify!`, the magic-link callback) or a provider vouching for it (`OauthLink`, gated on `identity.email_verified?`) — or an operator vouching for an address they typed on the command line (`rails operators:grant`, the `:shared` seed's reasoning for its bootstrap owner; both create the row and never convert a pending one). One writer used to prove nothing: `Settings::PasswordsController#create` stamped `verified_at` on a freshly minted email authentication, and setting a password demonstrates control of the *session*, not of the address. That stamp is gone, which is what lets the predicate stay a simple existence check. The gate is only as strong as the weakest path that sets the column: if you add a `verified_at` writer, add it to the inventory in `spec/requests/can_invite_gate_spec.rb`.
 
+### Invitation submissions are limited
+
+One person can submit an invitation form 10 times in 3 minutes. The limit is declared once, in `InvitationSending`, with `scope: "invitation-sending"`, so the workspace, project, client and onboarding forms count into one budget per person; without the scope Rails would count each controller separately. A fifth invitation surface that includes the concern shares the budget. Resending has its own limit of the same size. One submission carries up to `Invitation::MAX_EMAILS_PER_SUBMISSION` addresses, so the ceiling is 200 invitation emails in 3 minutes from one account. Invitations have no per-recipient throttle: an address can hold one pending invitation for each workspace or project, so a sender with several projects can still mail it several times.
+
 ### Invitation blocks (decline-and-block)
 
 An invitee can stop an inviter's future invitations from reaching their
