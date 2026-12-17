@@ -33,7 +33,7 @@ The identity picker is a two-view component:
 | Source | How it works |
 |--------|-------------|
 | **Upload** | User selects an image and crops it. The cropped `avatar` is kept as an attachment, and the original as the user's sealed stored file |
-| **Gravatar** | Fetched from gravatar.com based on email hash. Only shown if a Gravatar exists (checked async via `CheckGravatarJob`) |
+| **Gravatar** | Fetched from gravatar.com based on email hash. Only shown if a Gravatar exists (checked async via `CheckGravatarJob`). An email change clears the answer at once and checks the new address. A check that gets no answer from Gravatar is tried five times in all and otherwise leaves the saved answer as it is, so a person whose check never gets through has no Gravatar option until their email next changes. |
 | **Initials** | Two-letter initials from first and last name, rendered on a colored circle |
 
 ### Storage
