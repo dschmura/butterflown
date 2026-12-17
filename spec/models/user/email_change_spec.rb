@@ -22,17 +22,18 @@ RSpec.describe User::EmailChange, type: :model do
       result = described_class.new(user).initiate!("notanemail")
 
       expect(result).to be false
+      expect(user.pending_email).to be_nil
       expect(user.reload.pending_email).to be_nil
     end
 
-    it "returns false when email is already taken" do
+    it "holds an address another account uses, like any other" do
       user = create(:user)
       create(:user, email_address: "taken@example.com")
 
       result = described_class.new(user).initiate!("taken@example.com")
 
-      expect(result).to be false
-      expect(user.reload.pending_email).to be_nil
+      expect(result).to be true
+      expect(user.reload.pending_email).to eq("taken@example.com")
     end
 
     it "returns false when email is same as current" do
@@ -169,6 +170,36 @@ RSpec.describe User::EmailChange, type: :model do
       result = described_class.new(user).confirm!(nil)
 
       expect(result).to be false
+    end
+
+    it "returns false and keeps the address when another account took it meanwhile" do
+      user = user_with_pending_change
+      token = user.pending_email_token
+      create(:user, email_address: "new@example.com")
+
+      result = described_class.new(user).confirm!(token)
+
+      expect(result).to be false
+      expect(user.reload.email_address).not_to eq("new@example.com")
+    end
+  end
+
+  describe "#address_free?" do
+    it "is true while no other account uses the pending address" do
+      user = create(:user)
+      change = described_class.new(user)
+      change.initiate!("new@example.com")
+
+      expect(change.address_free?).to be true
+    end
+
+    it "is false once another account uses it" do
+      user = create(:user)
+      change = described_class.new(user)
+      change.initiate!("new@example.com")
+      create(:user, email_address: "new@example.com")
+
+      expect(change.address_free?).to be false
     end
   end
 

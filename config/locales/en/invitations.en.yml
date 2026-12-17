@@ -1,6 +1,7 @@
 en:
   invitations:
     unverified_sender: "Verify your email address before sending invitations."
+    rate_limited: "Too many invitations in a few minutes. Wait a moment, then try again."
   invitation_mailer:
     invite:
       subject: "You've been invited to join %{app_name}"

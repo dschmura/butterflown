@@ -23,6 +23,10 @@ Email changes use a **two-email verification flow** to prevent account hijacking
 3. A **notification email** is sent to the *old* address so you know a change was requested.
 4. Click the verification link to confirm. The old email is replaced atomically.
 
+If the new address already belongs to an account, no link arrives there, and the page does not say so.
+
+You can ask for 5 changes in 3 minutes. One address is sent at most 3 links an hour, and each new request replaces the link in any earlier email.
+
 You can cancel a pending email change from the profile page at any time. If the token expires, simply request the change again.
 
 **Model method:** `User::EmailChange#initiate!(new_email)` sets the pending fields; the controller dispatches both mailers.

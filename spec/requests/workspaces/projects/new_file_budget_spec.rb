@@ -6,13 +6,6 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
 
   def writing_project = create(:project).tap { |project| sign_in(project.created_by) }
 
-  # The test cache keeps nothing, so the budget counts in a store of its own; stubbed after sign-in, so signing in spends nothing.
-  def count_new_files_in_memory
-    counts = ActiveSupport::Cache::MemoryStore.new
-    allow(Rails.cache).to receive(:increment) { |*args, **options| counts.increment(*args, **options) }
-    allow(Rails.cache).to receive(:decrement) { |*args, **options| counts.decrement(*args, **options) }
-  end
-
   def upload_into(project)
     post workspace_project_stored_file_uploads_path(project.workspace, project),
          params: { blob: { filename: "chart.jpg", byte_size: 1.kilobyte, checksum: OpenSSL::Digest::MD5.base64digest("photo bytes"), content_type: "image/jpeg" } }
@@ -35,7 +28,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
   it "refuses a save that copies one file after twenty uploads, copying and enqueuing nothing" do
     project = writing_project
     source = ready_elsewhere(project, 1)
-    count_new_files_in_memory
+    count_rate_limits_in_memory
     20.times { upload_into(project) }
     expect(response).to have_http_status(:ok)
     clear_enqueued_jobs
@@ -51,7 +44,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
   it "takes the uploads a save's copies leave: after fifteen copies, five uploads and no sixth" do
     project = writing_project
     sources = ready_elsewhere(project, 15)
-    count_new_files_in_memory
+    count_rate_limits_in_memory
 
     document = save_copying(project, sources)
     expect(document.stored_files.count).to eq(15)
@@ -66,7 +59,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
   it "gives back a refused save's files, so the last one left can still be copied" do
     project = writing_project
     sources = ready_elsewhere(project, 3)
-    count_new_files_in_memory
+    count_rate_limits_in_memory
     19.times { upload_into(project) }
 
     refused = save_copying(project, sources.take(2))
@@ -81,7 +74,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     project = writing_project
     sources = ready_elsewhere(project, 2)
     elsewhere = ready_stored_file(workspace: create(:workspace), holder: create(:document))
-    count_new_files_in_memory
+    count_rate_limits_in_memory
     19.times { upload_into(project) }
 
     refused = save_copying(project, [ sources.first, elsewhere ])
@@ -95,7 +88,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     project = writing_project
     limit = StoredFile::NewFileBudget::LIMIT
     sources = ready_elsewhere(project, limit - 1)
-    count_new_files_in_memory
+    count_rate_limits_in_memory
 
     refused = save_copying(project, sources, title: "")
     expect(response).to have_http_status(:unprocessable_entity)
@@ -111,7 +104,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
     not_ready = ready_elsewhere(project, 1).first
     not_ready.update_column(:state, "processing")
     sources = ready_elsewhere(project, limit - 2) << not_ready
-    count_new_files_in_memory
+    count_rate_limits_in_memory
 
     save_copying(project, sources)
     expect(response).to have_http_status(:unprocessable_entity)
@@ -123,7 +116,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
   it "frees the budget once three minutes have passed" do
     project = writing_project
     sources = ready_elsewhere(project, 2)
-    count_new_files_in_memory
+    count_rate_limits_in_memory
     first_upload = Time.current.change(usec: 0)
     travel_to(first_upload)
     20.times { upload_into(project) }
@@ -137,7 +130,7 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
 
   it "still refuses the twenty-first upload, answering as the upload route always has" do
     project = writing_project
-    count_new_files_in_memory
+    count_rate_limits_in_memory
 
     expect { 20.times { upload_into(project) } }.to change(StoredFile, :count).by(20)
     expect { upload_into(project) }.not_to change(StoredFile, :count)
