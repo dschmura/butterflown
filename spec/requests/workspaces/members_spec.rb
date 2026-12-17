@@ -566,13 +566,16 @@ RSpec.describe "Workspace Members", type: :request do
   end
 
   describe "DELETE last owner" do
-    it "returns redirect with alert when deactivating last owner" do
+    it "refuses a member holding every Owner permission, says why, and keeps the owner" do
       owner = create(:membership, :owner)
-      sign_in_as(add_member(owner.workspace, role: :admin))
+      every_owner_permission = create(:role, workspace: owner.workspace, permissions: Role.system_default!("owner").permissions)
+      sign_in_as(create(:membership, workspace: owner.workspace, role: every_owner_permission))
 
       delete workspace_member_path(owner.workspace, owner)
+
       expect(response).to redirect_to(workspace_members_path(owner.workspace))
-      expect(flash[:alert]).to be_present
+      expect(flash[:alert]).to eq(I18n.t("workspaces.members.destroy.cannot_deactivate_last_owner"))
+      expect(owner.reload).not_to be_discarded
     end
   end
 end
