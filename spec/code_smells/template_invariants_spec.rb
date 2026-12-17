@@ -974,6 +974,20 @@ RSpec.describe "Template invariants" do
       end
     end
 
+    it "gives every .trivyignore entry an exp: date Trivy can read, so the exception ends by itself" do
+      trivyignore = root.join(".trivyignore")
+      next unless File.exist?(trivyignore)
+
+      entries = File.readlines(trivyignore, chomp: true).grep(/\A(?:CVE|GHSA)-/)
+      undated = entries.reject do |entry|
+        date = entry[/\A\S+\s+exp:(\d{4}-\d{2}-\d{2})\z/, 1]
+        date && Date.valid_date?(*date.split("-").map(&:to_i))
+      end
+
+      expect(undated).to be_empty,
+        "each ID line needs `exp:YYYY-MM-DD` with a real date; Trivy ignores an entry with a bad date for ever:\n  #{undated.join("\n  ")}"
+    end
+
     it "fails the run on fixable HIGH/CRITICAL CVEs (the policy gate)" do
       trivy_step = scan_steps.find { |s| s["uses"].to_s.include?("trivy-action") }
       expect(trivy_step).not_to be_nil, "expected an aquasecurity/trivy-action scan step"
