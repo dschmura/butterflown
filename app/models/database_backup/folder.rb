@@ -4,9 +4,10 @@ class DatabaseBackup
   class Folder
     attr_reader :retention
 
-    def initialize(root, retention: 30.days, apart_from: nil)
+    def initialize(root, retention: 30.days, unreadable_retention: nil, apart_from: nil)
       @root = Pathname(root)
       @retention = retention
+      @unreadable_retention = unreadable_retention
       @apart_from = apart_from && Pathname(apart_from)
     end
 
@@ -26,6 +27,8 @@ class DatabaseBackup
     end
 
     def prune(prefix, keep:)
+      return if @unreadable_retention
+
       cutoff = retention.ago
       @root.glob("#{prefix}/*.tar.gz").each do |path|
         next if path == @root.join(keep)
@@ -35,13 +38,24 @@ class DatabaseBackup
     end
 
     def caveat
-      return unless @apart_from && @root.exist? && @root.stat.dev == @apart_from.stat.dev
-
-      "#{@root} is on the same disk as the database, so these backups won't survive losing that disk " \
-        "(is the backup drive mounted?)."
+      [ retention_caveat, same_disk_caveat ].compact.join(" ").presence
     end
 
     private
+      def retention_caveat
+        return unless @unreadable_retention
+
+        "BACKUP_RETENTION_DAYS is #{@unreadable_retention.inspect}, which isn't a whole number of days, 1 or more, " \
+          "so earlier backups are not being deleted. Set a number such as 30, or remove it to keep 30 days."
+      end
+
+      def same_disk_caveat
+        return unless @apart_from && @root.exist? && @root.stat.dev == @apart_from.stat.dev
+
+        "#{@root} is on the same disk as the database, so these backups won't survive losing that disk " \
+          "(is the backup drive mounted?)."
+      end
+
       def taken_at(path)
         Time.find_zone("UTC").strptime(path.basename(".tar.gz").to_s, "%Y-%m-%dT%H%M%SZ")
       end

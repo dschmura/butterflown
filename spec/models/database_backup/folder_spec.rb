@@ -98,4 +98,34 @@ RSpec.describe DatabaseBackup::Folder do
       expect(folder.caveat).to be_nil
     end
   end
+
+  it "prunes nothing when its retention couldn't be read" do
+    in_temporary_root do |root|
+      folder = described_class.new(root, retention: nil, unreadable_retention: "abc")
+      names = %w[2025-09-01T000000Z 2026-11-01T140005Z].map { |time| "backups/production/#{time}.tar.gz" }
+      names.each { |key| folder.upload(key, StringIO.new("x")) }
+
+      travel_to Time.utc(2026, 11, 1, 15) do
+        folder.prune("backups/production", keep: names.last)
+      end
+
+      expect(names.map { |key| root.join(key).exist? }).to eq([ true, true ])
+    end
+  end
+
+  it "says earlier backups aren't being deleted, why, and the fix" do
+    in_temporary_root do |root|
+      folder = described_class.new(root, retention: nil, unreadable_retention: "abc")
+
+      expect(folder.caveat).to include('BACKUP_RETENTION_DAYS is "abc"', "earlier backups are not being deleted", "remove it to keep 30 days")
+    end
+  end
+
+  it "says both things when the retention is unreadable and it shares the database's disk" do
+    in_temporary_root do |root|
+      folder = described_class.new(root, retention: nil, unreadable_retention: "0", apart_from: root)
+
+      expect(folder.caveat).to include('BACKUP_RETENTION_DAYS is "0"', "same disk as the database")
+    end
+  end
 end
