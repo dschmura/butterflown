@@ -32,10 +32,10 @@ Both take any of `image`, `pdf`, `audio` and `video`, and treat each kind as its
 The app has no API for files. If you build one, follow [APIs, Webhooks and MCP](/docs/developer/machine-clients) for the workspace and the signed-in user, then call the method the form's route calls:
 
 ```ruby
-keepsake = workspace.keepsakes.find(id)
-Pundit.authorize(user, keepsake, :update?)
-keepsake.replace_recording!(upload: io, uploader: user)   # one file
-keepsake.add_to_photos!(upload: io, uploader: user)       # a set
+listing = workspace.listings.find(id)
+Pundit.authorize(user, listing, :update?)
+listing.replace_recording!(upload: io, uploader: user)   # one file
+listing.add_to_photos!(upload: io, uploader: user)       # a set
 ```
 
 The model reads the kind from the bytes, seals the upload and starts the job. It does **not** do what the route does first, so do these yourself:
@@ -51,7 +51,7 @@ Rescue `HoldsFiles::WrongKind` for the wrong kind of file, and `ActiveRecord::Re
 A holder can keep one file in a named slot: a recording, a cover picture, a signed form. Three columns on `stored_files` say where a file sits in its holder: `slot` (a string, such as `"recording"`), and `position` and `label`, which only [a set of files](#a-set-of-files) uses. A file gets its slot only from `replace_<slot>!`, or from a set's `add_to_<slot>!`: `claim!` refuses a slotted file and `copy_for` gives none.
 
 ```ruby
-class Keepsake < ApplicationRecord
+class Listing < ApplicationRecord
   include HoldsFiles
 
   holds_file :recording, kinds: %i[audio video]
@@ -60,9 +60,9 @@ end
 
 `holds_file` gives the model three things, and the holder's other answers (who owns a file, who sees it) stay what they were:
 
-- **`Keepsake.recording_kinds`** is `[:audio, :video]`, the kinds the slot takes.
-- **`keepsake.replace_recording!(upload:, uploader:)`** reads what the bytes are (`StoredFile.content_type_of_bytes`, never the name or the browser's type). Bytes of a kind the slot does not take raise `HoldsFiles::WrongKind`, and nothing is stored. Otherwise it creates a `processing` stored file in the slot, held by the keepsake, uploaded by `uploader`, in the keepsake's `workspace` when it has one, and enqueues `StoredFile::ProcessJob`. Its upload is sealed before it is stored and marked analyzed, so no analyzer (libvips, ffprobe) opens the bytes in the caller's process: the job is the first to decode them. It answers that file. Its size is not checked here: a file within `StoredFiles.largest_size` (100 MB in the base) but over its kind's limit is stored, the job refuses it `too_large`, and the earlier ready file stays shown. The caller decides who may replace it, as for every holding verb.
-- **`keepsake.recording_file`** is the newest `ready` file in the slot, or, when none is ready, the newest file there (`processing` or `failed`), or nil. A replacement still processing never hides the file shown.
+- **`Listing.recording_kinds`** is `[:audio, :video]`, the kinds the slot takes.
+- **`listing.replace_recording!(upload:, uploader:)`** reads what the bytes are (`StoredFile.content_type_of_bytes`, never the name or the browser's type). Bytes of a kind the slot does not take raise `HoldsFiles::WrongKind`, and nothing is stored. Otherwise it creates a `processing` stored file in the slot, held by the listing, uploaded by `uploader`, in the listing's `workspace` when it has one, and enqueues `StoredFile::ProcessJob`. Its upload is sealed before it is stored and marked analyzed, so no analyzer (libvips, ffprobe) opens the bytes in the caller's process: the job is the first to decode them. It answers that file. Its size is not checked here: a file within `StoredFiles.largest_size` (100 MB in the base) but over its kind's limit is stored, the job refuses it `too_large`, and the earlier ready file stays shown. The caller decides who may replace it, as for every holding verb.
+- **`listing.recording_file`** is the newest `ready` file in the slot, or, when none is ready, the newest file there (`processing` or `failed`), or nil. A replacement still processing never hides the file shown.
 
 **Replaced only once the new file is ready.** The earlier file is not touched when a replacement arrives. When the job makes the new file `ready`, the same transaction releases every earlier file the holder has in that slot, with their children. A replacement the job refuses leaves the earlier file as it was. Of two replacements, the later one wins whichever is ready first: a file releases only files older than itself, so the earlier one, finishing second, releases nothing and is itself released when the later one is ready. Only slots a holder declares with `holds_file` work this way (`holds_one_file_in?(slot)`); a file in any other slot is never released by a newer one.
 
@@ -86,7 +86,7 @@ end
 A holder can also keep many files in a named slot, in an order the people who edit it choose: photos of an object, the pages of a letter. Nothing in the base app does yet; it is proven on the test-only `TestHolder` (`spec/support/test_holders.rb`).
 
 ```ruby
-class Keepsake < ApplicationRecord
+class Listing < ApplicationRecord
   include HoldsFiles
 
   holds_files :photos, kinds: %i[image], labels: %w[front back], limit: 12
@@ -95,9 +95,9 @@ end
 
 `labels:` and `limit:` are optional. Without `labels:` a file's label is any text, and without `limit:` there is no most. A slot is declared once, as a set or for one file; a second declaration raises `ArgumentError`. `holds_files` gives the model:
 
-- **`Keepsake.photos_kinds`** is `[:image]`, the kinds the set takes.
-- **`keepsake.photos_files`** is every file in the set, in its order and whatever its state. A page for readers draws the `ready` ones (`photos_files.where(state: "ready")`) and, as anywhere, asks `visible_to?` of each.
-- **`keepsake.add_to_photos!(upload:, uploader:, label: nil)`** adds one file at the end. It reads the kind from the bytes, seals the upload and enqueues the job as `replace_<slot>!` does, and raises `HoldsFiles::WrongKind` the same way. A file past the limit, or a label the set does not list, raises `ActiveRecord::RecordInvalid` and stores nothing. Files still processing and files that failed count towards the limit, since each is in the set until it is removed.
+- **`Listing.photos_kinds`** is `[:image]`, the kinds the set takes.
+- **`listing.photos_files`** is every file in the set, in its order and whatever its state. A page for readers draws the `ready` ones (`photos_files.where(state: "ready")`) and, as anywhere, asks `visible_to?` of each.
+- **`listing.add_to_photos!(upload:, uploader:, label: nil)`** adds one file at the end. It reads the kind from the bytes, seals the upload and enqueues the job as `replace_<slot>!` does, and raises `HoldsFiles::WrongKind` the same way. A file past the limit, or a label the set does not list, raises `ActiveRecord::RecordInvalid` and stores nothing. Files still processing and files that failed count towards the limit, since each is in the set until it is removed.
 
 Each file then has its own verbs, and the caller decides who may use them:
 
@@ -109,7 +109,7 @@ Each file then has its own verbs, and the caller decides who may use them:
 
 ### The set's routes and page
 
-One controller serves every set a record holds. It includes `ArrangesSet` (`app/controllers/concerns/arranges_set.rb`), which brings `UploadsToSlot` with it, and defines `slot_holder` in the same way. Draw its routes with the `holds_file_sets` concern, in place of `holds_files`: `resources(:keepsakes, only: []) { concerns :holds_file_sets, controller: "keepsake_files" }`.
+One controller serves every set a record holds. It includes `ArrangesSet` (`app/controllers/concerns/arranges_set.rb`), which brings `UploadsToSlot` with it, and defines `slot_holder` in the same way. Draw its routes with the `holds_file_sets` concern, in place of `holds_files`: `resources(:listings, only: []) { concerns :holds_file_sets, controller: "listing_files" }`.
 
 | Request | What it does |
 | --- | --- |
@@ -123,14 +123,14 @@ Every one asks `authorize holder, :update?`: whoever may edit the record may arr
 `stored_files/_set` draws the set for the people who may edit it: a list with each file's picture, state, label, "Move up", "Move down" and "Remove", then the form that adds one, or a sentence when the set is full. Every button works by keyboard, and focus stays in the set after each change.
 
 ```erb
-<%= render "stored_files/set", holder: @keepsake, slot: "photos", label: t(".photos"), accept: "image/*",
-      upload_url: keepsake_slot_upload_path(@keepsake, slot: "photos"),
-      file_url: ->(stored_file) { keepsake_slot_file_path(@keepsake, slot: "photos", id: stored_file.id) } %>
+<%= render "stored_files/set", holder: @listing, slot: "photos", label: t(".photos"), accept: "image/*",
+      upload_url: listing_slot_upload_path(@listing, slot: "photos"),
+      file_url: ->(stored_file) { listing_slot_file_path(@listing, slot: "photos", id: stored_file.id) } %>
 ```
 
 - **Who sees the pictures.** The list shows a picture only to someone its holder lets see the file, and by default that is its uploader alone. Answer `stored_file_visible_to?` on your model, or other editors see "File 2" with no picture.
 - **Names.** A file is named by its description, or "File 2" without one.
-- **Label names.** A label is stored as you declare it and shown through `human_attribute_name`, so translate it at `activerecord.attributes.keepsake/photos_labels.front`.
+- **Label names.** A label is stored as you declare it and shown through `human_attribute_name`, so translate it at `activerecord.attributes.listing/photos_labels.front`.
 
 ## Holding
 
