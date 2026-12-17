@@ -126,5 +126,15 @@ RSpec.describe "Passkeys", type: :system do
         .or(have_css("[role='status']",
           text: I18n.t("passkeys.client_errors.unsupported"), wait: 10))
     end
+
+    it "says so when challenges are refused, and leaves the email form usable" do
+      allow(Rails.cache).to receive(:increment).and_return(61)
+
+      visit new_session_path
+      click_button I18n.t("sessions.new.passkey_button")
+
+      expect(page).to have_css("[role='status']", text: I18n.t("sessions.create.rate_limited"))
+      expect(page).to have_field(I18n.t("sessions.new.email_label"))
+    end
   end
 end

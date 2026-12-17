@@ -12,6 +12,45 @@ RSpec.describe "Passkeys authentication ceremony", type: :request do
       body = response.parsed_body
       expect(body["challenge"]).to be_present
     end
+
+    it "refuses the sixty-first challenge from one address in three minutes and writes no row" do
+      count_rate_limits_in_memory
+      60.times { post passkeys_authentication_challenge_path }
+
+      expect { post passkeys_authentication_challenge_path }.not_to change(WebauthnChallenge, :count)
+
+      expect(response).to have_http_status(:too_many_requests)
+      expect(response.parsed_body["error"]).to eq(I18n.t("sessions.create.rate_limited"))
+    end
+
+    it "answers the sixtieth" do
+      count_rate_limits_in_memory
+      59.times { post passkeys_authentication_challenge_path }
+
+      post passkeys_authentication_challenge_path
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "counts each address separately" do
+      count_rate_limits_in_memory
+      60.times { post passkeys_authentication_challenge_path }
+
+      post passkeys_authentication_challenge_path, headers: { "REMOTE_ADDR" => "203.0.113.9" }
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "leaves the sign-in step its own ten attempts" do
+      count_rate_limits_in_memory
+      bad_payload = { id: "x", rawId: "x", type: "public-key",
+                      response: { clientDataJSON: "x", authenticatorData: "x", signature: "x" } }.to_json
+      11.times { post passkeys_authentication_challenge_path }
+
+      post passkeys_authentication_session_path, params: bad_payload, headers: { "CONTENT_TYPE" => "application/json" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
   end
 
   describe "POST /passkeys/authentication/session" do

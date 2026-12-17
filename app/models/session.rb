@@ -1,8 +1,10 @@
 class Session < ApplicationRecord
+  USER_AGENT_BYTES = 512
+
   belongs_to :user
 
   validates :ip_address, length: { maximum: 45 }, allow_nil: true
-  validates :user_agent, length: { maximum: 512 }, allow_nil: true
+  normalizes :user_agent, with: ->(value) { value.b.first(USER_AGENT_BYTES).force_encoding(Encoding::UTF_8).scrub("") }
 
   # A session is dead once it has been idle past the idle timeout OR has simply
   # existed past the absolute timeout. `last_active_at` is backfilled to now for

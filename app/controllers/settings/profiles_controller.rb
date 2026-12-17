@@ -6,6 +6,9 @@ module Settings
     # replaces the old current-password gate, which locked passwordless users
     # out of email changes entirely.
     before_action :require_reauthentication!, only: :update, if: :email_change_requested?
+    rate_limit to: 5, within: 3.minutes, only: :update, if: :email_change_requested?,
+      by: -> { Current.user&.id || request.remote_ip },
+      with: -> { redirect_to edit_settings_profile_path, alert: t("settings.profiles.update.rate_limited") }
 
     def edit
       @user = Current.user
@@ -44,7 +47,7 @@ module Settings
         AuthenticationMailer.email_change_notification(@user).deliver_later
         redirect_to edit_settings_profile_path, notice: t("settings.profiles.update.verification_sent", email: @user.pending_email)
       else
-        @user.errors.add(:email_address, t("settings.profiles.update.email_unchanged"))
+        @user.errors.add(:email_address, :invalid) if @user.errors.delete(:pending_email)
         render :edit, status: :unprocessable_entity
       end
     end
