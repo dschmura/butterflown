@@ -126,6 +126,7 @@ export default class extends Controller {
   // focused input) already dispatches the click that opens the dialog.
   markFilePickerOpen() {
     this._filePickerOpen = true
+    this.#clearError()
   }
 
   handleFileSelected(event) {
@@ -136,10 +137,12 @@ export default class extends Controller {
     const validTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"]
     if (!validTypes.includes(file.type)) {
       this.#showError(this.invalidTypeMessageValue)
+      event.target.value = ""
       return
     }
     if (file.size > 5 * 1024 * 1024) {
       this.#showError(this.fileTooLargeMessageValue)
+      event.target.value = ""
       return
     }
 

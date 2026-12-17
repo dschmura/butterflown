@@ -54,6 +54,18 @@ RSpec.describe "Identity picker errors", type: :system do
     find("dialog[open] [data-action='click->modal#close']").click
   end
 
+  def description_of(input_selector)
+    page.evaluate_script(<<~JS, input_selector)
+      document.getElementById(document.querySelector(arguments[0]).getAttribute("aria-describedby"))?.textContent.trim()
+    JS
+  end
+
+  def open_the_file_picker
+    page.execute_script(<<~JS)
+      document.querySelector("#identity-picker-hub input[type='file']").dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    JS
+  end
+
   it "shows why a file over 5 MB was refused in the hub, says it once, and clears it when a good file is chosen" do
     message = I18n.t("identity_picker.js.file_too_large")
     open_picker_for(create(:user))
@@ -64,6 +76,7 @@ RSpec.describe "Identity picker errors", type: :system do
     expect(page).to have_css(picker_error, text: message)
     expect(page).to have_css("#identity-picker-hub:not([hidden])")
     expect(live_regions_saying(message)).to eq(1)
+    expect(description_of("#identity-picker-hub input[type='file']")).to eq(message)
 
     attach_identity_picker_file(good_picture)
 
@@ -90,6 +103,7 @@ RSpec.describe "Identity picker errors", type: :system do
     expect(page).to have_css(picker_error, text: message)
     expect(page).to have_css("[data-identity-picker-target='cropSection']:not([hidden])")
     expect(live_regions_saying(message)).to eq(1)
+    expect(description_of("[data-identity-picker-target='cropSection'] input[type='file']")).to eq(message)
   end
 
   [ 422, 500 ].each do |status|
@@ -143,5 +157,23 @@ RSpec.describe "Identity picker errors", type: :system do
     open_identity_picker
 
     expect(page).to have_no_css(picker_error)
+  end
+
+  it "refuses the same file again, and says so again" do
+    message = I18n.t("identity_picker.js.file_too_large")
+    open_picker_for(create(:user))
+    choose_photo_source
+
+    with_oversized_picture do |path|
+      attach_identity_picker_file(path)
+      expect(page).to have_css(picker_error, text: message)
+
+      open_the_file_picker
+      expect(page).to have_no_css(picker_error)
+
+      attach_identity_picker_file(path)
+      expect(page).to have_css(picker_error, text: message)
+      expect(live_regions_saying(message)).to eq(1)
+    end
   end
 end
