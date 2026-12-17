@@ -47,6 +47,80 @@ RSpec.describe Document do
       )
     end
 
+    it "decides on a file that malformed writing names only on a later read" do
+      project = create(:project)
+      documents = [ document_in(project), document_in(project) ]
+      elsewhere = ready_stored_file(uploader: create(:user), workspace: create(:workspace), holder: document_in(create(:project)))
+      second_read = "<form><math><mtext></form><form><mglyph><style></math>"
+      fourth_read = "<form><mglyph><tr><form><mtext></form></style></math><form><math><mtext></math></form><math><mtext></form><form><math></math></form><form><mglyph><td><caption><style></mglyph></math>"
+
+      documents.zip([ second_read, fourth_read ]) { |document, opening| document.write(opening + figure(elsewhere.attachable_sgid), by: project.created_by, workspace: project.workspace) }
+
+      expect(documents.map { it.errors.details[:body] }).to all(eq([ { error: :file_from_another_workspace } ]))
+      expect(documents.map { it.reload.body.to_s }.join).not_to include(elsewhere.attachable_sgid)
+    end
+
+    it "stores writing that reads back as it was stored" do
+      project = create(:project)
+      document = document_in(project)
+
+      document.write("<form><math><mtext></form><form><mglyph><style></math><b>one</b></style></form><pre>\n\n\n\nputs 1</pre>", by: project.created_by, workspace: project.workspace)
+
+      stored = document.reload.body.body.to_html
+      expect(stored).to include("puts 1")
+      expect(ActionText::Content.new(stored).to_html).to eq(stored)
+    end
+
+    it "refuses writing that still changes after every read allowed" do
+      project = create(:project)
+      document = document_in(project)
+      stub_const("SettledRichText::READS", 1)
+
+      document.write("<p>Open <b>bold<div>words", by: project.created_by, workspace: project.workspace)
+
+      expect(document.errors.details[:body]).to eq([ { error: :unreadable } ])
+    end
+
+    it "refuses when a file's original is removed between deciding and copying" do
+      project = create(:project)
+      document = document_in(project)
+      allow(document).to receive(:copies_by_source).and_raise(StoredFile::Holding::OriginalRemoved)
+
+      document.write("<p>Text</p>", by: project.created_by, workspace: project.workspace)
+
+      expect(document.errors.details[:body]).to eq([ { error: :file_not_ready } ])
+    end
+
+    it "saves malformed writing that names the same files each time it is read" do
+      project = create(:project)
+      document = document_in(project)
+      upload = waiting_upload(uploader: project.created_by, workspace: project.workspace)
+
+      document.write("<p>Open <b>bold<div>#{figure(upload.attachable_sgid)}</p><pre>\n\n\n\n\nputs 1</pre>", by: project.created_by, workspace: project.workspace)
+
+      expect(document.errors).to be_empty
+      expect(upload.reload.holder).to eq(document)
+    end
+
+    it "drops an attachment that carries its own HTML and names no record" do
+      project = create(:project)
+      document = document_in(project)
+
+      document.write(%(<p>Text</p><action-text-attachment content-type="text/html" content="<b>own</b>"></action-text-attachment>), by: project.created_by, workspace: project.workspace)
+
+      expect(document.reload.body.body.to_html).to eq("<p>Text</p>")
+    end
+
+    it "stores a claimed node without HTML the browser put in it" do
+      project = create(:project)
+      document = document_in(project)
+      upload = waiting_upload(uploader: project.created_by, workspace: project.workspace)
+
+      document.write(figure(upload.attachable_sgid).sub("alt=", %(content="<b>own</b>" alt=)), by: project.created_by, workspace: project.workspace)
+
+      expect(stored_nodes(document).sole.to_h).not_to have_key("content")
+    end
+
     it "claims for a document this write saves for the first time" do
       project = create(:project)
       document = Document.new

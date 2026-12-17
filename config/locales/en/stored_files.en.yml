@@ -12,6 +12,7 @@ en:
               file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
               file_changed: "A file you added changed while you were saving. Reload the page and save again."
               file_pasted: "An image or PDF in this edit isn't part of the document as it was last saved. Remove it, or upload it here, then save again."
+              unreadable: "Some formatting in this text couldn't be read, so it was taken out. Check the text, then save again."
               new_files_spent: "Many images and PDFs were added in the last few minutes. Wait a few minutes, then save again."
               too_many_copies: "This edit adds more than %{count} images or PDFs from other documents. Add up to %{count} at a time, saving in between."
               videos_waiting: "You already have %{count} videos being prepared. Remove a video you added from another document, or save again once one of them is ready."
