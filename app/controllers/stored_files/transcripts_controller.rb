@@ -1,6 +1,10 @@
 module StoredFiles
   # See /docs/developer/files-captions.
   class TranscriptsController < ApplicationController
+    SAVES = 30
+
+    rate_limit to: SAVES, within: 3.minutes, by: -> { Current.user&.id || request.remote_ip }, only: :update,
+      with: -> { redirect_to details_path, status: :see_other, alert: t("stored_files.transcripts.update.too_often") }
     rescue_from Pundit::NotAuthorizedError, with: :not_found
 
     def update

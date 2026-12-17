@@ -24,6 +24,8 @@ en:
               not_sealed: "isn't encrypted, so it can't be stored."
             transcript:
               holds_media: "can hold only text. Remove the picture or file, then save again."
+              too_long: "is too long. Shorten it, then save again."
+              unreadable: "has formatting that couldn't be read. Paste it as plain text, then save again."
             base:
               label_unknown: "Pick one of the labels listed."
               set_full: "There are already %{count} files here, which is the most it can hold. Remove one, then add another."
@@ -165,6 +167,7 @@ en:
       update:
         filled: "The transcript now holds the words of those captions. Check it, since captions can leave things out."
         saved: "Transcript saved."
+        too_often: "You've saved many transcripts in the last few minutes. Wait a few minutes, then save again."
     details:
       captions:
         add: "Add captions"

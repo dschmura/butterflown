@@ -38,6 +38,33 @@ RSpec.describe "StoredFile transcripts", type: :model do
     expect(StoredFile.find(interview.id).transcript.to_plain_text).to eq("Kept")
   end
 
+  it "refuses a file that malformed text names only on a later read" do
+    interview = recording
+    hidden = %(<form><mglyph><tr><form><mtext></form></style></math><form><math><mtext></math></form><math><mtext></form><form><math></math></form><form><mglyph><td><caption><style></mglyph></math><action-text-attachment sgid="#{recording.attachable_sgid}"></action-text-attachment>)
+
+    expect { interview.write_transcript!(hidden, by: interview.uploader) }.to raise_error(ActiveRecord::RecordInvalid)
+
+    expect(interview.errors.details[:transcript]).to eq([ { error: :holds_media } ])
+  end
+
+  it "refuses text that still changes after every read allowed" do
+    interview = recording
+    stub_const("SettledRichText::READS", 1)
+
+    expect { interview.write_transcript!("<form><mglyph><tr><form><mtext></form></style></math><form><math><mtext></math></form><math><mtext></form><form><math></math></form><form><mglyph><td><caption><style></mglyph></math>", by: interview.uploader) }.to raise_error(ActiveRecord::RecordInvalid)
+
+    expect(interview.errors.details[:transcript]).to eq([ { error: :unreadable } ])
+  end
+
+  it "refuses text longer than the limit" do
+    interview = recording
+    stub_const("StoredFile::Transcript::LENGTH", 20)
+
+    expect { interview.write_transcript!("<p>#{"word " * 10}</p>", by: interview.uploader) }.to raise_error(ActiveRecord::RecordInvalid)
+
+    expect(interview.errors.details[:transcript]).to eq([ { error: :too_long } ])
+  end
+
   it "has none once its owner empties the editor, or while it holds only space" do
     interview = recording
     interview.write_transcript!("<p>Words</p>", by: interview.uploader)
@@ -53,6 +80,18 @@ RSpec.describe "StoredFile transcripts", type: :model do
     interview.write_transcript!("<p>Words</p>", by: interview.uploader)
 
     expect { interview.release! }.to change { ActionText::RichText.where(record_type: "StoredFile").count }.from(1).to(0)
+  end
+
+  it "fills no more paragraphs than the cap" do
+    video = recording(kind: "video")
+    vtt = "WEBVTT\n\n00:01.000 --> 00:02.000\n<v Ada>One\n\n00:02.000 --> 00:03.000\n<v Grace>Two\n\n00:03.000 --> 00:04.000\n<v Ada>Three\n"
+    perform_enqueued_jobs { video.replace_caption!(upload: StringIO.new(vtt), language: "en", by: video.uploader) }
+    stub_const("StoredFile::Transcript::PARAGRAPHS", 2)
+
+    video.fill_transcript!(video.captions.sole, by: video.uploader)
+
+    expect(video.transcript.to_plain_text).to include("One", "Two")
+    expect(video.transcript.to_plain_text).not_to include("Three")
   end
 
   it "fills from a video's captions: a paragraph for each speaker and after each pause, with the words alone" do

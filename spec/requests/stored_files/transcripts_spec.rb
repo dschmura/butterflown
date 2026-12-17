@@ -34,6 +34,18 @@ RSpec.describe "A recording's transcript", type: :request do
     expect(video.reload.transcript.to_plain_text).to eq("From captions")
   end
 
+  it "limits how often one person may save or fill one" do
+    interview = recording_of("audio")
+    sign_in(interview.uploader)
+    allow(Rails.cache).to receive(:increment).and_return(StoredFiles::TranscriptsController::SAVES + 1)
+
+    patch page_path(:transcript, interview), params: { stored_file: { transcript: "<p>Hello</p>" } }
+
+    expect(response).to redirect_to(page_path(:details, interview))
+    expect(flash[:alert]).to eq(I18n.t("stored_files.transcripts.update.too_often"))
+    expect(interview.reload.transcript?).to be(false)
+  end
+
   it "shows the page again with the reason and the typed text when the text holds a picture" do
     interview = recording_of("audio")
     sign_in(interview.uploader)
