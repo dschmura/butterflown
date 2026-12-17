@@ -25,4 +25,15 @@ RSpec.describe "Identity picker crop zoom", type: :system do
     expect(page).to have_css("[data-image-cropper-target='liveRegion']",
       exact_text: I18n.t("identity_picker.js.zoom_announce", percent: 173), visible: :all)
   end
+
+  it "leaves the zoom slider's value to the native control" do
+    sign_in_via_cookie(create(:user, :with_avatar))
+    visit edit_settings_profile_path
+    open_identity_picker
+    enter_crop_view
+
+    expect(page).to have_css("input[type='range'][data-image-cropper-target='slider'][aria-label]")
+    expect(page).to have_no_css("[data-image-cropper-target='slider'][aria-valuenow]")
+    expect(page).to have_no_css("[data-image-cropper-target='slider'][aria-valuemin], [data-image-cropper-target='slider'][aria-valuemax]")
+  end
 end
