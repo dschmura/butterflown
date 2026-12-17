@@ -12,6 +12,6 @@ class InvitationPolicy < ApplicationPolicy
   end
 
   def resend?
-    can?("manage_members")
+    can?("manage_members") && (record.role.nil? || may_grant?(record.role))
   end
 end

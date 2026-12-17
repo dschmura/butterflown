@@ -24,6 +24,60 @@ RSpec.describe AuthenticationMailer, type: :mailer do
     end
   end
 
+  describe "#email_change_verification" do
+    def user_changing_to(address)
+      create(:user).tap { |user| User::EmailChange.new(user).initiate!(address) }
+    end
+
+    it "sends the link to the pending address" do
+      user = user_changing_to("new@example.com")
+
+      described_class.email_change_verification(user).deliver_now
+
+      expect(ActionMailer::Base.deliveries.sole.to).to eq([ "new@example.com" ])
+    end
+
+    it "sends nothing when another account uses the address, and spends none of its budget" do
+      user = user_changing_to("new@example.com")
+      create(:user, email_address: "new@example.com")
+      allow(EmailRecipientThrottle).to receive(:allow!).and_call_original
+
+      described_class.email_change_verification(user).deliver_now
+
+      expect(ActionMailer::Base.deliveries).to be_empty
+      expect(EmailRecipientThrottle).not_to have_received(:allow!)
+    end
+
+    it "sends nothing when the change was cancelled before the job ran" do
+      user = user_changing_to("new@example.com")
+      User::EmailChange.new(user).cancel!
+
+      described_class.email_change_verification(user).deliver_now
+
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it "sends one address three links an hour" do
+      count_rate_limits_in_memory
+      users = Array.new(4) { user_changing_to("new@example.com") }
+
+      users.each { |user| described_class.email_change_verification(user).deliver_now }
+
+      expect(ActionMailer::Base.deliveries.size).to eq(3)
+    end
+  end
+
+  describe "#email_change_notification" do
+    it "sends nothing when the change was cancelled before the job ran" do
+      user = create(:user).tap { |u| User::EmailChange.new(u).initiate!("new@example.com") }
+      User::EmailChange.new(user).cancel!
+
+      described_class.email_change_notification(user).deliver_now
+
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+  end
+
   describe "#link_verification_email" do
     def google_link_mail
       user = create(:user, :no_authentications, first_name: "Alice", email_address: "alice@home.com")
