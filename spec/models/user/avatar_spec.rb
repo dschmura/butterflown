@@ -162,6 +162,22 @@ RSpec.describe User, type: :model do
         user.update!(first_name: "Updated")
       }.not_to have_enqueued_job(CheckGravatarJob)
     end
+
+    it "forgets the old address's Gravatar answer in the save that changes the address" do
+      user = create(:user, :with_gravatar)
+
+      user.update!(email_address: "new-#{SecureRandom.hex(4)}@example.com")
+
+      expect(user.reload.has_gravatar).to be false
+    end
+
+    it "keeps the Gravatar answer when something other than the address changes" do
+      user = create(:user, :with_gravatar)
+
+      user.update!(first_name: "Updated")
+
+      expect(user.reload.has_gravatar).to be true
+    end
   end
 
   describe "primary_color" do
