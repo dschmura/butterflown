@@ -55,6 +55,12 @@ RSpec.describe UI::AlertComponent, type: :component do
     expect(page).to have_css("div[data-slot='alert-description']", text: "Title can't be blank")
   end
 
+  it "takes a role for context that must not be announced, and is then no live region" do
+    render_inline(described_class.new(tone: :danger, role: :note, title: "Couldn't save"))
+
+    expect(page).to have_css("div[role='note'].bg-danger-surface:not([aria-live])", text: "Couldn't save")
+  end
+
   it "raises on an unknown tone in test" do
     expect { render_inline(described_class.new(tone: :bogus)) }
       .to raise_error(ArgumentError)
