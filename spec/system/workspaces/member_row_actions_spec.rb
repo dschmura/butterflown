@@ -114,14 +114,12 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     end
   end
 
-  # The alert twin of the notice: an admin may deactivate anyone, so the
-  # last-owner refusal is reachable without stubbing.
-  context "when an admin deactivates the last owner" do
+  context "when a member holding every Owner permission deactivates the last owner" do
     it "keeps the owner and shows the last-owner alert on the members page" do
       owner_membership, _member_membership = add_owner_and_member
-      admin = create(:user, first_name: "Adam", last_name: "Admin")
-      admin_membership = create(:membership, :admin, user: admin, workspace: owner_membership.workspace)
-      sign_in_and_visit_members(admin_membership)
+      workspace = owner_membership.workspace
+      every_owner_permission = create(:role, workspace: workspace, permissions: Role.system_default!("owner").permissions)
+      sign_in_and_visit_members(create(:membership, workspace: workspace, role: every_owner_permission))
 
       confirm_deactivate(owner_membership)
 
