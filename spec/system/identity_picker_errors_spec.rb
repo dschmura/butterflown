@@ -60,6 +60,21 @@ RSpec.describe "Identity picker errors", type: :system do
     JS
   end
 
+  def refuse_pictures_over(bytes)
+    config = StoredFiles.config.deep_dup.tap { it.image[:size] = bytes }
+    allow(StoredFiles).to receive(:config).and_return(config)
+  end
+
+  def too_large_reason(model, attribute)
+    ActiveModel::Error.new(model, attribute, :less_than_or_equal_to, count: "500 Bytes").full_message
+  end
+
+  def expect_the_reason_only_in_the_dialog(reason)
+    expect(page).to have_css("dialog[open] #{picker_error}", text: reason)
+    expect(live_regions_saying(reason)).to eq(1)
+    expect(page).to have_no_css("#toast-cards, #toast-pills", text: reason, visible: :all)
+  end
+
   def open_the_file_picker
     page.execute_script(<<~JS)
       document.querySelector("#identity-picker-hub input[type='file']").dispatchEvent(new MouseEvent("click", { bubbles: true }))
@@ -120,6 +135,33 @@ RSpec.describe "Identity picker errors", type: :system do
         expect(within_the_viewport?(picker_error)).to be true
       end
     end
+  end
+
+  it "shows the server's reason for refusing an avatar inside the dialog, and says it once" do
+    user = create(:user)
+    refuse_pictures_over(500)
+    open_picker_for(user)
+    choose_photo_source
+    upload_photo(good_picture)
+
+    click_button I18n.t("identity_picker.save_crop")
+
+    expect_the_reason_only_in_the_dialog(too_large_reason(user, :avatar_original))
+  end
+
+  it "shows the server's reason for refusing a workspace logo inside the dialog, and says it once" do
+    owner = create(:user)
+    workspace = create(:workspace)
+    create(:membership, :owner, user: owner, workspace: workspace)
+    refuse_pictures_over(500)
+    sign_in_via_cookie(owner)
+    visit edit_workspace_path(workspace)
+    open_identity_picker
+    upload_photo(good_picture)
+
+    click_button I18n.t("identity_picker.save_crop")
+
+    expect_the_reason_only_in_the_dialog(too_large_reason(workspace, :logo_original))
   end
 
   it "shows a save that never reached the server and clears it the moment the next save starts" do
