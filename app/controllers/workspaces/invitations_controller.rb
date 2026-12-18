@@ -5,7 +5,7 @@ module Workspaces
 
     def new
       authorize Invitation
-      @invitation = Invitation.new
+      @invitation = InvitationBatch.new(workspace: @workspace, invited_by: Current.user)
       @roles = assignable_roles_for(Invitation)
     end
 
@@ -29,12 +29,14 @@ module Workspaces
     private
 
     def create_email_invitations
-      role = @workspace.effective_roles.find(invitation_params[:role_id])
+      @invitation = InvitationBatch.new(workspace: @workspace, invited_by: Current.user,
+                                        **invitation_params.slice(:emails, :role_id).to_h.symbolize_keys)
+      role = @workspace.effective_roles.find(@invitation.role_id)
       authorize_role_grant!(Invitation, role)
 
       result = Invitation.bulk_invite!(
         workspace: @workspace,
-        emails: invitation_params[:emails],
+        emails: @invitation.emails,
         role: role,
         invited_by: Current.user
       )
