@@ -26,6 +26,8 @@ The identity picker is a two-view component:
 
 `Identity#apply` saves once, so the attachments, source, colour and (for a workspace) name all land or none do. It assigns attachments rather than calling `attach` on the persisted model, which would save midway. Switching away from the upload source purges both attachments permanently, and only after that save succeeds. Blank values count as absent, except a workspace `name`: a submitted blank rename fails validation instead of being ignored.
 
+The crop view saves with `fetch`, asking for JSON before a turbo stream. The save endpoints (`Settings::AvatarsController#update`, `WorkspacesController#update`) answer a refused save as JSON, `{ "error": "<reason>" }`, and everything else as a turbo stream. On a 422 the picker shows that reason in the dialog's own alert and announces it, and no toast is sent: the toast stack sits outside the modal dialog, and a second live region would announce the reason twice. Other failures keep the picker's general messages. Form submissions from the hub, which ask for a turbo stream, still get an error toast.
+
 ## User Avatars
 
 **Sources:** upload, gravatar, initials
@@ -33,7 +35,7 @@ The identity picker is a two-view component:
 | Source | How it works |
 |--------|-------------|
 | **Upload** | User selects an image and crops it. The cropped `avatar` is kept as an attachment, and the original as the user's sealed stored file |
-| **Gravatar** | Fetched from gravatar.com based on email hash. Only shown if a Gravatar exists (checked async via `CheckGravatarJob`). An email change clears the answer at once and checks the new address. A check that gets no answer from Gravatar is tried five times in all and otherwise leaves the saved answer as it is, so a person whose check never gets through has no Gravatar option until their email next changes. |
+| **Gravatar** | Fetched from gravatar.com based on email hash. Only shown if a Gravatar exists (checked async via `CheckGravatarJob`). An email change clears the answer at once and checks the new address. A check that gets no answer from Gravatar is tried five times in all and otherwise leaves the saved answer as it is, so a person whose check never gets through has no Gravatar option until their email next changes or an operator runs `rails users:recheck_gravatars`, which checks again everyone marked as having none. |
 | **Initials** | Two-letter initials from first and last name, rendered on a colored circle |
 
 ### Storage
@@ -98,8 +100,8 @@ The crop interface uses Cropper.js v2 with:
 ### Accessibility
 
 - Crop area has `role="application"` with keyboard handlers
-- Zoom slider is a native range input with an accessible name; it reports its own minimum, maximum and value
-- ARIA live regions announce crop readiness, reset, and zoom changes
+- Zoom slider is a native range input with an accessible name; it reports its own minimum and maximum, and speaks its value as the percentage shown beside it
+- ARIA live regions announce crop readiness, reset, and zoom changes made with the +/- keys
 - All interactive elements meet the 44px minimum touch target
 
 ## Re-Cropping

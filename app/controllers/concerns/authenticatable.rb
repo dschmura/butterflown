@@ -188,8 +188,8 @@ module Authenticatable
     end
 
     def sync_theme_cookie_to_preferences(user)
-      cookie_theme = cookies[:theme]
-      return unless cookie_theme.present? && %w[light dark system].include?(cookie_theme)
+      cookie_theme = cookies[:theme].presence_in(UserPreferences.themes.keys)
+      return unless cookie_theme
 
       preferences = user.preferences!
       preferences.update!(theme: cookie_theme) if preferences.theme != cookie_theme

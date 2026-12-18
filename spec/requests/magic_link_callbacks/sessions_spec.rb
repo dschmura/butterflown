@@ -99,6 +99,25 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
       expect(new_device_alerts.count).to eq(1)
     end
 
+    it "keeps an ordinary forwarded address on the session" do
+      user = create(:user)
+
+      post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)),
+        headers: { "X-Forwarded-For" => "203.0.113.7" }
+
+      expect(user.sessions.sole.ip_address).to eq("203.0.113.7")
+    end
+
+    it "signs in a forwarded address too long to keep, and keeps none" do
+      user = create(:user)
+
+      post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)),
+        headers: { "X-Forwarded-For" => "fe80::1%#{"a" * 80}" }
+
+      expect(response).to redirect_to(root_path)
+      expect(user.sessions.sole.ip_address).to be_nil
+    end
+
     it "names the device on the sessions page when the cut landed inside a character" do
       user = create(:user)
 

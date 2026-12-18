@@ -49,6 +49,7 @@ module Settings
         status = result.error == :source_unavailable ? :forbidden : :unprocessable_content
         respond_to do |format|
           format.turbo_stream { render turbo_stream: error_toast(message), status: status }
+          format.json { render json: { error: message }, status: status }
           format.html { redirect_to edit_settings_profile_path, alert: message }
         end
       end
