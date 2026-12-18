@@ -33,12 +33,10 @@ class Invitation < ApplicationRecord
         raise ActiveRecord::RecordNotUnique, "pending invitation already exists" if
           already_invited?(invitable: project, email: email, invited_by: invited_by)
 
-        invitation = create!(
-          invitable: project,
-          email: email,
-          client: true,
-          invited_by: invited_by
-        )
+        invitation = new(invitable: project, email: email, client: true, invited_by: invited_by)
+        invitation.validate!
+        count_recipient_send!(email: invitation.email, workspace: project.workspace)
+        invitation.save!
         InvitationMailer.with(invitation: invitation).invite_client.deliver_later
         invitation
       end

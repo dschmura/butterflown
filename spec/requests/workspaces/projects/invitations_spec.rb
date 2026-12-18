@@ -107,11 +107,6 @@ RSpec.describe "Project Invitations", type: :request do
     end
 
     describe "the limit for an address" do
-      def use_up_limit(email, workspace)
-        count_rate_limits_in_memory
-        3.times { EmailRecipientThrottle.allow!(email, kind: :invitation, workspace: workspace) }
-      end
-
       def invite(project, email)
         post workspace_project_invitations_path(project.workspace, project), params: {
           invitation: { email: email, project_role: "editor" }
@@ -120,7 +115,8 @@ RSpec.describe "Project Invitations", type: :request do
 
       it "refuses a new invitation once the address has had the limit" do
         project = signed_in_project_owner
-        use_up_limit("limited@example.com", project.workspace)
+        count_rate_limits_in_memory
+        use_up_invitation_limit("limited@example.com", project.workspace)
 
         expect { invite(project, "limited@example.com") }.not_to have_enqueued_mail
 
@@ -132,7 +128,8 @@ RSpec.describe "Project Invitations", type: :request do
       it "still refuses a duplicate first" do
         project = signed_in_project_owner
         create(:invitation, invitable: project, email: "twice@example.com", invited_by: project.created_by)
-        use_up_limit("twice@example.com", project.workspace)
+        count_rate_limits_in_memory
+        use_up_invitation_limit("twice@example.com", project.workspace)
 
         invite(project, "twice@example.com")
 
