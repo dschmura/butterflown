@@ -30,27 +30,33 @@ module Workspaces
 
     def create_email_invitations
       @invitation = InvitationBatch.new(workspace: @workspace, invited_by: Current.user,
-                                        **invitation_params.slice(:emails, :role_id).to_h.symbolize_keys)
+                                        **invitation_params.slice(:emails, :role_id, :existing, :confirmed_emails).to_h.symbolize_keys)
       role = @workspace.effective_roles.find(@invitation.role_id)
       authorize_role_grant!(Invitation, role)
+      return confirm_first if @invitation.needs_confirmation?
 
-      result = Invitation.bulk_invite!(
-        workspace: @workspace,
-        emails: @invitation.emails,
-        role: role,
-        invited_by: Current.user
-      )
+      choices = @invitation.resend? ? { existing: :resend, declined: :invite } : { existing: :skip, declined: :skip }
+      result = Invitation.bulk_invite!(workspace: @workspace, emails: @invitation.emails, role: role, invited_by: Current.user,
+                                       may_resend: ->(row) { policy(row).resend? }, **choices)
 
       notice = t("workspaces.invitations.create.sent", count: result[:sent])
       notice += " " + t("workspaces.invitations.create.not_sent", count: result[:skipped]) if result[:skipped].positive?
-      # The cap is never applied silently: a sender who pasted more addresses
-      # than we will take is told which ones went (D13).
-      if result[:over_limit]
-        notice += " " + t("workspaces.invitations.create.capped",
-                          cap: Invitation::MAX_EMAILS_PER_SUBMISSION)
+      result[:limited].each do |email|
+        notice += " " + t("workspaces.invitations.create.limited", email: email, count: Invitation.recipient_daily_limit)
       end
+      # The cap is never applied silently: a sender who pasted more addresses than we will take is told (D13).
+      notice += " " + t("workspaces.invitations.create.capped", cap: Invitation::MAX_EMAILS_PER_SUBMISSION) if result[:over_limit]
 
       redirect_to workspace_members_path(@workspace), notice: notice
+    end
+
+    def confirm_first
+      ActiveRecord::Associations::Preloader.new(records: @invitation.already_invited, associations: :role).call
+      @send_again, @cannot_send_again = @invitation.already_invited.partition { |row| policy(row).resend? }
+      confirming = @invitation.already_invited.map(&:email) + @invitation.declined
+      @new_address_count = (@invitation.addresses.grep(User::EMAIL_FORMAT).uniq - confirming).size
+      @roles = assignable_roles_for(Invitation)
+      render :new, status: :unprocessable_content
     end
 
     def create_magic_link
@@ -67,7 +73,7 @@ module Workspaces
     end
 
     def invitation_params
-      params.require(:invitation).permit(:emails, :role_id, :magic_link)
+      params.require(:invitation).permit(:emails, :role_id, :magic_link, :existing, confirmed_emails: [])
     end
   end
 end

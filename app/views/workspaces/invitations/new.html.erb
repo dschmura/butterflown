@@ -24,7 +24,58 @@
             { label: t("workspaces.invitations.new.role_label") },
             {} %>
 
-      <%= form.submit t("workspaces.invitations.new.submit") %>
+      <% if @send_again %>
+        <div data-slot="already-invited" role="group" tabindex="-1" autofocus aria-labelledby="already-invited-heading">
+          <%= render UI::AlertComponent.new(tone: :warning, role: :note) do |alert| %>
+            <% alert.with_alert_description do %>
+              <h2 id="already-invited-heading" class="font-semibold"><%= t("workspaces.invitations.confirm.heading") %></h2>
+              <p><%= t("workspaces.invitations.confirm.nothing_sent") %></p>
+              <% if @send_again.any? %>
+                <p><%= t("workspaces.invitations.confirm.invited_intro", days: Invitation::LIFETIME.in_days.to_i) %></p>
+                <ul class="list-disc pl-5">
+                  <% @send_again.each do |invitation| %>
+                    <li><%= t("workspaces.invitations.confirm.invited_item", email: invitation.email, role: invitation.role.name) %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+              <% if @invitation.declined.any? %>
+                <p><%= t("workspaces.invitations.confirm.declined_intro") %></p>
+                <ul class="list-disc pl-5">
+                  <% @invitation.declined.each do |email| %>
+                    <li><%= email %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+              <% if @cannot_send_again.any? %>
+                <p><%= t("workspaces.invitations.confirm.cannot_intro") %></p>
+                <ul class="list-disc pl-5">
+                  <% @cannot_send_again.each do |invitation| %>
+                    <li><%= invitation.email %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+            <% end %>
+          <% end %>
+        </div>
+
+        <% (@invitation.already_invited.map(&:email) + @invitation.declined).each do |email| %>
+          <%= hidden_field_tag "invitation[confirmed_emails][]", email, id: nil %>
+        <% end %>
+
+        <div class="flex flex-wrap gap-3">
+          <% sending_again = @send_again.size + @invitation.declined.size %>
+          <% if sending_again.positive? %>
+            <%= ui :button, (@new_address_count.positive? ? t("workspaces.invitations.confirm.include", count: sending_again) : t("workspaces.invitations.confirm.send_again")),
+                  type: :submit, name: "invitation[existing]", value: "resend" %>
+          <% end %>
+          <% if @new_address_count.positive? %>
+            <%= ui :button, t("workspaces.invitations.confirm.new_only", count: @new_address_count),
+                  type: :submit, name: "invitation[existing]", value: "skip", variant: :outline, tone: :neutral %>
+          <% end %>
+        </div>
+      <% else %>
+        <%= form.submit t("workspaces.invitations.new.submit") %>
+      <% end %>
     <% end %>
   <% else %>
     <p class="mt-8 text-text-body"><%= t("workspaces.invitations.new.no_assignable_roles") %></p>
