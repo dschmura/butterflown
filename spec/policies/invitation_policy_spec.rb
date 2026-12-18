@@ -89,7 +89,7 @@ RSpec.describe InvitationPolicy do
     end
   end
 
-  describe "#resend? and the invitation's role" do
+  describe "resending and revoking follow the invitation's role" do
     it "denies an admin resending an Owner invitation" do
       expect(resend_policy(:admin, invitation_role: "owner").resend?).to be(false)
     end
@@ -100,6 +100,18 @@ RSpec.describe InvitationPolicy do
 
     it "permits an owner to resend an Owner invitation" do
       expect(resend_policy(:owner, invitation_role: "owner").resend?).to be(true)
+    end
+
+    it "denies an admin revoking an Owner invitation" do
+      expect(resend_policy(:admin, invitation_role: "owner").destroy?).to be(false)
+    end
+
+    it "permits an admin to revoke a Member invitation" do
+      expect(resend_policy(:admin, invitation_role: "member").destroy?).to be(true)
+    end
+
+    it "permits an owner to revoke an Owner invitation" do
+      expect(resend_policy(:owner, invitation_role: "owner").destroy?).to be(true)
     end
 
     it "answers for an invitation with no role as it does for revoking it" do
