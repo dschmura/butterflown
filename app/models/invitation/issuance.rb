@@ -12,6 +12,14 @@ class Invitation < ApplicationRecord
     end
 
     class_methods do
+      def recipient_daily_limit = Rails.configuration.x.invitations.recipient_daily_limit
+
+      def count_recipient_send!(email:, workspace:)
+        raise RecipientLimitReached unless EmailRecipientThrottle.allow!(email, kind: :invitation, workspace: workspace)
+
+        true
+      end
+
       # `pending`, not `acceptable`: narrowing it reopens a blocked-vs-unblocked oracle (invariant I3).
       # See /docs/developer/security (Invitation blocks).
       def already_invited?(invitable:, email:, invited_by:)

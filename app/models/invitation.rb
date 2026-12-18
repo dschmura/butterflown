@@ -2,6 +2,7 @@ class Invitation < ApplicationRecord
   class NotAcceptable < StandardError; end
   # Subclasses NotAcceptable so boundary rescues keep working; callers that care can still tell a wrong address apart.
   class EmailMismatch < NotAcceptable; end
+  class RecipientLimitReached < StandardError; end
 
   belongs_to :invitable, polymorphic: true
   belongs_to :role, optional: true
@@ -61,12 +62,16 @@ class Invitation < ApplicationRecord
   end
 
   def resend!
+    while_still_pending! { rotate_token! }
+  end
+
+  def resend_and_deliver!
     while_still_pending! do
-      update!(
-        token: SecureRandom.urlsafe_base64(32),
-        expires_at: LIFETIME.from_now
-      )
+      self.class.count_recipient_send!(email: email, workspace: invitable)
+      rotate_token!
     end
+    InvitationMailer.with(invitation: self).invite.deliver_later
+    self
   end
 
   def acceptable? = pending? && !expired?
@@ -109,6 +114,10 @@ class Invitation < ApplicationRecord
       end
       yield
     end
+  end
+
+  def rotate_token!
+    update!(token: SecureRandom.urlsafe_base64(32), expires_at: LIFETIME.from_now)
   end
 
   def broadcast_target

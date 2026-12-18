@@ -2,6 +2,9 @@ en:
   invitations:
     unverified_sender: "Verify your email address before sending invitations."
     rate_limited: "Too many invitations in a few minutes. Wait a moment, then try again."
+    recipient_limit:
+      one: "That address has had %{count} invitation from this %{workspace} in the last 24 hours, the most allowed. Try again later."
+      other: "That address has had %{count} invitations from this %{workspace} in the last 24 hours, the most allowed. Try again later."
   invitation_mailer:
     invite:
       subject: "You've been invited to join %{app_name}"
