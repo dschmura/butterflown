@@ -102,6 +102,7 @@ class WorkspacesController < ApplicationController
     else
       respond_to do |format|
         format.turbo_stream { render turbo_stream: error_toast(result.error_message), status: :unprocessable_content }
+        format.json { render json: { error: result.error_message }, status: :unprocessable_content }
         format.html { render :edit, status: :unprocessable_content }
       end
     end

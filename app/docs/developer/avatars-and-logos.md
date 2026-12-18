@@ -26,6 +26,8 @@ The identity picker is a two-view component:
 
 `Identity#apply` saves once, so the attachments, source, colour and (for a workspace) name all land or none do. It assigns attachments rather than calling `attach` on the persisted model, which would save midway. Switching away from the upload source purges both attachments permanently, and only after that save succeeds. Blank values count as absent, except a workspace `name`: a submitted blank rename fails validation instead of being ignored.
 
+The crop view saves with `fetch`, asking for JSON before a turbo stream. The save endpoints (`Settings::AvatarsController#update`, `WorkspacesController#update`) answer a refused save as JSON, `{ "error": "<reason>" }`, and everything else as a turbo stream. On a 422 the picker shows that reason in the dialog's own alert and announces it, and no toast is sent: the toast stack sits outside the modal dialog, and a second live region would announce the reason twice. Other failures keep the picker's general messages. Form submissions from the hub, which ask for a turbo stream, still get an error toast.
+
 ## User Avatars
 
 **Sources:** upload, gravatar, initials
