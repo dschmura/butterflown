@@ -117,6 +117,10 @@ module IdentityPickerHelpers
     wait_for_crop_view
   end
 
+  def choose_in_crop_view(path)
+    find("[data-identity-picker-target='cropSection'] input[type='file']", visible: false).attach_file(path)
+  end
+
   # The src of the image the cropper is editing in crop view.
   def crop_view_image_src
     page.evaluate_script(

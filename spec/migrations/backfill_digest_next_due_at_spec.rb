@@ -17,10 +17,12 @@ RSpec.describe BackfillDigestNextDueAt do
   it "gives every existing row a due date within the next 24 hours" do
     rows = Array.new(3) { prefs_without_due_date }
 
-    run(:up)
+    freeze_time do
+      run(:up)
 
-    due = rows.map { |row| row.reload.digest_next_due_at }
-    expect(due).to all(be_between(Time.current, 24.hours.from_now))
+      due = rows.map { |row| row.reload.digest_next_due_at }
+      expect(due).to all(be_between(Time.current, 24.hours.from_now))
+    end
   end
 
   it "spreads the due dates instead of stamping one moment on every row" do
