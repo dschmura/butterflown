@@ -139,7 +139,9 @@ Invitation.where.not(suppressed_at: nil).update_all(suppressed_at: nil)
 ```
 
 ```bash
-bin/rails db:rollback
+bin/rails db:migrate:down:primary VERSION=20260831161319
 ```
+
+Name the database and the version, as here: this app has more than one database, so plain `db:rollback` refuses to run.
 
 This discards the record of which invitations were suppressed; the `invitation_blocks` rows go with the table, so nothing is left to re-derive it from. Take a database copy first if that matters.

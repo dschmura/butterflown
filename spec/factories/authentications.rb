@@ -19,13 +19,11 @@ FactoryBot.define do
     trait :google do
       provider { "google" }
       uid { generate(:google_uid) }
-      oauth_token { SecureRandom.hex(32) }
     end
 
     trait :github do
       provider { "github" }
       uid { generate(:github_uid) }
-      oauth_token { SecureRandom.hex(32) }
     end
 
     trait :verified do

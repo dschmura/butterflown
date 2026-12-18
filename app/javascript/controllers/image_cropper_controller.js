@@ -117,7 +117,7 @@ export default class extends Controller {
     const value = parseInt(this.sliderTarget.value, 10)
     const image = this._cropper.getCropperImage()
     const baseScale = this._baseTransform[0]
-    const targetScale = baseScale * Math.pow(3, value / 100)
+    const targetScale = baseScale * this.#zoomFactor(value)
 
     const newTransform = [...this._baseTransform]
     newTransform[0] = targetScale
@@ -128,7 +128,6 @@ export default class extends Controller {
     const canvas = this._cropper.getCropperCanvas()
     canvas.dispatchEvent(new CustomEvent("actionend", { bubbles: true }))
 
-    this._announceZoom(value)
     this._updateZoomPercent(value)
   }
 
@@ -220,19 +219,7 @@ export default class extends Controller {
       })
     }
 
-    // Capture base transform after image has fully settled into its
-    // auto-centered position. The first transform events fire during layout
-    // before centering completes — capturing too early gives wrong translate
-    // values that cause zoom jumps and broken reset.
-    const image = this._cropper.getCropperImage()
-    if (image) {
-      setTimeout(() => {
-        if (!this._baseTransform && this._cropper) {
-          const img = this._cropper.getCropperImage()
-          if (img) this._baseTransform = img.$getTransform()
-        }
-      }, 500)
-    }
+    this._readyOnceSettled(this._cropper)
 
     const selection = this._cropper.getCropperSelection()
     if (selection) {
@@ -243,20 +230,31 @@ export default class extends Controller {
     }
 
     this._initialized = true
-    this._publishReady(true)
 
     if (this.hasSliderTarget) {
       this.sliderTarget.value = 0
     }
     this._updateZoomPercent(0)
 
-    this._announceReady()
-
     // Dispatch initial cropChanged so the preview gets its first frame
     // Delay slightly to let Cropper.js finish laying out the selection
     setTimeout(() => {
       this.dispatch("cropChanged")
     }, 100)
+  }
+
+  // Transform events fire during layout before auto-centering ends; a base captured
+  // then has wrong translate values (zoom jumps, broken reset), so ready waits for it.
+  _readyOnceSettled(cropper) {
+    setTimeout(() => {
+      if (this._cropper !== cropper) return
+      const image = cropper.getCropperImage()
+      if (!image) return
+
+      this._baseTransform = image.$getTransform()
+      this._publishReady(true)
+      this._announceReady()
+    }, 500)
   }
 
   _cropperTemplate() {
@@ -315,15 +313,24 @@ export default class extends Controller {
   }
 
   _adjustZoom(delta) {
-    if (!this.hasSliderTarget) return
+    if (!this.hasSliderTarget || !this._baseTransform) return
     const current = parseInt(this.sliderTarget.value, 10)
     this.sliderTarget.value = Math.max(0, Math.min(100, current + delta))
     this.handleSlider()
+    this._announceZoom(this.sliderTarget.value)
+  }
+
+  #zoomFactor(sliderValue) {
+    return Math.pow(3, sliderValue / 100)
+  }
+
+  #zoomPercent(sliderValue) {
+    return Math.round(100 * this.#zoomFactor(sliderValue))
   }
 
   _announceZoom(value) {
     if (!this.hasLiveRegionTarget) return
-    const percent = Math.round(100 + value * 2)
+    const percent = this.#zoomPercent(value)
     const template = this.zoomAnnounceValue || "Zoom %{percent}%"
     this.liveRegionTarget.textContent = template.replace("%{percent}", percent)
   }
@@ -339,9 +346,9 @@ export default class extends Controller {
   }
 
   _updateZoomPercent(sliderValue) {
-    if (!this.hasZoomPercentTarget) return
-    const percent = Math.round(100 * Math.pow(3, sliderValue / 100))
-    this.zoomPercentTarget.textContent = `${percent}%`
+    const shown = `${this.#zoomPercent(sliderValue)}%`
+    if (this.hasZoomPercentTarget) this.zoomPercentTarget.textContent = shown
+    if (this.hasSliderTarget) this.sliderTarget.setAttribute("aria-valuetext", shown)
   }
 
   _updateDimensionBadge(selection) {

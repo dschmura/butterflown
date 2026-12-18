@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_16_140000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_17_210000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -86,9 +86,6 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_16_140000) do
     t.integer "user_id", null: false
     t.string "provider"
     t.string "uid"
-    t.string "oauth_token"
-    t.string "oauth_refresh_token"
-    t.datetime "oauth_expires_at"
     t.datetime "verified_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

@@ -46,6 +46,75 @@ RSpec.describe Session, type: :model do
     end
   end
 
+  describe "the user agent it keeps" do
+    it "shortens one that runs past 512 bytes" do
+      long = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) ".ljust(600, "x")
+
+      session = create(:user).sessions.create!(user_agent: long, ip_address: "127.0.0.1")
+
+      expect(session.reload.user_agent).to eq(long.first(512))
+    end
+
+    it "keeps one of exactly 512 bytes whole" do
+      exact = "Mozilla/5.0 ".ljust(512, "x")
+
+      session = create(:user).sessions.create!(user_agent: exact, ip_address: "127.0.0.1")
+
+      expect(session.reload.user_agent).to eq(exact)
+    end
+
+    it "drops the half character a cut leaves behind, so the device can still be named" do
+      raw_bytes = ("Mozilla/5.0 (Macintosh)" + "é" * 400).b
+
+      session = create(:user).sessions.create!(user_agent: raw_bytes, ip_address: "127.0.0.1")
+
+      expect(session.reload.user_agent).to be_valid_encoding
+      expect(session.user_agent.bytesize).to eq(511)
+      expect(session.device_label).to eq("macOS")
+    end
+
+    it "drops a byte that isn't UTF-8" do
+      session = create(:user).sessions.create!(user_agent: "Mozilla/5.0 (Macintosh) F\xFCchschen".b, ip_address: "127.0.0.1")
+
+      expect(session.reload.user_agent).to eq("Mozilla/5.0 (Macintosh) Fchschen")
+    end
+
+    it "keeps none as none" do
+      session = create(:user).sessions.create!(user_agent: nil, ip_address: "127.0.0.1")
+
+      expect(session.reload.user_agent).to be_nil
+      expect(session.device_label).to eq("Unknown device")
+    end
+  end
+
+  describe "the address it keeps" do
+    it "keeps an ordinary one unchanged" do
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: "2001:db8::7")
+
+      expect(session.reload.ip_address).to eq("2001:db8::7")
+    end
+
+    it "keeps one of exactly 45 characters" do
+      longest = "ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255"
+
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: longest)
+
+      expect(session.reload.ip_address).to eq(longest)
+    end
+
+    it "keeps none for one that runs past 45 characters" do
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: "fe80::1%#{"a" * 80}")
+
+      expect(session.reload.ip_address).to be_nil
+    end
+
+    it "keeps none for something that isn't an address" do
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: "not-an-address")
+
+      expect(session.reload.ip_address).to be_nil
+    end
+  end
+
   describe "#touch_last_active!" do
     it "does not write within the throttle window" do
       session = build_session(created_at: Time.current, last_active_at: Time.current)

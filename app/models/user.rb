@@ -64,7 +64,6 @@ class User < ApplicationRecord
   validates :last_name, presence: true, length: { maximum: 100 }
 
   validates :pending_email, format: { with: EMAIL_FORMAT }, allow_blank: true
-  validate :pending_email_not_taken, if: -> { pending_email.present? }
 
   # An avatar's original is its user's alone; everyone else sees the public avatar variant.
   def stored_file_visible_to?(user, _stored_file) = user == self
@@ -167,13 +166,5 @@ class User < ApplicationRecord
     webauthn_handle
   rescue ActiveRecord::RecordNotUnique
     reload.webauthn_handle
-  end
-
-  private
-
-  def pending_email_not_taken
-    if User.where.not(id: id).exists?(email_address: pending_email)
-      errors.add(:pending_email, :taken)
-    end
   end
 end
