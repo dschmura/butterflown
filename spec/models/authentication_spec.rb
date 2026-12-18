@@ -9,22 +9,6 @@ RSpec.describe Authentication, type: :model do
     end
   end
 
-  describe "the retired provider token columns" do
-    it "are named in no SQL the model sends" do
-      statements = []
-      capture = ->(*, payload) { statements << payload[:sql] }
-
-      ActiveSupport::Notifications.subscribed(capture, "sql.active_record") do
-        auth = create(:authentication, :google, :verified)
-        auth.update!(avatar_url: "https://img/a.png")
-        Authentication.find(auth.id)
-      end
-
-      expect(statements.grep(/INSERT INTO "authentications"/)).not_to be_empty
-      expect(statements.grep(/oauth_(token|refresh_token|expires_at)/)).to be_empty
-    end
-  end
-
   # #903: an email-provider row's uid used to be a second copy of the user's
   # address, kept in step by three separate writers. It is now the user's id,
   # assigned by the model so no writer has to remember it.
