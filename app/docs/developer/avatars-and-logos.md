@@ -98,8 +98,8 @@ The crop interface uses Cropper.js v2 with:
 ### Accessibility
 
 - Crop area has `role="application"` with keyboard handlers
-- Zoom slider is a native range input with an accessible name; it reports its own minimum, maximum and value
-- ARIA live regions announce crop readiness, reset, and zoom changes
+- Zoom slider is a native range input with an accessible name; it reports its own minimum and maximum, and speaks its value as the percentage shown beside it
+- ARIA live regions announce crop readiness, reset, and zoom changes made with the +/- keys
 - All interactive elements meet the 44px minimum touch target
 
 ## Re-Cropping

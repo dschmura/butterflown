@@ -128,7 +128,6 @@ export default class extends Controller {
     const canvas = this._cropper.getCropperCanvas()
     canvas.dispatchEvent(new CustomEvent("actionend", { bubbles: true }))
 
-    this._announceZoom(value)
     this._updateZoomPercent(value)
   }
 
@@ -314,10 +313,11 @@ export default class extends Controller {
   }
 
   _adjustZoom(delta) {
-    if (!this.hasSliderTarget) return
+    if (!this.hasSliderTarget || !this._baseTransform) return
     const current = parseInt(this.sliderTarget.value, 10)
     this.sliderTarget.value = Math.max(0, Math.min(100, current + delta))
     this.handleSlider()
+    this._announceZoom(this.sliderTarget.value)
   }
 
   #zoomFactor(sliderValue) {
@@ -346,9 +346,9 @@ export default class extends Controller {
   }
 
   _updateZoomPercent(sliderValue) {
-    if (!this.hasZoomPercentTarget) return
-    const percent = this.#zoomPercent(sliderValue)
-    this.zoomPercentTarget.textContent = `${percent}%`
+    const shown = `${this.#zoomPercent(sliderValue)}%`
+    if (this.hasZoomPercentTarget) this.zoomPercentTarget.textContent = shown
+    if (this.hasSliderTarget) this.sliderTarget.setAttribute("aria-valuetext", shown)
   }
 
   _updateDimensionBadge(selection) {
