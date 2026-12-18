@@ -20,6 +20,15 @@ RSpec.describe "Settings::Sessions", type: :request do
       expect(response.body).to include(I18n.t("settings.sessions.index.current_device"))
     end
 
+    it "shows a device that kept no address by when it was last active alone" do
+      user = signed_in_user
+      current_session_of(user).update_columns(ip_address: nil)
+
+      get settings_sessions_path
+
+      expect(Capybara.string(response.body)).to have_css("p", exact_text: I18n.t("settings.sessions.index.last_active", time: "less than a minute"), normalize_ws: true)
+    end
+
     it "excludes expired sessions" do
       user = signed_in_user
       stale = user.sessions.create!(user_agent: "Old", ip_address: "10.0.0.9")

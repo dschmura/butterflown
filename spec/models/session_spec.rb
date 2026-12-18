@@ -87,6 +87,34 @@ RSpec.describe Session, type: :model do
     end
   end
 
+  describe "the address it keeps" do
+    it "keeps an ordinary one unchanged" do
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: "2001:db8::7")
+
+      expect(session.reload.ip_address).to eq("2001:db8::7")
+    end
+
+    it "keeps one of exactly 45 characters" do
+      longest = "ffff:ffff:ffff:ffff:ffff:ffff:255.255.255.255"
+
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: longest)
+
+      expect(session.reload.ip_address).to eq(longest)
+    end
+
+    it "keeps none for one that runs past 45 characters" do
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: "fe80::1%#{"a" * 80}")
+
+      expect(session.reload.ip_address).to be_nil
+    end
+
+    it "keeps none for something that isn't an address" do
+      session = create(:user).sessions.create!(user_agent: "test", ip_address: "not-an-address")
+
+      expect(session.reload.ip_address).to be_nil
+    end
+  end
+
   describe "#touch_last_active!" do
     it "does not write within the throttle window" do
       session = build_session(created_at: Time.current, last_active_at: Time.current)
