@@ -1,6 +1,4 @@
 class Authentication < ApplicationRecord
-  self.ignored_columns += %w[oauth_token oauth_refresh_token oauth_expires_at] # unused; dropped by a later migration
-
   belongs_to :user
 
   enum :provider, { email: "email", google: "google", github: "github" }
