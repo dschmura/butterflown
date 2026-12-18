@@ -63,6 +63,9 @@ module ModelrailsBase
     config.x.signup.access_requests = ENV.fetch("ACCESS_REQUESTS", "off")
     config.x.code_of_conduct.required = ENV.fetch("CODE_OF_CONDUCT", "off")
 
+    # Invitation emails one workspace may send one address in 24 hours. See /docs/developer/security.
+    config.x.invitations.recipient_daily_limit = 3
+
     # Off by default: the template avoids storing passwords. See /docs/developer/security (Password sign-in).
     config.x.authentication.passwords = ENV.fetch("AUTH_PASSWORDS", "disabled").to_sym
 

@@ -34,8 +34,10 @@ emails.
 
 `EmailRecipientThrottle` (`app/lib/email_recipient_throttle.rb`) closes that
 gap by gating on the **recipient** address: at most 3 sends per recipient per
-kind per hour by default. The policy lives in the module, not at call sites —
-tighten or loosen it there. The counter lives in `Rails.cache` (Solid Cache),
+kind per hour by default. The window is fixed, not sliding: it starts at the
+first counted send and the counter clears when it ends, so later sends do not
+extend it. Every attempt is counted, including a refused one. The policy lives
+in the module, not at call sites — tighten or loosen it there. The counter lives in `Rails.cache` (Solid Cache),
 keyed by SHA-256 of the canonical email plus the kind; buckets are independent
 per kind, so a flood of one email type doesn't suppress legitimate sends of
 another. The throttle is **fail-open**: if the cache backend can't increment,
@@ -50,6 +52,31 @@ matches the 15-minute token expiry: a throttled-out user is never stranded
 longer than their newest link's lifetime, and an attacker gets at most the cap
 in supersedes per window before the victim's link becomes untouchable.
 
+Invitations use kind `:invitation`, the one kind keyed by workspace as well
+as address: one workspace can send one address at most
+`config.x.invitations.recipient_daily_limit` invitation emails (3, set in
+`config/application.rb` and checked at boot by
+`config/initializers/invitations.rb`) in 24 hours from the first counted send.
+Every invitation email the app tries to send from that workspace counts, by
+any path: the invite form (new or sent again), the Resend button, and the
+project and client forms. Magic-link invitations never count.
+`Invitation.count_recipient_send!` is the one place that counts, after
+authorization and the still-pending check and before any row changes; a
+refusal raises `Invitation::RecipientLimitReached`, which the controllers turn
+into a message naming the limit. What the limit accepts:
+
+- Any manager of the workspace spends the workspace's budget for an address,
+  so one manager's sends can use up another's.
+- One address can still get 3 from each workspace it is invited to.
+- A failing or evicted cache turns the limit off (fail-open, as above).
+- Inviting past another inviter's ghost leaves two rows for that address in
+  the members list, as before.
+- The invite form's warning tells every manager that an address declined, and
+  that an invitation they can't otherwise see (another inviter's ghost, or an
+  expired one) exists.
+- A new invitation that loses a create race after counting
+  spends one unit and sends nothing.
+
 Email changes use kind `:email_change` with the default of 3 an hour, checked
 inside `AuthenticationMailer#email_change_verification` at send time. Two
 things stay open. One account can still ask for 100 changes an hour, to 100
@@ -62,7 +89,7 @@ Sending an invitation requires a **proven** address: `User#can_invite?` is true 
 
 ### Invitation submissions are limited
 
-One person can submit an invitation form 10 times in 3 minutes. The limit is declared once, in `InvitationSending`, with `scope: "invitation-sending"`, so the workspace, project, client and onboarding forms count into one budget per person; without the scope Rails would count each controller separately. A fifth invitation surface that includes the concern shares the budget. Resending has its own limit of the same size. One submission carries up to `Invitation::MAX_EMAILS_PER_SUBMISSION` addresses, so the ceiling is 200 invitation emails in 3 minutes from one account. Invitations have no per-recipient throttle: an address can hold one pending invitation for each workspace or project, so a sender with several projects can still mail it several times.
+One person can submit an invitation form 10 times in 3 minutes. The limit is declared once, in `InvitationSending`, with `scope: "invitation-sending"`, so the workspace, project, client and onboarding forms count into one budget per person; without the scope Rails would count each controller separately. A fifth invitation surface that includes the concern shares the budget. Resending has its own limit of the same size. One submission carries up to `Invitation::MAX_EMAILS_PER_SUBMISSION` addresses, so the ceiling is 200 invitation emails in 3 minutes from one account. Each address is also limited to 3 invitation emails from one workspace in 24 hours, whichever form or button sends them; see [Per-Recipient Email Throttle](#per-recipient-email-throttle).
 
 ### Invitation blocks (decline-and-block)
 
@@ -116,11 +143,11 @@ number, so the numbers live here:
   in the members index; resend produces the same confirmation as a live
   invitation; and no activity row the inviter can read is written by
   suppression or by block creation. `bulk_invite!`'s counters stay symmetric
-  with the unblocked case: re-inviting an address that already has a pending
-  invitation counts `skipped` whether or not a block exists. The two paths get
-  there differently — an unblocked duplicate is caught by the pending-address
-  check, a blocked one collides with its own ghost in the index — but neither
-  creates a record, so neither can be told apart by the count. The single-create
+  with the unblocked case: `Invitation.already_invited_in` finds any pending
+  row for the address, live or any inviter's ghost, so re-inviting it counts
+  `skipped` unless the sender confirms sending again, and `sent` when they do,
+  whether or not a block exists. A create that collides with a ghost in the
+  index counts `skipped` too, so no count tells a block apart. The single-create
   paths (`Invitation.invite_client!`, `Workspaces::Projects::InvitationsController#create`)
   reach the same symmetry through `Invitation.already_invited?`, which refuses a
   re-invite when a *pending* row exists that is either unsuppressed (from any
@@ -129,7 +156,13 @@ number, so the numbers live here:
   an expired pending row still holds the live slot, so a narrower pre-check
   would let a blocked re-invite succeed where an unblocked one is refused, once
   the first invitation ages out. Matched, both cases get the identical "already
-  has a pending invitation" flash.
+  has a pending invitation" flash. The workspace invite form treats the
+  sender's own ghost exactly as a live row: the same warning, the same
+  send-again, the same flash, the same limit refusal. The limit is counted
+  before the mailer's suppression guard, so a blocked address spends the same
+  budget as an open one. The form's "declined" warning reads invitation
+  statuses only, never `InvitationBlock`, so a declined-and-blocked address
+  reads as a plain decline.
 - **I4 — `suppressed_at` has exactly three writers, all callback-free.**
   Create-time on the bulk path (create attributes), retroactively at block
   creation (`update_column`), and the mailer guard (`update_column`) — never a

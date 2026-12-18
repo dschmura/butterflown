@@ -106,6 +106,37 @@ RSpec.describe "Project Invitations", type: :request do
       end
     end
 
+    describe "the limit for an address" do
+      def invite(project, email)
+        post workspace_project_invitations_path(project.workspace, project), params: {
+          invitation: { email: email, project_role: "editor" }
+        }
+      end
+
+      it "refuses a new invitation once the address has had the limit" do
+        project = signed_in_project_owner
+        count_rate_limits_in_memory
+        use_up_invitation_limit("limited@example.com", project.workspace)
+
+        expect { invite(project, "limited@example.com") }.not_to have_enqueued_mail
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq(I18n.t("invitations.recipient_limit", count: 3))
+        expect(Invitation.where(email: "limited@example.com")).to be_empty
+      end
+
+      it "still refuses a duplicate first" do
+        project = signed_in_project_owner
+        create(:invitation, invitable: project, email: "twice@example.com", invited_by: project.created_by)
+        count_rate_limits_in_memory
+        use_up_invitation_limit("twice@example.com", project.workspace)
+
+        invite(project, "twice@example.com")
+
+        expect(flash[:alert]).to eq(I18n.t("workspaces.projects.invitations.create.already_invited"))
+      end
+    end
+
     describe "accepting a project invitation" do
       def invite_invitee(project, email: "invitee@example.com")
         viewer_role = Role.system_default!("viewer")

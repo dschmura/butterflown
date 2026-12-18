@@ -12,15 +12,15 @@ module Workspaces
       def create
         invitation = @workspace.invitations.find(params[:invitation_id])
         authorize invitation, :resend?
-        invitation.resend!
         if invitation.magic_link?
+          invitation.resend!
           redirect_to workspace_members_path(@workspace),
             notice: t(".magic_link_refreshed"),
             flash: { magic_link_url: accept_invitation_url(token: invitation.token) }
         else
           # Invitee email path is unconditional — the dedup sentinel only
           # gates the in-app confirmation surface for the inviter.
-          InvitationMailer.with(invitation: invitation).invite.deliver_later
+          invitation.resend_and_deliver!
 
           # Branch the flash on the sentinel return from
           # ApplicationNotifier#deliver. :delivered means the in-app
@@ -45,6 +45,9 @@ module Workspaces
           notice_key = (result == :deduplicated) ? ".recently_sent" : ".resent"
           redirect_to workspace_members_path(@workspace), notice: t(notice_key)
         end
+      rescue Invitation::RecipientLimitReached
+        redirect_to workspace_members_path(@workspace),
+          alert: t("invitations.recipient_limit", count: Invitation.recipient_daily_limit)
       end
     end
   end
