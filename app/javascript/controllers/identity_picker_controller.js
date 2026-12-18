@@ -176,15 +176,15 @@ export default class extends Controller {
       formData.append("avatar_source", "upload")
       formData.append("crop_coordinates", JSON.stringify(coordinates))
 
+      // The save endpoints answer a refusal as JSON ({ error }) and everything else as a turbo stream.
       const response = await fetch(this.formUrlValue, {
         method: "PATCH",
-        headers: { "Accept": "text/vnd.turbo-stream.html" },
+        headers: { "Accept": "application/json, text/vnd.turbo-stream.html" },
         body: formData
       })
 
       if (response.status === 422) {
-        Turbo.renderStreamMessage(await response.text())
-        this.#showError(this.uploadFailedMessageValue)
+        this.#showError(await this.#refusalReason(response) || this.uploadFailedMessageValue)
         return
       }
       if (!response.ok) {
@@ -309,6 +309,14 @@ export default class extends Controller {
       this.errorTarget.scrollIntoView({ block: "nearest" })
     }
     this._announce(message)
+  }
+
+  async #refusalReason(response) {
+    try {
+      return (await response.json()).error
+    } catch {
+      return null
+    }
   }
 
   #clearError() {
