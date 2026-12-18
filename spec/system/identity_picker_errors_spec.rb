@@ -42,10 +42,6 @@ RSpec.describe "Identity picker errors", type: :system do
     JS
   end
 
-  def choose_in_crop_view(path)
-    find("[data-identity-picker-target='cropSection'] input[type='file']", visible: false).attach_file(path)
-  end
-
   def answer_saves_with
     cdp_intercept(%r{/settings/avatar}) { |request| request.method == "PATCH" ? yield(request) : request.continue }
   end
