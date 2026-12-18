@@ -4,6 +4,17 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.18-2
+
+### Fixed
+
+- The picture picker now shows, inside the dialog, why the server refused a picture.
+- The picture picker's animated-GIF warning now looks like the app's other alerts.
+- `bin/rails users:recheck_gravatars` checks Gravatar again for everyone marked as having none. Run it once after upgrading, so people whose check timed out before v2026.12.17-4 get their Gravatar option back.
+- Signing in no longer fails when a forwarded address is too long to store; the session keeps no address instead.
+- A theme cookie holding anything but light, dark or system is ignored instead of failing pages and sign-in.
+- The crop view's zoom slider tells a screen reader the percentage it shows, and zooming works from the moment the crop view says it is ready.
+
 ## v2026.12.18
 
 ### Removed
