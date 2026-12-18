@@ -21,6 +21,7 @@ linked section has the details.
 | Asking for access | Off: an invite-only instance has no request form | `ACCESS_REQUESTS: "on"` under `env.clear` in `config/deploy.yml`; needs `invite_only` sign-up | [Access requests](users-and-workspaces#access-requests) |
 | Code of conduct | Off: nobody is asked to agree to anything | `CODE_OF_CONDUCT: "on"` under `env.clear` in `config/deploy.yml`; make the words yours first | [Code of conduct](users-and-workspaces#code-of-conduct) |
 | Password sign-in | Off: the password routes aren't drawn | `AUTH_PASSWORDS: enabled` | [Password sign-in](security#password-sign-in) |
+| Invitations to one address | 3 emails from one workspace in 24 hours | `config.x.invitations.recipient_daily_limit` in `config/application.rb`, a whole number of at least 1 | [Per-recipient email throttle](security#per-recipient-email-throttle) |
 
 ## Where it runs
 
