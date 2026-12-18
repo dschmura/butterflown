@@ -26,6 +26,26 @@ RSpec.describe "Identity picker crop zoom", type: :system do
       exact_text: I18n.t("identity_picker.js.zoom_announce", percent: 173), visible: :all)
   end
 
+  it "zooms the image on the first slider move once the crop view is ready" do
+    sign_in_via_cookie(create(:user, :with_avatar))
+    visit edit_settings_profile_path
+    open_identity_picker
+    enter_crop_view
+
+    scales = page.evaluate_script(<<~JS)
+      (() => {
+        const scale = () => new DOMMatrix(getComputedStyle(document.querySelector("cropper-image")).transform).a
+        const before = scale()
+        const slider = document.querySelector("[data-image-cropper-target='slider']")
+        slider.value = 50
+        slider.dispatchEvent(new Event("input", { bubbles: true }))
+        return [before, scale()]
+      })()
+    JS
+
+    expect(scales.last / scales.first).to be_within(0.01).of(Math.sqrt(3))
+  end
+
   it "leaves the zoom slider's value to the native control" do
     sign_in_via_cookie(create(:user, :with_avatar))
     visit edit_settings_profile_path

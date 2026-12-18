@@ -220,19 +220,7 @@ export default class extends Controller {
       })
     }
 
-    // Capture base transform after image has fully settled into its
-    // auto-centered position. The first transform events fire during layout
-    // before centering completes — capturing too early gives wrong translate
-    // values that cause zoom jumps and broken reset.
-    const image = this._cropper.getCropperImage()
-    if (image) {
-      setTimeout(() => {
-        if (!this._baseTransform && this._cropper) {
-          const img = this._cropper.getCropperImage()
-          if (img) this._baseTransform = img.$getTransform()
-        }
-      }, 500)
-    }
+    this._readyOnceSettled(this._cropper)
 
     const selection = this._cropper.getCropperSelection()
     if (selection) {
@@ -243,20 +231,31 @@ export default class extends Controller {
     }
 
     this._initialized = true
-    this._publishReady(true)
 
     if (this.hasSliderTarget) {
       this.sliderTarget.value = 0
     }
     this._updateZoomPercent(0)
 
-    this._announceReady()
-
     // Dispatch initial cropChanged so the preview gets its first frame
     // Delay slightly to let Cropper.js finish laying out the selection
     setTimeout(() => {
       this.dispatch("cropChanged")
     }, 100)
+  }
+
+  // Transform events fire during layout before auto-centering ends; a base captured
+  // then has wrong translate values (zoom jumps, broken reset), so ready waits for it.
+  _readyOnceSettled(cropper) {
+    setTimeout(() => {
+      if (this._cropper !== cropper) return
+      const image = cropper.getCropperImage()
+      if (!image) return
+
+      this._baseTransform = image.$getTransform()
+      this._publishReady(true)
+      this._announceReady()
+    }, 500)
   }
 
   _cropperTemplate() {
