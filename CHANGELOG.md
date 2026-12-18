@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.18-3
+
+### Fixed
+
+- `crass` is updated to 1.0.10, which fixes a CSS sanitizer bypass (GHSA-r354-rvfx-wqvc).
+
 ## v2026.12.18-2
 
 ### Fixed
