@@ -1,8 +1,5 @@
-# Per-recipient email throttle: caps sends of a given KIND to one address per
-# sliding window. Gates by *recipient*, which per-user rate limits cannot — an
-# attacker with N accounts stays under every per-user cap while flooding one
-# victim inbox. Policy changes belong here, not at callsites.
-# See /docs/developer/security (Per-Recipient Email Throttle).
+# Caps sends of one KIND to one recipient per fixed window, timed from the first counted send.
+# Policy changes belong here, not at callsites. See /docs/developer/security (Per-Recipient Email Throttle).
 module EmailRecipientThrottle
   module_function
 
@@ -27,22 +24,31 @@ module EmailRecipientThrottle
   # Fail-open semantics: if Rails.cache.increment returns nil (cache backend
   # unavailable, or driver doesn't support increment), this returns true.
   # Email delivery is more important than the throttle in a degraded state.
-  def allow!(email, kind:)
-    policy = KIND_POLICIES.fetch(kind, { cap: CAP, window: WINDOW })
-    key = cache_key(email, kind)
+  def allow!(email, kind:, workspace: nil)
+    policy = policy_for(kind)
+    key = cache_key(email, kind, workspace: workspace)
     count = Rails.cache.increment(key, 1, expires_in: policy[:window])
     return true if count.nil?
     count <= policy[:cap]
   end
 
-  # Reset the counter for testing. Not used in production code paths.
-  def reset!(email, kind:)
-    Rails.cache.delete(cache_key(email, kind))
+  def policy_for(kind)
+    return { cap: Rails.configuration.x.invitations.recipient_daily_limit, window: 24.hours } if kind == :invitation
+
+    KIND_POLICIES.fetch(kind, { cap: CAP, window: WINDOW })
   end
 
-  def cache_key(email, kind)
+  # Reset the counter for testing. Not used in production code paths.
+  def reset!(email, kind:, workspace: nil)
+    Rails.cache.delete(cache_key(email, kind, workspace: workspace))
+  end
+
+  def cache_key(email, kind, workspace: nil)
     normalized = EmailNormalizer.normalize(email).to_s
     digest = Digest::SHA256.hexdigest(normalized)
-    "email_recipient_throttle:#{kind}:#{digest}"
+    return "email_recipient_throttle:#{kind}:#{digest}" unless kind == :invitation
+    raise ArgumentError, "invitation sends are counted per workspace" unless workspace.is_a?(Workspace)
+
+    "email_recipient_throttle:#{kind}:Workspace/#{workspace.id}:#{digest}"
   end
 end

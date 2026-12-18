@@ -49,9 +49,9 @@ On the same settings page, the **File limits** section lets an Owner or Admin tu
 1. On the workspace's **Members** page, choose **Invite member**. Enter their
    email address and the role they should have. You need to be an Owner or an
    Admin.
-2. They get an email. The invitation lasts 7 days. You can resend only
-   an invitation whose role you could assign, so an Admin can't resend an Owner
-   invitation.
+2. They get an email. The invitation lasts 7 days. You can resend or revoke
+   only an invitation whose role you could assign, so an Admin can't resend or
+   revoke an Owner invitation.
 3. Once they've accepted, add them to each project they need: on the
    project's members page, choose **Add member**.
 
