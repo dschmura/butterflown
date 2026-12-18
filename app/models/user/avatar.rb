@@ -7,6 +7,7 @@ class User < ApplicationRecord
       has_one_attached :avatar
       has_one_attached :avatar_original
 
+      before_update :forget_gravatar_answer, if: :will_save_change_to_email_address?
       after_create :check_gravatar_later
       after_update_commit :check_gravatar_later, if: :saved_change_to_email_address?
 
@@ -36,6 +37,10 @@ class User < ApplicationRecord
     end
 
     private
+
+    def forget_gravatar_answer
+      self.has_gravatar = false
+    end
 
     def check_gravatar_later
       CheckGravatarJob.perform_later(self)

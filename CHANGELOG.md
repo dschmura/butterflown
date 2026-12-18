@@ -4,6 +4,46 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.18
+
+### Removed
+
+- The unused `oauth_token`, `oauth_refresh_token` and `oauth_expires_at` columns on `authentications` are dropped (migration included), and the values in them are deleted. Deploy v2026.12.17-4, which stops writing them, before this release: deploying both at once can fail sign-ups and OAuth sign-ins mid-deploy. A fork that kept the tokens deletes this migration and `spec/db/no_oauth_token_columns_spec.rb`, and keeps the three column lines in `db/schema.rb`. Backups taken before this release hold the old tokens until they age out.
+
+## v2026.12.17-4
+
+### Fixed
+
+- The crop zoom announced to screen readers matches the percentage shown.
+- A Gravatar check that can't reach Gravatar retries instead of removing the person's Gravatar.
+- The picture picker shows why it refused a file or couldn't save, instead of only announcing it to screen readers, and a refused file can be chosen again.
+
+### Changed
+
+- Signing in with an OAuth provider no longer stores the provider's access and refresh tokens, which nothing read. The `oauth_token`, `oauth_refresh_token` and `oauth_expires_at` columns are ignored now and dropped in the next release, so deploy this release first. A fork that calls a provider's API keeps them: remove the `ignored_columns` line in `Authentication` and restore the three keys in `OauthIdentity#auth_attrs`. Clear or re-encrypt the stored values before adding `encrypts :oauth_token, :oauth_refresh_token`, since existing rows hold plaintext.
+- The image scan no longer ignores CVE-2026-33210: Ruby 4.0.10's bundled json has the fix. An accepted finding in `.trivyignore` now needs an `exp:` date, and the scan reports it again once the date passes.
+
+## v2026.12.17-3
+
+### Fixed
+
+- An Admin can no longer resend an Owner invitation. Resending a link invitation shows the new link, which let an Admin join as an Owner with a second account.
+- An Admin can no longer deactivate an Owner. Deactivating a member now follows the rule for changing a role: you need to hold every permission the member's role has.
+- Signing in no longer fails, and uses up the sign-in link, when a browser sends a very long user agent or one with non-ASCII characters; the session keeps its first 512 bytes.
+- Sending invitations is limited to 10 submissions in 3 minutes for each person, counted across the workspace, project, client and onboarding forms together.
+- Asking for a passkey sign-in challenge is limited to 60 requests in 3 minutes for each address. It was unlimited, and each request writes a row.
+- Changing your email no longer reveals whether an address belongs to another account: a taken address is answered like a free one and gets no confirmation link.
+- Email changes are limited to 5 requests in 3 minutes for each person and 3 confirmation links an hour for each address.
+- A malformed new address, or a blank name sent with one, no longer answers "That's already your email address."
+
+## v2026.12.17-2
+
+### Fixed
+
+- A blank `BACKUP_RETENTION_DAYS` now keeps backups 30 days instead of deleting every earlier one.
+- A `BACKUP_RETENTION_DAYS` that isn't a whole number of days, 1 or more, no longer deletes earlier backups. If yours is `0`, backups now pile up until you set a number; each run and `backup:status` say so.
+- A backup no longer fails when an upload is deleted or still arriving while it runs; it logs how many files it left out or caught mid-change.
+
 ## v2026.12.17
 
 ### Added

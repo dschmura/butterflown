@@ -10,16 +10,16 @@ class User < ApplicationRecord
       @user = user
     end
 
-    # Begin a change to new_email. A no-op (false) when it matches the current
-    # address. Re-authentication is enforced by the controller, not here — so
-    # passwordless users can change their email too (SEC-2b).
     def initiate!(new_email)
       return false if EmailNormalizer.equivalent?(EmailNormalizer.normalize(new_email), @user.email_address)
 
       @user.pending_email = new_email
       @user.pending_email_token = SecureRandom.urlsafe_base64(32)
       @user.pending_email_sent_at = Time.current
-      @user.save
+      return true if @user.save
+
+      @user.restore_attributes(%w[pending_email pending_email_token pending_email_sent_at])
+      false
     end
 
     # Swap the address once the user proves ownership of the new one by clicking
@@ -56,6 +56,8 @@ class User < ApplicationRecord
         @user.pending_email_sent_at.present? &&
         @user.pending_email_sent_at > TOKEN_TTL.ago
     end
+
+    def address_free? = !User.where.not(id: @user.id).exists?(email_address: @user.pending_email)
 
     private
 

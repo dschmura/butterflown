@@ -11,6 +11,10 @@ class AuthenticationMailer < ApplicationMailer
   end
 
   def email_change_verification(user)
+    return if user.pending_email.blank? || user.pending_email_token.blank?
+    return unless User::EmailChange.new(user).address_free?
+    return unless EmailRecipientThrottle.allow!(user.pending_email, kind: :email_change)
+
     @user = user
     @verification_url = settings_email_confirmation_url(token: user.pending_email_token)
 
@@ -21,6 +25,8 @@ class AuthenticationMailer < ApplicationMailer
   end
 
   def email_change_notification(user)
+    return if user.pending_email.blank?
+
     @user = user
     @new_email = user.pending_email
 

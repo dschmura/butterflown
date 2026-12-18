@@ -4,6 +4,7 @@
   has_image = identity.image?
   original_url = identity.cropper_url { |attachment| url_for(attachment) } if has_image
   crop_file_input_id = "#{dom_id(model)}-identity-picker-file-crop"
+  error_id = "#{dom_id(model)}-identity-picker-error"
 %>
 
 <div data-controller="identity-picker"
@@ -21,6 +22,11 @@
 
   <%# ARIA live region for announcements %>
   <div aria-live="polite" class="sr-only"></div>
+
+  <%= render UI::AlertComponent.new(tone: :danger, role: :note, hidden: true, class: "mb-4",
+        data: { identity_picker_target: "error" }) do |alert| %>
+    <% alert.with_alert_description { tag.span(id: error_id, data: { identity_picker_target: "errorMessage" }) } %>
+  <% end %>
 
   <%# Hub view — lazy-loaded via Turbo Frame. `data-action` lives on THIS
       persistent element, not the hub partial's own <turbo-frame> tag: a
@@ -59,7 +65,7 @@
       <%= render "shared/identity_picker/crop_viewport",
             has_image: has_image, original_url: original_url %>
       <%= render "shared/identity_picker/crop_controls" %>
-      <%= render "shared/identity_picker/crop_footer", remove_url: remove_url, file_input_id: crop_file_input_id %>
+      <%= render "shared/identity_picker/crop_footer", remove_url: remove_url, file_input_id: crop_file_input_id, error_id: error_id %>
     </div>
   </div>
 </div>

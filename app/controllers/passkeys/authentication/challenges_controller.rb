@@ -6,6 +6,8 @@ module Passkeys
     # The second half is Authentication::SessionsController.
     class ChallengesController < ApplicationController
       allow_unauthenticated_access
+      rate_limit to: 60, within: 3.minutes, only: :create,
+        with: -> { render json: { error: t("sessions.create.rate_limited") }, status: :too_many_requests }
 
       def create
         render json: AuthenticateCeremony.options
