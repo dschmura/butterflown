@@ -237,15 +237,17 @@ RSpec.describe "Invitation suppression schema", type: :model do
       expect(result).to include(sent: 0, skipped: 1)
     end
 
-    it "lets an unblocked admin invite an address another inviter ghosted (T16)" do
+    it "lets an unblocked admin who confirms invite an address another inviter ghosted (T16)" do
       workspace = create(:workspace)
       create(:invitation, :suppressed, email: "shared@example.com",
              invitable: workspace, invited_by: create(:user))
       other_admin = create(:user)
 
-      result = bulk_invite(workspace, other_admin, [ "shared@example.com" ])
+      result = Invitation.bulk_invite!(workspace: workspace, emails: [ "shared@example.com" ], role: Role.system_default!("member"),
+                                       invited_by: other_admin, existing: :resend, may_resend: ->(_row) { true })
 
       expect(result).to include(sent: 1, skipped: 0)
+      expect(workspace.invitations.unsuppressed.where(email: "shared@example.com", invited_by: other_admin)).to exist
     end
   end
 

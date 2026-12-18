@@ -28,6 +28,10 @@ module Workspaces
         @invitation = Invitation.new(client_invitation_params)
         flash.now[:alert] = t("clientside.invitations.already_invited")
         render :new, status: :unprocessable_entity
+      rescue Invitation::RecipientLimitReached
+        @invitation = Invitation.new(client_invitation_params)
+        flash.now[:alert] = t("invitations.recipient_limit", count: Invitation.recipient_daily_limit)
+        render :new, status: :unprocessable_entity
       end
 
       private

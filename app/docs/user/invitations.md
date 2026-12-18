@@ -48,6 +48,18 @@ To undo a block, go to **Settings → Blocked senders**. It lists everyone you'v
 
 Blocks are per-address, so a block you made against a different address than the one you sign in with is not listed here, and a block made before you had an account is — it was keyed on the address all along. If you can't find a block you expect, ask the people who run this app.
 
+## Inviting someone again
+
+On **Invite members**, if an address you enter already has an invitation to the workspace, or its last invitation was declined, nothing is sent yet. The form comes back with your addresses and role kept, and a box headed **Check these people before sending** lists them:
+
+- **People who already have an invitation**, each with the role they were invited as. Sending again emails them a new link that works for 7 days and makes the old link stop working. They join with the role shown, not the one you picked; to change it, revoke the invitation and invite them again.
+- **People who declined.** Inviting them again sends a new invitation with the role you picked.
+- **People you can't send again to**, because their invitation is for a role you can't give. Ask someone who can give that role.
+
+Choose **Send, including … again** to send to everyone, or **Send only to the new addresses** to leave those people out. If you add another already-invited address before confirming, the form asks again.
+
+One workspace can send one address at most 3 invitation emails in 24 hours, however they're sent: the invite form, the **Resend** button, or a project or client invitation. Past that, the address is named as not sent; try again later.
+
 ## Client invitations
 
 A client invitation grants read-only access to specific resources within a single project via the client area. The invitation email's subject names the app, not the project or the workspace; the project is named on the page the link opens.

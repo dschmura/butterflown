@@ -80,7 +80,7 @@ RSpec.describe Invitation, type: :model do
 
         result = bulk_invite(workspace, inviter, " ,\n, ")
 
-        expect(result).to eq(sent: 0, skipped: 0, over_limit: false)
+        expect(result).to eq(sent: 0, skipped: 0, limited: [], over_limit: false)
       end
     end
 
