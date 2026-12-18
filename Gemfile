@@ -67,14 +67,14 @@ gem "kamal", require: false
 gem "thruster", require: false
 
 # Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 2.2"
+gem "image_processing", "~> 2.3"
 # Variants run in this process while the Hot Cell is off (config/initializers/hotcell.rb), so ruby-vips
 # and the libvips system library stay. Active Storage's engine loads it at boot, whatever require says.
 gem "ruby-vips", require: false
 gem "active_storage_validations"
 gem "activestorage-hotcell-client"
 # The object_storage service in config/storage.yml; without it production can't upload its database backups.
-gem "aws-sdk-s3", "~> 1.246", require: false
+gem "aws-sdk-s3", "~> 1.247", require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -139,7 +139,7 @@ end
 gem "axe-core-rspec", "~> 4.14", group: :test
 gem "axe-core-api", "~> 4.11", group: :test
 
-gem "lefthook", "~> 2.2", groups: [ :development, :test ], require: false
+gem "lefthook", "~> 2.3", groups: [ :development, :test ], require: false
 
 gem "biscuit-rails", "~> 0.3.0"
 
