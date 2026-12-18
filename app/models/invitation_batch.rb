@@ -24,6 +24,12 @@ class InvitationBatch
     @declined ||= Invitation.declined_in(workspace: workspace, emails: addresses)
   end
 
+  # Addresses that would get a first invitation: well-formed, not a member, not already invited or declined.
+  def new_addresses
+    members = workspace.memberships.kept.joins(:user).where(users: { email_address: addresses }).pluck(:email_address)
+    addresses.grep(User::EMAIL_FORMAT).uniq - members - already_invited.map(&:email) - declined
+  end
+
   def needs_confirmation?
     to_confirm = already_invited.map(&:email) + declined
     return false if to_confirm.empty?

@@ -72,6 +72,9 @@
             <%= ui :button, t("workspaces.invitations.confirm.new_only", count: @new_address_count),
                   type: :submit, name: "invitation[existing]", value: "skip", variant: :outline, tone: :neutral %>
           <% end %>
+          <% unless sending_again.positive? || @new_address_count.positive? %>
+            <%= form.submit t("workspaces.invitations.new.submit") %>
+          <% end %>
         </div>
       <% else %>
         <%= form.submit t("workspaces.invitations.new.submit") %>

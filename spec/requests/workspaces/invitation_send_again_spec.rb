@@ -154,6 +154,31 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
     expect([ live.reload.token, ghost.reload.token ]).to eq(tokens)
   end
 
+  it "keeps a way to send an edited list when nothing listed can be sent again" do
+    owner = create(:membership, :owner)
+    workspace = owner.workspace
+    create(:invitation, invitable: workspace, email: "live@example.com", invited_by: owner.user, role: owner_role)
+    sign_in(add_member(workspace, role: :admin).user)
+
+    submit(workspace, "live@example.com")
+
+    page = Capybara.string(response.body)
+    expect(warning).to have_text(I18n.t("workspaces.invitations.confirm.cannot_intro"))
+    expect(page).to have_button(I18n.t("workspaces.invitations.new.submit"))
+  end
+
+  it "counts only addresses that would get an invitation as new" do
+    owner = signed_in_owner
+    create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
+    add_member(owner.workspace, user: create(:user, email_address: "member@example.com"))
+
+    submit(owner.workspace, "invited@example.com\nmember@example.com\nnew@example.com")
+
+    page = Capybara.string(response.body)
+    expect(page).to have_button(I18n.t("workspaces.invitations.confirm.new_only", count: 1))
+    expect(page).to have_button(I18n.t("workspaces.invitations.confirm.include", count: 1))
+  end
+
   it "sends straight away when nobody listed was invited or declined" do
     owner = signed_in_owner
 

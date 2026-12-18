@@ -53,8 +53,7 @@ module Workspaces
     def confirm_first
       ActiveRecord::Associations::Preloader.new(records: @invitation.already_invited, associations: :role).call
       @send_again, @cannot_send_again = @invitation.already_invited.partition { |row| policy(row).resend? }
-      confirming = @invitation.already_invited.map(&:email) + @invitation.declined
-      @new_address_count = (@invitation.addresses.grep(User::EMAIL_FORMAT).uniq - confirming).size
+      @new_address_count = @invitation.new_addresses.size
       @roles = assignable_roles_for(Invitation)
       render :new, status: :unprocessable_content
     end
