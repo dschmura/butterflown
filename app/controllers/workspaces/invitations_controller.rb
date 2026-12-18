@@ -39,7 +39,8 @@ module Workspaces
         invited_by: Current.user
       )
 
-      notice = t("workspaces.invitations.create.sent", sent: result[:sent], skipped: result[:skipped])
+      notice = t("workspaces.invitations.create.sent", count: result[:sent])
+      notice += " " + t("workspaces.invitations.create.not_sent", count: result[:skipped]) if result[:skipped].positive?
       # The cap is never applied silently: a sender who pasted more addresses
       # than we will take is told which ones went (D13).
       if result[:over_limit]

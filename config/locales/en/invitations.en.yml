@@ -31,7 +31,12 @@ en:
         submit: "Send invitations"
         no_assignable_roles: "You don't have permission to assign any of this %{workspace}'s roles, so you can't send invitations."
       create:
-        sent: "%{sent} invitation(s) sent. %{skipped} skipped."
+        sent:
+          one: "%{count} invitation sent."
+          other: "%{count} invitations sent."
+        not_sent:
+          one: "%{count} address wasn't sent: it was already a member, already invited, or not a valid email."
+          other: "%{count} addresses weren't sent: they were already members, already invited, or not valid emails."
         capped: "Only the first %{cap} addresses were invited — send the rest in another batch."
         magic_link_created: "Magic link created."
       destroy:

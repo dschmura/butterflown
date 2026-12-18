@@ -29,8 +29,44 @@ RSpec.describe "Workspace Invitations", type: :request do
         }.to change(Invitation, :count).by(1)
           .and have_enqueued_mail(InvitationMailer, :invite)
 
-        # sent:/skipped:, not count: the cap on addresses is never silent.
-        expect(flash[:notice]).to eq(I18n.t("workspaces.invitations.create.sent", sent: 1, skipped: 0))
+        expect(flash[:notice]).to eq("1 invitation sent.")
+      end
+
+      it "counts two invitations in plain words" do
+        membership = signed_in_owner
+
+        post workspace_invitations_path(membership.workspace), params: {
+          invitation: { emails: "a@example.com\nb@example.com", role_id: membership.role.id }
+        }
+
+        expect(flash[:notice]).to eq("2 invitations sent.")
+      end
+
+      it "says why an address wasn't sent" do
+        membership = signed_in_owner
+
+        post workspace_invitations_path(membership.workspace), params: {
+          invitation: { emails: "a@example.com\nnot-an-email", role_id: membership.role.id }
+        }
+
+        expect(flash[:notice]).to eq(
+          "#{I18n.t("workspaces.invitations.create.sent", count: 1)} #{I18n.t("workspaces.invitations.create.not_sent", count: 1)}"
+        )
+        expect(flash[:notice]).to eq(
+          "1 invitation sent. 1 address wasn't sent: it was already a member, already invited, or not a valid email."
+        )
+      end
+
+      it "says why several addresses weren't sent" do
+        membership = signed_in_owner
+
+        post workspace_invitations_path(membership.workspace), params: {
+          invitation: { emails: "a@example.com\nnope\nnor-this", role_id: membership.role.id }
+        }
+
+        expect(flash[:notice]).to eq(
+          "1 invitation sent. 2 addresses weren't sent: they were already members, already invited, or not valid emails."
+        )
       end
 
       it "creates batch invitations" do
