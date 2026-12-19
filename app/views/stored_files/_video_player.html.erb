@@ -4,6 +4,7 @@
       poster: (stored_file_path(children.poster.signed_id(purpose: :stored_file), size: StoredFile::DOCUMENT_SIZE) if children.poster),
       width: stored_file.width, height: stored_file.height, **attributes do %>
   <% children.captions.each do |track| %>
-    <%= tag.track kind: "captions", src: stored_file_path(track.signed_id(purpose: :stored_file)), label: track.label.presence || t("stored_files.stored_file.captions") %>
+    <%= tag.track kind: "captions", src: stored_file_path(track.signed_id(purpose: :stored_file)), srclang: track.language,
+          label: track.label.presence || t("stored_files.stored_file.captions") %>
   <% end %>
 <% end %>

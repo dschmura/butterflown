@@ -5,26 +5,51 @@ module HoldsFiles
 
   class WrongKind < StandardError; end
 
+  # Any label when `labels` is nil, and no limit when `limit` is.
+  FileSet = Data.define(:kinds, :labels, :limit)
+
   included do
-    has_many :stored_files, as: :holder, dependent: :destroy
+    has_many :stored_files, as: :holder, inverse_of: :holder, dependent: :destroy
     class_attribute :one_file_slots, instance_writer: false, default: []
+    class_attribute :file_sets, instance_writer: false, default: {}.freeze
   end
 
   class_methods do
     # One file in a named slot, e.g. `holds_file :recording, kinds: %i[audio video]`; a replacement waits to be ready.
     def holds_file(slot, kinds:)
-      slot = slot.to_s
-      raise ArgumentError, "#{name} already holds a file in #{slot}" if one_file_slots.include?(slot)
-
+      slot = undeclared_slot(slot)
       kinds = kinds.map(&:to_sym).freeze
       self.one_file_slots += [ slot ]
       define_singleton_method(:"#{slot}_kinds") { kinds }
       define_method(:"#{slot}_file") { held_file(slot) }
       define_method(:"replace_#{slot}!") { |upload:, uploader:| replace_held_file!(slot, kinds, upload:, uploader:) }
     end
+
+    # See /docs/developer/files-on-records.
+    def holds_files(slot, kinds:, labels: nil, limit: nil)
+      slot = undeclared_slot(slot)
+      kinds = kinds.map(&:to_sym).freeze
+      self.file_sets = file_sets.merge(slot => FileSet.new(kinds:, labels: labels&.map(&:to_s)&.freeze, limit:)).freeze
+      define_singleton_method(:"#{slot}_kinds") { kinds }
+      define_method(:"#{slot}_files") { files_in_set(slot) }
+      define_method(:"add_to_#{slot}!") { |upload:, uploader:, label: nil| add_to_set!(slot, kinds, upload:, uploader:, label:) }
+    end
+
+    private
+
+    def undeclared_slot(slot)
+      slot.to_s.tap { raise ArgumentError, "#{name} already holds files in #{it}" if one_file_slots.include?(it) || file_sets.key?(it) }
+    end
   end
 
   def holds_one_file_in?(slot) = one_file_slots.include?(slot.to_s)
+
+  def holds_set_in?(slot) = file_sets.key?(slot.to_s)
+
+  def files_in_set(slot) = stored_files.where(slot:, parent_id: nil).order(:position, :id)
+
+  # Each uploader is read at once, or Bullet calls the preload unused where a holder's own rule never asks for one.
+  def arrangeable_files(slot) = files_in_set(slot).includes(:uploader).to_a.each(&:uploader)
 
   def stored_file_owner(stored_file) = stored_file.uploader
 
@@ -37,6 +62,9 @@ module HoldsFiles
 
   # Whether everyone sees the file cut to its owner's crop: avatars and logos.
   def stored_file_cropped?(_stored_file) = false
+
+  # Whose pages are refreshed when a file changes state; a holder another record draws names that record.
+  def refreshed_for_stored_files = self
 
   # A holder's own lower limits, e.g. { image: { size: 5.megabytes } }.
   def stored_file_limits = {}
@@ -52,12 +80,20 @@ module HoldsFiles
     held.find_by(state: "ready") || held.first
   end
 
-  # Kind by the bytes, never a declared type.
   def replace_held_file!(slot, kinds, upload:, uploader:)
+    hold_sealed!(upload, uploader:, workspace: try(:workspace), kind: kind_for_slot(slot, kinds, upload), slot:)
+  end
+
+  def add_to_set!(slot, kinds, upload:, uploader:, label:)
+    hold_sealed!(upload, uploader:, workspace: try(:workspace), kind: kind_for_slot(slot, kinds, upload), slot:, label: label.presence&.to_s)
+  end
+
+  # Kind by the bytes, never a declared type.
+  def kind_for_slot(slot, kinds, upload)
     kind = StoredFile.kind_of_type(StoredFile.content_type_of_bytes(upload))
     raise WrongKind, "the #{slot} slot takes #{kinds.join(", ")}, not #{kind || "these bytes"}" unless kind&.to_sym.in?(kinds)
 
-    hold_sealed!(upload, uploader:, workspace: try(:workspace), kind:, slot:)
+    kind
   end
 
   # Reset, since create_sealed! leaves the file out of an association already loaded.

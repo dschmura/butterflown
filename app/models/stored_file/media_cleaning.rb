@@ -35,6 +35,9 @@ class StoredFile < ApplicationRecord
       ![ report["format"], *report["streams"] ].all? { only_kept_tags?(it["tags"]) } || StoredFile::Details.leftovers(output).any? { |tag, value| left_in?(tag, value) }
     end
 
+    # A track is an ordinal among the streams of its kind, or nil for the cleaner's own choice.
+    def track?(value) = value.nil? || (value.is_a?(Integer) && value >= 0)
+
     def streams_of(report, type)
       Array(report["streams"]).select { it["codec_type"] == type }
     end

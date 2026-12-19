@@ -417,6 +417,32 @@ RSpec.describe "Workspace Members", type: :request do
       expect(deactivated_owner.reload).to be_discarded
       expect(response).to have_http_status(:redirect)
     end
+
+    it "refuses an admin deactivating an owner and leaves them a member" do
+      workspace = create(:membership, :owner).workspace
+      co_owner = add_member(workspace, role: :owner)
+      sign_in_as(add_member(workspace, role: :admin))
+
+      delete workspace_member_path(workspace, co_owner)
+
+      expect(co_owner.reload).not_to be_discarded
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+
+    it "offers an admin no Deactivate control on an owner's row, and one on a member's" do
+      workspace = create(:membership, :owner).workspace
+      owner = add_member(workspace, role: :owner, user: create(:user, first_name: "Olive", last_name: "Owner"))
+      member = add_member(workspace, user: create(:user, first_name: "Mel", last_name: "Member"))
+      sign_in_as(add_member(workspace, role: :admin))
+
+      get workspace_members_path(workspace)
+
+      page = Capybara.string(response.body)
+      deactivate = ->(membership) { I18n.t("workspaces.members.index.deactivate_aria", name: membership.user.full_name) }
+      expect(page).to have_text(owner.user.full_name)
+      expect(page).to have_button(deactivate.call(member))
+      expect(page).to have_no_button(deactivate.call(owner))
+    end
   end
 
   describe "PATCH .../members/:id — viewer actor" do
@@ -566,13 +592,16 @@ RSpec.describe "Workspace Members", type: :request do
   end
 
   describe "DELETE last owner" do
-    it "returns redirect with alert when deactivating last owner" do
+    it "refuses a member holding every Owner permission, says why, and keeps the owner" do
       owner = create(:membership, :owner)
-      sign_in_as(add_member(owner.workspace, role: :admin))
+      every_owner_permission = create(:role, workspace: owner.workspace, permissions: Role.system_default!("owner").permissions)
+      sign_in_as(create(:membership, workspace: owner.workspace, role: every_owner_permission))
 
       delete workspace_member_path(owner.workspace, owner)
+
       expect(response).to redirect_to(workspace_members_path(owner.workspace))
-      expect(flash[:alert]).to be_present
+      expect(flash[:alert]).to eq(I18n.t("workspaces.members.destroy.cannot_deactivate_last_owner"))
+      expect(owner.reload).not_to be_discarded
     end
   end
 end

@@ -18,6 +18,11 @@ Auth endpoints are rate-limited via Rails 8 `rate_limit` DSL:
 | POST /session/lookup (email-first lookup) | 10 requests | 3 minutes |
 | POST /password_reset (reset) | 10 requests | 3 minutes |
 | POST /magic_link (magic link) | 5 requests | 3 minutes |
+| POST /passkeys/authentication/challenge (passkey challenge) | 60 requests | 3 minutes |
+| POST /passkeys/authentication/session (passkey sign-in) | 10 requests | 3 minutes |
+| PATCH /settings/profile (email change only) | 5 requests per person | 3 minutes |
+
+The sign-in page asks for a challenge each time it loads, so that limit is the higher one; a refused challenge on load only withholds the passkey suggestion. A public route that writes a row or sends mail needs a `rate_limit`; add one when you add such a route. Except where the table says per person, these limits count by IP address. Someone with many addresses is not slowed, and one IPv6 host can rotate through the addresses of its own prefix; see Rack::Attack below.
 
 ### Per-Recipient Email Throttle
 
@@ -29,8 +34,10 @@ emails.
 
 `EmailRecipientThrottle` (`app/lib/email_recipient_throttle.rb`) closes that
 gap by gating on the **recipient** address: at most 3 sends per recipient per
-kind per hour by default. The policy lives in the module, not at call sites —
-tighten or loosen it there. The counter lives in `Rails.cache` (Solid Cache),
+kind per hour by default. The window is fixed, not sliding: it starts at the
+first counted send and the counter clears when it ends, so later sends do not
+extend it. Every attempt is counted, including a refused one. The policy lives
+in the module, not at call sites — tighten or loosen it there. The counter lives in `Rails.cache` (Solid Cache),
 keyed by SHA-256 of the canonical email plus the kind; buckets are independent
 per kind, so a flood of one email type doesn't suppress legitimate sends of
 another. The throttle is **fail-open**: if the cache backend can't increment,
@@ -45,9 +52,48 @@ matches the 15-minute token expiry: a throttled-out user is never stranded
 longer than their newest link's lifetime, and an attacker gets at most the cap
 in supersedes per window before the victim's link becomes untouchable.
 
+Invitations use kind `:invitation`, the one kind keyed by workspace as well
+as address: one workspace can send one address at most
+`config.x.invitations.recipient_daily_limit` invitation emails (3, set in
+`config/application.rb` and checked at boot by
+`config/initializers/invitations.rb`) in 24 hours from the first counted send.
+Every invitation email the app tries to send from that workspace counts, by
+any path: the invite form (new or sent again), the Resend button, and the
+project and client forms. Magic-link invitations never count.
+`Invitation.count_recipient_send!` is the one place that counts, after
+authorization and the still-pending check and before any row changes; a
+refusal raises `Invitation::RecipientLimitReached`, which the controllers turn
+into a message naming the limit. What the limit accepts:
+
+- Any manager of the workspace spends the workspace's budget for an address,
+  so one manager's sends can use up another's.
+- One address can still get 3 from each workspace it is invited to.
+- A failing or evicted cache turns the limit off (fail-open, as above).
+- Inviting past another inviter's ghost leaves two rows for that address in
+  the members list, as before.
+- The invite form's warning tells every manager that an address declined, and
+  that an invitation they can't otherwise see (another inviter's ghost, or an
+  expired one) exists.
+- A new invitation that loses a create race after counting
+  spends one unit and sends nothing.
+
+Email changes use kind `:email_change` with the default of 3 an hour, checked
+inside `AuthenticationMailer#email_change_verification` at send time. Two
+things stay open. One account can still ask for 100 changes an hour, to 100
+different addresses. Anyone signed in can use up one address's three links for
+the hour, which delays that address's owner by up to an hour.
+
 ### Verified addresses gate invitations
 
 Sending an invitation requires a **proven** address: `User#can_invite?` is true only when the user holds an authentication whose `verified_at` is set. Every writer of that column got there by demonstrating control of the mailbox — clicking a signed link sent to it (`Authentication#verify!`, the magic-link callback) or a provider vouching for it (`OauthLink`, gated on `identity.email_verified?`) — or an operator vouching for an address they typed on the command line (`rails operators:grant`, the `:shared` seed's reasoning for its bootstrap owner; both create the row and never convert a pending one). One writer used to prove nothing: `Settings::PasswordsController#create` stamped `verified_at` on a freshly minted email authentication, and setting a password demonstrates control of the *session*, not of the address. That stamp is gone, which is what lets the predicate stay a simple existence check. The gate is only as strong as the weakest path that sets the column: if you add a `verified_at` writer, add it to the inventory in `spec/requests/can_invite_gate_spec.rb`.
+
+### Invitation submissions are limited
+
+One person can submit an invitation form 10 times in 3 minutes. The limit is declared once, in `InvitationSending`, with `scope: "invitation-sending"`, so the workspace, project, client and onboarding forms count into one budget per person; without the scope Rails would count each controller separately. A fifth invitation surface that includes the concern shares the budget. Resending has its own limit of the same size. One submission carries up to `Invitation::MAX_EMAILS_PER_SUBMISSION` addresses, so the ceiling is 200 invitation emails in 3 minutes from one account. Each address is also limited to 3 invitation emails from one workspace in 24 hours, whichever form or button sends them; see [Per-Recipient Email Throttle](#per-recipient-email-throttle).
+
+### An invitation's note stays out of the email
+
+The sender's note is shown on the invitation page and never placed in the invitation email, so the form can't be used to mail arbitrary text to any address under the app's name. The note and the invitee's name are encrypted at rest, kept out of logs, and cleared when the invitation is accepted, declined or revoked.
 
 ### Invitation blocks (decline-and-block)
 
@@ -101,11 +147,11 @@ number, so the numbers live here:
   in the members index; resend produces the same confirmation as a live
   invitation; and no activity row the inviter can read is written by
   suppression or by block creation. `bulk_invite!`'s counters stay symmetric
-  with the unblocked case: re-inviting an address that already has a pending
-  invitation counts `skipped` whether or not a block exists. The two paths get
-  there differently — an unblocked duplicate is caught by the pending-address
-  check, a blocked one collides with its own ghost in the index — but neither
-  creates a record, so neither can be told apart by the count. The single-create
+  with the unblocked case: `Invitation.already_invited_in` finds any pending
+  row for the address, live or any inviter's ghost, so re-inviting it counts
+  `skipped` unless the sender confirms sending again, and `sent` when they do,
+  whether or not a block exists. A create that collides with a ghost in the
+  index counts `skipped` too, so no count tells a block apart. The single-create
   paths (`Invitation.invite_client!`, `Workspaces::Projects::InvitationsController#create`)
   reach the same symmetry through `Invitation.already_invited?`, which refuses a
   re-invite when a *pending* row exists that is either unsuppressed (from any
@@ -114,7 +160,13 @@ number, so the numbers live here:
   an expired pending row still holds the live slot, so a narrower pre-check
   would let a blocked re-invite succeed where an unblocked one is refused, once
   the first invitation ages out. Matched, both cases get the identical "already
-  has a pending invitation" flash.
+  has a pending invitation" flash. The workspace invite form treats the
+  sender's own ghost exactly as a live row: the same warning, the same
+  send-again, the same flash, the same limit refusal. The limit is counted
+  before the mailer's suppression guard, so a blocked address spends the same
+  budget as an open one. The form's "declined" warning reads invitation
+  statuses only, never `InvitationBlock`, so a declined-and-blocked address
+  reads as a plain decline.
 - **I4 — `suppressed_at` has exactly three writers, all callback-free.**
   Create-time on the bulk path (create attributes), retroactively at block
   creation (`update_column`), and the mailer guard (`update_column`) — never a
@@ -553,18 +605,18 @@ Uploads backing user avatars, workspace logos and project logos are restricted b
 
 The global `DirectUploadsController` shadows the Active Storage engine's direct-upload endpoint. The engine's own controller is **unauthenticated** — it inherits `ActionController::Base`, not the app's `ApplicationController` — and mints signed storage-write URLs from client-declared metadata with no type or size gate. The shadow inherits `ApplicationController` (bringing `Authenticatable`, `Current`, and the global `rescue_from`s along for free): it requires a signed-in session and rate-limits per user. It allows no type at all, so images, SVG images and PDFs all get a 422 and no blob, and a form that forgets `data-direct-upload-url` fails closed instead of storing an uncleaned image.
 
-Rich text uploads through a route of its own, a subclass of `RichTextUploadsController`, which itself subclasses the shadow; a document's is `Workspaces::Projects::StoredFileUploadsController`, under its project. The base's contract: the subclass calls Pundit's `authorize` in its own `create` before `super`, and defines a private `upload_workspace` answering the request's scoped workspace. The base raises before any row exists when either is missing. What it makes is a `waiting` stored file with no blob; the bytes are sent to the app, which encrypts them before they are stored, and only a cleaned copy is ever served to readers ([what is and isn't encrypted](/docs/developer/stored-files#sealed-originals)). `RichTextUploadsController::CONTENT_TYPES` and `config/stored_files.yml` are the place a fork widens or narrows rich-text uploads; Office formats stay out by default because they are a real parser surface. Every rich-text field without such a route shows no attach button. [Stored Files](/docs/developer/stored-files) has the detail, and [Images in a Rich-Text Field](/docs/developer/rich-text-images) walks through a subclass.
+Rich text uploads through a route of its own, a subclass of `RichTextUploadsController`, which itself subclasses the shadow; a document's is `Workspaces::Projects::StoredFileUploadsController`, under its project. The base's contract: the subclass calls Pundit's `authorize` in its own `create` before `super`, and defines a private `upload_workspace` answering the request's scoped workspace. The base raises before any row exists when either is missing. What it makes is a `waiting` stored file with no blob; the bytes are sent to the app, which encrypts them before they are stored, and only a cleaned copy is ever served to readers ([what is and isn't encrypted](/docs/developer/files-security#sealed-originals)). `RichTextUploadsController::CONTENT_TYPES` and `config/stored_files.yml` are the place a fork widens or narrows rich-text uploads; Office formats stay out by default because they are a real parser surface. Every rich-text field without such a route shows no attach button. [Stored Files](/docs/developer/stored-files) has the detail, and [Images in a Rich-Text Field](/docs/developer/rich-text-images) walks through a subclass.
 
 - **SVG is accepted, and never shown as a vector.** It is checked strictly as XML (no DOCTYPE, no entities, nothing outside the file) and drawn to a PNG, in the Hot Cell when it is on and otherwise in a child process with a 10-second deadline, so the app's own processes never open libvips's SVG loader.
 - **Every stored byte is served sandboxed.** The cleaned file, its original and the uploader's preview all carry `Content-Security-Policy: sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` and a `Content-Disposition`, so an SVG opened on its own runs no script and fetches nothing. A PDF downloads as an attachment. Active Storage's stock blob and representation routes answer not found for a stored file's blobs.
-- **Uploads and copies share one budget.** Pasting a figure from another document copies it without passing the upload route, so a copy spends the same budget an upload does: 20 new stored files per writer every 3 minutes (`StoredFile::NewFileBudget`). One save also copies at most 20 files, and document saves are rate-limited to 30 per writer in 3 minutes. See [Writing a document](/docs/developer/stored-files#writing-a-document).
+- **Uploads and copies share one budget.** Pasting a figure from another document copies it without passing the upload route, so a copy spends the same budget an upload does: 20 new stored files per writer every 3 minutes (`StoredFile::NewFileBudget`). One save also copies at most 20 files, and document saves are rate-limited to 30 per writer in 3 minutes. See [Writing a document](/docs/developer/files-in-documents#writing-a-document).
 - **Per-workspace limits.** A workspace's admins can lower the sizes in `config/stored_files.yml`, or turn images, SVG images or PDFs off, for its documents; the route and the processing job both read the workspace's limits, never above the app's ceilings in `config/stored_files.yml`.
 
 Enforcement reality — what each check actually buys (panel, 2026-08-13):
 
 - The declared **byte size is a hard ceiling**: it is in the signed upload address, and the app counts the bytes as it reads them, stops past the declared size and checks the checksum before it stores anything. The web server has received the body by then, so what bounds a request's size on the way in is your proxy ([Large uploads](/docs/developer/deployment#large-uploads)). Processing counts the opened bytes against the limit again.
 - The declared **content type filters honest clients only**: processing sniffs the stored bytes, never the declared type or the name, and refuses a file that is not what its kind takes.
-- **Attachment happens by signed GID** embedded in the submitted body. A document's save decides each node itself: it claims only the writer's own upload, copies a file from another document in the workspace only when the writer may see it and [its holder lets them copy it](/docs/developer/stored-files#who-may-copy-a-file), and refuses a blob its saved body did not already embed. Any *new* blob-creation path a fork adds must carry its own gate.
+- **Attachment happens by signed GID** embedded in the submitted body. A document's save decides each node itself: it claims only the writer's own upload, copies a file from another document in the workspace only when the writer may see it and [its holder lets them copy it](/docs/developer/files-in-documents#who-may-copy-a-file), and refuses a blob its saved body did not already embed. Any *new* blob-creation path a fork adds must carry its own gate.
 - **Memory and comment words take only their writer's own uploads through the community's route.** `WrittenWords` refuses anyone else's file, and any image written straight in. A bare blob counts only when that route marked it, before stored files. So a blob made here carries no uploader and can't attach to a memory, a reflection or a comment. See [Words](/docs/developer/memories#words).
 
 The `rails` line in the Gemfile pins a full commit of Rails main, moved by hand; Dependabot ignores it. `spec/code_smells/template_invariants_spec.rb` holds that line to a security floor, so a fresh `bundle install` in a fork cannot resolve onto a vulnerable Rails: a git-sourced `rails` must pin `ref:` to a 40-character commit, and a released requirement must not admit a release vulnerable to CVE-2026-66066. A commit's version string cannot show that fix, so the same spec also checks that the locked libvips refuses an untrusted loader.

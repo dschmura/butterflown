@@ -20,13 +20,14 @@
       <% cover = stored_file.player_children.cover %>
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
       <%# The cover only decorates: the label and title already name the recording, so it has empty alt text. %>
-      <%= tag.div class: ("flex items-center gap-4" if cover) do %>
+      <%= tag.div class: [ "w-full", ("flex items-center gap-4" if cover) ] do %>
         <% if cover %>
           <%= ui :image, src: stored_file_path(cover.signed_id(purpose: :stored_file), size: StoredFile::SIZES.first), alt: "",
                 width: cover.width, height: cover.height, class: "size-24 shrink-0 rounded-md object-cover" %>
         <% end %>
         <audio controls preload="none" class="w-full max-w-full min-w-0" src="<%= stored_file_path(signed_id) %>" title="<%= label + caption_suffix %>"></audio>
       <% end %>
+      <%= render "stored_files/transcript", stored_file: %>
     <% elsif video %>
       <%# Named as audio is: a visible label, and a title the sanitizer keeps. %>
       <% length = stored_file.recording_length %>
@@ -34,11 +35,19 @@
       <% caption_suffix = stored_file.caption.present? ? t(".video_caption", caption: stored_file.caption) : "" %>
       <p class="attachment__label text-sm font-medium text-text-body"><%= label %><% if caption_suffix.present? %><span class="sr-only"><%= caption_suffix %></span><% end %></p>
       <%= render "stored_files/video_player", stored_file:, attributes: { class: "h-auto w-full max-w-full", title: label + caption_suffix } %>
+      <%= render "stored_files/transcript", stored_file: %>
     <% else %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::DOCUMENT_SIZE),
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),
             sizes: "(min-width: 43rem) 40rem, calc(100vw - 3rem)",
             width: stored_file.width, height: stored_file.height, loading: :lazy, alt: stored_file.alt.presence || stored_file.description.to_s %>
+      <% if stored_file.animated? %>
+        <%# A link, since the readers' sanitizer drops a button's wiring; animation_controller.js plays it in place, and it never plays by itself. %>
+        <%# Hand-rolled like the PDF's link; important, since Lexxy's styles sit outside every layer and stretch a figure's link. %>
+        <%= link_to stored_file_path(signed_id, animation: true), class: "animation__play mt-2! inline-flex! min-h-input w-fit! max-w-full items-center rounded-md border border-border bg-surface-raised px-4 text-sm text-text-heading! underline focus-ring" do %>
+          <span class="animation__action"><%= t(".play_animation") %></span><% if (named = stored_file.caption.presence || stored_file.description.presence) %><span class="sr-only"><%= t(".play_animation_name", name: named) %></span><% end %>
+        <% end %>
+      <% end %>
     <% end %>
   <% when "failed" %>
     <span class="attachment__label text-text-body"><%= video ? t(".failed_video") : t(".failed") %></span>

@@ -4,10 +4,12 @@ class StoredFile < ApplicationRecord
     CONTENT_TYPE = "application/pdf"
     QPDF = "qpdf"
     DEADLINE = 30
+    # The same as the cell's, in hotcell/operations/stored_files.rb: a small PDF can hold a structure of gigabytes.
+    FILE_SIZE = 64 * 1024**2
     # qpdf exits 3 when it succeeded with warnings, which a repaired cross-reference table gives.
     SUCCEEDED = [ 0, 3 ].freeze
     Refused = StoredFile::Cleaning::Refused
-    DROPPED_KEYS = %w[/AA /OpenAction /JavaScript /JS /EmbeddedFiles /EF /XFA /Metadata].freeze
+    DROPPED_KEYS = %w[/AA /OpenAction /OnInstantiate /JavaScript /JS /EmbeddedFiles /EF /XFA /Metadata].freeze
     DROPPED_ACTIONS = %w[/JavaScript /Launch /SubmitForm /ImportData].freeze
     DROPPED_TRAILER_KEYS = %w[/Info /Encrypt].freeze
     DECRYPT = %w[--decrypt --remove-restrictions].freeze
@@ -87,7 +89,7 @@ class StoredFile < ApplicationRecord
     # Objects that are a dropped action or attachment lose every reference to them, so qpdf leaves them out when it writes.
     def scrubbed(json)
       objects = json.fetch("qpdf").last
-      gone = objects.filter_map { |key, object| key.delete_prefix("obj:") if dropped?(object["value"]) }
+      gone = objects.filter_map { |key, object| key.delete_prefix("obj:") if dropped?(object["value"]) }.to_set
       objects.each_value do |object|
         object["value"] = without(object["value"], gone).then { it.equal?(CUT) ? nil : it } if object.key?("value")
         object["stream"]["dict"] = without(object["stream"]["dict"], gone) if object.key?("stream")
@@ -101,13 +103,14 @@ class StoredFile < ApplicationRecord
       case value
       when Hash then dropped?(value) ? CUT : value.except(*DROPPED_KEYS).transform_values { without(it, gone) }.reject { |_, inner| inner.equal?(CUT) }
       when Array then value.map { without(it, gone) }.reject { it.equal?(CUT) }
-      when String then gone.include?(value) ? CUT : value
+      when String then gone.include?(value) || dropped?(value) ? CUT : value
       else value
       end
     end
 
+    # An action's name can be an object of its own, which its action only refers to.
     def dropped?(value)
-      value.is_a?(Hash) && (DROPPED_ACTIONS.include?(value["/S"]) || value["/Subtype"] == "/FileAttachment")
+      DROPPED_ACTIONS.include?(value) || (value.is_a?(Hash) && (DROPPED_ACTIONS.include?(value["/S"]) || value["/Subtype"] == "/FileAttachment"))
     end
 
     # The rewritten file, read back: nothing it should have dropped may be left anywhere in it.
@@ -122,7 +125,7 @@ class StoredFile < ApplicationRecord
       case value
       when Hash then dropped?(value) || value.keys.intersect?(DROPPED_KEYS) || value.values.any? { dangerous?(it) }
       when Array then value.any? { dangerous?(it) }
-      else false
+      else dropped?(value)
       end
     end
 
@@ -135,7 +138,7 @@ class StoredFile < ApplicationRecord
 
     # Killed at the deadline and its output discarded, as Details runs exiftool; stderr is read and dropped.
     def run_qpdf(*arguments)
-      Open3.popen3(QPDF, *arguments) do |stdin, stdout, stderr, waiter|
+      Open3.popen3(ENV.slice("PATH"), QPDF, *arguments, unsetenv_others: true, rlimit_fsize: FILE_SIZE) do |stdin, stdout, stderr, waiter|
         stdin.close
         readers = [ stdout, stderr ].map { |stream| Thread.new { stream.read } }
         finished = waiter.join(DEADLINE)

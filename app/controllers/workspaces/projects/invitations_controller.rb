@@ -25,7 +25,8 @@ module Workspaces
                                        invited_by: Current.user)
           flash.now[:alert] = t(".already_invited")
           render :new, status: :unprocessable_entity
-        elsif @invitation.save
+        elsif @invitation.valid? && Invitation.count_recipient_send!(email: @invitation.email, workspace: @workspace) &&
+            @invitation.save
           InvitationMailer.with(invitation: @invitation).invite.deliver_later
           redirect_to workspace_project_memberships_path(@workspace, @project), notice: t(".success")
         else
@@ -36,6 +37,9 @@ module Workspaces
         # the action as the raw index error — unrescued that was a 500, an
         # outcome the blocked path could never produce (invariant I3).
         flash.now[:alert] = t(".already_invited")
+        render :new, status: :unprocessable_entity
+      rescue Invitation::RecipientLimitReached
+        flash.now[:alert] = t("invitations.recipient_limit", count: Invitation.recipient_daily_limit)
         render :new, status: :unprocessable_entity
       end
 

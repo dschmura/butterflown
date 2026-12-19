@@ -1,7 +1,5 @@
-# Value object over an OmniAuth::AuthHash (the OAuth provider's payload). Gives
-# OmniauthCallbacksController a domain vocabulary — provider, email,
-# email_verified? — instead of reaching into auth_hash.info/.credentials at ~10
-# sites. Pure parsing; no persistence and no framework state.
+# The OAuth provider's payload in the app's own words, so callers don't reach into the auth hash.
+# Parsing only: no persistence and no framework state.
 class OauthIdentity
   def initialize(auth_hash)
     @auth_hash = auth_hash
@@ -42,15 +40,9 @@ class OauthIdentity
     @auth_hash.info.last_name.presence || @auth_hash.info.name&.split&.last || "User"
   end
 
-  # Attributes for persisting/refreshing an Authentication: OAuth credentials
-  # plus the avatar URL when the provider supplies one.
   def auth_attrs
-    attrs = {
-      oauth_token: @auth_hash.credentials.token,
-      oauth_refresh_token: @auth_hash.credentials.refresh_token,
-      oauth_expires_at: @auth_hash.credentials.expires_at ? Time.at(@auth_hash.credentials.expires_at) : nil
-    }
-    attrs[:avatar_url] = @auth_hash.info.image if @auth_hash.info.image.present?
-    attrs
+    return {} if @auth_hash.info.image.blank?
+
+    { avatar_url: @auth_hash.info.image }
   end
 end

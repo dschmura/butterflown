@@ -29,8 +29,44 @@ RSpec.describe "Workspace Invitations", type: :request do
         }.to change(Invitation, :count).by(1)
           .and have_enqueued_mail(InvitationMailer, :invite)
 
-        # sent:/skipped:, not count: the cap on addresses is never silent.
-        expect(flash[:notice]).to eq(I18n.t("workspaces.invitations.create.sent", sent: 1, skipped: 0))
+        expect(flash[:notice]).to eq("1 invitation sent.")
+      end
+
+      it "counts two invitations in plain words" do
+        membership = signed_in_owner
+
+        post workspace_invitations_path(membership.workspace), params: {
+          invitation: { emails: "a@example.com\nb@example.com", role_id: membership.role.id }
+        }
+
+        expect(flash[:notice]).to eq("2 invitations sent.")
+      end
+
+      it "says why an address wasn't sent" do
+        membership = signed_in_owner
+
+        post workspace_invitations_path(membership.workspace), params: {
+          invitation: { emails: "a@example.com\nnot-an-email", role_id: membership.role.id }
+        }
+
+        expect(flash[:notice]).to eq(
+          "#{I18n.t("workspaces.invitations.create.sent", count: 1)} #{I18n.t("workspaces.invitations.create.not_sent", count: 1)}"
+        )
+        expect(flash[:notice]).to eq(
+          "1 invitation sent. 1 address wasn't sent: it was already a member, already invited, or not a valid email."
+        )
+      end
+
+      it "says why several addresses weren't sent" do
+        membership = signed_in_owner
+
+        post workspace_invitations_path(membership.workspace), params: {
+          invitation: { emails: "a@example.com\nnope\nnor-this", role_id: membership.role.id }
+        }
+
+        expect(flash[:notice]).to eq(
+          "1 invitation sent. 2 addresses weren't sent: they were already members, already invited, or not valid emails."
+        )
       end
 
       it "creates batch invitations" do
@@ -183,6 +219,56 @@ RSpec.describe "Workspace Invitations", type: :request do
             post workspace_invitation_resend_path(workspace, invitation)
           }.to have_enqueued_mail(InvitationMailer, :invite)
         end
+      end
+
+      it "refuses an admin resending an owner's Owner link, and shows them no link" do
+        owner = create(:membership, :owner)
+        workspace = owner.workspace
+        invitation = create(:invitation, invitable: workspace, invited_by: owner.user, email: nil, role: Role.system_default!("owner"))
+        token = invitation.token
+        sign_in(add_member(workspace, role: :admin).user)
+
+        post workspace_invitation_resend_path(workspace, invitation)
+
+        expect(flash[:magic_link_url]).to be_nil
+        expect(invitation.reload.token).to eq(token)
+        expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      end
+
+      it "still shows an admin the refreshed link for a Member invitation" do
+        owner = create(:membership, :owner)
+        workspace = owner.workspace
+        invitation = create(:invitation, invitable: workspace, invited_by: owner.user, email: nil, role: Role.system_default!("member"))
+        sign_in(add_member(workspace, role: :admin).user)
+
+        post workspace_invitation_resend_path(workspace, invitation)
+
+        expect(flash[:magic_link_url]).to be_present
+      end
+
+      it "still shows an owner the refreshed link for an Owner invitation" do
+        owner = signed_in_owner
+        invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, email: nil, role: Role.system_default!("owner"))
+
+        post workspace_invitation_resend_path(owner.workspace, invitation)
+
+        expect(flash[:magic_link_url]).to be_present
+      end
+
+      it "offers an admin no Resend on an Owner invitation, and one on a Member invitation" do
+        owner = create(:membership, :owner)
+        workspace = owner.workspace
+        create(:invitation, invitable: workspace, invited_by: owner.user, email: "new-owner@example.com", role: Role.system_default!("owner"))
+        create(:invitation, invitable: workspace, invited_by: owner.user, email: "new-member@example.com", role: Role.system_default!("member"))
+        sign_in(add_member(workspace, role: :admin).user)
+
+        get workspace_members_path(workspace)
+
+        page = Capybara.string(response.body)
+        resend = ->(email) { I18n.t("workspaces.members.index.pending_invitations.resend_aria", email: email) }
+        expect(page).to have_text("new-owner@example.com")
+        expect(page).to have_button(resend.call("new-member@example.com"))
+        expect(page).to have_no_button(resend.call("new-owner@example.com"))
       end
     end
 

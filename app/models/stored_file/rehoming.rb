@@ -18,7 +18,7 @@ class StoredFile < ApplicationRecord
     # Guarded on the failed revision, so two callers never both retry it, and on the removal of its original, which the old
     # blob would bring back. A retry that can't be sealed leaves the file failed.
     def retry_rehoming(blob)
-      return false if kind.in?(Processing::RECORDING_KINDS) && !MediaTools.available?
+      return false if recording? && !MediaTools.available?
 
       retries = retries_in_force
       return false unless rehoming_retryable? && retries < MAX_REHOMING_RETRIES
@@ -129,7 +129,7 @@ class StoredFile < ApplicationRecord
         workspace = holder.rehoming_workspace or raise NotRehomable, "#{holder.class.name} #{holder.id} has no workspace"
         raise NotRehomable, "blob #{blob.id} is not embedded in the saved text of #{holder.class.name} #{holder.id}, or is attached outside its neighbours' written text" unless embedded_here?(blob, holder, workspace)
         raise NotRehomable, "blob #{blob.id} is over its file type's size, or the type is off" unless within_limits?(blob, workspace)
-        raise NotRehomable, "blob #{blob.id} is a recording and the media tools are unavailable" if kind_for(blob.content_type).in?(Processing::RECORDING_KINDS) && !MediaTools.available?
+        raise NotRehomable, "blob #{blob.id} is a recording and the media tools are unavailable" if kind_for(blob.content_type).in?(RECORDING_KINDS) && !MediaTools.available?
 
         stored_file = with_plain_copy(blob) do |plain|
           transaction(requires_new: true) do

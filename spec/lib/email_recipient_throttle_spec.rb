@@ -77,6 +77,70 @@ RSpec.describe EmailRecipientThrottle do
     end
   end
 
+  describe "invitations" do
+    def invitation_limit(value)
+      allow(Rails.configuration.x.invitations).to receive(:recipient_daily_limit).and_return(value)
+    end
+
+    def invite!(email, workspace)
+      described_class.allow!(email, kind: :invitation, workspace: workspace)
+    end
+
+    it "follows the setting" do
+      workspace = build_stubbed(:workspace)
+      invitation_limit(2)
+
+      results = Array.new(3) { invite!("alice@example.com", workspace) }
+
+      expect(results).to eq([ true, true, false ])
+    end
+
+    it "allows 3 by default, then refuses" do
+      workspace = build_stubbed(:workspace)
+
+      results = Array.new(4) { invite!("alice@example.com", workspace) }
+
+      expect(results).to eq([ true, true, true, false ])
+    end
+
+    it "counts each workspace separately" do
+      first = build_stubbed(:workspace)
+      second = build_stubbed(:workspace)
+      3.times { invite!("alice@example.com", first) }
+
+      expect(invite!("alice@example.com", second)).to be true
+    end
+
+    it "refuses to count invitations without a workspace" do
+      project = build_stubbed(:project)
+
+      expect { described_class.allow!("alice@example.com", kind: :invitation) }.to raise_error(ArgumentError)
+      expect { invite!("alice@example.com", project) }.to raise_error(ArgumentError)
+    end
+
+    it "counts an address however it is written" do
+      workspace = build_stubbed(:workspace)
+      3.times { invite!("Alice@Example.com", workspace) }
+
+      expect(invite!("  alice@example.com ", workspace)).to be false
+    end
+
+    it "keeps the first send's window" do
+      workspace = build_stubbed(:workspace)
+      started = Time.current
+      invite!("alice@example.com", workspace)
+      refused = travel(12.hours) do
+        2.times { invite!("alice@example.com", workspace) }
+        invite!("alice@example.com", workspace)
+      end
+
+      allowed = travel_to(started + 25.hours) { invite!("alice@example.com", workspace) }
+
+      expect(refused).to be false
+      expect(allowed).to be true
+    end
+  end
+
   describe ".reset!" do
     it "clears the recipient's counter for a kind" do
       email = "alice@example.com"
@@ -99,6 +163,11 @@ RSpec.describe EmailRecipientThrottle do
       verification = described_class.cache_key("alice@example.com", :verification)
       collision = described_class.cache_key("alice@example.com", :collision_alert)
       expect(verification).not_to eq(collision)
+    end
+
+    it "keeps other kinds' keys unchanged" do
+      expect(described_class.cache_key("a@b.c", :magic_link))
+        .to eq("email_recipient_throttle:magic_link:d648b243a3e817eaa3309e00e183483f2867baadf522099f0c2121770536b25a")
     end
 
     it "does not include the raw email address (privacy)" do

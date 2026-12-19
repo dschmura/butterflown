@@ -5,7 +5,7 @@
 class RichTextUploadsController < DirectUploadsController
   CONTENT_TYPES = StoredFile::UPLOAD_CONTENT_TYPES
 
-  RECORDINGS = %i[audio video].freeze
+  RECORDINGS = StoredFile::RECORDING_KINDS.map(&:to_sym).freeze
 
   def self.limits_for(workspace)
     return StoredFiles.config.slice(:image, :pdf, :svg, *RECORDINGS).transform_values { it[:enabled] != false && it[:size] } unless workspace

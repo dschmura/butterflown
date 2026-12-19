@@ -33,6 +33,7 @@ class StoredFile < ApplicationRecord
 
       def discard = (FileUtils.rm_f(path) if path)
     end
+    Header = Data.define(:width, :height, :alpha, :pages)
     FORMATS = { true => [ "png", "image/png" ], false => [ "jpg", "image/jpeg" ] }.freeze
     # Only vips strips with `strip: true`; under any other processor an upload is refused, not stored raw.
     STRIPPING_TRANSFORMERS = %w[ActiveStorage::Transformers::Vips ActiveStorage::HotCell::Client::Transformers::Image::Vips].freeze
@@ -53,10 +54,10 @@ class StoredFile < ApplicationRecord
         content_type = sniffed_type(source)
         raise Refused.new(:not_allowed) unless ApplicationRecord::IMAGE_CONTENT_TYPES.include?(content_type)
 
-        width, height, alpha = header_of(source.path)
-        raise Refused.new(:too_many_pixels) if width * height > pixels
+        header = header_of(source.path)
+        raise Refused.new(:too_many_pixels) if header.width * header.height > pixels
 
-        transform(source, alpha, longest_side)
+        transform(source, header.alpha, longest_side)
       end
     rescue *FAILURES.filter_map(&:safe_constantize)
       raise Refused.new(:not_cleaned)
@@ -84,18 +85,18 @@ class StoredFile < ApplicationRecord
       Marcel::MimeType.for(source)
     end
 
-    # Width, height and whether there is alpha, from the header alone: in the Hot Cell when it is on, here otherwise.
+    # A Hot Cell built before `pages` answers none, so its image is kept as a still.
     def header_of(path)
       if ActiveStorage.variant_transformer.name == HOT_CELL_TRANSFORMER
         measured = File.open(path, "rb") { |file| StoredFiles::HotCell::Images::Header.perform_in_hotcell([ file ], []) }
-        width, height, alpha = measured.to_h.transform_keys(&:to_sym).values_at(:width, :height, :has_alpha) if measured.respond_to?(:to_h)
+        width, height, alpha, pages = measured.to_h.transform_keys(&:to_sym).values_at(:width, :height, :has_alpha, :pages) if measured.respond_to?(:to_h)
         width, height = [ width, height ].map { |side| Integer(side, exception: false) }
         raise Refused.new(:not_cleaned) unless width&.positive? && height&.positive? && [ true, false ].include?(alpha)
 
-        [ width, height, alpha ]
+        Header.new(width:, height:, alpha:, pages: Integer(pages, exception: false) || 1)
       else
         image = Vips::Image.new_from_file(path, access: :sequential)
-        [ image.width, image.height, image.has_alpha? ]
+        Header.new(width: image.width, height: image.height, alpha: image.has_alpha?, pages: image.get_typeof("n-pages").zero? ? 1 : image.get("n-pages"))
       end
     end
 
@@ -150,6 +151,6 @@ class StoredFile < ApplicationRecord
       false
     end
 
-    private_class_method :transform, :header_of, :jpeg_metadata_free?, :png_metadata_free?, :srgb_profile?
+    private_class_method :transform, :jpeg_metadata_free?, :png_metadata_free?, :srgb_profile?
   end
 end

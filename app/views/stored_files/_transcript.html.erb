@@ -1,0 +1,8 @@
+<%# locals: (stored_file:) -%>
+<%# Hand-rolled: the collapsible hides the browser's own marker for an icon, and the readers' sanitizer drops an svg. %>
+<% if stored_file.transcript? %>
+  <details class="attachment__transcript mt-2 w-full text-left">
+    <summary class="min-h-input cursor-pointer content-center text-sm text-text-heading underline focus-ring"><%= t("stored_files.stored_file.transcript") %></summary>
+    <%= stored_file.transcript %>
+  </details>
+<% end %>

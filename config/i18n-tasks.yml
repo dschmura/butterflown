@@ -265,6 +265,8 @@ ignore_unused:
   # this key by hand.
   - activerecord.errors.*
   - activerecord.attributes.*
+  - activemodel.errors.*
+  - activemodel.attributes.*
   - errors.*
   - helpers.*
   - date.*

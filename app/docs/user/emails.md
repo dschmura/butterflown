@@ -110,7 +110,7 @@ sign-in options and [Application Flows](/docs/developer/application-flows) for t
 
 1. User enters a new email in the profile form. Requesting the change requires recent **re-authentication** (a 15-minute window), not a password — so passwordless accounts can change their email too.
 2. `User::EmailChange#initiate!(new_email)` generates a `pending_email_token`.
-3. Verification sent to new email, notification sent to old email.
+3. Both emails are queued. The verification goes to the new email only if, when the job runs, the address is still pending, belongs to no other account and has had fewer than 3 links in the hour. The notification goes to the old email, unless the change was cancelled before the job ran.
 4. User clicks verification link → `User::EmailChange#confirm!` atomically swaps the address.
 5. Nothing else needs updating: the email sign-in is keyed on the account, not the address, and Google or GitHub connections keep their provider's own IDs.
 

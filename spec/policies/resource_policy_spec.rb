@@ -55,6 +55,26 @@ RSpec.describe ResourcePolicy do
     end
   end
 
+  describe "for a resource creator who has left the project" do
+    def policy_for_departed_creator
+      resource = resource_by_editor(project_in_current_workspace)
+      resource.project.project_memberships.find_by!(user: resource.created_by).destroy!
+      described_class.new(resource.created_by, resource)
+    end
+
+    it "denies update" do
+      policy = policy_for_departed_creator
+
+      expect(policy.update?).to be false
+    end
+
+    it "denies destroy" do
+      policy = policy_for_departed_creator
+
+      expect(policy.destroy?).to be false
+    end
+  end
+
   describe "for viewer" do
     def policy_for_viewer
       project = project_in_current_workspace

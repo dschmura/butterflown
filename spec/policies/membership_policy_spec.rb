@@ -91,6 +91,40 @@ RSpec.describe MembershipPolicy do
       expect(described_class.new(user, record).destroy?).to be(true)
     end
 
+    it "denies an admin deactivating an owner" do
+      workspace = current_workspace
+      user = user_in(workspace, :admin)
+      record = create(:membership, :owner, workspace: workspace)
+
+      expect(described_class.new(user, record).destroy?).to be(false)
+    end
+
+    it "denies an admin deactivating a member whose role holds a permission the admin lacks" do
+      workspace = current_workspace
+      user = user_in(workspace, :admin)
+      superadmin = create(:role, workspace: workspace, name: "Superadmin", slug: "superadmin",
+                                 permissions: { "manage_workspace" => true })
+      record = create(:membership, workspace: workspace, role: superadmin)
+
+      expect(described_class.new(user, record).destroy?).to be(false)
+    end
+
+    it "permits an admin to deactivate another admin" do
+      workspace = current_workspace
+      user = user_in(workspace, :admin)
+      record = create(:membership, :admin, workspace: workspace)
+
+      expect(described_class.new(user, record).destroy?).to be(true)
+    end
+
+    it "permits an owner to deactivate another owner" do
+      workspace = current_workspace
+      user = user_in(workspace, :owner)
+      record = create(:membership, :owner, workspace: workspace)
+
+      expect(described_class.new(user, record).destroy?).to be(true)
+    end
+
     it "denies when the workspace is discarded" do
       workspace = current_workspace
       user = user_in(workspace, :admin)

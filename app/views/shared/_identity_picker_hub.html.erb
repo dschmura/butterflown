@@ -72,6 +72,7 @@
              id="<%= file_input_id %>"
              accept="image/png,image/jpeg,image/gif,image/webp"
              class="sr-only"
+             aria-describedby="<%= dom_id(model) %>-identity-picker-error"
              data-identity-picker-target="fileInput"
              data-action="change->identity-picker#handleFileSelected click->identity-picker#markFilePickerOpen">
     </div>

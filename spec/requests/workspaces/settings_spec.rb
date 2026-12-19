@@ -185,14 +185,28 @@ RSpec.describe "Workspace Settings", type: :request do
         expect(workspace.reload.file_limits).to eq({ "video" => { "size" => 5.megabytes }, "pdf" => { "size" => 2.megabytes } })
       end
 
-      it "shows no caption row while captions cannot be uploaded" do
+      it "lets an admin turn captions off and lower their size" do
         workspace = create(:workspace)
         sign_in_as_owner_of(workspace)
+
+        get edit_workspace_settings_path(workspace)
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.at_css("input[name='workspace[file_limits][caption][size_mb]']")).to be_present
+        expect(page.at_css("input[type='checkbox'][name='workspace[file_limits][caption][enabled]']")).to be_present
+      end
+
+      it "lets an admin turn embeds off, which have no size to lower" do
+        workspace = create(:workspace)
+        sign_in_as_owner_of(workspace)
+
         get edit_workspace_settings_path(workspace)
         page = Nokogiri::HTML(response.body)
-        expect(page.at_css("input[name='workspace[file_limits][caption][size_mb]']")).to be_nil
-        expect(page.at_css("input[name='workspace[file_limits][caption][enabled]']")).to be_nil
-        expect(page.at_css("input[name='workspace[file_limits][audio][size_mb]']")).to be_present
+        patch workspace_settings_path(workspace), params: { workspace: { file_limits: { embed: { enabled: "0" } } } }
+
+        expect(page.at_css("input[name='workspace[file_limits][embed][enabled]']")).to be_present
+        expect(page.at_css("input[name='workspace[file_limits][embed][size_mb]']")).to be_nil
+        expect(workspace.reload.file_limits).to eq("embed" => { "enabled" => false })
       end
 
       it "shows the file type once the app turns it on" do

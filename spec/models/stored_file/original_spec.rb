@@ -44,13 +44,13 @@ RSpec.describe StoredFile::Original do
     expect { described_class.decrypt(sealed, stored_file_id: 7) }.to raise_error(described_class::Unreadable)
   end
 
-  it "never shares Butterflown's derivation" do
+  it "derives a key no other use of the primary key shares" do
     primary = "a" * 32
     allow(ActiveRecord::Encryption.config).to receive(:primary_key).and_return([ primary ])
-    butterflown_key = ActiveRecord::Encryption.key_generator.derive_key_from("#{primary}|memory photo originals", length: 32)
+    key_for_another_use = ActiveRecord::Encryption.key_generator.derive_key_from("#{primary}|another use", length: 32)
 
     expect(described_class::KEY_INFO).to eq("stored file originals")
-    expect(described_class.key).not_to eq(butterflown_key)
+    expect(described_class.key).not_to eq(key_for_another_use)
   end
 
   it "refuses a changed byte" do
