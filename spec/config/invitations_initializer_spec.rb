@@ -16,13 +16,13 @@ RSpec.describe "config/initializers/invitations.rb" do
     expect { load_with(limit: 3) }.not_to raise_error
   end
 
-  [ 59.minutes, 31.days, 14, "14 days", nil ].each do |value|
+  [ 1.day, 84.hours, 31.days, 14, "14 days", nil ].each do |value|
     it "refuses a lifetime of #{value.inspect}" do
       expect { load_with(lifetime: value) }.to raise_error(ArgumentError, /invitations\.lifetime/)
     end
   end
 
-  [ 1.hour, 7.days, 14.days, 30.days ].each do |value|
+  [ 2.days, 7.days, 14.days, 30.days ].each do |value|
     it "accepts a lifetime of #{value.inspect}" do
       expect { load_with(lifetime: value) }.not_to raise_error
     end
