@@ -15,7 +15,8 @@ class Invitation < ApplicationRecord
   include Issuance
   include Acceptance
 
-  LIFETIME = 7.days
+  def self.lifetime = Rails.configuration.x.invitations.lifetime
+
   # What the sender wrote for the invitee; it is not kept once the invitation is accepted, declined or revoked.
   SETTLED_CLEARS = { invitee_name: nil, note: nil }.freeze
 
@@ -123,7 +124,7 @@ class Invitation < ApplicationRecord
   end
 
   def rotate_token!
-    update!(token: SecureRandom.urlsafe_base64(32), expires_at: LIFETIME.from_now)
+    update!(token: SecureRandom.urlsafe_base64(32), expires_at: self.class.lifetime.from_now)
   end
 
   def broadcast_target
@@ -135,7 +136,7 @@ class Invitation < ApplicationRecord
   end
 
   def set_expiry
-    self.expires_at ||= LIFETIME.from_now
+    self.expires_at ||= self.class.lifetime.from_now
   end
 
   # Never the ambient Current.workspace — acceptance can happen from another workspace's page.
