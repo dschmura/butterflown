@@ -105,6 +105,17 @@ RSpec.describe InvitationMailer, type: :mailer do
 
       expect(mail.body.encoded).to include("decline")
     end
+
+    it "says how many days the configured lifetime gives, in both parts" do
+      allow(Rails.configuration.x.invitations).to receive(:lifetime).and_return(14.days)
+      invitation = create(:invitation)
+
+      mail = described_class.with(invitation: invitation).invite
+
+      expected = I18n.t("invitation_mailer.invite.expiry_note", days: 14)
+      expect(expected).to include("14 days")
+      expect([ mail.html_part.body.decoded, mail.text_part.body.decoded ]).to all(include(expected))
+    end
   end
 
   describe "#invite_client" do

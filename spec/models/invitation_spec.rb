@@ -26,10 +26,24 @@ RSpec.describe Invitation, type: :model do
   end
 
   describe "expiry" do
-    it "expires a lifetime after creation when no expiry is given" do
+    it "expires the configured lifetime after creation when no expiry is given" do
+      allow(Rails.configuration.x.invitations).to receive(:lifetime).and_return(14.days)
+
       freeze_time do
         invitation = create(:invitation, expires_at: nil)
-        expect(invitation.expires_at).to eq(Invitation::LIFETIME.from_now)
+
+        expect(invitation.expires_at).to eq(14.days.from_now)
+      end
+    end
+
+    it "restarts the configured lifetime when its link is sent again" do
+      allow(Rails.configuration.x.invitations).to receive(:lifetime).and_return(14.days)
+      invitation = create(:invitation, expires_at: 1.day.from_now)
+
+      freeze_time do
+        invitation.resend!
+
+        expect(invitation.reload.expires_at).to eq(14.days.from_now)
       end
     end
 

@@ -85,6 +85,20 @@ RSpec.describe "Passkeys authentication ceremony", type: :request do
       expect(response.parsed_body["error"]).to eq(I18n.t("sessions.create.suspended"))
     end
 
+    it "names the operator's contact in the suspended message, when the app has one" do
+      allow(Rails.configuration.x.operator).to receive(:contact).and_return("help@example.org")
+      user, client = user_with_passkey
+      user.update!(suspended_at: Time.current)
+      post passkeys_authentication_challenge_path
+      challenge = WebauthnChallenge.where(purpose: "authentication").last.challenge
+      assertion = client.get(challenge: challenge)
+
+      post passkeys_authentication_session_path, params: assertion.to_json,
+           headers: { "CONTENT_TYPE" => "application/json", "ACCEPT" => "application/json" }
+
+      expect(response.parsed_body["error"]).to eq(I18n.t("sessions.create.suspended_reach", contact: "help@example.org"))
+    end
+
     it "returns 422 for an unknown credential" do
       _user, client = user_with_passkey
       post passkeys_authentication_challenge_path
