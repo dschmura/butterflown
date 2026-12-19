@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_17_210000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_19_140000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -159,6 +159,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_17_210000) do
     t.string "project_role"
     t.datetime "suppressed_at"
     t.boolean "client", default: false, null: false
+    t.text "invitee_name"
+    t.text "note"
     t.index ["accepted_by_id"], name: "index_invitations_on_accepted_by_id"
     t.index ["email", "invitable_type", "invitable_id", "invited_by_id"], name: "index_invitations_pending_ghosts", unique: true, where: "status = 'pending' AND suppressed_at IS NOT NULL"
     t.index ["email", "invitable_type", "invitable_id"], name: "index_invitations_pending_live", unique: true, where: "status = 'pending' AND suppressed_at IS NULL"

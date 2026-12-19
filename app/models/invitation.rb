@@ -16,6 +16,8 @@ class Invitation < ApplicationRecord
   include Acceptance
 
   LIFETIME = 7.days
+  # What the sender wrote for the invitee; it is not kept once the invitation is accepted, declined or revoked.
+  SETTLED_CLEARS = { invitee_name: nil, note: nil }.freeze
 
   enum :status, { pending: "pending", accepted: "accepted", declined: "declined", revoked: "revoked" }, default: "pending"
 
@@ -33,6 +35,10 @@ class Invitation < ApplicationRecord
   # digest; deterministic keeps find_by/the index working (#953). No downcase: base64.
   encrypts :token, deterministic: true
   validates :email, format: { with: User::EMAIL_FORMAT }, allow_nil: true
+  # Shown to the invitee on the invitation page, never in the email; dropped once the invitation is settled.
+  encrypts :invitee_name, :note
+  validates :invitee_name, length: { maximum: 100 }
+  validates :note, length: { maximum: 1000 }
 
   before_create :generate_token
 
@@ -54,11 +60,11 @@ class Invitation < ApplicationRecord
   }
 
   def decline!
-    while_still_pending! { update!(status: "declined", declined_at: Time.current) }
+    while_still_pending! { update!(status: "declined", declined_at: Time.current, **SETTLED_CLEARS) }
   end
 
   def revoke!
-    while_still_pending! { update!(status: "revoked", revoked_at: Time.current) }
+    while_still_pending! { update!(status: "revoked", revoked_at: Time.current, **SETTLED_CLEARS) }
   end
 
   def resend!
