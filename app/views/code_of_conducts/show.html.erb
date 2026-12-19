@@ -29,6 +29,13 @@
 
   <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t("code_of_conduct.reporting.heading") %></h2>
   <p class="mt-4 text-text-body"><%= t("code_of_conduct.reporting.body", app_name: app_name) %></p>
+  <% if (contact = Operator.contact) %>
+    <% href = Operator.contact_href %>
+    <p class="mt-2 text-text-body">
+      <%= t("code_of_conduct.reporting.reach_html",
+            contact: href ? link_to(contact, href, class: "text-interactive underline hover:no-underline focus-ring rounded") : contact) %>
+    </p>
+  <% end %>
 
   <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t("code_of_conduct.consequences.heading") %></h2>
   <p class="mt-4 text-text-body"><%= t("code_of_conduct.consequences.body", app_name: app_name) %></p>

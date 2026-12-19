@@ -62,6 +62,8 @@ module ModelrailsBase
     # Raw values; config/initializers/signup.rb turns each into true/false and refuses anything else.
     config.x.signup.access_requests = ENV.fetch("ACCESS_REQUESTS", "off")
     config.x.code_of_conduct.required = ENV.fetch("CODE_OF_CONDUCT", "off")
+    # How people reach whoever runs this app: an email or web address, shown where the app sends them to you.
+    config.x.operator.contact = ENV["OPERATOR_CONTACT"]
 
     # Invitation emails one workspace may send one address in 24 hours. See /docs/developer/security.
     config.x.invitations.recipient_daily_limit = 3

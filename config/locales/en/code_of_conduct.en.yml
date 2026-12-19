@@ -19,6 +19,7 @@ en:
     reporting:
       heading: "If something goes wrong"
       body: "If someone's behavior worries you, tell the people who run %{app_name}. Reports are read in confidence, and nobody is punished for reporting in good faith."
+      reach_html: "You can reach them at %{contact}."
     consequences:
       heading: "What happens next"
       body: "The people who run %{app_name} decide what to do about a report. That can mean a warning, removing what was posted, or suspending an account."
