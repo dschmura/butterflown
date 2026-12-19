@@ -13,6 +13,13 @@
             action: "input->form-draft#save change->form-draft#save turbo:submit-end->form-draft#submitEnd"
           } do |form| %>
       <%= render "shared/form_draft_notice" %>
+      <%= form.error_summary %>
+
+      <%= form.text_field :invitee_name,
+            label: t("workspaces.invitations.new.name_label"),
+            help: t("workspaces.invitations.new.name_hint"),
+            maxlength: 100,
+            autocomplete: "off" %>
 
       <%= form.text_area :emails,
             label: t("workspaces.invitations.new.emails_label"),
@@ -23,6 +30,12 @@
             @roles.map { |r| [r.name, r.id] },
             { label: t("workspaces.invitations.new.role_label") },
             {} %>
+
+      <%= form.text_area :note,
+            label: t("workspaces.invitations.new.note_label"),
+            help: t("workspaces.invitations.new.note_hint"),
+            maxlength: 1000,
+            rows: 4 %>
 
       <% if @send_again %>
         <div data-slot="already-invited" role="group" tabindex="-1" autofocus aria-labelledby="already-invited-heading">

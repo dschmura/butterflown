@@ -47,7 +47,8 @@ class Invitation < ApplicationRecord
         update!(
           status: "accepted",
           accepted_by: user,
-          accepted_at: Time.current
+          accepted_at: Time.current,
+          **SETTLED_CLEARS
         )
       end
     end

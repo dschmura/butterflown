@@ -7,8 +7,15 @@ class InvitationBatch
   attribute :role_id, :integer
   attribute :existing, :string
   attribute :confirmed_emails, default: -> { [] }
+  attribute :invitee_name, :string
+  attribute :note, :string
 
   attr_accessor :workspace, :invited_by
+
+  validates :emails, presence: true
+  validates :invitee_name, length: { maximum: 100 }
+  validates :note, length: { maximum: 1000 }
+  validate :name_goes_with_one_address
 
   def self.model_name = ActiveModel::Name.new(self, nil, "Invitation")
 
@@ -40,6 +47,10 @@ class InvitationBatch
   def resend? = existing == "resend"
 
   private
+
+  def name_goes_with_one_address
+    errors.add(:invitee_name, :one_address) if invitee_name.present? && addresses.uniq.size > 1
+  end
 
   def confirmed
     Array(confirmed_emails).map { |email| Invitation.normalize_value_for(:email, email) }

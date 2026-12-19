@@ -48,7 +48,9 @@ On the same settings page, the **File limits** section lets an Owner or Admin tu
 
 1. On the workspace's **Members** page, choose **Invite member**. Enter their
    email address and the role they should have. You need to be an Owner or an
-   Admin.
+   Admin. You can also give their name, which shows on the Members page until
+   they join, and a note, which they read on the invitation page but not in
+   the email.
 2. They get an email. The invitation lasts 7 days. You can resend or revoke
    only an invitation whose role you could assign, so an Admin can't resend or
    revoke an Owner invitation.
@@ -113,6 +115,8 @@ Transfers ownership atomically:
 2. Select a role for the invitees. You can only invite at a role you could grant yourself — an Admin can't invite someone straight in as Owner.
 3. The system creates invitation records and sends emails via `InvitationMailer`.
 4. Each invitation has a unique token and **7-day expiry**.
+
+An optional name (one address only, up to 100 characters) and note (up to 1,000 characters, shared by everyone in the submission) are stored encrypted on each new invitation and cleared once it is accepted, declined or revoked. Sending an invitation again keeps the name and note it was first sent with.
 
 Bulk invite skips emails that are invalid, already members, or already have pending invitations. Returns a count of sent vs. skipped.
 

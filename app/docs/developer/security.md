@@ -91,6 +91,10 @@ Sending an invitation requires a **proven** address: `User#can_invite?` is true 
 
 One person can submit an invitation form 10 times in 3 minutes. The limit is declared once, in `InvitationSending`, with `scope: "invitation-sending"`, so the workspace, project, client and onboarding forms count into one budget per person; without the scope Rails would count each controller separately. A fifth invitation surface that includes the concern shares the budget. Resending has its own limit of the same size. One submission carries up to `Invitation::MAX_EMAILS_PER_SUBMISSION` addresses, so the ceiling is 200 invitation emails in 3 minutes from one account. Each address is also limited to 3 invitation emails from one workspace in 24 hours, whichever form or button sends them; see [Per-Recipient Email Throttle](#per-recipient-email-throttle).
 
+### An invitation's note stays out of the email
+
+The sender's note is shown on the invitation page and never placed in the invitation email, so the form can't be used to mail arbitrary text to any address under the app's name. The note and the invitee's name are encrypted at rest, kept out of logs, and cleared when the invitation is accepted, declined or revoked.
+
 ### Invitation blocks (decline-and-block)
 
 An invitee can stop an inviter's future invitations from reaching their
