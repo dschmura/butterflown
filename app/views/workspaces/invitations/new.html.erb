@@ -44,7 +44,7 @@
               <h2 id="already-invited-heading" class="font-semibold"><%= t("workspaces.invitations.confirm.heading") %></h2>
               <p><%= t("workspaces.invitations.confirm.nothing_sent") %></p>
               <% if @send_again.any? %>
-                <p><%= t("workspaces.invitations.confirm.invited_intro", days: Invitation::LIFETIME.in_days.to_i) %></p>
+                <p><%= t("workspaces.invitations.confirm.invited_intro", days: Invitation.lifetime.in_days.to_i) %></p>
                 <ul class="list-disc pl-5">
                   <% @send_again.each do |invitation| %>
                     <li><%= t("workspaces.invitations.confirm.invited_item", email: invitation.email, role: invitation.role.name) %></li>

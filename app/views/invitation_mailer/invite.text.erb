@@ -8,4 +8,4 @@
 
 <%= t("invitation_mailer.invite.block_action") %>: <%= @block_url %>
 
-<%= t("invitation_mailer.invite.expiry_note") %>
+<%= t("invitation_mailer.invite.expiry_note", days: Invitation.lifetime.in_days.to_i) %>
