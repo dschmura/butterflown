@@ -89,6 +89,7 @@ en:
       title: "You've been invited"
       body: "%{inviter} invited you to join %{workspace_name} as %{role}."
       client_body: "%{inviter} shared the %{project} %{project_name} with you."
+      note_from: "A note from %{inviter}"
       accept: "Accept invitation"
       sign_in: "Sign in to accept"
       register: "Create an account to accept"

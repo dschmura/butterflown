@@ -51,4 +51,32 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
     expect(page).to have_css("[data-slot='already-invited']")
     expect(page).to have_field(I18n.t("workspaces.invitations.new.note_label"), with: "Still keen to have you.")
   end
+
+  it "shows the name on the Members page while the invitation waits" do
+    owner = signed_in_owner
+    invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, invitee_name: "Cleo Hart")
+
+    get workspace_members_path(owner.workspace)
+
+    expect(page.find("##{ActionView::RecordIdentifier.dom_id(invitation)}")).to have_text("Cleo Hart")
+  end
+
+  it "shows the note to the invitee on the invitation page, as the sender wrote it" do
+    owner = signed_in_owner
+    invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, note: "We met at <b>the planning day</b>.")
+    reset!
+
+    get accept_invitation_path(token: invitation.token)
+
+    expect(page).to have_css("blockquote", exact_text: "We met at <b>the planning day</b>.")
+  end
+
+  it "leaves the note out of the invitation email" do
+    owner = signed_in_owner
+    invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, note: "We met at the planning day.")
+
+    mail = InvitationMailer.with(invitation: invitation).invite
+
+    expect(mail.body.encoded).not_to include("planning day")
+  end
 end
