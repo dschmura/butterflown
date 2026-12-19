@@ -65,6 +65,8 @@ module ModelrailsBase
 
     # Invitation emails one workspace may send one address in 24 hours. See /docs/developer/security.
     config.x.invitations.recipient_daily_limit = 3
+    # How long an invitation link works, from 1 hour to 30 days; its don't-invite-me link lasts as long.
+    config.x.invitations.lifetime = 7.days
 
     # Off by default: the template avoids storing passwords. See /docs/developer/security (Password sign-in).
     config.x.authentication.passwords = ENV.fetch("AUTH_PASSWORDS", "disabled").to_sym
