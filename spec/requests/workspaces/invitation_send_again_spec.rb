@@ -1,12 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Inviting people already invited or who declined", type: :request do
-  def signed_in_owner
-    membership = create(:membership, :owner)
-    sign_in(membership.user)
-    membership
-  end
-
   def owner_role = Role.system_default!("owner")
 
   def submit(workspace, emails, role: Role.system_default!("member"), **choices)
@@ -22,7 +16,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "holds a submission naming an invited address" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
 
     expect { submit(owner.workspace, "invited@example.com\nnew@example.com", role: Role.system_default!("admin")) }.not_to have_enqueued_mail
@@ -38,7 +32,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "holds the sender's own blocked invitation exactly the same way" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, invitable: owner.workspace, email: "live@example.com", invited_by: owner.user)
     create(:invitation, :suppressed, invitable: owner.workspace, email: "ghost@example.com", invited_by: owner.user)
     create(:invitation_block, inviter: owner.user, email: "ghost@example.com")
@@ -52,7 +46,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "holds a submission naming someone who declined" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, :declined, invitable: owner.workspace, email: "declined@example.com", invited_by: owner.user)
 
     expect { submit(owner.workspace, "declined@example.com") }.not_to change(Invitation, :count)
@@ -63,7 +57,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "reads a declined-and-blocked address the same as a plain decline" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, :declined, invitable: owner.workspace, email: "plain@example.com", invited_by: owner.user)
     create(:invitation, :declined, invitable: owner.workspace, email: "blocked@example.com", invited_by: owner.user)
     create(:invitation_block, inviter: owner.user, email: "blocked@example.com")
@@ -76,7 +70,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "sends everything when told to include them" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
 
     submit(owner.workspace, "invited@example.com\nnew@example.com", existing: "resend", confirmed_emails: [ "invited@example.com" ])
@@ -86,7 +80,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "sends only the new address when told" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     invitation = create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
 
     submit(owner.workspace, "invited@example.com\nnew@example.com", existing: "skip", confirmed_emails: [ "invited@example.com" ])
@@ -98,7 +92,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "warns again when an invited or declined address was added after the warning" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
     create(:invitation, :declined, invitable: owner.workspace, email: "declined@example.com", invited_by: owner.user)
 
@@ -113,7 +107,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "uses one budget across the form and the button" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     count_rate_limits_in_memory
     submit(owner.workspace, "twice@example.com")
     submit(owner.workspace, "twice@example.com", existing: "resend", confirmed_emails: [ "twice@example.com" ])
@@ -168,7 +162,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "counts only addresses that would get an invitation as new" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
     add_member(owner.workspace, user: create(:user, email_address: "member@example.com"))
 
@@ -180,7 +174,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
   end
 
   it "sends straight away when nobody listed was invited or declined" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
 
     submit(owner.workspace, "new@example.com")
 

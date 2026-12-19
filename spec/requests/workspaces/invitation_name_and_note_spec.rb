@@ -1,12 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Inviting someone by name, with a note", type: :request do
-  def signed_in_owner
-    membership = create(:membership, :owner)
-    sign_in(membership.user)
-    membership
-  end
-
   def submit(workspace, **fields)
     post workspace_invitations_path(workspace), params: { invitation: { role_id: Role.system_default!("member").id, **fields } }
   end
@@ -14,7 +8,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   def page = Capybara.string(response.body)
 
   it "offers a name and a note on the invite form" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
 
     get new_workspace_invitation_path(owner.workspace)
 
@@ -23,7 +17,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   end
 
   it "puts the name and note on the invitation it sends" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
 
     submit(owner.workspace, emails: "cleo@example.com", invitee_name: "Cleo Hart", note: "We met at the planning day.")
 
@@ -32,7 +26,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   end
 
   it "comes back with an error summary, keeping what was typed, when a name has several addresses" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
 
     submit(owner.workspace, emails: "cleo@example.com, sam@example.com", invitee_name: "Cleo Hart", note: "Hello both.")
 
@@ -43,7 +37,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   end
 
   it "keeps the name and note through the already-invited question" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     create(:invitation, invitable: owner.workspace, email: "invited@example.com", invited_by: owner.user)
 
     submit(owner.workspace, emails: "invited@example.com", note: "Still keen to have you.")
@@ -53,7 +47,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   end
 
   it "shows the name on the Members page while the invitation waits" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, invitee_name: "Cleo Hart")
 
     get workspace_members_path(owner.workspace)
@@ -62,7 +56,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   end
 
   it "shows the note to the invitee on the invitation page, as the sender wrote it" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, note: "We met at <b>the planning day</b>.")
     reset!
 
@@ -72,7 +66,7 @@ RSpec.describe "Inviting someone by name, with a note", type: :request do
   end
 
   it "leaves the note out of the invitation email" do
-    owner = signed_in_owner
+    owner = signed_in_workspace_owner
     invitation = create(:invitation, invitable: owner.workspace, invited_by: owner.user, note: "We met at the planning day.")
 
     mail = InvitationMailer.with(invitation: invitation).invite
