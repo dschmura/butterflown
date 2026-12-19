@@ -12,6 +12,7 @@ en:
       success: "Signed in successfully."
       failure: "Invalid email or password."
       suspended: "Your account has been suspended. Contact whoever runs this app to have it reinstated."
+      suspended_reach: "Your account has been suspended. To have it reinstated, contact whoever runs this app at %{contact}."
       rate_limited: "Too many attempts. Please try again later."
       oauth_failure: "Authentication failed. Please try again."
     lookups:

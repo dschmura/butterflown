@@ -98,6 +98,7 @@ RSpec.describe "Flash messages are asserted, not just redirects" do
   # Held in a variable, so no key can be read from the line; a new one fails below until someone checks its spec by hand.
   def variable_flashes
     {
+      "app/controllers/application_controller.rb" => [ "suspended_message" ],
       "app/controllers/settings/avatars_controller.rb" => [ "message", "result.error_message" ],
       "app/controllers/settings/connected_account_verifications_controller.rb" =>
         [ 'problems.map { |problem| t(CLAIM_PROBLEM_MESSAGES.fetch(problem)) }.join(" ")' ],
