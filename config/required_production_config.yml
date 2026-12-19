@@ -152,7 +152,7 @@ inputs:
     required: optional
     secret: false
     purpose: "How people reach whoever runs this app, named on the code of conduct and to a suspended account; unset, those pages name no way"
-    where: "An email address or an https:// web address, such as conduct@app.example.org; a role address, since it is public"
+    where: "An email address, or a web address that starts with https; a role address, since it is public"
     set_with: "config/deploy.yml → env.clear"
     regenerable: "Yes, any time; redeploy"
     step: 6
