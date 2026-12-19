@@ -54,6 +54,43 @@ RSpec.describe InvitationBatch do
     end
   end
 
+  describe "the name and note" do
+    it "is valid with a name for one address and a note" do
+      workspace, inviter = workspace_with_inviter
+
+      expect(batch(workspace, inviter, emails: "cleo@example.com", invitee_name: "Cleo Hart", note: "Hello")).to be_valid
+    end
+
+    it "refuses a name with more than one address" do
+      workspace, inviter = workspace_with_inviter
+      invitation = batch(workspace, inviter, emails: "cleo@example.com, sam@example.com", invitee_name: "Cleo Hart")
+
+      invitation.validate
+
+      expect(invitation.errors.details[:invitee_name]).to include(error: :one_address)
+    end
+
+    it "refuses a name over 100 characters and a note over 1000" do
+      workspace, inviter = workspace_with_inviter
+      invitation = batch(workspace, inviter, emails: "cleo@example.com", invitee_name: "C" * 101, note: "n" * 1001)
+
+      invitation.validate
+
+      expect(invitation.errors.details).to include(
+        invitee_name: [ { error: :too_long, count: 100 } ], note: [ { error: :too_long, count: 1000 } ]
+      )
+    end
+
+    it "refuses a submission with no address" do
+      workspace, inviter = workspace_with_inviter
+      invitation = batch(workspace, inviter, emails: " ")
+
+      invitation.validate
+
+      expect(invitation.errors.details[:emails]).to include(error: :blank)
+    end
+  end
+
   it "keeps the invite form's field names" do
     expect(InvitationBatch.model_name.param_key).to eq("invitation")
   end

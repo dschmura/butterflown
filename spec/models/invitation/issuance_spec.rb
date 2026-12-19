@@ -147,6 +147,54 @@ RSpec.describe Invitation, type: :model do
     end
   end
 
+  describe ".bulk_invite! with a name and a note" do
+    def workspace_with_inviter
+      membership = create(:membership, :owner)
+      [ membership.workspace, membership.user ]
+    end
+
+    def invite_with_details(workspace, inviter, emails, **choices)
+      Invitation.bulk_invite!(workspace: workspace, emails: emails, role: Role.system_default!("member"), invited_by: inviter,
+                              invitee_name: "Cleo Hart", note: "We met at the planning day.", **choices)
+    end
+
+    it "puts them on a new invitation" do
+      workspace, inviter = workspace_with_inviter
+
+      invite_with_details(workspace, inviter, "cleo@example.com")
+
+      expect(Invitation.find_by!(email: "cleo@example.com"))
+        .to have_attributes(invitee_name: "Cleo Hart", note: "We met at the planning day.")
+    end
+
+    it "keeps what a live invitation was sent with when it is sent again" do
+      workspace, inviter = workspace_with_inviter
+      live = create(:invitation, invitable: workspace, email: "cleo@example.com", invited_by: inviter, note: "First note.")
+
+      invite_with_details(workspace, inviter, "cleo@example.com", existing: :resend, may_resend: ->(_row) { true })
+
+      expect(live.reload).to have_attributes(invitee_name: nil, note: "First note.")
+    end
+
+    it "puts them on the new invitation that follows a decline" do
+      workspace, inviter = workspace_with_inviter
+      create(:invitation, :declined, invitable: workspace, email: "cleo@example.com", invited_by: inviter)
+
+      invite_with_details(workspace, inviter, "cleo@example.com")
+
+      expect(workspace.invitations.pending.find_by!(email: "cleo@example.com")).to have_attributes(note: "We met at the planning day.")
+    end
+
+    it "stores a blank name or note as nothing" do
+      workspace, inviter = workspace_with_inviter
+
+      Invitation.bulk_invite!(workspace: workspace, emails: "cleo@example.com", role: Role.system_default!("member"),
+                              invited_by: inviter, invitee_name: " ", note: "")
+
+      expect(Invitation.find_by!(email: "cleo@example.com")).to have_attributes(invitee_name: nil, note: nil)
+    end
+  end
+
   describe "member-invite role requirement (regression for client-variant change)" do
     it "still requires a role for a normal (non-client) workspace invite" do
       invitation = build(:invitation, role: nil)

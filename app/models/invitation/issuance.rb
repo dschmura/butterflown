@@ -70,7 +70,9 @@ class Invitation < ApplicationRecord
       end
 
       # `sent` counts invitation emails attempted; delivery is asynchronous and may be suppressed.
-      def bulk_invite!(workspace:, emails:, role:, invited_by:, existing: :skip, declined: :invite, may_resend: nil)
+      # A name and note go on each new invitation; sending one again keeps what it was first sent with.
+      def bulk_invite!(workspace:, emails:, role:, invited_by:, existing: :skip, declined: :invite, may_resend: nil,
+                       invitee_name: nil, note: nil)
         raise ArgumentError, "existing: :resend needs may_resend:" if existing == :resend && may_resend.nil?
 
         parsed = parse_email_list(emails)
@@ -79,6 +81,7 @@ class Invitation < ApplicationRecord
         invited = already_invited_in(workspace: workspace, emails: addresses, invited_by: invited_by).index_by(&:email)
         declined_addresses = declined == :skip ? declined_in(workspace: workspace, emails: addresses).to_set : Set.new
         blocked = InvitationBlock.where(inviter: invited_by, email: addresses).pluck(:email).to_set
+        details = { invitee_name: invitee_name.presence, note: note.presence }
         handled = Set.new
         outcome = { sent: 0, skipped: 0, limited: [] }
 
@@ -86,9 +89,9 @@ class Invitation < ApplicationRecord
           result =
             if !email.to_s.match?(User::EMAIL_FORMAT) || members.include?(email) || !handled.add?(email) then :skipped
             elsif invited[email]
-              existing == :resend ? send_again_to(workspace, invited[email], invited_by:, may_resend:, blocked:) : :skipped
+              existing == :resend ? send_again_to(workspace, invited[email], invited_by:, may_resend:, blocked:, details:) : :skipped
             elsif declined_addresses.include?(email) then :skipped
-            else invite_counted(workspace, email, role_id: role.id, invited_by:, blocked: blocked.include?(email))
+            else invite_counted(workspace, email, role_id: role.id, invited_by:, blocked: blocked.include?(email), details:)
             end
           result == :limited ? outcome[:limited] << email : outcome[result] += 1
         end
@@ -99,12 +102,12 @@ class Invitation < ApplicationRecord
       private
 
       # Live row or the sender's own ghost: rotate it. Another inviter's ghost: a new invitation, keeping its role.
-      def send_again_to(workspace, chosen, invited_by:, may_resend:, blocked:)
+      def send_again_to(workspace, chosen, invited_by:, may_resend:, blocked:, details:)
         row = workspace.invitations.find(chosen.id)
         return :skipped unless may_resend.call(row)
         return send_again(row) if !row.suppressed? || row.invited_by_id == invited_by.id
 
-        invite_counted(workspace, row.email, role_id: row.role_id, invited_by:, blocked: blocked.include?(row.email))
+        invite_counted(workspace, row.email, role_id: row.role_id, invited_by:, blocked: blocked.include?(row.email), details:)
       end
 
       # RecordInvalid is while_still_pending!'s refusal: the row was accepted, declined or revoked since it was read.
@@ -117,10 +120,10 @@ class Invitation < ApplicationRecord
         :limited
       end
 
-      def invite_counted(workspace, email, role_id:, invited_by:, blocked:)
+      def invite_counted(workspace, email, role_id:, invited_by:, blocked:, details: {})
         count_recipient_send!(email: email, workspace: workspace)
         invitation = workspace.invitations.create!(
-          email: email, role_id: role_id, invited_by: invited_by, suppressed_at: (Time.current if blocked)
+          email: email, role_id: role_id, invited_by: invited_by, suppressed_at: (Time.current if blocked), **details
         )
         InvitationMailer.with(invitation: invitation).invite.deliver_later
         :sent

@@ -1,4 +1,16 @@
 en:
+  activemodel:
+    attributes:
+      invitation:
+        emails: "Email addresses"
+        invitee_name: "Their name"
+        note: "Note"
+    errors:
+      models:
+        invitation:
+          attributes:
+            invitee_name:
+              one_address: "goes with one address; leave it blank to invite several people at once"
   invitations:
     unverified_sender: "Verify your email address before sending invitations."
     rate_limited: "Too many invitations in a few minutes. Wait a moment, then try again."
