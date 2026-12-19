@@ -4,6 +4,13 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.19-3
+
+### Added
+
+- How long an invitation works is a setting, `config.x.invitations.lifetime` (7 days by default), and the invitation email states it.
+- `OPERATOR_CONTACT` names how to reach the people who run the app, on the code of conduct and in a suspended account's sign-in message.
+
 ## v2026.12.19-2
 
 ### Fixed
