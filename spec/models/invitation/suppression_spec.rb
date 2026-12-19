@@ -359,10 +359,18 @@ RSpec.describe "Invitation suppression schema", type: :model do
       expect(Invitation.find_by_token_for(:block_confirmation, token)).to eq(invitation)
     end
 
+    it "still works until the invitation's lifetime is up" do
+      invitation, token = invitation_with_block_token
+
+      travel_to(Invitation.lifetime.from_now - 1.minute) do
+        expect(Invitation.find_by_token_for(:block_confirmation, token)).to eq(invitation)
+      end
+    end
+
     it "expires with the invitation's own lifetime" do
       _invitation, token = invitation_with_block_token
 
-      travel_to(Invitation::BLOCK_TOKEN_LIFETIME.from_now + 1.minute) do
+      travel_to(Invitation.lifetime.from_now + 1.minute) do
         expect(Invitation.find_by_token_for(:block_confirmation, token)).to be_nil
       end
     end
