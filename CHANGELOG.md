@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.19
+
+### Added
+
+- An invitation can carry the invitee's name, shown on the Members page until they join, and a note they read on the invitation page; neither is put in the email.
+
 ## v2026.12.18-4
 
 ### Added
