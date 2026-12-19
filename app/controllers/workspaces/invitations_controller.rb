@@ -30,13 +30,15 @@ module Workspaces
 
     def create_email_invitations
       @invitation = InvitationBatch.new(workspace: @workspace, invited_by: Current.user,
-                                        **invitation_params.slice(:emails, :role_id, :existing, :confirmed_emails).to_h.symbolize_keys)
+                                        **invitation_params.except(:magic_link).to_h.symbolize_keys)
       role = @workspace.effective_roles.find(@invitation.role_id)
       authorize_role_grant!(Invitation, role)
+      return refuse_form unless @invitation.valid?
       return confirm_first if @invitation.needs_confirmation?
 
       choices = @invitation.resend? ? { existing: :resend, declined: :invite } : { existing: :skip, declined: :skip }
       result = Invitation.bulk_invite!(workspace: @workspace, emails: @invitation.emails, role: role, invited_by: Current.user,
+                                       invitee_name: @invitation.invitee_name, note: @invitation.note,
                                        may_resend: ->(row) { policy(row).resend? }, **choices)
 
       notice = t("workspaces.invitations.create.sent", count: result[:sent])
@@ -48,6 +50,11 @@ module Workspaces
       notice += " " + t("workspaces.invitations.create.capped", cap: Invitation::MAX_EMAILS_PER_SUBMISSION) if result[:over_limit]
 
       redirect_to workspace_members_path(@workspace), notice: notice
+    end
+
+    def refuse_form
+      @roles = assignable_roles_for(Invitation)
+      render :new, status: :unprocessable_content
     end
 
     def confirm_first
@@ -72,7 +79,7 @@ module Workspaces
     end
 
     def invitation_params
-      params.require(:invitation).permit(:emails, :role_id, :magic_link, :existing, confirmed_emails: [])
+      params.require(:invitation).permit(:emails, :role_id, :magic_link, :existing, :invitee_name, :note, confirmed_emails: [])
     end
   end
 end

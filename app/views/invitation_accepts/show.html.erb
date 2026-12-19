@@ -17,6 +17,15 @@
     <% end %>
   </p>
 
+  <% if @invitation.note.present? %>
+    <figure class="mt-6 text-left">
+      <figcaption class="text-sm font-semibold text-text-heading">
+        <%= t("invitation_accepts.show.note_from", inviter: @invitation.invited_by.full_name) %>
+      </figcaption>
+      <blockquote class="mt-2 border-l-4 border-border pl-4 text-text-body whitespace-pre-line"><%= @invitation.note %></blockquote>
+    </figure>
+  <% end %>
+
   <% if authenticated? %>
     <%= button_to t("invitation_accepts.show.accept"),
           accept_invitation_path(token: @invitation.token),

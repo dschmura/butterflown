@@ -1,4 +1,16 @@
 en:
+  activemodel:
+    attributes:
+      invitation:
+        emails: "Email addresses"
+        invitee_name: "Their name"
+        note: "Note"
+    errors:
+      models:
+        invitation:
+          attributes:
+            invitee_name:
+              one_address: "goes with one address; leave it blank to invite several people at once"
   invitations:
     unverified_sender: "Verify your email address before sending invitations."
     rate_limited: "Too many invitations in a few minutes. Wait a moment, then try again."
@@ -25,9 +37,13 @@ en:
         generate_magic_link: "Generate link"
       new:
         title: "Invite members"
+        name_label: "Their name (optional)"
+        name_hint: "For one person only. It shows on the Members page until they join."
         emails_label: "Email addresses"
         emails_hint: "One email per line, or comma-separated."
         role_label: "Role"
+        note_label: "A note to them (optional)"
+        note_hint: "Everyone invited here reads it on the invitation page. It isn't in the email."
         submit: "Send invitations"
         no_assignable_roles: "You don't have permission to assign any of this %{workspace}'s roles, so you can't send invitations."
       create:
@@ -73,6 +89,7 @@ en:
       title: "You've been invited"
       body: "%{inviter} invited you to join %{workspace_name} as %{role}."
       client_body: "%{inviter} shared the %{project} %{project_name} with you."
+      note_from: "A note from %{inviter}"
       accept: "Accept invitation"
       sign_in: "Sign in to accept"
       register: "Create an account to accept"
