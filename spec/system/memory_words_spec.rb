@@ -23,6 +23,21 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
   def toolbar_button(name) = find("lexxy-toolbar button[name='#{name}']")
 
+  # Read only when the image never loads: what the browser holds for it, and what the server answers when asked again.
+  def image_report(selector)
+    page.evaluate_async_script(<<~JS, selector)
+      const [selector, done] = [arguments[0], arguments[arguments.length - 1]]
+      const image = document.querySelector(selector)
+      const address = image.currentSrc || image.src
+      const entry = performance.getEntriesByName(new URL(address, location.href).href).at(-1)
+      const seen = { address, complete: image.complete, loading: image.loading, box: image.getBoundingClientRect().toJSON(),
+                     timing: entry && { status: entry.responseStatus, bytes: entry.transferSize, duration: entry.duration } }
+      fetch(address).then(async (response) => done(JSON.stringify({ ...seen, fetched: { status: response.status,
+        type: response.headers.get("content-type"), bytes: (await response.arrayBuffer()).byteLength } })))
+        .catch((error) => done(JSON.stringify({ ...seen, fetched: String(error) })))
+    JS
+  end
+
   def form_draft_fields
     page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1]
@@ -87,6 +102,10 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
       expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
     end
+  rescue RSpec::Expectations::ExpectationNotMetError => error
+    raise unless error.message.include?("expected: > 0")
+
+    raise error, "#{error.message}\nThe image: #{image_report('[data-memory-words] img')}"
     expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
   end
