@@ -42,7 +42,7 @@ RSpec.describe "The theme cookie", type: :request do
     post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)),
       headers: invalid_utf8_theme_cookie
 
-    expect(response).to redirect_to(root_path)
+    expect(response).to redirect_to(home_path)
     expect(user.preferences.reload.theme).to eq("dark")
   end
 

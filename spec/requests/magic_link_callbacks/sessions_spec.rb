@@ -67,7 +67,7 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
 
       sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) ".ljust(513, "x"))
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
       expect(user.sessions.sole.user_agent.bytesize).to eq(512)
     end
 
@@ -86,7 +86,7 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
 
       sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh) Füchschen".b)
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
       expect(new_device_alerts.sole.params.with_indifferent_access[:user_agent]).to eq("Mozilla/5.0 (Macintosh) Füchschen")
     end
 
@@ -95,7 +95,7 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
 
       sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh) F\xFCchschen".b)
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
       expect(new_device_alerts.count).to eq(1)
     end
 
@@ -114,7 +114,7 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
       post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)),
         headers: { "X-Forwarded-For" => "fe80::1%#{"a" * 80}" }
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
       expect(user.sessions.sole.ip_address).to be_nil
     end
 

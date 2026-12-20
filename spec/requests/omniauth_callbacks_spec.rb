@@ -143,7 +143,7 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
 
       get "/auth/google_oauth2/callback"
 
-      expect(response).to redirect_to(root_path)
+      expect(response).to redirect_to(home_path)
       expect(user.sessions.count).to eq(1)
     end
   end
