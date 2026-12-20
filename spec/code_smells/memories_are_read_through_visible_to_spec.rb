@@ -51,6 +51,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/workspace/memories.rb" => "declares the association and builds new memories",
     "app/models/memory_link.rb" => "defines the link: memory ids only, never shown without visible_to on both ends",
     "app/models/memory/linking.rb" => "reads link ids, and every memory at either end through visible_to",
+    "app/models/embed.rb" => "an embed is an Action Text attachment; it reads no rich text and no memory",
+    "app/models/settled_rich_text.rb" => "parses the HTML it is handed until it settles; reads no record",
     "app/controllers/workspaces/memories/links_controller.rb" => "finds a link on a memory read through visible_to, for MemoryLinkPolicy",
     "app/models/memory/people.rb" => "reads a memory's parts through MemoryResource.visible_to and their mentions through Mention.visible_to",
     "app/controllers/workspaces/memories/mentions_controller.rb" => "reads the memory and its parts through visible_to, and mentions through Mention.visible_to",
