@@ -31,12 +31,12 @@ RSpec.describe "Mailer templates", type: :system do
     },
     "AuthenticationMailer#email_change_verification" => -> {
       user = create_ada
-      user.update!(pending_email: "ada.new@example.com")
+      User::EmailChange.new(user).initiate!("ada.new@example.com")
       AuthenticationMailer.email_change_verification(user)
     },
     "AuthenticationMailer#email_change_notification" => -> {
       user = create_ada
-      user.update!(pending_email: "ada.new@example.com")
+      User::EmailChange.new(user).initiate!("ada.new@example.com")
       AuthenticationMailer.email_change_notification(user)
     },
     "AuthenticationMailer#link_verification_email" => -> {

@@ -1,9 +1,9 @@
 # A reader's page carries no attachment url, filename or filesize; it keeps a stored file's responsive image attributes, a
-# recording's preload, a video's playsinline and its caption tracks. Runs after Lexxy sets its list.
+# recording's preload and folded transcript, a video's playsinline and its caption tracks. Runs after Lexxy sets its list.
 Rails.application.config.after_initialize do
   allowed = ActionText::ContentHelper.allowed_attributes || Class.new.include(ActionText::ContentHelper).new.sanitizer_allowed_attributes
   tags = ActionText::ContentHelper.allowed_tags || Class.new.include(ActionText::ContentHelper).new.sanitizer_allowed_tags
-  ActionText::ContentHelper.allowed_tags = tags | %w[track]
+  ActionText::ContentHelper.allowed_tags = tags | %w[track details summary]
   ActionText::ContentHelper.allowed_attributes = (allowed - %w[url filename filesize]) | %w[srcset sizes loading preload playsinline kind srclang label]
 
   # `preload` survives only as "none"; a poster or a track's src only as a stored file's served path, else it is dropped.

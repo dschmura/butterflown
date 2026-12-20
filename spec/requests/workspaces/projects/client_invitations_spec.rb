@@ -56,6 +56,36 @@ RSpec.describe "Client invitations (team side)", type: :request do
     expect(response).to have_http_status(:unprocessable_entity)
   end
 
+  describe "the limit for an address" do
+    def invite_client(project, email)
+      post workspace_project_client_invitations_path(project.workspace, project),
+        params: { client_invitation: { email: email } }
+    end
+
+    it "refuses a new invitation once the address has had the limit" do
+      project = team_project
+      count_rate_limits_in_memory
+      use_up_invitation_limit("limited@example.com", project.workspace)
+
+      expect { invite_client(project, "limited@example.com") }.not_to have_enqueued_mail
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq(I18n.t("invitations.recipient_limit", count: 3))
+      expect(Invitation.where(email: "limited@example.com")).to be_empty
+    end
+
+    it "still refuses a duplicate first" do
+      project = team_project
+      create(:invitation, :client, invitable: project, email: "twice@example.com", invited_by: project.created_by)
+      count_rate_limits_in_memory
+      use_up_invitation_limit("twice@example.com", project.workspace)
+
+      invite_client(project, "twice@example.com")
+
+      expect(flash[:alert]).to eq(I18n.t("clientside.invitations.already_invited"))
+    end
+  end
+
   # A ghost vacates the `pending_live` slot, so this second POST used to succeed
   # with "Client invitation sent." where the unblocked one was refused — a flash
   # the inviter reads as a block (invariant I3).

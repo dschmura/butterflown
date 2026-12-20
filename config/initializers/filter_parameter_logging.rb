@@ -9,14 +9,17 @@ Rails.application.config.filter_parameters += [
   :first_name, :last_name,
   # Free text written to the author or the admins: a removal request's or flag's reason, an author's note, a block
   # report's note. Named here, since encryption filters an attribute only once its model has loaded.
-  :reason, :note,
+  :reason, /\Anote\z/,
   # What a member writes into a memory (its words, a caption), and who they share it with; matched at any depth.
-  :words, :body, :alt_text, :taken_on, :place, :content_warning, :person_ids,
+  :words, :alt_text, :taken_on, :place, :content_warning, :person_ids,
   # Who a member mentions: a person, or a typed name for someone who isn't a member.
   :mentioned_user_id, :typed_name,
   # Joining: who an admin invites, the years a member was there, the admins' welcome and invitation message.
   :invitee_name, :arrived_year, :left_year, :welcome, :invitation_message,
   # An upload's file name (`blob[filename]`), which the app never stores; also hides every blob's stored
   # filename wherever a record is inspected (console, error messages), legacy blobs' included.
-  :filename
+  :filename,
+  :transcript,
+  # A document's text, which names its files, and a pasted link, which may be unlisted.
+  /\Abody\z/, /\Aaddress\z/
 ]

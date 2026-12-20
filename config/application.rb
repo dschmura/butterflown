@@ -65,6 +65,8 @@ module Butterflown
 
     # How people reach whoever runs this Butterflown (an email or a web address), shown by the code of conduct.
     config.x.operator.contact = ENV["OPERATOR_CONTACT"]
+    # Invitation emails one workspace may send one address in 24 hours. See /docs/developer/security.
+    config.x.invitations.recipient_daily_limit = 3
 
     # Off by default: the template avoids storing passwords. See /docs/developer/security (Password sign-in).
     config.x.authentication.passwords = ENV.fetch("AUTH_PASSWORDS", "disabled").to_sym

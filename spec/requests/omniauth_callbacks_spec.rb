@@ -134,25 +134,17 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
     end
   end
 
-  describe "existing OAuth login updates tokens" do
-    it "updates the OAuth token on re-login" do
+  describe "a returning OAuth sign-in from a provider that sends no image" do
+    it "signs the person in" do
       stub_signup_mode(:open)
-      mock_google_auth(
-        uid: "returning-123",
-        info: { email: "returning@example.com", first_name: "Return", last_name: "User" },
-        token: "new_token", refresh_token: "new_refresh", expires_at: 1.hour.from_now.to_i
-      )
+      mock_google_auth(uid: "returning-123", info: { email: "returning@example.com", first_name: "Return", last_name: "User" })
       user = create(:user, :no_authentications, email_address: "returning@example.com")
-      auth = user.authentications.create!(
-        provider: "google",
-        uid: "returning-123",
-        oauth_token: "old_token",
-        verified_at: Time.current
-      )
+      user.authentications.create!(provider: "google", uid: "returning-123", verified_at: Time.current)
 
       get "/auth/google_oauth2/callback"
 
-      expect(auth.reload.oauth_token).to eq("new_token")
+      expect(response).to redirect_to(home_path)
+      expect(user.sessions.count).to eq(1)
     end
   end
 

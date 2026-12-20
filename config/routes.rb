@@ -3,6 +3,11 @@ Rails.application.routes.draw do
   concern :holds_files do |options|
     resource :slot_upload, **options, path: "slots/:slot", only: :create
   end
+  # For a controller that includes ArrangesSet.
+  concern :holds_file_sets do |options|
+    concerns :holds_files, **options
+    resources :slot_files, **options, path: "slots/:slot/files", only: %i[update destroy]
+  end
 
   passwords = Rails.configuration.x.authentication.passwords == :enabled
 
@@ -23,7 +28,8 @@ Rails.application.routes.draw do
   # Test-only holder of file slots (spec/support/test_holders.rb), standing in for a fork's own.
   scope "/test_holders/:workspace_slug" do
     get "test_holders/:id", to: "test_holders#slots_page", as: :test_holder
-    resources(:test_holders, only: []) { concerns :holds_files, controller: "test_holder_slot_uploads" }
+    get "test_holders/:id/set", to: "test_holders#set_page", as: :test_holder_set
+    resources(:test_holders, only: []) { concerns :holds_file_sets, controller: "test_holder_slot_uploads" }
     resources(:test_loose_holders, path: "loose_holders", only: []) { concerns :holds_files, controller: "test_loose_holder_slot_uploads" }
   end if Rails.env.test?
 
@@ -273,6 +279,7 @@ Rails.application.routes.draw do
           resource :tools, only: %i[edit update]
           # The editor's direct-upload URL: images become waiting stored files. See /docs/developer/stored-files.
           resources :stored_file_uploads, path: "files", only: :create
+          resources :embeds, only: :create
           resource :clientside, only: %i[edit update]
           resources :client_invitations, only: %i[new create]
         end
@@ -300,7 +307,11 @@ Rails.application.routes.draw do
     resource :preview, only: :show, module: :stored_files
     resource :details, only: %i[show update], module: :stored_files
     resource :poster, only: :create, module: :stored_files
+    resources :captions, only: %i[create update destroy], module: :stored_files
+    resource :transcript, only: :update, module: :stored_files
   end
+
+  resources :embeds, only: :show
 
   resource :onboarding, only: %i[show update]
   namespace :onboarding do

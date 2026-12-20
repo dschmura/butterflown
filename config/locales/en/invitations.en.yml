@@ -1,6 +1,22 @@
 en:
+  activemodel:
+    attributes:
+      invitation:
+        emails: "Email addresses"
+        invitee_name: "Their name"
+        note: "Note"
+    errors:
+      models:
+        invitation:
+          attributes:
+            invitee_name:
+              one_address: "goes with one address; leave it blank to invite several people at once"
   invitations:
     unverified_sender: "Verify your email address before sending invitations."
+    rate_limited: "Too many invitations in a few minutes. Wait a moment, then try again."
+    recipient_limit:
+      one: "That address has had %{count} invitation from this %{workspace} in the last 24 hours, the most allowed. Try again later."
+      other: "That address has had %{count} invitations from this %{workspace} in the last 24 hours, the most allowed. Try again later."
   invitation_mailer:
     invite:
       subject: "You've been invited to join a community on %{app_name}."
@@ -21,19 +37,42 @@ en:
       new:
         title: "Invite someone"
         lede: "Invite someone who belongs in %{community}. They’ll read your note, see the code of conduct and agree to it before they join."
-        name_label: "Their name"
-        emails_label: "Their email address"
-        emails_hint: "The invitation goes here. The email names you, never the memories inside."
+        name_label: "Their name (optional)"
+        name_hint: "For one person only. It shows on the Members page until they join."
+        emails_label: "Email addresses"
+        emails_hint: "One email per line, or comma-separated. The email names you, never the memories inside."
         role_label: "What they can do"
         role_hint: "Most people join as members. Admins look after the community and its moderation."
         note_label: "A note to them (optional)"
-        note_hint: "How they’re connected, or why you thought of them. They read it on the invitation page, not in the email."
-        submit: "Send the invitation"
+        note_hint: "How they’re connected, or why you thought of them. Everyone invited here reads it on the invitation page, not in the email."
+        submit: "Send invitations"
         no_assignable_roles: "You don't have permission to assign any of this %{workspace}'s roles, so you can't send invitations."
       create:
-        sent: "%{sent} invitation(s) sent. %{skipped} skipped."
+        sent:
+          one: "%{count} invitation sent."
+          other: "%{count} invitations sent."
+        not_sent:
+          one: "%{count} address wasn't sent: it was already a member, already invited, or not a valid email."
+          other: "%{count} addresses weren't sent: they were already members, already invited, or not valid emails."
         capped: "Only the first %{cap} addresses were invited — send the rest in another batch."
+        limited:
+          one: "Not sent to %{email}: it has had %{count} invitation from this %{workspace} in the last 24 hours, the most allowed. Try again later."
+          other: "Not sent to %{email}: it has had %{count} invitations from this %{workspace} in the last 24 hours, the most allowed. Try again later."
         magic_link_created: "Magic link created."
+      confirm:
+        heading: "Check these people before sending"
+        nothing_sent: "Nothing has been sent yet."
+        invited_intro: "These people already have an invitation. Sending again emails them a new link that works for %{days} days. They'll join with the role shown."
+        invited_item: "%{email} (invited as %{role})"
+        declined_intro: "These people declined an invitation to this %{workspace}. Inviting them again sends a new invitation with the role you picked above."
+        cannot_intro: "You can't send these again, because their invitation is for a role you can't give. Ask someone who can give that role."
+        include:
+          one: "Send, including 1 again"
+          other: "Send, including %{count} again"
+        send_again: "Send again"
+        new_only:
+          one: "Send only to the new address"
+          other: "Send only to the %{count} new addresses"
       destroy:
         revoked: "Invitation revoked."
       resends:
@@ -55,6 +94,7 @@ en:
       before_joining_html: "Before you join, you’ll be asked to agree to the %{link}. You can read it now."
       code_of_conduct_link: "code of conduct"
       client_body: "%{inviter} shared the %{project} %{project_name} with you."
+      note_from: "A note from %{inviter}"
       accept: "Accept invitation"
       continue_with_email: "Continue with your email"
       continue_hint: "New here? This makes your account. Already have one? It signs you in."

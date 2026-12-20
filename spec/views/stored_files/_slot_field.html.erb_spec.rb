@@ -25,6 +25,12 @@ RSpec.describe "stored_files/_slot_field.html.erb", type: :view do
     expect(rendered).to have_button("#{I18n.t('stored_files.slot_field.submit')} Фото", count: 2)
   end
 
+  it "lists a set's labels beside the file, and no label first" do
+    render partial: "stored_files/slot_field", locals: { url: "/a/slots/photos", label: "Photos", labels: { "front" => "Front cover" } }
+
+    expect(rendered).to have_select("Label", options: [ "No label", "Front cover" ], selected: "No label")
+  end
+
   it "takes an id when the caller gives one" do
     render partial: "stored_files/slot_field", locals: { url: "/a/slots/cover", label: "Cover", id: "cover_file" }
 

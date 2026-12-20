@@ -4,7 +4,8 @@ export default class extends Controller {
   static targets = [
     "cropPreview", "cropSection",
     "colorField", "colorSlider", "colorHex",
-    "initialsPreview", "hueSwatch", "gifWarning"
+    "initialsPreview", "hueSwatch", "gifWarning",
+    "error", "errorMessage"
   ]
 
   static values = {
@@ -46,6 +47,9 @@ export default class extends Controller {
       }
       this._dialog.addEventListener("cancel", this._handleCancel, true)
 
+      this._handleClose = () => this.#clearError()
+      this._dialog.addEventListener("close", this._handleClose)
+
       const closeBtn = this._dialog.querySelector("[data-action='click->modal#close']")
       if (closeBtn) {
         this._handleCloseClick = (event) => {
@@ -65,6 +69,7 @@ export default class extends Controller {
       this._dialog.removeEventListener("cancel", this._handleCancel, true)
     }
     if (this._dialog) {
+      this._dialog.removeEventListener("close", this._handleClose)
       const closeBtn = this._dialog.querySelector("[data-action='click->modal#close']")
       if (closeBtn && this._handleCloseClick) {
         closeBtn.removeEventListener("click", this._handleCloseClick, true)
@@ -76,6 +81,7 @@ export default class extends Controller {
   // Title comes from the hubTitle Stimulus value (not from frame data attrs,
   // since Turbo does not copy data attributes from the response frame element).
   onHubLoad(_event) {
+    this.#clearError()
     const panel = this.element.closest("[data-modal-target='panel']")
     if (panel) {
       panel.classList.remove("max-w-sm", "max-w-md", "max-w-lg", "max-w-2xl", "max-w-4xl")
@@ -120,6 +126,7 @@ export default class extends Controller {
   // focused input) already dispatches the click that opens the dialog.
   markFilePickerOpen() {
     this._filePickerOpen = true
+    this.#clearError()
   }
 
   handleFileSelected(event) {
@@ -129,14 +136,17 @@ export default class extends Controller {
 
     const validTypes = ["image/png", "image/jpeg", "image/gif", "image/webp"]
     if (!validTypes.includes(file.type)) {
-      this._announce(this.invalidTypeMessageValue)
+      this.#showError(this.invalidTypeMessageValue)
+      event.target.value = ""
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      this._announce(this.fileTooLargeMessageValue)
+      this.#showError(this.fileTooLargeMessageValue)
+      event.target.value = ""
       return
     }
 
+    this.#clearError()
     this._releasePendingFile()
     this._pendingFile = file
     this._pendingObjectUrl = URL.createObjectURL(file)
@@ -152,6 +162,7 @@ export default class extends Controller {
   async saveCrop() {
     if (this._saving) return
     this._saving = true
+    this.#clearError()
     try {
       const cropper = this._getCropper()
       if (!cropper) return
@@ -165,19 +176,19 @@ export default class extends Controller {
       formData.append("avatar_source", "upload")
       formData.append("crop_coordinates", JSON.stringify(coordinates))
 
+      // The save endpoints answer a refusal as JSON ({ error }) and everything else as a turbo stream.
       const response = await fetch(this.formUrlValue, {
         method: "PATCH",
-        headers: { "Accept": "text/vnd.turbo-stream.html" },
+        headers: { "Accept": "application/json, text/vnd.turbo-stream.html" },
         body: formData
       })
 
       if (response.status === 422) {
-        Turbo.renderStreamMessage(await response.text())
-        this._announce(this.uploadFailedMessageValue)
+        this.#showError(await this.#refusalReason(response) || this.uploadFailedMessageValue)
         return
       }
       if (!response.ok) {
-        this._announce(this.uploadFailedMessageValue)
+        this.#showError(this.uploadFailedMessageValue)
         return
       }
 
@@ -201,7 +212,7 @@ export default class extends Controller {
       this._manageFocus("hub")
     } catch (error) {
       console.error("saveCrop failed:", error)
-      this._announce(this.uploadFailedNetworkMessageValue)
+      this.#showError(this.uploadFailedNetworkMessageValue)
     } finally {
       this._saving = false
     }
@@ -289,6 +300,30 @@ export default class extends Controller {
         this._previouslyFocused = null
       }
     }, duration)
+  }
+
+  #showError(message) {
+    if (this.hasErrorTarget) {
+      this.errorMessageTarget.textContent = message
+      this.errorTarget.hidden = false
+      this.errorTarget.scrollIntoView({ block: "nearest" })
+    }
+    this._announce(message)
+  }
+
+  async #refusalReason(response) {
+    try {
+      return (await response.json()).error
+    } catch {
+      return null
+    }
+  }
+
+  #clearError() {
+    if (!this.hasErrorTarget || this.errorTarget.hidden) return
+    this.errorTarget.hidden = true
+    this.errorMessageTarget.textContent = ""
+    this._announce("")
   }
 
   _announce(message) {

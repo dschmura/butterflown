@@ -2,31 +2,33 @@
 # A refusal comes before anything is stored. See /docs/developer/stored-files.
 module UploadsToSlot
   extend ActiveSupport::Concern
-
-  included do
-    rate_limit to: StoredFile::NewFileBudget::LIMIT, within: StoredFile::NewFileBudget::WINDOW, scope: StoredFile::NewFileBudget::SCOPE,
-      by: -> { Current.user&.id || request.remote_ip }, only: :create,
-      with: -> { refuse_slot_upload t("direct_uploads.rate_limited") }
-  end
+  include ChecksUploads
 
   def create
     holder = slot_holder
     authorize holder, :update?
     slot = params[:slot].to_s
-    return head :not_found unless holder.holds_one_file_in?(slot)
+    return head :not_found unless holder.holds_one_file_in?(slot) || holder.holds_set_in?(slot)
 
     refusal = slot_refusal(holder, slot)
-    return refuse_slot_upload(refusal) if refusal
+    return refuse_upload(refusal) if refusal
 
-    holder.public_send(:"replace_#{slot}!", upload: params[:file], uploader: Current.user)
+    keep_in_slot(holder, slot)
     redirect_to_referer
   rescue ActiveRecord::RecordInvalid => error
-    raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
+    stored_file = error.record
+    raise unless stored_file.is_a?(StoredFile) && (stored_file.waiting_refused? || stored_file.set_refused?)
 
-    refuse_slot_upload(StoredFile.waiting_sentence(error.record.kind))
+    refuse_upload(stored_file.waiting_refused? ? StoredFile.waiting_sentence(stored_file.kind) : stored_file.errors.full_messages.first)
   end
 
   private
+
+  def keep_in_slot(holder, slot)
+    return holder.public_send(:"add_to_#{slot}!", upload: params[:file], uploader: Current.user, label: params[:label]) if holder.holds_set_in?(slot)
+
+    holder.public_send(:"replace_#{slot}!", upload: params[:file], uploader: Current.user)
+  end
 
   def slot_holder
     raise NotImplementedError, "#{self.class} must define slot_holder, the record whose slot the upload fills"
@@ -38,32 +40,12 @@ module UploadsToSlot
     return t("direct_uploads.type_not_allowed") unless file.respond_to?(:tempfile)
 
     type = StoredFile.content_type_of_bytes(file.tempfile)
-    kind = StoredFile.kind_of_type(type)
+    kind = StoredFile.kind_for(type)
     return t("direct_uploads.type_not_allowed") unless kind&.to_sym.in?(holder.class.public_send(:"#{slot}_kinds"))
-    return t("direct_uploads.type_not_allowed") unless kind.in?(StoredFile::Processing::CLEANED_KINDS)
-    return StoredFiles.media_unavailable_sentence(kind) if kind.in?(StoredFile::Processing::RECORDING_KINDS) && !StoredFile::MediaTools.available?
+    return StoredFiles.media_unavailable_sentence(kind) if kind.in?(StoredFile::RECORDING_KINDS) && !StoredFile::MediaTools.available?
 
     size_refusal(holder, kind, type, file.size)
   end
 
-  # A limit of zero is a file type turned off, for the app or the workspace; svg answers to its own limit as well as images'.
-  def size_refusal(holder, kind, type, size, workspace: holder.try(:workspace))
-    limits = { kind.to_sym => StoredFile.new(holder:, workspace:, kind:).limit_for(:size) }
-    limits[:svg] = svg_limit(holder, workspace) if type == StoredFile::SVG_CONTENT_TYPE
-    off = limits.find { |file_type, limit| !limit || limit.zero? || StoredFiles.config[file_type][:enabled] == false }
-    return StoredFiles.turned_off_sentence(off.first) if off
-
-    max = limits.values.min
-    t("direct_uploads.too_large", max: ActiveSupport::NumberHelper.number_to_human_size(max)) if size > max
-  end
-
-  def svg_limit(holder, workspace)
-    workspace && (holder.nil? || holder.workspace_file_limits_apply?) ? workspace.file_limit(:svg, :size) : StoredFiles.config[:svg][:size]
-  end
-
   def redirect_to_referer = redirect_to(url_from(request.referer) || root_path, status: :see_other)
-
-  def refuse_slot_upload(message)
-    redirect_to url_from(request.referer) || root_path, status: :see_other, alert: message
-  end
 end

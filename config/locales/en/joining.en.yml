@@ -10,9 +10,6 @@ en:
       models:
         invitation:
           attributes:
-            emails:
-              format: "%{message}"
-              blank: "Give their email address, so the invitation has somewhere to go."
             invitee_name:
               format: "%{message}"
               too_long: "Their name can be up to %{count} characters."

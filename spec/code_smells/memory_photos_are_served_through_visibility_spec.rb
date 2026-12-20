@@ -25,6 +25,10 @@ RSpec.describe "Code smell: memory photos are served through visibility" do
     "app/views/stored_files/_video_player.html.erb" => "plays a stored video, checked by its holder",
     "app/views/stored_files/_stored_file.html.erb" => "draws a stored file, never a memory photo",
     "app/views/stored_files/details/show.html.erb" => "a stored file's details, checked by its holder",
+    "app/views/stored_files/details/_captions.html.erb" => "a stored file's captions, by its signed id, checked by its holder",
+    "app/views/stored_files/details/_transcript.html.erb" => "a stored file's transcript, by its signed id, checked by its holder",
+    "app/views/stored_files/_set.html.erb" => "draws stored files, served by their holder, never a memory photo",
+    "app/views/embeds/_embed.html.erb" => "an embed's thumbnail, a stored file served by its holder, and the embed's own signed id",
     "app/views/workspaces/projects/resources/types/_document_form.html.erb" => "a project document's editor"
   }
 

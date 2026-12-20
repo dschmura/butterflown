@@ -5,6 +5,12 @@ require "rails_helper"
 # the sign_in member action on MagicLinkCallbacksController (#1007). GET on the callback only
 # renders the confirmation (SEC-5); this POST is the state-changing half.
 RSpec.describe "Magic Link Callback Sessions", type: :request do
+  def sign_in_by_link(user, user_agent:)
+    post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)), headers: { "User-Agent" => user_agent }
+  end
+
+  def new_device_alerts = Noticed::Event.where(type: "SignInFromNewDeviceNotifier")
+
   describe "POST /magic_link_callback/:token/session" do
     it "consumes the token and signs the existing user in" do
       user = create(:user)
@@ -54,6 +60,72 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
       expect(response).to redirect_to(new_session_path)
       expect(flash[:alert]).to eq(I18n.t("sessions.create.suspended"))
       expect(suspended_user.sessions.count).to eq(0)
+    end
+
+    it "signs in a browser whose user agent runs past 512 bytes" do
+      user = create(:user)
+
+      sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) ".ljust(513, "x"))
+
+      expect(response).to redirect_to(home_path)
+      expect(user.sessions.sole.user_agent.bytesize).to eq(512)
+    end
+
+    it "remembers and reports the browser by the user agent the session kept" do
+      user = create(:user)
+
+      sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) ".ljust(600, "x"))
+
+      kept = user.sessions.sole.user_agent
+      expect(new_device_alerts.sole.params.with_indifferent_access[:user_agent]).to eq(kept)
+      expect(user.reload.last_known_browsers.sole["digest"]).to eq(User.browser_digest(kept, "Macintosh"))
+    end
+
+    it "signs in a short non-ASCII user agent sent as raw bytes" do
+      user = create(:user)
+
+      sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh) Füchschen".b)
+
+      expect(response).to redirect_to(home_path)
+      expect(new_device_alerts.sole.params.with_indifferent_access[:user_agent]).to eq("Mozilla/5.0 (Macintosh) Füchschen")
+    end
+
+    it "signs in a user agent holding a byte that isn't UTF-8, and alerts once" do
+      user = create(:user)
+
+      sign_in_by_link(user, user_agent: "Mozilla/5.0 (Macintosh) F\xFCchschen".b)
+
+      expect(response).to redirect_to(home_path)
+      expect(new_device_alerts.count).to eq(1)
+    end
+
+    it "keeps an ordinary forwarded address on the session" do
+      user = create(:user)
+
+      post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)),
+        headers: { "X-Forwarded-For" => "203.0.113.7" }
+
+      expect(user.sessions.sole.ip_address).to eq("203.0.113.7")
+    end
+
+    it "signs in a forwarded address too long to keep, and keeps none" do
+      user = create(:user)
+
+      post magic_link_callback_session_path(MagicLinkToken.create_for_email(user.email_address)),
+        headers: { "X-Forwarded-For" => "fe80::1%#{"a" * 80}" }
+
+      expect(response).to redirect_to(home_path)
+      expect(user.sessions.sole.ip_address).to be_nil
+    end
+
+    it "names the device on the sessions page when the cut landed inside a character" do
+      user = create(:user)
+
+      sign_in_by_link(user, user_agent: ("Mozilla/5.0 (Macintosh)" + "é" * 400).b)
+      get settings_sessions_path
+
+      expect(response).to have_http_status(:ok)
+      expect(Capybara.string(response.body)).to have_css("p", text: "macOS")
     end
 
     # #846. A second POST of the token that just signed this browser in — a

@@ -10,7 +10,7 @@ class DeployCheck
   INPUTS_PAGE = "/docs/developer/required-production-config"
   ORIGINALS_REFUSAL = "Stored files in the %<environment>s database whose upload or original was sealed with a key this app no longer has: %<count>d. " \
                       "They can't be opened until that key is back in active_record_encryption.primary_key, listed before the newest. " \
-                      "If it's lost for good: /docs/developer/stored-files (Processing)."
+                      "If it's lost for good: /docs/developer/files-processing (Processing)."
   ORIGINALS_ELSEWHERE = "A deploy doesn't use this database: run bin/rails stored_files:check_keys on the server to count production's."
 
   PHOTO_ORIGINALS_REFUSAL = "Photo originals encrypted with a key this app no longer has: %<count>d. They cannot be read again. " \

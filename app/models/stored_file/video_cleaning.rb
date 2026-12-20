@@ -23,7 +23,7 @@ class StoredFile < ApplicationRecord
     # A track is the ordinal among the file's streams of its kind; without one, the first.
     def clean(io, seconds:, short_side:, fps:, audio_track: nil, video_track: nil)
       Media.refusing_unnamed_errors("video") do
-        raise Refused.new(:not_allowed) unless [ audio_track, video_track ].all? { it.nil? || (it.is_a?(Integer) && it >= 0) }
+        raise Refused.new(:not_allowed) unless Media.track?(audio_track) && Media.track?(video_track)
 
         Tempfile.create("video", binmode: true) do |source|
           IO.copy_stream(io, source)

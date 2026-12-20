@@ -14,14 +14,14 @@ RSpec.describe "Code smell: uploads are sealed" do
   literal = ->(node) { node.unescaped if node.is_a?(Prism::SymbolNode) || node.is_a?(Prism::StringNode) }
   arguments = ->(call) { call.arguments&.arguments.to_a }
 
-  # `replace_poster!(upload:)`, or the same through `public_send`: a slot's own method, which seals the bytes it is given.
+  # `replace_poster!(upload:)`, `add_to_photos!(upload:)`, or the same through `public_send`: a slot's own method, which seals the bytes it is given.
   seals_its_argument = lambda do |call|
     name = call.name.to_s
     if %w[public_send send].include?(name)
       named = arguments.call(call).first
       name = named.is_a?(Prism::InterpolatedSymbolNode) ? named.parts.map { literal.call(it) || "slot" }.join : literal.call(named).to_s
     end
-    name.match?(/\Areplace_\w+!\z/)
+    name.match?(/\A(replace|add_to)_\w+!\z/)
   end
 
   attached_to = lambda do |call|
@@ -144,6 +144,7 @@ RSpec.describe "Code smell: uploads are sealed" do
     "stored_file.assign_attributes('upload' => file)",
     "attributes = { upload: file }",
     "holder.replace_everything(upload: file)",
+    "holder.add_to(upload: file)",
     "holder.replace_picture!(options: { upload: file })",
     "holder.public_send(:update!, upload: file)"
   ].each do |line|
@@ -198,6 +199,8 @@ RSpec.describe "Code smell: uploads are sealed" do
     "video.replace_poster!(upload: params[:file], uploader:)",
     "replace_held_file!(slot, kinds, upload:, uploader:)",
     'holder.public_send(:"replace_#{slot}!", upload: file, uploader:)',
+    "album.add_to_photos!(upload: params[:file], uploader:)",
+    'holder.public_send(:"add_to_#{slot}!", upload: file, uploader:, label:)',
     "def replace_poster!(upload:, uploader:) = seal(upload)",
     "stored_file.original.attach!(blob)",
     "avatar.upload.attached?",

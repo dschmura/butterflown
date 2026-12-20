@@ -77,4 +77,18 @@ RSpec.describe "personal-data parameters are filtered" do
 
     expect(filter.filter("blob" => { "filename" => "jane-doe-biopsy.jpg", "byte_size" => 12 })).to eq("blob" => { "filename" => "[FILTERED]", "byte_size" => 12 })
   end
+
+  it "filters a document's text and a pasted address, and no name that only contains those words" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    expect(filter.filter("document" => { "body" => "<p>Private</p>" }, "address" => "https://vimeo.com/1/abc", "body_class" => "wide"))
+      .to eq("document" => { "body" => "[FILTERED]" }, "address" => "[FILTERED]", "body_class" => "wide")
+  end
+
+  it "filters an invitation's name and note, and no other note" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+
+    expect(filter.filter("invitation" => { "invitee_name" => "Cleo Hart", "note" => "We met.", "role_id" => "3" }, "notes_count" => 2))
+      .to eq("invitation" => { "invitee_name" => "[FILTERED]", "note" => "[FILTERED]", "role_id" => "3" }, "notes_count" => 2)
+  end
 end

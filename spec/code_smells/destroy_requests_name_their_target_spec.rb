@@ -100,6 +100,10 @@ RSpec.describe "Code smell: destroy requests name their target" do
     route && "#{route.defaults[:controller]}##{route.defaults[:action]}"
   end
 
+  # A list's partial may take its rows' URL as a lambda: `row_url.(row)` reads as the local, and the lambda as the URL it builds.
+  local_called = ->(expr) { expr.to_s[/\A(\w+)\.(?:call)?\(.*\)\z/m, 1] || expr }
+  built_by = ->(expr) { expr.to_s[/\A->\s*(?:\(.*?\)|\w+)?\s*\{\s*(.*?)\s*\}\z/m, 1] || expr }
+
   # Every request a template can make, resolved through each render chain to the URL and method its
   # outermost caller names. Takes {path => source} so the negative control can rewrite one template.
   census = lambda do |sources|
@@ -122,7 +126,7 @@ RSpec.describe "Code smell: destroy requests name their target" do
         pick = lambda do |expr|
           next expr unless local_of.call(expr, path)
 
-          caller[:kwargs].fetch(expr) { locals[path][expr] }
+          built_by.call(caller[:kwargs].fetch(expr) { locals[path][expr] })
         end
         resolve.call(pick.call(url), pick.call(method), caller[:from], [ caller[:from] ] + chain)
       end
@@ -130,7 +134,7 @@ RSpec.describe "Code smell: destroy requests name their target" do
 
     sources.flat_map do |path, source|
       erb_tags.call(source).filter_map { |code| request_call.call(code) }.flat_map do |call|
-        resolve.call(call[:url], call[:method], path, [ path ]).map { |entry| entry.merge(call.slice(:helper, :confirmed)) }
+        resolve.call(local_called.call(call[:url]), call[:method], path, [ path ]).map { |entry| entry.merge(call.slice(:helper, :confirmed)) }
       end
     end
   end
@@ -270,6 +274,15 @@ RSpec.describe "Code smell: destroy requests name their target" do
 
     expect(unconfirmed_discards.call(deletes.call(census.call(planted)), discarding).map { |entry| entry[:chain].first })
       .to include(revoke)
+  end
+
+  it "follows a list whose rows' URL is a lambda to the route it builds" do
+    rows = "<%# locals: (row_url:) -%>\n<%= form_with url: row_url.(row), method: :delete do %>"
+    page = '<%= render "planted/rows", row_url: ->(row) { workspace_path(row) } %>'
+    found = deletes.call(census.call("app/views/planted/_rows.html.erb" => rows, "app/views/planted/index.html.erb" => page))
+
+    expect(found.map { |entry| delete_action.call(route_name.call(entry[:url])) }).to eq([ "workspaces#destroy" ])
+    expect(unconfirmed_discards.call(found, soft_deleting.call)).to eq(found)
   end
 
   it "catches #1402: Remove photo on the Profile page pointed at the workspace" do

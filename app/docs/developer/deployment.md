@@ -276,7 +276,7 @@ Then run
 `bin/rails stored_files:check_keys` on the server, against production's own
 database. It stops when any stored file's upload or original was sealed with
 a key the app no longer has, with a count and the files' ids, and says every key
-is held when none was. [Processing](stored-files#processing) says how to recover
+is held when none was. [Processing](files-processing#processing) says how to recover
 those files, and what to do if the key is lost for good.
 `bin/rails deploy:check` runs the same count, but only against the database it
 runs on.
@@ -1127,7 +1127,7 @@ hands the container. It adds what a deploy needs that the guard can't see:
   front that handles HTTPS once `proxy.run` moves kamal-proxy off port 80, as in
   [Hardware you run yourself](#hardware-you-run-yourself))
 - a stored file whose upload or original was sealed with a key the app no longer has
-  ([Sealed originals](stored-files#sealed-originals)). It counts the database it
+  ([Sealed originals](files-security#sealed-originals)). It counts the database it
   runs against, so it stops a deploy only when it runs in production. On your
   laptop it warns, and can't see production's files: run
   `bin/rails stored_files:check_keys` on the server for those
@@ -1153,7 +1153,7 @@ Set `RAILS_HOST` under `env.clear` in `config/deploy.yml` (Kamal) or as a plain 
 
 ## Health check
 
-Kamal hits `/up` on the container to determine if a new version is healthy enough to receive traffic: kamal-proxy asks about once a second until it answers 200 or the deploy times out, then stops asking (as Kamal 2.12's proxy configuration docs describe it). When the first container of the primary role fails, Kamal prints that container's log in the deploy output; `kamal app logs` shows it again. Rails 8 ships this endpoint by default (`Rails::HealthController#show`); this app routes it to `HealthController`, Rails' own check that is also down while a photo original's key is missing ([Memories](memories#the-original-encrypted)) or a stored file's is ([Stored files](stored-files#processing)). Unlike Rails' stock check, it reads the database once per process, so a database outage during a deploy blocks that deploy, while processes already running are unaffected. The SSL exclusion above keeps it reachable over plain HTTP inside the container's network namespace.
+Kamal hits `/up` on the container to determine if a new version is healthy enough to receive traffic: kamal-proxy asks about once a second until it answers 200 or the deploy times out, then stops asking (as Kamal 2.12's proxy configuration docs describe it). When the first container of the primary role fails, Kamal prints that container's log in the deploy output; `kamal app logs` shows it again. Rails 8 ships this endpoint by default (`Rails::HealthController#show`); this app routes it to `HealthController`, Rails' own check that is also down while a photo original's key is missing ([Memories](memories#the-original-encrypted)) or a stored file's is ([Stored files](files-security#sealed-originals)). Unlike Rails' stock check, it reads the database once per process, so a database outage during a deploy blocks that deploy, while processes already running are unaffected. The SSL exclusion above keeps it reachable over plain HTTP inside the container's network namespace.
 
 If you customize the health check path, update both:
 
@@ -1196,7 +1196,7 @@ return empty, a production-only failure CI can't catch. The announce-per-request
 mechanism is deployment-agnostic; leave it alone.
 
 Files in documents are the exception. The app decrypts or streams them itself
-([Serving](stored-files#serving)), so each download uses a Puma thread until the
+([Serving](files-security#serving)), so each download uses a Puma thread until the
 response is handed over.
 
 ## Large uploads

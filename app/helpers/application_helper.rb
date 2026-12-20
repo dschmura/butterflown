@@ -16,7 +16,7 @@ module ApplicationHelper
   end
 
   def current_user_theme
-    cookies[:theme].presence || Current.user&.preferences&.theme || "system"
+    cookies[:theme].presence_in(UserPreferences.themes.keys) || Current.user&.preferences&.theme || "system"
   end
 
   # The sidebar's remembered collapse state, for rendering the rail in the right shape on

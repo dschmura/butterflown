@@ -13,7 +13,7 @@ class StoredFile < ApplicationRecord
     # track is the ordinal among the file's audio streams; without it the default stream, else the first.
     def clean(io, seconds:, track: nil)
       Media.refusing_unnamed_errors("audio") do
-        raise Refused.new(:not_allowed) unless track.nil? || (track.is_a?(Integer) && track >= 0)
+        raise Refused.new(:not_allowed) unless Media.track?(track)
 
         Tempfile.create("recording", binmode: true) do |source|
           IO.copy_stream(io, source)

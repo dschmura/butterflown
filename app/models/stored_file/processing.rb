@@ -20,14 +20,10 @@ class StoredFile < ApplicationRecord
 
     STUCK_AFTER = 30.minutes
     # Kinds with a cleaner; any other is refused before its bytes are read.
-    CLEANED_KINDS = %w[image pdf audio video].freeze
-    # Their tags are read from the upload before cleaning drops them all.
-    RECORDING_KINDS = %w[audio video].freeze
+    CLEANED_KINDS = %w[image pdf audio video caption].freeze
     # The srcset widths, made once by the job: the route serves only these and never transforms on request.
     SIZES = [ 320, 640, 1280, 2048 ].freeze
     REPROCESSABLE_STATES = %w[ready failed].freeze
-    # The edit a track pick writes, which the cleaners read as audio_track: and video_track:.
-    TRACK_EDITS = { "audio" => "audio_track", "video" => "video_track" }.freeze
     # A parent's children of which it holds one: a newer one, once ready, releases the earlier.
     ONE_CHILD_SLOTS = %w[poster cover].freeze
 
@@ -57,38 +53,6 @@ class StoredFile < ApplicationRecord
     end
 
     def bump_revision! = increment!(:revision, touch: true)
-
-    # Cleans the file again from its own sealed bytes under a new revision, so a job at the old one writes nothing.
-    # Under the row's lock, so another pick's edit written since this file was read is kept; the revision read first still guards.
-    def reprocess!(by:, edits: {})
-      raise NotOwner unless owner && by == owner
-
-      read_at = revision
-      with_lock do
-        raise NotReprocessable, "stored file #{id} had its original removed" if original_removed?
-        next false if unchanged_by?(edits)
-        raise NotReprocessable, "stored file #{id} has no original or sealed upload" unless original.attached? || upload_sealed?
-        refuse_unavailable!
-        refuse_another_waiting! if kind.in?(WAITING_LIMITS)
-
-        moved = StoredFile.where(id:, state: REPROCESSABLE_STATES, revision: read_at)
-                          .update_all(state: "processing", failure: nil, revision: read_at + 1, edits: edited_with(edits), processing_started_at: nil, updated_at: Time.current)
-        raise NotReprocessable, "stored file #{id} is not ready or failed at revision #{read_at}" if moved.zero?
-
-        ProcessJob.perform_later(self, reload.revision)
-        true
-      end
-    end
-
-    # The streams of a kind processing stored for this file, for the owner to pick among.
-    def tracks(stream_kind) = Array(details.to_h["streams"]).select { it.is_a?(Hash) && it["kind"] == stream_kind }
-
-    # A track from the stored list, or nil for the track as uploaded; false when a ready file already plays it.
-    def pick_track!(stream_kind, track, by:)
-      raise NotAPick, "no #{stream_kind} track #{track.inspect}" unless track.nil? || (track.is_a?(Integer) && tracks(stream_kind).any? { it["track"] == track })
-
-      reprocess!(by:, edits: { TRACK_EDITS.fetch(stream_kind) => track })
-    end
 
     def opened_original = unsealed(original)
 
@@ -183,39 +147,29 @@ class StoredFile < ApplicationRecord
       end
     end
 
-    # A nil edit removes its key, so the cleaner falls back to what the upload plays.
-    def edited_with(changes) = edits.to_h.merge(changes).reject { |key, value| value.nil? && changes.key?(key) }
-
-    # A failed file is cleaned again even with nothing changed, so its owner can retry it.
-    def unchanged_by?(changes) = state == "ready" && changes.any? && edited_with(changes) == edits.to_h
-
-    # Checked before a pick starts work, as the slot route checks an upload, so the file stays ready.
-    def refuse_unavailable!
-      limit = workspace_limit(kind_file_type, :size)
-      raise Unavailable.new(:file_type_turned_off) if !limit || limit.zero?
-      raise Unavailable.new(:media_unavailable) if kind.in?(RECORDING_KINDS) && !MediaTools.available?
-    end
-
     def process_copy(source, revision)
       file_type = processed_file_type(source)
       reason = file_type_refusal(file_type, source)
       return refuse(revision, reason) if reason
 
       # A recording's tags are read before cleaning, which drops them; every other kind's after, so a refused file is never read.
-      recorded = details_from(rewound(source), file_type) if kind.in?(RECORDING_KINDS)
+      recorded = details_from(rewound(source), file_type) if recording?
       cleaned = Timing.publish("clean", self, bytes: source.size) { cleaned_from(rewound(source), file_type) }
       # A rewrite can grow a file, so the cleaned copy is held to the same limit before anything is stored.
       return refuse(revision, "too_large") if cleaned.size > limit_for(:size)
 
       found = recorded || details_from(rewound(source), file_type)
-      found = found.merge("duration" => duration_of(cleaned)) if kind.in?(RECORDING_KINDS)
-      made = made_blobs(cleaned, rewound(source))
+      found = found.merge("duration" => duration_of(cleaned)) if recording?
+      moving = moving_copy(rewound(source)) if file_type == :image
+      found = found.merge(moving.details) if moving
+      made = made_blobs(cleaned, rewound(source), moving&.cleaned)
       picture = recording_picture(cleaned.path, rewound(source).path)
       return drop_losing_run(revision, made) unless conclude_with(revision, made, **ready_changes(cleaned, found, source))
 
       attach_recording_picture(picture) if picture
       upload.purge
       refresh_holder
+      keep_embedded_captions(source.path)
     ensure
       picture&.close!
       cleaned&.discard
@@ -223,7 +177,7 @@ class StoredFile < ApplicationRecord
 
     # Kind first: a PDF whose bytes sniff as an image still goes to the PDF cleaner, which refuses it.
     def processed_file_type(source)
-      return kind.to_sym if kind.in?(%w[pdf audio video])
+      return kind.to_sym unless kind == "image"
 
       content_type_of(source) == SVG_CONTENT_TYPE ? :svg : :image
     end
@@ -240,6 +194,7 @@ class StoredFile < ApplicationRecord
       when :pdf then PdfCleaning.clean(source)
       when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds), track: edits.to_h["audio_track"])
       when :video then VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
+      when :caption then CaptionCleaning.clean(source)
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
@@ -248,7 +203,7 @@ class StoredFile < ApplicationRecord
     # A PDF's image tags mean something else (its Creator wrote it); an SVG's XML is never handed to exiftool.
     def details_from(source, file_type)
       case file_type
-      when :pdf then {}
+      when :pdf, :caption then {}
       when :audio, :video then recording_details(source)
       when :svg then { "alt" => Details.text(SvgDrawing.suggested_alt(source)) }.compact
       when :image then Details.extract(source, filename: details&.dig("filename"))
@@ -264,8 +219,8 @@ class StoredFile < ApplicationRecord
     end
 
     def ready_changes(cleaned, found, source)
-      { state: "ready", details: details.to_h.merge(found), width: cleaned.width, height: cleaned.height,
-        original_content_type: content_type_of(source) }
+      { state: "ready", details: details.to_h.except(*Animation::DETAILS).merge(found), width: cleaned.width, height: cleaned.height,
+        original_content_type: kind == "caption" ? CaptionCleaning.type_of(source) : content_type_of(source) }
     end
 
     # A recording's length, read from the cleaned file: never a detail its owner hides, and never the upload's own claim.
@@ -304,6 +259,7 @@ class StoredFile < ApplicationRecord
 
         reload
         file.attach!(made.fetch(:file))
+        keep_animation(made[:animation])
         original_removed? ? drop_sealed_bytes!(made[:original]) : keep_original(made[:original])
         release_replaced
         true
@@ -320,17 +276,12 @@ class StoredFile < ApplicationRecord
 
     def superseded_poster? = slot == "poster" && parent_id && StoredFile.find(parent_id).edits.to_h["poster_pick"] != edits.to_h["poster_pick"]
 
-    # A slot's files, or a parent's children in a slot it holds one of; nil for any other file.
+    # Only a caption its owner added replaces one: those read from a video or copied with it may share a language.
     def replaced_files
+      return StoredFile.where(id: parent.captions.select { it.language == language }) if kind == "caption" && parent_id && !embedded? && copied_from_id.nil?
       return StoredFile.where(parent_id:, slot:) if parent_id && slot.in?(ONE_CHILD_SLOTS)
 
       StoredFile.where(holder_type:, holder_id:, slot:, parent_id: nil) if parent_id.nil? && holder&.holds_one_file_in?(slot)
-    end
-
-    # The same count as an upload's, against whoever this file counts against once it is processing again.
-    def refuse_another_waiting!
-      room_for_another_waiting
-      raise ActiveRecord::RecordInvalid, self if waiting_refused?
     end
 
     # Read afresh once the row is won, since its upload may have been sealed, or its original removed, after this instance was read.
@@ -356,7 +307,8 @@ class StoredFile < ApplicationRecord
 
     # The holder's readers redraw the figure; a refresh carries no content, and its failure never undoes the conclusion.
     def refresh_holder
-      broadcast_refresh_to(holder) if holder
+      shown_by = holder.try(:refreshed_for_stored_files) || holder
+      broadcast_refresh_to(shown_by) if shown_by
     rescue StandardError => error
       Rails.logger.error("Broadcast failed for StoredFile##{id}: #{error.class}: #{error.message}")
     end
@@ -423,17 +375,19 @@ class StoredFile < ApplicationRecord
     def content_type_of(source) = Marcel::MimeType.for(rewound(source))
 
     # Under neutral names, and the cleaned copy's size is known, so nothing analyzes it again.
-    def made_blobs(cleaned, source)
+    def made_blobs(cleaned, source, moving)
       original = sealed_from(source) unless keeps_sealed_bytes?
-      file = cleaned.reading do |io|
-        ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{cleaned.extension}", content_type: cleaned.content_type,
-                                               identify: false, metadata: { analyzed: true, width: cleaned.width, height: cleaned.height }.compact)
+      file, animation = [ cleaned, moving ].map do |made|
+        made&.reading do |io|
+          ActiveStorage::Blob.create_and_upload!(io:, filename: "file.#{made.extension}", content_type: made.content_type,
+                                                 identify: false, metadata: { analyzed: true, width: made.width, height: made.height }.compact)
+        end
       end
       if kind == "image"
         SIZES.each { |width| file.variant(sized_to(width)).processed }
         cropped(file)&.then { |cropping| file.variant(cropping).processed }
       end
-      { file:, original: }
+      { file:, original:, animation: }
     end
 
     def sealed_from(source)
