@@ -23,18 +23,33 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
   def toolbar_button(name) = find("lexxy-toolbar button[name='#{name}']")
 
-  # Read only when the image never loads: what the browser holds for it, and what the server answers when asked again.
+  # Read only when the image never loads: what the browser holds for it, whether it counts as on screen, and what the
+  # server answers when asked again.
   def image_report(selector)
     page.evaluate_async_script(<<~JS, selector)
       const [selector, done] = [arguments[0], arguments[arguments.length - 1]]
       const image = document.querySelector(selector)
       const address = image.currentSrc || image.src
       const entry = performance.getEntriesByName(new URL(address, location.href).href).at(-1)
+      const style = getComputedStyle(image)
       const seen = { address, complete: image.complete, loading: image.loading, box: image.getBoundingClientRect().toJSON(),
-                     timing: entry && { status: entry.responseStatus, bytes: entry.transferSize, duration: entry.duration } }
-      fetch(address).then(async (response) => done(JSON.stringify({ ...seen, fetched: { status: response.status,
-        type: response.headers.get("content-type"), bytes: (await response.arrayBuffer()).byteLength } })))
-        .catch((error) => done(JSON.stringify({ ...seen, fetched: String(error) })))
+                     timing: entry && { status: entry.responseStatus, bytes: entry.transferSize, duration: entry.duration },
+                     page: { visibility: document.visibilityState, ready: document.readyState, scrollY, innerWidth, innerHeight },
+                     style: { display: style.display, visibility: style.visibility, width: style.width, height: style.height,
+                              aspectRatio: style.aspectRatio, contentVisibility: style.contentVisibility },
+                     hiddenBy: image.closest("[hidden], details:not([open]), [inert]")?.outerHTML?.slice(0, 120) }
+      const onScreen = new Promise((resolve) => {
+        const watcher = new IntersectionObserver(([change]) => {
+          watcher.disconnect()
+          resolve({ intersecting: change.isIntersecting, ratio: change.intersectionRatio, root: change.rootBounds?.toJSON() })
+        })
+        watcher.observe(image)
+        setTimeout(() => resolve("no answer from the observer in 2s"), 2000)
+      })
+      const fetched = fetch(address).then(async (response) => ({ status: response.status, type: response.headers.get("content-type"),
+                                                                 bytes: (await response.arrayBuffer()).byteLength }))
+                                    .catch((error) => String(error))
+      Promise.all([ onScreen, fetched ]).then(([observed, answer]) => done(JSON.stringify({ ...seen, observed, fetched: answer })))
     JS
   end
 
