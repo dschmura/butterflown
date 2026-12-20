@@ -15,7 +15,7 @@ An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one pe
 - The name and note are kept with the invitation, encrypted (`Invitation#invitee_name`, `#note`), and cleared when it's accepted. The People screen shows the name on a pending invitation. Both are filtered from the logs.
 - The note is shown on the invitation page, never in the email.
 - **The email** opens with the community's invitation message: the admins' own words, set under Settings beside the welcome, or by default "Ana Rivera has invited you to join Lakeside School on Butterflown." It's plain text with two placeholders, `%{community}` and `%{inviter}` (the inviter's name, never their address), filled in one pass by `Workspace#invitation_message_for`; any other placeholder is refused by name, and it keeps to 1,000 characters. The accept, decline and don't-invite-me links and the expiry note always follow, and the admins can't change them. The subject is always "You've been invited to join a community on Butterflown.", which names no community. Settings previews the email with the admin as the inviter.
-- An invitation lasts 14 days (`Invitation::LIFETIME`), and so does its don't-invite-me link.
+- An invitation lasts 14 days (`config.x.invitations.lifetime`, set in `config/application.rb`), and so does its don't-invite-me link.
 - The form posts `invitation[emails]`, the template's field, so `Invitation.bulk_invite!` keeps every check it makes (blocks, duplicates, the cap). A missing address, or a name or note over its limit, comes back with an error summary; whether an address was already invited or blocked is never said.
 
 ## The invitation page

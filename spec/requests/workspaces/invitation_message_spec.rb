@@ -16,7 +16,7 @@ RSpec.describe "A community's invitation message", type: :request, community_mem
     preview = parsed_page.at_css("figure[aria-labelledby=invitation-preview-caption]")
     expect(preview.text).to include("Ana Rivera saved you a seat at Lakeside School.")
     expect(preview.text).to include(I18n.t("invitation_mailer.invite.subject", app_name: I18n.t("application.name")),
-                                    I18n.t("invitation_mailer.invite.expiry_note"))
+                                    "This invitation expires in 14 days.")
   end
 
   it "refuses a placeholder it doesn't know, and says which" do

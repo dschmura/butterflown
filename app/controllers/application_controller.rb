@@ -158,10 +158,15 @@ class ApplicationController < ActionController::Base
 
   def user_suspended
     respond_to do |format|
-      format.html { redirect_to new_session_path, alert: t("sessions.create.suspended") }
-      format.json { render json: { error: t("sessions.create.suspended") }, status: :forbidden }
+      format.html { redirect_to new_session_path, alert: suspended_message }
+      format.json { render json: { error: suspended_message }, status: :forbidden }
       format.any { head :forbidden }
     end
+  end
+
+  def suspended_message
+    contact = Operator.contact
+    contact ? t("sessions.create.suspended_reach", contact:) : t("sessions.create.suspended")
   end
 
   # Generic, non-disclosing redirect for Workspace::NotAdmittableError — an
