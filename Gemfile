@@ -100,8 +100,7 @@ group :development, :test do
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
 
-  # A main commit: the Rails main fixes are merged but unreleased (#1338).
-  gem "rspec-rails", github: "rspec/rspec-rails", ref: "89b571228152ac00e21a0cd79e71896d9c446b2f"
+  gem "rspec-rails", "~> 8.1"
   gem "factory_bot_rails"
   gem "faker"
 
