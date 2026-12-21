@@ -1604,6 +1604,15 @@ RSpec.describe "Template invariants" do
         "local via .git/info/exclude (never committed), or extend the pattern " \
         "here with a reason if a new tool's config genuinely must ship."
     end
+
+    it "has no tracked app, config or lib file pointing readers into the untracked agent layer" do
+      hits = IO.popen(clean_git_env, [ "git", "-C", root.to_s, "grep", "-n", "-F", ".modelrails_ui/", "--", "app", "config", "lib" ], &:read)
+        .to_s.lines.map(&:strip).reject { |line| line.start_with?("app/docs/developer/forking.md:") }
+
+      expect(hits).to be_empty,
+        "a fork has no .modelrails_ui/, so tracked code must not point there; " \
+        "point at app/docs/developer/components.md instead: #{hits.join(', ')}"
+    end
   end
 
   describe "credentials in git: keys never, encrypted files only from a fork" do
