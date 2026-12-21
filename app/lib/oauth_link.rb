@@ -122,6 +122,7 @@ class OauthLink
         verified_at: Time.current,
         **identity.auth_attrs
       )
+      AccessRequest.fulfilled_by(user) if existing.nil?
       claims.claim!(user, newly_registered: existing.nil?)
     end
 

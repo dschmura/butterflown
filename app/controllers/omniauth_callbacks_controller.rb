@@ -11,10 +11,11 @@ class OmniauthCallbacksController < ApplicationController
   # action only adapts it to HTTP: session in, redirect + flash out.
   def create
     resume_session
+    auth_hash = request.env["omniauth.auth"]
     outcome = OauthLink.new(
-      request.env["omniauth.auth"],
+      auth_hash,
       actor: Current.user,
-      signups_open: signups_open?,
+      signups_open: oauth_signups_open?(OauthIdentity.new(auth_hash)),
       invitation_token: session[:pending_invitation_token],
       join_token: session[:pending_join_token]
     ).claim
@@ -24,6 +25,11 @@ class OmniauthCallbacksController < ApplicationController
   end
 
   private
+
+  # An admitted address opens the gate only when the provider verified it (#1958).
+  def oauth_signups_open?(identity)
+    identity.email_verified? ? signups_open_for?(identity.email) : signups_open?
+  end
 
   def redirect_for(outcome)
     case outcome.code
