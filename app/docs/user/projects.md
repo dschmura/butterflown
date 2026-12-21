@@ -28,7 +28,11 @@ Project-level roles are simpler than workspace roles, using a three-tier enum:
 | **Editor** | Their own | No | Invitation or member add |
 | **Viewer** | No | No | Invitation or member add |
 
-Project roles are checked via `ProjectMembership#role` (an enum), not via the JSON permissions system used at the workspace level. A member keeps the role they were added with; there is no control yet for changing it.
+Project roles are checked via `ProjectMembership#role` (an enum), not via the JSON permissions system used at the workspace level.
+
+### Changing roles
+
+On the project's members page, the project's creator can pick **Editor** or **Viewer** on anyone else's row and choose **Change role**. Everyone else sees each role as text.
 
 ## Who sees which projects
 

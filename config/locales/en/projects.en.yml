@@ -59,6 +59,9 @@ en:
           role: "Role"
           actions: "Actions"
           remove: "Remove"
+          role_for: "Role for %{name}"
+          change_role: "Change role"
+          for_name: "for %{name}"
           table_label: "%{Project} members"
         new:
           title: "Add member"
