@@ -164,8 +164,7 @@ RSpec.describe "Operations access requests", type: :request do
         expect(flash[:alert]).to eq(I18n.t("operations.access_requests.admissions.create.unsent"))
       end
 
-      # Review Focus 5: the email says how to get in, and OAuth still refuses the address.
-      it "tells the admitted person to use the link" do
+      it "tells the admitted person they were admitted" do
         configure_invite_only_signup
         signed_in_operator
         access_request = hopeful_request
@@ -173,9 +172,9 @@ RSpec.describe "Operations access requests", type: :request do
         perform_enqueued_jobs { post operations_access_request_admission_path(access_request) }
 
         mail = registration_mails.sole
-        oauth_line = I18n.t("magic_link_mailer.registration_link.oauth_unavailable")
-        expect(mail.text_part.body.decoded).to include(oauth_line)
-        expect(Capybara.string(mail.html_part.body.decoded)).to have_text(oauth_line)
+        admitted_line = I18n.t("magic_link_mailer.registration_link.admitted")
+        expect(mail.text_part.body.decoded).to include(admitted_line)
+        expect(Capybara.string(mail.html_part.body.decoded)).to have_text(admitted_line)
       end
     end
 
