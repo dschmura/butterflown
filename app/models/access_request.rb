@@ -38,6 +38,11 @@ class AccessRequest < ApplicationRecord
     where.not(admitted_at: nil).exists?(email_address: email)
   end
 
+  # Called inside a sign-up's transaction, so a rolled-back sign-up keeps the request.
+  def self.fulfilled_by(user)
+    where(email_address: user.email_address).delete_all
+  end
+
   def decided?
     admitted_at? || declined_at?
   end

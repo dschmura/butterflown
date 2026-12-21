@@ -98,6 +98,18 @@ RSpec.describe AccessRequest do
     end
   end
 
+  describe ".fulfilled_by" do
+    it "deletes the request of the person who signed up and no other" do
+      create(:access_request, email_address: "pat@example.com")
+      other = create(:access_request, email_address: "sam@example.com")
+      user = create(:user, email_address: "pat@example.com")
+
+      described_class.fulfilled_by(user)
+
+      expect(described_class.all).to contain_exactly(other)
+    end
+  end
+
   describe "#admit! and #decline!" do
     it "admit! stamps the time and the operator" do
       request = create(:access_request)
