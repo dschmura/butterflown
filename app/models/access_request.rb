@@ -51,6 +51,14 @@ class AccessRequest < ApplicationRecord
     decide!(declined_at: Time.current, declined_by: by)
   end
 
+  # Removal is a delete, which Trackable never sees, so the row is written before it goes.
+  def remove!
+    transaction do
+      create_activity("access_request.removed")
+      destroy!
+    end
+  end
+
   private
 
   def decide!(attributes)
@@ -62,6 +70,19 @@ class AccessRequest < ApplicationRecord
   end
 
   def track_creation; end
+
+  # A decision is named for what it was; any other change stays a generic update.
+  def tracked_update_action(changes)
+    return "access_request.admitted" if decided_now?(changes, "admitted_at")
+    return "access_request.declined" if decided_now?(changes, "declined_at")
+
+    super
+  end
+
+  def decided_now?(changes, column)
+    before, after = changes[column]
+    before.nil? && after.present?
+  end
 
   def activity_visibility(_action)
     "admin"
