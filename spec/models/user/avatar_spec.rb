@@ -149,6 +149,29 @@ RSpec.describe User, type: :model do
       }.to have_enqueued_job(CheckGravatarJob)
     end
 
+    it "does not enqueue CheckGravatarJob when the user's creation rolls back" do
+      CheckGravatarJob.enqueue_after_transaction_commit = false
+      expect {
+        User.transaction do
+          create(:user)
+          raise ActiveRecord::Rollback
+        end
+      }.not_to have_enqueued_job(CheckGravatarJob)
+    ensure
+      CheckGravatarJob.enqueue_after_transaction_commit = :default
+    end
+
+    it "enqueues CheckGravatarJob when the new user is saved again before the commit" do
+      CheckGravatarJob.enqueue_after_transaction_commit = false
+      expect {
+        User.transaction do
+          create(:user).update!(updated_at: 1.minute.from_now)
+        end
+      }.to have_enqueued_job(CheckGravatarJob)
+    ensure
+      CheckGravatarJob.enqueue_after_transaction_commit = :default
+    end
+
     it "enqueues CheckGravatarJob after email change" do
       user = create(:user)
       expect {
