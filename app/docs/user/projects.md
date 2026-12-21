@@ -41,6 +41,13 @@ only the projects they've been added to, even when they can manage people or
 projects elsewhere in the workspace. To let someone see a project, add them on
 its members page.
 
+## Pinning
+
+On the projects list, choose **Pin** on any project you're a member of to keep
+it at the top. Pinned projects come first, then everything else by name. Your
+pins are yours alone; they don't change anyone else's list. Choose **Pin**
+again to unpin.
+
 ## Managing Project Members
 
 **Routes:** `/workspaces/:slug/projects/:slug/memberships`
