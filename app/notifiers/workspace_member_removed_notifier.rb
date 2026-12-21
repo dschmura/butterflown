@@ -6,6 +6,7 @@ class WorkspaceMemberRemovedNotifier < ApplicationNotifier
   # account_access, not workspace_activity: muting the chattiest category must not hide losing access.
   category :account_access
   severity :warning
+  urgent
   record_preloads :user, :workspace
 
   recipients do

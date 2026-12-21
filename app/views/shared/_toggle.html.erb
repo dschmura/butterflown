@@ -1,19 +1,6 @@
-<%# locals: (name:, label:, checked: false, disabled: false, value: "true", help: nil, hidden_value: nil, visible_label: true) -%>
-<%# App-side seam over UI::SwitchComponent (#736): call sites keep this
-    partial's locals contract; the switch chrome, 44px label target and
-    role="switch" semantics come from the gem component. Two behaviors are
-    deliberately COMPOSED here rather than component options (the gem has
-    neither; composition is the sanctioned shape):
-    - `help` renders as a SIBLING span referenced by aria-describedby — never
-      inside a label — so it describes the control without doubling into its
-      accessible name (#745);
-    - a disabled row stays DISCOVERABLE: aria-disabled + the auto-submit
-      controller's click guard instead of native `disabled` (which removes
-      the row from the tab order entirely), with the hidden field still
-      asserting the always-on value server-side (#745).
-    `visible_label: false` swaps the text label for aria-label, so the name
-    equals the row title exactly (2.5.3 label-in-name) — pass it whenever the
-    toggle is the `control:` of shared/_preferences_row. %>
+<%# locals: (name:, label:, checked: false, disabled: false, value: "true", help: nil, hidden_value: nil, visible_label: true, unchecked_value: "false") -%>
+<%# App-side seam over UI::SwitchComponent (#736); help is a sibling span, a disabled row stays focusable (#745). -%>
+<%# An unchecked box posts nothing, so a hidden unchecked_value rides ahead of the checkbox. -%>
 <%
   hint_id = "toggle-#{name.to_s.parameterize.tr('_', '-')}-#{SecureRandom.hex(2)}-hint" if help.present?
   input_attrs = { name: name, value: value }
@@ -26,6 +13,9 @@
   end
 %>
 <div class="inline-flex flex-col">
+  <% if unchecked_value && !disabled %>
+    <input type="hidden" name="<%= name %>" value="<%= unchecked_value %>" autocomplete="off">
+  <% end %>
   <%= render UI::SwitchComponent.new(
         label: (label if visible_label),
         checked: checked,
