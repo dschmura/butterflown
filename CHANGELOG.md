@@ -4,6 +4,18 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.21-2
+
+### Changed
+
+- The change-picture cue on avatars, workspace logos and the identity picker looks the same everywhere and also appears when you tab to it.
+
+### Added
+
+- A project's creator can change a member between Editor and Viewer from the project's members page.
+- Pin a project from the projects list to keep it at the top; the rest of the list is sorted by name.
+- `bin/kamal query` runs the read-only `bin/rails query` console against production.
+
 ## v2026.12.21
 
 ### Fixed
