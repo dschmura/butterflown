@@ -1,6 +1,6 @@
 class User < ApplicationRecord
-  # Include order is callback registration order, kept as it was before the traits existed (Onboarding's
-  # after_create ahead of Avatar's). No current callback depends on it; reorder with that in mind.
+  # Include order is callback registration order, kept as it was before the traits existed.
+  # No current callback depends on it; reorder with that in mind.
   include Onboarding
   include Avatar
   include Password
