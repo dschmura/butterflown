@@ -78,9 +78,10 @@ strangers out, and a form anyone can reach changes that promise.
 - **Invite-only only.** The app refuses to boot with `ACCESS_REQUESTS=on` and
   `SIGNUP_MODE=open`: open sign-up has no waitlist to join.
 - **Admitting is permission to sign up, nothing more.** The person registers
-  with the emailed sign-in link and gets the workspace the preset gives any new
-  user; an operator never places them in a workspace. If the 15-minute link
-  expires, signing in with the admitted address sends a new one.
+  with the emailed sign-in link, or with an OAuth provider, and gets the
+  workspace the preset gives any new user; an operator never places them in a
+  workspace. If the 15-minute link expires, signing in with the admitted
+  address sends a new one.
 - **An optional note.** The form takes up to 500 characters on what the person
   would use the app for; operators see it in the list.
 - **Admitting an address that already has an account** removes the request,
@@ -88,8 +89,12 @@ strangers out, and a form anyone can reach changes that promise.
 - **One answer for every address.** The form says the same thing whether the
   address is new, already asked, declined, or already has an account, and it
   sends no email, so it cannot be used to learn who has an account.
-- **Google and GitHub sign-up stays closed to admitted addresses.** An admitted
-  person registers with the magic link; the registration email says so.
+- **OAuth sign-up needs an email the provider verified.** An admitted address
+  can sign up through any OAuth provider that vouches for it (see
+  [OAuth Security](/docs/developer/security#oauth-security)). An address the
+  provider does not vouch for is refused, unless the visitor carries a parked
+  invitation or join link; then they get a pending, unverified account.
+  Signing up deletes the request.
 - **Operators get a daily digest.** One email with a count and a link, never an
   address, only when something new arrived. `ACCESS_REQUEST_DIGEST_SCHEDULE`
   sets the time (default `every day at 9am`).

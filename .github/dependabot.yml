@@ -17,7 +17,7 @@ updates:
     # Bumped by hand with the re-vendor pre-flight; Dependabot's default cooldown
     # proposed this git-tag gem as a downgrade three times (#665, #888, #1261).
     - dependency-name: modelrails_ui
-    # Rails main and rspec-rails main, pinned by commit and moved by hand; the
+    # Rails main, pinned by commit and moved by hand; the
     # suite's invariant keeps this list equal to the lockfile's git gems.
     - dependency-name: rails
     - dependency-name: railties
