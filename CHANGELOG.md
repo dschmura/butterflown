@@ -9,6 +9,7 @@ All notable changes to ModelRails are documented here, organized by phase.
 ### Fixed
 
 - `jwt` is updated to 3.3.2, which fixes a Not Before check that a non-numeric `nbf` claim could skip (GHSA-gp6v-qjfx-hrxc).
+- An image in a document takes its place before it loads, so the words after it no longer jump when it arrives.
 
 ## v2026.12.19-3
 
