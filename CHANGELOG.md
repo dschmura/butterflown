@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.21
+
+### Fixed
+
+- `jwt` is updated to 3.3.2, which fixes a Not Before check that a non-numeric `nbf` claim could skip (GHSA-gp6v-qjfx-hrxc).
+
 ## v2026.12.19-3
 
 ### Added
