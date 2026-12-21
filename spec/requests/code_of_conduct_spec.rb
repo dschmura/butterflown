@@ -49,6 +49,38 @@ RSpec.describe "The code of conduct", type: :request do
       expect(page).to have_no_button(I18n.t("code_of_conducts.show.sign_out"))
     end
 
+    it "links the operator's contact where it says to tell them" do
+      require_code_of_conduct
+      allow(Rails.configuration.x.operator).to receive(:contact).and_return("conduct@example.org")
+
+      get code_of_conduct_path
+
+      page = Capybara.string(response.body)
+      expect(page).to have_link("conduct@example.org", href: "mailto:conduct@example.org")
+    end
+
+    it "shows a contact that can't be linked as words" do
+      require_code_of_conduct
+      allow(Rails.configuration.x.operator).to receive(:contact).and_return("javascript:alert(1)")
+
+      get code_of_conduct_path
+
+      page = Capybara.string(response.body)
+      expect(page.find("section[aria-labelledby=coc-contact]")).to have_text("javascript:alert(1)")
+      expect(page).to have_no_link("javascript:alert(1)")
+    end
+
+    it "names no contact while none is configured" do
+      require_code_of_conduct
+      allow(Rails.configuration.x.operator).to receive(:contact).and_return(nil)
+
+      get code_of_conduct_path
+
+      page = Capybara.string(response.body)
+      expect(page).to have_text(I18n.t("code_of_conducts.show.no_contact", app_name: I18n.t("application.name")))
+      expect(page).to have_no_text(I18n.t("code_of_conducts.show.contact.lede", app_name: I18n.t("application.name")))
+    end
+
     it "is linked from the footer, so anyone can read it again" do
       require_code_of_conduct
 

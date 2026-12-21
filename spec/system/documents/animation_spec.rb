@@ -15,7 +15,13 @@ RSpec.describe "An animated image in a document", type: :system do
 
   def shown = page.evaluate_script("document.querySelector('figure.attachment img').currentSrc")
 
-  def width_shown = page.evaluate_script("document.querySelector('figure.attachment img').getBoundingClientRect().width")
+  # An image still loading measures 0 wide, so wait for the one showing to load.
+  def width_shown
+    page.document.synchronize do
+      page.evaluate_script("(() => { const img = document.querySelector('figure.attachment img'); return img.complete && img.naturalWidth > 0 ? img.getBoundingClientRect().width : null })()") ||
+        raise(Capybara::ExpectationNotMet, "the image hasn't loaded yet")
+    end
+  end
 
   def control = page.evaluate_script("(() => { const box = document.querySelector('.animation__play').getBoundingClientRect(); return [ box.top, box.height, box.width ].map(Math.round) })()")
 

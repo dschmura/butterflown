@@ -101,8 +101,8 @@ An invitee can stop an inviter's future invitations from reaching their
 address. Since #951 the only way to do that is the **"Don't invite me again"
 link in the invitation email itself**: it carries a signed, stateless
 `generates_token_for :block_confirmation` token (payload `[status]`, so it dies
-on accept, decline, block, or revoke; lifetime seven days, the invitation's
-own) as a query parameter. The link opens a confirmation page
+on accept, decline, block, or revoke; lifetime the invitation's own,
+`config.x.invitations.lifetime`, seven days by default) as a query parameter. The link opens a confirmation page
 (`GET /invitation_block?token=`, no side effects) whose one button performs
 `decline_and_block!` (`POST /invitation_block`) and renders the outcome in the
 document. A refresh after that re-posts a spent token and lands on the home page
@@ -177,7 +177,7 @@ number, so the numbers live here:
 
 The honest claim is that a block is **not cheaply confirmable — not
 unknowable**. A 100% non-response rate across repeated invitations is a
-statistical tell, and ghosts expire with their invitations at 7 days.
+statistical tell, and ghosts expire with their invitations (7 days by default).
 Suppression buys the invitee deniability, not secrecy.
 
 **Delivery-site roster.** Every place an invitation email can leave the app,

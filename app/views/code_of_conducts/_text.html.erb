@@ -79,7 +79,7 @@
   <% if contact %>
     <p class="mt-4">
       <%= t("code_of_conducts.show.contact.lede", **app) %>
-      <% if (href = CodeOfConduct.contact_href) %>
+      <% if (href = Operator.contact_href) %>
         <%= link_to contact, href, class: "font-medium text-interactive underline hover:text-interactive-hover focus-ring rounded" %>
       <% else %>
         <%= contact %>

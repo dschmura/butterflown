@@ -51,7 +51,7 @@ On the same settings page, the **File limits** section lets an Owner or Admin tu
    Admin. You can also give their name, which shows on the Members page until
    they join, and a note, which they read on the invitation page but not in
    the email.
-2. They get an email. The invitation lasts 7 days. You can resend or revoke
+2. They get an email. The invitation lasts 14 days. You can resend or revoke
    only an invitation whose role you could assign, so an Admin can't resend or
    revoke an Owner invitation.
 3. Once they've accepted, add them to each project they need: on the
@@ -135,7 +135,7 @@ Creates a shareable URL (no email required). Share the link directly — anyone 
 
 | Action | What it does |
 |--------|-------------|
-| Resend | Regenerates the token and resets the expiry to 7 days from now |
+| Resend | Regenerates the token and resets the expiry to 14 days from now |
 | Revoke | Marks the invitation as revoked (link stops working) |
 
 ## Join Policies

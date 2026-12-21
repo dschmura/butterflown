@@ -62,6 +62,17 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
       expect(suspended_user.sessions.count).to eq(0)
     end
 
+    it "tells a suspended user how to reach the operator, when the app names a contact" do
+      allow(Rails.configuration.x.operator).to receive(:contact).and_return("help@example.org")
+      suspended_user = create(:user, :suspended)
+      token = MagicLinkToken.create_for_email(suspended_user.email_address)
+
+      post magic_link_callback_session_path(token)
+
+      expect(flash[:alert]).to eq(I18n.t("sessions.create.suspended_reach", contact: "help@example.org"))
+      expect(flash[:alert]).to include("help@example.org")
+    end
+
     it "signs in a browser whose user agent runs past 512 bytes" do
       user = create(:user)
 

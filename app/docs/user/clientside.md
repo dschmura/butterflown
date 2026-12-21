@@ -38,7 +38,7 @@ Do this for each document the client should see.
 1. Open the project's **Client access** page and choose **Invite a client**.
 2. Enter their **Client email**, then choose **Send client invite**.
 
-The client gets an email with a **View the invitation** button. The link works for 7 days, and only for the email address you sent it to. Someone who already has an account accepts in one click; anyone else sets up a sign-in first.
+The client gets an email with a **View the invitation** button. The link works for 14 days, and only for the email address you sent it to. Someone who already has an account accepts in one click; anyone else sets up a sign-in first.
 
 ## What the client sees
 

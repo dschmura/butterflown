@@ -114,10 +114,15 @@ links to it. Visitors who aren't signed in can read it too, so
 someone can see what they would be agreeing to before they sign up.
 
 - **Make the words yours before you turn it on.** They live in
-  `config/locales/en/code_of_conduct.en.yml`. The default is short and general,
-  and it tells people to report to "the people who run" the app without saying
-  how to reach them: add that. The app's name and the word for a workspace are
-  filled in for you.
+  `config/locales/en/code_of_conduct.en.yml`. The default is short and general.
+  The app's name and the word for a workspace are filled in for you.
+- **Say how to reach you.** Set `OPERATOR_CONTACT` under `env.clear` to an
+  email address or an `https://` web address. The page's reporting section then
+  names it, and so does the message a suspended account sees on sign-in. An
+  email address with `?` or `%` in it, or anything else that is neither, shows
+  as words without a link, since those could add mail headers such as bcc. It
+  is public, so use a role address. Unset, both tell people to contact whoever
+  runs the app without saying how.
 - **Change `revised_on` when you change the words.** It is the date at the top
   of the same file. Everyone who agreed before that date is asked again the
   next time they open a page.

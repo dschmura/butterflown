@@ -8,4 +8,4 @@
 <p><%= link_to t("invitation_mailer.invite.decline_action"), @decline_url %></p>
 <p><%= link_to t("invitation_mailer.invite.block_action"), @block_url %></p>
 
-<p><%= t("invitation_mailer.invite.expiry_note") %></p>
+<p><%= t("invitation_mailer.invite.expiry_note", days: Invitation.lifetime.in_days.to_i) %></p>

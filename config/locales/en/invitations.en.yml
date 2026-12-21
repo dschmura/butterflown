@@ -24,7 +24,7 @@ en:
       accept_action: "Accept invitation"
       decline_action: "Decline invitation"
       block_action: "Don't invite me again"
-      expiry_note: "This invitation expires in 14 days."
+      expiry_note: "This invitation expires in %{days} days."
   workspaces:
     invitations:
       index:
