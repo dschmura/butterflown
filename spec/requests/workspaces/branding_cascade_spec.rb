@@ -29,12 +29,19 @@ RSpec.describe "Workspace branding cascade", type: :request do
       expect(response.body).to include("--ws-primary-dark: oklch(0.78 0.10 270)")
     end
 
-    it "falls back to hue 210 for both variables when primary_color is nil" do
+    it "emits no workspace override when primary_color is nil, so the brand shows through" do
       workspace = sign_in_owner_of_workspace(primary_color: 270)
       workspace.update!(primary_color: nil)
       get workspace_path(workspace)
-      expect(response.body).to include("--ws-primary-light: oklch(0.40 0.15 210)")
-      expect(response.body).to include("--ws-primary-dark: oklch(0.78 0.10 210)")
+      expect(response.body).not_to include("--ws-primary")
+      expect(response.body).not_to include("data-workspace-branded")
+    end
+
+    it "emits no workspace override at the stored default 210, which is indistinguishable from unset" do
+      workspace = sign_in_owner_of_workspace(primary_color: Identity::DEFAULT_HUE)
+      get workspace_path(workspace)
+      expect(response.body).not_to include("--ws-primary")
+      expect(response.body).not_to include("data-workspace-branded")
     end
   end
 

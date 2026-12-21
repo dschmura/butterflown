@@ -76,7 +76,7 @@ class MagicLinkCallbacksController < ApplicationController
         provider: "email",
         verified_at: Time.current
       )
-      AccessRequest.where(email_address: user.email_address).delete_all
+      AccessRequest.fulfilled_by(user)
     end
 
     if success && token_consumed

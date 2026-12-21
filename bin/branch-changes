@@ -1,9 +1,14 @@
 #!/bin/sh
-# Files this branch changes, for Lefthook's filters: against main, else next on a fresh
-# Fork-button fork, else everything on a first push. A missing ref would fail the push.
+# Files this branch changes, for Lefthook's filters: against main, else next, else the fork's
+# template baseline, else everything. A missing ref would fail the push.
 for base in origin/main origin/next; do
   if git rev-parse --verify --quiet "$base" > /dev/null; then
     exec git diff --name-only "$base...HEAD"
   fi
 done
+baseline=$(sed -n 's/^template_baseline:[[:space:]]*//p' .fork.yml 2> /dev/null | tr -d "\"' " | head -n 1)
+if [ -n "$baseline" ] && git cat-file -e "$baseline^{commit}" 2> /dev/null \
+  && git merge-base "$baseline" HEAD > /dev/null 2>&1; then
+  exec git diff --name-only "$baseline...HEAD"
+fi
 exec git ls-files

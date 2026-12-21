@@ -167,13 +167,13 @@ Or run `bin/rails db:seed` if you configured the shared-preset seed variables.
    The browser is sent to `/auth/:provider`, then redirects to the provider, then returns to `/auth/:provider/callback`.
 2. The callback reaches `OmniauthCallbacksController#create`, which hands the identity to `OauthLink#claim`.
    `Authentication.find_by(provider:, uid:)` finds nothing and no one is signed in, so `claim_signup` runs.
-3. `OauthIdentity#email_verified?` returns `true` (Google explicitly sets `email_verified`, GitHub is implicitly trusted).
+3. `OauthIdentity#email_verified?` returns `true`: the provider's registry entry declares a `verified_email` signal and the auth hash does not report `email_verified: false`.
    `claim_verified_signup` finds or creates a user by email.
    **Expect:** You are signed in immediately and redirected to `after_authentication_url`. No verification email is sent.
 
 ### New user, provider email **un**verified
 
-This path applies when Google explicitly returns `info.email_verified: false`.
+This path applies when a provider returns `info.email_verified: false`, and to every provider whose registry entry declares no `verified_email` signal.
 
 1. Same flow as above through the callback.
    `OauthIdentity#email_verified?` returns `false`, so `claim_unverified_signup` runs.
