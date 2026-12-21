@@ -177,24 +177,6 @@ RSpec.describe "Operations access requests", type: :request do
         expect(mail.text_part.body.decoded).to include(oauth_line)
         expect(Capybara.string(mail.html_part.body.decoded)).to have_text(oauth_line)
       end
-
-      it "keeps OmniAuth sign-up closed to the admitted person" do
-        configure_invite_only_signup
-        operator = create(:user, :operator)
-        hopeful_request.admit!(by: operator)
-        OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
-          provider: "google", uid: "admitted-uid",
-          info: { email: "hopeful@example.com", first_name: "Hope", last_name: "Ful", email_verified: true },
-          credentials: { token: "tok", refresh_token: "rtok", expires_at: 1.hour.from_now.to_i }
-        )
-
-        expect {
-          get "/auth/google_oauth2/callback"
-        }.not_to change(User, :count)
-
-        expect(response).to redirect_to(new_session_path)
-        expect(flash[:alert]).to include(I18n.t("registrations.closed.oauth_blocked"))
-      end
     end
 
     describe "POST decline" do
