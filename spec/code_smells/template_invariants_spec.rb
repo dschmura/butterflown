@@ -1073,7 +1073,7 @@ RSpec.describe "Template invariants" do
     it "config/deploy.yml is accepted by the installed Kamal's own configuration loader" do
       require "kamal"
       expect {
-        Kamal::Configuration.create_from(config_file: root.join("config/deploy.yml"), version: "spec")
+        Dir.chdir(root) { Kamal::Configuration.create_from(config_file: Pathname("config/deploy.yml"), version: "spec") }
       }.not_to raise_error
     end
 
