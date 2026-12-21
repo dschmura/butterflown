@@ -98,12 +98,12 @@ RSpec.describe WorkspaceInvitationExpiringSoonNotifier, type: :notifier do
   end
 
   describe "preferences gating" do
-    it "suppresses both in-app and email under DND (account_access does NOT bypass)" do
+    it "suppresses both in-app and email under DND when urgent notifications are not allowed" do
       invitee = create(:user)
       prefs = create(:user_preferences, user: invitee)
       invitation = expiring_invitation(invitee)
       prefs.update!(notification_preferences:
-        prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => true }))
+        prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => false }))
 
       expect {
         described_class.with(record: invitation).deliver(invitee)
@@ -113,6 +113,19 @@ RSpec.describe WorkspaceInvitationExpiringSoonNotifier, type: :notifier do
       notification = invitee.notifications.last
       expect(notification.recipient_pref(:in_app)).to be false
       expect(notification.recipient_pref(:email)).to be false
+    end
+
+    it "delivers in-app and email under DND when urgent notifications are allowed" do
+      invitee = create(:user)
+      prefs = create(:user_preferences, user: invitee)
+      invitation = expiring_invitation(invitee)
+      prefs.update!(notification_preferences:
+        prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => true }))
+
+      described_class.with(record: invitation).deliver(invitee)
+      notification = invitee.notifications.last
+
+      expect([ notification.recipient_pref(:in_app), notification.recipient_pref(:email) ]).to eq([ true, true ])
     end
 
     it "fires in-app but skips email when the email channel is disabled" do

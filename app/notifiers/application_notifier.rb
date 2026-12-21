@@ -27,6 +27,15 @@ class ApplicationNotifier < Noticed::Event
     self.category_name = name.to_s
   end
 
+  class_attribute :urgent_flag, instance_accessor: false, default: false
+
+  # Comes through quiet hours when the recipient allows it; nothing else is bypassed.
+  def self.urgent
+    self.urgent_flag = true
+  end
+
+  def self.urgent? = urgent_flag
+
   def self.severity(name)
     symbol = name.to_sym
     unless VALID_SEVERITIES.include?(symbol)
@@ -111,8 +120,9 @@ class ApplicationNotifier < Noticed::Event
     # gating through it. Delivery gates use the strict predicates below.
     def recipient_pref(channel)
       category = event.class.category_name
-      return :digest if preferences_object.defer_to_digest?(category: category, channel: channel)
-      preferences_object.deliver_now?(category: category, channel: channel)
+      urgent = event.class.urgent?
+      return :digest if preferences_object.defer_to_digest?(category: category, channel: channel, urgent: urgent)
+      preferences_object.deliver_now?(category: category, channel: channel, urgent: urgent)
     end
 
     # See /docs/developer/notifications (Email gating and the `:digest` sentinel).
@@ -202,7 +212,7 @@ class ApplicationNotifier < Noticed::Event
 
   # See /docs/developer/notifications (Email gating and the `:digest` sentinel).
   def deliver_email_now_for?(user)
-    preferences_for(user).deliver_now?(category: self.class.category_name, channel: :email)
+    preferences_for(user).deliver_now?(category: self.class.category_name, channel: :email, urgent: self.class.urgent?)
   end
 
   # Ids, not a Preloader over the notification rows: the eager `recipient` goes
@@ -219,7 +229,7 @@ class ApplicationNotifier < Noticed::Event
   def permitted_in_app(candidates)
     ActiveRecord::Associations::Preloader.new(records: candidates, associations: :preferences).call
     candidates.select do |user|
-      preferences_for(user).deliver_now?(category: self.class.category_name, channel: "in_app")
+      preferences_for(user).deliver_now?(category: self.class.category_name, channel: "in_app", urgent: self.class.urgent?)
     end
   end
 

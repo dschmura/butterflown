@@ -39,6 +39,57 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     end
   end unless defined?(StubNoRecordNotifier)
 
+  class StubUrgentNotifier < ApplicationNotifier
+    category :account_access
+    urgent
+
+    notification_methods do
+      def message = "stub-urgent"
+      def url     = "/stub"
+    end
+  end unless defined?(StubUrgentNotifier)
+
+  def user_in_quiet_hours(allow_urgent:)
+    user = create(:user)
+    prefs = create(:user_preferences, user: user)
+    prefs.update!(notification_preferences:
+      prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => allow_urgent }))
+    user
+  end
+
+  describe ".urgent" do
+    it "defaults to not urgent" do
+      expect(StubAccountAccessNotifier.urgent?).to be false
+    end
+
+    it "marks only the declaring notifier" do
+      expect([ StubUrgentNotifier.urgent?, ApplicationNotifier.urgent? ]).to eq([ true, false ])
+    end
+
+    it "gets an urgent notification through quiet hours on both channels when allowed" do
+      user = user_in_quiet_hours(allow_urgent: true)
+      StubUrgentNotifier.with(record: user).deliver(user)
+      notification = user.notifications.last
+
+      expect([ notification.recipient_pref(:in_app), notification.deliver_email_now? ]).to eq([ true, true ])
+    end
+
+    it "holds an urgent notification when the user turned allow_urgent off" do
+      user = user_in_quiet_hours(allow_urgent: false)
+      StubUrgentNotifier.with(record: user).deliver(user)
+      notification = user.notifications.last
+
+      expect([ notification.recipient_pref(:in_app), notification.deliver_email_now? ]).to eq([ false, false ])
+    end
+
+    it "does not deliver in-app to a recipient who is held" do
+      user = user_in_quiet_hours(allow_urgent: false)
+      StubUrgentNotifier.with(record: user).deliver(user)
+
+      expect(StubUrgentNotifier.new.permitted_in_app([ user ])).to be_empty
+    end
+  end
+
   describe ".category" do
     it "registers the category name as a class attribute" do
       expect(StubAccountAccessNotifier.category_name).to eq "account_access"
