@@ -35,4 +35,18 @@ RSpec.describe "A workspace with no hue of its own", type: :system do
 
     expect(page).to have_css("main[data-workspace-branded][style*='oklch(0.40 0.15 300)']")
   end
+
+  it "keeps a link AAA on a hovered members row in both themes" do
+    owner = create(:user)
+    workspace = create(:workspace, primary_color: nil, max_members: 50)
+    add_member(workspace, role: :owner, user: owner)
+    add_member(workspace, user: create(:user, first_name: "Bob", last_name: "Baker"))
+    sign_in_via_cookie(owner)
+    visit workspace_members_path(workspace)
+    find("tr", text: "Bob Baker").hover
+
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
+      "AAA violations: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+  end
 end
