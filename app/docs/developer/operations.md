@@ -82,6 +82,23 @@ request bounces you to the reauthentication interstitial, and a
 still-passwordless account's only factor there is an emailed one-time code —
 so set a password in that first window if outbound mail isn't wired up yet.
 
+## Read-only queries
+
+To look at production data without risking a write, use the `query` alias.
+It runs `bin/rails query` in the running container, which prevents writes
+and prints JSON. Quote the expression twice, once for your shell and once
+for the container's:
+
+```sh
+bin/kamal query "'User.count'"
+bin/kamal query schema
+bin/kamal query models
+bin/kamal query explain "'User.where.not(suspended_at: nil)'"
+```
+
+`--sql` treats the input as raw SQL instead of an Active Record expression.
+Reach for `bin/kamal console` only when you mean to change something.
+
 ## What the area does
 
 - **Workspaces** (`/operations/workspaces`) — every kept workspace, locked

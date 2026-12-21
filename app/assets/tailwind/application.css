@@ -394,7 +394,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   }
 
   /* Filled button family (primary/secondary/danger) — canonical button styling.
-     Usage + variant guidance: Lookbook / UI::ButtonComponent / .modelrails_ui/agent-rules.md. */
+     Usage + variant guidance: Lookbook / UI::ButtonComponent / app/docs/developer/components.md. */
   .btn-primary {
     @apply inline-flex items-center justify-center px-4 rounded-md font-medium cursor-pointer;
     @apply focus-ring transition-colors disabled:opacity-50 disabled:pointer-events-none;

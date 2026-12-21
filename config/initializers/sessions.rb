@@ -6,9 +6,8 @@ Rails.application.config.x.session.idle_timeout = 30.days
 Rails.application.config.x.session.absolute_timeout = 90.days
 Rails.application.config.x.session.touch_throttle = 5.minutes
 
-# Re-authentication ("confirm it's you") for sensitive account changes. When
-# reauth_enabled is false, require_reauthentication! is a no-op (some
-# single-tenant/internal-tool forks won't want the friction).
+# Reauth off makes require_reauthentication! a no-op, except `force:` gates
+# (passkey enrollment, the operations area), which stay on.
 Rails.application.config.x.session.reauth_window = 15.minutes
 Rails.application.config.x.session.reauth_enabled = true
 
