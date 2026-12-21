@@ -797,13 +797,24 @@ RSpec.describe MailSetup do
         root.join("config/application.rb").write("module MyApp\nend\n")
         FileUtils.cp(Rails.root.join("config/deploy.yml"), root.join("config/deploy.yml"))
         git(root, "init", "-q")
+        git(root, "config", "gc.auto", "0")
+        git(root, "config", "maintenance.auto", "false")
         git(root, "add", ".")
         git(root, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "x")
         yield Struct.new(:root, :output, :credentials, :env).new(root, StringIO.new, build_credentials, env)
       end
     end
 
+    def git_config(root, key) = IO.popen(CleanGitEnv::HASH, [ "git", "-C", root.to_s, "config", "--get", key ], &:read).strip
+
     def deploy(flow_dir) = flow_dir.root.join("config/deploy.yml")
+
+    it "turns git maintenance off in its scratch repository" do
+      with_flow_dir do |flow_dir|
+        expect(git_config(flow_dir.root, "maintenance.auto")).to eq("false")
+        expect(git_config(flow_dir.root, "gc.auto")).to eq("0")
+      end
+    end
 
     def flow(flow_dir, *answers, tty: true)
       allow($stdin).to receive(:tty?).and_return(tty)

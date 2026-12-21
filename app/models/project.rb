@@ -41,6 +41,17 @@ class Project < ApplicationRecord
     kept.where(workspace: Workspace.kept.not_suspended)
   }
 
+  attribute :pinned_by_me, :boolean
+  attribute :member_of, :boolean
+
+  # A LEFT JOIN, so a manager still sees the projects they are not a member of.
+  scope :pinned_first_for, ->(user) {
+    joins(sanitize_sql_array([ "LEFT JOIN project_memberships my_membership " \
+      "ON my_membership.project_id = projects.id AND my_membership.user_id = ?", user.id ]))
+      .select("projects.*", "my_membership.pinned AS pinned_by_me", "my_membership.id IS NOT NULL AS member_of")
+      .order(Arel.sql("COALESCE(my_membership.pinned, 0) DESC"), :name)
+  }
+
   def to_param
     slug
   end

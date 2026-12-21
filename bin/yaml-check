@@ -1,10 +1,14 @@
 #!/usr/bin/env ruby
-# Usage: bin/yaml-check FILE...  (Lefthook pre-commit). ERB-templated files are skipped: raw, they aren't YAML.
+# Usage: bin/yaml-check FILE...  (Lefthook pre-commit). ERB is never evaluated: output tags become a scalar, control tags vanish.
 require "yaml"
 require "date"
 
-failures = ARGV.reject { |path| File.read(path).include?("<%") }.filter_map do |path|
-  YAML.safe_load_file(path, aliases: true, permitted_classes: [ Symbol, Date, Time ])
+OUTPUT_TAG = /<%=.*?-?%>/m
+CONTROL_TAG = /<%.*?-?%>/m
+
+failures = ARGV.filter_map do |path|
+  source = File.read(path).gsub(OUTPUT_TAG, "erb").gsub(CONTROL_TAG, "")
+  YAML.safe_load(source, aliases: true, permitted_classes: [ Symbol, Date, Time ], filename: path)
   nil
 rescue Psych::SyntaxError => e
   "#{path}:#{e.line}: #{e.problem} #{e.context}".strip

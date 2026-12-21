@@ -8,6 +8,7 @@ en:
         new_project: "New %{project}"
         empty: "No %{projects} yet."
         archived_heading: "Archived"
+        pin: "Pin"
       new:
         title: "New %{project}"
         name_label: "%{Project} name"
@@ -59,6 +60,9 @@ en:
           role: "Role"
           actions: "Actions"
           remove: "Remove"
+          role_for: "Role for %{name}"
+          change_role: "Change role"
+          for_name: "for %{name}"
           table_label: "%{Project} members"
         new:
           title: "Add member"

@@ -32,7 +32,6 @@ updates:
     - dependency-name: activerecord
     - dependency-name: activestorage
     - dependency-name: activesupport
-    - dependency-name: rspec-rails
     # Hot Cell runs on both sides of a socket at one version, so both lockfiles move together by hand;
     # bin/bundler-audit check hotcell still flags any advisory in the cell's gems (/docs/developer/hot-cell).
     - dependency-name: activestorage-hotcell-client
