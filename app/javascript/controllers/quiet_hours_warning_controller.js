@@ -1,12 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Deceptive-state warning: quiet hours `enabled` with ZERO day chips checked
-// means quiet-hours-never-active (NotificationPreferences#quiet_hours_active?)
-// while the toggle still reads "Enabled". Inputs are found by their stable
-// `name` attributes (the JSONB key path).
-// see /docs/developer/notifications
+// Warns when quiet hours are on with no day checked, and shows the urgent switch only while on.
+// See /docs/developer/notifications
 export default class extends Controller {
-  static targets = ["warning"]
+  static targets = ["warning", "urgent"]
 
   connect() {
     this.boundCheck = this.check.bind(this)
@@ -19,8 +16,6 @@ export default class extends Controller {
   }
 
   check() {
-    if (!this.hasWarningTarget) return
-
     const enabledInput = this.element.querySelector(
       'input[type="checkbox"][name="notification_preferences[quiet_hours][enabled]"]'
     )
@@ -34,10 +29,12 @@ export default class extends Controller {
     const enabled = enabledInput?.checked === true
     const anyDayChecked = Array.from(dayInputs).some((cb) => cb.checked)
 
-    if (enabled && !anyDayChecked) {
-      this.warningTarget.classList.remove("hidden")
-    } else {
-      this.warningTarget.classList.add("hidden")
+    if (this.hasWarningTarget) {
+      this.warningTarget.classList.toggle("hidden", !(enabled && !anyDayChecked))
+    }
+    // The urgent switch only means something while quiet hours are on.
+    if (this.hasUrgentTarget) {
+      this.urgentTarget.classList.toggle("hidden", !enabled)
     }
   }
 }
