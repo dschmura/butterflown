@@ -1,0 +1,1 @@
+- A workspace with no hue of its own now follows your brand color (`_brand.css`) instead of sky blue. Every workspace still at the stored default hue 210 changes from sky to your brand color when you sync; a workspace with a hue picked keeps it.
