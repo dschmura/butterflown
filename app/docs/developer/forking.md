@@ -195,6 +195,10 @@ bin/branch-rules --solo                       # only after the push: the rules t
 git config merge.ours.driver true
 ```
 
+On that first push there is no `origin/main` or `origin/next` to compare with, so
+the pre-push hook checks only the files changed since `template_baseline` in
+`.fork.yml`. If that commit is not in your history, it checks every tracked file.
+
 Then work through the identity-rename table below.
 
 Two things you'll notice afterwards, both intentional:
