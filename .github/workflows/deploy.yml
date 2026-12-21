@@ -6,45 +6,29 @@ on:
     branches: [ main, "release/**" ]
 
 concurrency:
-  group: deploy-${{ github.ref_name == 'main' && 'production' || 'staging' }}
+  group: ${{ github.workflow }}-caller-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
-    if: >-
-      (github.ref_name == 'main' && vars.DEPLOY_PRODUCTION == 'true') ||
-      (startsWith(github.ref_name, 'release/') && vars.DEPLOY_STAGING == 'true')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
+  production:
+    if: github.ref_name == 'main' && vars.DEPLOY_PRODUCTION == 'true'
+    uses: ./.github/workflows/deploy-to.yml
+    with:
+      destination: production
+    secrets:
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
 
-      - name: Set up Ruby
-        uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
-        with:
-          bundler-cache: true
-
-      - name: Load the deploy key
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          eval "$(ssh-agent -s)"
-          printf '%s\n' "$SSH_PRIVATE_KEY" | ssh-add -
-          echo "SSH_AUTH_SOCK=$SSH_AUTH_SOCK" >> "$GITHUB_ENV"
-
-      - name: Deploy
-        env:
-          RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
-          DESTINATION: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
-        run: |
-          if [ "$DESTINATION" = staging ]; then bin/kamal deploy -d staging; else bin/kamal deploy; fi
+  staging:
+    if: startsWith(github.ref_name, 'release/') && vars.DEPLOY_STAGING == 'true'
+    uses: ./.github/workflows/deploy-to.yml
+    with:
+      destination: staging
+    secrets:
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      RAILS_MASTER_KEY: ${{ secrets.RAILS_MASTER_KEY }}
