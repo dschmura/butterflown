@@ -8,6 +8,7 @@ en:
         new_project: "New %{project}"
         empty: "No %{projects} yet."
         archived_heading: "Archived"
+        pin: "Pin"
       new:
         title: "New %{project}"
         name_label: "%{Project} name"
