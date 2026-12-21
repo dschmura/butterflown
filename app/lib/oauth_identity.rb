@@ -23,7 +23,7 @@ class OauthIdentity
   end
 
   # The one definition of a provider-verified email: auto-link, auto-verify and admitted sign-up rest on it.
-  # Only a provider whose registry entry declares its verified_email signal vouches; an explicit false never does.
+  # A provider vouches only through a declared verified_email signal; nil opts out, and an explicit false never vouches.
   def email_verified?
     verified_email_signal? && @auth_hash.info.email_verified != false
   end

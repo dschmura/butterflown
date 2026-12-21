@@ -565,11 +565,11 @@ filename prefix makes the initializer sort before its consumers (initializers
 run in filename order), and the registry lives on `config.x` because app
 constants are not referenceable at initializer time (Zeitwerk). To add or swap
 a provider: add the entry here (`form_action_host` is the consent-screen
-origin the browser is redirected to; `verified_email` names how the strategy
-tells you the provider verified the address, and without it the provider
-never vouches for one; `verified_email_scope` is the scope that signal needs,
-which `spec/initializers/omniauth_spec.rb` checks against the configured
-strategy), declare the strategy in `omniauth.rb`,
+origin the browser is redirected to; declare `verified_email`, naming how the
+strategy tells you the provider verified the address, or set it to nil to opt
+out, so the provider never vouches for one; a declared signal also needs
+`verified_email_scope`, the scope it depends on, which
+`spec/initializers/omniauth_spec.rb` checks against the configured strategy), declare the strategy in `omniauth.rb`,
 and update the literal cross-check hash in
 `spec/initializers/content_security_policy_spec.rb` — the spec fails loudly
 until you do, which is the point: double-entry bookkeeping on a
