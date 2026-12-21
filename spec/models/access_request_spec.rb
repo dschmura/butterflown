@@ -131,14 +131,105 @@ RSpec.describe AccessRequest do
       expect(request.admit!(by: operator)).to be(false)
     end
 
-    it "writes exactly one admin-visible instance-level ActivityLog on admit!" do
+    it "decline! stores who declined" do
       request = create(:access_request)
       operator = create(:user)
 
-      expect { request.admit!(by: operator) }.to change(ActivityLog, :count).by(1)
+      request.decline!(by: operator)
+
+      expect(request.reload.declined_by).to eq(operator)
+    end
+
+    it "nullifies declined_by when the operator is deleted" do
+      request = create(:access_request)
+      operator = create(:user)
+      request.decline!(by: operator)
+
+      operator.destroy!
+
+      expect(request.reload.declined_by_id).to be_nil
+    end
+
+    it "writes exactly one admin-visible instance-level ActivityLog on admit!, named admitted" do
+      request = create(:access_request)
+      operator = create(:user)
+
+      acting_as(operator) { request.admit!(by: operator) }
+
+      expect(ActivityLog.where(trackable: request).count).to eq(1)
 
       expect(ActivityLog.last).to have_attributes(
-        action: "access_request.updated", visibility: "admin", workspace_id: nil
+        action: "access_request.admitted", actor: operator, visibility: "admin", workspace_id: nil
+      )
+    end
+
+    it "carries the changed columns on the named rows, as the generic row did" do
+      admitted = create(:access_request)
+      declined = create(:access_request)
+      operator = create(:user)
+
+      admitted.admit!(by: operator)
+      declined.decline!(by: operator)
+
+      expect(ActivityLog.find_by!(trackable: admitted).metadata["changes"].keys)
+        .to contain_exactly("admitted_at", "admitted_by_id")
+      expect(ActivityLog.find_by!(trackable: declined).metadata["changes"].keys)
+        .to contain_exactly("declined_at", "declined_by_id")
+    end
+
+    it "falls back to the generic update row when a decision timestamp is cleared" do
+      request = create(:access_request)
+      request.admit!(by: create(:user))
+
+      request.update!(admitted_at: nil)
+
+      expect(ActivityLog.where(trackable: request).pluck(:action))
+        .to contain_exactly("access_request.admitted", "access_request.updated")
+    end
+
+    it "writes exactly one ActivityLog on decline!, named declined, and no updated row" do
+      request = create(:access_request)
+      operator = create(:user)
+
+      acting_as(operator) { request.decline!(by: operator) }
+
+      expect(ActivityLog.where(trackable: request).count).to eq(1)
+      expect(ActivityLog.last).to have_attributes(action: "access_request.declined", actor: operator)
+      expect(ActivityLog.where(action: "access_request.updated")).to be_empty
+    end
+
+    it "writes no row for a decision that was refused" do
+      request = create(:access_request)
+      operator = create(:user)
+      request.decline!(by: operator)
+
+      expect { request.admit!(by: operator) }.not_to change(ActivityLog, :count)
+    end
+
+    # Transactional fixtures keep one connection, so two threads cannot race here;
+    # a second, stale copy of the row proves with_lock re-reads the decision.
+    it "records one decision and one named row when two copies of the request decide" do
+      request = create(:access_request)
+      stale_copy = described_class.find(request.id)
+
+      request.admit!(by: create(:user))
+      stale_copy.decline!(by: create(:user))
+
+      expect(request.reload).to have_attributes(declined_at: nil, declined_by_id: nil)
+      expect(ActivityLog.where(trackable: request).pluck(:action)).to eq([ "access_request.admitted" ])
+    end
+
+    it "writes a named removed row, then deletes the request, on remove!" do
+      request = create(:access_request)
+      operator = create(:user)
+
+      acting_as(operator) { request.remove! }
+
+      expect(described_class.exists?(request.id)).to be(false)
+
+      expect(ActivityLog.last).to have_attributes(
+        action: "access_request.removed", actor: operator, visibility: "admin",
+        trackable_type: "AccessRequest", trackable_id: request.id
       )
     end
 

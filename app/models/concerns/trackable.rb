@@ -26,13 +26,18 @@ module Trackable
     changes = previous_changes.except("updated_at", "created_at")
     changes = changes.except(*SENSITIVE_ATTRIBUTES)
     return if changes.empty?
-    create_activity("#{model_name.param_key}.updated", tracked_update_metadata(changes))
+    create_activity(tracked_update_action(changes), tracked_update_metadata(changes))
   end
 
   # Overridable so a model can make a specific event human-readable or
   # admin-only. Defaults preserve existing behavior for every other model.
   def enrich_tracked_changes(changes)
     changes
+  end
+
+  # Overridable: the action an update row is filed under.
+  def tracked_update_action(_changes)
+    "#{model_name.param_key}.updated"
   end
 
   # Overridable: provenance an update row needs beyond the changed columns. Built inside

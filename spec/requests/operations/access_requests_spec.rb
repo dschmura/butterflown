@@ -133,6 +133,7 @@ RSpec.describe "Operations access requests", type: :request do
           end
         }.to change(ActivityLog, :count).by(1)
 
+        expect(ActivityLog.last.action).to eq("access_request.admitted")
         expect(registration_mails.map(&:to)).to eq([ [ "hopeful@example.com" ] ])
         expect(flash[:alert]).to eq(I18n.t("operations.access_requests.admissions.create.already_decided"))
       end
@@ -148,6 +149,7 @@ RSpec.describe "Operations access requests", type: :request do
         }.not_to have_enqueued_mail
 
         expect(AccessRequest.exists?(access_request.id)).to be(false)
+        expect(ActivityLog.where(trackable_type: "AccessRequest").pluck(:action)).to eq([ "access_request.removed" ])
         expect(response).to redirect_to(operations_access_requests_path)
         expect(flash[:alert]).to eq(I18n.t("operations.access_requests.admissions.create.already_has_account"))
       end
@@ -200,7 +202,7 @@ RSpec.describe "Operations access requests", type: :request do
     describe "POST decline" do
       it "declines and sends no mail" do
         configure_invite_only_signup
-        signed_in_operator
+        operator = signed_in_operator
         access_request = hopeful_request
 
         expect {
@@ -208,6 +210,7 @@ RSpec.describe "Operations access requests", type: :request do
         }.not_to have_enqueued_mail(MagicLinkMailer, :registration_link)
 
         expect(access_request.reload.declined_at).to be_present
+        expect(ActivityLog.where(trackable: access_request).pluck(:action, :actor_id)).to eq([ [ "access_request.declined", operator.id ] ])
         expect(response).to redirect_to(operations_access_requests_path)
         expect(flash[:notice]).to eq(I18n.t("operations.access_requests.declines.create.success"))
       end
