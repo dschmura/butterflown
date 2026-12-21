@@ -33,14 +33,21 @@ RSpec.describe "bin/yaml-check" do
     end
   end
 
-  it "skips an ERB-templated file it cannot parse raw" do
+  it "fails an ERB file whose YAML outside the tags is broken" do
     Dir.mktmpdir do |dir|
-      file = write(dir, "templated.yml", "a: <%= ENV['X'] %>\n<% if true %>\nb: 1\n<% end %>\n")
+      file = write(dir, "templated.yml", "a: <%= ENV['X'] %>\nb: \"unclosed <%= 1 %>\n")
 
-      _out, status = check(file, chdir: dir)
+      out, status = check(file, chdir: dir)
 
-      expect(status.exitstatus).to eq(0)
+      expect(status.exitstatus).to eq(1)
+      expect(out).to include("templated.yml")
     end
+  end
+
+  it "passes the ERB-templated config files" do
+    out, status = check("config/stored_files.yml", "config/deploy.yml", "config/storage.yml", chdir: Rails.root.to_s)
+
+    expect(status.exitstatus).to eq(0), out
   end
 
   it "passes every tracked YAML file in this repository" do
