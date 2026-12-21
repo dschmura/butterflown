@@ -357,6 +357,22 @@ RSpec.describe StoredFile do
     end
   end
 
+  describe "#document_dimensions" do
+    it "keeps the size of an image no taller than a document draws one" do
+      expect(build(:stored_file, width: 64, height: 48).document_dimensions).to eq([ 64, 48 ])
+    end
+
+    it "fits a taller image under that height, keeping its shape" do
+      sizes = [ [ 1600, 1200 ], [ 600, 900 ], [ 1, 100_000 ] ].map { |width, height| build(:stored_file, width:, height:).document_dimensions }
+
+      expect(sizes).to eq([ [ 683, 512 ], [ 341, 512 ], [ 1, 512 ] ])
+    end
+
+    it "answers none until processing has read both" do
+      expect([ build(:stored_file, width: nil, height: 48), build(:stored_file, width: 64, height: nil) ].map(&:document_dimensions)).to eq([ nil, nil ])
+    end
+  end
+
   it "tells the editor a video with nothing attached yet is a video" do
     expect(build(:stored_file, kind: "video").attachable_content_type).to eq("video/*")
   end
