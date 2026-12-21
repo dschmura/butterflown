@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_19_140000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_21_150000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -20,7 +20,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_140000) do
     t.datetime "digested_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "declined_by_id"
     t.index ["admitted_by_id"], name: "index_access_requests_on_admitted_by_id"
+    t.index ["declined_by_id"], name: "index_access_requests_on_declined_by_id"
     t.index ["digested_at"], name: "index_access_requests_on_digested_at"
     t.index ["email_address"], name: "index_access_requests_on_email_address", unique: true
   end
@@ -469,6 +471,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_19_140000) do
   end
 
   add_foreign_key "access_requests", "users", column: "admitted_by_id", on_delete: :nullify
+  add_foreign_key "access_requests", "users", column: "declined_by_id", on_delete: :nullify
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activity_logs", "workspaces"

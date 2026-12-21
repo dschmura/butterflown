@@ -9,7 +9,7 @@ module Operations
         authorize [ :operations, access_request ]
 
         if User.exists?(email_address: access_request.email_address)
-          access_request.destroy!
+          access_request.remove!
           redirect_to operations_access_requests_path, alert: t(".already_has_account")
         elsif !access_request.admit!(by: Current.user)
           redirect_to operations_access_requests_path, alert: t(".already_decided")
