@@ -50,13 +50,13 @@ RSpec.describe "A document's stored files", type: :request do
       expect(candidates).to eq(StoredFile::SIZES.map { |width| "#{served_path(stored_file, size: width)} #{width}w" })
     end
 
-    it "gives the image its dimensions, lazy loading and the writer's alt text" do
-      path, stored_file = reader_page_with
+    it "gives the image the size it is drawn at, lazy loading and the writer's alt text" do
+      path, _stored_file = reader_page_with
 
       get path
 
       expect(figure.at_css("img").attributes.transform_values(&:value)).to include(
-        "width" => stored_file.width.to_s, "height" => stored_file.height.to_s, "loading" => "lazy", "alt" => "A bar chart", "sizes" => "(min-width: 43rem) 40rem, calc(100vw - 3rem)"
+        "width" => "384", "height" => "512", "loading" => "lazy", "alt" => "A bar chart", "sizes" => "(min-width: 43rem) 40rem, calc(100vw - 3rem)"
       )
     end
 

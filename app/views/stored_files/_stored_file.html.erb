@@ -37,10 +37,11 @@
       <%= render "stored_files/video_player", stored_file:, attributes: { class: "h-auto w-full max-w-full", title: label + caption_suffix } %>
       <%= render "stored_files/transcript", stored_file: %>
     <% else %>
+      <% width, height = stored_file.document_dimensions %>
       <%= ui :image, src: stored_file_path(signed_id, size: StoredFile::DOCUMENT_SIZE),
             srcset: StoredFile::SIZES.map { |width| "#{stored_file_path(signed_id, size: width)} #{width}w" }.join(", "),
             sizes: "(min-width: 43rem) 40rem, calc(100vw - 3rem)",
-            width: stored_file.width, height: stored_file.height, loading: :lazy, alt: stored_file.alt.presence || stored_file.description.to_s %>
+            width:, height:, loading: :lazy, alt: stored_file.alt.presence || stored_file.description.to_s %>
       <% if stored_file.animated? %>
         <%# A link, since the readers' sanitizer drops a button's wiring; animation_controller.js plays it in place, and it never plays by itself. %>
         <%# Hand-rolled like the PDF's link; important, since Lexxy's styles sit outside every layer and stretch a figure's link. %>
