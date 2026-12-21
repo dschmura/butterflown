@@ -532,8 +532,10 @@ the instance itself — see [Instance operations: Day one](operations#day-one-on
 
 This step is optional: until you switch it on, you deploy from your laptop as
 in step 5. `.github/workflows/deploy.yml` deploys whatever lands on a branch,
-with production and staging switched on separately. Release branches are cut
-from `next` by `bin/release cut` ([Releasing](releasing)).
+with production and staging switched on separately. It picks the destination by
+branch and calls `.github/workflows/deploy-to.yml`, which holds the deploy
+steps. Release branches are cut from `next` by `bin/release cut`
+([Releasing](releasing)).
 
 | Merge into | Deploys | Switched on by the repository variable |
 | --- | --- | --- |
@@ -764,7 +766,7 @@ age-keygen -o ci-staging.txt       # prints the staging runner's recipient
 Add each recipient to its own provider and re-encrypt as above. Store the
 contents of each file as `FNOX_AGE_KEY`, the variable fnox reads an identity
 from, in the matching GitHub environment, then delete both files and the
-environments' `RAILS_MASTER_KEY` secrets. In `.github/workflows/deploy.yml`,
+environments' `RAILS_MASTER_KEY` secrets. In `.github/workflows/deploy-to.yml`,
 add a step before "Set up Ruby", so the Ruby that step installs stays first on
 the path:
 
@@ -781,8 +783,12 @@ rest as it is:
 ```yaml
         env:
           FNOX_AGE_KEY: ${{ secrets.FNOX_AGE_KEY }}
-          DESTINATION: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+          DESTINATION: ${{ inputs.destination }}
 ```
+
+Declare `FNOX_AGE_KEY` under `on.workflow_call.secrets` in `deploy-to.yml`, drop
+`RAILS_MASTER_KEY` there, and swap it for `FNOX_AGE_KEY` in both `secrets:` maps
+in `deploy.yml`, since `deploy.yml` passes each secret by name.
 
 ### Remove someone
 
@@ -839,8 +845,9 @@ To switch to `ghcr.io`:
    `KAMAL_REGISTRY_PASSWORD=$(fnox get KAMAL_REGISTRY_PASSWORD)` after storing
    it with `fnox set`.
 4. For CI without fnox, add the token as `KAMAL_REGISTRY_PASSWORD` in each
-   GitHub environment, and to the deploy step's `env:` in
-   `.github/workflows/deploy.yml`.
+   GitHub environment, declare it under `on.workflow_call.secrets` in
+   `.github/workflows/deploy-to.yml`, pass it in both `secrets:` maps in
+   `deploy.yml`, and add it to the deploy step's `env:`.
 5. After the first push, check the package's visibility on your GitHub
    profile's Packages tab.
 

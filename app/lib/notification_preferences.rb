@@ -29,13 +29,13 @@ class NotificationPreferences
 
   # "Send through this channel right now." A false answer says nothing about why;
   # a caller that cares about the digest case asks defer_to_digest?.
-  def deliver_now?(category:, channel:)
-    allow?(category: category, channel: channel) == true
+  def deliver_now?(category:, channel:, urgent: false)
+    allow?(category: category, channel: channel, urgent: urgent) == true
   end
 
   # "Email is queued for the digest instead of sending now." Never true for in_app or security.
-  def defer_to_digest?(category:, channel:)
-    allow?(category: category, channel: channel) == :digest
+  def defer_to_digest?(category:, channel:, urgent: false)
+    allow?(category: category, channel: channel, urgent: urgent) == :digest
   end
 
   # Wraps midnight when start > end; falls back to Time.zone. active_days: a missing key means
@@ -132,7 +132,7 @@ class NotificationPreferences
 
   # true, false, or :digest. Internal: the public surface is the deliver_now?/defer_to_digest?
   # pair, so no caller compares against the sentinel.
-  def allow?(category:, channel:)
+  def allow?(category:, channel:, urgent:)
     category = category.to_s
     channel  = channel.to_s
 
@@ -141,7 +141,7 @@ class NotificationPreferences
     return false unless type_enabled?(category)
     return false unless channel_enabled?(channel)
     return :digest if deferred_to_digest?(channel)
-    return false if quiet_hours_active?
+    return false if quiet_hours_active? && !urgent_passes_quiet_hours?(urgent)
 
     true
   end
@@ -170,6 +170,11 @@ class NotificationPreferences
   # security alerts will not email.
   def security_delivery_allowed?(channel)
     channel != "email" || @data.dig("delivery_methods", "email", "enabled") != false
+  end
+
+  # A missing key reads as true, the stored default.
+  def urgent_passes_quiet_hours?(urgent)
+    urgent && @data.dig("quiet_hours", "allow_urgent") != false
   end
 
   def type_enabled?(category)

@@ -118,6 +118,23 @@
       </p>
     </div>
 
+    <%# Shown only while quiet hours are on (quiet-hours-warning keeps it live); names derive from the urgent flags. -%>
+    <% urgent_names = ApplicationNotifier.urgent_notifiers.map { |notifier|
+         t("notifications.preferences.quiet_hours.urgent_names.#{notifier.notifier_key}")
+       }.to_sentence %>
+    <div class="<%= class_names("hidden" => prefs.dig("quiet_hours", "enabled") != true) %>"
+         data-quiet-hours-warning-target="urgent">
+      <%= form_with url: settings_notification_preferences_path,
+            method: :patch,
+            data: { controller: "auto-submit" } do |f| %>
+        <%= render "shared/toggle",
+              name: "notification_preferences[quiet_hours][allow_urgent]",
+              label: t("notifications.preferences.quiet_hours.allow_urgent_label"),
+              help: t("notifications.preferences.quiet_hours.allow_urgent_hint", names: urgent_names),
+              checked: prefs.dig("quiet_hours", "allow_urgent") != false %>
+      <% end %>
+    </div>
+
     <%# Security reassurance is FIXED TEXT per spec decision #6 — not a
         toggle, because security always bypasses quiet_hours and a toggle
         without runtime effect would be deceptive UI. -%>

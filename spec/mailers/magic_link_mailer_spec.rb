@@ -63,16 +63,28 @@ RSpec.describe MagicLinkMailer, type: :mailer do
       expect(mail.subject).to be_present
     end
 
-    it "leaves out the admitted-only OAuth line for an address nobody admitted" do
+    it "leaves out the admitted line for an address nobody admitted" do
       allow(Rails.configuration.x.signup).to receive(:access_requests).and_return(true)
       token = registration_token
 
       mail = described_class.registration_link("newuser@example.com", token)
 
-      [ I18n.t("magic_link_mailer.registration_link.oauth_unavailable"), I18n.t("magic_link_mailer.registration_link.admitted") ].each do |line|
-        expect(mail.text_part.body.decoded).not_to include(line)
-        expect(Capybara.string(mail.html_part.body.decoded)).to have_no_text(line)
+      line = I18n.t("magic_link_mailer.registration_link.admitted")
+      expect(mail.text_part.body.decoded).not_to include(line)
+      expect(Capybara.string(mail.html_part.body.decoded)).to have_no_text(line)
+    end
+
+    it "does not steer an admitted address away from any OAuth provider" do
+      allow(Rails.configuration.x.signup).to receive(:access_requests).and_return(true)
+      create(:access_request, email_address: "newuser@example.com", admitted_at: Time.current)
+      token = registration_token
+
+      mail = described_class.registration_link("newuser@example.com", token)
+
+      named = Rails.application.config.x.oauth_providers.values.pluck(:name).select do |name|
+        mail.text_part.body.decoded.include?(name) || mail.html_part.body.decoded.include?(name)
       end
+      expect(named).to be_empty
     end
 
     it "tells an admitted address it was admitted and how to get a fresh link" do

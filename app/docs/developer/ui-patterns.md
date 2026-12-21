@@ -56,11 +56,12 @@ Map Tailwind color families to custom properties. **To retheme the entire app, m
 
 Example: set `--primary-700: var(--color-purple-700)` (and the other `--primary-*` shades) in a `:root` block in `_brand.css` to switch from sky to purple.
 
-#### What `_brand.css` does not reach
+#### What `_brand.css` reaches
 
-`_brand.css` recolors the pages outside a workspace, such as sign-in. The pages inside a workspace keep the workspace's own color, because the layout overrides the interactive color there (see [Workspace Branding](#workspace-branding)):
+`_brand.css` recolors the pages outside a workspace, such as sign-in, and the pages of a workspace with no hue of its own (see [Workspace Branding](#workspace-branding)):
 
-- An organization workspace uses the hue picked on its workspace profile, or hue 210 (sky) until someone picks one. Changing the primary family in `_brand.css` does not change that hue.
+- An organization workspace follows your brand until someone picks a hue on its workspace profile. The stored default, hue 210 (sky), counts as no pick, so when your brand is not sky, every workspace that never chose a hue changes from sky to your brand color when you sync.
+- A workspace with a hue picked keeps that hue, whatever `_brand.css` says.
 - A personal workspace takes its color from the neutral family, `--neutral-*` (slate by default), so it follows `_brand.css` only if you remap neutral.
 
 ### 2. Semantic Tokens (`_semantic.css`)
@@ -112,10 +113,12 @@ Dark mode uses a class-based toggle (`.dark` on `<html>`) instead of a media que
 
 ### Workspace Branding
 
-Workspace-scoped routes emit two OKLCH custom properties and a
+A workspace with a chosen hue emits two OKLCH custom properties and a
 `data-workspace-branded` marker on `<main>`, activating a cascade that
-recolors the interactive tokens for that workspace (a personal workspace
-gets `data-workspace-kind="personal"` instead):
+recolors the interactive tokens for that workspace. A workspace with no
+hue emits neither, so its `<main>` falls through to the brand's
+`--primary-*` tokens; a personal workspace gets
+`data-workspace-kind="personal"` instead:
 
 ```erb
 <main data-workspace-branded
@@ -142,13 +145,13 @@ OKLCH color-mix resolution varied across Chromium/Ubuntu builds. Direct
 literals are deterministic. See PR #81 for the change.
 
 The `primary_color` column on `workspaces` is an integer OKLCH hue (0–360)
-with default `210` (the app's sky base). Every organization workspace sets
-`--ws-primary-light`/`--ws-primary-dark` from its hue, default included
-(`Identity#hue` falls back to `210` when the column is empty). At `210` the
-result is close to, but not identical with, the untouched token:
-`oklch(0.40 0.15 210)` against `--primary-800` (Tailwind's sky-800).
-Personal workspaces take neither; they use a neutral slate
-(`[data-workspace-kind="personal"]`). Explicit hue changes light up immediately.
+whose stored default is `210` (the sky the picker opens on). `Identity#custom_hue`
+returns the hue only when it is set and not `210`, and only then does the
+layout emit `--ws-primary-light`/`--ws-primary-dark`. A stored `210` cannot be
+told from "never chose", so picking exactly 210 follows the brand too; 209 or
+211 is visually the same sky. Personal workspaces take neither; they use a
+neutral slate (`[data-workspace-kind="personal"]`). Explicit hue changes light
+up immediately.
 
 **Contrast caveat.** The `oklch(0.40 0.15 <hue>)` formula yields AAA-level
 (7:1) contrast on white for most hues, but perceived lightness in OKLCH
@@ -158,7 +161,10 @@ below AAA (and in places below AA) on white backgrounds. The model
 validation allows any integer 0–360, so workspace owners who pick a hue
 in this band get buttons whose contrast is not guaranteed. This is a
 known gap and will be addressed alongside the planned OKLCH
-color-strategy unification; the default (`210`, sky) always meets AAA.
+color-strategy unification. A workspace with no hue uses the brand's own
+tokens; the AAA gate proves those for the shipped sky brand, and a fork
+that changes `_brand.css` re-proves its own (see
+[Fork-owned files](forking#fork-owned-files)).
 
 ## Form Builder
 
@@ -313,7 +319,7 @@ ModelRails targets **WCAG 2.2 Level AAA**:
 |---------|---------------|
 | Touch targets | `--form-input-height` token (default 44px) drives `TailwindFormBuilder` inputs, the `min-h-input` utility and the `.btn-touch-target` utility. A few partials still use the literal `min-h-[44px]` and migrate as touched. |
 | Focus indicators | The `focus-ring` utility (2px offset outline) consistently — never `focus:ring-*` box-shadows, which vanish in forced-colors mode |
-| Color contrast | Default interactive token is primary-800 (7.56:1 AAA on white). On workspace-branded routes, contrast varies by hue — see Workspace Branding caveat below. |
+| Color contrast | Default interactive token is primary-900 (9.48:1 on white, 8.65:1 on the hovered-row surface; AAA). On workspace-branded routes, contrast varies by hue — see Workspace Branding caveat below. |
 | Skip navigation | `sr-only` link to `#main-content` at top of every page |
 | Screen readers | ARIA labels, live regions, roles on all dynamic content |
 | Motion | Animations respect `prefers-reduced-motion` |

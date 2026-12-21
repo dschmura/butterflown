@@ -842,13 +842,25 @@ RSpec.describe "Template invariants" do
       end
     end
 
-    it "declares timeout-minutes on every job in every workflow" do
-      missing = workflows.flat_map do |file, workflow|
-        workflow.fetch("jobs").reject { |_, job| job["timeout-minutes"].is_a?(Integer) }.keys.map { |job| "#{file}: #{job}" }
+    def jobs_missing_timeout(workflows)
+      workflows.flat_map do |file, workflow|
+        workflow.fetch("jobs").reject { |_, job| job.fetch("uses", "").start_with?("./") || job["timeout-minutes"].is_a?(Integer) }
+                .keys.map { |job| "#{file}: #{job}" }
       end
+    end
+
+    # A job calling a local reusable workflow cannot take timeout-minutes; the called job, scanned here too, carries it.
+    it "declares timeout-minutes on every job in every workflow" do
+      missing = jobs_missing_timeout(workflows)
 
       expect(missing).to be_empty,
         "expected timeout-minutes on every job (GitHub's default is 360 minutes):\n  #{missing.join("\n  ")}"
+    end
+
+    it "still asks a job that calls an external workflow for a timeout of its own" do
+      external = { "caller.yml" => { "jobs" => { "ship" => { "uses" => "owner/repo/.github/workflows/ship.yml@#{'a' * 40}" } } } }
+
+      expect(jobs_missing_timeout(external)).to eq([ "caller.yml: ship" ])
     end
 
     # The apt step is the one that hung: it is the only step that talks to a

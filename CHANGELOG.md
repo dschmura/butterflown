@@ -4,6 +4,30 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.21-3
+
+### Changed
+
+- The instance activity log now names an access request as admitted, declined or removed, and a declined request keeps who declined it.
+- The deploy steps now live in `.github/workflows/deploy-to.yml`, which `deploy.yml` calls once per destination; a fork with custom deploy steps moves them into `deploy-to.yml`, and a secret it reads is declared there and passed by name in `deploy.yml`.
+- A fork's first push to an empty repository checks only the files it changed since `template_baseline`, not the whole suite.
+- Notifications for a member removed from a workspace and an expiring invitation now come through quiet hours, and a new "Let urgent notifications through" switch in the quiet-hours card turns that off; security alerts always come through.
+- A workspace with no hue of its own now follows your brand color (`_brand.css`) instead of sky blue, so on a fork whose brand is not sky, workspaces at the stored default hue 210 change color on sync; a picked hue other than 210 is kept.
+- Links and interactive color are one step darker in the light theme (primary-900, hover primary-950), so they reach AAA on hovered and sunken surfaces; a fork with its own `_brand.css` gets the same step.
+
+### Fixed
+
+- Turning a notification preference switch off now saves; before, the page said "Preferences saved" but the switch came back on after a reload.
+
+### Added
+
+- An admitted access request can sign up through an OAuth provider that verified the email.
+
+### Security
+
+- An OAuth provider whose registry entry declares no `verified_email` signal, or opts out with nil, no longer vouches for an email. It never auto-links to an existing account: signed out, signing in through it with an address that already has an account fails, or is refused as sign-ups closed under invite-only. Signing up through it creates a pending, unverified account only when sign-ups are open or the visitor carries a parked invitation or join link.
+- A fork that added an OAuth provider must declare `verified_email` (with its `verified_email_scope`), or set it to nil to opt out. See [OAuth Security](/docs/developer/security#oauth-security).
+
 ## v2026.12.21-2
 
 ### Changed

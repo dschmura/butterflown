@@ -624,7 +624,7 @@ event that starts it:
 | Workflow | Starts when | Does |
 | --- | --- | --- |
 | `ci.yml` | a PR opens or updates; a push to `next` or `main` | runs the checks |
-| `deploy.yml` | a push to `release/**` or `main` | deploys: release branches to staging, `main` to production |
+| `deploy.yml` | a push to `release/**` or `main` | deploys: release branches to staging, `main` to production, through `deploy-to.yml` |
 | `next_release.yml` | a PR merges into `next` | `bin/release prepare --if-needed` |
 | `next_release.yml` | CI finishes on a push to `next` | `bin/release cut --if-needed`, which fails loudly if CI failed |
 | `next_release.yml` | a release PR merges into `main` | `bin/release ship` on that PR at the commit that merged, which publishes the tag and merges `main` back |
@@ -663,9 +663,10 @@ Step 4 is the only one that needs a person, apart from approvals on a team.
 
 The flow is a default, not a requirement. The branch rules live in
 `config/github/rulesets/`, the checks in `.github/workflows/ci.yml` (which
-`bin/release cut` reads by name), the deploys in `.github/workflows/deploy.yml`, the
-automatic start in `.github/workflows/next_release.yml`, the
-steps in the release_flow gem behind `bin/release`, and this page, the release template in
+`bin/release cut` reads by name), the deploys in `.github/workflows/deploy.yml`
+(which picks the destination) and `deploy-to.yml` (which holds the steps), the
+automatic start in `.github/workflows/next_release.yml`, the steps in the
+release_flow gem behind `bin/release`, and this page, the release template in
 `.github/PULL_REQUEST_TEMPLATE/release.md` and the PR template in
 `.github/PULL_REQUEST_TEMPLATE.md` describe them. Change all of them
 together. To rename a branch, change it in `.release_flow.yml` first:

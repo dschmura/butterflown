@@ -73,3 +73,6 @@ en:
       access_request:
         created: "received an access request"
         updated: "answered an access request"
+        admitted: "admitted an access request"
+        declined: "declined an access request"
+        removed: "removed an access request from an address that already had an account"
