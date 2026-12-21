@@ -39,15 +39,18 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     end
   end unless defined?(StubNoRecordNotifier)
 
-  class StubUrgentNotifier < ApplicationNotifier
-    category :account_access
-    urgent
+  # Named only for the example: a descendant that outlives it would join the quiet-hours hint.
+  def stub_urgent_notifier
+    stub_const("StubUrgentNotifier", Class.new(ApplicationNotifier) do
+      category :account_access
+      urgent
 
-    notification_methods do
-      def message = "stub-urgent"
-      def url     = "/stub"
-    end
-  end unless defined?(StubUrgentNotifier)
+      notification_methods do
+        def message = "stub-urgent"
+        def url     = "/stub"
+      end
+    end)
+  end
 
   def user_in_quiet_hours(allow_urgent:)
     user = create(:user)
@@ -63,10 +66,13 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     end
 
     it "marks only the declaring notifier" do
+      stub_urgent_notifier
+
       expect([ StubUrgentNotifier.urgent?, ApplicationNotifier.urgent? ]).to eq([ true, false ])
     end
 
     it "gets an urgent notification through quiet hours on both channels when allowed" do
+      stub_urgent_notifier
       user = user_in_quiet_hours(allow_urgent: true)
       StubUrgentNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
@@ -75,6 +81,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     end
 
     it "holds an urgent notification when the user turned allow_urgent off" do
+      stub_urgent_notifier
       user = user_in_quiet_hours(allow_urgent: false)
       StubUrgentNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
@@ -83,10 +90,38 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     end
 
     it "does not deliver in-app to a recipient who is held" do
+      stub_urgent_notifier
       user = user_in_quiet_hours(allow_urgent: false)
       StubUrgentNotifier.with(record: user).deliver(user)
 
       expect(StubUrgentNotifier.new.permitted_in_app([ user ])).to be_empty
+    end
+  end
+
+  describe ".urgent_notifiers" do
+    it "lists the notifiers flagged urgent, derived from the flags" do
+      stub_urgent_notifier
+      expect(ApplicationNotifier.urgent_notifiers).to include(StubUrgentNotifier, WorkspaceMemberRemovedNotifier, WorkspaceInvitationExpiringSoonNotifier)
+    end
+
+    it "leaves out a notifier that is not flagged" do
+      expect(ApplicationNotifier.urgent_notifiers).not_to include(StubAccountAccessNotifier)
+    end
+
+    it "picks up a newly flagged notifier" do
+      stub_const("NewlyUrgentNotifier", Class.new(ApplicationNotifier) { urgent })
+
+      expect(ApplicationNotifier.urgent_notifiers).to include(NewlyUrgentNotifier)
+    end
+
+    it "drops a flagged notifier whose constant is gone" do
+      Class.new(ApplicationNotifier) { urgent }
+
+      expect(ApplicationNotifier.urgent_notifiers.map(&:name)).to all(be_present)
+    end
+
+    it "names each by the key its human name is filed under" do
+      expect(WorkspaceMemberRemovedNotifier.notifier_key).to eq("workspace_member_removed")
     end
   end
 

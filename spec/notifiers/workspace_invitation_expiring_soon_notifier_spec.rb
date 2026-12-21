@@ -122,9 +122,12 @@ RSpec.describe WorkspaceInvitationExpiringSoonNotifier, type: :notifier do
       prefs.update!(notification_preferences:
         prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => true }))
 
-      described_class.with(record: invitation).deliver(invitee)
-      notification = invitee.notifications.last
+      expect {
+        described_class.with(record: invitation).deliver(invitee)
+        drain_noticed_jobs
+      }.to have_enqueued_mail(NotificationMailer, :workspace_invitation_expiring_soon)
 
+      notification = invitee.notifications.last
       expect([ notification.recipient_pref(:in_app), notification.recipient_pref(:email) ]).to eq([ true, true ])
     end
 

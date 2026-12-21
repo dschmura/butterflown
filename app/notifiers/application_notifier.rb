@@ -36,6 +36,16 @@ class ApplicationNotifier < Noticed::Event
 
   def self.urgent? = urgent_flag
 
+  # The file-name stem the notifier's human names are filed under in the locale files.
+  def self.notifier_key = name.delete_suffix("Notifier").underscore
+
+  # Loads the notifier files first: descendants is empty in development until each constant is
+  # touched. A class whose constant is gone (a stub) no longer counts.
+  def self.urgent_notifiers
+    Rails.autoloaders.main.eager_load_dir(Rails.root.join("app/notifiers"))
+    descendants.select { |c| c.urgent? && c.name&.safe_constantize.equal?(c) }.sort_by(&:name)
+  end
+
   def self.severity(name)
     symbol = name.to_sym
     unless VALID_SEVERITIES.include?(symbol)
