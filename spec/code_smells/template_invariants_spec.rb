@@ -522,6 +522,7 @@ RSpec.describe "Template invariants" do
       "DEPLOY_CHECK_COMPACT"    => "set by .kamal/hooks/pre-build",
       "DEV_SERVER_PORT"         => "exported by bin/dev from PORT, the knob .env.example documents",
       "KAMAL_HOST"              => "read by the deploy.yml host line bin/deploy-setup writes; kept in fnox, and Kamal never reads .env",
+      "KAMAL_VERSION"           => "set by Kamal inside the container; operators never set it",
       "PIDFILE"                 => "set by bin/dev / Foreman",
       "SECRET_KEY_BASE_DUMMY"   => "set by the Dockerfile's assets:precompile RUN (build-time boot marker), never by a human editing .env",
       "SOLID_QUEUE_IN_PUMA"     => "set in config/deploy.yml env.clear, not .env (documented in deployment.md)",
@@ -1073,7 +1074,7 @@ RSpec.describe "Template invariants" do
     it "config/deploy.yml is accepted by the installed Kamal's own configuration loader" do
       require "kamal"
       expect {
-        Kamal::Configuration.create_from(config_file: root.join("config/deploy.yml"), version: "spec")
+        Dir.chdir(root) { Kamal::Configuration.create_from(config_file: Pathname("config/deploy.yml"), version: "spec") }
       }.not_to raise_error
     end
 
@@ -1603,6 +1604,15 @@ RSpec.describe "Template invariants" do
         "#{offenders.join(', ')}. Forks start AI-agnostic — keep agent config " \
         "local via .git/info/exclude (never committed), or extend the pattern " \
         "here with a reason if a new tool's config genuinely must ship."
+    end
+
+    it "has no tracked app, config or lib file pointing readers into the untracked agent layer" do
+      hits = IO.popen(clean_git_env, [ "git", "-C", root.to_s, "grep", "-n", "-F", ".modelrails_ui/", "--", "app", "config", "lib" ], &:read)
+        .to_s.lines.map(&:strip).reject { |line| line.start_with?("app/docs/developer/forking.md:") }
+
+      expect(hits).to be_empty,
+        "a fork has no .modelrails_ui/, so tracked code must not point there; " \
+        "point at app/docs/developer/components.md instead: #{hits.join(', ')}"
     end
   end
 
