@@ -22,14 +22,10 @@ class OauthIdentity
     @auth_hash.info.email
   end
 
-  # Providers may explicitly mark the supplied email unverified (Google sets
-  # info.email_verified: false for unverified accounts). Only an explicit false
-  # gates — providers that don't expose the field (e.g. GitHub) are treated as
-  # implicitly verified. Auto-verify / auto-link is refused when this is false,
-  # since an attacker-controlled unverified account would otherwise enable
-  # account takeover.
+  # The one definition of a provider-verified email: auto-link, auto-verify and admitted sign-up rest on it.
+  # Only a provider whose registry entry declares its verified_email signal vouches; an explicit false never does.
   def email_verified?
-    @auth_hash.info.email_verified != false
+    verified_email_signal? && @auth_hash.info.email_verified != false
   end
 
   def first_name
@@ -44,5 +40,13 @@ class OauthIdentity
     return {} if @auth_hash.info.image.blank?
 
     { avatar_url: @auth_hash.info.image }
+  end
+
+  private
+
+  def verified_email_signal?
+    Rails.configuration.x.oauth_providers.any? do |strategy, config|
+      OmniauthAdapters.normalize_provider(strategy.to_s) == provider && config[:verified_email].present?
+    end
   end
 end

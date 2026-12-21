@@ -23,12 +23,27 @@ RSpec.describe OauthIdentity do
   end
 
   describe "#email_verified?" do
-    it "is true when the provider omits the field (e.g. GitHub)" do
+    it "is true when a registered provider omits the field" do
       expect(described_class.new(auth_hash).email_verified?).to be(true)
     end
 
-    it "is false only when the provider explicitly reports email_verified: false" do
+    it "is false when the provider explicitly reports email_verified: false" do
       identity = described_class.new(auth_hash(info: { email_verified: false }))
+      expect(identity.email_verified?).to be(false)
+    end
+
+    it "trusts only OAuth providers whose registry entry declares a verified-email signal" do
+      unsigned = Rails.application.config.x.oauth_providers.keys.reject do |strategy|
+        described_class.new(auth_hash(provider: strategy.to_s)).email_verified?
+      end
+
+      expect(unsigned).to be_empty,
+        "OAuth providers without a verified_email signal in the registry: #{unsigned.join(', ')}"
+    end
+
+    it "is false for a provider the registry does not declare" do
+      identity = described_class.new(auth_hash(provider: "unregistered_provider", info: { email_verified: true }))
+
       expect(identity.email_verified?).to be(false)
     end
   end
