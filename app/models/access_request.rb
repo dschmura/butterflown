@@ -2,6 +2,7 @@ class AccessRequest < ApplicationRecord
   include Trackable
 
   belongs_to :admitted_by, class_name: "User", optional: true
+  belongs_to :declined_by, class_name: "User", optional: true
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
   # Declared after `normalizes` so the cipher wraps the normalized value, as on User.
@@ -47,7 +48,7 @@ class AccessRequest < ApplicationRecord
   end
 
   def decline!(by:)
-    decide!(declined_at: Time.current)
+    decide!(declined_at: Time.current, declined_by: by)
   end
 
   private

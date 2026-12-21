@@ -131,6 +131,25 @@ RSpec.describe AccessRequest do
       expect(request.admit!(by: operator)).to be(false)
     end
 
+    it "decline! stores who declined" do
+      request = create(:access_request)
+      operator = create(:user)
+
+      request.decline!(by: operator)
+
+      expect(request.reload.declined_by).to eq(operator)
+    end
+
+    it "nullifies declined_by when the operator is deleted" do
+      request = create(:access_request)
+      operator = create(:user)
+      request.decline!(by: operator)
+
+      operator.destroy!
+
+      expect(request.reload.declined_by_id).to be_nil
+    end
+
     it "writes exactly one admin-visible instance-level ActivityLog on admit!" do
       request = create(:access_request)
       operator = create(:user)
