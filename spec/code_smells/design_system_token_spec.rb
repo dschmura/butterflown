@@ -73,9 +73,10 @@ RSpec.describe "Design-system CSS layer discipline" do
       "that retunes --form-input-height leaves them behind:\n  #{offenders.join("\n  ")}"
   end
 
-  it "dims and labels images with semantic tokens, never raw black or white" do
+  it "keeps bg-black and text-white out of the template's views, leaving the fork-owned pages/ alone" do
     raw = /\b(?:bg-black|text-white)\b/
     offenders = Dir[Rails.root.join("app/views/**/*.erb")]
+      .reject { |path| path.start_with?(Rails.root.join("app/views/pages/").to_s) }
       .select { |path| File.read(path).match?(raw) }
       .map { |path| Pathname.new(path).relative_path_from(Rails.root).to_s }
 
