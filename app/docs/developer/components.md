@@ -108,9 +108,10 @@ gem's default component. Those live here instead.
 2. **Build it in your app.** In `app/components/ui/`, write
    `price_tag_component.rb` defining `UI::PriceTagComponent`, with a preview
    and specs (steps 4 and 5 above). `ui :price_tag` then renders it. The
-   component is yours, so the test suite does not ask it to point at a gem doc.
-   Pick a name the gem does not use, or the suite treats your file as a
-   vendored copy.
+   component is yours, so the test suite does not ask it to point at a gem doc,
+   but the accessibility and design-token checks still apply to it. Pick a name
+   the gem does not use, and delete any gem doc pointer you copied, or the suite
+   treats your file as a vendored copy.
 3. **Offer it or ask for it.** If other apps would use it, add it to the gem by
    following its
    [contributing guide](https://github.com/dschmura/modelrails_ui/blob/main/CONTRIBUTING.md),
