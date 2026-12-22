@@ -32,7 +32,8 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
       const address = image.currentSrc || image.src
       const entry = performance.getEntriesByName(new URL(address, location.href).href).at(-1)
       const style = getComputedStyle(image)
-      const seen = { address, complete: image.complete, loading: image.loading, box: image.getBoundingClientRect().toJSON(),
+      const seen = { address, currentSrc: image.currentSrc, complete: image.complete, loading: image.loading,
+                     box: image.getBoundingClientRect().toJSON(),
                      timing: entry && { status: entry.responseStatus, bytes: entry.transferSize, duration: entry.duration },
                      page: { visibility: document.visibilityState, ready: document.readyState, scrollY, innerWidth, innerHeight },
                      style: { display: style.display, visibility: style.visibility, width: style.width, height: style.height,
@@ -53,10 +54,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     JS
   end
 
-  # Chrome's own record of each sized-image request, since the page's timing entry can't say why a load failed (#84).
+  # Chrome's own record of each sized-image request and the page load that made it (#84). Read it before image_report,
+  # whose own fetch would join the list.
   def image_requests
-    page.driver.browser.network.traffic.select { it.url.include?("/files/") && it.url.include?("size=") }.map do |exchange|
-      { size: exchange.url[/size=(\d+)/, 1], status: exchange.response&.status, finished: exchange.finished?,
+    traffic = page.driver.browser.network.traffic.select(&:request)
+    loads = traffic.map(&:request).select { it.resource_type?("Document") }.map(&:loader_id).uniq
+    traffic.select { it.url.include?("/files/") && it.url.include?("size=") }.map do |exchange|
+      { size: exchange.url[/size=(\d+)/, 1], type: exchange.request.resource_type,
+        page_load: "#{loads.index(exchange.request.loader_id)&.next || "unknown"} of #{loads.size}",
+        status: exchange.response&.status, finished: exchange.finished?,
         error: exchange.error&.then { { type: it.type, text: it.error_text, canceled: it.canceled? } } }
     end
   end
@@ -127,7 +133,8 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
         expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
       end
     rescue RSpec::Expectations::ExpectationNotMetError => error
-      raise error, "#{error.message}\nThe image: #{image_report('[data-memory-words] img')}\nChrome's requests for it: #{image_requests}"
+      requests = image_requests
+      raise error, "#{error.message}\nChrome's requests for it: #{requests}\nThe image: #{image_report('[data-memory-words] img')}"
     end
     expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
