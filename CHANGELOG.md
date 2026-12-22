@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.22
+
+### Fixed
+
+- The picture picker previews your brand color for a workspace or avatar with no color of its own, instead of sky, and names the color already chosen.
+
 ## v2026.12.21-3
 
 ### Changed
