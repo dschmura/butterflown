@@ -145,7 +145,8 @@ OKLCH color-mix resolution varied across Chromium/Ubuntu builds. Direct
 literals are deterministic. See PR #81 for the change.
 
 The `primary_color` column on `workspaces` is an integer OKLCH hue (0–360)
-whose stored default is `210` (the sky the picker opens on). `Identity#custom_hue`
+whose stored default is `210`, which the picker shows as "Default" in your brand
+color. `Identity#custom_hue`
 returns the hue only when it is set and not `210`, and only then does the
 layout emit `--ws-primary-light`/`--ws-primary-dark`. A stored `210` cannot be
 told from "never chose", so picking exactly 210 follows the brand too; 209 or
