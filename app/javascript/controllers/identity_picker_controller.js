@@ -19,6 +19,8 @@ export default class extends Controller {
     uploadFailedNetworkMessage: String,
     colorAnnounceTemplate: String,
     colorNames: String,
+    defaultColorName: String,
+    defaultHue: Number,
     originalUrl: String
   }
 
@@ -234,15 +236,18 @@ export default class extends Controller {
     }).catch(() => {})
   }
 
+  colorHexTargetConnected(label) {
+    label.textContent = this._hueToColorName(parseInt(this.colorSliderTarget.value, 10))
+  }
+
   handleColorChange() {
     const hue = parseInt(this.colorSliderTarget.value, 10)
     this.colorFieldTarget.value = hue
-    // Preview by moving --hue only — the discs are .bg-hue-initials, which reads
-    // the theme's own L/C tokens. Writing a literal oklch() here is theme-blind:
-    // it previewed the light-mode disc in dark mode while save produced the
-    // re-lit one. hueSwatchTargets covers every disc in the picker (big preview
-    // + the Initials card swatch), so they preview the pending hue together.
-    this.hueSwatchTargets.forEach((el) => el.style.setProperty("--hue", hue))
+    // Move --hue, never a literal oklch(): the stylesheet re-lights it per theme.
+    this.hueSwatchTargets.forEach((el) => {
+      el.style.setProperty("--hue", hue)
+      el.toggleAttribute("data-hue-default", hue === this.defaultHueValue)
+    })
     if (this.hasColorHexTarget) {
       this.colorHexTarget.textContent = this._hueToColorName(hue)
     }
@@ -345,6 +350,8 @@ export default class extends Controller {
   }
 
   _hueToColorName(hue) {
+    if (hue === this.defaultHueValue) return this.defaultColorNameValue
+
     const names = this.colorNamesValue.split(",")
     const thresholds = [30, 60, 90, 150, 210, 270, 330]
     const index = thresholds.findIndex(t => hue < t)
