@@ -13,20 +13,9 @@ RSpec.describe "Component headers are pointers" do
       "card_header" => "card", "card_title" => "card" }.freeze
   end
 
-  # Bundler resolves the development-only gem without loading it.
-  def gem_root
-    spec = Bundler.definition.specs.find { |s| s.name == "modelrails_ui" }
-    Pathname(spec.full_gem_path)
-  end
-
-  # Searched by file name: sub-components such as card_title sit in their parent's directory.
-  def vendored?(name)
-    gem_root.glob("lib/generators/modelrails_ui/add/templates/*/#{name}_component.rb.tt").any?
-  end
-
   def vendored_component_files
     Dir.glob(Rails.root.join("app/components/ui/*_component.rb")).select do |file|
-      vendored?(File.basename(file, "_component.rb"))
+      VendoredComponents.vendored?(File.basename(file, "_component.rb"))
     end
   end
 
@@ -93,10 +82,7 @@ RSpec.describe "Component headers are pointers" do
   end
 
   # Positive control: if nothing were recognised as vendored, every sweep here would pass empty.
-  it "counts a component as vendored when the pinned gem has a template for it" do
-    expect(vendored?("kbd")).to be(true)
-    expect(vendored?("card_title")).to be(true)
-    expect(vendored?("price_tag")).to be(false)
+  it "sweeps the vendored components" do
     expect(vendored_component_files.map { |f| File.basename(f) }).to include("kbd_component.rb", "card_title_component.rb")
   end
 
@@ -135,7 +121,7 @@ RSpec.describe "Component headers are pointers" do
   end
 
   it "points every vendored component at a doc in the pinned gem that says when to use it" do
-    gem_docs_dir = gem_root.join("docs/components")
+    gem_docs_dir = VendoredComponents.gem_root.join("docs/components")
     offenders = vendored_component_files.filter_map do |file|
       name = File.basename(file, "_component.rb")
       doc = gem_docs_dir.join("#{doc_parent.fetch(name, name)}.md")
