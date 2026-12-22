@@ -11,7 +11,8 @@ module Workspaces
     def index
       authorize Project
       # Not with_attached_logo, whose variant tree a logo attached before stored files never draws (#691).
-      @projects = policy_scope(@workspace.projects).kept.not_archived.includes(:stored_files, logo_attachment: :blob)
+      @projects = policy_scope(@workspace.projects).kept.not_archived.pinned_first_for(Current.user)
+        .includes(:stored_files, logo_attachment: :blob)
       @archived_projects = policy_scope(@workspace.projects).kept.archived.order(:name)
     end
 

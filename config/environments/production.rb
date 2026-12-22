@@ -8,6 +8,8 @@ Rails.application.configure do
   # First, so every later read decrypts the credentials this deploy names.
   config.credentials.merge!(DeployCredentials.paths(ENV))
 
+  config.revision = ENV["KAMAL_VERSION"] if ENV["KAMAL_VERSION"].present?
+
   # Code is not reloaded between requests.
   config.enable_reloading = false
 

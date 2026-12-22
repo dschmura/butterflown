@@ -25,13 +25,15 @@
                 current_workspace: Current.workspace %>
         </div>
 
-        <%# Personal workspaces render desaturated; orgs carry their hue's Workspace::Accent shades. A hash keeps
-            the conditional out of the <main> tag (herb ERB scope rule). %>
+        <%# Personal: desaturated. Org with a chosen hue: its Workspace::Accent shades; with none, nothing,
+            so the brand's --primary-* shows (#1867). A hash keeps the conditional out of <main>. %>
         <% main_context_attrs =
              if Current.workspace.personal?
                { data: { workspace_kind: "personal" } }
+             elsif (ws_hue = Current.workspace.identity.custom_hue)
+               { data: { workspace_branded: "" }, style: Workspace::Accent.for(ws_hue).style }
              else
-               { data: { workspace_branded: "" }, style: Workspace::Accent.for(Current.workspace.identity.hue).style }
+               {}
              end %>
         <%= tag.main id: "main-content", tabindex: "-1", class: "flex-1 min-w-0", **main_context_attrs do %>
           <%# The section nav and page content share one left-aligned max-w-4xl

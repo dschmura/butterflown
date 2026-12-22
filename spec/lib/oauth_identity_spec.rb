@@ -10,6 +10,10 @@ RSpec.describe OauthIdentity do
     }.deep_merge(overrides))
   end
 
+  def undeclared_providers(registry)
+    registry.reject { |_strategy, entry| entry.key?(:verified_email) }.keys
+  end
+
   it "normalizes the provider and exposes the human label" do
     identity = described_class.new(auth_hash)
     expect(identity.provider).to eq(OmniauthAdapters.normalize_provider("google_oauth2"))
@@ -23,12 +27,39 @@ RSpec.describe OauthIdentity do
   end
 
   describe "#email_verified?" do
-    it "is true when the provider omits the field (e.g. GitHub)" do
+    it "is true when a registered provider omits the field" do
       expect(described_class.new(auth_hash).email_verified?).to be(true)
     end
 
-    it "is false only when the provider explicitly reports email_verified: false" do
+    it "is false when the provider explicitly reports email_verified: false" do
       identity = described_class.new(auth_hash(info: { email_verified: false }))
+      expect(identity.email_verified?).to be(false)
+    end
+
+    it "finds a verified_email declaration on every OAuth provider in the registry" do
+      undeclared = undeclared_providers(Rails.application.config.x.oauth_providers)
+
+      expect(undeclared).to be_empty,
+        "OAuth providers that neither declare verified_email nor set it to nil to opt out: #{undeclared.join(', ')}"
+    end
+
+    it "accepts an opted-out provider in the registry and refuses one with no verified_email key" do
+      registry = { opted_out: { name: "Opted Out", verified_email: nil }, silent: { name: "Silent" } }
+
+      expect(undeclared_providers(registry)).to eq([ :silent ])
+    end
+
+    it "never vouches for an email through an opted-out provider" do
+      allow(Rails.configuration.x).to receive(:oauth_providers)
+        .and_return(opted_out: { name: "Opted Out", verified_email: nil })
+      identity = described_class.new(auth_hash(provider: "opted_out", info: { email_verified: true }))
+
+      expect(identity.email_verified?).to be(false)
+    end
+
+    it "is false for a provider the registry does not declare" do
+      identity = described_class.new(auth_hash(provider: "unregistered_provider", info: { email_verified: true }))
+
       expect(identity.email_verified?).to be(false)
     end
   end

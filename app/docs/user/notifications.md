@@ -93,15 +93,16 @@ Digest emails group notifications by category so they're easy to scan.
 
 ### 4. Quiet hours
 
-A do-not-disturb window. Some notifications that arrive during quiet hours are dropped rather than saved for later: the welcome note, a workspace you created or joined, members added to or removed from a workspace, and plan-capacity warnings. Everything else, such as invitation updates and role changes, is still recorded, and you'll see it when the window ends.
+A do-not-disturb window. Some notifications that arrive during quiet hours are dropped rather than saved for later: the welcome note, a workspace you created or joined, members added to a workspace, and plan-capacity warnings. A member being removed is dropped too, unless urgent notifications are let through (below). Everything else, such as invitation updates and role changes, is still recorded, and you'll see it when the window ends.
 
-**Security notifications always come through, regardless of quiet hours.** This is the same guarantee as the Notification Types section.
+**Security notifications always come through, regardless of quiet hours or the urgent switch.** This is the same guarantee as the Notification Types section.
 
 #### Configuring quiet hours
 
 - **Enable quiet hours** — the switch turns the feature on/off
 - **From / Until** — the daily time window (e.g., `22:00` to `07:00`). Overnight windows are handled correctly
 - **On these days** — which days the window applies. Pick any combination of Mon–Sun
+- **Let urgent notifications through** — shown while quiet hours are on, and on by default. A member being removed from a workspace and an invitation about to expire are urgent, and they arrive during quiet hours while this is on. Turn it off and they wait like everything else; your notification types, delivery methods and email frequency still apply either way
 
 #### The "no days selected" warning
 

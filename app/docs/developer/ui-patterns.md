@@ -56,11 +56,12 @@ Map Tailwind color families to custom properties. **To retheme the entire app, m
 
 Example: set `--primary-700: var(--color-purple-700)` (and the other `--primary-*` shades) in a `:root` block in `_brand.css` to switch from sky to purple.
 
-#### What `_brand.css` does not reach
+#### What `_brand.css` reaches
 
-`_brand.css` recolors the pages outside a workspace, such as sign-in. The pages inside a workspace keep the workspace's own color, because the layout overrides the interactive color there (see [Workspace Branding](#workspace-branding)):
+`_brand.css` recolors the pages outside a workspace, such as sign-in, and the pages of a workspace with no hue of its own (see [Workspace Branding](#workspace-branding)):
 
-- An organization workspace uses the hue picked on its workspace profile, or hue 210 (sky) until someone picks one. Changing the primary family in `_brand.css` does not change that hue.
+- An organization workspace follows your brand until someone picks a hue on its workspace profile. The stored default, hue 210 (sky), counts as no pick, so when your brand is not sky, every workspace that never chose a hue changes from sky to your brand color when you sync.
+- A workspace with a hue picked keeps that hue, whatever `_brand.css` says.
 - A personal workspace takes its color from the neutral family, `--neutral-*` (slate by default), so it follows `_brand.css` only if you remap neutral.
 
 ### 2. Semantic Tokens (`_semantic.css`)
@@ -70,6 +71,7 @@ Role-based aliases that define **what colors are for**, not what they are. Dark 
 | Category | Tokens | Example |
 |----------|--------|---------|
 | Surfaces | `surface`, `surface-raised`, `surface-overlay`, `surface-sunken` | `bg-surface-raised` |
+| Scrim | `scrim` (a dimming layer over an image or media, deeper in dark mode) | `group-hover:bg-scrim` |
 | Text | `text-heading`, `text-body`, `text-muted`, `text-on-interactive` | `text-text-muted` |
 | Interactive | `interactive`, `interactive-hover`, `interactive-focus` | `bg-interactive` |
 | Borders | `border`, `border-strong`, `border-focus` | `border-border` |
@@ -111,10 +113,12 @@ Dark mode uses a class-based toggle (`.dark` on `<html>`) instead of a media que
 
 ### Workspace Branding
 
-Workspace-scoped routes emit two OKLCH custom properties and a
+A workspace with a chosen hue emits two OKLCH custom properties and a
 `data-workspace-branded` marker on `<main>`, activating a cascade that
-recolors the interactive tokens for that workspace (a personal workspace
-gets `data-workspace-kind="personal"` instead):
+recolors the interactive tokens for that workspace. A workspace with no
+hue emits neither, so its `<main>` falls through to the brand's
+`--primary-*` tokens; a personal workspace gets
+`data-workspace-kind="personal"` instead:
 
 ```erb
 <main data-workspace-branded
@@ -145,13 +149,16 @@ OKLCH color-mix resolution varied across Chromium/Ubuntu builds. Direct
 literals are deterministic. See PR #81 for the change.
 
 The `primary_color` column on `workspaces` is an integer OKLCH hue (0–360)
-with default `210` (the app's sky base). Every organization workspace sets
-`--ws-primary-light`/`--ws-primary-dark` from its hue, default included
-(`Identity#hue` falls back to `210` when the column is empty). At `210` the
-result is close to, but not identical with, the untouched token
-`--primary-800` (Tailwind's sky-800).
-Personal workspaces take neither; they use the neutral family
+whose stored default is `210` (the sky the picker opens on). `Identity#custom_hue`
+returns the hue only when it is set and not `210`, and only then does the
+layout emit `--ws-primary-light`/`--ws-primary-dark`, from `Workspace::Accent`.
+A stored `210` cannot be told from "never chose", so picking exactly 210
+follows the brand too; 209 or 211 is visually the same sky. Personal
+workspaces take neither; they use the neutral family
 (`[data-workspace-kind="personal"]`). Explicit hue changes light up immediately.
+A workspace with no hue uses the brand's own tokens; the AAA gate proves those
+for the shipped sky brand, and a fork that changes `_brand.css` re-proves its
+own (see [Fork-owned files](forking#fork-owned-files)).
 
 ## Form Builder
 
@@ -253,6 +260,14 @@ Uses the native `<dialog>` element with a Stimulus controller for open/close man
 - Focus trapped inside the modal while open
 - `aria-modal="true"`, `aria-labelledby`, `aria-describedby`
 
+### Editable images
+
+Any image you click to replace (avatar, workspace logo, identity picker
+preview) shows the same cue: `render "shared/image_edit_cue"` (`shape: :circle`
+for round avatars, `size: :sm` for small ones) inside a `relative` box, in a
+host with the `group` class. It dims the image with `bg-scrim` and shows a
+pencil disc on hover and on keyboard focus.
+
 ## Toast Notifications
 
 **Partials:** `shared/_toasts.html.erb`, `_toast_pill.html.erb`, `_toast_card.html.erb`
@@ -298,7 +313,7 @@ ModelRails targets **WCAG 2.2 Level AAA**:
 |---------|---------------|
 | Touch targets | `--form-input-height` token (default 44px) drives `TailwindFormBuilder` inputs, the `min-h-input` utility and the `.btn-touch-target` utility. A few partials still use the literal `min-h-[44px]` and migrate as touched. |
 | Focus indicators | The `focus-ring` utility (2px offset outline) consistently — never `focus:ring-*` box-shadows, which vanish in forced-colors mode |
-| Color contrast | Default interactive token is primary-800 (7.56:1 AAA on white). On workspace-branded routes, `Workspace::Accent` holds 7:1 at every hue (see Workspace Branding above). |
+| Color contrast | Default interactive token is primary-900 (9.48:1 on white, 8.65:1 on the hovered-row surface; AAA). On workspace-branded routes, `Workspace::Accent` holds 7:1 at every hue (see Workspace Branding above). |
 | Skip navigation | `sr-only` link to `#main-content` at top of every page |
 | Screen readers | ARIA labels, live regions, roles on all dynamic content |
 | Motion | Animations respect `prefers-reduced-motion` |

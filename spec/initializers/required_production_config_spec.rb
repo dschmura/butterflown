@@ -357,4 +357,8 @@ RSpec.describe "config/environments/production.rb host authorization" do
   it "lets a failed delivery fail its job instead of vanishing" do
     expect(production_config).to include("config.action_mailer.raise_delivery_errors = true")
   end
+
+  it "stamps error reports with the Kamal version, only when one is set so Rails' own revision lookup survives" do
+    expect(production_config).to include('config.revision = ENV["KAMAL_VERSION"] if ENV["KAMAL_VERSION"].present?')
+  end
 end

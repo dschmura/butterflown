@@ -373,6 +373,86 @@ RSpec.describe NotificationPreferences do
     end
   end
 
+  describe "#deliver_now? for an urgent notification" do
+    def urgent_prefs(allow_urgent: true, jsonb: default_jsonb)
+      prefs_for(jsonb.deep_merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => allow_urgent }))
+    end
+
+    def at_noon(&block) = travel_to(new_york.parse("2026-05-10 12:00:00"), &block)
+
+    it "comes through quiet hours on both channels when allow_urgent is true" do
+      prefs = urgent_prefs
+
+      at_noon do
+        expect(%w[in_app email].map { |ch| prefs.deliver_now?(category: "account_access", channel: ch, urgent: true) }).to eq([ true, true ])
+      end
+    end
+
+    it "reads a missing allow_urgent key as true" do
+      jsonb = urgent_prefs.to_h
+      jsonb["quiet_hours"].delete("allow_urgent")
+
+      at_noon do
+        expect(prefs_for(jsonb).deliver_now?(category: "account_access", channel: "in_app", urgent: true)).to be true
+      end
+    end
+
+    it "is held when allow_urgent is false" do
+      prefs = urgent_prefs(allow_urgent: false)
+
+      at_noon do
+        expect(prefs.deliver_now?(category: "account_access", channel: "in_app", urgent: true)).to be false
+      end
+    end
+
+    it "leaves a non-urgent notification held whatever allow_urgent says" do
+      prefs = urgent_prefs(allow_urgent: true)
+
+      at_noon do
+        expect(prefs.deliver_now?(category: "account_access", channel: "in_app")).to be false
+      end
+    end
+
+    it "lets security through with allow_urgent false" do
+      prefs = urgent_prefs(allow_urgent: false)
+
+      at_noon do
+        expect(prefs.deliver_now?(category: "security", channel: "email")).to be true
+      end
+    end
+
+    it "is not delivered when its type is toggled off" do
+      prefs = urgent_prefs(jsonb: default_jsonb.deep_merge("notification_types" => { "account_access" => false }))
+
+      at_noon do
+        expect(prefs.deliver_now?(category: "account_access", channel: "in_app", urgent: true)).to be false
+      end
+    end
+
+    it "is not delivered through a disabled channel" do
+      prefs = urgent_prefs(jsonb: default_jsonb.deep_merge("delivery_methods" => { "email" => { "enabled" => false } }))
+
+      at_noon do
+        expect(prefs.deliver_now?(category: "account_access", channel: "email", urgent: true)).to be false
+      end
+    end
+
+    it "still goes to the digest on a daily email frequency" do
+      prefs = urgent_prefs(jsonb: daily_digest_jsonb)
+
+      at_noon do
+        expect([ prefs.deliver_now?(category: "account_access", channel: "email", urgent: true),
+                 prefs.defer_to_digest?(category: "account_access", channel: "email", urgent: true) ]).to eq([ false, true ])
+      end
+    end
+
+    it "behaves as before outside quiet hours" do
+      prefs = prefs_for(default_jsonb)
+
+      expect(prefs.deliver_now?(category: "account_access", channel: "in_app", urgent: true)).to be true
+    end
+  end
+
   describe "#email_frequency" do
     it "returns 'instant' under defaults" do
       expect(prefs_for(default_jsonb).email_frequency).to eq("instant")
