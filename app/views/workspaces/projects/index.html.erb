@@ -11,21 +11,25 @@
   <% if @projects.any? %>
     <div class="mt-8 grid gap-4">
       <% @projects.each do |project| %>
-        <%= link_to workspace_project_path(@workspace, project),
-              class: "block p-4 border border-border rounded-lg
-                      hover:border-interactive
-                      focus-ring" do %>
-          <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 p-4 border border-border rounded-lg hover:border-interactive" data-test="project-card">
+          <%= link_to workspace_project_path(@workspace, project),
+                class: "flex flex-1 min-w-0 min-h-input items-center gap-3 rounded focus-ring" do %>
             <%= ui :avatar,
                   src: project_logo_src(project),
                   fallback: project.initials,
                   size: :md %>
-            <div>
-              <p class="font-medium text-text-heading"><%= project.name %></p>
+            <div class="min-w-0">
+              <p class="font-medium text-text-heading" data-test="project-name"><%= project.name %></p>
               <p class="text-sm text-text-muted"><%= project.description&.truncate(80) %></p>
             </div>
-          </div>
-        <% end %>
+          <% end %>
+          <% if project.member_of %>
+            <%= form_with url: workspace_project_pin_path(@workspace, project), method: project.pinned_by_me ? :delete : :post do %>
+              <%= ui :button, type: :submit, variant: project.pinned_by_me ? :solid : :outline,
+                    tone: project.pinned_by_me ? :primary : :neutral, "aria-pressed": project.pinned_by_me.to_s do %><%= t(".pin") %><span class="sr-only"> <%= project.name %></span><% end %>
+            <% end %>
+          <% end %>
+        </div>
       <% end %>
     </div>
   <% end %>

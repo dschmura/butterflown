@@ -73,6 +73,17 @@ RSpec.describe "Design-system CSS layer discipline" do
       "that retunes --form-input-height leaves them behind:\n  #{offenders.join("\n  ")}"
   end
 
+  it "keeps bg-black and text-white out of the template's views, leaving the fork-owned pages/ alone" do
+    raw = /\b(?:bg-black|text-white)\b/
+    offenders = Dir[Rails.root.join("app/views/**/*.erb")]
+      .reject { |path| path.start_with?(Rails.root.join("app/views/pages/").to_s) }
+      .select { |path| File.read(path).match?(raw) }
+      .map { |path| Pathname.new(path).relative_path_from(Rails.root).to_s }
+
+    expect(offenders).to be_empty,
+      "these use a raw palette color; reach for bg-scrim or shared/image_edit_cue:\n  #{offenders.join("\n  ")}"
+  end
+
   # The exemption must keep naming something, or it is a dead entry.
   it "keeps the one nav-target-floor exemption pointing at a real use" do
     path = Rails.root.join(nav_target_floor)

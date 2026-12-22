@@ -84,6 +84,11 @@ en:
           saturday: "Saturday"
           sunday: "Sunday"
         security_reassurance: "Security alerts will always come through."
+        allow_urgent_label: "Let urgent notifications through"
+        allow_urgent_hint: "Urgent notifications are %{names}. Security alerts always come through, whatever this is set to."
+        urgent_names:
+          workspace_member_removed: "a member being removed"
+          workspace_invitation_expiring_soon: "an invitation about to expire"
         empty_days_warning: "No days selected — quiet hours have no effect. Pick at least one day, or disable quiet hours."
       advanced:
         heading: "Advanced"

@@ -17,7 +17,7 @@ updates:
     # Bumped by hand with the re-vendor pre-flight; Dependabot's default cooldown
     # proposed this git-tag gem as a downgrade three times (#665, #888, #1261).
     - dependency-name: modelrails_ui
-    # Rails main and rspec-rails main, pinned by commit and moved by hand; the
+    # Rails main, pinned by commit and moved by hand; the
     # suite's invariant keeps this list equal to the lockfile's git gems.
     - dependency-name: rails
     - dependency-name: railties
@@ -32,7 +32,6 @@ updates:
     - dependency-name: activerecord
     - dependency-name: activestorage
     - dependency-name: activesupport
-    - dependency-name: rspec-rails
     # Hot Cell runs on both sides of a socket at one version, so both lockfiles move together by hand;
     # bin/bundler-audit check hotcell still flags any advisory in the cell's gems (/docs/developer/hot-cell).
     - dependency-name: activestorage-hotcell-client

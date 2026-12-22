@@ -18,14 +18,15 @@ RSpec.describe DevPort do
       base = free_port
       taken = []
       begin
-        length.times { |i| taken << TCPServer.new("127.0.0.1", base + i) }
+        (length + 1).times { |i| taken << TCPServer.new("127.0.0.1", base + i) }
       rescue Errno::EADDRINUSE, Errno::EACCES
         taken.each(&:close)
         next
       end
+      taken.pop.close
       return yield(base)
     end
-    raise "no run of #{length} free ports found"
+    raise "no run of #{length + 1} free ports found"
   ensure
     taken.each(&:close)
   end

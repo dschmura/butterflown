@@ -30,6 +30,10 @@ RSpec.describe "Settings hub — demotion while viewing", type: :system do
       expect(page).to have_link(I18n.t("settings.sidebar.items.limits_and_plan"))
     end
 
+    # The role change must wait for the workspace stream too, not just notifications, or the refresh is lost.
+    expect(page).to have_css("turbo-cable-stream-source", visible: :all, count: 2)
+    expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
+
     # Simulate the "other tab" admin demoting this user. The after_update_commit
     # broadcast on Membership fires broadcast_refresh_to workspace, which the
     # current tab's turbo_stream_from picks up and morphs in.

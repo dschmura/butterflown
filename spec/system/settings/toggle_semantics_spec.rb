@@ -16,7 +16,7 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
   end
 
   def security_input
-    find("input[name='#{security_name}'][type='checkbox']", visible: :all)
+    find("input[type='checkbox'][name='#{security_name}']", visible: :all)
   end
 
   it "gives the security toggle an accessible name equal to the row title — help text described, never doubled in" do
@@ -38,7 +38,7 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
     expect(security_input["aria-disabled"]).to eq("true")
     expect(security_input.disabled?).to be(false)
 
-    page.execute_script("document.querySelector(\"input[name='#{security_name}']\").focus()")
+    page.execute_script("document.querySelector(\"input[type='checkbox'][name='#{security_name}']\").focus()")
     expect(page.evaluate_script("document.activeElement.name")).to eq(security_name)
   end
 
@@ -46,7 +46,7 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
     sign_in_and_open_notification_preferences
 
     expect(security_input).to be_checked
-    page.execute_script("document.querySelector(\"input[name='#{security_name}']\").click()")
+    page.execute_script("document.querySelector(\"input[type='checkbox'][name='#{security_name}']\").click()")
     expect(security_input).to be_checked
   end
 
@@ -54,9 +54,9 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
     sign_in_and_open_notification_preferences
 
     mentions_name = "notification_preferences[notification_types][account_access]"
-    input = find("input[name='#{mentions_name}'][type='checkbox']", visible: :all)
+    input = find("input[type='checkbox'][name='#{mentions_name}']", visible: :all)
     initial = input.checked?
-    page.execute_script("document.querySelector(\"input[name='#{mentions_name}']\").click()")
+    page.execute_script("document.querySelector(\"input[type='checkbox'][name='#{mentions_name}']\").click()")
     expect(input.checked?).to eq(!initial)
   end
 
