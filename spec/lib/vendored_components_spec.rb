@@ -15,7 +15,7 @@ RSpec.describe VendoredComponents do
 
   # The wrap after "in the" is how the vendored headers break the sentence.
   def pointer
-    "  # Shows a price.\n  # Usage: docs/components/price_tag.md in the\n  # modelrails_ui gem; live examples in Lookbook.\n"
+    "  # Shows a price.\n  # Usage: docs/components/kbd.md in the\n  # modelrails_ui gem; live examples in Lookbook.\n"
   end
 
   it "counts a component the pinned gem has a template for, sub-components included" do
