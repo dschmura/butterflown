@@ -6,7 +6,7 @@ keywords: invitation invite workspace project client accept decline block email-
 
 ## Receiving an invitation
 
-When an admin or project member invites you by email, you receive an invitation email with an **Accept invitation** link (**View the invitation** in a client invitation). Invitations expire after 7 days; if yours has expired, ask the sender to resend it.
+When an admin or project member invites you by email, you receive an invitation email with an **Accept invitation** link (**View the invitation** in a client invitation). Invitations expire after 14 days; if yours has expired, ask the sender to resend it.
 
 There are three invitation types:
 
@@ -52,7 +52,7 @@ Blocks are per-address, so a block you made against a different address than the
 
 On **Invite members**, if an address you enter already has an invitation to the workspace, or its last invitation was declined, nothing is sent yet. The form comes back with your addresses and role kept, and a box headed **Check these people before sending** lists them:
 
-- **People who already have an invitation**, each with the role they were invited as. Sending again emails them a new link that works for 7 days and makes the old link stop working. They join with the role shown, not the one you picked; to change it, revoke the invitation and invite them again.
+- **People who already have an invitation**, each with the role they were invited as. Sending again emails them a new link that works for 14 days and makes the old link stop working. They join with the role shown, not the one you picked; to change it, revoke the invitation and invite them again.
 - **People who declined.** Inviting them again sends a new invitation with the role you picked.
 - **People you can't send again to**, because their invitation is for a role you can't give. Ask someone who can give that role.
 

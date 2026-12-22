@@ -101,8 +101,8 @@ An invitee can stop an inviter's future invitations from reaching their
 address. Since #951 the only way to do that is the **"Don't invite me again"
 link in the invitation email itself**: it carries a signed, stateless
 `generates_token_for :block_confirmation` token (payload `[status]`, so it dies
-on accept, decline, block, or revoke; lifetime seven days, the invitation's
-own) as a query parameter. The link opens a confirmation page
+on accept, decline, block, or revoke; lifetime the invitation's own,
+`config.x.invitations.lifetime`, seven days by default) as a query parameter. The link opens a confirmation page
 (`GET /invitation_block?token=`, no side effects) whose one button performs
 `decline_and_block!` (`POST /invitation_block`) and renders the outcome in the
 document. A refresh after that re-posts a spent token and lands on the home page
@@ -177,7 +177,7 @@ number, so the numbers live here:
 
 The honest claim is that a block is **not cheaply confirmable — not
 unknowable**. A 100% non-response rate across repeated invitations is a
-statistical tell, and ghosts expire with their invitations at 7 days.
+statistical tell, and ghosts expire with their invitations (7 days by default).
 Suppression buys the invitee deniability, not secrecy.
 
 **Delivery-site roster.** Every place an invitation email can leave the app,
@@ -547,6 +547,10 @@ in the Active Record Encryption guide under "Migrating Existing Data".
 
 - OAuth email matching requires a verified email authentication on the existing account
 - Unverified accounts are not linked — a new user is created instead
+- An admitted access request opens OAuth sign-up only for an email the provider verified
+- `OauthIdentity#email_verified?` is the one test of a provider-verified email. A
+  provider vouches only when its registry entry declares a `verified_email`
+  signal and the auth hash does not carry `email_verified: false`
 
 **Provider registry.** `config/initializers/0_oauth_provider_registry.rb` is
 the single home for OAuth provider knowledge (#312). Three consumers derive
@@ -561,7 +565,11 @@ filename prefix makes the initializer sort before its consumers (initializers
 run in filename order), and the registry lives on `config.x` because app
 constants are not referenceable at initializer time (Zeitwerk). To add or swap
 a provider: add the entry here (`form_action_host` is the consent-screen
-origin the browser is redirected to), declare the strategy in `omniauth.rb`,
+origin the browser is redirected to; declare `verified_email`, naming how the
+strategy tells you the provider verified the address, or set it to nil to opt
+out, so the provider never vouches for one; a declared signal also needs
+`verified_email_scope`, the scope it depends on, which
+`spec/initializers/omniauth_spec.rb` checks against the configured strategy), declare the strategy in `omniauth.rb`,
 and update the literal cross-check hash in
 `spec/initializers/content_security_policy_spec.rb` — the spec fails loudly
 until you do, which is the point: double-entry bookkeeping on a

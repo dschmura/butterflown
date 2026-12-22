@@ -147,6 +147,15 @@ inputs:
     set_with: "config/deploy.yml → env.clear"
     regenerable: "Yes, any time; redeploy"
     step: 6
+  OPERATOR_CONTACT:
+    home: env
+    required: optional
+    secret: false
+    purpose: "How people reach whoever runs this app, named on the code of conduct and to a suspended account; unset, those pages name no way"
+    where: "An email address, or a web address that starts with https; a role address, since it is public"
+    set_with: "config/deploy.yml → env.clear"
+    regenerable: "Yes, any time; redeploy"
+    step: 6
   BACKUP_PATH:
     home: env
     required: optional
@@ -410,6 +419,7 @@ exclusions:
   HOTCELL_GROUP: "Tuning for the hotcell sandbox, which has a working default"
   HOTCELL_ROOT: "Tuning for the hotcell sandbox, which has a working default"
   JOB_CONCURRENCY: "Solid Queue worker count; has a working default and only tunes performance"
+  KAMAL_VERSION: "Set by Kamal inside the container to stamp error reports; operators never set it"
   PATH: "Read to find ffmpeg and ffprobe outside production only; production refuses media unless the cell is on"
   PIDFILE: "Puma pidfile path, set by tooling"
   PORT: "Puma listen port; has a working default and Kamal sets it"

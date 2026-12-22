@@ -54,4 +54,62 @@ RSpec.describe "bin/branch-changes" do
       expect(changes(repo)).to contain_exactly("old.txt", "new.txt")
     end
   end
+
+  def head_sha(repo)
+    Open3.capture2(CleanGitEnv::HASH, "git", "-C", repo.to_s, "rev-parse", "HEAD").first.strip
+  end
+
+  def write_fork_file(repo, sha)
+    repo.join(".fork.yml").write("# Fork provenance\n\nname: my_app\ntemplate_baseline: #{sha}\nforked_at: '2026-12-21'\n")
+  end
+
+  it "lists only what changed since the template baseline on a fork's first push" do
+    with_repo_holding_old_file do |repo|
+      write_fork_file(repo, head_sha(repo))
+      commit_file(repo, "new.txt")
+
+      expect(changes(repo)).to eq([ "new.txt" ])
+    end
+  end
+
+  it "reads a quoted template baseline" do
+    with_repo_holding_old_file do |repo|
+      write_fork_file(repo, "'#{head_sha(repo)}'")
+      commit_file(repo, "new.txt")
+
+      expect(changes(repo)).to eq([ "new.txt" ])
+    end
+  end
+
+  it "lists every tracked file when the baseline commit is not in the history" do
+    with_repo_holding_old_file do |repo|
+      write_fork_file(repo, "0" * 40)
+      commit_file(repo, "new.txt")
+
+      expect(changes(repo)).to contain_exactly("old.txt", "new.txt")
+    end
+  end
+
+  it "lists every tracked file when the baseline shares no history with HEAD" do
+    with_repo_holding_old_file do |repo|
+      scratch_git(repo, "checkout", "-q", "--orphan", "other")
+      commit_file(repo, "other.txt")
+      scratch_git(repo, "checkout", "-q", "work")
+      write_fork_file(repo, Open3.capture2(CleanGitEnv::HASH, "git", "-C", repo.to_s, "rev-parse", "other").first.strip)
+      scratch_git(repo, "update-ref", "-d", "refs/heads/other")
+
+      expect(changes(repo)).to eq([ "old.txt" ])
+    end
+  end
+
+  it "prefers origin/next over the baseline" do
+    with_repo_holding_old_file do |repo|
+      write_fork_file(repo, head_sha(repo))
+      commit_file(repo, "on_next.txt")
+      scratch_git(repo, "update-ref", "refs/remotes/origin/next", "HEAD")
+      commit_file(repo, "new.txt")
+
+      expect(changes(repo)).to eq([ "new.txt" ])
+    end
+  end
 end

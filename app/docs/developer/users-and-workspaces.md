@@ -78,9 +78,10 @@ strangers out, and a form anyone can reach changes that promise.
 - **Invite-only only.** The app refuses to boot with `ACCESS_REQUESTS=on` and
   `SIGNUP_MODE=open`: open sign-up has no waitlist to join.
 - **Admitting is permission to sign up, nothing more.** The person registers
-  with the emailed sign-in link and gets the workspace the preset gives any new
-  user; an operator never places them in a workspace. If the 15-minute link
-  expires, signing in with the admitted address sends a new one.
+  with the emailed sign-in link, or with an OAuth provider, and gets the
+  workspace the preset gives any new user; an operator never places them in a
+  workspace. If the 15-minute link expires, signing in with the admitted
+  address sends a new one.
 - **An optional note.** The form takes up to 500 characters on what the person
   would use the app for; operators see it in the list.
 - **Admitting an address that already has an account** removes the request,
@@ -88,8 +89,12 @@ strangers out, and a form anyone can reach changes that promise.
 - **One answer for every address.** The form says the same thing whether the
   address is new, already asked, declined, or already has an account, and it
   sends no email, so it cannot be used to learn who has an account.
-- **Google and GitHub sign-up stays closed to admitted addresses.** An admitted
-  person registers with the magic link; the registration email says so.
+- **OAuth sign-up needs an email the provider verified.** An admitted address
+  can sign up through any OAuth provider that vouches for it (see
+  [OAuth Security](/docs/developer/security#oauth-security)). An address the
+  provider does not vouch for is refused, unless the visitor carries a parked
+  invitation or join link; then they get a pending, unverified account.
+  Signing up deletes the request.
 - **Operators get a daily digest.** One email with a count and a link, never an
   address, only when something new arrived. `ACCESS_REQUEST_DIGEST_SCHEDULE`
   sets the time (default `every day at 9am`).
@@ -114,10 +119,15 @@ links to it. Visitors who aren't signed in can read it too, so
 someone can see what they would be agreeing to before they sign up.
 
 - **Make the words yours before you turn it on.** They live in
-  `config/locales/en/code_of_conduct.en.yml`. The default is short and general,
-  and it tells people to report to "the people who run" the app without saying
-  how to reach them: add that. The app's name and the word for a workspace are
-  filled in for you.
+  `config/locales/en/code_of_conduct.en.yml`. The default is short and general.
+  The app's name and the word for a workspace are filled in for you.
+- **Say how to reach you.** Set `OPERATOR_CONTACT` under `env.clear` to an
+  email address or an `https://` web address. The page's reporting section then
+  names it, and so does the message a suspended account sees on sign-in. An
+  email address with `?` or `%` in it, or anything else that is neither, shows
+  as words without a link, since those could add mail headers such as bcc. It
+  is public, so use a role address. Unset, both tell people to contact whoever
+  runs the app without saying how.
 - **Change `revised_on` when you change the words.** It is the date at the top
   of the same file. Everyone who agreed before that date is asked again the
   next time they open a page.

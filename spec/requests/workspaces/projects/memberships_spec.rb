@@ -76,6 +76,18 @@ RSpec.describe "Project Memberships", type: :request do
       }
       expect(response).to have_http_status(:unprocessable_entity)
     end
+
+    it "refuses to add a second creator" do
+      project = signed_in_creator.project
+      new_member = add_workspace_member(project.workspace).user
+
+      expect {
+        post workspace_project_memberships_path(project.workspace, project), params: {
+          project_membership: { user_id: new_member.id, role: "creator" }
+        }
+      }.not_to change(ProjectMembership, :count)
+      expect(flash[:alert]).to eq(I18n.t("workspaces.projects.memberships.update.invalid_role"))
+    end
   end
 
   describe "PATCH update membership role" do
@@ -114,6 +126,17 @@ RSpec.describe "Project Memberships", type: :request do
   end
 
   describe "PATCH with invalid role" do
+    it "refuses to make a member a second creator" do
+      project = signed_in_creator.project
+      member_pm = add_project_member(project)
+
+      patch workspace_project_membership_path(project.workspace, project, member_pm), params: {
+        project_membership: { role: "creator" }
+      }
+      expect(member_pm.reload.role).to eq("editor")
+      expect(flash[:alert]).to eq(I18n.t("workspaces.projects.memberships.update.invalid_role"))
+    end
+
     it "handles invalid role gracefully" do
       project = signed_in_creator.project
       workspace = project.workspace

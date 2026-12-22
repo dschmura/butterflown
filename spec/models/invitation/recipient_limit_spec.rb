@@ -88,7 +88,7 @@ RSpec.describe Invitation, type: :model do
 
       expect(result).to eq(sent: 1, skipped: 0, limited: [], over_limit: false)
       invitation.reload
-      expect(invitation.expires_at).to be_within(1.minute).of(Invitation::LIFETIME.from_now)
+      expect(invitation.expires_at).to be_within(1.minute).of(Invitation.lifetime.from_now)
       expect(invitation.token).not_to eq(token)
       expect(invitation.role).to eq(admin_role)
       expect(workspace.invitations.where(email: "live@example.com").count).to eq(1)

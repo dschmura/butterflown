@@ -161,8 +161,10 @@ RSpec.describe "the deployment guide" do
 
   it "gives a deploy-host check that matches what kamal config prints" do
     target = deployment_guide[/bin\/kamal config \| grep -A1 (\S+)/, 1]
-    config = Dir.chdir(Rails.root) { Kamal::Configuration.create_from(config_file: Pathname("config/deploy.yml")) }
-    printed = Kamal::Utils.redacted(config.to_h).to_yaml
+    printed = Dir.chdir(Rails.root) do
+      config = Kamal::Configuration.create_from(config_file: Pathname("config/deploy.yml"))
+      Kamal::Utils.redacted(config.to_h).to_yaml
+    end
 
     expect(target).to be_present
     expect(printed.lines.each_cons(2).find { |line, _| line.include?(target) }&.last).to match(/\A\s*- \S+/)

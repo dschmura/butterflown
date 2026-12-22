@@ -407,4 +407,50 @@ RSpec.describe "Notification preferences", type: :system do
       expect(preference_patches - before).to eq(1)
     end
   end
+
+  describe "urgent notifications through quiet hours" do
+    def allow_urgent_field = find(:field, name: "notification_preferences[quiet_hours][allow_urgent]", visible: :all)
+
+    def with_quiet_hours(user, enabled:, allow_urgent: true)
+      user.preferences!.update!(
+        notification_preferences: user.preferences.notification_preferences.merge(
+          "quiet_hours" => { "enabled" => enabled, "allow_urgent" => allow_urgent }
+        )
+      )
+    end
+
+    it "shows the switch only while quiet hours are on" do
+      user = sign_in_with_preferences
+      with_quiet_hours(user, enabled: false)
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_no_text(I18n.t("notifications.preferences.quiet_hours.allow_urgent_label"))
+
+      enabled_id = find(:field, name: "notification_preferences[quiet_hours][enabled]", visible: :all)[:id]
+      find(:label, for: enabled_id, match: :first, visible: :all).click
+
+      expect(page).to have_text(I18n.t("notifications.preferences.quiet_hours.allow_urgent_label"))
+    end
+
+    it "persists false when the switch is turned off" do
+      user = sign_in_with_preferences
+      with_quiet_hours(user, enabled: true)
+      visit edit_settings_notification_preferences_path
+
+      find(:label, for: allow_urgent_field[:id], match: :first, visible: :all).click
+
+      expect(page).to have_css("#notifications-live",
+        text: I18n.t("notifications.preferences.update.saved_announcement"), visible: :all)
+      expect(user.preferences.reload.notification_preferences.dig("quiet_hours", "allow_urgent")).to eq(false)
+    end
+
+    it "passes axe-core at WCAG 2.2 AAA in both themes with the switch showing" do
+      user = sign_in_with_preferences
+      with_quiet_hours(user, enabled: true)
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_text(I18n.t("notifications.preferences.quiet_hours.allow_urgent_label"))
+      expect_aaa_in_both_themes(axe_options)
+    end
+  end
 end

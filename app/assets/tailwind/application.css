@@ -20,6 +20,7 @@
   --color-surface-raised: var(--color-surface-raised);
   --color-surface-overlay: var(--color-surface-overlay);
   --color-surface-sunken: var(--color-surface-sunken);
+  --color-scrim: var(--color-scrim);
 
   /* Text */
   --color-text-heading: var(--color-text-heading);
@@ -232,6 +233,13 @@ lexxy-editor,
   --lexxy-color-code-token-variable: var(--syntax-escape);
 }
 
+/* Lexxy sizes a document's image auto, so it measures 0x0 until it loads; its width and height, fitted under
+   Lexxy's 32rem cap (StoredFile#document_dimensions), hold its place instead. */
+.lexxy-content .attachment--preview img[width][height] {
+  inline-size: revert-layer;
+  block-size: revert-layer;
+}
+
 /* The ALT dialog floats over the form, so it needs a visible edge; Save is its only filled button. */
 .lexxy-alternative-text-dialog {
   @apply shadow-lg;
@@ -411,7 +419,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   }
 
   /* Filled button family (primary/secondary/danger) — canonical button styling.
-     Usage + variant guidance: Lookbook / UI::ButtonComponent / .modelrails_ui/agent-rules.md. */
+     Usage + variant guidance: Lookbook / UI::ButtonComponent / app/docs/developer/components.md. */
   .btn-primary {
     @apply inline-flex items-center justify-center px-4 rounded-md font-medium cursor-pointer;
     @apply focus-ring transition-colors disabled:opacity-50 disabled:pointer-events-none;

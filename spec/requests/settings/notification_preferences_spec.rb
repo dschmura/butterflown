@@ -90,6 +90,63 @@ RSpec.describe "Account Notification Preferences", type: :request do
         expect(warning_classes(response.body)).to include("hidden")
       end
 
+      def urgent_wrapper_classes(body)
+        node = Nokogiri::HTML(body).at_css("[data-quiet-hours-warning-target='urgent']")
+        expect(node).to be_present, "the urgent switch wrapper must render in both states"
+        node["class"].to_s.split
+      end
+
+      it "renders the urgent switch hidden while quiet hours are off" do
+        signed_in_user_with_preferences
+
+        get edit_settings_notification_preferences_path
+
+        expect(urgent_wrapper_classes(response.body)).to include("hidden")
+      end
+
+      it "renders the urgent switch visible while quiet hours are on, checked by default" do
+        user = signed_in_user_with_preferences
+        user.preferences.update!(
+          notification_preferences: user.preferences.notification_preferences.deep_merge("quiet_hours" => { "enabled" => true })
+        )
+
+        get edit_settings_notification_preferences_path
+
+        switch = Nokogiri::HTML(response.body).at_css("input[type=checkbox][name='notification_preferences[quiet_hours][allow_urgent]']")
+        expect([ urgent_wrapper_classes(response.body).include?("hidden"), switch["checked"].present? ]).to eq([ false, true ])
+      end
+
+      it "renders the switch unchecked once the user turned it off" do
+        user = signed_in_user_with_preferences
+        user.preferences.update!(
+          notification_preferences: user.preferences.notification_preferences.deep_merge("quiet_hours" => { "enabled" => true, "allow_urgent" => false })
+        )
+
+        get edit_settings_notification_preferences_path
+
+        switch = Nokogiri::HTML(response.body).at_css("input[type=checkbox][name='notification_preferences[quiet_hours][allow_urgent]']")
+        expect(switch["checked"]).to be_blank
+      end
+
+      it "names a newly flagged notifier in the hint by its own name" do
+        stub_const("FreshUrgentNotifier", Class.new(ApplicationNotifier) { urgent })
+        I18n.backend.store_translations(:en, notifications: { preferences: { quiet_hours: { urgent_names: { fresh_urgent: "a brand-new thing" } } } })
+        signed_in_user_with_preferences
+
+        get edit_settings_notification_preferences_path
+
+        expect(CGI.unescapeHTML(response.body)).to include("a brand-new thing")
+      end
+
+      it "names every urgent notifier in the hint and says security always comes through" do
+        signed_in_user_with_preferences
+
+        get edit_settings_notification_preferences_path
+
+        names = ApplicationNotifier.urgent_notifiers.map { |n| I18n.t("notifications.preferences.quiet_hours.urgent_names.#{n.notifier_key}") }
+        expect(CGI.unescapeHTML(response.body)).to include(I18n.t("notifications.preferences.quiet_hours.allow_urgent_hint", names: names.to_sentence))
+      end
+
       it "renders the timezone select with regional optgroups (Americas, Europe, etc.)" do
         signed_in_user_with_preferences
 
@@ -274,7 +331,7 @@ RSpec.describe "Account Notification Preferences", type: :request do
           expect(response).to have_http_status(:unprocessable_entity)
         end
 
-        it "stores allow_urgent without behavioral side effects (currently inert v1)" do
+        it "round-trips allow_urgent through the form's patch" do
           user = signed_in_user_with_preferences
 
           patch settings_notification_preferences_path, params: {
@@ -283,10 +340,7 @@ RSpec.describe "Account Notification Preferences", type: :request do
             }
           }
 
-          qh = user.preferences.reload.notification_preferences["quiet_hours"]
-          expect(qh["allow_urgent"]).to eq(false)
-          # No code path reads allow_urgent in v1 (decision #13) — pinning
-          # the storage round-trip without asserting behavior.
+          expect(user.preferences.reload.notification_preferences.dig("quiet_hours", "allow_urgent")).to eq(false)
         end
 
         it "accepts each valid email.frequency value" do

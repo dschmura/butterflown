@@ -83,6 +83,31 @@ RSpec.describe "Workspace Projects", type: :request do
         end
       end
 
+      describe "pinned-first order" do
+        it "lists a project the user pinned before the ones they did not" do
+          owner = sign_in_owner
+          project_in(owner).update!(name: "Alpha Board")
+          pinned = project_in(owner)
+          pinned.update!(name: "Zulu Board")
+          pinned.project_memberships.find_by!(user: owner.user).update!(pinned: true)
+          project_in(owner).update!(name: "Mike Board")
+          get workspace_projects_path(owner.workspace)
+
+          expect(response.body.index("Zulu Board")).to be < response.body.index("Alpha Board")
+          expect(response.body.index("Zulu Board")).to be < response.body.index("Mike Board")
+        end
+
+        it "still lists, by name, the projects a manager does not belong to" do
+          owner = sign_in_owner
+          other = add_member(owner.workspace).user
+          create(:project, workspace: owner.workspace, created_by: other, name: "Alpha Board")
+          create(:project, workspace: owner.workspace, created_by: other, name: "Bravo Board")
+          get workspace_projects_path(owner.workspace)
+
+          expect(response.body.index("Alpha Board")).to be < response.body.index("Bravo Board")
+        end
+      end
+
       it "renders the project initials through the avatar component" do
         owner = sign_in_owner
         workspace = owner.workspace

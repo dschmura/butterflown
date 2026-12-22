@@ -36,6 +36,16 @@ RSpec.describe Trackable, type: :model do
       end
     end
 
+    it "names the update row by tracked_update_action, which an includer can override" do
+      workspace = create(:workspace, name: "Original")
+      workspace.define_singleton_method(:tracked_update_action) { |_changes| "workspace.renamed" }
+
+      workspace.update!(name: "Updated")
+
+      expect(ActivityLog.where(trackable: workspace).pluck(:action)).to include("workspace.renamed")
+      expect(ActivityLog.where(trackable: workspace, action: "workspace.updated")).to be_empty
+    end
+
     it "skips tracking when only timestamps change" do
       workspace = create(:workspace)
       user = create(:user)

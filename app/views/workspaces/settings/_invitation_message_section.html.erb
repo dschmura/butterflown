@@ -36,7 +36,7 @@
         <dd>
           <ul role="list" class="list-disc space-y-1 ps-6">
             <% %w[accept_action decline_action block_action expiry_note].each do |key| %>
-              <li><%= t("invitation_mailer.invite.#{key}") %></li>
+              <li><%= t("invitation_mailer.invite.#{key}", days: Invitation.lifetime.in_days.to_i) %></li>
             <% end %>
           </ul>
         </dd>

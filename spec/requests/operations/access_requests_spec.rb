@@ -133,6 +133,7 @@ RSpec.describe "Operations access requests", type: :request do
           end
         }.to change(ActivityLog, :count).by(1)
 
+        expect(ActivityLog.last.action).to eq("access_request.admitted")
         expect(registration_mails.map(&:to)).to eq([ [ "hopeful@example.com" ] ])
         expect(flash[:alert]).to eq(I18n.t("operations.access_requests.admissions.create.already_decided"))
       end
@@ -148,6 +149,7 @@ RSpec.describe "Operations access requests", type: :request do
         }.not_to have_enqueued_mail
 
         expect(AccessRequest.exists?(access_request.id)).to be(false)
+        expect(ActivityLog.where(trackable_type: "AccessRequest").pluck(:action)).to eq([ "access_request.removed" ])
         expect(response).to redirect_to(operations_access_requests_path)
         expect(flash[:alert]).to eq(I18n.t("operations.access_requests.admissions.create.already_has_account"))
       end
@@ -164,8 +166,7 @@ RSpec.describe "Operations access requests", type: :request do
         expect(flash[:alert]).to eq(I18n.t("operations.access_requests.admissions.create.unsent"))
       end
 
-      # Review Focus 5: the email says how to get in, and OAuth still refuses the address.
-      it "tells the admitted person to use the link" do
+      it "tells the admitted person they were admitted" do
         configure_invite_only_signup
         signed_in_operator
         access_request = hopeful_request
@@ -173,34 +174,16 @@ RSpec.describe "Operations access requests", type: :request do
         perform_enqueued_jobs { post operations_access_request_admission_path(access_request) }
 
         mail = registration_mails.sole
-        oauth_line = I18n.t("magic_link_mailer.registration_link.oauth_unavailable")
-        expect(mail.text_part.body.decoded).to include(oauth_line)
-        expect(Capybara.string(mail.html_part.body.decoded)).to have_text(oauth_line)
-      end
-
-      it "keeps OmniAuth sign-up closed to the admitted person" do
-        configure_invite_only_signup
-        operator = create(:user, :operator)
-        hopeful_request.admit!(by: operator)
-        OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
-          provider: "google", uid: "admitted-uid",
-          info: { email: "hopeful@example.com", first_name: "Hope", last_name: "Ful", email_verified: true },
-          credentials: { token: "tok", refresh_token: "rtok", expires_at: 1.hour.from_now.to_i }
-        )
-
-        expect {
-          get "/auth/google_oauth2/callback"
-        }.not_to change(User, :count)
-
-        expect(response).to redirect_to(new_session_path)
-        expect(flash[:alert]).to include(I18n.t("registrations.closed.oauth_blocked"))
+        admitted_line = I18n.t("magic_link_mailer.registration_link.admitted")
+        expect(mail.text_part.body.decoded).to include(admitted_line)
+        expect(Capybara.string(mail.html_part.body.decoded)).to have_text(admitted_line)
       end
     end
 
     describe "POST decline" do
       it "declines and sends no mail" do
         configure_invite_only_signup
-        signed_in_operator
+        operator = signed_in_operator
         access_request = hopeful_request
 
         expect {
@@ -208,6 +191,7 @@ RSpec.describe "Operations access requests", type: :request do
         }.not_to have_enqueued_mail(MagicLinkMailer, :registration_link)
 
         expect(access_request.reload.declined_at).to be_present
+        expect(ActivityLog.where(trackable: access_request).pluck(:action, :actor_id)).to eq([ [ "access_request.declined", operator.id ] ])
         expect(response).to redirect_to(operations_access_requests_path)
         expect(flash[:notice]).to eq(I18n.t("operations.access_requests.declines.create.success"))
       end

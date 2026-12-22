@@ -24,6 +24,8 @@ class StoredFile < ApplicationRecord
   FILE_CONTENT_TYPES = %w[image/jpeg image/png application/pdf audio/mp4 video/mp4 text/vtt].freeze
   # The sized copy a document draws, and the editor with it.
   DOCUMENT_SIZE = 1280
+  # Lexxy's 32rem cap on a document's image, which document_dimensions fits under.
+  DOCUMENT_HEIGHT = 512
   # Room over the largest upload for the nonce and tag the sealer adds.
   SEALING_ROOM = 1.kilobyte
   MAX_COPIES_PER_WRITE = 20
@@ -117,6 +119,14 @@ class StoredFile < ApplicationRecord
   end
 
   def uploaded? = uploader_id.present?
+
+  # The size a document draws the image at, sent ahead of it so its place is held while it loads.
+  def document_dimensions
+    return unless width && height
+    return [ width, height ] if height <= DOCUMENT_HEIGHT
+
+    [ [ (width * DOCUMENT_HEIGHT / height.to_f).round, 1 ].max, DOCUMENT_HEIGHT ]
+  end
 
   # "3:12", or "1:02:05" past an hour; nil until processing has read the length.
   def recording_length

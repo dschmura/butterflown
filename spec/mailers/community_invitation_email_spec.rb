@@ -39,8 +39,7 @@ RSpec.describe "A community's invitation email", type: :mailer, community_member
       expect(html.at_css("a[href='#{url}']")).to be_present
     end
     expect(html.css("a").map(&:text)).to include(I18n.t("invitation_mailer.invite.block_action"))
-    expect(text).to include(I18n.t("invitation_mailer.invite.expiry_note"))
-    expect(I18n.t("invitation_mailer.invite.expiry_note")).to include("14 days")
+    expect(text).to include("This invitation expires in 14 days.")
   end
 
   it "keeps an invitation open for 14 days, and its don't-invite-me link as long" do
@@ -49,6 +48,6 @@ RSpec.describe "A community's invitation email", type: :mailer, community_member
     invitation = community.invitations.create!(email: "rosa@example.com", role: Role.system_default!("member"), invited_by: inviter)
 
     expect(invitation.expires_at).to be_within(1.minute).of(14.days.from_now)
-    expect(Invitation::BLOCK_TOKEN_LIFETIME).to eq(Invitation::LIFETIME)
+    expect(Invitation.lifetime).to eq(14.days)
   end
 end

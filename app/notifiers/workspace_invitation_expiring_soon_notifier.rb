@@ -3,6 +3,7 @@
 class WorkspaceInvitationExpiringSoonNotifier < ApplicationNotifier
   category :account_access
   severity :warning
+  urgent
   # No record_preloads: the neutral copy removed this notifier's last
   # association traversal, and a declaration for associations #message no
   # longer reads fails the preloads guard as unused eager loading.

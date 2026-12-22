@@ -374,15 +374,17 @@ The tab that performs a read-state mutation gets its own surfaces refreshed by t
 
 ### `deliver_now?` / `defer_to_digest?` — the decision surface
 
-Two strict predicates, both `(category:, channel:)`: `deliver_now?` is "send through this channel right now"; `defer_to_digest?` is "email queued for the digest pipeline" (never true for in-app or security). They share one private decision tree (`allow?` — the tri-state encoding never leaves the object):
+Two strict predicates, both `(category:, channel:, urgent: false)`: `deliver_now?` is "send through this channel right now"; `defer_to_digest?` is "email queued for the digest pipeline" (never true for in-app or security). They share one private decision tree (`allow?` — the tri-state encoding never leaves the object):
 
 1. Reject unknown category/channel pairs (deny)
 2. If `category == "security"` → deliver (with one exception: if `channel == "email"` and email is disabled, deny — a user who turned off all email accepts that security alerts won't email; in-app remains always-on)
 3. If `notification_types[category] != true` → deny
 4. If `delivery_methods[channel].enabled != true` → deny
 5. If `channel == "email"` and frequency is not `"instant"` → defer to digest (`DigestMailerJob` picks it up)
-6. If `quiet_hours_active?` → deny (non-security only; security already delivered in step 2)
+6. If `quiet_hours_active?` → deny, unless `urgent:` is true and `quiet_hours.allow_urgent` is not `false` (a missing key reads as true). Urgent bypasses quiet hours only: steps 3 to 5 still apply. Security already delivered in step 2
 7. Otherwise → deliver now
+
+A notifier is urgent when its class declares `urgent` beside `category`; the gates in `ApplicationNotifier` pass `self.class.urgent?` through. `ApplicationNotifier.urgent_notifiers` lists them, and the quiet-hours card derives its hint from that list, so each one needs a name under `notifications.preferences.quiet_hours.urgent_names` in the locale file (`spec/locales/urgent_notifier_names_spec.rb` fails until it has one).
 
 ### `quiet_hours_active?(now: Time.current)`
 
