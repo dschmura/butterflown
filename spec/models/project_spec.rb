@@ -49,6 +49,14 @@ RSpec.describe Project, type: :model do
       expect(second.slug).to eq("alpha")
     end
 
+    it "keeps its address when it is renamed" do
+      project = create(:project, name: "Alpha")
+
+      project.update!(name: "Winter supper")
+
+      expect(project.reload.slug).to eq("alpha")
+    end
+
     it "uses slug for to_param" do
       project = create(:project, name: "My Project")
 
