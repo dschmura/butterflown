@@ -1,7 +1,7 @@
 require "rails_helper"
 
-# A change by one member refreshes every open page in the workspace. Here it's the workspace's name in capitals:
-# the sidebar shows when the refresh has landed, and the page's address stays the same.
+# A change by one member refreshes every open page in the workspace. The rename is that change here,
+# because the new name in the sidebar shows the refresh has landed.
 RSpec.describe "A page refreshing while someone fills in a form", type: :system do
   def open_page(path)
     visit path
@@ -11,7 +11,7 @@ RSpec.describe "A page refreshing while someone fills in a form", type: :system 
   end
 
   def refresh_open_pages_of(workspace)
-    workspace.update!(name: workspace.name.upcase)
+    workspace.update!(name: "Harbor Collective")
 
     expect(page).to have_css("[id^='workspace-name-heading']", text: workspace.name, wait: 15)
   end

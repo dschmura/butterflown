@@ -18,7 +18,7 @@ On a desktop-width screen the current workspace — its logo, its name and your 
 
 ## Creating a Workspace
 
-Any authenticated user can create a workspace, unless the instance turns workspace creation off (`TENANCY_WORKSPACE_CREATION=disabled`). A URL-safe slug is generated automatically from the name. The creator is assigned the **Owner** role.
+Any authenticated user can create a workspace, unless the instance turns workspace creation off (`TENANCY_WORKSPACE_CREATION=disabled`). A URL-safe slug is generated automatically from the name, and stays the same when the workspace is renamed, so links to it keep working. The creator is assigned the **Owner** role.
 
 **Defaults:** free plan, 5 max members, 3 max projects.
 

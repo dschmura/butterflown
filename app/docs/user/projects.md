@@ -14,7 +14,7 @@ Projects live inside workspaces and provide a space for team collaboration on re
 
 **Route:** `POST /workspaces/:slug/projects`
 
-Provide a name and optional description. A URL-safe slug is generated automatically, unique within the workspace. The creator is assigned the **creator** project role and a `ProjectMembership` is created.
+Provide a name and optional description. A URL-safe slug is generated automatically, unique within the workspace, and stays the same when the project is renamed. The creator is assigned the **creator** project role and a `ProjectMembership` is created.
 
 Workspace capacity limits apply — if the workspace has reached `max_projects`, creation is blocked.
 
