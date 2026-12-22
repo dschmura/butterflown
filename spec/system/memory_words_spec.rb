@@ -67,6 +67,18 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     end
   end
 
+  # This process's own server log, since CI's workers share one file. A request Chrome sent that isn't here never reached the app (#84).
+  def server_log
+    lines = StringIO.new
+    logger = Logger.new(lines, formatter: ->(_, time, _, message) { "#{time.strftime("%T.%L")} [#{Thread.current.object_id}] #{message}\n" })
+    Rails.logger.broadcast_to(logger)
+    yield -> { lines.string.lines.grep(/\] (Started|Completed) /).map { it.sub(%r{/files/[^?"]+}, "/files/…").strip } }
+  ensure
+    Rails.logger.stop_broadcasting_to(logger)
+  end
+
+  def puma_threads = ObjectSpace.each_object(Puma::Server).map(&:stats)
+
   def form_draft_fields
     page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1]
@@ -125,16 +137,16 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(page).to have_text(I18n.t("stored_files.stored_file.preparing_audio"))
-    perform_enqueued_jobs(only: StoredFile::ProcessJob)
-    page.refresh
-    expect(find("[data-memory-words] img")[:src]).to include("/files/")
-    begin
+    server_log do |served|
+      perform_enqueued_jobs(only: StoredFile::ProcessJob)
+      page.refresh
+      expect(find("[data-memory-words] img")[:src]).to include("/files/")
       page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
         expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
       end
     rescue RSpec::Expectations::ExpectationNotMetError => error
-      requests = image_requests
-      raise error, "#{error.message}\nChrome's requests for it: #{requests}\nThe image: #{image_report('[data-memory-words] img')}"
+      seen = "Chrome's requests for it: #{image_requests}\nPuma: #{puma_threads}\nThe server's log:\n  #{served.call.join("\n  ")}"
+      raise error, "#{error.message}\n#{seen}\nThe image: #{image_report('[data-memory-words] img')}"
     end
     expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
