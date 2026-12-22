@@ -53,6 +53,14 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     JS
   end
 
+  # Chrome's own record of each sized-image request, since the page's timing entry can't say why a load failed (#84).
+  def image_requests
+    page.driver.browser.network.traffic.select { it.url.include?("/files/") && it.url.include?("size=") }.map do |exchange|
+      { size: exchange.url[/size=(\d+)/, 1], status: exchange.response&.status, finished: exchange.finished?,
+        error: exchange.error&.then { { type: it.type, text: it.error_text, canceled: it.canceled? } } }
+    end
+  end
+
   def form_draft_fields
     page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1]
@@ -114,13 +122,13 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
     page.refresh
     expect(find("[data-memory-words] img")[:src]).to include("/files/")
-    page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
-      expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
+    begin
+      page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
+        expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
+      end
+    rescue RSpec::Expectations::ExpectationNotMetError => error
+      raise error, "#{error.message}\nThe image: #{image_report('[data-memory-words] img')}\nChrome's requests for it: #{image_requests}"
     end
-  rescue RSpec::Expectations::ExpectationNotMetError => error
-    raise unless error.message.include?("expected: > 0")
-
-    raise error, "#{error.message}\nThe image: #{image_report('[data-memory-words] img')}"
     expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
   end
