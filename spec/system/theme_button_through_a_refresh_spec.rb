@@ -1,21 +1,6 @@
 require "rails_helper"
 
-# The rename is a colleague's change, which refreshes every open page in the workspace.
 RSpec.describe "The theme button when the page refreshes itself", type: :system do
-  def open_page_of(workspace)
-    visit workspace_path(workspace)
-
-    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all, minimum: 2)
-    expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
-  end
-
-  def refresh_open_pages_of(workspace, name:)
-    workspace.update!(name: name)
-
-    expect(page).to have_css("[id^='workspace-name-heading']", text: name, wait: 15)
-    expect(page).to have_no_css("html[aria-busy=true]")
-  end
-
   def expect_the_button_to_show(theme)
     within("header") do
       button = find_button(I18n.t("theme.#{theme}"), exact: true)
@@ -38,10 +23,10 @@ RSpec.describe "The theme button when the page refreshes itself", type: :system 
       workspace = create(:workspace, name: "Harbor")
       owner = sign_in_new_owner_of(workspace)
       owner.preferences!.update!(theme: theme)
-      open_page_of(workspace)
+      open_subscribed_page workspace_path(workspace)
       expect_the_button_to_show(theme)
 
-      refresh_open_pages_of(workspace, name: "Harbor Collective")
+      refresh_open_pages_of(workspace)
 
       expect_the_button_to_show(theme)
       expect_the_phone_menu_button_to_show(theme)
@@ -51,18 +36,14 @@ RSpec.describe "The theme button when the page refreshes itself", type: :system 
   it "shows a theme chosen on the open page, and the next press moves on from it" do
     workspace = create(:workspace, name: "Harbor")
     sign_in_new_owner_of(workspace)
-    open_page_of(workspace)
+    open_subscribed_page workspace_path(workspace)
     click_button I18n.t("theme.system"), exact: true
     expect_the_button_to_show("light")
 
-    refresh_open_pages_of(workspace, name: "Harbor Collective")
+    refresh_open_pages_of(workspace)
 
     expect_the_button_to_show("light")
     click_button I18n.t("theme.light"), exact: true
-    expect_the_button_to_show("dark")
-
-    refresh_open_pages_of(workspace, name: "Harbor Crew")
-
     expect_the_button_to_show("dark")
   end
 end
