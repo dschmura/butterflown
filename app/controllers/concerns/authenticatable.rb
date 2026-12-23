@@ -156,7 +156,8 @@ module Authenticatable
     # See /docs/developer/application-flows (Best-effort side work at sign-in).
     def detect_and_record_new_device(user)
       ua = Current.session.user_agent.to_s
-      os = SignInDevice.new(ua).digest_os
+      device = SignInDevice.new(ua)
+      os = device.digest_os
 
       # Before anything that can raise, or a failed audit write re-alerts on every sign-in.
       new_browser = !user.seen_browser?(ua, os)
@@ -164,7 +165,7 @@ module Authenticatable
 
       if new_browser
         ActivityLog.record_security_event!(action: "user.signed_in_new_device", user: user,
-                                          metadata: { os: os })
+                                          metadata: { os: os, device: device.label })
 
         if Rails.configuration.x.session.new_device_notification
           SignInFromNewDeviceNotifier.with(record: user, user_agent: ua, os: os).deliver(user)
