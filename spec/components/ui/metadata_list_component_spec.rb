@@ -26,6 +26,15 @@ RSpec.describe UI::MetadataListComponent, type: :component do
     expect(page).to have_css("dl.grid-cols-1.lg\\:grid-cols-3")
   end
 
+  it "gives every label the same width when aligned, so the values line up" do
+    render_inline(described_class.new(layout: :aligned)) do |list|
+      list.with_item(label: "Owner") { "Robin Example" }
+      list.with_item(label: "Last updated") { "4 March 2026" }
+    end
+
+    expect(page).to have_css("dl > div.flex-wrap > dt.w-32.shrink-0 + dd.grow", count: 2)
+  end
+
   it "refuses an unknown layout and a list with no items" do
     expect { described_class.new(layout: :sideways) }.to raise_error(ArgumentError, /layout:/)
     expect { render_inline(described_class.new) }.to raise_error(ArgumentError, /at least one item/)

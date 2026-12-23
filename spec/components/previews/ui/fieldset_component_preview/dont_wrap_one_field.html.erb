@@ -1,0 +1,8 @@
+<%# ✗ The legend only repeats the label. Use form_field alone. %>
+<div class="max-w-md">
+  <%= ui :fieldset, legend: "Email" do %>
+    <%= ui :form_field, label: "Email", id: "contact_email" do |f| %>
+      <%= ui :input, type: "email", name: "contact[email]", **f.input_attrs %>
+    <% end %>
+  <% end %>
+</div>

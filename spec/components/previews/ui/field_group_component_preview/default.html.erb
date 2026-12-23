@@ -1,0 +1,11 @@
+<div class="max-w-md">
+  <%= ui :field_group do %>
+    <%= ui :form_field, label: "Name", id: "guest_name" do |f| %>
+      <%= ui :input, name: "guest[name]", **f.input_attrs %>
+    <% end %>
+    <%= ui :form_field, label: "Email", hint: "We send your ticket here.", id: "guest_email" do |f| %>
+      <%= ui :input, type: "email", name: "guest[email]", **f.input_attrs %>
+    <% end %>
+    <%= ui :button, "Reserve a seat" %>
+  <% end %>
+</div>
