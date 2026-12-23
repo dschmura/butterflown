@@ -9,19 +9,16 @@ RSpec.describe "Inviting someone by name, with a note", type: :system do
     fill_in I18n.t("workspaces.invitations.new.name_label"), with: "Cleo Hart"
     fill_in I18n.t("workspaces.invitations.new.emails_label"), with: "cleo@example.com"
     fill_in I18n.t("workspaces.invitations.new.note_label"), with: "We met at the planning day."
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations on the invite form: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
     click_button I18n.t("workspaces.invitations.new.submit")
 
     expect(page).to have_text("1 invitation sent.")
     expect(page).to have_css("tr", text: "Cleo Hart")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations on the Members page: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
 
     visit accept_invitation_path(token: Invitation.find_by!(email: "cleo@example.com").token)
 
     expect(page).to have_css("blockquote", text: "We met at the planning day.")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations on the invitation page: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

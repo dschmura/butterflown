@@ -58,8 +58,7 @@ RSpec.describe "Workspace Profile destination", type: :system do
   it "passes axe-core at WCAG 2.2 AAA in light and dark modes" do
     workspace = sign_in_owning_workspace
     visit edit_workspace_path(workspace)
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   describe "removing the logo (#1402)" do

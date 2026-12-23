@@ -45,10 +45,7 @@ RSpec.describe "Settings — blocked senders", type: :system do
     expect(page).to have_text("Dana Sender")
 
     scope = [ "#main-content" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "passes axe in both themes on the empty state" do
@@ -58,9 +55,6 @@ RSpec.describe "Settings — blocked senders", type: :system do
     expect(page).to have_text(I18n.t("settings.invitation_blocks.index.empty_state"))
 
     scope = [ "#main-content" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 end

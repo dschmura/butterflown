@@ -37,10 +37,7 @@ RSpec.describe "Timepicker component accessibility and keyboard operation", type
     expect(page).to have_css(trigger_selector)
 
     scope = [ "[data-controller~='timepicker']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "open picker passes AAA in both themes (dialog + spinbuttons live)" do
@@ -48,10 +45,7 @@ RSpec.describe "Timepicker component accessibility and keyboard operation", type
     open_picker
 
     scope = [ "[data-controller~='timepicker']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "ArrowUp/ArrowDown step the hour spinbutton and keep ARIA values in sync" do

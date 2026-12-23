@@ -54,10 +54,7 @@ RSpec.describe "Switch component accessibility and visual transition", type: :sy
       # and the text label). No color-contrast exclude — a real failure on the
       # interactive track/thumb colors would fail here.
       scope = [ "label" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
 
     it "on scenario has role=switch and passes AAA in both themes" do
@@ -65,10 +62,7 @@ RSpec.describe "Switch component accessibility and visual transition", type: :sy
       expect(page).to have_css('input[role="switch"]')
 
       scope = [ "label" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 
