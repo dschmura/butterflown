@@ -47,8 +47,7 @@ RSpec.describe "Docs (markdowndocs gem)", type: :system do
   describe "/docs/developer/common-tasks" do
     it "passes axe-core at WCAG 2.2 AAA in both themes, and a task's link opens its section" do
       visit "/docs/developer/common-tasks"
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
 
       click_link "Change lanes"
 
@@ -62,8 +61,7 @@ RSpec.describe "Docs (markdowndocs gem)", type: :system do
       visit "/docs/developer/before-you-push"
 
       expect(page).to have_css("td code", text: "protected_branch")
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 
@@ -75,8 +73,7 @@ RSpec.describe "Docs (markdowndocs gem)", type: :system do
 
     it "passes axe-core at WCAG 2.2 AAA in light mode" do
       visit "/docs"
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
 
     # The gem's docs-search controller matches a card by comparing the card's

@@ -62,26 +62,5 @@ class Session < ApplicationRecord
         .update_all(last_active_at: Time.current)
   end
 
-  # Coarse "Browser on OS" label for the active-devices list. Deliberately
-  # simple — enough for a user to recognize their own device, not forensic UA
-  # parsing.
-  def device_label
-    ua = user_agent.to_s
-    browser =
-      case ua
-      when /Edg/ then "Edge"
-      when /Chrome|CriOS/ then "Chrome"
-      when /Firefox|FxiOS/ then "Firefox"
-      when /Safari/ then "Safari"
-      end
-    os =
-      case ua
-      when /iPhone|iPad|iPod/ then "iOS"
-      when /Android/ then "Android"
-      when /Windows/ then "Windows"
-      when /Macintosh|Mac OS X/ then "macOS"
-      when /Linux/ then "Linux"
-      end
-    [ browser, os ].compact.join(" on ").presence || "Unknown device"
-  end
+  def device_label = SignInDevice.new(user_agent).label
 end

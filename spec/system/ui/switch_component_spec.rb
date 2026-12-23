@@ -14,9 +14,8 @@ require "rails_helper"
 # span[aria-hidden="true"] in the widget) is itself load-bearing to the
 # peer-* contract, so it is a legitimate selector.
 RSpec.describe "Switch component accessibility and visual transition", type: :system do
-  preview = "/rails/view_components/ui/switch_component"
-
   # Methods, not locals or constants: helper defs read them (#607/#608).
+  def preview_path = "/rails/view_components/ui/switch_component"
   def track_selector = 'input[role="switch"] + span'
   def thumb_selector = 'span[aria-hidden="true"]'
 
@@ -47,28 +46,20 @@ RSpec.describe "Switch component accessibility and visual transition", type: :sy
 
   describe "AAA accessibility" do
     it "off scenario has role=switch and passes AAA in both themes" do
-      visit "#{preview}/off"
+      visit "#{preview_path}/off"
       expect(page).to have_css('input[role="switch"]')
 
-      # Scope to the whole switch widget (the outer label wraps input+track+thumb
-      # and the text label). No color-contrast exclude — a real failure on the
-      # interactive track/thumb colors would fail here.
+      # One label wraps the whole switch, and no color-contrast exclude: the track and thumb count too.
       scope = [ "label" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
 
     it "on scenario has role=switch and passes AAA in both themes" do
-      visit "#{preview}/on"
+      visit "#{preview_path}/on"
       expect(page).to have_css('input[role="switch"]')
 
       scope = [ "label" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 
@@ -78,13 +69,13 @@ RSpec.describe "Switch component accessibility and visual transition", type: :sy
   # this fails (do NOT fudge).
   describe "on/off visual transition (peer-checked cascade)" do
     it "track background-color and thumb translate DIFFER on vs off" do
-      visit "#{preview}/off"
+      visit "#{preview_path}/off"
       expect(page).to have_css('input[role="switch"]')
       off = computed_switch_styles
       expect(off[:trackFound]).to be(true), "track span not found via #{track_selector}"
       expect(off[:thumbFound]).to be(true), "thumb span not found via #{thumb_selector}"
 
-      visit "#{preview}/on"
+      visit "#{preview_path}/on"
       expect(page).to have_css('input[role="switch"]:checked')
       on = computed_switch_styles
       expect(on[:trackFound]).to be(true)
@@ -112,11 +103,34 @@ RSpec.describe "Switch component accessibility and visual transition", type: :sy
     end
   end
 
+  # The system repaints every ordinary background alike, so only system colors tell the parts apart.
+  describe "in forced colors" do
+    def painted
+      cdp_evaluate(<<~JS)
+        [ #{track_selector.to_json}, #{thumb_selector.to_json} ].map((part) => getComputedStyle(document.querySelector(part)).backgroundColor)
+      JS
+    end
+
+    it "shows the thumb against its track, and fills the track only when on" do
+      with_forced_colors do
+        visit "#{preview_path}/off"
+        off_track, off_thumb = painted
+
+        visit "#{preview_path}/on"
+        on_track, on_thumb = painted
+
+        expect(off_thumb).not_to eq(off_track)
+        expect(on_thumb).not_to eq(on_track)
+        expect(on_track).not_to eq(off_track)
+      end
+    end
+  end
+
   # Chromium latches :focus-visible only on a TRUSTED key event, so the track is reached by real CDP Tab
   # presses; its motion-safe:transition-all animates the outline, so the read polls until it settles.
   describe "focus-visible outline (peer-focus-visible cascade)" do
     it "renders the AAA focus outline on the track when the switch input is keyboard-focused" do
-      visit "#{preview}/off"
+      visit "#{preview_path}/off"
       expect(page).to have_css('input[role="switch"]')
 
       unfocused = track_outline

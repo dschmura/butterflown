@@ -47,8 +47,7 @@ RSpec.describe "Workspaces index archived section", type: :system do
     sign_in_owning_active_and_archived_workspaces
 
     visit workspaces_path
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   # The pointer resting on a row is a state a visitor reaches. A static
@@ -60,7 +59,6 @@ RSpec.describe "Workspaces index archived section", type: :system do
 
     visit workspaces_path
     within("[data-test='archived-workspaces']") { page.find("li", match: :first).hover }
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

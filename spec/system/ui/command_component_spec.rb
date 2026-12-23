@@ -50,10 +50,7 @@ RSpec.describe "Command component accessibility and keyboard operation", type: :
     expect(page).to have_css("[data-controller='command']")
 
     scope = [ "[data-controller='command']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "open palette passes AAA in both themes (combobox + listbox live)" do
@@ -61,10 +58,7 @@ RSpec.describe "Command component accessibility and keyboard operation", type: :
     open_palette
 
     scope = [ "[data-controller='command']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "arrows, Home and End move aria-activedescendant while DOM focus stays on the input" do

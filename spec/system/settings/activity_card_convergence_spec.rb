@@ -39,8 +39,7 @@ RSpec.describe "Settings sessions — card convergence", type: :system do
       # stacked narrow layout this example exists to protect is audited here
       # or nowhere.
       page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "Accessibility violations at 320px:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 
@@ -122,7 +121,6 @@ RSpec.describe "Settings sessions — card convergence", type: :system do
     expect(device_section).to have_selector(:element, "h2", text: I18n.t("settings.sessions.index.devices_heading"))
 
     page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

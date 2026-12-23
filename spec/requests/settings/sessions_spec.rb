@@ -300,6 +300,17 @@ RSpec.describe "Settings::Sessions", type: :request do
         .to eq("Signed in from a new device (Windows)")
     end
 
+    it "names the browser too when the row recorded the device" do
+      user = signed_in_user_without_activity
+      create(:activity_log, :security, action: "user.signed_in_new_device", actor: user,
+                             metadata: { os: "Macintosh", device: "Chrome on macOS" })
+
+      get settings_sessions_path
+
+      expect(activity_label(activity_items(response.body).first))
+        .to eq("Signed in from a new device (Chrome on macOS)")
+    end
+
     # Rows written before the OS was captured, and any fork whose parser
     # returns nothing, still have to read as a sentence.
     it "falls back to the bare label for a device row with no OS recorded" do

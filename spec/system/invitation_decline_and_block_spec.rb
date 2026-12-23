@@ -18,7 +18,7 @@ RSpec.describe "Invitation decline and block", type: :system do
     )
     expect(page).to have_button(I18n.t("invitation_declines.show.confirm")) # positive anchor
     expect(page).to have_no_css("[data-controller='modal']")
-    expect(axe_violations_in_both_themes).to be_empty
+    expect_aaa_in_both_themes
   end
 
   # Scoped: `with_viewport`'s ensure restores the suite default, so a leaked
@@ -33,7 +33,7 @@ RSpec.describe "Invitation decline and block", type: :system do
       expect(page.evaluate_script(
         "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
       )).to be(true)
-      expect(axe_violations_in_both_themes).to be_empty
+      expect_aaa_in_both_themes
     end
   end
 
@@ -74,7 +74,7 @@ RSpec.describe "Invitation decline and block", type: :system do
 
     visit URI.parse(url).request_uri
     expect(page).to have_selector(:element, "h1", text: I18n.t("invitation_blocks.show.title", inviter: inviter.email_address))
-    expect(axe_violations_in_both_themes).to be_empty
+    expect_aaa_in_both_themes
 
     button_text = I18n.t("invitation_blocks.show.button", inviter: inviter.email_address)
     reached = 20.times.any? do
@@ -87,7 +87,7 @@ RSpec.describe "Invitation decline and block", type: :system do
     expect(page).to have_selector(:element, "h1", text: I18n.t("invitation_blocks.create.blocked_title", inviter: inviter.email_address))
     expect(invitation.reload).to be_declined
     expect(InvitationBlock.exists?(inviter_id: inviter.id, email: invitation.email)).to be(true)
-    expect(axe_violations_in_both_themes).to be_empty
+    expect_aaa_in_both_themes
   end
 
   it "renders the client branch — project and inviter, no workspace mislabel (T28)" do
@@ -113,6 +113,6 @@ RSpec.describe "Invitation decline and block", type: :system do
       I18n.t("invitation_declines.show.block_hint", inviter: inviter.email_address)
     )
     # Closed-state counterpart to T21a's audit, for the same reason.
-    expect(axe_violations_in_both_themes).to be_empty
+    expect_aaa_in_both_themes
   end
 end
