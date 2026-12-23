@@ -17,11 +17,12 @@ module UI
 
     LAYOUTS = {
       stacked: "space-y-1",
-      inline: "flex flex-wrap items-baseline gap-x-2"
+      inline: "flex flex-wrap items-baseline gap-x-2",
+      aligned: "flex flex-wrap items-baseline gap-x-3"
     }.freeze
 
     # columns: 1, 2 or 3 on wide screens; always one on a phone
-    # layout:  :stacked puts the value under its label, :inline beside it
+    # layout:  :stacked (value under its label), :inline (beside it) or :aligned (beside it, lined up)
     def initialize(columns: 1, layout: :stacked, **html_attrs)
       @columns = columns
       @layout = layout.respond_to?(:to_sym) ? layout.to_sym : layout
@@ -45,6 +46,10 @@ module UI
       TERM = "font-medium text-text-muted"
       VALUE = "min-w-0 break-words text-text-heading"
 
+      # The value drops under its label when the list, not the screen, leaves it under 10rem.
+      ALIGNED_TERM = "w-32 shrink-0"
+      ALIGNED_VALUE = "grow basis-40"
+
       def initialize(label:, layout: :stacked, **html_attrs)
         raise ArgumentError, "UI::MetadataListComponent item label: can't be blank" if label.blank?
 
@@ -57,13 +62,15 @@ module UI
       def call
         content_tag(:div, **merge_html_attrs({ class: cn(LAYOUTS.fetch(@layout), @extra_class) }, @html_attrs)) do
           safe_join([
-            content_tag(:dt, @label, class: TERM),
-            content_tag(:dd, content.presence || none, class: VALUE)
+            content_tag(:dt, @label, class: cn(TERM, (ALIGNED_TERM if aligned?))),
+            content_tag(:dd, content.presence || none, class: cn(VALUE, (ALIGNED_VALUE if aligned?)))
           ])
         end
       end
 
       private
+
+      def aligned? = @layout == :aligned
 
       def none
         safe_join([
