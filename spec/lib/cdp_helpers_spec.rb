@@ -26,3 +26,23 @@ RSpec.describe CdpHelpers, "#search_index_fetched?" do
     expect(helpers.search_index_fetched?(traffic)).to be(false)
   end
 end
+
+RSpec.describe CdpHelpers, "#with_forced_colors", type: :system do
+  def forced_colors? = page.evaluate_script("matchMedia('(forced-colors: active)').matches")
+
+  it "turns high contrast on for the block and off again after it" do
+    visit "/rails/view_components/ui/switch_component/off"
+
+    during = with_forced_colors { forced_colors? }
+
+    expect(during).to be(true)
+    expect(forced_colors?).to be(false)
+  end
+
+  it "turns high contrast off when the block fails" do
+    visit "/rails/view_components/ui/switch_component/off"
+
+    expect { with_forced_colors { raise "a failing step" } }.to raise_error("a failing step")
+    expect(forced_colors?).to be(false)
+  end
+end

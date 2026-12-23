@@ -191,7 +191,7 @@ seam over `UI::FormBuilder` (the vendored, regenerable parent). It provides:
 
 ### Available Methods
 
-`text_field`, `email_field`, `password_field`, `url_field`, `tel_field`, `number_field`, `date_field`, `search_field`, `text_area`, `select`, `checkbox` (canonical; `check_box` is an alias), `collection_checkboxes` (alias `collection_check_boxes`), `collection_radio_buttons`, `file_field`, `submit`, `error_summary`
+`text_field`, `email_field`, `password_field`, `url_field`, `tel_field`, `number_field`, `date_field`, `time_field`, `datetime_field` (alias `datetime_local_field`), `search_field`, `text_area`, `select`, `checkbox` (canonical; `check_box` is an alias), `collection_checkboxes` (alias `collection_check_boxes`), `collection_radio_buttons`, `file_field`, `submit`, `error_summary`
 
 ### Field Options
 
