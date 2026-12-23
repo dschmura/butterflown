@@ -4,6 +4,13 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.23
+
+### Fixed
+
+- A component you write in `app/components/ui/` no longer fails the test suite, and an unknown `ui` name says where to look.
+- Renaming a workspace or project keeps its web address, so open pages, bookmarks and sent links still work. With the shared preset, a rename no longer breaks sign-up.
+
 ## v2026.12.22-2
 
 ### Fixed
