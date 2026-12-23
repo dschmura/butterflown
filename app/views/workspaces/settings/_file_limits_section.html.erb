@@ -19,18 +19,19 @@
       <% own = workspace.file_limits.fetch(file_type, {}) %>
       <% size = own["size"] %>
       <% size_mb = size.is_a?(Integer) ? (size.to_d / 1.megabyte).to_s("F").delete_suffix(".0") : size %>
-      <fieldset class="space-y-3">
-        <legend class="font-medium text-text-heading"><%= t("stored_files.limits.file_types.#{file_type}") %></legend>
-        <%= hidden_field_tag "workspace[file_limits][#{file_type}][enabled]", "0", id: nil %>
-        <%= ui :checkbox, name: "workspace[file_limits][#{file_type}][enabled]", id: "file_limits_#{file_type}_enabled", value: "1",
-              label: t("stored_files.limits.form.accept.#{file_type}"), checked: own["enabled"] != false %>
-        <% if (largest = StoredFiles.config[file_type][:size]) %>
-          <%= ui :form_field, id: "file_limits_#{file_type}_size_mb", label: t("stored_files.limits.form.size_label.#{file_type}"), error: size_error,
-                hint: t("stored_files.limits.form.size_hint", max: number_to_human_size(largest)) do |f| %>
-            <%= ui :input, name: "workspace[file_limits][#{file_type}][size_mb]", value: size_mb, inputmode: "decimal", **f.input_attrs %>
+      <%= ui :fieldset, legend: t("stored_files.limits.file_types.#{file_type}") do %>
+        <div class="space-y-3">
+          <%= hidden_field_tag "workspace[file_limits][#{file_type}][enabled]", "0", id: nil %>
+          <%= ui :checkbox, name: "workspace[file_limits][#{file_type}][enabled]", id: "file_limits_#{file_type}_enabled", value: "1",
+                label: t("stored_files.limits.form.accept.#{file_type}"), checked: own["enabled"] != false %>
+          <% if (largest = StoredFiles.config[file_type][:size]) %>
+            <%= ui :form_field, id: "file_limits_#{file_type}_size_mb", label: t("stored_files.limits.form.size_label.#{file_type}"), error: size_error,
+                  hint: t("stored_files.limits.form.size_hint", max: number_to_human_size(largest)) do |f| %>
+              <%= ui :input, name: "workspace[file_limits][#{file_type}][size_mb]", value: size_mb, inputmode: "decimal", **f.input_attrs %>
+            <% end %>
           <% end %>
-        <% end %>
-      </fieldset>
+        </div>
+      <% end %>
     <% end %>
     <%= form.submit t("stored_files.limits.form.submit") %>
   <% end %>
