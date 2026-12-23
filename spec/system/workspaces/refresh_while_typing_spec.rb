@@ -1,21 +1,6 @@
 require "rails_helper"
 
-# A change by one member refreshes every open page in the workspace. The rename is that change here,
-# because the new name in the sidebar shows the refresh has landed.
 RSpec.describe "A page refreshing while someone fills in a form", type: :system do
-  def open_page(path)
-    visit path
-
-    expect(page).to have_css("turbo-cable-stream-source[connected]", visible: :all, minimum: 2)
-    expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
-  end
-
-  def refresh_open_pages_of(workspace)
-    workspace.update!(name: "Harbor Collective")
-
-    expect(page).to have_css("[id^='workspace-name-heading']", text: workspace.name, wait: 15)
-  end
-
   def new_project_name = I18n.t("workspaces.projects.new.name_label")
 
   def edit_description = I18n.t("workspaces.projects.edit.description_label")
@@ -23,7 +8,7 @@ RSpec.describe "A page refreshing while someone fills in a form", type: :system 
   it "keeps the words typed into a form, and offers no draft of them" do
     workspace = create(:workspace, name: "Harbor")
     sign_in_new_owner_of(workspace)
-    open_page new_workspace_project_path(workspace)
+    open_subscribed_page new_workspace_project_path(workspace)
     fill_in new_project_name, with: "Harvest supper"
     fill_in I18n.t("workspaces.projects.new.description_label"), with: "Bring a dish"
     expect(page).to have_no_text(I18n.t("form_draft.notice"))
@@ -40,7 +25,7 @@ RSpec.describe "A page refreshing while someone fills in a form", type: :system 
     workspace = create(:workspace, name: "Harbor")
     owner = sign_in_new_owner_of(workspace)
     project = create(:project, workspace: workspace, created_by: owner)
-    open_page new_workspace_project_resource_path(workspace, project)
+    open_subscribed_page new_workspace_project_resource_path(workspace, project)
     fill_in I18n.t("workspaces.projects.resources.new.title_label"), with: "Minutes"
     find("lexxy-editor [contenteditable=true]").click
     page.send_keys("We agreed on Tuesday")
@@ -57,7 +42,7 @@ RSpec.describe "A page refreshing while someone fills in a form", type: :system 
     workspace = create(:workspace, name: "Harbor")
     owner = sign_in_new_owner_of(workspace)
     project = create(:project, workspace: workspace, created_by: owner, description: "Bring a dish")
-    open_page edit_workspace_project_path(workspace, project)
+    open_subscribed_page edit_workspace_project_path(workspace, project)
 
     project.update!(description: "Bring a chair")
 
@@ -68,7 +53,7 @@ RSpec.describe "A page refreshing while someone fills in a form", type: :system 
     workspace = create(:workspace, name: "Harbor")
     owner = sign_in_new_owner_of(workspace)
     project = create(:project, workspace: workspace, created_by: owner, description: "Bring a dish")
-    open_page edit_workspace_project_path(workspace, project)
+    open_subscribed_page edit_workspace_project_path(workspace, project)
     fill_in I18n.t("workspaces.projects.edit.name_label"), with: "x" * 256
     click_button I18n.t("workspaces.projects.edit.submit")
     expect(page).to have_css("[aria-invalid=true]")
