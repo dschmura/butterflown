@@ -5,7 +5,9 @@ module UI
   # Usage, options and the accessibility contract: docs/components/list_group.md in the
   # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class ListGroupComponent < ApplicationComponent
-    BASE = "divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface-raised"
+    # The end rows take the group's corners, because clipping it would cut off a focused row's outline.
+    BASE = "divide-y divide-border rounded-lg border border-border bg-surface-raised " \
+           "*:first:rounded-t-[inherit] *:last:rounded-b-[inherit]"
 
     def initialize(**html_attrs)
       @extra_class = html_attrs.delete(:class)

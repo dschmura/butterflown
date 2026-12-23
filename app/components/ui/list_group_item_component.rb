@@ -9,7 +9,7 @@ module UI
 
     # Interactive (link) rows get the shared focus-ring utility (AAA offset outline)
     # plus token-based hover/active — never focus:ring-* and never raw colors.
-    LINK = "focus-ring transition-colors"
+    LINK = "focus-ring rounded-[inherit] transition-colors"
 
     VARIANTS = {
       default: "text-text-heading",
