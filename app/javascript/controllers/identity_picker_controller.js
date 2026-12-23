@@ -28,6 +28,7 @@ export default class extends Controller {
     this._pendingFile = null
     this._inCropView = false
     this._filePickerOpen = false
+    this._servedPicture = this.originalUrlValue
 
     // Intercept Escape / X when in crop mode — go back to hub, not close modal.
     // Must use capture + stopImmediatePropagation to beat the modal controller.
@@ -52,6 +53,9 @@ export default class extends Controller {
       this._handleClose = () => this.#clearError()
       this._dialog.addEventListener("close", this._handleClose)
 
+      this._handleRefresh = (event) => this.#sitOutRefresh(event)
+      this._dialog.addEventListener("turbo:before-morph-element", this._handleRefresh)
+
       const closeBtn = this._dialog.querySelector("[data-action='click->modal#close']")
       if (closeBtn) {
         this._handleCloseClick = (event) => {
@@ -72,6 +76,7 @@ export default class extends Controller {
     }
     if (this._dialog) {
       this._dialog.removeEventListener("close", this._handleClose)
+      this._dialog.removeEventListener("turbo:before-morph-element", this._handleRefresh)
       const closeBtn = this._dialog.querySelector("[data-action='click->modal#close']")
       if (closeBtn && this._handleCloseClick) {
         closeBtn.removeEventListener("click", this._handleCloseClick, true)
@@ -286,6 +291,7 @@ export default class extends Controller {
     const hubFrame = this.element.querySelector("#identity-picker-hub")
     if (hubFrame) {
       hubFrame.hidden = false
+      if (this._hubIsStale) this.#reloadHub(hubFrame)
       this.onHubLoad({ target: hubFrame })
     }
   }
@@ -305,6 +311,33 @@ export default class extends Controller {
         this._previouslyFocused = null
       }
     }, duration)
+  }
+
+  // A refresh would empty the cropper and take the focus, so the open dialog keeps out of it and
+  // looks only at which picture the page now has.
+  #sitOutRefresh(event) {
+    const { target, detail: { newElement } } = event
+    if (target !== this._dialog || !newElement) return
+
+    const served = newElement.querySelector("[data-controller~='identity-picker']")?.dataset
+    const picture = served?.identityPickerOriginalUrlValue ?? ""
+    const replaced = picture !== this._servedPicture
+    this._servedPicture = picture
+    if (!this._dialog.open) return
+
+    event.preventDefault()
+    if (!replaced) return
+
+    this.originalUrlValue = picture
+    this.hasImageValue = served?.identityPickerHasImageValue === "true"
+    this._hubIsStale = true
+    if (!this._inCropView) this.#reloadHub(this.element.querySelector("#identity-picker-hub"))
+    else if (!this._pendingFile) this.backToHub()
+  }
+
+  #reloadHub(hubFrame) {
+    this._hubIsStale = false
+    hubFrame?.reload()
   }
 
   #showError(message) {
