@@ -8,62 +8,45 @@ export default class extends Controller {
   }
 
   connect() {
-    this.#allRows = Array.from(this.bodyTarget.querySelectorAll("tr[data-data-table-row]"))
+    this.#allRows = this.#rowsInPage()
     this.#filtered = [...this.#allRows]
     this.#page = 1
-    this.#sortKey = null
-    this.#sortDir = null
+    this.#sorts = []
     this.#render()
+
+    this.element.addEventListener("turbo:before-morph-element", this.#prepareForMorph)
+    this.element.addEventListener("turbo:before-morph-attribute", this.#keepTypedText)
+    this.element.addEventListener("turbo:morph-element", this.#redraw)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("turbo:before-morph-element", this.#prepareForMorph)
+    this.element.removeEventListener("turbo:before-morph-attribute", this.#keepTypedText)
+    this.element.removeEventListener("turbo:morph-element", this.#redraw)
   }
 
   filter() {
-    const q = this.searchTarget.value.trim().toLowerCase()
-    this.#filtered = q
-      ? this.#allRows.filter(row =>
-          row.textContent.toLowerCase().includes(q)
-        )
-      : [...this.#allRows]
+    this.#applyFilter()
     this.#page = 1
-    this.#sortKey = null
-    this.#sortDir = null
+    this.#sorts = []
     this.#clearSortIndicators()
     this.#clearAriaSort()
     this.#render()
   }
 
   sort({ params: { key } }) {
-    if (this.#sortKey === key) {
-      this.#sortDir = this.#sortDir === "asc" ? "desc" : null
-      if (!this.#sortDir) this.#sortKey = null
+    const last = this.#sorts.at(-1)
+    if (last?.key !== key) {
+      this.#sorts = [...this.#sorts.filter(sort => sort.key !== key), { key, dir: "asc" }]
+    } else if (last.dir === "asc") {
+      last.dir = "desc"
     } else {
-      this.#sortKey = key
-      this.#sortDir = "asc"
+      this.#sorts = []
     }
 
-    this.#clearSortIndicators()
-    if (this.#sortKey) {
-      const indicator = this.sortIndicatorTargets.find(
-        el => el.dataset.dataTableSortKey === this.#sortKey &&
-              el.dataset.dataTableDir === this.#sortDir
-      )
-      if (indicator) indicator.dataset.active = this.#sortDir
-    }
-
-    // Reflect the active sort to assistive tech: the owning th gets
-    // aria-sort=ascending|descending, every other sortable th resets to none.
-    this.#updateAriaSort()
-
-    if (this.#sortKey) {
-      const colIdx = this.#columnIndex(this.#sortKey)
-      this.#filtered.sort((a, b) => {
-        const av = a.cells[colIdx]?.textContent.trim() ?? ""
-        const bv = b.cells[colIdx]?.textContent.trim() ?? ""
-        const n = parseFloat(av) - parseFloat(bv)
-        const cmp = isNaN(n) ? av.localeCompare(bv) : n
-        return this.#sortDir === "asc" ? cmp : -cmp
-      })
-    }
-
+    this.#showSort()
+    this.#applyFilter() // from the server's order, so clearing the sort restores it
+    this.#applySort()
     this.#page = 1
     this.#render()
   }
@@ -76,6 +59,85 @@ export default class extends Controller {
     if (this.#page < this.#totalPages) { this.#page++; this.#render() }
   }
 
+  // Rows carry no id, so a morph matches them by position: back in the server's order,
+  // each one meets itself, and focus inside it stays with it.
+  #prepareForMorph = (event) => {
+    if (!event.detail.newElement) return // removed, not morphed
+
+    if (event.target === this.element) this.#arrange(this.#allRows)
+    // The server sends the count empty. Clearing and refilling it would read it out again.
+    if (this.hasStatusTarget && event.target === this.statusTarget) event.preventDefault()
+  }
+
+  #keepTypedText = (event) => {
+    if (this.hasSearchTarget && event.target === this.searchTarget && event.detail.attributeName === "value") {
+      event.preventDefault()
+    }
+  }
+
+  #redraw = ({ target }) => {
+    if (target !== this.element) return
+
+    this.#allRows = this.#rowsInPage()
+    const sortable = this.#sortableHeaders().map(th => this.#keyOf(th))
+    if (!sortable.includes(this.#sorts.at(-1)?.key)) this.#sorts = []
+    this.#applyFilter()
+    this.#applySort()
+    this.#showSort()
+    this.#page = Math.min(this.#page, this.#totalPages)
+    this.#render()
+  }
+
+  #rowsInPage() {
+    return Array.from(this.bodyTarget.querySelectorAll("tr[data-data-table-row]"))
+  }
+
+  #applyFilter() {
+    const q = this.hasSearchTarget ? this.searchTarget.value.trim().toLowerCase() : ""
+    this.#filtered = q
+      ? this.#allRows.filter(row =>
+          row.textContent.toLowerCase().includes(q)
+        )
+      : [...this.#allRows]
+  }
+
+  #showSort() {
+    this.#clearSortIndicators()
+    const { key, dir } = this.#sorts.at(-1) ?? {}
+    const indicator = this.sortIndicatorTargets.find(
+      el => el.dataset.dataTableSortKey === key && el.dataset.dataTableDir === dir
+    )
+    if (key && indicator) indicator.dataset.active = dir
+
+    // Reflect the active sort to assistive tech: the owning th gets
+    // aria-sort=ascending|descending, every other sortable th resets to none.
+    this.#updateAriaSort()
+  }
+
+  // Oldest first: each sort is stable, so an earlier one still orders the later one's ties.
+  #applySort() {
+    this.#sorts.forEach(({ key, dir }) => {
+      const colIdx = this.#columnIndex(key)
+      this.#filtered.sort((a, b) => {
+        const av = a.cells[colIdx]?.textContent.trim() ?? ""
+        const bv = b.cells[colIdx]?.textContent.trim() ?? ""
+        const n = parseFloat(av) - parseFloat(bv)
+        const cmp = isNaN(n) ? av.localeCompare(bv) : n
+        return dir === "asc" ? cmp : -cmp
+      })
+    })
+  }
+
+  // Moving a row blurs what is focused inside it, so focus is put back.
+  #arrange(rows) {
+    const inPlace = this.#rowsInPage().slice(-rows.length)
+    if (rows.every((row, i) => row === inPlace[i])) return
+
+    const focused = document.activeElement
+    rows.forEach(row => this.bodyTarget.appendChild(row))
+    if (focused !== document.activeElement && this.element.contains(focused)) focused.focus({ preventScroll: true })
+  }
+
   #render() {
     const rows = this.#filtered
     const perPage = this.perPageValue
@@ -84,14 +146,10 @@ export default class extends Controller {
     const start = perPage > 0 ? (this.#page - 1) * perPage : 0
     const end   = perPage > 0 ? start + perPage : total
 
+    // The DOM order has to match the sort, or aria-sort announces an order the rows don't have.
+    // Before hiding anything: a hidden row can't take its focus back.
+    this.#arrange(rows)
     this.#allRows.forEach(row => { row.style.display = "none" })
-    // Re-insert the filtered rows in SORTED order so the DOM matches the sort.
-    // The previous display-only approach left the tbody in its original order,
-    // so aria-sort announced an order the visible rows did not actually have
-    // (a WCAG false state) and sort was a visible no-op on a single page.
-    // appendChild MOVES each node, so iterating the sorted array reorders the
-    // tbody; filtered-out rows stay hidden and their position is irrelevant.
-    rows.forEach(row => this.bodyTarget.appendChild(row))
     rows.slice(start, end).forEach(row => { row.style.display = "" })
 
     if (this.hasPageLabelTarget) {
@@ -105,8 +163,8 @@ export default class extends Controller {
 
     // Announce the result count to screen readers (filter/sort/page outcome).
     if (this.hasStatusTarget) {
-      this.statusTarget.textContent =
-        this.#interpolate(this.#resultsTemplate, { count: total })
+      const count = this.#interpolate(this.#resultsTemplate, { count: total })
+      if (this.statusTarget.textContent !== count) this.statusTarget.textContent = count
     }
   }
 
@@ -115,14 +173,10 @@ export default class extends Controller {
   }
 
   #updateAriaSort() {
+    const active = this.#sorts.at(-1)
     this.#sortableHeaders().forEach(th => {
-      const key = th.querySelector("[data-data-table-key-param]")?.dataset.dataTableKeyParam
-      th.setAttribute(
-        "aria-sort",
-        this.#sortKey && key === this.#sortKey
-          ? (this.#sortDir === "asc" ? "ascending" : "descending")
-          : "none"
-      )
+      const sorted = active && this.#keyOf(th) === active.key
+      th.setAttribute("aria-sort", sorted ? (active.dir === "asc" ? "ascending" : "descending") : "none")
     })
   }
 
@@ -138,9 +192,11 @@ export default class extends Controller {
   // is correct even when non-sortable columns precede the sorted one.
   #columnIndex(key) {
     const headers = Array.from(this.element.querySelectorAll("thead th"))
-    return headers.findIndex(
-      th => th.querySelector("[data-data-table-key-param]")?.dataset.dataTableKeyParam === key
-    )
+    return headers.findIndex(th => this.#keyOf(th) === key)
+  }
+
+  #keyOf(th) {
+    return th.querySelector("[data-data-table-key-param]")?.dataset.dataTableKeyParam
   }
 
   // Plain %{name} substitution matching the I18n template strings passed from
@@ -168,6 +224,5 @@ export default class extends Controller {
   #allRows = []
   #filtered = []
   #page = 1
-  #sortKey = null
-  #sortDir = null
+  #sorts = []
 }
