@@ -1,0 +1,9 @@
+<div class="max-w-xs">
+  <%= ui :form_field, label: "Price", hint: "Before tax.", id: "product_price" do |f| %>
+    <%= ui :input_group do |g| %>
+      <% g.with_leading { "$" } %>
+      <% g.with_trailing { "USD" } %>
+      <%= ui :number_input, name: "product[price]", **g.input_attrs(**f.input_attrs) %>
+    <% end %>
+  <% end %>
+</div>

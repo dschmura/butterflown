@@ -1,6 +1,7 @@
 <%# locals: (style: :icon) %>
 <div
   data-controller="theme-toggle"
+  data-action="turbo:morph-element->theme-toggle#updateVisuals:self"
   <% if authenticated? %>
     data-theme-toggle-signed-in-value="true"
   <% end %>
