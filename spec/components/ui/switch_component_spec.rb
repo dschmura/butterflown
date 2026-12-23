@@ -41,20 +41,17 @@ RSpec.describe UI::SwitchComponent, type: :component do
     expect(page).not_to have_checked_field
   end
 
-  # The clickable track <label for> must point at the input id — clicking the
-  # track toggles the control (association + click target).
-  it "associates the track label with the input" do
-    render_inline(described_class.new(id: "notify_switch"))
+  it "renders no label of its own without a label:, so nothing competes with the one that names it" do
+    render_inline(described_class.new(id: "notify_switch", "aria-label": "Notify me"))
 
-    expect(page).to have_css("input#notify_switch[type='checkbox']")
-    expect(page).to have_selector(:label, for: "notify_switch")
+    expect(page).to have_css("input#notify_switch[aria-label='Notify me']")
+    expect(page).not_to have_css("label")
   end
 
-  # AAA 2.5.5 target size: the clickable track label carries a >=44px hit area.
-  it "renders a clickable track label meeting the 44px target" do
+  it "makes the input itself the 44px target" do
     render_inline(described_class.new(id: "notify_switch"))
 
-    expect(page).to have_css("label.min-h-input.min-w-11")
+    expect(page).to have_css("input#notify_switch.min-h-input.min-w-11")
   end
 
   it "sets aria-invalid on the input when invalid" do
@@ -109,13 +106,14 @@ RSpec.describe UI::SwitchComponent, type: :component do
   it "falls back the id when no id or name is given" do
     render_inline(described_class.new)
 
-    expect(page).to have_css("input[type='checkbox'][role='switch']")
-    expect(page).to have_css("label[for^='switch_']")
+    expect(page).to have_css("input[type='checkbox'][role='switch'][id^='switch_']")
   end
 
-  it "renders a text label associated with the input" do
+  it "wraps the input and its text in one label" do
     render_inline(described_class.new(id: "notify_switch", label: "Email notifications"))
 
-    expect(page).to have_selector(:label, text: "Email notifications", for: "notify_switch")
+    expect(page).to have_css("label", count: 1)
+    expect(page).to have_css("label:not([for]) input#notify_switch")
+    expect(page).to have_field("Email notifications", type: "checkbox")
   end
 end
