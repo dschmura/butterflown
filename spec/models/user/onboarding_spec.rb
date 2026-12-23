@@ -86,6 +86,16 @@ RSpec.describe User, type: :model do
       expect(user.workspaces).to contain_exactly(shared_workspace)
     end
 
+    it "still joins the shared workspace after it is renamed" do
+      configure_tenancy(onboarding: :shared)
+      shared_workspace = create_shared_workspace
+      shared_workspace.update!(name: "Harbor Collective")
+
+      user = create(:user)
+
+      expect(user.workspaces).to contain_exactly(shared_workspace)
+    end
+
     it "joins as a Member (not Owner)" do
       configure_tenancy(onboarding: :shared)
       shared_workspace = create_shared_workspace
