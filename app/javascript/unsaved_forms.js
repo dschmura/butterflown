@@ -19,7 +19,11 @@ document.addEventListener("turbo:submit-end", ({ target, detail }) => {
   if (detail.fetchResponse) changed.delete(target)
 })
 
+// A field can sit outside its form and join it by `form=`. A label has a `form` too, but isn't one of its elements.
+const isKept = (element) =>
+  changed.has(element) || (changed.has(element.form) && [ ...element.form.elements ].includes(element))
+
 // No newElement means the server removed the form, and that still happens.
 document.addEventListener("turbo:before-morph-element", (event) => {
-  if (event.detail.newElement && changed.has(event.target)) event.preventDefault()
+  if (event.detail.newElement && isKept(event.target)) event.preventDefault()
 })
