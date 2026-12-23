@@ -11,6 +11,11 @@ All notable changes to ModelRails are documented here, organized by phase.
 - A component you write in `app/components/ui/` no longer fails the test suite, and an unknown `ui` name says where to look.
 - Renaming a workspace or project keeps its web address, so open pages, bookmarks and sent links still work. With the shared preset, a rename no longer breaks sign-up.
 
+### Security
+
+- Kamal 2.13 fixes a proxy that slow connections could knock offline. After updating, run `bin/kamal proxy reboot` once on each server; until then `kamal deploy` stops. An accessory's `port:` now needs an address, such as `"127.0.0.1:5432:5432"`.
+- Psych 5.5.5 and Bootsnap 1.27.1 fix published security advisories.
+
 ## v2026.12.22-2
 
 ### Fixed
