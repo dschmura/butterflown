@@ -16,7 +16,7 @@ module UI
   # - **You supply:** a `fieldset` when the grouping has a meaning people need to hear.
   #
   # ## Related
-  # `form_field` · `separator` · `form_builder`
+  # `fieldset` · `form_field` · `separator` · `form_builder`
   # @logical_path Forms & Inputs
   class FieldGroupComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -25,6 +25,10 @@ module UI
 
     # Two fields and a button. The button keeps its own width.
     def default
+    end
+
+    # Fields, a separator and a fieldset, all the same distance apart.
+    def mixed
     end
 
     # @!endgroup

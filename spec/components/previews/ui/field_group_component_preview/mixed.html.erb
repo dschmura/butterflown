@@ -1,0 +1,18 @@
+<div class="max-w-md">
+  <%= ui :field_group do %>
+    <%= ui :form_field, label: "Name", id: "order_name" do |f| %>
+      <%= ui :input, name: "order[name]", **f.input_attrs %>
+    <% end %>
+    <%= ui :separator %>
+    <%= ui :fieldset, legend: "Delivery address" do %>
+      <%= ui :field_group do %>
+        <%= ui :form_field, label: "Street", id: "order_street" do |f| %>
+          <%= ui :input, name: "order[street]", **f.input_attrs %>
+        <% end %>
+        <%= ui :form_field, label: "City", id: "order_city" do |f| %>
+          <%= ui :input, name: "order[city]", **f.input_attrs %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
