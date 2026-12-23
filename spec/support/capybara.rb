@@ -34,7 +34,9 @@ CUPRITE_DRIVER_OPTIONS = {
   # hosts resolve to nothing (#1207, #1233); merged into one key, or root loses it.
   browser_options: {
     "host-resolver-rules" =>
-      "MAP *.youtube.com ~NOTFOUND, MAP *.google.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND"
+      "MAP *.youtube.com ~NOTFOUND, MAP *.google.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND",
+    # 1 is light, whatever the machine's own theme; see /docs/developer/testing.
+    "blink-settings" => "preferredColorScheme=1"
   }.merge(
     Process.uid.zero? ? { "no-sandbox" => nil, "disable-dev-shm-usage" => nil } : {}
   )
