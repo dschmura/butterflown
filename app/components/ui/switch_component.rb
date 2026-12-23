@@ -16,18 +16,24 @@ module UI
             "focus-visible:[outline:2px_solid_transparent] forced-colors:focus-visible:outline-none disabled:cursor-not-allowed"
     # INPUT, TRACK and THUMB stay siblings in that order: Tailwind's peer-* only reaches later siblings.
     WRAPPER = "relative inline-flex h-[1.15rem] w-8 shrink-0"
+    # Forced colors would paint the track and the thumb alike, so each state names system colors.
+    TRACK_FORCED = "forced-colors:peer-checked:bg-[Highlight] " \
+                   "forced-colors:peer-disabled:border-[GrayText] forced-colors:peer-disabled:opacity-100 " \
+                   "forced-colors:peer-checked:peer-disabled:bg-[GrayText]"
+    THUMB_FORCED = "forced-colors:bg-[CanvasText] forced-colors:peer-checked:bg-[HighlightText] " \
+                   "forced-colors:peer-disabled:bg-[GrayText] forced-colors:peer-checked:peer-disabled:bg-[Canvas]"
     # The input paints nothing, so focus shows here, spelled out because `focus-ring` can't be peer-projected.
     # Invalid thickens the border: forced colors repaint a color and drop a ring (#258).
     TRACK   = "pointer-events-none absolute inset-0 rounded-full border border-border-strong shadow-xs " \
               "peer-aria-invalid:border-2 peer-aria-invalid:border-danger " \
               "motion-safe:transition-all bg-surface-sunken peer-checked:bg-interactive peer-checked:border-transparent " \
               "peer-focus-visible:[outline:2px_solid_var(--color-interactive-focus)] peer-focus-visible:[outline-offset:2px] " \
-              "peer-disabled:opacity-50"
+              "peer-disabled:opacity-50 #{TRACK_FORCED}"
     # shadow-sm: the thumb is the card's own surface color, so without an
     # edge it vanishes against the unchecked track in both themes.
     THUMB   = "pointer-events-none absolute inset-y-0 left-px my-auto z-10 block size-4 rounded-full " \
               "bg-surface-raised shadow-sm ring-0 motion-safe:transition-transform " \
-              "translate-x-0 peer-checked:translate-x-[calc(100%-2px)]"
+              "translate-x-0 peer-checked:translate-x-[calc(100%-2px)] #{THUMB_FORCED}"
 
     def initialize(label: nil, checked: false, invalid: false, describedby: nil, **html_attrs)
       @label = label
