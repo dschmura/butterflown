@@ -26,6 +26,11 @@ RSpec.describe "Choosing a picture while the page refreshes itself", type: :syst
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
   end
 
+  # The server gives a picture this address only once it has prepared it.
+  def expect_the_prepared_picture_to_be_known(before)
+    expect(page).to have_css("[data-identity-picker-original-url-value^='/files/']:not([data-identity-picker-original-url-value='#{before}'])", wait: 15)
+  end
+
   def open_logo_dialog
     workspace = create(:workspace)
     owner = sign_in_new_owner_of(workspace)
@@ -70,7 +75,7 @@ RSpec.describe "Choosing a picture while the page refreshes itself", type: :syst
     replace_logo(workspace, with: "stored_files/gps.jpg", by: owner)
 
     refresh_the_page
-
+    expect_the_prepared_picture_to_be_known(before)
     wait_for_hub_view
     enter_crop_view
     expect(crop_view_image_src).to start_with("/files/")
@@ -108,7 +113,7 @@ RSpec.describe "Choosing a picture while the page refreshes itself", type: :syst
     replace_logo(workspace, with: "stored_files/gps.jpg", by: owner)
 
     refresh_the_page
-
+    expect_the_prepared_picture_to_be_known(before)
     expect(page).to have_css("dialog:modal cropper-canvas")
     click_button I18n.t("identity_picker.back_to_source")
     wait_for_hub_view
