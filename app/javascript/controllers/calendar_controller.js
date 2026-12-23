@@ -6,7 +6,7 @@ import { Controller } from "@hotwired/stimulus"
 // with the keyboard and become tabbable as focus moves).
 export default class extends Controller {
   static targets = ["monthLabel", "grid"]
-  static values = { month: String }
+  static values = { month: String, min: String, max: String, weekStart: Number }
 
   selectDay({ params: { date } }) {
     const selected = date
@@ -46,16 +46,19 @@ export default class extends Controller {
       case "ArrowRight": days = 1; break
       case "ArrowUp":    days = -7; break
       case "ArrowDown":  days = 7; break
-      case "Home":       next = buttons[i - (i % 7)]; break
-      case "End":        next = buttons[i - (i % 7) + 6]; break
-      case "PageUp":     this.prevMonth(); this.#focusFirst(); event.preventDefault(); return
-      case "PageDown":   this.nextMonth(); this.#focusFirst(); event.preventDefault(); return
+      case "Home":       next = this.#allowedInRow(buttons, i).at(0); break
+      case "End":        next = this.#allowedInRow(buttons, i).at(-1); break
+      case "PageUp":     if (this.#monthAllowed(-1)) { this.prevMonth(); this.#focusFirst() } event.preventDefault(); return
+      case "PageDown":   if (this.#monthAllowed(1)) { this.nextMonth(); this.#focusFirst() } event.preventDefault(); return
       default: return
     }
     // Arrows address a DATE, not a grid index: a target past the grid's edge
     // lives in the adjacent month, so page there and land on that date (APG
-    // date-grid: arrow navigation crosses month boundaries, never dead-ends).
-    if (days) next = this.#buttonFor(this.#addDays(current.dataset.calendarDateParam, days))
+    // date-grid: arrow navigation crosses month boundaries). Only min/max stop it.
+    if (days) {
+      const date = this.#addDays(current.dataset.calendarDateParam, days)
+      next = this.#allowed(date) ? this.#buttonFor(date) : current
+    }
 
     if (next) {
       event.preventDefault()
@@ -108,15 +111,14 @@ export default class extends Controller {
     const todayIso = this.#iso(today)
 
     const first = new Date(year, month - 1, 1)
-    const startOffset = first.getDay()
+    const startOffset = (first.getDay() - this.weekStartValue + 7) % 7
 
     const buttons = this.#dayButtons()
     const start = new Date(first)
     start.setDate(start.getDate() - startOffset)
 
-    // Roving tabindex: the focused day keeps the stop (a re-render must not
-    // move it out from under the keyboard), else selected, else today, else
-    // the first in-month day.
+    // The tab stop is the focused day, else selected, else today, else the first in the month.
+    // A disabled day never holds it.
     const focused = buttons.includes(document.activeElement) ? document.activeElement : null
     let rovingSet = false
     buttons.forEach((btn, i) => {
@@ -127,6 +129,7 @@ export default class extends Controller {
       btn.dataset.calendarDateParam = iso
       btn.setAttribute("aria-label", d.toLocaleDateString("default", { month: "long", day: "numeric", year: "numeric" }))
       btn.textContent = String(d.getDate())
+      btn.disabled = !this.#allowed(iso)
 
       const isSelected = iso === selected
       const isToday = iso === todayIso
@@ -142,14 +145,14 @@ export default class extends Controller {
       const cell = btn.closest("[role=gridcell]")
       if (cell) cell.setAttribute("aria-selected", String(isSelected))
 
-      const tabbable = focused ? btn === focused : (isSelected || (!selected && isToday))
+      const tabbable = !btn.disabled && (focused ? btn === focused : (isSelected || (!selected && isToday)))
       btn.tabIndex = tabbable ? 0 : -1
       if (tabbable) rovingSet = true
     })
 
     if (!rovingSet) {
-      const firstInMonth = buttons.find(b => b.dataset.outside === "false")
-      if (firstInMonth) firstInMonth.tabIndex = 0
+      const allowed = this.#firstAllowed()
+      if (allowed) allowed.tabIndex = 0
     }
   }
 
@@ -160,8 +163,31 @@ export default class extends Controller {
   }
 
   #focusFirst() {
-    const target = this.#dayButtons().find(b => b.dataset.outside === "false") || this.#dayButtons()[0]
+    const target = this.#firstAllowed()
     if (target) { this.#setRovingTo(target); target.focus() }
+  }
+
+  #firstAllowed() {
+    const allowed = this.#dayButtons().filter(b => !b.disabled)
+    return allowed.find(b => b.dataset.outside === "false") || allowed[0]
+  }
+
+  #allowedInRow(buttons, i) {
+    const start = i - (i % 7)
+    return buttons.slice(start, start + 7).filter(b => !b.disabled)
+  }
+
+  // ISO dates compare correctly as text.
+  #allowed(iso) {
+    return (!this.minValue || iso >= this.minValue) && (!this.maxValue || iso <= this.maxValue)
+  }
+
+  // Whether the month `delta` away has a day to land on.
+  #monthAllowed(delta) {
+    const [year, month] = this.monthValue.split("-").map(Number)
+    const first = this.#iso(new Date(year, month - 1 + delta, 1))
+    const last = this.#iso(new Date(year, month + delta, 0))
+    return (!this.minValue || last >= this.minValue) && (!this.maxValue || first <= this.maxValue)
   }
 
   // The button showing `iso`, paging to the adjacent month first when the date
