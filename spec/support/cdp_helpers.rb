@@ -84,6 +84,14 @@ module CdpHelpers
     cdp_command("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
   end
 
+  # Off again after the block: axe misreads forced colors in the audit that follows each spec.
+  def with_forced_colors
+    cdp_command("Emulation.setEmulatedMedia", features: [ { name: "forced-colors", value: "active" } ])
+    yield
+  ensure
+    cdp_command("Emulation.setEmulatedMedia", features: [])
+  end
+
   # The block gets each matching request and must continue, abort or respond to it;
   # a non-match falls through to later intercepts, then ferrum's default continue.
   def cdp_intercept(pattern)

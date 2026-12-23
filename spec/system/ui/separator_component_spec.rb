@@ -36,4 +36,12 @@ RSpec.describe "Separator component accessibility", type: :system do
     scope = [ "[role='separator']" ]
     expect_aaa_in_both_themes(include: scope)
   end
+
+  it "with_label shows its text between two decorative lines and passes AAA in both themes" do
+    visit "/rails/view_components/ui/separator_component/with_label"
+
+    expect(page).to have_css("[data-slot='separator']", text: "or")
+    expect(page).to have_css("[data-slot='separator'] > [role='none']", count: 2)
+    expect_aaa_in_both_themes(include: [ "body" ])
+  end
 end
