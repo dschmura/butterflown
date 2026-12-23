@@ -18,7 +18,7 @@ RSpec.describe "Turning a notification preference switch off", type: :system do
       "quiet_hours" => { "enabled" => true }
     ))
     visit edit_settings_notification_preferences_path
-    find(:label, for: switch_named(name)[:id], match: :first, visible: :all).click
+    switch_named(name).click
     expect(page).to have_css("#notifications-live",
       text: I18n.t("notifications.preferences.update.saved_announcement"), visible: :all)
   end

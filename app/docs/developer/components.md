@@ -105,9 +105,10 @@ gem's default component. Those live here instead.
 
 1. **Look under another name.** Run `bin/rails g modelrails_ui:list` and browse
    [`/lookbook`](/lookbook). What you want may be listed under a different word.
-2. **Build it in your app.** In `app/components/ui/`, write
-   `price_tag_component.rb` defining `UI::PriceTagComponent`, with a preview
-   and specs (steps 4 and 5 above). `ui :price_tag` then renders it. The
+2. **Build it in your app.** `bin/rails g modelrails_ui:new_component price_tag`
+   starts `UI::PriceTagComponent` in `app/components/ui/`, with a preview and
+   specs to fill in. One example fails until you say what your component
+   renders. `ui :price_tag` then renders it. The
    component is yours, so the test suite does not ask it to point at a gem doc,
    but the accessibility and design-token checks still apply to it. Pick a name
    the gem does not use, and delete any gem doc pointer you copied, or the suite
