@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Link component accessibility", type: :system do
-  %w[default].each do |scenario|
+  %w[default external current standalone].each do |scenario|
     it "#{scenario} passes AAA in both themes" do
       visit "/rails/view_components/ui/link_component/#{scenario}"
 
