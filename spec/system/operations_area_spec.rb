@@ -26,7 +26,7 @@ RSpec.describe "Operations area", type: :system do
     visit operations_workspaces_path
     expect(page).to have_text(I18n.t("operations.area.banner"))
     expect(page).to have_text(I18n.t("operations.workspaces.index.empty"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     owner = create(:user, first_name: "Olive", last_name: "Owner")
     workspace = create(:workspace, name: "Acme Robotics")
@@ -36,7 +36,7 @@ RSpec.describe "Operations area", type: :system do
     expect(page).to have_text("Acme Robotics")
     expect(page).to have_text("Olive Owner")
     expect(page).to have_text(I18n.t("lifecycle_status.active"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # Covers both lock states so the lock control AND the unlock control are
@@ -58,7 +58,7 @@ RSpec.describe "Operations area", type: :system do
       "span[data-variant='soft']", exact_text: "#{I18n.t('lifecycle_status.prefix')}: #{I18n.t('lifecycle_status.active')}", normalize_ws: true
     )
     expect(page).to have_button(I18n.t("operations.workspaces.show.suspend"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Lock control: button_to with data-turbo-confirm on the form.
     accept_confirm(I18n.t("operations.workspaces.show.suspend_confirm", name: workspace.name)) { click_button I18n.t("operations.workspaces.show.suspend") }
@@ -68,14 +68,14 @@ RSpec.describe "Operations area", type: :system do
       "span[data-variant='soft']", exact_text: "#{I18n.t('lifecycle_status.prefix')}: #{I18n.t('lifecycle_status.suspended')}", normalize_ws: true
     )
     expect(page).to have_button(I18n.t("operations.workspaces.show.unsuspend"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Unlock control: no confirm on this form (view has no data-turbo-confirm
     # on the unsuspend button_to), so a plain click_button is correct here.
     click_button I18n.t("operations.workspaces.show.unsuspend")
     expect(page).to have_text(I18n.t("operations.workspaces.suspensions.destroy.success"))
     expect(workspace.reload).not_to be_suspended
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   it "lists and filters users — unfiltered, a match, and no match, AAA in both themes" do
@@ -84,17 +84,17 @@ RSpec.describe "Operations area", type: :system do
 
     visit operations_users_path
     expect(page).to have_link(target.full_name)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     fill_in I18n.t("operations.users.index.search_label"), with: target.email_address
     click_button I18n.t("operations.users.index.search")
     expect(page).to have_link(target.full_name)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     fill_in I18n.t("operations.users.index.search_label"), with: "nobody@example.com"
     click_button I18n.t("operations.users.index.search")
     expect(page).to have_text(I18n.t("operations.users.index.no_match"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # Covers the lockout sentence + "Let them try again" control, then the
@@ -114,7 +114,7 @@ RSpec.describe "Operations area", type: :system do
     # hover unless told not to, and text-interactive over that highlight is
     # below AAA — so the row is audited hovered, not at rest.
     page.find("#ops-user-memberships li", match: :first).hover
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Clear-lockout control: no confirm on this form.
     click_button I18n.t("operations.users.show.clear_lockout")
@@ -124,20 +124,20 @@ RSpec.describe "Operations area", type: :system do
     # After each click the cursor rests wherever the reflow left it — often on
     # a membership row. That is a state a real visitor reaches too, so it is
     # scored, not parked.
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Suspend control: button_to with data-turbo-confirm on the form.
     accept_confirm(I18n.t("operations.users.show.suspend_confirm", name: target.full_name)) { click_button I18n.t("operations.users.show.suspend") }
     expect(page).to have_text(I18n.t("operations.users.suspensions.create.success"))
     expect(page).to have_text(I18n.t("operations.users.show.suspended"))
     expect(page).to have_button(I18n.t("operations.users.show.reinstate"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Reinstate control: no confirm on this form.
     click_button I18n.t("operations.users.show.reinstate")
     expect(page).to have_text(I18n.t("operations.users.suspensions.destroy.success"))
     expect(page).to have_button(I18n.t("operations.users.show.suspend"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # Covers the grant form and the revoke button.
@@ -147,13 +147,13 @@ RSpec.describe "Operations area", type: :system do
 
     visit operations_operatorships_path
     expect(page).to have_text(operator.full_name)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     fill_in I18n.t("operations.operatorships.index.grant_label"), with: grantee.email_address
     click_button I18n.t("operations.operatorships.index.grant")
     expect(page).to have_text(I18n.t("operations.operatorships.create.success"))
     expect(grantee.reload).to be_operator
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Revoke control: button_to with data-turbo-confirm on the form.
     # Two identically-labelled "Revoke" buttons now exist on the roster, so
@@ -165,7 +165,7 @@ RSpec.describe "Operations area", type: :system do
     end
     expect(page).to have_text(I18n.t("operations.operatorships.destroy.success"))
     expect(grantee.reload).not_to be_operator
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # 55 distinct workspaces mirrors spec/requests/operations/activity_logs_spec.rb's
@@ -179,20 +179,20 @@ RSpec.describe "Operations area", type: :system do
 
     visit operations_activity_logs_path
     expect(page).to have_css("nav.series-nav")
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Scoped to the pager: the footer's Rows links sit beside it and "25"
     # contains "2", which an unscoped substring match calls ambiguous.
     within("nav.series-nav") { click_link "2" }
     expect(page).to have_css('[aria-current="page"]', text: "2")
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   it "creates a workspace via the form, clean and its 422 error state, AAA in both themes" do
     sign_in_operator_via_form
 
     visit new_operations_workspace_path
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Malformed, not blank: forms render novalidate (#1117).
     fill_in I18n.t("operations.workspaces.new.name"), with: "New Co"
@@ -200,7 +200,7 @@ RSpec.describe "Operations area", type: :system do
     click_button I18n.t("operations.workspaces.new.submit")
     expect(page).to have_text(I18n.t("activerecord.errors.models.workspace.attributes.owner_email.invalid"))
     expect(Workspace.find_by(name: "New Co")).to be_nil
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # States the gate never reached: an operator's own page (the branch that
@@ -214,18 +214,18 @@ RSpec.describe "Operations area", type: :system do
     visit operations_user_path(fellow)
     expect(page).to have_link(I18n.t("operations.users.show.operator_access"))
     expect(page).to have_no_button(I18n.t("operations.users.show.suspend"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     page.current_window.resize_to(390, 1000)
     visit operations_workspaces_path
     expect(page).to have_text(I18n.t("operations.workspaces.index.empty"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     visit operations_operatorships_path
     expect(page).to have_text(fellow.full_name)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     visit operations_user_path(fellow)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 end

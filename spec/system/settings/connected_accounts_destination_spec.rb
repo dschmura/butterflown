@@ -19,8 +19,7 @@ RSpec.describe "Account Security destination", type: :system do
     sign_in_via_cookie(create(:user))
 
     visit settings_connected_accounts_path
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "passes axe-core at WCAG 2.2 AAA in both themes while offering a provider to connect" do
@@ -33,8 +32,7 @@ RSpec.describe "Account Security destination", type: :system do
     visit settings_connected_accounts_path
 
     expect(page).to have_button(I18n.t("settings.connected_accounts.index.connect_action", provider: "GitHub"))
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "passes axe-core at WCAG 2.2 AAA in both themes while a provider link waits to be confirmed" do

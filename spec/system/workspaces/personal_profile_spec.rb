@@ -49,9 +49,6 @@ RSpec.describe "Personal workspace Profile", type: :system do
     find("button:has(#workspace_logo_branding)").click
     expect(page).to have_css("#identity-picker-hub [role='radiogroup']", wait: 10)
 
-    expect(axe_clean_in_both_themes?).to(
-      be(true),
-      axe_violations_in_both_themes.join("\n")
-    )
+    expect_aaa_in_both_themes
   end
 end

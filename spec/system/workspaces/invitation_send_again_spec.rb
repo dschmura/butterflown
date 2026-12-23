@@ -12,8 +12,7 @@ RSpec.describe "Sending an invitation again from the invite form", type: :system
     click_button I18n.t("workspaces.invitations.new.submit")
 
     expect(page).to have_css("[data-slot='already-invited']", focused: true)
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations on the confirm step: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
 
     click_button I18n.t("workspaces.invitations.confirm.include", count: 1)
 

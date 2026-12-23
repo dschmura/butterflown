@@ -40,6 +40,6 @@ RSpec.describe "Axe audit waits for Turbo", type: :system do
 
     mark_document_busy_for(400)
 
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 end

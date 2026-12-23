@@ -16,7 +16,6 @@ RSpec.describe "A page with two file slot forms", type: :system do
     expect(page).to have_button("#{I18n.t('stored_files.slot_field.submit')} Upload a picture")
     expect(page).to have_button("#{I18n.t('stored_files.slot_field.submit')} Upload a recording")
     axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

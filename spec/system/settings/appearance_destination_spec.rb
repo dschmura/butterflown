@@ -19,7 +19,6 @@ RSpec.describe "Account Appearance destination", type: :system do
     sign_in_via_cookie(create(:user))
 
     visit edit_settings_theme_preference_path
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

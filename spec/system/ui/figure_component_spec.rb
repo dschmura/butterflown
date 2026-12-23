@@ -32,9 +32,6 @@ RSpec.describe "Figure component accessibility", type: :system do
 
   def audit_figure
     scope = [ "figure" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 end

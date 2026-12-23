@@ -18,15 +18,13 @@ RSpec.describe "Toast containers — axe landmark audit", type: :system do
     create(:membership, :owner, user: user, workspace: workspace)
     sign_in_via_form(user)
 
-    expect(axe_clean_in_both_themes?).to be(true),
-      "violations with a live toast: #{axe_violations_in_both_themes.join("\n")}"
+    expect_aaa_in_both_themes
   end
 
   it "empty toast containers are axe-clean, chrome included (both themes)" do
     visit "/docs"
     expect(page).to have_css("#toast-pills", visible: :all)
 
-    expect(axe_clean_in_both_themes?).to be(true),
-      "violations with empty containers: #{axe_violations_in_both_themes.join("\n")}"
+    expect_aaa_in_both_themes
   end
 end
