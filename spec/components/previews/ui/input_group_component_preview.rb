@@ -25,6 +25,8 @@ module UI
   class InputGroupComponentPreview < ViewComponent::Preview
     include UIHelper
 
+    # @!group Examples
+
     # A currency sign and code, both read with the field.
     def default
     end
@@ -44,5 +46,18 @@ module UI
     # The border and control fade. The added text stays easy to read.
     def disabled
     end
+
+    # @!endgroup
+
+    # @!group Reference
+
+    # ## Don't — text that is not linked
+    #
+    # Without `g.input_attrs`, a screen reader says "Weight" and never says "kg".
+    # @label Don't · unlinked text
+    def dont_skip_input_attrs
+    end
+
+    # @!endgroup
   end
 end
