@@ -17,6 +17,14 @@ export default class extends Controller {
     if (this.closeTimer) clearTimeout(this.closeTimer)
   }
 
+  // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
+  panelTargetConnected(panel) {
+    topLayer.disable(panel)
+    panel.hidden = true
+    this.openValue = false
+    if (this.hasTriggerTarget) this.triggerTarget.setAttribute("aria-expanded", "false")
+  }
+
   toggle(event) {
     event.preventDefault()
     this.openValue ? this.close() : this.open({ focus: false })
