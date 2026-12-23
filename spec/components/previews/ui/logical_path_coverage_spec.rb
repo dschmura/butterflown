@@ -21,6 +21,7 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "date_picker" => "Forms & Inputs", "timepicker" => "Forms & Inputs", "calendar" => "Forms & Inputs",
     "rating_input" => "Forms & Inputs", "floating_label" => "Forms & Inputs", "label" => "Forms & Inputs",
     "form_field" => "Forms & Inputs", "form_draft" => "Forms & Inputs",
+    "fieldset" => "Forms & Inputs",
     "form_builder" => "Forms & Inputs", "error_summary" => "Forms & Inputs", "copy" => "Forms & Inputs",
     "field_group" => "Forms & Inputs",
     "chip_group" => "Forms & Inputs",
