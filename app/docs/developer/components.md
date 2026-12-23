@@ -21,7 +21,7 @@ The ergonomic entry point is the `ui` helper:
 
 ```erb
 <%= ui :button, "Save changes", variant: :solid, tone: :primary %>
-<%= ui :dialog, title: "Edit profile" do |d| %>
+<%= ui :dialog, id: "edit-profile", title: "Edit profile" do |d| %>
   <% d.with_trigger { tag.button("Open", type: "button") } %>
   Body content
 <% end %>
@@ -39,7 +39,7 @@ for you. Reach for it before `ui`:
 | Need | Use | Renders |
 |---|---|---|
 | Form field | `f.text_field :email` / `f.text_area` / `f.file_field` (`TailwindFormBuilder`) | `UI::Input` / `Textarea` / `FileInput` **with** label, help, error, ARIA |
-| Modal | `render "shared/modal", title: "…" do … end` | `UI::DialogComponent` + the `modal` Stimulus controller |
+| Modal | `render "shared/modal", id: "…", title: "…" do … end` | `UI::DialogComponent` + the `modal` Stimulus controller |
 | User avatar | `avatar_for(user, size: :md)` | `UI::AvatarComponent` (handles upload / gravatar / initials / hue) |
 
 Use `ui :input` / `ui :dialog` / `ui :avatar` directly only for standalone cases outside those

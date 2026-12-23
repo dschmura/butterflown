@@ -245,10 +245,12 @@ Uses the native `<dialog>` element with a Stimulus controller for open/close man
 ### Usage
 
 ```erb
-<%= render "shared/modal", title: "Confirm action", size: :md do %>
+<%= render "shared/modal", id: "confirm-action", title: "Confirm action", size: :md do %>
   <p>Modal content here.</p>
 <% end %>
 ```
+
+The `id` keeps the dialog open when [the page refreshes itself](/docs/developer/form-drafts#refreshes-while-something-is-open).
 
 ### Sizes
 
