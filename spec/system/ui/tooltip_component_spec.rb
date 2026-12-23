@@ -30,10 +30,7 @@ RSpec.describe "Tooltip component accessibility", type: :system do
     expect(opacity.call).to eq("1")
 
     scope = [ "##{bubble_id}" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "dismisses on Escape without moving focus (WCAG 1.4.13)" do

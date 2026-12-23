@@ -80,10 +80,7 @@ RSpec.describe "Rating input component accessibility and behavior", type: :syste
       expect(filled_count).to eq(3), "expected 3 server-rendered filled stars"
 
       scope = [ "[role='group'][data-controller='rating']" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 
