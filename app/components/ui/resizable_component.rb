@@ -16,7 +16,8 @@ module UI
 
     PANEL_CLS   = "overflow-auto"
 
-    HANDLE_CLS  = "group relative flex items-center justify-center focus-ring bg-transparent " \
+    # The outline is drawn inside the handle, where the wrapper can't clip it.
+    HANDLE_CLS  = "group relative flex items-center justify-center focus-ring focus-visible:-outline-offset-2 bg-transparent " \
                   "before:absolute before:bg-border hover:before:bg-interactive-focus before:transition-colors " \
                   "data-[direction=horizontal]:w-11 data-[direction=horizontal]:cursor-col-resize " \
                   "data-[direction=horizontal]:before:inset-y-0 data-[direction=horizontal]:before:left-1/2 " \
