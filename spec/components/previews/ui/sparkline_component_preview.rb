@@ -19,7 +19,7 @@ module UI
   #   already does.
   #
   # ## Related
-  # `chart`
+  # `chart` · `stat`
   # @logical_path Data Display
   class SparklineComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -28,6 +28,18 @@ module UI
 
     # On its own, so the label states the trend.
     def default
+    end
+
+    # The text gives the numbers, so the line needs no label.
+    def beside_text
+    end
+
+    # Size and color come from `class:`.
+    def sized_and_colored
+    end
+
+    # One value and equal values both draw a flat line.
+    def few_values
     end
 
     # @!endgroup

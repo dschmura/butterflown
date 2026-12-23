@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Sparkline component accessibility", type: :system do
-  %w[default].each do |scenario|
+  %w[default beside_text few_values sized_and_colored].each do |scenario|
     it "#{scenario} passes AAA in both themes" do
       visit "/rails/view_components/ui/sparkline_component/#{scenario}"
 
