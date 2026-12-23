@@ -1,0 +1,12 @@
+<div class="max-w-md">
+  <%= ui :fieldset, legend: "Billing address", hint: "Same as the delivery address.", disabled: true do %>
+    <%= ui :field_group do %>
+      <%= ui :form_field, label: "Street", id: "billing_street" do |f| %>
+        <%= ui :input, name: "billing[street]", **f.input_attrs %>
+      <% end %>
+      <%= ui :form_field, label: "City", id: "billing_city" do |f| %>
+        <%= ui :input, name: "billing[city]", **f.input_attrs %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
