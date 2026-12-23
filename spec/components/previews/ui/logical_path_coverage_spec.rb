@@ -35,6 +35,7 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "indicator" => "Feedback & Status", "stepper" => "Feedback & Status",
     "empty_state" => "Feedback & Status",
     "card" => "Data Display", "list_group" => "Data Display", "data_table" => "Data Display",
+    "metadata_list" => "Data Display",
     "timeline" => "Data Display", "accordion" => "Data Display", "collapsible" => "Data Display",
     "chat_bubble" => "Data Display", "avatar" => "Data Display", "kbd" => "Data Display",
     "rating" => "Data Display", "chart" => "Data Display",
