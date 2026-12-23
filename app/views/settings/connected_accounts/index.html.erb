@@ -91,6 +91,7 @@
               </button>
 
               <%= render "shared/confirm_dialog",
+                    id: dom_id(authentication, :disconnect),
                     title: t("settings.connected_accounts.index.disconnect_title", provider: authentication.display_provider),
                     message: t("settings.connected_accounts.index.disconnect_message", provider: authentication.display_provider, email: authentication.email),
                     confirm_text: t("settings.connected_accounts.index.disconnect"),

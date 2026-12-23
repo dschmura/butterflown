@@ -55,6 +55,7 @@
                 <%= t("settings.passkeys.index.remove_button") %>
               </button>
               <%= render "shared/confirm_dialog",
+                        id: dom_id(passkey, :remove),
                         title: t("settings.passkeys.index.remove_title", nickname: passkey.nickname),
                         message: t("settings.passkeys.index.remove_message"),
                         confirm_text: t("settings.passkeys.index.remove_button"),
