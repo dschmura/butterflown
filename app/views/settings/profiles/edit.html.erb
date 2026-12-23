@@ -25,7 +25,7 @@
       </button>
     </div>
 
-    <%= render "shared/modal", title: t("identity_picker.choose_profile_picture"), size: :lg do %>
+    <%= render "shared/modal", id: dom_id(@user, :avatar_picker), title: t("identity_picker.choose_profile_picture"), size: :lg do %>
       <%= render "shared/identity_picker",
             model: @user,
             form_url: settings_avatar_path,
