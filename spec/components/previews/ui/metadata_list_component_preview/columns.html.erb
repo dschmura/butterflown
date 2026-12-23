@@ -1,0 +1,7 @@
+<%= ui :metadata_list, columns: 3 do |list| %>
+  <% list.with_item(label: "Owner") { "Robin Example" } %>
+  <% list.with_item(label: "Status") { "Active" } %>
+  <% list.with_item(label: "Seats") { 12 } %>
+  <% list.with_item(label: "Started") { "March 3" } %>
+  <% list.with_item(label: "Closed on") %>
+<% end %>
