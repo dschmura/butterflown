@@ -2,6 +2,6 @@
 
 <p><%= t("notification_mailer.sign_in_from_new_device.greeting", name: @recipient.first_name) %></p>
 
-<p><%= t("notification_mailer.sign_in_from_new_device.body", os: @os) %></p>
+<p><%= t("notification_mailer.sign_in_from_new_device.body", os: @device) %></p>
 
 <p><%= link_to t("notification_mailer.sign_in_from_new_device.action"), @account_url %></p>
