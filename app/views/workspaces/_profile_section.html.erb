@@ -33,7 +33,7 @@
           <%= render "workspaces/logo_branding", workspace: workspace %>
         </button>
 
-        <%= render "shared/modal", title: t("identity_picker.choose_workspace_logo"), size: :lg do %>
+        <%= render "shared/modal", id: dom_id(workspace, :logo_picker), title: t("identity_picker.choose_workspace_logo"), size: :lg do %>
           <%= render "shared/identity_picker",
                 model: workspace,
                 form_url: workspace_path(workspace),
