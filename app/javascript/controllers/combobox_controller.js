@@ -11,20 +11,39 @@ import * as topLayer from "overlays/top_layer"
 export default class extends Controller {
   static targets = ["input", "hidden", "panel", "list", "option", "empty", "status"]
 
-  connect() {
+  initialize() {
     this._optionId = 0
+    this._prepareForMorph = this._prepareForMorph.bind(this)
+    this._keepTypedText = this._keepTypedText.bind(this)
+    this._redraw = this._redraw.bind(this)
+  }
+
+  connect() {
     this._tagOptions()
     this._syncSelected()
+    this.element.addEventListener("turbo:before-morph-element", this._prepareForMorph)
+    this.element.addEventListener("turbo:before-morph-attribute", this._keepTypedText)
+    this.element.addEventListener("turbo:morph-element", this._redraw)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("turbo:before-morph-element", this._prepareForMorph)
+    this.element.removeEventListener("turbo:before-morph-attribute", this._keepTypedText)
+    this.element.removeEventListener("turbo:morph-element", this._redraw)
   }
 
   open() {
+    this._showPanel()
+    this.filter()
+  }
+
+  _showPanel() {
     this.panelTarget.hidden = false
     // No-op unless anchor-positioned (`position: fixed`); top_layer.js refuses the
     // pre-Baseline `absolute` fallback, where promotion would tear the panel off-screen.
     topLayer.enable(this.panelTarget)
     topLayer.show(this.panelTarget)
     this.inputTarget.setAttribute("aria-expanded", "true")
-    this.filter()
   }
 
   close() {
@@ -33,8 +52,7 @@ export default class extends Controller {
     this.panelTarget.hidden = true
     this.inputTarget.setAttribute("aria-expanded", "false")
     this._setActive(null)
-    const selected = this.optionTargets.find(o => o.dataset.comboboxValue === this.hiddenTarget.value)
-    this.inputTarget.value = selected ? selected.dataset.comboboxLabel : ""
+    this._showChosenLabel()
   }
 
   filter() {
@@ -148,6 +166,52 @@ export default class extends Controller {
 
   keepFocus(event) {
     event.preventDefault()
+  }
+
+  _prepareForMorph(event) {
+    if (!event.detail.newElement) return // removed, not morphed
+
+    if (event.target === this.element) {
+      this._openBeforeMorph = !this.panelTarget.hidden
+      this._activeBeforeMorph = this.optionTargets.find(o => o.id === this.activeId)?.dataset.comboboxValue
+    }
+    // The server sends the count empty. Clearing and refilling it would read it out again.
+    if (this.hasStatusTarget && event.target === this.statusTarget) event.preventDefault()
+  }
+
+  // While the list is open the input holds a search, not the choice the server knows about.
+  _keepTypedText(event) {
+    if (event.target === this.inputTarget && event.detail.attributeName === "value" && this._openBeforeMorph) {
+      event.preventDefault()
+    }
+  }
+
+  _redraw({ target, detail: { newElement } }) {
+    if (target !== this.element) return
+
+    this._tagOptions()
+    // A guard can keep a choice the server no longer offers.
+    if (!this._chosenOption) {
+      this.hiddenTarget.value = newElement.querySelector("[data-combobox-target=hidden]")?.value ?? ""
+    }
+    this._syncSelected()
+
+    if (this._openBeforeMorph) {
+      this._showPanel()
+      this.filter()
+      const active = this.optionTargets.find(o => !o.hidden && o.dataset.comboboxValue === this._activeBeforeMorph)
+      if (active) this._setActive(active)
+    } else {
+      this.close()
+    }
+  }
+
+  get _chosenOption() {
+    return this.optionTargets.find(o => o.dataset.comboboxValue === this.hiddenTarget.value)
+  }
+
+  _showChosenLabel() {
+    this.inputTarget.value = this._chosenOption?.dataset.comboboxLabel ?? ""
   }
 
   // Promote options to stable ids so aria-activedescendant can reference them
