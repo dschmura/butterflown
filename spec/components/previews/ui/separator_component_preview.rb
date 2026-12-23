@@ -9,6 +9,7 @@ module UI
   # ## Use when
   # - You need a visual rule between sections, list items, or toolbar groups.
   # - The divide carries meaning — pass `decorative: false` so it is announced.
+  # - Two choices sit one above the other — pass `label: "or"`.
   #
   # ## Don't use when
   # - A meaningful grouping boundary is left decorative — screen-reader users then
@@ -34,6 +35,10 @@ module UI
 
     # Semantic — announced to assistive tech as a real boundary.
     def semantic
+    end
+
+    # Text between two lines. A screen reader reads the text; the lines are decorative.
+    def with_label
     end
 
     # @!endgroup
