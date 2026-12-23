@@ -59,8 +59,7 @@ RSpec.describe "Workspace settings danger zone", type: :system do
       click_button I18n.t("workspaces.archive.trigger")
 
       expect(page).to have_css("dialog[open]")
-      expect(axe_clean_in_both_themes?(aaa_only)).to be(true),
-        "Accessibility violations:\n#{axe_violations_in_both_themes(aaa_only).join("\n")}"
+      expect_aaa_in_both_themes(aaa_only)
     end
 
     it "passes axe AAA with the delete dialog open, both themes" do
@@ -71,8 +70,7 @@ RSpec.describe "Workspace settings danger zone", type: :system do
       click_button I18n.t("workspaces.destroy.trigger")
 
       expect(page).to have_css("dialog[open]")
-      expect(axe_clean_in_both_themes?(aaa_only)).to be(true),
-        "Accessibility violations:\n#{axe_violations_in_both_themes(aaa_only).join("\n")}"
+      expect_aaa_in_both_themes(aaa_only)
     end
   end
 

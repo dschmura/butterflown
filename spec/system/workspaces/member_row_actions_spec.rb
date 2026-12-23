@@ -40,8 +40,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     expect(page).to have_css("dialog[open]", text: I18n.t("workspaces.members.deactivate_dialog.message",
                                                            name: member_membership.user.full_name,
                                                            workspace_name: member_membership.workspace.name))
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations with the Deactivate dialog open: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
 
     within("dialog[open]") { click_button I18n.t("modals.cancel") }
 
@@ -65,9 +64,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     page.execute_script(
       "document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())"
     )
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations on the restored members page: " \
-      "#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "shows the reactivated notice after Reactivate" do
