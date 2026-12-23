@@ -1,0 +1,12 @@
+<%# ✗ The text is not linked to the fields. Use fieldset with legend: "Delivery address". %>
+<div class="max-w-md">
+  <p class="mb-3 font-semibold text-text-heading">Delivery address</p>
+  <%= ui :field_group do %>
+    <%= ui :form_field, label: "Street", id: "order_street" do |f| %>
+      <%= ui :input, name: "order[street]", **f.input_attrs %>
+    <% end %>
+    <%= ui :form_field, label: "City", id: "order_city" do |f| %>
+      <%= ui :input, name: "order[city]", **f.input_attrs %>
+    <% end %>
+  <% end %>
+</div>

@@ -69,8 +69,12 @@ en:
     input_otp:
       label: "One-time passcode"
       digit: "Digit %{index} of %{total}"
+    link:
+      new_tab: "(opens in a new tab)"
     navigation_menu:
       nav_label: "Main"
+    meter:
+      readout: "%{value} of %{max}"
     qr_code:
       label: "QR code"
     rating:
