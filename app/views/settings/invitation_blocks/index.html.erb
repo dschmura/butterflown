@@ -27,6 +27,7 @@
               </button>
               <%# Not the partial's :danger default: this undoes a block. %>
               <%= render "shared/confirm_dialog",
+                        id: dom_id(block, :allow),
                         title: t("settings.invitation_blocks.index.allow_title", sender: sender),
                         message: t("settings.invitation_blocks.index.allow_message"),
                         confirm_text: t("settings.invitation_blocks.index.allow_button"),
