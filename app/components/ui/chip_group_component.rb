@@ -96,7 +96,7 @@ module UI
     def chip(item)
       id = chip_id(item[:value])
       content_tag(:label, for: id, class: CHIP) do
-        safe_join([ chip_input(item, id), chip_text(item) ])
+        safe_join([ chip_input(item, id), content_tag(:span, item[:label]) ])
       end
     end
 
@@ -104,11 +104,8 @@ module UI
       attrs = { type: "checkbox", id: id, name: @name, value: item[:value], class: "sr-only" }
       attrs[:checked] = true if item[:checked]
       attrs[:disabled] = true if item[:disabled]
+      attrs["aria-label"] = item[:aria_label] if item[:aria_label].present?
       tag.input(**attrs)
-    end
-
-    def chip_text(item)
-      content_tag(:span, item[:label], "aria-label": item[:aria_label].presence)
     end
   end
 end
