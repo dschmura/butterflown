@@ -126,17 +126,24 @@ class ApplicationController < ActionController::Base
       # refusal at any other path still lands on the workspace.
       request.path == workspace_home ? workspaces_path : workspace_home
     else
-      # url_from filters cross-origin referers (SEC-10): a forged Referer must
-      # fall back to root, not make the error handler raise UnsafeRedirectError.
-      url_from(request.referer) || root_path
+      previous_page_or_root
     end
     redirect_to(destination, alert: t("errors.not_authorized"))
+  end
+
+  # A page refreshing itself names its own address as the referer, and going back there would loop.
+  # url_from drops an address on another site, which redirect_to would refuse with an error (SEC-10).
+  def previous_page_or_root
+    previous_page = url_from(request.referer)
+    return root_path if previous_page.nil? || (request.get? && previous_page == request.original_url)
+
+    previous_page
   end
 
   def record_not_found
     respond_to do |format|
       format.turbo_stream { render turbo_stream: error_toast(t("errors.not_found")), status: :not_found }
-      format.html { redirect_to(url_from(request.referer) || root_path, alert: t("errors.not_found")) }
+      format.html { redirect_to(previous_page_or_root, alert: t("errors.not_found")) }
       format.json { render json: { error: t("errors.not_found") }, status: :not_found }
       format.any { head :not_found }
     end
