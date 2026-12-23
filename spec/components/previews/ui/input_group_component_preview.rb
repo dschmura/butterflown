@@ -29,6 +29,18 @@ module UI
     def default
     end
 
+    # A decorative icon before a select.
+    def with_icon
+    end
+
+    # A button after the control. It shows its own focus outline.
+    def with_button
+    end
+
+    # The field's error reaches the group and the control.
+    def with_error
+    end
+
     # The border and control fade. The added text stays easy to read.
     def disabled
     end
