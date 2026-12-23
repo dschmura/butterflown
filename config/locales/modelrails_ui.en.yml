@@ -70,6 +70,8 @@ en:
       new_tab: "(opens in a new tab)"
     navigation_menu:
       nav_label: "Main"
+    meter:
+      readout: "%{value} of %{max}"
     qr_code:
       label: "QR code"
     rating:
