@@ -51,6 +51,22 @@ RSpec.describe "Workspace settings danger zone", type: :system do
       expect(workspace.reload).to be_discarded
     end
 
+    it "stays open when a colleague renames the workspace, and asks for the new name" do
+      workspace = acme
+      type_the_name_of(workspace)
+      expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
+
+      workspace.update!(name: "Acme Collective")
+
+      within("dialog:modal") do
+        new_name = I18n.t("modals.confirm_input_label", name: "Acme Collective")
+        expect(page).to have_field(new_name, with: "Acme Inc", wait: 15)
+        expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: true)
+        fill_in new_name, with: "Acme Collective"
+        expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: false)
+      end
+    end
+
     it "passes axe AAA with the archive dialog open, both themes" do
       workspace = acme
       sign_in_member(workspace, :owner)
