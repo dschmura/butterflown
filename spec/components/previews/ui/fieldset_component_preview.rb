@@ -19,7 +19,7 @@ module UI
   #   Turn off rich-text editors and links in a disabled fieldset yourself.
   #
   # ## Related
-  # `form_field` · `radio_group` · `separator`
+  # `field_group` · `form_field` · `radio_group` · `separator`
   # @logical_path Forms & Inputs
   class FieldsetComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -28,6 +28,19 @@ module UI
 
     # A legend and a hint over two fields.
     def default
+    end
+
+    # A problem with the group as a whole. The error follows the hint.
+    def with_error
+    end
+
+    # The browser disables every native form control inside. It does not reach
+    # rich-text editors or links, so turn those off yourself.
+    def disabled
+    end
+
+    # `legend_size: :label` matches a field's label, for a group that reads as one field.
+    def label_size
     end
 
     # @!endgroup
