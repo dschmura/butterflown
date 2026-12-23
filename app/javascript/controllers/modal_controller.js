@@ -8,6 +8,14 @@ export default class extends Controller {
     leaveTransform: { type: String, default: "scale(0.95)" }
   }
 
+  initialize() {
+    this.handleCancel = this.handleCancel.bind(this)
+    this.handleClick = this.handleClick.bind(this)
+    this.keepOpen = this.keepOpen.bind(this)
+    this.closeAfterSave = this.closeAfterSave.bind(this)
+    this.closeTimer = null
+  }
+
   connect() {
     // Neutralize the panel's class-supplied scale on every path — TW4
     // compiles scale-95 to the separate scale: property, which composes with
@@ -16,32 +24,43 @@ export default class extends Controller {
     if (this.hasPanelTarget) this.panelTarget.style.scale = "1"
 
     this.prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    this.handleCancel = this.handleCancel.bind(this)
-    this.handleClick = this.handleClick.bind(this)
-    this.closeTimer = null
+    this.element.addEventListener("turbo:before-morph-attribute", this.keepOpen)
+    this.element.addEventListener("turbo:submit-end", this.closeAfterSave)
 
-    this.dialogTarget.addEventListener("cancel", this.handleCancel)
-    this.dialogTarget.addEventListener("click", this.handleClick)
-
-    if (this.openValue) {
+    // Once: a refresh can reconnect a dialog the visitor has already closed.
+    if (this.openValue && !this.openedOnConnect) {
+      this.openedOnConnect = true
       this.open()
     }
   }
 
   disconnect() {
-    this.dialogTarget.removeEventListener("cancel", this.handleCancel)
-    this.dialogTarget.removeEventListener("click", this.handleClick)
+    this.element.removeEventListener("turbo:before-morph-attribute", this.keepOpen)
+    this.element.removeEventListener("turbo:submit-end", this.closeAfterSave)
+  }
 
-    if (this.closeTimer) {
-      clearTimeout(this.closeTimer)
-      this.closeTimer = null
+  dialogTargetConnected(dialog) {
+    dialog.addEventListener("cancel", this.handleCancel)
+    dialog.addEventListener("click", this.handleClick)
+
+    // Moving an open dialog drops it from the top layer but leaves `open` on it.
+    if (this.previouslyFocused && dialog.open && !dialog.matches(":modal")) {
+      dialog.close()
+      dialog.showModal()
     }
+  }
 
-    if (this.dialogTarget.open) {
-      // A dialog torn out of the DOM while open (Turbo replaced the page or a
-      // stream removed the row) closes with NO native focus restore — restore
-      // explicitly or focus silently lands on <body>.
-      this.dialogTarget.close()
+  dialogTargetDisconnected(dialog) {
+    dialog.removeEventListener("cancel", this.handleCancel)
+    dialog.removeEventListener("click", this.handleClick)
+    if (dialog.isConnected) return // moved, not removed
+
+    clearTimeout(this.closeTimer)
+    this.closeTimer = null
+
+    // A dialog torn out of the DOM while open closes with no native focus restore.
+    if (dialog.open) {
+      dialog.close()
       this.restoreFocus()
     }
   }
@@ -58,6 +77,8 @@ export default class extends Controller {
   }
 
   close() {
+    if (this.closeTimer) return
+
     this.animateOut(() => {
       if (this.dialogTarget.open) {
         this.dialogTarget.close()
@@ -89,6 +110,27 @@ export default class extends Controller {
 
   // Private
 
+  // The server doesn't know the dialog is open, so a morph would take away `open` and the
+  // panel's inline styles. The browser would still hold the page inert behind nothing.
+  keepOpen(event) {
+    if (!this.hasDialogTarget || !this.dialogTarget.open) return
+
+    const { target, detail: { attributeName } } = event
+    if ((target === this.dialogTarget && attributeName === "open") ||
+        (this.hasPanelTarget && target === this.panelTarget && attributeName === "style")) {
+      event.preventDefault()
+    }
+  }
+
+  // A save that redirects the page is finished with its dialog.
+  // One answered inside a frame, or by a stream, leaves the page where it was.
+  closeAfterSave({ target, detail: { fetchResponse, formSubmission } }) {
+    if (!fetchResponse?.redirected || formSubmission.fetchRequest.headers["Turbo-Frame"]) return
+    if (fetchResponse.contentType?.startsWith("text/vnd.turbo-stream.html")) return
+
+    if (this.dialogTarget.open && this.dialogTarget.contains(target)) this.close()
+  }
+
   handleCancel(event) {
     event.preventDefault()
     try {
@@ -105,22 +147,23 @@ export default class extends Controller {
   }
 
   animateIn() {
-    this.panelTarget.style.scale = "1"
+    const panel = this.panelTarget
+    panel.style.scale = "1"
     if (this.prefersReducedMotion) {
-      this.panelTarget.style.opacity = "1"
-      this.panelTarget.style.transform = this.enterTransformValue
+      panel.style.opacity = "1"
+      panel.style.transform = this.enterTransformValue
       document.dispatchEvent(new CustomEvent("modal:opened"))
       return
     }
 
-    this.panelTarget.style.opacity = "0"
-    this.panelTarget.style.transform = this.leaveTransformValue
+    panel.style.opacity = "0"
+    panel.style.transform = this.leaveTransformValue
     requestAnimationFrame(() => {
       const duration = getComputedStyle(document.documentElement)
         .getPropertyValue("--modal-animation-duration").trim() || "200ms"
-      this.panelTarget.style.transition = `opacity ${duration} ease-out, transform ${duration} ease-out`
-      this.panelTarget.style.opacity = "1"
-      this.panelTarget.style.transform = this.enterTransformValue
+      panel.style.transition = `opacity ${duration} ease-out, transform ${duration} ease-out`
+      panel.style.opacity = "1"
+      panel.style.transform = this.enterTransformValue
 
       const ms = parseInt(duration, 10) || 200
       setTimeout(() => {

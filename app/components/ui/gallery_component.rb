@@ -46,7 +46,7 @@ module UI
       grid_attrs.merge!(@html_attrs)
 
       content_tag(:div, **grid_attrs) do
-        body = safe_join(images.map { |img| cell(img) })
+        body = safe_join(images.each_with_index.map { |img, index| cell(img, index) })
         @lightbox ? safe_join([ body, lightbox_dialog ]) : body
       end
     end
@@ -63,13 +63,13 @@ module UI
       end
     end
 
-    def cell(img)
+    def cell(img, index)
       return plain_cell(img) unless @lightbox
 
       content_tag(:button, type: "button",
         class: cn(TRIGGER_CLS, @aspect),
         "aria-label": t("ui.gallery.enlarge", alt: img.alt, default: "Enlarge %{alt}"),
-        data: { action: "gallery#open modal#open",
+        data: { action: "gallery#open modal#open", gallery_index_param: index,
                 gallery_src_param: img.src, gallery_alt_param: img.alt }) do
         caption_wrap(img)
       end
