@@ -31,6 +31,19 @@ module UI
     def default
     end
 
+    # Opens a new tab. An icon shows it, and screen readers hear
+    # "(opens in a new tab)".
+    def external
+    end
+
+    # The page the reader is on now.
+    def current
+    end
+
+    # A link on its own line gets a 44px box from `class:`.
+    def standalone
+    end
+
     # @!endgroup
 
     # @!group Reference
