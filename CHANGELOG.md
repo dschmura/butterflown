@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.22-2
+
+### Fixed
+
+- A half-filled form or document keeps what you typed when someone else changes the workspace, instead of going blank.
+
 ## v2026.12.22
 
 ### Fixed

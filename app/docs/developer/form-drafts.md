@@ -48,6 +48,14 @@ One thing to watch on a form with an editor:
 
 - **Mark hidden routing fields `data-form-draft-ignore`.** A hidden field with no visible sibling (a `type` discriminator carried from the URL, say) downgrades every restore to the partial announcement — telling the user content was left behind when the editor was in fact refilled.
 
+## Refreshes while someone types
+
+A change by one member refreshes every open page in the workspace. From the first change to a form until it's sent, `app/javascript/unsaved_forms.js` keeps that form as it is and lets the rest of the page update. This covers every form, with or without a draft, including the rich text editor and pickers, and needs no markup.
+
+- **After it's sent,** the form takes the server's answer again. If the request never reached the server, the words stay.
+- **Until then,** the form doesn't show changes someone else saves to the same record, and the last save wins.
+- **In your own controller,** `hasUnsavedChanges(form)` from `unsaved_forms` says whether a form is being kept. Setting a field from JavaScript counts only if you dispatch `input` or `change` on it.
+
 ## Security posture
 
 Encryption protects drafts at rest on the device; it does not protect a live session from XSS — CSP and output escaping do.

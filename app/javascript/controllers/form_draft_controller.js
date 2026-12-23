@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { hasUnsavedChanges } from "unsaved_forms"
 
 // ---------- pure helpers (exported for the app's draft_harness page) ----------
 
@@ -134,7 +135,7 @@ export default class extends Controller {
     this.boundFlush = this.flush.bind(this)
     this.boundVisibility = this.onVisibilityChange.bind(this)
     this.boundBeforeCache = this.onBeforeCache.bind(this)
-    this.boundMorph = this.evaluateReveal.bind(this)
+    this.boundMorph = this.onMorph.bind(this)
     window.addEventListener("storage", this.boundStorage)
     document.addEventListener("turbo:before-visit", this.boundFlush)
     document.addEventListener("visibilitychange", this.boundVisibility)
@@ -278,6 +279,11 @@ export default class extends Controller {
 
   onVisibilityChange() {
     if (document.visibilityState === "hidden") this.flush()
+  }
+
+  // A form kept through the refresh still shows what its draft holds.
+  onMorph() {
+    if (!hasUnsavedChanges(this.element)) this.evaluateReveal()
   }
 
   onBeforeCache() {
