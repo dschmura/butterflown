@@ -5,39 +5,35 @@ module UI
   # Usage, options and the accessibility contract: docs/components/switch.md in the
   # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class SwitchComponent < ApplicationComponent
-    # The OUTER <label for=@id> is the >=44px click target (AAA 2.5.5): a transparent
-    # flex box that centers the smaller visual switch, so the hit area grows without
-    # enlarging the graphic. The `for` association toggles the input regardless of DOM
-    # nesting. has-[:disabled]: is a cosmetic cursor nicety (the label is an ancestor,
-    # not a peer, so peer-* can't reach it — the real peer-disabled: hooks live on TRACK).
-    TARGET  = "relative inline-flex min-h-input min-w-11 shrink-0 cursor-pointer items-center justify-center " \
-              "has-[:disabled]:cursor-not-allowed"
-    # WRAPPER keeps the original switch size; the input + TRACK + THUMB are siblings
-    # inside it so the input is the `peer` and TRACK/THUMB are its LATER SIBLINGS —
-    # the only DOM order in which Tailwind peer-* (`.peer:checked ~ .x`) matches.
+    ROW = "inline-flex items-center gap-2"
+    LABEL = "cursor-pointer has-[:disabled]:cursor-not-allowed"
+    TEXT = "text-sm font-medium leading-none"
+    TARGET = "inline-flex min-h-input min-w-11 shrink-0 items-center justify-center"
+    # The input itself is the 44px target, so a switch without `label:` needs no empty
+    # <label> to be clickable: that label would compete with the one naming it (#281).
+    INPUT = "peer absolute top-1/2 left-1/2 min-h-input min-w-11 -translate-1/2 " \
+            "cursor-pointer appearance-none border-0 bg-transparent bg-none shadow-none " \
+            "focus-visible:[outline:2px_solid_transparent] forced-colors:focus-visible:outline-none disabled:cursor-not-allowed"
+    # INPUT, TRACK and THUMB stay siblings in that order: Tailwind's peer-* only reaches later siblings.
     WRAPPER = "relative inline-flex h-[1.15rem] w-8 shrink-0"
-    # Focus is the peer-projected EXCEPTION to the `focus-ring` utility: the real input is
-    # `sr-only`, so the AAA outline must render on the TRACK when the peer is focus-visible.
-    # `focus-ring` bakes `:focus-visible` into its own selector and can't be peer-projected,
-    # so we emit the same `outline: 2px solid var(--color-interactive-focus)` via an arbitrary
-    # property under `peer-focus-visible:` (a utility class here would be a phantom — no CSS).
-    # Off-state presence: bg-surface-sunken barely separates from a raised
-    # card in either theme, so the unchecked track carries a real border
-    # (transparent again once checked — the interactive fill needs no edge).
-    # peer-aria-invalid thickens the track's own border rather than adding a
-    # ring: a box-shadow ring is not painted in forced-colors mode, and a colour
-    # swap alone is invisible there too, since the system repaints every border
-    # the same (modelrails_ui #258).
+    # Forced colors would paint the track and the thumb alike, so each state names system colors.
+    TRACK_FORCED = "forced-colors:peer-checked:bg-[Highlight] " \
+                   "forced-colors:peer-disabled:border-[GrayText] forced-colors:peer-disabled:opacity-100 " \
+                   "forced-colors:peer-checked:peer-disabled:bg-[GrayText]"
+    THUMB_FORCED = "forced-colors:bg-[CanvasText] forced-colors:peer-checked:bg-[HighlightText] " \
+                   "forced-colors:peer-disabled:bg-[GrayText] forced-colors:peer-checked:peer-disabled:bg-[Canvas]"
+    # The input paints nothing, so focus shows here, spelled out because `focus-ring` can't be peer-projected.
+    # Invalid thickens the border: forced colors repaint a color and drop a ring (#258).
     TRACK   = "pointer-events-none absolute inset-0 rounded-full border border-border-strong shadow-xs " \
               "peer-aria-invalid:border-2 peer-aria-invalid:border-danger " \
               "motion-safe:transition-all bg-surface-sunken peer-checked:bg-interactive peer-checked:border-transparent " \
               "peer-focus-visible:[outline:2px_solid_var(--color-interactive-focus)] peer-focus-visible:[outline-offset:2px] " \
-              "peer-disabled:opacity-50"
+              "peer-disabled:opacity-50 #{TRACK_FORCED}"
     # shadow-sm: the thumb is the card's own surface color, so without an
     # edge it vanishes against the unchecked track in both themes.
     THUMB   = "pointer-events-none absolute inset-y-0 left-px my-auto z-10 block size-4 rounded-full " \
               "bg-surface-raised shadow-sm ring-0 motion-safe:transition-transform " \
-              "translate-x-0 peer-checked:translate-x-[calc(100%-2px)]"
+              "translate-x-0 peer-checked:translate-x-[calc(100%-2px)] #{THUMB_FORCED}"
 
     def initialize(label: nil, checked: false, invalid: false, describedby: nil, **html_attrs)
       @label = label
@@ -50,41 +46,35 @@ module UI
     end
 
     def call
-      content_tag(:div, class: cn("inline-flex items-center gap-2", @extra_class)) do
-        concat switch_widget
-        concat text_label if @label
+      return content_tag(:div, switch_widget, class: cn(ROW, @extra_class)) if @label.blank?
+
+      content_tag(:label, class: cn(ROW, LABEL, @extra_class)) do
+        safe_join([ switch_widget, content_tag(:span, @label, class: TEXT) ])
       end
     end
 
     private
 
     def switch_widget
-      # The OUTER <label for=@id> is the >=44px click target; the `for` association
-      # toggles the input regardless of nesting. The visual switch is the inner WRAPPER:
-      # input (the peer) followed by its LATER SIBLINGS, the track and thumb — the DOM
-      # order Tailwind peer-* requires (`.peer:checked ~ .x` is a sibling combinator).
-      content_tag(:label, for: @id, class: TARGET) do
-        content_tag(:span, nil, class: WRAPPER) do
-          # Component attrs (role/type/aria-*) are applied AFTER @html_attrs so the
-          # caller can't clobber the a11y contract (role="switch" and the aria-* we set).
-          input_attrs = @html_attrs.merge(type: "checkbox", id: @id, class: "peer sr-only", role: "switch")
-          # No explicit aria-checked: the native checkbox `checked` conveys switch state
-          # under role=switch; a static aria-checked went stale on toggle (the bug we fixed).
-          # No JS needed; the app's 0b axe gate verifies.
-          input_attrs[:checked] = true if @checked
-          input_attrs["aria-invalid"] = "true" if @invalid
-          input_attrs["aria-describedby"] = @describedby if @describedby.present?
-          concat content_tag(:input, nil, **input_attrs)
-          concat content_tag(:span, nil, class: TRACK)
-          concat content_tag(:span, nil, class: THUMB, "aria-hidden": "true")
+      content_tag(:span, class: TARGET) do
+        content_tag(:span, class: WRAPPER) do
+          safe_join([
+            tag.input(**input_attrs),
+            content_tag(:span, nil, class: TRACK),
+            content_tag(:span, nil, class: THUMB, "aria-hidden": "true")
+          ])
         end
       end
     end
 
-    def text_label
-      content_tag(:label, @label,
-        for: @id,
-        class: "cursor-pointer text-sm font-medium leading-none")
+    # Merged over the caller's attributes, so a caller can't replace the role or the ARIA.
+    # No aria-checked: it goes stale on toggle, and the native `checked` already says it.
+    def input_attrs
+      attrs = @html_attrs.merge(type: "checkbox", id: @id, class: INPUT, role: "switch")
+      attrs[:checked] = true if @checked
+      attrs["aria-invalid"] = "true" if @invalid
+      attrs["aria-describedby"] = @describedby if @describedby.present?
+      attrs
     end
   end
 end
