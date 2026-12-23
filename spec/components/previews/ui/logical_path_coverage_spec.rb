@@ -38,6 +38,7 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "timeline" => "Data Display", "accordion" => "Data Display", "collapsible" => "Data Display",
     "chat_bubble" => "Data Display", "avatar" => "Data Display", "kbd" => "Data Display",
     "rating" => "Data Display", "chart" => "Data Display",
+    "sparkline" => "Data Display",
     "image" => "Media", "picture" => "Media", "figure" => "Media", "gallery" => "Media",
     "audio" => "Media", "video" => "Media", "embed" => "Media", "iframe" => "Media",
     "carousel" => "Media", "qr_code" => "Media", "device_mockup" => "Media",
