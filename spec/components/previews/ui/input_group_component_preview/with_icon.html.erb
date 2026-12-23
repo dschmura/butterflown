@@ -1,0 +1,12 @@
+<div class="max-w-xs">
+  <%= ui :form_field, label: "Country", id: "profile_country" do |f| %>
+    <%= ui :input_group do |g| %>
+      <% g.with_leading do %>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="size-5">
+          <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c5 6 5 12 0 18M12 3c-5 6-5 12 0 18" />
+        </svg>
+      <% end %>
+      <%= ui :select, name: "profile[country]", options: ["Canada", "Mexico", "United States"], **g.input_attrs(**f.input_attrs) %>
+    <% end %>
+  <% end %>
+</div>
