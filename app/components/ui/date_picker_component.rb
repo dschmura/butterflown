@@ -165,10 +165,16 @@ module UI
         }) do
         render UI::CalendarComponent.new(
           selected: @value,
+          month: opening_month,
           min: @min,
           max: @max
         )
       end
+    end
+
+    # The value's month, else the one nearest today with an allowed day.
+    def opening_month
+      @value&.to_date || [ [ Date.today, @min&.to_date ].compact.max, @max&.to_date ].compact.min
     end
 
     def calendar_icon

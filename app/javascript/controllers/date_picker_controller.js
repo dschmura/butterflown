@@ -15,10 +15,24 @@ export default class extends Controller {
     this.#outsideHandler = (e) => {
       if (!this.element.contains(e.target)) this.close()
     }
+    this.element.addEventListener("turbo:morph-element", this.#pressAfterMorph)
   }
 
   disconnect() {
+    this.element.removeEventListener("turbo:morph-element", this.#pressAfterMorph)
     document.removeEventListener("click", this.#outsideHandler)
+  }
+
+  // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
+  popoverTargetConnected(popover) {
+    topLayer.disable(popover)
+    popover.dataset.open = "false"
+    if (this.hasTriggerTarget) this.triggerTarget.setAttribute("aria-expanded", "false")
+  }
+
+  // Read from the page, because a refresh can close the popover.
+  get isOpen() {
+    return this.popoverTarget.dataset.open === "true"
   }
 
   toggle() {
@@ -26,6 +40,8 @@ export default class extends Controller {
   }
 
   open() {
+    this.#calendar?.setAttribute("data-calendar-month-value", `${this.#openingDate.slice(0, 7)}-01`)
+
     // No-op unless the panel is anchor-positioned (`position: fixed`); top_layer.js
     // refuses anything still on the pre-Baseline `absolute` fallback.
     this.popoverTarget.dataset.open = "true"
@@ -33,7 +49,6 @@ export default class extends Controller {
     topLayer.show(this.popoverTarget)
     this.triggerTarget.setAttribute("aria-expanded", "true")
     document.addEventListener("click", this.#outsideHandler)
-    this.isOpen = true
   }
 
   close() {
@@ -42,7 +57,6 @@ export default class extends Controller {
     this.popoverTarget.dataset.open = "false"
     this.triggerTarget.setAttribute("aria-expanded", "false")
     document.removeEventListener("click", this.#outsideHandler)
-    this.isOpen = false
   }
 
   // Escape inside the popover (or any explicit dismissal) closes AND returns focus to
@@ -161,6 +175,46 @@ export default class extends Controller {
 
   #setHidden(iso) {
     if (this.hasHiddenTarget) this.hiddenTarget.value = iso
+    this.#pressDay(iso)
+  }
+
+  // "" when the field is empty, null when a nameless field holds text we can't read or allow.
+  get #storedDate() {
+    if (this.hasHiddenTarget) return this.hiddenTarget.value.slice(0, 10)
+    if (!this.hasInputTarget) return null
+
+    const text = this.inputTarget.value.trim()
+    const date = text && this.#parse(text)
+    if (date && this.#withinBounds(date)) return this.#iso(date)
+    return text ? null : ""
+  }
+
+  get #openingDate() {
+    return (this.#storedDate ?? this.#calendar?.dataset.calendarSelectedValue) || this.#nearestAllowedDate
+  }
+
+  get #nearestAllowedDate() {
+    const today = this.#iso(new Date())
+    const { datePickerMin: min, datePickerMax: max } = this.hasInputTarget ? this.inputTarget.dataset : {}
+    const from = min > today ? min : today
+    return max < from ? max : from
+  }
+
+  // The calendar can't see the field, so it is told which day to press.
+  #pressDay(iso) {
+    this.#calendar?.setAttribute("data-calendar-selected-value", iso)
+  }
+
+  get #calendar() {
+    return this.popoverTarget.querySelector("[data-controller~=calendar]")
+  }
+
+  // Text the script can't read leaves the server's day pressed.
+  #pressAfterMorph = ({ target, detail: { newElement } }) => {
+    if (target !== this.element) return
+
+    const fromServer = newElement.querySelector("[data-controller~=calendar]")?.dataset.calendarSelectedValue
+    this.#pressDay(this.#storedDate ?? fromServer ?? "")
   }
 
   #showError(message) {
@@ -174,5 +228,4 @@ export default class extends Controller {
   }
 
   #outsideHandler = null
-  isOpen = false
 }
