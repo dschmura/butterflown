@@ -19,7 +19,7 @@ module UI
   #   means.
   #
   # ## Related
-  # `progress`
+  # `progress` · `stat`
   # @logical_path Feedback & Status
   class MeterComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -28,6 +28,14 @@ module UI
 
     # The amount and its maximum are written out.
     def default
+    end
+
+    # `value_text:` writes the amount your way. Screen readers hear it too.
+    def with_value_text
+    end
+
+    # Every tone. Each one says what it means in words.
+    def tones
     end
 
     # @!endgroup
