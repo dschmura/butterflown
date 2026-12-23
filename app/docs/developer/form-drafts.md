@@ -50,7 +50,7 @@ One thing to watch on a form with an editor:
 
 ## Refreshes while someone types
 
-A change by one member refreshes every open page in the workspace. From the first change to a form until it's sent, `app/javascript/unsaved_forms.js` keeps that form as it is and lets the rest of the page update. This covers every form, with or without a draft, including the rich text editor and pickers, and needs no markup.
+A change by one member refreshes every open page in the workspace. From the first change to a form until it's sent, `app/javascript/unsaved_forms.js` keeps that form as it is, with any field outside it that joins it by `form=`, and lets the rest of the page update. This covers every form, with or without a draft, including the rich text editor and pickers, and needs no markup.
 
 - **After it's sent,** the form takes the server's answer again. If the request never reached the server, the words stay.
 - **Until then,** the form doesn't show changes someone else saves to the same record, and the last save wins.
