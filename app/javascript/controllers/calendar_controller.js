@@ -6,11 +6,25 @@ import { Controller } from "@hotwired/stimulus"
 // with the keyboard and become tabbable as focus moves).
 export default class extends Controller {
   static targets = ["monthLabel", "grid"]
-  static values = { month: String, min: String, max: String, weekStart: Number }
+  static values = { month: String, min: String, max: String, weekStart: Number, selected: String }
+
+  initialize() {
+    this.#serverMonth = this.monthValue
+  }
+
+  connect() {
+    this.element.addEventListener("turbo:before-morph-element", this.#remember)
+    this.element.addEventListener("turbo:morph-element", this.#redraw)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("turbo:before-morph-element", this.#remember)
+    this.element.removeEventListener("turbo:morph-element", this.#redraw)
+  }
 
   selectDay({ params: { date } }) {
     const selected = date
-    this.element.dataset.selected = selected
+    this.selectedValue = selected
 
     this.#dayButtons().forEach(btn => {
       const isSelected = btn.dataset.calendarDateParam === selected
@@ -75,6 +89,25 @@ export default class extends Controller {
     this.#shiftMonth(1)
   }
 
+  // A morph puts the server's month back in the attributes and in the days, but not in step.
+  // The month the visitor turned to stays; otherwise the server's shows.
+  #remember = ({ target }) => {
+    if (target === this.element) this.#monthBeforeMorph = this.monthValue
+  }
+
+  #redraw = ({ target, detail: { newElement } }) => {
+    if (target !== this.element) return
+
+    const turned = this.#monthBeforeMorph !== this.#serverMonth
+    this.#serverMonth = newElement.dataset.calendarMonthValue
+    this.monthValue = turned ? this.#monthBeforeMorph : this.#serverMonth
+    // What the form would send wins, so the pressed day can't contradict it.
+    const field = this.element.querySelector("input[type=hidden]")
+    if (field) this.selectedValue = field.value
+    // After the whole morph, when a date picker around this calendar has set its date too.
+    queueMicrotask(() => this.#render(this.monthValue))
+  }
+
   #shiftMonth(delta) {
     const [year, month] = this.monthValue.split("-").map(Number)
     const d = new Date(year, month - 1 + delta, 1)
@@ -88,6 +121,10 @@ export default class extends Controller {
 
   monthValueChanged(value) {
     this.#render(value)
+  }
+
+  selectedValueChanged() {
+    this.#render(this.monthValue)
   }
 
   #render(value) {
@@ -106,7 +143,7 @@ export default class extends Controller {
   }
 
   #rebuildGrid(year, month) {
-    const selected = this.element.dataset.selected || null
+    const selected = this.selectedValue || null
     const today = new Date()
     const todayIso = this.#iso(today)
 
@@ -154,6 +191,7 @@ export default class extends Controller {
       const allowed = this.#firstAllowed()
       if (allowed) allowed.tabIndex = 0
     }
+    if (focused?.disabled) (this.#firstAllowed() ?? this.#buttonToAllowedDays())?.focus()
   }
 
   #setRovingTo(button) {
@@ -170,6 +208,11 @@ export default class extends Controller {
   #firstAllowed() {
     const allowed = this.#dayButtons().filter(b => !b.disabled)
     return allowed.find(b => b.dataset.outside === "false") || allowed[0]
+  }
+
+  #buttonToAllowedDays() {
+    const action = this.minValue > this.monthValue ? "nextMonth" : "prevMonth"
+    return this.element.querySelector(`[data-action~='click->calendar#${action}']`)
   }
 
   #allowedInRow(buttons, i) {
@@ -212,4 +255,7 @@ export default class extends Controller {
   #iso(d) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
   }
+
+  #serverMonth = null
+  #monthBeforeMorph = null
 }
