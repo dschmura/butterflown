@@ -71,6 +71,8 @@ en:
       digit: "Digit %{index} of %{total}"
     navigation_menu:
       nav_label: "Main"
+    meter:
+      readout: "%{value} of %{max}"
     qr_code:
       label: "QR code"
     rating:
