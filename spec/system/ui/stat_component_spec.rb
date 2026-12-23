@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Stat component accessibility", type: :system do
-  %w[default].each do |scenario|
+  %w[default with_change rising_costs flat].each do |scenario|
     it "#{scenario} passes AAA in both themes" do
       visit "/rails/view_components/ui/stat_component/#{scenario}"
 

@@ -16,6 +16,9 @@ module UI
   # - **Guarantees:** the direction is a visible word, not only an arrow; good and bad
   #   differ by icon and hidden word, not only color; no heading element.
   # - **You supply:** a label that makes sense on its own.
+  #
+  # ## Related
+  # `metadata_list` · `meter` · `sparkline`
   # @logical_path Data Display
   class StatComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -24,6 +27,18 @@ module UI
 
     # A number and its label.
     def default
+    end
+
+    # A change, in words, with icons and a color. Screen readers hear "Up 12% good".
+    def with_change
+    end
+
+    # Up can be bad. Direction and sentiment are separate.
+    def rising_costs
+    end
+
+    # Little or no change.
+    def flat
     end
 
     # @!endgroup
