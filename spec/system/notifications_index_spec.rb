@@ -84,7 +84,7 @@ RSpec.describe "Notifications index page", type: :system do
       _invitation, notification = deliver_resent_invitation(user)
       visit settings_notifications_path
       expect(page).to have_css("##{ActionView::RecordIdentifier.dom_id(notification)} a[href]")
-      expect(axe_violations_in_both_themes).to be_empty
+      expect_aaa_in_both_themes
     end
   end
 
@@ -272,8 +272,7 @@ RSpec.describe "Notifications index page", type: :system do
       visit settings_notifications_path
       page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
 
-      expect(axe_clean_in_both_themes?).to be(true),
-        "Accessibility violations found:\n#{axe_violations_in_both_themes.join("\n")}"
+      expect_aaa_in_both_themes
     end
   end
 end

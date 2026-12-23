@@ -7,8 +7,7 @@ RSpec.describe "The how-code-ships guide in a browser", type: :system do
     page.all("ol.walkthrough details summary").each(&:click)
 
     expect(page).to have_css("ol.walkthrough details[open]", count: 12)
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "keeps each step's commands closed until its drawer is opened" do

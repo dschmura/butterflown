@@ -91,7 +91,6 @@ RSpec.describe "Pending join banner (drive-by re-consent)", type: :system do
     axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
 
     expect(page).to have_css("#pending-join-banner")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations on pending-join banner: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

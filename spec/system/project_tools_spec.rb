@@ -13,13 +13,11 @@ RSpec.describe "Project tools", type: :system do
     # Project home — Docs tab should be present by default
     visit workspace_project_path(workspace, project)
     expect(page).to have_link("Docs & Files")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      axe_violations_in_both_themes(axe_options).join("\n")
+    expect_aaa_in_both_themes(axe_options)
 
     # Tools settings page — AAA-clean, then disable Docs
     visit edit_workspace_project_tools_path(workspace, project)
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      axe_violations_in_both_themes(axe_options).join("\n")
+    expect_aaa_in_both_themes(axe_options)
     uncheck "tool_docs"
     click_button "Save tools"
 

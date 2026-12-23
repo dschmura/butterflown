@@ -51,7 +51,6 @@ RSpec.describe "Workspace switcher (sidebar)", type: :system do
     find("#workspace-switcher-button").click
     expect(find("#workspace-switcher-button")["aria-expanded"]).to eq("true")
 
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

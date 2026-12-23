@@ -164,12 +164,9 @@ RSpec.describe "App chrome", type: :system do
   end
 
   describe "accessibility (axe-core)" do
-    # Audits at WCAG 2.2 AAA — the project standard. `axe_clean_in_both_themes?`
-    # toggles to light, runs axe; toggles to dark, runs axe; ANDs the result.
     it "sign-in and sign-up entry page (sessions/new) passes automated accessibility checks (light + dark)" do
       visit new_session_path
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 end

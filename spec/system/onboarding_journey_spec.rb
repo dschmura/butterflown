@@ -33,8 +33,7 @@ RSpec.describe "Onboarding journey", type: :system do
 
       # --- Step 1: Name your workspace ---
       expect(page).to have_text(I18n.t("onboarding.workspaces.new.title"))
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations on workspace step:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
 
       fill_in I18n.t("onboarding.workspaces.new.name_label"), with: "Acme Co"
       click_button I18n.t("onboarding.workspaces.new.submit")
@@ -42,8 +41,7 @@ RSpec.describe "Onboarding journey", type: :system do
       # --- Step 2: Create your first project ---
       expect(page).to have_current_path(new_onboarding_project_path)
       expect(page).to have_text(I18n.t("onboarding.projects.new.title"))
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations on project step:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
 
       fill_in I18n.t("onboarding.projects.new.name_label"), with: "Acme Website"
       click_button I18n.t("onboarding.projects.new.submit")
@@ -51,8 +49,7 @@ RSpec.describe "Onboarding journey", type: :system do
       # --- Step 3: Invite your team ---
       expect(page).to have_current_path(new_onboarding_team_path)
       expect(page).to have_text(I18n.t("onboarding.teams.new.title"))
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations on team-invite step:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
 
       fill_in I18n.t("onboarding.teams.new.emails_label"), with: "sam@example.com"
       click_button I18n.t("onboarding.teams.new.submit")
