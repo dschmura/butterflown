@@ -14,10 +14,7 @@ RSpec.describe "Cookie consent banner accessibility", type: :system do
     visit new_session_path
     expect(page).to have_css(".biscuit-banner")
 
-    expect(axe_clean_in_both_themes?(exclude: [])).to(
-      be(true),
-      axe_violations_in_both_themes(exclude: []).join("\n")
-    )
+    expect_aaa_in_both_themes(exclude: [])
   end
 
   it "exposes the preferences panel as a group named for what it manages" do

@@ -33,7 +33,7 @@ RSpec.describe "Project nav at narrow viewports", type: :system do
         expect(page).to have_link(I18n.t("workspaces.projects.show.members"))
       end
 
-      expect(axe_violations_in_both_themes).to be_empty
+      expect_aaa_in_both_themes
     end
   end
 end
