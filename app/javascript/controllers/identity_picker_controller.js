@@ -21,14 +21,16 @@ export default class extends Controller {
     colorNames: String,
     defaultColorName: String,
     defaultHue: Number,
-    originalUrl: String
+    originalUrl: String,
+    picture: String
   }
 
   connect() {
     this._pendingFile = null
     this._inCropView = false
     this._filePickerOpen = false
-    this._servedPicture = this.originalUrlValue
+    this._servedPicture = this.pictureValue
+    this._servedUrl = this.originalUrlValue
 
     // Intercept Escape / X when in crop mode — go back to hub, not close modal.
     // Must use capture + stopImmediatePropagation to beat the modal controller.
@@ -320,15 +322,19 @@ export default class extends Controller {
     if (target !== this._dialog || !newElement) return
 
     const served = newElement.querySelector("[data-controller~='identity-picker']")?.dataset
-    const picture = served?.identityPickerOriginalUrlValue ?? ""
+    const picture = served?.identityPickerPictureValue ?? ""
+    const url = served?.identityPickerOriginalUrlValue ?? ""
     const replaced = picture !== this._servedPicture
+    const moved = url !== this._servedUrl
     this._servedPicture = picture
+    this._servedUrl = url
     if (!this._dialog.open) return
 
     event.preventDefault()
+    // One picture has two addresses: it moves to `/files/` once the server has prepared its original.
+    if (moved) this.originalUrlValue = url
     if (!replaced) return
 
-    this.originalUrlValue = picture
     this.hasImageValue = served?.identityPickerHasImageValue === "true"
     this._hubIsStale = true
     if (!this._inCropView) this.#reloadHub(this.element.querySelector("#identity-picker-hub"))

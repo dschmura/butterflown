@@ -14,9 +14,15 @@ RSpec.describe "Choosing a picture while the page refreshes itself", type: :syst
     page.execute_script("delete document.documentElement.dataset.refreshed")
   end
 
-  def replace_logo(workspace, with:, by:)
+  def store_logo(workspace, with:, by:)
     upload = Rack::Test::UploadedFile.new(picture(with), "image/jpeg")
     WorkspaceIdentity.new(workspace.reload, by: by).apply(image: upload, image_original: upload)
+  end
+
+  def known_picture_address = find("[data-controller~='identity-picker']")["data-identity-picker-original-url-value"]
+
+  def replace_logo(workspace, with:, by:)
+    store_logo(workspace, with: with, by: by)
     perform_enqueued_jobs(only: StoredFile::ProcessJob)
   end
 
@@ -69,6 +75,27 @@ RSpec.describe "Choosing a picture while the page refreshes itself", type: :syst
     enter_crop_view
     expect(crop_view_image_src).to start_with("/files/")
     expect(crop_view_image_src).not_to eq(before)
+    expect_cropper_image_loaded
+  end
+
+  it "keeps the crop of a replaced logo when the server finishes preparing that logo" do
+    workspace, owner = open_logo_dialog { |shown, by| replace_logo(shown, with: "stored_files/gps.jpg", by: by) }
+    enter_crop_view
+    store_logo(workspace, with: "stored_files/gps.jpg", by: owner)
+    refresh_the_page
+    wait_for_hub_view
+    enter_crop_view
+    address_while_preparing = known_picture_address
+
+    perform_enqueued_jobs(only: StoredFile::ProcessJob)
+    refresh_the_page
+
+    expect(page).to have_no_css("[data-identity-picker-original-url-value='#{address_while_preparing}']")
+    expect(page).to have_css("dialog:modal cropper-canvas")
+    click_button I18n.t("identity_picker.back_to_source")
+    wait_for_hub_view
+    enter_crop_view
+    expect(crop_view_image_src).to start_with("/files/")
     expect_cropper_image_loaded
   end
 
