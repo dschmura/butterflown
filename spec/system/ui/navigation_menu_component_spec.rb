@@ -2,9 +2,7 @@
 
 require "rails_helper"
 
-# Preview-host WCAG 2.2 AAA proof for the navigation_menu component.
-# A named <nav> of links with disclosure flyouts (aria-haspopup/expanded). Scoped to
-# the <nav> subtree (no color-contrast exclude).
+# WCAG 2.2 AAA proof for a named <nav> of links whose flyouts are disclosures, scoped to that <nav>.
 RSpec.describe "Navigation menu component accessibility", type: :system do
   %w[default].each do |scenario|
     it "#{scenario} renders a named nav with disclosure triggers and passes AAA in both themes" do
