@@ -4,6 +4,42 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.23-2
+
+### Fixed
+
+- `bin/rails db:migrate` no longer rewrites `db/cable_schema.rb` when nothing changed; the committed file is in the current Rails format.
+- Choosing or cropping a logo or profile picture is no longer cut off when a colleague changes something. If they replace the logo you are cropping, you go back to the choices.
+- A field that sits outside its form, joined to it by `form=`, keeps what was typed when the page refreshes itself.
+- On a phone, screen readers now hear the open menu's button as "Close menu".
+- The new sign-in notice, its email and the Active devices page describe a device the same way, such as "Chrome on macOS". Known devices stay known, so nobody is alerted again.
+- System specs start in the light theme on every machine, so a spec that reads a color no longer fails on a computer set to dark mode.
+- The theme button keeps its icon and its name when the page refreshes itself.
+- The calendar and date picker keep the right days disabled and highlighted after you change month, and a week can start on Monday.
+- A shortened chip such as "Mon" is read out in full by a screen reader, as "Monday".
+- A switch shows on and off in high-contrast mode.
+- A switch has one label instead of two. A spec that finds a switch by `label[for=...]` should click the switch itself.
+
+### Security
+
+- Deleting a workspace now checks the typed name on the server too. A request without the right name, sent as `confirm_name`, deletes nothing.
+- Kamal 2.13 fixes a proxy that slow connections could knock offline. After updating, run `bin/kamal proxy reboot` once on each server; until then `kamal deploy` stops. An accessory's `port:` now needs an address, such as `"127.0.0.1:5432:5432"`.
+- Psych 5.5.5 and Bootsnap 1.27.1 fix published security advisories.
+- rdoc 8.2.0 fixes two published security advisories in its documentation servers, which the app doesn't run.
+
+### Added
+
+- New `field_group` component: even space between the fields, fieldsets and separators of a form.
+- New `fieldset` component: several fields under one visible name, with a hint and an error for the group.
+- The form builder has `time_field` and `datetime_field`, which use the browser's own pickers.
+- New `input_group` component: a control with a unit, an icon or a button inside its border.
+- New `link` component: an underlined text link, which can say that it opens a new tab.
+- New `metadata_list` component: a handful of labeled facts about one record.
+- New `meter` component: a labeled bar for an amount within a known range, such as storage used.
+- `separator` takes a `label:`, a word such as "or" between its two lines.
+- New `sparkline` component: a small line showing the shape of a trend, with no JavaScript.
+- New `stat` component: one headline number with its label, and how it changed.
+
 ## v2026.12.23
 
 ### Fixed
