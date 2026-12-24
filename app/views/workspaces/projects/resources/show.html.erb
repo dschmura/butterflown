@@ -29,6 +29,7 @@
             <%= t("workspaces.projects.resources.show.delete") %>
           </button>
           <%= render "shared/confirm_dialog",
+                id: dom_id(@resource, :destroy),
                 title: t("workspaces.projects.resources.destroy.title"),
                 message: t("workspaces.projects.resources.destroy.confirm"),
                 confirm_text: t("workspaces.projects.resources.destroy.confirm_action"),

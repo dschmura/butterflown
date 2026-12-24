@@ -4,6 +4,11 @@ import * as topLayer from "overlays/top_layer"
 export default class extends Controller {
   static targets = ["trigger", "panel", "chevron"]
 
+  // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
+  panelTargetConnected() {
+    if (this.hasTriggerTarget) this._setOpen(false)
+  }
+
   toggle() {
     const open = this.panelTarget.hidden
     this._setOpen(open)
