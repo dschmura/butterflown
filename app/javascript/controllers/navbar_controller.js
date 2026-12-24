@@ -7,6 +7,11 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   static targets = ["menu", "toggle"]
 
+  // A refresh can replace an open panel with a closed one.
+  menuTargetConnected(menu) {
+    if (this.hasToggleTarget) this.toggleTarget.setAttribute("aria-expanded", String(!menu.hidden))
+  }
+
   toggle() {
     this.menuTarget.hidden ? this.open() : this.close()
   }

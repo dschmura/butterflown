@@ -11,15 +11,33 @@ export default class extends Controller {
     hideDelay: { type: Number, default: 150 }
   }
 
+  initialize() {
+    this.followPanel = this.followPanel.bind(this)
+  }
+
   connect() {
+    this.element.addEventListener("turbo:morph-element", this.followPanel)
     if (this.openValue) this.open()
+    // Turbo's page cache keeps a hover card as it was when its link was followed.
+    if (this.element.dataset.state === "open") this.element.dataset.state = "closed"
   }
 
   disconnect() {
+    this.element.removeEventListener("turbo:morph-element", this.followPanel)
     if (this.hideTimer) {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
     }
+  }
+
+  // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
+  panelTargetConnected(panel) {
+    if (!panel.hidden && !this.openValue) return
+
+    topLayer.disable(panel)
+    panel.hidden = true
+    this.openValue = false
+    if (this.hasTriggerTarget) this.triggerTarget.setAttribute("aria-expanded", "false")
   }
 
   toggle() {
@@ -51,6 +69,14 @@ export default class extends Controller {
 
   closeOnClickOutside(event) {
     if (this.openValue && !this.element.contains(event.target)) this.close()
+  }
+
+  // A host may keep the panel open through a refresh and reset what is around it.
+  followPanel({ target }) {
+    if (target !== this.element || !this.hasPanelTarget || !this.hasTriggerTarget) return
+
+    this.openValue = !this.panelTarget.hidden
+    this.triggerTarget.setAttribute("aria-expanded", String(this.openValue))
   }
 
   // Tooltip (CSS-shown) dismissal — the one thing CSS can't do: dismiss-while-hovered
