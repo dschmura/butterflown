@@ -18,7 +18,6 @@ module UI
 
       tone = validate_tone(tone)
       tag_name = href ? :a : :button
-      caller_data = attrs.delete(:data) || {}
       # menuitemcheckbox / menuitemradio per the APG menu pattern. `aria-checked` is
       # rendered from server state so the menu reads correctly before any JS runs;
       # `menu#activate` then toggles it in place rather than closing the menu.
@@ -35,7 +34,7 @@ module UI
         role: role,
         tabindex: "-1",
         class: cn(ITEM, (ITEM_TONES.fetch(tone) if tone), attrs.delete(:class)),
-        data: wiring.merge(caller_data)
+        data: add_caller_data(attrs, **wiring)
       }
       el[:"aria-checked"] = checked.to_s if role != "menuitem"
       el[:href] = href if href
@@ -124,11 +123,10 @@ module UI
         "aria-expanded": "false",
         "aria-controls": id,
         class: cn(ITEM, "justify-between", attrs.delete(:class)),
-        data: {
+        data: add_caller_data(attrs,
           menu_target: "item",
           submenu_target: "trigger",
-          action: "click->submenu#toggle keydown->submenu#triggerKeydown mouseenter->submenu#open"
-        }
+          action: "click->submenu#toggle keydown->submenu#triggerKeydown mouseenter->submenu#open")
       }
       el[:"aria-disabled"] = "true" if disabled
       content_tag(:button, safe_join([ label, submenu_chevron ]), **attrs, **el)
@@ -159,12 +157,25 @@ module UI
         role: "menuitem",
         tabindex: "-1",
         class: cn(ITEM, attrs.delete(:class)),
-        data: { submenu_target: "item", action: "click->submenu#activate" }
+        data: add_caller_data(attrs, submenu_target: "item", action: "click->submenu#activate")
       }
       el[:href] = href if href
       el[:type] = "button" unless href
       el[:"aria-disabled"] = "true" if disabled
       content_tag(tag_name, capture(&block), **attrs, **el)
+    end
+
+    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    def add_caller_data(attrs, action:, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      own = action.split
+      # Stimulus reads "menu#activate" on a button as "click->menu#activate".
+      extra = given[:action].to_s.split.reject { |theirs| own.any? { |ours| ours.end_with?("->#{theirs}") } }
+      given.merge(wiring, action: (own | extra).join(" "))
     end
 
     def validate_tone(tone)
