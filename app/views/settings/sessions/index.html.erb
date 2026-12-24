@@ -53,6 +53,7 @@
                     <%= t("settings.sessions.index.revoke_button") %>
                   </button>
                   <%= render "shared/confirm_dialog",
+                            id: dom_id(session, :revoke),
                             title: t("settings.sessions.index.revoke_title"),
                             message: t("settings.sessions.index.revoke_message"),
                             confirm_text: t("settings.sessions.index.revoke_button"),
@@ -76,6 +77,7 @@
         <%= t("settings.sessions.index.sign_out_others_button") %>
       </button>
       <%= render "shared/confirm_dialog",
+                id: "sign-out-other-sessions",
                 title: t("settings.sessions.index.sign_out_others_title"),
                 message: t("settings.sessions.index.sign_out_others_message"),
                 confirm_text: t("settings.sessions.index.sign_out_others_button"),
