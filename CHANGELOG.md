@@ -4,6 +4,21 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.24-3
+
+### Changed
+
+- Dependabot's weekly gem update also covers the gems your gems depend on.
+- Eleven gems that other gems depend on move to their latest minor or patch version, among them openssl 4.1, tailwindcss-ruby 4.3.5 and rubocop 1.93.
+
+### Added
+
+- A code-smell spec fails for a dialog, sheet or drawer in `app/` with no `id`, or a random one. If it names yours, pass an `id` that stays the same on every render, such as `id: dom_id(record, :remove)`.
+
+### Fixed
+
+- A date picker opens on the month of its date, presses the day you typed, and takes one click to open after a refresh or the Back button.
+
 ## v2026.12.24-2
 
 ### Fixed
