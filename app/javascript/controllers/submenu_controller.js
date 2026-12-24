@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { TypeAhead, nextActive } from "keyboard/keyboard_nav"
 import * as topLayer from "overlays/top_layer"
 
 // Nested menu inside a `menu` controller. Deliberately a DISTINCT identifier: the
@@ -13,7 +14,12 @@ export default class extends Controller {
   static targets = ["trigger", "panel", "item"]
   static values = { open: { type: Boolean, default: false } }
 
+  connect() {
+    this._typeAhead = new TypeAhead()
+  }
+
   disconnect() {
+    this._typeAhead.cancel()
     if (this.closeTimer) clearTimeout(this.closeTimer)
   }
 
@@ -88,14 +94,12 @@ export default class extends Controller {
 
     switch (event.key) {
       case "ArrowDown":
-        event.preventDefault()
-        event.stopPropagation()
-        this.focusItem(items[(current + 1) % items.length])
-        break
       case "ArrowUp":
+      case "Home":
+      case "End":
         event.preventDefault()
         event.stopPropagation()
-        this.focusItem(items[(current - 1 + items.length) % items.length])
+        this.focusItem(nextActive(items, current, event.key))
         break
       case "ArrowLeft":
       case "Escape":
@@ -104,7 +108,22 @@ export default class extends Controller {
         event.stopPropagation()
         this.close({ restoreFocus: true })
         break
+      case "Enter":
+      case " ":
+        break
+      default:
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          event.stopPropagation()
+          this.typeAhead(event.key)
+        }
     }
+  }
+
+  typeAhead(char) {
+    this._typeAhead.push(char)
+
+    const items = this.enabledItems
+    this.focusItem(items[this._typeAhead.match(items, Math.max(0, items.indexOf(document.activeElement)))])
   }
 
   activate(event) {
@@ -113,6 +132,12 @@ export default class extends Controller {
       return
     }
     this.close()
+    this.#parentMenu?.close()
+  }
+
+  get #parentMenu() {
+    const element = this.element.closest("[data-controller~='menu']")
+    return element && this.application.getControllerForElementAndIdentifier(element, "menu")
   }
 
   get enabledItems() {
