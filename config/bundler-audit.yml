@@ -2,4 +2,6 @@
 # CVEs that are not relevant to the application can be enumerated on the ignore list below.
 
 ignore:
-  - CVE-THAT-DOES-NOT-APPLY
+  # css_parser: slow on hostile CSS. Only Lookbook uses it, in development, on CSS from its own pages.
+  # Revisit: when a css_parser release after 3.6.0 fixes it, or 2027-02-01.
+  - CVE-2026-152881
