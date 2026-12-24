@@ -4,6 +4,29 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.24-2
+
+### Fixed
+
+- The dialogs for archiving or deleting a workspace stay open when a colleague changes something. Deleting asks for the workspace's current name.
+- The dialogs for archiving or deleting a project, and for deleting a resource, stay open when a colleague changes something.
+- The dialog for disconnecting an account stays open when you connect or confirm another account in a second tab.
+- A dismissed `ui :banner` stays dismissed when the page refreshes itself, until its message changes. It is hidden now, not removed.
+- `ui :calendar` stays on the month you turned to when the page refreshes itself, and focus no longer disappears with a day that becomes disabled.
+- The focus outline shows whole on a carousel's dots and on the handle of `ui :resizable`.
+- A carousel stays on its slide, and a paused one stays paused, when the page refreshes itself.
+- A combobox with a fixed `id:` keeps its open list, typed text and choice when the page refreshes itself.
+- A data table keeps its sort, search and page when the page refreshes itself, and a third click on a column returns the original order.
+- The buttons of `ui :navbar` and `ui :speed_dial` say their panel is closed after a refresh closed it, in an app that keeps their open state.
+- A focused link row in `ui :list_group` shows its whole outline. A row that fills itself to its edge now has to round its own corners.
+- A mega menu left open by leaving the page is closed when you come back with the Back button, and opens again in one go.
+- Tab still reaches `ui :menubar` after the page refreshes itself.
+- A submenu left open by leaving the page is closed when you come back with the Back button, and opens again in one go.
+- The keyboard opens the flyouts of `ui :navigation_menu`, and Escape closes them. They opened only on hover. Their buttons no longer have `aria-haspopup`.
+- A popover or hover card left open by leaving the page is closed when you come back with the Back button, and opens again in one go.
+- A table's frame no longer cuts off the focus outline of its sideways scroll area, sort links and sort buttons. A link scrolled partly out of view still shows only part of its outline.
+- One click opens a time picker again after a refresh or the Back button closed it. It took two.
+
 ## v2026.12.24
 
 ### Changed
