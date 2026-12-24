@@ -4,10 +4,11 @@ module UI
   # # Popover
   #
   # A non-modal floating panel anchored to a trigger button, driven by the `floating`
-  # Stimulus controller. Click the trigger to toggle; Escape or an outside click closes
-  # it and returns focus to the trigger. Placement is CSS anchor positioning, so the panel
-  # flips to stay on-screen and is promoted to the top layer rather than being buried by a
-  # `sticky` or `backdrop-blur` ancestor.
+  # Stimulus controller. Click the trigger to toggle. Escape closes it and returns
+  # focus to the trigger; an outside click or tabbing out closes it and leaves focus where
+  # it went. Placement is CSS anchor positioning, so the panel flips to stay on-screen and
+  # is promoted to the top layer rather than being buried by a `sticky` or `backdrop-blur`
+  # ancestor.
   #
   # ## Accessibility contract
   # - **Guarantees:** a real `<button>` trigger with `aria-haspopup="dialog"`,
