@@ -92,13 +92,10 @@ module IdentityPickerHelpers
     expect(page).to have_css("[data-image-cropper-target='container']:focus", wait: 10)
   end
 
-  # Wait for hub view to become visible (after a mode switch back to hub).
-  # 10s budget matches wait_for_crop_view — under CI runner contention the
-  # exit-crop → unhide-hub round trip has been observed to exceed 5s and
-  # flake the subsequent title assertion (which is synchronous with the
-  # unhide, so the wait IS what budgets it).
+  # A saved or replaced picture shows the hub, then reloads it: a press that spans the reload is no
+  # click. Turbo marks the frame `complete` once its content is in.
   def wait_for_hub_view
-    expect(page).to have_css("#identity-picker-hub:not([hidden])", wait: 10)
+    expect(page).to have_css("#identity-picker-hub[complete]:not([hidden])", wait: 10)
   end
 
   # Choose the Photo source and attach a file. With no image selected yet the
