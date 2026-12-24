@@ -78,6 +78,7 @@ module UI
           action: "mouseenter->rating#preview mouseleave->rating#resetPreview click->rating#select",
           rating_index_param: index
         },
+        "aria-pressed": (index == @value).to_s,
         "aria-label": I18n.t("modelrails_ui.rating_input.star", default: "Rate %{index} of %{max}", index: index, max: @max))
     end
 

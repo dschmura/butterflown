@@ -4,6 +4,27 @@ export default class extends Controller {
   static values = { value: Number, url: String }
   static targets = ["star", "input"]
 
+  initialize() {
+    this.#serverValue = this.valueValue
+  }
+
+  connect() {
+    this.element.addEventListener("turbo:before-morph-element", this.#remember)
+    this.element.addEventListener("turbo:morph-element", this.#restore)
+    document.addEventListener("turbo:submit-end", this.#handBackAfterSave)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("turbo:before-morph-element", this.#remember)
+    this.element.removeEventListener("turbo:morph-element", this.#restore)
+    document.removeEventListener("turbo:submit-end", this.#handBackAfterSave)
+  }
+
+  valueValueChanged(value) {
+    this.#render(value)
+    this.starTargets.forEach((star, i) => star.setAttribute("aria-pressed", String(i + 1 === value)))
+  }
+
   preview({ params: { index } }) {
     this.#render(index)
   }
@@ -17,6 +38,29 @@ export default class extends Controller {
     if (this.hasInputTarget) this.inputTarget.value = index
     if (this.urlValue) this.#submit(index)
   }
+
+  // A choice the server doesn't have yet stays. Otherwise the server's rating shows.
+  #remember = ({ target }) => {
+    if (target === this.element) this.#unsaved = this.valueValue === this.#serverValue ? null : this.valueValue
+  }
+
+  #restore = ({ target, detail: { newElement } }) => {
+    if (target !== this.element) return
+
+    this.#serverValue = Number(newElement.dataset.ratingValueValue)
+    const keeps = this.#unsaved !== null && this.#unsaved <= this.starTargets.length
+    this.valueValue = keeps ? this.#unsaved : this.#serverValue
+    if (this.hasInputTarget) this.inputTarget.value = this.valueValue
+    // The stars were morphed too, even when the value ends up the same.
+    this.valueValueChanged(this.valueValue)
+  }
+
+  #handBackAfterSave = ({ target, detail: { success } }) => {
+    if (success && this.hasInputTarget && this.inputTarget.form === target) this.#serverValue = this.valueValue
+  }
+
+  #serverValue = 0
+  #unsaved = null
 
   #render(upTo) {
     this.starTargets.forEach((star, i) => {
@@ -34,7 +78,7 @@ export default class extends Controller {
   async #submit(value) {
     const token = document.querySelector('meta[name="csrf-token"]')?.content
     try {
-      await fetch(this.urlValue, {
+      const { ok } = await fetch(this.urlValue, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -43,6 +87,7 @@ export default class extends Controller {
         },
         body: JSON.stringify({ value })
       })
+      if (ok) this.#serverValue = value
     } catch {
       // network errors are silently ignored — host app handles them
     }
