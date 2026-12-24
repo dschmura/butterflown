@@ -2052,6 +2052,11 @@ RSpec.describe "Template invariants" do
         "without `allow: all`, Dependabot's weekly update skips a gem that only another gem needs, so it falls behind unseen"
     end
 
+    it "keeps a new major version out of the weekly group" do
+      expect(bundler_updates.dig("groups", "bundler", "update-types")).to contain_exactly("minor", "patch"),
+        "a major version in the weekly group can't be tested, held or merged apart from the routine updates"
+    end
+
     it "ignores exactly the git-pinned gems and the Hot Cell family" do
       lockfile = Bundler::LockfileParser.new(File.read(root.join("Gemfile.lock")))
       from_git = lockfile.specs.select { |s| s.source.is_a?(Bundler::Source::Git) }.map(&:name)
