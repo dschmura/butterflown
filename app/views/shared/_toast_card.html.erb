@@ -3,6 +3,7 @@
   type_config = Rails.application.config.toasts[:types][type.to_sym] || Rails.application.config.toasts[:types][:error]
 %>
 <div data-controller="toast-card"
+     data-action="focusin->toast-card#rememberFocus"
      role="alert"
      class="w-96 max-w-[calc(100vw-2rem)] pointer-events-auto rounded-lg border shadow-lg overflow-hidden <%= type_config[:bg] %> <%= type_config[:border] %>">
   <div class="flex items-start gap-3 p-4">
