@@ -12,7 +12,9 @@ module UI
     # this component follows the list rather than adding a fourth answer.
     WRAPPER = "rounded-lg border border-border bg-surface-raised overflow-hidden"
     TABLE   = "w-full text-sm"
-    THEAD   = "bg-surface-sunken/40"
+    # The card clips a focus outline outside its edge, so the header's links and the scroll region draw theirs inside.
+    THEAD   = "bg-surface-sunken/40 [&_:focus-visible]:-outline-offset-2"
+    SCROLL_REGION = "focus-visible:-outline-offset-2 first:rounded-t-[inherit] last:rounded-b-[inherit]"
     # h-11 keeps a header row (and any sort link filling it) at the AAA 44px target floor.
     TH      = "h-11 px-4 text-left align-middle text-sm font-medium text-text-muted whitespace-nowrap"
     # No border-t: a pagination partial placed here draws its own.
@@ -66,7 +68,7 @@ module UI
     # Named distinctly from the caption: an identical name makes a screen reader
     # announce the same words twice, once for the region and once for the table.
     def scroll_region(&)
-      render(UI::ScrollAreaComponent.new(orientation: @scroll, max_h: nil,
+      render(UI::ScrollAreaComponent.new(orientation: @scroll, max_h: nil, class: SCROLL_REGION,
         aria_label: I18n.t("modelrails_ui.table.scroll_region", name: @caption,
           default: "%{name}, scrolls sideways")), &)
     end
