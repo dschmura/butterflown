@@ -20,6 +20,18 @@ RSpec.describe "A navigation menu's flyout", type: :system do
     expect(page).to have_css("button[aria-expanded=false]", text: "Products")
   end
 
+  def open_a_dialog_in_the_flyout
+    expect(page).to have_css(flyout)
+    page.execute_script(<<~JS, flyout)
+      const flyout = document.querySelector(arguments[0])
+      flyout.insertAdjacentHTML("beforeend", "<dialog aria-label='Notice'><button>Got it</button></dialog>")
+      flyout.querySelector("dialog").showModal()
+    JS
+    expect(page).to have_button("Got it")
+  end
+
+  def remove_the_dialog = page.execute_script("document.querySelector('dialog').remove()")
+
   %w[Enter Space].each do |key|
     it "opens and closes with #{key}, and Tab goes into its links" do
       visit_with_the_button_focused
@@ -84,5 +96,30 @@ RSpec.describe "A navigation menu's flyout", type: :system do
     expect_it_open_on_top
 
     expect_aaa_in_both_themes(include: [ "nav" ])
+  end
+
+  it "closes when the mouse moves away after a dialog in it was removed" do
+    visit "/rails/view_components/ui/navigation_menu_component/default"
+    find_button("Products").hover
+    open_a_dialog_in_the_flyout
+    find_button("Got it").hover
+
+    remove_the_dialog
+    cdp_browser.mouse.move(x: 1100, y: 1000)
+
+    expect_it_closed
+  end
+
+  it "closes when focus moves away after a dialog in it was removed" do
+    visit "/rails/view_components/ui/navigation_menu_component/default"
+    page.execute_script("document.body.insertAdjacentHTML('beforeend', '<button class=btn-primary>Elsewhere</button>')")
+    find_button("Products").execute_script("this.focus()")
+    cdp_press("Enter")
+    open_a_dialog_in_the_flyout
+
+    remove_the_dialog
+    find_button("Elsewhere").execute_script("this.focus()")
+
+    expect_it_closed
   end
 end
