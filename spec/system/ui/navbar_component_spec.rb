@@ -69,4 +69,17 @@ RSpec.describe "Navbar component accessibility", type: :system do
     expect(page).to have_css("[data-navbar-target='menu']", visible: :hidden)
     expect(toggle["aria-expanded"]).to eq("false")
   end
+
+  it "tabbing out closes the menu" do
+    visit_mobile_navbar
+    page.execute_script("document.body.insertAdjacentHTML('beforeend', '<button class=btn-primary>Elsewhere</button>')")
+    toggle.click
+    find("[data-navbar-target='menu'] a", text: "Docs").execute_script("this.focus()")
+    expect(page).to have_css("[data-navbar-target='menu']")
+
+    cdp_press("Tab") until focused_text == "Elsewhere"
+
+    expect(page).to have_no_css("[data-navbar-target='menu']")
+    expect(toggle["aria-expanded"]).to eq("false")
+  end
 end
