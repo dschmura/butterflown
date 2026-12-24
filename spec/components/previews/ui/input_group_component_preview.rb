@@ -25,12 +25,39 @@ module UI
   class InputGroupComponentPreview < ViewComponent::Preview
     include UIHelper
 
+    # @!group Examples
+
     # A currency sign and code, both read with the field.
     def default
+    end
+
+    # A decorative icon before a select.
+    def with_icon
+    end
+
+    # A button after the control. It shows its own focus outline.
+    def with_button
+    end
+
+    # The field's error reaches the group and the control.
+    def with_error
     end
 
     # The border and control fade. The added text stays easy to read.
     def disabled
     end
+
+    # @!endgroup
+
+    # @!group Reference
+
+    # ## Don't — text that is not linked
+    #
+    # Without `g.input_attrs`, a screen reader says "Weight" and never says "kg".
+    # @label Don't · unlinked text
+    def dont_skip_input_attrs
+    end
+
+    # @!endgroup
   end
 end

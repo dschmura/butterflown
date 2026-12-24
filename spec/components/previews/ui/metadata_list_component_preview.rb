@@ -17,7 +17,7 @@ module UI
   # - **You supply:** short labels, and a heading above the list if the page needs one.
   #
   # ## Related
-  # `data_table` · `list_group`
+  # `data_table` · `list_group` · `stat`
   # @logical_path Data Display
   class MetadataListComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -26,6 +26,18 @@ module UI
 
     # One column, with each value under its label. The last value is empty.
     def default
+    end
+
+    # Each value beside its label.
+    def inline
+    end
+
+    # Every value starts at the same place, or under its label when the list is narrow.
+    def aligned
+    end
+
+    # Three columns on a wide screen, one on a phone.
+    def columns
     end
 
     # @!endgroup
