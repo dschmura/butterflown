@@ -37,15 +37,13 @@
         <span class="font-medium text-text-heading"><%= t("activity.actions.#{activity_log.display_action}", member: activity_log.display_member || t("activity.unknown_member")) %></span>
         <span class="sr-only"><%= t("operations.activity_logs.index.details.suffix") %></span>
       </summary>
-      <dl class="mt-2 mb-3 ml-6 grid grid-cols-1 gap-x-3 gap-y-1 text-sm text-text-muted sm:grid-cols-[8rem_1fr]">
+      <%= ui :metadata_list, layout: :aligned, class: "mt-2 mb-3 ml-6 min-w-40 gap-y-1" do |list| %>
         <%# Verbatim: Trackable::SENSITIVE_ATTRIBUTES filters at write time (#1171). %>
         <% changes = activity_log.metadata.to_h["changes"].to_h %>
         <% if changes.any? %>
-          <dt class="font-semibold"><%= t("operations.activity_logs.index.details.change") %></dt>
-          <dd><%= changes.map { |k, v| "#{k}: #{Array(v).join(" → ")}" }.join(" · ") %></dd>
+          <% list.with_item(label: t("operations.activity_logs.index.details.change")) do %><%= changes.map { |k, v| "#{k}: #{Array(v).join(" → ")}" }.join(" · ") %><% end %>
         <% end %>
-        <dt class="font-semibold"><%= t("operations.activity_logs.index.details.about") %></dt>
-        <dd>
+        <% list.with_item(label: t("operations.activity_logs.index.details.about")) do %>
           <%= activity_log.trackable_type %> #<%= activity_log.trackable_id %>
           <% if member %>
             ·
@@ -71,11 +69,9 @@
                   data: { turbo_frame: "_top", focus_key: "workspace" }, class: "btn-cell-link btn-text-interactive",
                   "aria-label": t("operations.activity_logs.index.details.only_workspace_aria_label", name: activity_log.workspace.name) %>
           <% end %>
-        </dd>
-        <dt class="font-semibold"><%= t("operations.activity_logs.index.details.tier") %></dt>
-        <dd><%= admin ? t("operations.activity_logs.index.details.tier_admin") : t("operations.activity_logs.index.details.tier_workspace") %></dd>
-        <dt class="font-semibold"><%= t("operations.activity_logs.index.details.recorded") %></dt>
-        <dd>
+        <% end %>
+        <% list.with_item(label: t("operations.activity_logs.index.details.tier")) do %><%= admin ? t("operations.activity_logs.index.details.tier_admin") : t("operations.activity_logs.index.details.tier_workspace") %><% end %>
+        <% list.with_item(label: t("operations.activity_logs.index.details.recorded")) do %>
           <%= l(activity_log.created_at.in_time_zone(@zone), format: :ledger_full) %>
           (<%= time_ago_in_words(activity_log.created_at) %> <%= t("activity.ago") %>)
           · <%= t("operations.activity_logs.index.details.stored_as", action: activity_log.action) %>
@@ -85,8 +81,8 @@
                   data: { turbo_frame: "_top", focus_key: "q" }, class: "btn-cell-link btn-text-interactive",
                   "aria-label": t("operations.activity_logs.index.details.only_person_aria_label", email: actor_email) %>
           <% end %>
-        </dd>
-      </dl>
+        <% end %>
+      <% end %>
     </details>
   </td>
 </tr>
