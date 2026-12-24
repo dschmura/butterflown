@@ -48,8 +48,16 @@ RSpec.describe "Cuprite driver configuration", type: :system do
 
     # On a machine set to light, only this example notices the option is gone.
     it "is set by the driver, not by the machine" do
-      expect(page.driver.options[:browser_options]).to include("blink-settings" => "preferredColorScheme=1")
+      expect(page.driver.options[:browser_options]).to include("blink-settings" => include("preferredColorScheme=1"))
     end
+  end
+
+  # On a machine with a mouse, only the driver's options show that this is gone.
+  it "has a mouse, so hover styles apply on every machine" do
+    expect(page.driver.options[:browser_options]).to include("blink-settings" => include("primaryHoverType=2", "primaryPointerType=4"))
+
+    visit new_session_path
+    expect(page.evaluate_script("matchMedia('(hover: hover) and (pointer: fine)').matches")).to be true
   end
 
   # Chromium refuses to start as root without --no-sandbox ("Running as root
