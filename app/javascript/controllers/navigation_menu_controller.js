@@ -9,8 +9,16 @@ export default class extends Controller {
   #dialogsBehind = []
   #openedByPointer = false
   #opensOnClick = false
+  #mouseIsOver = false
+
+  connect() {
+    document.addEventListener("pointerover", this.#closeForMouseElsewhere)
+    document.addEventListener("focusin", this.#closeForFocusElsewhere)
+  }
 
   disconnect() {
+    document.removeEventListener("pointerover", this.#closeForMouseElsewhere)
+    document.removeEventListener("focusin", this.#closeForFocusElsewhere)
     clearTimeout(this.#closeTimer)
   }
 
@@ -34,6 +42,7 @@ export default class extends Controller {
   open({ pointerType = "mouse" }) {
     if (pointerType !== "mouse") return
 
+    this.#mouseIsOver = true
     clearTimeout(this.#closeTimer)
     if (this.#isOpen) return
 
@@ -42,9 +51,10 @@ export default class extends Controller {
   }
 
   scheduleClose({ pointerType = "mouse" }) {
-    if (pointerType !== "mouse" || !this.#openedByPointer) return
+    if (pointerType !== "mouse") return
 
-    this.#closeSoon()
+    this.#mouseIsOver = false
+    if (this.#openedByPointer) this.#closeSoon()
   }
 
   closeOnEscape(event) {
@@ -69,6 +79,15 @@ export default class extends Controller {
 
   closeForAnother({ target }) {
     if (target !== this.element) this.#hide()
+  }
+
+  // When a dialog in the panel is removed, the mouse and focus go without a pointerleave or a focusout.
+  #closeForMouseElsewhere = ({ target }) => {
+    if (this.#mouseIsOver && !this.element.contains(target)) this.scheduleClose({})
+  }
+
+  #closeForFocusElsewhere = ({ target }) => {
+    if (!this.#openedByPointer && !this.element.contains(target)) this.#hide()
   }
 
   // Behind a dialog it keeps trying. Focus the dialog then gives back to the panel holds it open.
