@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.24-4
+
+### Changed
+
+- Dependabot opens a separate pull request for each new major version of a gem.
+
 ## v2026.12.24-3
 
 ### Changed
