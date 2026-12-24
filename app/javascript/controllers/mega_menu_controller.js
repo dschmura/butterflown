@@ -4,6 +4,20 @@ import * as topLayer from "overlays/top_layer"
 export default class extends Controller {
   static targets = ["trigger", "panel", "chevron"]
 
+  #mousePressed = false
+
+  connect() {
+    document.addEventListener("keydown", this.#closeOnEscape)
+    document.addEventListener("mousedown", this.#noteMousePress, true)
+    this.element.addEventListener("focusout", this.#closeOnFocusOut)
+  }
+
+  disconnect() {
+    document.removeEventListener("keydown", this.#closeOnEscape)
+    document.removeEventListener("mousedown", this.#noteMousePress, true)
+    this.element.removeEventListener("focusout", this.#closeOnFocusOut)
+  }
+
   // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
   panelTargetConnected() {
     if (this.hasTriggerTarget) this._setOpen(false)
@@ -16,6 +30,35 @@ export default class extends Controller {
 
   closeOnClickOutside(event) {
     if (!this.element.contains(event.target)) this._setOpen(false)
+  }
+
+  #closeOnEscape = (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return
+    if (this.panelTarget.hidden || this.#isCovered) return
+
+    event.preventDefault()
+    if (this.panelTarget.contains(document.activeElement)) this.triggerTarget.focus()
+    this._setOpen(false)
+  }
+
+  // Closing before the mouse button is up can move the page and lose the click, so the click closes it.
+  // The browser moves focus before the timeout runs.
+  #noteMousePress = () => {
+    this.#mousePressed = true
+    setTimeout(() => { this.#mousePressed = false })
+  }
+
+  // A click on plain text focuses what is around the menu, or nothing. It hasn't left the panel.
+  #closeOnFocusOut = ({ relatedTarget }) => {
+    if (this.#mousePressed || !relatedTarget) return
+    if (relatedTarget.contains(this.element) || this.element.contains(relatedTarget)) return
+
+    if (!this.#isCovered) this._setOpen(false)
+  }
+
+  // A modal dialog that this menu isn't in is on top of it.
+  get #isCovered() {
+    return [...document.querySelectorAll("dialog:modal")].some((dialog) => !dialog.contains(this.element))
   }
 
   _setOpen(open) {
