@@ -113,7 +113,6 @@ module UI
         style: "position-anchor: --#{@id}",
         role: "dialog",
         "aria-label": @label,
-        "aria-modal": "true",
         tabindex: "-1",
         data: { timepicker_target: "popover" }) do
         content_tag(:div, class: SPINNER_WRAP) do
