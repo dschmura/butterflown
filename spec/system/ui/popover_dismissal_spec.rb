@@ -33,7 +33,7 @@ RSpec.describe "Leaving an open popover", type: :system do
   it "Escape closes it and leaves the dialog it is in open" do
     visit "/rails/view_components/ui/popover_component/basic"
     page.execute_script(<<~JS)
-      document.body.insertAdjacentHTML("beforeend", "<dialog aria-label='Settings'></dialog>")
+      document.body.insertAdjacentHTML("beforeend", "<dialog aria-label='Settings' class='bg-surface-raised text-text-body'></dialog>")
       const dialog = document.querySelector("dialog")
       dialog.append(document.querySelector("[data-controller=floating]"))
       dialog.showModal()
