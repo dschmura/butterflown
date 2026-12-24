@@ -4,6 +4,46 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.24-5
+
+### Changed
+
+- A new major version of a gem can still arrive in the weekly update, when another gem in it brings it along.
+- The docs pages render with commonmarker 3. If your code calls Commonmarker itself, turn on tables and heading links yourself: version 3 leaves them off.
+- Specs that stub web requests run on hashdiff 2.
+- Sign-in with a provider runs on hashie 6. If your code uses hashie itself, read its notes for version 6.
+- Twenty-one gems move to newer minor or patch versions.
+
+### Fixed
+
+- System specs run in a browser with a mouse on every machine, so hover styles apply in CI too.
+- Dismissing an error toast from the keyboard moves focus to the next one, or back to where it was. It was lost.
+- A toast stays when a colleague's change refreshes the page. An error is there until you dismiss it or get a newer message.
+- A toast's time stops while the mouse or focus is on it, and goes on from there. Time spent under the mouse was taken off.
+- Dismissing `ui :banner` from the keyboard keeps your place, so Tab goes on to what comes after it.
+- A date picked in `ui :calendar` with `name:` stays when the page refreshes itself, until its form is sent.
+- Pause on `ui :carousel` holds until Play is pressed, Tab and screen readers reach only the slide in view, and the Back button returns to the slide you left.
+- The legend of `ui :chart` is a row of buttons that work from the keyboard, and a refresh draws the new numbers. The hidden table is now inside a `.sr-only` box.
+- The focus outline of `ui :command` goes around its whole search row. It was cut off.
+- `ui :command` keeps Tab inside while it is open and gives focus back when it closes. Ctrl+K or Cmd+K opens one palette when a page has several, and Escape closes one layer at a time.
+- An unsaved date in `ui :date_picker` stays when the page refreshes itself, Reset puts back the date the form sends, and Tab or Escape closes the calendar.
+- An X post in `ui :embed` is a link that says "Post on X", or your `title:`, until X's script draws it. The link was empty.
+- `ui :file_input` with `show_selection: true` keeps the names of the chosen files when the page refreshes itself.
+- Tabbing out closes `ui :popover`, and clicking away leaves focus where the click put it. Escape closes a tooltip or hover card the mouse opened, and only the popover when it is in a dialog.
+- A caption in `ui :gallery` shows on keyboard focus and always shows with `lightbox: false`. The picture's button is named with its caption too.
+- The button of `ui :mega_menu` no longer has `aria-haspopup`, which announced a menu where there is a list of links. A test that finds the button by it needs `aria-expanded` instead.
+- Escape closes `ui :mega_menu`, and so does tabbing out of it.
+- An action given to an item of `ui :dropdown_menu`, `ui :context_menu` or `ui :menubar` runs after the menu's own, so the menu closes. To keep the menu open, add `:capture:stop` to the action.
+- Space follows a link in the user menu, the workspace switcher and every `ui` menu. A context menu opens at its region from the keyboard, and stays inside the window.
+- Tab still reaches `ui :menubar` after a Turbo Stream replaces or removes one of its menus.
+- Tabbing out of `ui :navbar` closes its phone menu.
+- A flyout of `ui :navigation_menu` closes when the mouse or focus moves away, also after an open dialog in it was removed from the page.
+- Choosing a rating with Enter or Space fills the stars and marks the chosen one, and an unsaved rating stays when the page refreshes itself.
+- The actions of `ui :speed_dial` stay on the screen at every position, are at least 44px tall, and come after its button for Tab.
+- Escape closes `ui :speed_dial`, and so does tabbing out of it.
+- Choosing an item in a submenu closes the whole menu and returns focus to its button. Home, End and typed letters move in the submenu that has focus.
+- Escape closes `ui :timepicker` and returns focus to its button, and tabbing out closes it. It no longer says the page behind it is closed off.
+
 ## v2026.12.24-4
 
 ### Changed

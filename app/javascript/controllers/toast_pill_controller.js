@@ -6,7 +6,7 @@ export default class extends Controller {
 
   connect() {
     this.prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    this.remaining = this.timeoutValue + this.staggerDelay()
+    this.duration = this.remaining = this.timeoutValue + this.staggerDelay()
     this.animateIn()
     this.startAutoClose()
     this.startProgressBar()
@@ -27,28 +27,26 @@ export default class extends Controller {
   }
 
   pause() {
-    clearTimeout(this.dismissTimer)
-    this.pausedAt = Date.now()
+    if (!this.dismissTimer) return
 
-    if (this.hasProgressTarget) {
-      this.progressTarget.style.transition = "none"
-    }
+    clearTimeout(this.dismissTimer)
+    this.dismissTimer = null
+    this.remaining -= performance.now() - this.startedAt
+    this.showRemaining()
   }
 
-  resume() {
-    if (!this.pausedAt) return
-    this.remaining -= (Date.now() - this.pausedAt)
-    this.pausedAt = null
+  resume(event) {
+    if (this.dismissTimer || this.isInUse(event)) return
 
-    if (this.remaining > 0) {
-      this.startAutoClose()
-      if (this.hasProgressTarget) {
-        this.progressTarget.style.transition = `width ${this.remaining}ms linear`
-        this.progressTarget.style.width = "0%"
-      }
-    } else {
-      this.dismiss()
-    }
+    this.startAutoClose()
+    this.startProgressBar()
+  }
+
+  // Asks the document, because focus stays in the toast when its window is left for another.
+  isInUse({ type }) {
+    if (this.element.contains(document.activeElement)) return true
+
+    return type === "focusout" && this.element.matches(":hover")
   }
 
   animateIn() {
@@ -67,16 +65,26 @@ export default class extends Controller {
   }
 
   startAutoClose() {
+    this.startedAt = performance.now()
     this.dismissTimer = setTimeout(() => this.dismiss(), this.remaining)
   }
 
   startProgressBar() {
     if (!this.hasProgressTarget) return
-    this.progressTarget.style.width = "100%"
+    this.showRemaining()
     requestAnimationFrame(() => {
+      if (!this.dismissTimer) return
+
       this.progressTarget.style.transition = `width ${this.remaining}ms linear`
       this.progressTarget.style.width = "0%"
     })
+  }
+
+  showRemaining() {
+    if (!this.hasProgressTarget) return
+
+    this.progressTarget.style.transition = "none"
+    this.progressTarget.style.width = `${100 * Math.max(this.remaining, 0) / this.duration}%`
   }
 
   staggerDelay() {

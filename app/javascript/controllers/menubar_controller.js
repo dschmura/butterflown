@@ -43,9 +43,20 @@ export default class extends Controller {
     this.itemTargets.forEach((el, i) => el.setAttribute("tabindex", i === first ? "0" : "-1"))
   }
 
-  // The server sends every bar item out of the tab order.
+  // The server sends every bar item out of the tab order, on a refresh and in a stream.
+  itemTargetConnected() {
+    this.ensureTabStop()
+  }
+
+  itemTargetDisconnected() {
+    this.ensureTabStop()
+  }
+
   keepTabStop({ target }) {
-    if (target !== this.element) return
+    if (target === this.element) this.ensureTabStop()
+  }
+
+  ensureTabStop() {
     if (this.enabledIndexes.some((i) => this.itemTargets[i].getAttribute("tabindex") === "0")) return
 
     this.resetRovingTabindex()

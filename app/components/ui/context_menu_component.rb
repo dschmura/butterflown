@@ -15,12 +15,11 @@ module UI
       next content_tag(:div, "", role: "separator", class: SEPARATOR) if separator
 
       tag_name = href ? :a : :button
-      caller_data = attrs.delete(:data) || {}
       el = {
         role: "menuitem",
         tabindex: "-1",
         class: cn(ITEM, attrs.delete(:class)),
-        data: { menu_target: "item", action: "click->menu#activate" }.merge(caller_data)
+        data: add_caller_data(attrs, menu_target: "item", action: "click->menu#activate")
       }
       el[:href] = href if href
       el[:type] = "button" unless href
@@ -68,6 +67,16 @@ module UI
 
     private
 
+    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    def add_caller_data(attrs, action:, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" "))
+    end
+
     def wrapper_attrs
       caller_data = @html_attrs.delete(:data) || {}
       {
@@ -79,16 +88,14 @@ module UI
     def trigger_region
       content_tag(:div, trigger,
         id: @trigger_id,
+        # A button opens on Enter, Space and the arrows, so openContextKey takes those too.
+        # triggerKeydown opens the menu for an older controller, in the window's corner.
         role: "button",
         class: "select-none inline-flex min-h-input min-w-11 items-center",
         tabindex: "0",
         "aria-haspopup": "menu",
         "aria-expanded": "false",
         "aria-controls": @id,
-        # role=button is a PROMISE the trigger honors — triggerKeydown opens
-        # the menu on Enter/Space/ArrowDown (anchored to the trigger), so
-        # keyboard users get button semantics, not only Shift+F10 / the
-        # ContextMenu key (openContextKey). Right-click opens at the pointer.
         data: { menu_target: "trigger",
                 action: "contextmenu->menu#openAt keydown->menu#openContextKey keydown->menu#triggerKeydown" })
     end
