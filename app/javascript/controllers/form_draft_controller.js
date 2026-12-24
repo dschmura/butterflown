@@ -180,7 +180,7 @@ export default class extends Controller {
   async recover(event) {
     event.preventDefault()
     const draft = await this.readDraft()
-    if (!draft) { this.hideNotice(); return }
+    if (!draft) { this.hideNotice(); this.focusFirstField(); return }
 
     let touched = 0
     for (const [name, value] of Object.entries(draft.data)) {
@@ -445,10 +445,16 @@ export default class extends Controller {
     this.announceTimer = null
   }
 
+  // A form may have no field that takes focus; the form itself then does, so focus isn't lost.
   focusFirstField() {
-    this.element
-      .querySelector("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])")
-      ?.focus()
+    const fields = this.element.querySelectorAll("input, select, textarea, [contenteditable]")
+    for (const field of fields) {
+      field.focus()
+      if (field === document.activeElement) return
+    }
+
+    this.element.tabIndex = -1
+    this.element.focus()
   }
 
   // ---------- error posture: any storage failure degrades to feature-off ----------

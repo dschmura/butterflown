@@ -1,0 +1,9 @@
+<%# ✗ Nothing links "kg" to the control. Spread **g.input_attrs(**f.input_attrs) instead. %>
+<div class="max-w-xs">
+  <%= ui :form_field, label: "Weight", id: "parcel_weight" do |f| %>
+    <%= ui :input_group do |g| %>
+      <% g.with_trailing { "kg" } %>
+      <%= ui :number_input, name: "parcel[weight]", **f.input_attrs %>
+    <% end %>
+  <% end %>
+</div>

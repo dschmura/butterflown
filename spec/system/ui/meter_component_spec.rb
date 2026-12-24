@@ -3,7 +3,7 @@
 require "rails_helper"
 
 RSpec.describe "Meter component accessibility", type: :system do
-  %w[default].each do |scenario|
+  %w[default with_value_text tones].each do |scenario|
     it "#{scenario} passes AAA in both themes" do
       visit "/rails/view_components/ui/meter_component/#{scenario}"
 
