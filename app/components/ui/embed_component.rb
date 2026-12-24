@@ -39,6 +39,10 @@ module UI
     # a media surface, not a text-contrast surface (so no semantic token applies).
     DARK_WRAPPER_CLS = "overflow-hidden rounded-md bg-black"
 
+    # X's script replaces this link with the post. The margin keeps the outline clear of the wrapper's clip.
+    LINK_CLS = "m-2 inline-flex min-h-input items-center rounded-sm text-interactive underline underline-offset-4 " \
+               "hover:text-interactive-hover focus-ring"
+
     def self.detect_provider(url)
       DOMAIN_MAP.each { |pattern, provider| return provider if url.to_s.match?(pattern) }
       nil
@@ -103,7 +107,7 @@ module UI
         data:  { controller: "embed", embed_provider_value: "x", embed_post_id_value: tweet_id },
         **@html_attrs) do
         content_tag(:blockquote, class: "twitter-tweet", "data-dnt": "true") do
-          tag.a(href: "https://twitter.com/i/status/#{tweet_id}")
+          link_to(title, "https://twitter.com/i/status/#{tweet_id}", class: LINK_CLS)
         end
       end
     end
