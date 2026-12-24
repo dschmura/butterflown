@@ -1,0 +1,86 @@
+require "rails_helper"
+
+RSpec.describe "A menu item with an action of the app's own", type: :system do
+  def show(template)
+    visit "/rails/view_components/ui/kbd_component/default"
+    page.evaluate_async_script(<<~JS, ApplicationController.render(inline: template))
+      const [ html, done ] = arguments
+      window.printed = []
+      import("@hotwired/stimulus").then(({ Controller }) => {
+        Stimulus.register("report", class extends Controller {
+          print({ currentTarget }) { window.printed.push(currentTarget.textContent.trim()) }
+        })
+        document.body.innerHTML = `<main data-controller="report">${html}</main>`
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      })
+    JS
+  end
+
+  def expect_it_printed_and_closed(item, opener:)
+    expect(page).to have_no_css("[role=menu]")
+    expect(page.evaluate_script("window.printed")).to eq([ item ])
+    expect(focused_text).to eq(opener)
+  end
+
+  it "runs the action and closes a dropdown menu" do
+    show <<~ERB
+      <%= render(UI::DropdownMenuComponent.new) do |menu| %>
+        <% menu.with_trigger { "Actions" } %>
+        <% menu.with_item(data: { action: "click->report#print" }) { "Print" } %>
+      <% end %>
+    ERB
+    click_button "Actions"
+
+    click_button "Print"
+
+    expect_it_printed_and_closed "Print", opener: "Actions"
+  end
+
+  it "runs the action of an item in a submenu" do
+    show <<~ERB
+      <%= render(UI::DropdownMenuComponent.new) do |menu| %>
+        <% menu.with_trigger { "Actions" } %>
+        <% menu.with_item(submenu: "Export") do |sub| %>
+          <% sub.with_item(data: { action: "click->report#print" }) { "Paper" } %>
+        <% end %>
+      <% end %>
+    ERB
+    click_button "Actions"
+    cdp_press("ArrowRight")
+    expect(focused_text).to eq("Paper")
+
+    cdp_press("Enter")
+
+    expect(page).to have_no_button("Paper")
+    expect(page.evaluate_script("window.printed")).to eq(%w[Paper])
+  end
+
+  it "runs the action and closes a context menu" do
+    show <<~ERB
+      <%= render(UI::ContextMenuComponent.new) do |menu| %>
+        <% menu.with_trigger { "Report" } %>
+        <% menu.with_item(data: { action: "click->report#print" }) { "Print" } %>
+      <% end %>
+    ERB
+    find("[role=button]", text: "Report").right_click
+
+    click_button "Print"
+
+    expect_it_printed_and_closed "Print", opener: "Report"
+  end
+
+  it "runs the action and closes a menubar's menu" do
+    show <<~ERB
+      <%= render(UI::MenubarComponent.new(label: "Main")) do |bar| %>
+        <% bar.with_menu(label: "File") do |menu| %>
+          <% menu.with_item(data: { action: "click->report#print" }) { "Print" } %>
+        <% end %>
+      <% end %>
+    ERB
+    find("[role=menuitem]", text: "File").click
+
+    find("[role=menuitem]", text: "Print").click
+
+    expect_it_printed_and_closed "Print", opener: "File"
+  end
+end

@@ -15,12 +15,11 @@ module UI
       next content_tag(:div, "", role: "separator", class: SEPARATOR) if separator
 
       tag_name = href ? :a : :button
-      caller_data = attrs.delete(:data) || {}
       el = {
         role: "menuitem",
         tabindex: "-1",
         class: cn(ITEM, attrs.delete(:class)),
-        data: { menu_target: "item", action: "click->menu#activate" }.merge(caller_data)
+        data: add_caller_data(attrs, menu_target: "item", action: "click->menu#activate")
       }
       el[:href] = href if href
       el[:type] = "button" unless href
@@ -67,6 +66,16 @@ module UI
     end
 
     private
+
+    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    def add_caller_data(attrs, action:, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" "))
+    end
 
     def wrapper_attrs
       caller_data = @html_attrs.delete(:data) || {}
