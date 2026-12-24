@@ -13,12 +13,34 @@ export default class extends Controller {
   static targets = ["trigger", "menu", "item"]
   static values = { open: { type: Boolean, default: false } }
 
+  initialize() {
+    this.followPanel = this.followPanel.bind(this)
+  }
+
   connect() {
+    this.element.addEventListener("turbo:morph-element", this.followPanel)
     this._typeAhead = new TypeAhead()
   }
 
   disconnect() {
+    this.element.removeEventListener("turbo:morph-element", this.followPanel)
     this._typeAhead.cancel()
+  }
+
+  // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
+  menuTargetConnected(menu) {
+    topLayer.disable(menu)
+    menu.hidden = true
+    this.openValue = false
+    if (this.hasTriggerTarget) this.triggerTarget.setAttribute("aria-expanded", "false")
+  }
+
+  // A host may keep the panel open through a refresh and reset what is around it.
+  followPanel({ target }) {
+    if (target !== this.element || !this.hasMenuTarget || !this.hasTriggerTarget) return
+
+    this.openValue = !this.menuTarget.hidden
+    this.triggerTarget.setAttribute("aria-expanded", String(this.openValue))
   }
 
   // --- open / close -------------------------------------------------------
