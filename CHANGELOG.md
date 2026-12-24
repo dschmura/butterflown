@@ -4,6 +4,19 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.24
+
+### Changed
+
+- In the operations activity log, details sit under their labels on a phone held sideways, so long values have room.
+- The gem security check skips CVE-2026-152881 in css_parser, which has no fixed release yet. Only Lookbook uses that gem, and only in development.
+
+### Fixed
+
+- A page left open on something a colleague deletes goes to the home page and says it is gone. It ended in a browser error about too many redirects.
+- An open dialog or lightbox stays open when the page refreshes itself. A member's dialog used to vanish and leave the members page dead to clicks.
+- Recover and Discard keep focus in the form when another tab used the draft up, or when the form has no ordinary field.
+
 ## v2026.12.23-3
 
 ### Changed
