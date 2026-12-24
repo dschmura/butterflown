@@ -8,7 +8,7 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ### Changed
 
-- Dependabot opens a separate pull request for each new major version of a gem, unless a gem in the weekly update brings it along.
+- Dependabot opens a separate pull request for each new major version of a gem.
 
 ## v2026.12.24-3
 
