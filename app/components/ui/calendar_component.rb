@@ -54,16 +54,14 @@ module UI
       end
 
       @extra_class = html_attrs.delete(:class)
-      # Merge our controller wiring with any caller-supplied `data:` so a passed
-      # `data:` hash doesn't clobber `data-controller`/`calendar_month_value`.
-      @html_data  = html_attrs.delete(:data) || {}
+      @html_data  = (html_attrs.delete(:data) || {}).to_h.transform_keys { |key| key.to_s.tr("-", "_").to_sym }
       @html_attrs = html_attrs
     end
 
     def call
       content_tag(:div,
         class: cn(CONTAINER, @extra_class),
-        data: controller_data.merge(@html_data),
+        data: @html_data.merge(controller_data),
         **@html_attrs) do
         concat hidden_input if @name
         concat header_row
@@ -75,12 +73,12 @@ module UI
 
     def controller_data
       {
-        controller: "calendar",
+        controller: [ "calendar", @html_data[:controller] ].compact.join(" "),
         calendar_month_value: @month.iso8601,
         calendar_min_value: @min&.iso8601,
         calendar_max_value: @max&.iso8601,
         calendar_week_start_value: (@week_offset unless @week_offset.zero?),
-        selected: @selected&.iso8601
+        calendar_selected_value: @selected&.iso8601
       }.compact
     end
 
@@ -136,7 +134,7 @@ module UI
     end
 
     def day_cell(date)
-      selected = @selected && date == @selected
+      selected = date == @selected
       content_tag(:div,
         role: "gridcell",
         class: CELL_CLS,

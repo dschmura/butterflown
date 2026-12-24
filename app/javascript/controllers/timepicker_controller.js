@@ -15,6 +15,18 @@ export default class extends Controller {
     }
   }
 
+  // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
+  popoverTargetConnected(popover) {
+    topLayer.disable(popover)
+    popover.dataset.open = "false"
+    if (this.hasTriggerTarget) this.triggerTarget.setAttribute("aria-expanded", "false")
+  }
+
+  // Read from the page, because a refresh can close the popover.
+  get isOpen() {
+    return this.popoverTarget.dataset.open === "true"
+  }
+
   toggle() {
     this.isOpen ? this.close() : this.open()
   }
@@ -27,7 +39,6 @@ export default class extends Controller {
     topLayer.show(this.popoverTarget)
     this.triggerTarget.setAttribute("aria-expanded", "true")
     document.addEventListener("click", this.#outsideHandler)
-    this.isOpen = true
   }
 
   close() {
@@ -36,7 +47,6 @@ export default class extends Controller {
     this.popoverTarget.dataset.open = "false"
     this.triggerTarget.setAttribute("aria-expanded", "false")
     document.removeEventListener("click", this.#outsideHandler)
-    this.isOpen = false
   }
 
   hourUp()   { this.#stepHour(1) }
@@ -129,5 +139,4 @@ export default class extends Controller {
   }
 
   #outsideHandler = null
-  isOpen = false
 }
