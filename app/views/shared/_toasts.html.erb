@@ -13,6 +13,8 @@
     flashes are moved in after load for the same reason (#901, below). %>
 <div id="toast-pills"
      role="region"
+     data-controller="toast-region"
+     data-action="turbo:before-render@document->toast-region#noteAnswer turbo:before-morph-element->toast-region#keepToasts"
      aria-live="polite"
      aria-label="<%= t('toasts.pill_aria_label') %>"
      class="fixed top-[var(--toast-pill-top)] left-1/2 -translate-x-1/2 z-[var(--toast-z)]
@@ -23,6 +25,8 @@
 <%# Bottom-center: warning/error cards %>
 <div id="toast-cards"
      role="region"
+     data-controller="toast-region"
+     data-action="turbo:before-render@document->toast-region#noteAnswer turbo:before-morph-element->toast-region#keepToasts"
      aria-live="assertive"
      aria-label="<%= t('toasts.card_aria_label') %>"
      class="fixed bottom-[var(--toast-card-bottom)] left-1/2 -translate-x-1/2 z-[var(--toast-z)]
