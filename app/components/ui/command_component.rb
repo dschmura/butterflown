@@ -86,11 +86,8 @@ module UI
           role: "dialog",
           "aria-modal": "true",
           "aria-label": I18n.t("modelrails_ui.command.dialog_label", default: "Command palette"),
-          # `esc`, not `escape` — Stimulus's KeyboardEvent filter vocabulary
-          # (every other floating component here uses keydown.esc). The
-          # `escape` spelling is an unknown filter that never matches, which
-          # left the documented Escape-closes behavior dead until the
-          # keyboard-driven spec caught it (#463).
+          # An older command controller closes on Escape through this; the current one listens itself.
+          # `esc`, not `escape`, which Stimulus doesn't know and throws on.
           data: { action: "keydown.esc@window->command#close" }) {
           concat search_bar
           concat content_tag(:div,
