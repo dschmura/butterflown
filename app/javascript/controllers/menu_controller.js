@@ -7,8 +7,8 @@ import * as topLayer from "overlays/top_layer"
 // this owns the WAI-ARIA APG menu-button contract: open/close + aria-expanded sync,
 // roving-tabindex item navigation (arrows / Home / End / type-ahead, skipping
 // aria-disabled), and Escape / Tab / outside-click dismissal with focus restoration.
-// Activation is native: each item is a <button>/<a>, so Enter/Space/click fire its own
-// action — `activate` only blocks disabled items and closes the menu.
+// Activation is native, apart from Space on a link: each item is a <button>/<a>, so
+// Enter/Space/click fire its own action — `activate` only blocks disabled items and closes the menu.
 export default class extends Controller {
   static targets = ["trigger", "menu", "item"]
   static values = { open: { type: Boolean, default: false } }
@@ -158,11 +158,22 @@ export default class extends Controller {
         break
       case "Enter":
       case " ":
-        // Let the focused <button>/<a> activate natively (→ click → activate).
+        // The browser clicks a focused item itself (→ activate), except a link on Space.
+        if (event.key === " ") this.#followLink(event)
         break
       default:
-        if (event.key.length === 1) this.typeAhead(event.key)
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) this.typeAhead(event.key)
     }
+  }
+
+  // A submenu's keys arrive here too, so this covers its links.
+  #followLink(event) {
+    const link = event.target.closest("a[href]")
+    if (!link) return
+
+    event.preventDefault()
+    // A held key repeats, and the button that gets focus opens the menu on this link again.
+    if (!event.repeat) link.click()
   }
 
   typeAhead(char) {
@@ -208,23 +219,30 @@ export default class extends Controller {
   // already open (a second right-click moves the menu).
   openAt(event) {
     event.preventDefault()
+    this.openValue ? this.focusFirst() : this.open()
     this.positionAt(event.clientX, event.clientY)
-    this.openValue ? this.focusFirst() : this.open()
   }
 
-  // Keyboard parity (Shift+F10 or the ContextMenu key) while the host has focus —
-  // right-click is pointer-only, so this is required (WCAG 2.1.1). No pointer
-  // coordinates, so position near the host (the trigger target's rect).
+  // Right-click is pointer-only (WCAG 2.1.1), and a key has no coordinates, so open at the host.
+  // This runs before triggerKeydown, which then finds the menu already open.
   openContextKey(event) {
-    if (!((event.shiftKey && event.key === "F10") || event.key === "ContextMenu")) return
+    const menuKey = (event.shiftKey && event.key === "F10") || event.key === "ContextMenu"
+    if (!menuKey && !["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return
     event.preventDefault()
-    const rect = this.triggerTarget.getBoundingClientRect()
-    this.positionAt(rect.left, rect.bottom)
-    this.openValue ? this.focusFirst() : this.open()
+
+    const focus = event.key === "ArrowUp" ? "last" : "first"
+    if (!this.openValue) this.open({ focus })
+    else focus === "last" ? this.focusLast() : this.focusFirst()
+
+    const { left, bottom } = this.triggerTarget.getBoundingClientRect()
+    this.positionAt(left, bottom)
   }
 
+  // Kept inside the window, which needs an open menu: a hidden one has no size.
   positionAt(x, y) {
-    this.menuTarget.style.left = `${x}px`
-    this.menuTarget.style.top = `${y}px`
+    const { width, height } = this.menuTarget.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    this.menuTarget.style.left = `${Math.max(0, Math.min(x, clientWidth - width))}px`
+    this.menuTarget.style.top = `${Math.max(0, Math.min(y, clientHeight - height))}px`
   }
 }

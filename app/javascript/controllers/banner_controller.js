@@ -14,16 +14,60 @@ export default class extends Controller {
     this.element.addEventListener("turbo:before-morph-element", this.#compare)
     this.element.addEventListener("turbo:before-morph-attribute", this.#stayDismissed)
     this.element.addEventListener("turbo:morph-element", this.#showNewMessage)
+    document.addEventListener("turbo:before-cache", this.#removePlace)
+    document.addEventListener("turbo:before-render", this.#liftPlace)
+    document.addEventListener("turbo:render", this.#putPlaceBack)
   }
 
   disconnect() {
     this.element.removeEventListener("turbo:before-morph-element", this.#compare)
     this.element.removeEventListener("turbo:before-morph-attribute", this.#stayDismissed)
     this.element.removeEventListener("turbo:morph-element", this.#showNewMessage)
+    document.removeEventListener("turbo:before-cache", this.#removePlace)
+    document.removeEventListener("turbo:before-render", this.#liftPlace)
+    document.removeEventListener("turbo:render", this.#putPlaceBack)
+    this.#removePlace()
   }
 
   dismiss() {
+    const fromKeyboard = this.element.querySelector(":focus-visible")
     this.element.hidden = true
+    if (fromKeyboard) this.#focusPlace()
+  }
+
+  // An empty place where the banner was. Tab goes on from it, and a held Enter presses nothing.
+  #focusPlace() {
+    const place = this.#place = document.createElement("span")
+    place.tabIndex = -1
+    place.style.position = "absolute"
+    // Later, because a refresh that removes the place is still using it when this fires.
+    place.addEventListener("blur", () => setTimeout(this.#removePlaceOnceLeft))
+    this.element.after(place)
+    place.focus({ preventScroll: true })
+    this.#removePlaceOnceLeft()
+  }
+
+  // A refresh would remove the place, and Tab would start again from the top of the page.
+  #liftPlace = () => {
+    this.#lifted = !!this.#place && this.#place === document.activeElement
+    this.#removePlace()
+  }
+
+  #putPlaceBack = () => {
+    if (this.#lifted && this.element.hidden && document.activeElement === document.body) this.#focusPlace()
+    this.#lifted = false
+  }
+
+  // Leaving the window blurs the place too, but it still has the page's focus.
+  #removePlaceOnceLeft = () => {
+    if (this.#place !== document.activeElement) this.#removePlace()
+  }
+
+  // A refresh can turn the place into an element of the server's, which stays.
+  #removePlace = () => {
+    const place = this.#place
+    this.#place = null
+    if (place?.matches("[tabindex]:empty")) place.remove()
   }
 
   // Dismissing one message says nothing about the next one shown in its place.
@@ -44,4 +88,6 @@ export default class extends Controller {
   }
 
   #keepHidden = false
+  #place = null
+  #lifted = false
 }

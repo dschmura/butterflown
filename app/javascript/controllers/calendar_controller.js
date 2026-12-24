@@ -10,16 +10,19 @@ export default class extends Controller {
 
   initialize() {
     this.#serverMonth = this.monthValue
+    this.#serverDate = this.selectedValue
   }
 
   connect() {
     this.element.addEventListener("turbo:before-morph-element", this.#remember)
     this.element.addEventListener("turbo:morph-element", this.#redraw)
+    document.addEventListener("turbo:submit-end", this.#handBackAfterSave)
   }
 
   disconnect() {
     this.element.removeEventListener("turbo:before-morph-element", this.#remember)
     this.element.removeEventListener("turbo:morph-element", this.#redraw)
+    document.removeEventListener("turbo:submit-end", this.#handBackAfterSave)
   }
 
   selectDay({ params: { date } }) {
@@ -36,8 +39,7 @@ export default class extends Controller {
 
     this.#setRovingTo(this.#dayButtons().find(b => b.dataset.calendarDateParam === selected))
 
-    const hidden = this.element.querySelector("input[type=hidden]")
-    if (hidden) hidden.value = selected
+    if (this.#field) this.#field.value = selected
 
     this.element.dispatchEvent(new CustomEvent("calendar:change", {
       detail: { date: selected },
@@ -90,9 +92,13 @@ export default class extends Controller {
   }
 
   // A morph puts the server's month back in the attributes and in the days, but not in step.
-  // The month the visitor turned to stays; otherwise the server's shows.
+  // The month the visitor turned to and the date they picked stay; otherwise the server's show.
   #remember = ({ target }) => {
-    if (target === this.element) this.#monthBeforeMorph = this.monthValue
+    if (target !== this.element) return
+
+    this.#monthBeforeMorph = this.monthValue
+    const date = this.#field?.value
+    this.#pickedDate = date === this.#serverDate ? null : date
   }
 
   #redraw = ({ target, detail: { newElement } }) => {
@@ -101,11 +107,23 @@ export default class extends Controller {
     const turned = this.#monthBeforeMorph !== this.#serverMonth
     this.#serverMonth = newElement.dataset.calendarMonthValue
     this.monthValue = turned ? this.#monthBeforeMorph : this.#serverMonth
-    // What the form would send wins, so the pressed day can't contradict it.
-    const field = this.element.querySelector("input[type=hidden]")
-    if (field) this.selectedValue = field.value
+    this.#serverDate = newElement.dataset.calendarSelectedValue ?? ""
+    if (this.#field) {
+      if (this.#pickedDate && this.#allowed(this.#pickedDate)) this.#field.value = this.#pickedDate
+      // What the form would send wins, so the pressed day can't contradict it.
+      this.selectedValue = this.#field.value
+    }
     // After the whole morph, when a date picker around this calendar has set its date too.
     queueMicrotask(() => this.#render(this.monthValue))
+  }
+
+  // What the form has sent is the server's to keep, change or clear.
+  #handBackAfterSave = ({ target, detail: { success } }) => {
+    if (success && this.#field?.form === target) this.#serverDate = this.#field.value
+  }
+
+  get #field() {
+    return this.element.querySelector("input[type=hidden]")
   }
 
   #shiftMonth(delta) {
@@ -257,5 +275,7 @@ export default class extends Controller {
   }
 
   #serverMonth = null
+  #serverDate = ""
+  #pickedDate = null
   #monthBeforeMorph = null
 }

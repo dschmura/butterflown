@@ -11,19 +11,31 @@ export default class extends Controller {
     hideDelay: { type: Number, default: 150 }
   }
 
+  #mousePressed = false
+
   initialize() {
     this.followPanel = this.followPanel.bind(this)
   }
 
   connect() {
+    window.addEventListener("keydown", this.#dismissOnEscape, true)
+    document.addEventListener("keydown", this.#closeCardOnEscape, true)
     this.element.addEventListener("turbo:morph-element", this.followPanel)
+    this.element.addEventListener("keydown", this.#closeOnEscape)
+    document.addEventListener("mousedown", this.#noteMousePress, true)
+    this.element.addEventListener("focusout", this.#closeOnFocusOut)
     if (this.openValue) this.open()
     // Turbo's page cache keeps a hover card as it was when its link was followed.
     if (this.element.dataset.state === "open") this.element.dataset.state = "closed"
   }
 
   disconnect() {
+    window.removeEventListener("keydown", this.#dismissOnEscape, true)
+    document.removeEventListener("keydown", this.#closeCardOnEscape, true)
     this.element.removeEventListener("turbo:morph-element", this.followPanel)
+    this.element.removeEventListener("keydown", this.#closeOnEscape)
+    document.removeEventListener("mousedown", this.#noteMousePress, true)
+    this.element.removeEventListener("focusout", this.#closeOnFocusOut)
     if (this.hideTimer) {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
@@ -57,18 +69,59 @@ export default class extends Controller {
     this.panelTarget.focus()
   }
 
-  close() {
+  // The popover's own Escape action calls this with the key event.
+  close(event) {
+    if (event?.key === "Escape") return this.#closeOnEscape(event)
     if (!this.openValue) return
+    this.#hide()
+    this.triggerTarget.focus()
+  }
+
+  #hide() {
+    if (this.panelTarget.contains(document.activeElement)) this.triggerTarget.focus()
     this.openValue = false
     topLayer.hide(this.panelTarget)
     topLayer.disable(this.panelTarget)
     this.panelTarget.hidden = true
     this.triggerTarget.setAttribute("aria-expanded", "false")
-    this.triggerTarget.focus()
   }
 
-  closeOnClickOutside(event) {
-    if (this.openValue && !this.element.contains(event.target)) this.close()
+  // Also a listener, because Stimulus skips the action for a key pressed in a popover or tooltip inside this one.
+  #closeOnEscape = (event) => {
+    if (event.key !== "Escape") return
+    if (!this.openValue) return this.hoverEscape(event)
+    if (event.defaultPrevented || this.#isCovered) return
+
+    event.preventDefault()
+    this.close()
+  }
+
+  // A modal dialog that this element isn't in is on top of it.
+  get #isCovered() {
+    return [...document.querySelectorAll("dialog:modal")].some((dialog) => !dialog.contains(this.element))
+  }
+
+  // The click that closes a dialog on top arrives here once the dialog is gone.
+  closeOnClickOutside({ target }) {
+    const dialog = target.closest("dialog")
+    if (dialog && !dialog.contains(this.element)) return
+
+    if (this.openValue && !this.element.contains(target)) this.#hide()
+  }
+
+  // Closing before the mouse button is up can move the page and lose the click, so the click closes it.
+  // The browser moves focus before the timeout runs.
+  #noteMousePress = () => {
+    this.#mousePressed = true
+    setTimeout(() => { this.#mousePressed = false })
+  }
+
+  // A click on plain text focuses what is around the popover, or nothing. It hasn't left the popover.
+  #closeOnFocusOut = ({ relatedTarget }) => {
+    if (this.#mousePressed || !relatedTarget) return
+    if (relatedTarget.contains(this.element) || this.element.contains(relatedTarget)) return
+
+    if (this.openValue && !this.#isCovered) this.#hide()
   }
 
   // A host may keep the panel open through a refresh and reset what is around it.
@@ -86,14 +139,22 @@ export default class extends Controller {
     this.element.setAttribute("data-dismissed", "")
   }
 
+  // Capturing on the window hears Escape first: a tooltip is on top of whatever else is open.
+  // Only one that is showing takes the key. A popover or hover card has a panel, a tooltip hasn't.
+  #dismissOnEscape = (event) => {
+    if (event.key !== "Escape" || this.hasPanelTarget || !this.element.matches(":hover, :focus-within")) return
+    if ("dismissed" in this.element.dataset || event.defaultPrevented || this.#isCovered) return
+
+    event.preventDefault()
+    this.dismiss()
+  }
+
   clearDismissed() {
     this.element.removeAttribute("data-dismissed")
   }
 
-  // Hover-intent for hover_card (interactive content): open on enter/focus, close on
-  // leave/blur AFTER a short delay so the pointer can cross the trigger→card gap (and
-  // brief mouse-outs) without the card vanishing — what CSS :hover can't do. Escape
-  // closes now and returns focus to the trigger.
+  // Hover-intent for hover_card: closing waits a moment, so the pointer can cross the gap from the
+  // trigger to the card, which CSS :hover can't do.
   hoverOpen() {
     if (this.escaping) return
     if (this.hideTimer) {
@@ -104,19 +165,28 @@ export default class extends Controller {
   }
 
   hoverClose() {
+    clearTimeout(this.hideTimer)
     this.hideTimer = setTimeout(() => {
-      this.element.dataset.state = "closed"
       this.hideTimer = null
+      if (!this.#hasFocus) this.element.dataset.state = "closed"
     }, this.hideDelayValue)
   }
 
-  hoverEscape() {
+  // With focus outside the card, this hears the key ahead of whatever the card is in, which closes next.
+  #closeCardOnEscape = (event) => {
+    if (event.key === "Escape" && !this.element.contains(event.target)) this.hoverEscape(event)
+  }
+
+  hoverEscape(event) {
+    if (this.element.dataset.state !== "open" || event?.defaultPrevented || this.#isCovered) return
+
+    event?.preventDefault()
     if (this.hideTimer) {
       clearTimeout(this.hideTimer)
       this.hideTimer = null
     }
     this.element.dataset.state = "closed"
-    if (this.hasPanelTarget) {
+    if (this.hasPanelTarget && this.panelTarget.contains(document.activeElement)) {
       const focusable = "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
       const trigger = Array.from(this.element.querySelectorAll(focusable))
         .find((el) => !this.panelTarget.contains(el))
@@ -126,5 +196,10 @@ export default class extends Controller {
       trigger?.focus()
       this.escaping = false
     }
+  }
+
+  // Focus put there by the keyboard, or in a text field. A clicked link or button has focus too, but is done with.
+  get #hasFocus() {
+    return this.element.querySelector(":focus-visible")
   }
 }

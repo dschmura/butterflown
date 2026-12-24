@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# Preview-host WCAG 2.2 AAA proof for the mega_menu component.
-# A disclosure trigger (aria-haspopup/expanded/controls) revealing a named <nav> of
-# link columns. Scoped to the mega-menu root (no color-contrast exclude).
+# WCAG 2.2 AAA proof for the mega_menu preview: a disclosure button that reveals a
+# named <nav> of link columns.
 RSpec.describe "Mega menu component accessibility", type: :system do
   %w[default].each do |scenario|
     it "#{scenario} renders a disclosure trigger and passes AAA in both themes" do
@@ -15,5 +14,11 @@ RSpec.describe "Mega menu component accessibility", type: :system do
       scope = [ "[data-controller='mega-menu']" ]
       expect_aaa_in_both_themes(include: scope)
     end
+  end
+
+  it "doesn't announce its button as a menu's, because the panel is a list of links" do
+    visit "/rails/view_components/ui/mega_menu_component/default"
+
+    expect(find_button("Products")["aria-haspopup"]).to be_nil
   end
 end

@@ -9,8 +9,8 @@ module UI
   # anchor links that keep native Tab/anchor behavior.
   #
   # ## Accessibility contract
-  # - **Guarantees:** a real `<button>` trigger with `aria-haspopup`, synced
-  #   `aria-expanded`, and `aria-controls` → the panel; the panel is a `<nav>`
+  # - **Guarantees:** a real `<button>` trigger with synced `aria-expanded`
+  #   and `aria-controls` → the panel; the panel is a `<nav>`
   #   landmark named by the trigger label; AAA `focus-ring` on the trigger and every
   #   link; a decorative (`aria-hidden`) chevron; outside-click dismissal.
   # - **You supply:** a `label:` and one or more `with_column(heading:, items:)` blocks.

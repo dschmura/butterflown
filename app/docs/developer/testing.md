@@ -232,6 +232,8 @@ A system spec waits for observable state, never for a clock. `visit` already wai
 
 Every system spec starts in the light color scheme, whatever theme the machine is set to: `spec/support/capybara.rb` launches Chrome with it. A page with no saved theme follows the system, so without this a spec that reads a color could pass on a light machine and fail on a dark one. A spec about dark mode asks for it, either with `ensure_dark_mode` or, to test following the system, by emulating `prefers-color-scheme` as `spec/system/theme_preference_spec.rb` does.
 
+The browser also reports a mouse on every machine. A CI machine has none, and Tailwind applies `hover:` styles only when there is one, so a spec about hover could pass on your machine and fail in CI. This does not cover people without a mouse: make sure nothing needs hover to be reached.
+
 ### Stimulus readiness gate
 
 The importmap module fetch and Stimulus boot lag behind page load, so anything that lands before a controller connects reads a page the controller has not touched yet — a dispatched event is silently dropped, and an element still carries the class the server rendered. That is harmless while a warm spec always runs first, but random spec ordering can make any spec the *first* to run against a cold module cache — an intermittent, load-dependent failure.

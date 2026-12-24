@@ -11,16 +11,36 @@ export default class extends Controller {
   static targets = ["trigger", "popover", "hidden", "input", "error"]
   static values = { invalidMessage: String, rangeMessage: String }
 
+  #mousePressed = false
+
   connect() {
+    document.addEventListener("reset", this.#followReset)
+    this.element.addEventListener("turbo:before-morph-element", this.#keepUnsaved)
+    document.addEventListener("turbo:submit-end", this.#handBackAfterSave)
     this.#outsideHandler = (e) => {
       if (!this.element.contains(e.target)) this.close()
     }
     this.element.addEventListener("turbo:morph-element", this.#pressAfterMorph)
+    document.addEventListener("keydown", this.#closeOnEscapeElsewhere, true)
+    document.addEventListener("mousedown", this.#noteMousePress, true)
+    this.element.addEventListener("focusout", this.#closeOnFocusOut)
   }
 
   disconnect() {
     this.element.removeEventListener("turbo:morph-element", this.#pressAfterMorph)
+    document.removeEventListener("keydown", this.#closeOnEscapeElsewhere, true)
+    document.removeEventListener("mousedown", this.#noteMousePress, true)
+    this.element.removeEventListener("focusout", this.#closeOnFocusOut)
     document.removeEventListener("click", this.#outsideHandler)
+    document.removeEventListener("reset", this.#followReset)
+    this.element.removeEventListener("turbo:before-morph-element", this.#keepUnsaved)
+    document.removeEventListener("turbo:submit-end", this.#handBackAfterSave)
+  }
+
+  // From the page Back returns to, the date typed there. The text then goes back to that one too.
+  initialize() {
+    this.#serverStored = this.hasHiddenTarget ? this.hiddenTarget.value : this.#calendar?.dataset.calendarSelectedValue ?? ""
+    if (this.hasInputTarget) this.inputTarget.defaultValue = this.inputTarget.value
   }
 
   // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
@@ -35,7 +55,9 @@ export default class extends Controller {
     return this.popoverTarget.dataset.open === "true"
   }
 
+  // Safari doesn't focus a button on click, and Escape goes to whatever has focus.
   toggle() {
+    this.triggerTarget.focus()
     this.isOpen ? this.close() : this.open()
   }
 
@@ -67,12 +89,39 @@ export default class extends Controller {
     this.triggerTarget.focus()
   }
 
-  // Escape on the trigger while open closes the popover in place.
+  // Escape on the trigger or in the field while open closes the popover in place.
   triggerKeydown(event) {
     if (event.key === "Escape" && this.isOpen) {
       event.preventDefault()
       this.close()
     }
+  }
+
+  // A click on the hint leaves focus on what the picker is in, so this has to hear Escape before that does.
+  #closeOnEscapeElsewhere = (event) => {
+    if (event.defaultPrevented || this.element.contains(event.target) || this.#isCovered) return
+
+    this.triggerKeydown(event)
+  }
+
+  // A modal dialog that this picker isn't in is on top of it.
+  get #isCovered() {
+    return [...document.querySelectorAll("dialog:modal")].some((dialog) => !dialog.contains(this.element))
+  }
+
+  // Closing before the mouse button is up can move the page and lose the click, so the click closes it.
+  // The browser moves focus before the timeout runs.
+  #noteMousePress = () => {
+    this.#mousePressed = true
+    setTimeout(() => { this.#mousePressed = false })
+  }
+
+  // A click on plain text focuses what is around the picker, or nothing. It hasn't left the picker.
+  #closeOnFocusOut = ({ relatedTarget }) => {
+    if (this.#mousePressed || !relatedTarget) return
+    if (relatedTarget.contains(this.element) || this.element.contains(relatedTarget)) return
+
+    if (this.isOpen && !this.#isCovered) this.close()
   }
 
   // --- the typed path ------------------------------------------------------
@@ -209,12 +258,68 @@ export default class extends Controller {
     return this.popoverTarget.querySelector("[data-controller~=calendar]")
   }
 
+  // The value attribute holds what the server wrote, whatever has been typed since.
+  #keepUnsaved = (event) => {
+    if (event.target === this.element) this.#unsaved = this.#readUnsaved()
+    // Written again, the error would be announced again.
+    if (this.#unsaved && this.hasErrorTarget && event.target === this.errorTarget) event.preventDefault()
+  }
+
+  #readUnsaved() {
+    if (!this.hasInputTarget || this.inputTarget.value === this.inputTarget.defaultValue) return null
+
+    const { value: text, selectionStart, selectionEnd } = this.inputTarget
+    const stored = this.hasHiddenTarget && this.hiddenTarget.value !== this.#serverStored ? this.hiddenTarget.value : null
+    return { text, stored, selection: [selectionStart, selectionEnd], rejected: this.inputTarget.getAttribute("aria-invalid") === "true" }
+  }
+
+  // Until the server has the date itself, or no longer allows it.
+  #stillUnsaved({ text, rejected }, serverDate) {
+    const date = this.#parse(text)
+    return rejected || !date || (this.#iso(date) !== serverDate && this.#withinBounds(date))
+  }
+
+  #restoreUnsaved({ text, stored, selection, rejected }) {
+    this.inputTarget.value = text
+    if (document.activeElement === this.inputTarget) this.inputTarget.setSelectionRange(...selection)
+    this.inputTarget.setAttribute("aria-invalid", String(rejected))
+    if (stored !== null && this.hasHiddenTarget) this.hiddenTarget.value = stored
+  }
+
+  // What the form has sent is the server's to keep, change or clear.
+  #handBackAfterSave = ({ target, detail: { success } }) => {
+    if (!success || !this.hasInputTarget || this.inputTarget.form !== target) return
+
+    this.inputTarget.defaultValue = this.inputTarget.value
+    this.#serverStored = this.hasHiddenTarget ? this.hiddenTarget.value : this.#storedDate ?? this.#serverStored
+  }
+
   // Text the script can't read leaves the server's day pressed.
   #pressAfterMorph = ({ target, detail: { newElement } }) => {
     if (target !== this.element) return
 
     const fromServer = newElement.querySelector("[data-controller~=calendar]")?.dataset.calendarSelectedValue
+    this.#serverStored = newElement.querySelector("[data-date-picker-target=hidden]")?.value ?? fromServer ?? ""
+    const input = newElement.querySelector("[data-date-picker-target=input]")
+    if (input && this.hasInputTarget) this.inputTarget.defaultValue = input.defaultValue
+    if (this.#unsaved) {
+      if (this.#stillUnsaved(this.#unsaved, fromServer)) this.#restoreUnsaved(this.#unsaved)
+      else this.#clearError()
+    }
     this.#pressDay(this.#storedDate ?? fromServer ?? "")
+  }
+
+  // The browser resets the text, but never a hidden field. It does so after this event, unless stopped.
+  #followReset = (event) => {
+    if (!this.hasInputTarget || event.target !== this.inputTarget.form) return
+
+    setTimeout(() => {
+      if (event.defaultPrevented) return
+
+      if (this.hasHiddenTarget) this.hiddenTarget.value = this.#serverStored
+      this.#pressDay(this.#serverStored.slice(0, 10))
+      this.#clearError()
+    })
   }
 
   #showError(message) {
@@ -228,4 +333,6 @@ export default class extends Controller {
   }
 
   #outsideHandler = null
+  #serverStored = ""
+  #unsaved = null
 }
