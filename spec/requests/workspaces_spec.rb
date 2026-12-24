@@ -396,17 +396,29 @@ RSpec.describe "Workspaces", type: :request do
     # The logo picker hub moved to spec/requests/workspaces/logos_spec.rb with the resource (#1007).
 
     describe "DELETE /workspaces/:slug" do
-      it "soft deletes the workspace" do
+      it "soft deletes the workspace when its name is typed" do
         workspace = signed_in_owned_workspace
-        delete workspace_path(workspace)
+        delete workspace_path(workspace), params: { confirm_name: " #{workspace.name} " }
         expect(workspace.reload).to be_discarded
       end
 
       it "redirects to workspaces index and says it was deleted" do
         workspace = signed_in_owned_workspace
-        delete workspace_path(workspace)
+        delete workspace_path(workspace), params: { confirm_name: workspace.name }
         expect(response).to redirect_to(workspaces_path)
         expect(flash[:notice]).to eq(I18n.t("workspaces.destroy.success"))
+      end
+
+      it "keeps the workspace and says why when the typed name is missing or wrong" do
+        workspace = signed_in_owned_workspace
+
+        [ {}, { confirm_name: "" }, { confirm_name: "Another name" }, { confirm_name: { a: workspace.name } } ].each do |params|
+          delete workspace_path(workspace), params: params
+
+          expect(workspace.reload).not_to be_discarded
+          expect(response).to redirect_to(edit_workspace_settings_path(workspace))
+          expect(flash[:alert]).to eq(I18n.t("workspaces.destroy.name_mismatch"))
+        end
       end
     end
 
@@ -416,7 +428,7 @@ RSpec.describe "Workspaces", type: :request do
       it "soft deletes an archived workspace" do
         workspace = signed_in_owned_workspace
         workspace.archive!
-        delete workspace_path(workspace)
+        delete workspace_path(workspace), params: { confirm_name: workspace.name }
         expect(workspace.reload).to be_discarded
       end
     end
@@ -580,7 +592,7 @@ RSpec.describe "Workspaces", type: :request do
       it "denies non-owner from destroying workspace" do
         workspace = create(:workspace)
         sign_in_member_of(workspace)
-        delete workspace_path(workspace)
+        delete workspace_path(workspace), params: { confirm_name: workspace.name }
         expect(workspace.reload).not_to be_discarded
       end
     end

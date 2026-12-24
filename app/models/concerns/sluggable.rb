@@ -1,11 +1,10 @@
-# Generates a URL-safe slug from the model's name. Handles collisions by
-# appending a counter. Override slug_taken? in models that scope uniqueness
-# (e.g., Project scopes to workspace, Workspace checks globally).
+# The slug comes from the first name and outlives a rename: open pages, sent links and the shared preset find
+# the record by it. Override slug_taken? to scope uniqueness.
 module Sluggable
   extend ActiveSupport::Concern
 
   included do
-    before_validation :generate_slug, if: -> { name.present? && (slug.blank? || (name_changed? && !slug_changed?)) }
+    before_validation :generate_slug, if: -> { name.present? && slug.blank? }
   end
 
   private

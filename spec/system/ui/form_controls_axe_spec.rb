@@ -48,10 +48,7 @@ RSpec.describe "Form control accessibility", type: :system do
     # Scope the audit to the control's subtree, NOT the host chrome. No
     # color-contrast exclude — a real contrast failure here would still fail.
     scope = [ selector ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   representative.each do |component, scenarios|

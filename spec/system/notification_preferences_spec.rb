@@ -176,18 +176,17 @@ RSpec.describe "Notification preferences", type: :system do
       visit edit_settings_notification_preferences_path
 
       toggle_id = find(:field, name: "notification_preferences[quiet_hours][enabled]", visible: :all)[:id]
-      toggle_label = find(:label, for: toggle_id, match: :first, visible: :all)
 
       knob_left_js = <<~JS
         document.getElementById('#{toggle_id}')
-                .closest('label')
-                .querySelector('span > span:last-of-type')
+                .parentElement
+                .querySelector('span:last-of-type')
                 .getBoundingClientRect().left
       JS
 
       initial_x = page.evaluate_script(knob_left_js)
 
-      toggle_label.click
+      find(:field, id: toggle_id).click
 
       # Poll on the suite-owned wait budget, not a private 2s — a CSS
       # transition's rect change is not Capybara-retryable, and a sibling

@@ -51,6 +51,22 @@ RSpec.describe "Workspace settings danger zone", type: :system do
       expect(workspace.reload).to be_discarded
     end
 
+    it "stays open when a colleague renames the workspace, and asks for the new name" do
+      workspace = acme
+      type_the_name_of(workspace)
+      expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
+
+      workspace.update!(name: "Acme Collective")
+
+      within("dialog:modal") do
+        new_name = I18n.t("modals.confirm_input_label", name: "Acme Collective")
+        expect(page).to have_field(new_name, with: "Acme Inc", wait: 15)
+        expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: true)
+        fill_in new_name, with: "Acme Collective"
+        expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: false)
+      end
+    end
+
     it "passes axe AAA with the archive dialog open, both themes" do
       workspace = acme
       sign_in_member(workspace, :owner)
@@ -59,8 +75,48 @@ RSpec.describe "Workspace settings danger zone", type: :system do
       click_button I18n.t("workspaces.archive.trigger")
 
       expect(page).to have_css("dialog[open]")
-      expect(axe_clean_in_both_themes?(aaa_only)).to be(true),
-        "Accessibility violations:\n#{axe_violations_in_both_themes(aaa_only).join("\n")}"
+      expect_aaa_in_both_themes(aaa_only)
+    end
+
+    # The part of a page refresh that reaches the open dialog: the server's copy, with its button disabled.
+    def refresh_dialog_with(name)
+      page.execute_script(<<~JS)
+        const asked = document.querySelector("dialog:modal [data-controller='confirm-input']")
+        const served = asked.cloneNode(true)
+        served.dataset.confirmInputExpectedValue = #{name.to_json}
+        served.querySelector(".btn-danger").disabled = true
+        Turbo.morphElements(asked, served)
+      JS
+    end
+
+    def type_the_name_of(workspace)
+      sign_in_member(workspace, :owner)
+      visit edit_workspace_settings_path(workspace)
+      click_button I18n.t("workspaces.destroy.trigger")
+      fill_in I18n.t("modals.confirm_input_label", name: workspace.name), with: workspace.name
+      expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: false)
+    end
+
+    it "keeps delete ready through a refresh while the typed name is still right" do
+      workspace = acme
+      type_the_name_of(workspace)
+
+      refresh_dialog_with(workspace.name)
+
+      expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: false)
+    end
+
+    it "takes delete away when a refresh brings a new name, and sends nothing for the old one" do
+      workspace = acme
+      type_the_name_of(workspace)
+
+      refresh_dialog_with("Renamed Meanwhile")
+
+      expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: true)
+      page.execute_script("document.querySelector('dialog:modal .btn-danger').disabled = false")
+      click_button I18n.t("workspaces.destroy.confirm_action")
+      expect(page).to have_button(I18n.t("workspaces.destroy.confirm_action"), disabled: true)
+      expect(workspace.reload).not_to be_discarded
     end
 
     it "passes axe AAA with the delete dialog open, both themes" do
@@ -71,8 +127,7 @@ RSpec.describe "Workspace settings danger zone", type: :system do
       click_button I18n.t("workspaces.destroy.trigger")
 
       expect(page).to have_css("dialog[open]")
-      expect(axe_clean_in_both_themes?(aaa_only)).to be(true),
-        "Accessibility violations:\n#{axe_violations_in_both_themes(aaa_only).join("\n")}"
+      expect_aaa_in_both_themes(aaa_only)
     end
   end
 

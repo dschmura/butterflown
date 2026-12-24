@@ -25,10 +25,7 @@ RSpec.describe "Tabs component accessibility", type: :system do
     expect(page).to have_css("[role='tabpanel']:not([hidden])", text: "Manage your public profile")
 
     scope = [ "[role='tablist']", "[role='tabpanel']:not([hidden])" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "ArrowRight activates the next tab and reveals its panel (wraps)" do
@@ -97,10 +94,7 @@ RSpec.describe "Tabs component accessibility", type: :system do
       expect(page).to have_css("[role='tablist']")
 
       scope = [ "[role='tablist']", "[role='tabpanel']:not([hidden])" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 end

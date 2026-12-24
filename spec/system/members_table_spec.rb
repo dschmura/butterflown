@@ -145,8 +145,7 @@ RSpec.describe "Members table", type: :system do
       visit workspace_members_path(workspace)
       # Dismiss any toast notification before running axe
       page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 

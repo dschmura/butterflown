@@ -16,6 +16,9 @@ RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: tr
     cdp_resize(375, 667)
   end
 
+  def menu_button_css = "[data-mobile-menu-target='button']"
+  def menu_button = find(menu_button_css)
+
   it "wires closeOnLinkClick on the menu panel and dismisses on link tap" do
     sign_in_at_phone_width
 
@@ -59,6 +62,29 @@ RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: tr
 
     expect(page).to have_css("[data-mobile-menu-target='menu'].hidden", visible: :all)
     expect(page).to have_css("[data-mobile-menu-target='button'][aria-expanded='false']:focus")
+  end
+
+  it "names its button for what a press will do, and opens in one press after the page refreshes itself" do
+    workspace = create(:workspace, name: "Harbor")
+    sign_in_new_owner_of(workspace)
+    cdp_resize(375, 667)
+    visit workspace_path(workspace)
+    expect(page).to have_no_css("turbo-cable-stream-source:not([connected])", visible: :all)
+
+    menu_button.click
+    expect(page).to have_css(menu_button_css, exact_text: I18n.t("navigation.mobile_menu.close"))
+
+    workspace.update!(name: "Harbor Collective")
+    expect(page).to have_css("[id^='workspace-name-heading']", text: "Harbor Collective", wait: 15)
+    expect(page).to have_css(menu_button_css, exact_text: I18n.t("navigation.mobile_menu.open"))
+    expect(page).to have_no_css("#mobile-menu-panel:not(.hidden)")
+    menu_button.click
+
+    expect(page).to have_css("#mobile-menu-panel:not(.hidden)")
+    expect(page).to have_css(menu_button_css, exact_text: I18n.t("navigation.mobile_menu.close"))
+    menu_button.click
+    expect(page).to have_css(menu_button_css, exact_text: I18n.t("navigation.mobile_menu.open"))
+    expect(page).to have_no_css("#mobile-menu-panel:not(.hidden)")
   end
 
   it "closes the panel when the user clicks anywhere outside the header" do

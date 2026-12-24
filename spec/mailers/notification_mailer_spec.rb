@@ -99,11 +99,11 @@ RSpec.describe NotificationMailer, type: :mailer do
   describe "#sign_in_from_new_device" do
     use_memory_cache
 
-    # A real Noticed event, so params[:notification].params[:os] resolves.
+    # A real Noticed event, so params[:notification].params resolves.
     def new_device_mail
       user = ada
       described_class.with(
-        notification: SignInFromNewDeviceNotifier.new(params: { user_agent: "Mozilla/5.0", os: "Macintosh" }),
+        notification: SignInFromNewDeviceNotifier.new(params: { user_agent: "Mozilla/5.0 (Macintosh) Chrome/126.0 Safari/537.36", os: "Macintosh" }),
         recipient: user,
         record: user
       ).sign_in_from_new_device
@@ -115,11 +115,11 @@ RSpec.describe NotificationMailer, type: :mailer do
       expect(mail.to).to eq([ "ada@example.com" ])
     end
 
-    it "subject substitutes the OS" do
+    it "names the browser and the system in the subject" do
       mail = new_device_mail
 
       expect(mail.subject).to eq(
-        I18n.t("notification_mailer.sign_in_from_new_device.subject", os: "Macintosh")
+        I18n.t("notification_mailer.sign_in_from_new_device.subject", os: "Chrome on macOS")
       )
     end
 
@@ -143,11 +143,11 @@ RSpec.describe NotificationMailer, type: :mailer do
       expect(greeting_index).to be > h1_index
     end
 
-    it "renders the OS in the body" do
+    it "names the browser and the system in the body" do
       mail = new_device_mail
 
-      expect(mail.html_part.body.encoded).to include("Macintosh")
-      expect(mail.text_part.body.encoded).to include("Macintosh")
+      expect(mail.html_part.body.encoded).to include("Chrome on macOS")
+      expect(mail.text_part.body.encoded).to include("Chrome on macOS")
     end
 
     it "links to the connected accounts page" do

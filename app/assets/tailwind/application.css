@@ -597,6 +597,13 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   background-color: oklch(var(--hue-initials-l) var(--hue-initials-c) var(--hue, 210));
 }
 
+/* The default hue saves as "no choice", which everywhere else shows the brand. */
+
+.bg-hue-initials[data-hue-default] {
+  background-color: var(--color-interactive);
+  color: var(--color-text-on-interactive);
+}
+
 /* Hue slider track (identity picker). The gradient must live on the track
    pseudo-elements — an inline background on the <input> cannot reach them, so it
    painted UNDER RangeComponent's surface-sunken track bar instead of replacing it.
@@ -647,6 +654,14 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   background-color: oklch(var(--hue-initials-l) var(--hue-initials-c) var(--hue, 210));
   border: 3px solid var(--color-surface-raised);
   box-shadow: var(--shadow-md, 0 4px 6px -1px rgb(0 0 0 / 0.1));
+}
+
+.hue-range[data-hue-default]::-webkit-slider-thumb {
+  background-color: var(--color-interactive);
+}
+
+.hue-range[data-hue-default]::-moz-range-thumb {
+  background-color: var(--color-interactive);
 }
 
 /* Dialog backdrop (animated via @starting-style). */

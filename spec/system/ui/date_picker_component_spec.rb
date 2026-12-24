@@ -36,10 +36,7 @@ RSpec.describe "Date picker component accessibility and keyboard operation", typ
     expect(page).to have_css(trigger_selector)
 
     scope = [ "[data-controller~='date-picker']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "open picker passes AAA in both themes (dialog + grid live)" do
@@ -47,10 +44,7 @@ RSpec.describe "Date picker component accessibility and keyboard operation", typ
     open_picker
 
     scope = [ "[data-controller~='date-picker']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "roves focus across day buttons with arrow keys (exactly one tabbable day)" do

@@ -39,7 +39,6 @@ RSpec.describe "Notification preferences — mobile viewport", type: :system, js
     visit edit_settings_notification_preferences_path
     expect(page).to have_text(I18n.t("settings.pages.notifications.h1"))
 
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Mobile AAA violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

@@ -18,6 +18,9 @@
      data-identity-picker-upload-failed-network-message-value="<%= t('identity_picker.js.upload_failed_network') %>"
      data-identity-picker-color-announce-template-value="<%= t('identity_picker.js.color_announce') %>"
      data-identity-picker-color-names-value="<%= t('identity_picker.js.color_names') %>"
+     data-identity-picker-default-color-name-value="<%= t('identity_picker.default_color_name') %>"
+     data-identity-picker-default-hue-value="<%= Identity::DEFAULT_HUE %>"
+     data-identity-picker-picture-value="<%= identity.image.blob.id if has_image %>"
      data-identity-picker-original-url-value="<%= original_url %>">
 
   <%# ARIA live region for announcements %>

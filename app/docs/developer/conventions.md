@@ -58,10 +58,12 @@ cannot grow past that one review round at a time. CI runs the same check over
 a pull request's whole diff (`bin/comment-block-check --range`), so a skipped
 hook, or a fork without Lefthook, meets it there. It reads `.rb`, `.rake`,
 `.erb`, `.js`, `.css`, `.yml` and `.yaml` files, so an extensionless `bin/`
-script is not checked. Of those, two kinds of file are exempt:
-gem-vendored files, which regenerate from the gem, and Lookbook preview classes
-under `spec/components/previews/`, whose comments are the notes Lookbook renders
-rather than commentary on code.
+script is not checked. Of those, four kinds of file are exempt:
+gem-vendored files, which regenerate from the gem; the schema files Rails writes
+under `db/`, whose header comes back with every dump; file fixtures under
+`spec/fixtures/files/`, which copy another file verbatim; and Lookbook preview
+classes under `spec/components/previews/`, whose comments are the notes Lookbook
+renders rather than commentary on code.
 
 ### The test a comment must pass
 

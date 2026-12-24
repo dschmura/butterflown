@@ -2,10 +2,8 @@
 
 require "rails_helper"
 
-# Mirror of the gem's taxonomy guard: every vendored app preview must declare a
-# @logical_path in one of the 8 canonical sections. (toaster/wysiwyg are gem-only —
-# superseded in this app — so they are absent here by design.)
-# Tag form is UNQUOTED: `# @logical_path Forms & Inputs`.
+# Vendored previews match the gem's taxonomy map; your own need only some unquoted
+# @logical_path. toaster/wysiwyg are superseded here, so the map omits them.
 RSpec.describe "Lookbook preview logical_path coverage" do
   preview_root = Rails.root.join("spec/components/previews/ui")
 
@@ -23,8 +21,11 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "date_picker" => "Forms & Inputs", "timepicker" => "Forms & Inputs", "calendar" => "Forms & Inputs",
     "rating_input" => "Forms & Inputs", "floating_label" => "Forms & Inputs", "label" => "Forms & Inputs",
     "form_field" => "Forms & Inputs", "form_draft" => "Forms & Inputs",
+    "fieldset" => "Forms & Inputs",
     "form_builder" => "Forms & Inputs", "error_summary" => "Forms & Inputs", "copy" => "Forms & Inputs",
+    "field_group" => "Forms & Inputs",
     "chip_group" => "Forms & Inputs",
+    "input_group" => "Forms & Inputs",
     "button" => "Actions", "button_group" => "Actions", "speed_dial" => "Actions", "command" => "Actions",
     "dialog" => "Overlays", "drawer" => "Overlays", "sheet" => "Overlays",
     "popover" => "Overlays", "tooltip" => "Overlays", "hover_card" => "Overlays",
@@ -32,14 +33,19 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "navbar" => "Navigation", "sidebar" => "Navigation", "breadcrumb" => "Navigation",
     "tabs" => "Navigation", "bottom_nav" => "Navigation", "mega_menu" => "Navigation",
     "navigation_menu" => "Navigation", "footer" => "Navigation",
+    "link" => "Navigation",
     "alert" => "Feedback & Status", "banner" => "Feedback & Status", "badge" => "Feedback & Status",
     "progress" => "Feedback & Status", "spinner" => "Feedback & Status", "skeleton" => "Feedback & Status",
     "indicator" => "Feedback & Status", "stepper" => "Feedback & Status",
     "empty_state" => "Feedback & Status",
+    "meter" => "Feedback & Status",
     "card" => "Data Display", "list_group" => "Data Display", "data_table" => "Data Display",
+    "metadata_list" => "Data Display",
     "timeline" => "Data Display", "accordion" => "Data Display", "collapsible" => "Data Display",
+    "stat" => "Data Display",
     "chat_bubble" => "Data Display", "avatar" => "Data Display", "kbd" => "Data Display",
     "rating" => "Data Display", "chart" => "Data Display",
+    "sparkline" => "Data Display",
     "image" => "Media", "picture" => "Media", "figure" => "Media", "gallery" => "Media",
     "audio" => "Media", "video" => "Media", "embed" => "Media", "iframe" => "Media",
     "carousel" => "Media", "qr_code" => "Media", "device_mockup" => "Media",
@@ -49,17 +55,21 @@ RSpec.describe "Lookbook preview logical_path coverage" do
 
   components = Dir.glob(preview_root.join("*_component_preview.rb"))
     .map { |p| File.basename(p, "_component_preview.rb") }
+  vendored = components.reject { |name| VendoredComponents.own?(name) }
 
-  it "covers every preview in the expected taxonomy map" do
-    expect(components - expected.keys).to be_empty
-    expect(expected.keys - components).to be_empty
+  it "covers every vendored preview in the expected taxonomy map" do
+    expect(vendored).to include("kbd", "form_draft")
+    expect(vendored - expected.keys).to be_empty
+    expect(expected.keys - vendored).to be_empty
   end
 
   components.each do |component|
-    it "#{component} declares its expected @logical_path" do
+    it "#{component} declares its @logical_path" do
       src = File.read(preview_root.join("#{component}_component_preview.rb"))
       actual = src[/^\s*#\s*@logical_path\s+(.+?)\s*$/, 1]
       expect(actual).not_to be_nil, "#{component}: missing @logical_path tag"
+      next unless vendored.include?(component)
+
       expect(sections).to include(actual)
       expect(actual).to eq(expected[component])
     end

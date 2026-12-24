@@ -16,10 +16,7 @@ RSpec.describe "Copy component accessibility", type: :system do
       expect(page).to have_css("svg[data-copy-target='copyIcon']")
 
       scope = [ "[data-controller='copy']" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 
@@ -33,12 +30,12 @@ RSpec.describe "Copy component accessibility", type: :system do
     find("button[data-action='copy#copy']").click
     expect(page).to have_css("[data-controller='copy'][data-state='copied']")
     scope = [ "[data-controller='copy']" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to be(true), axe_violations_in_both_themes(include: scope).join("\n")
+    expect_aaa_in_both_themes(include: scope)
 
     page.execute_script(%(Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true })))
     expect(page).to have_css("[data-controller='copy'][data-state='idle']", wait: 4)
     find("button[data-action='copy#copy']").click
     expect(page).to have_css("[data-controller='copy'][data-state='failed']")
-    expect(axe_clean_in_both_themes?(include: scope)).to be(true), axe_violations_in_both_themes(include: scope).join("\n")
+    expect_aaa_in_both_themes(include: scope)
   end
 end

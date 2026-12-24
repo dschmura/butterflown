@@ -23,6 +23,19 @@ RSpec.describe "Workspace file limits", type: :system do
     expect(workspace.reload.file_limits).to eq({ "pdf" => { "size" => 2.megabytes }, "svg" => { "enabled" => false } })
   end
 
+  it "groups each file type's settings under its name" do
+    workspace = create(:workspace, name: "Acme")
+    sign_in_new_owner_of(workspace)
+    visit edit_workspace_settings_path(workspace)
+
+    within_fieldset("PDFs") do
+      expect(page).to have_css("legend[data-slot='legend']")
+      expect(page).to have_checked_field("Accept PDFs")
+      expect(page).to have_field("Largest PDF (MB)")
+      expect(page).to have_no_field("Largest image (MB)")
+    end
+  end
+
   it "names the refusal beside the section and keeps what was typed" do
     workspace = create(:workspace, name: "Acme")
     sign_in_new_owner_of(workspace)

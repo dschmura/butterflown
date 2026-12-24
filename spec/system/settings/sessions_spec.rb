@@ -16,8 +16,7 @@ RSpec.describe "Active devices (settings/sessions)", type: :system do
     expect(page).to have_text(I18n.t("settings.sessions.index.current_device"))
     expect(page).to have_text("Firefox on Windows")
     page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "keeps the revoke confirmation dialog accessible in both themes" do
@@ -28,8 +27,7 @@ RSpec.describe "Active devices (settings/sessions)", type: :system do
       click_button I18n.t("settings.sessions.index.revoke_button")
     end
     expect(page).to have_text(I18n.t("settings.sessions.index.revoke_title"))
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "revokes another device and announces it" do

@@ -709,10 +709,10 @@ module AxeAccessibility
     light + dark
   end
 
-  def expect_aaa_in_both_themes(options = {}, include: nil)
-    expect(axe_clean_in_both_themes?(options, include: include)).to(
+  def expect_aaa_in_both_themes(options = {}, exclude: [], include: nil)
+    expect(axe_clean_in_both_themes?(options, exclude: exclude, include: include)).to(
       be(true),
-      axe_violations_in_both_themes(options, include: include).join("\n")
+      axe_violations_in_both_themes(options, exclude: exclude, include: include).join("\n")
     )
   end
 

@@ -30,10 +30,7 @@ RSpec.describe "Navbar component accessibility", type: :system do
     expect(page).to have_css("[data-navbar-target='menu']", visible: :visible)
 
     scope = [ "nav" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "the hamburger toggles the mobile menu and syncs aria-expanded" do
@@ -70,6 +67,19 @@ RSpec.describe "Navbar component accessibility", type: :system do
 
     cdp_click_at(10, 760)
     expect(page).to have_css("[data-navbar-target='menu']", visible: :hidden)
+    expect(toggle["aria-expanded"]).to eq("false")
+  end
+
+  it "tabbing out closes the menu" do
+    visit_mobile_navbar
+    page.execute_script("document.body.insertAdjacentHTML('beforeend', '<button class=btn-primary>Elsewhere</button>')")
+    toggle.click
+    find("[data-navbar-target='menu'] a", text: "Docs").execute_script("this.focus()")
+    expect(page).to have_css("[data-navbar-target='menu']")
+
+    cdp_press("Tab") until focused_text == "Elsewhere"
+
+    expect(page).to have_no_css("[data-navbar-target='menu']")
     expect(toggle["aria-expanded"]).to eq("false")
   end
 end

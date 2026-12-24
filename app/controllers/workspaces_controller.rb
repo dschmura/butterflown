@@ -112,6 +112,10 @@ class WorkspacesController < ApplicationController
 
   def destroy
     authorize @workspace
+    unless params[:confirm_name].to_s.strip == @workspace.name
+      return redirect_to edit_workspace_settings_path(@workspace), alert: t(".name_mismatch")
+    end
+
     @workspace.discard!
     redirect_to workspaces_path, notice: t(".success")
   end

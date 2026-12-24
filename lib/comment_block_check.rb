@@ -10,6 +10,8 @@ class CommentBlockCheck
   RENDERED_NOTES = %r{\Aspec/components/previews/.*_preview\.rb\z}
   # A file fixture copies another file verbatim, its comments included.
   COPIES = %r{\Aspec/fixtures/files/}
+  RAILS_SCHEMA_DUMPS = %r{\Adb/(?:\w+_)?schema\.rb\z}
+  UNCHECKED = Regexp.union(RENDERED_NOTES, COPIES, RAILS_SCHEMA_DUMPS)
 
   def self.added_lines(zero_context_diff)
     zero_context_diff.scan(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/).flat_map do |start, count|
@@ -23,7 +25,7 @@ class CommentBlockCheck
   end
 
   def violations(path:, source:, added_lines:)
-    return [] unless PARSED.include?(File.extname(path)) && !vendored?(path) && !path.match?(RENDERED_NOTES) && !path.match?(COPIES)
+    return [] unless PARSED.include?(File.extname(path)) && !vendored?(path) && !path.match?(UNCHECKED)
 
     added = added_lines.to_a
     blocks(comment_line_numbers(source, File.extname(path)))

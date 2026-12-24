@@ -12,7 +12,7 @@ RSpec.describe "Operations access requests", type: :system do
     click_link I18n.t("operations.nav.access_requests")
     row = find("tbody tr", text: "hopeful@example.com")
     expect(row).to have_text(I18n.t("operations.access_requests.index.status.pending"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     within(row) { click_button I18n.t("operations.access_requests.index.admit") }
 
@@ -20,6 +20,6 @@ RSpec.describe "Operations access requests", type: :system do
     row = find("tbody tr", text: "hopeful@example.com")
     expect(row).to have_text(I18n.t("operations.access_requests.index.status.admitted"))
     expect(row).to have_no_button(I18n.t("operations.access_requests.index.admit"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 end

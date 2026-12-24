@@ -6,9 +6,8 @@
   icon_color = variant == :danger ? "text-danger-icon dark:text-danger-strong" : "text-info-icon"
   confirm_class = variant == :danger ? "btn-danger" : "btn-primary"
 
-  # Type-the-name friction (confirm_input:): the confirm button_to renders
-  # its OWN <form>, so the input CANNOT live inside it — input and button
-  # are siblings under this wrapper, wired via the confirm-input controller.
+  # confirm_input: asks for a name. button_to renders its own <form>, so the input joins it by `form=`
+  # and arrives as params[:confirm_name], which the receiving action must check.
   wrapper_data = if confirm_input
     { controller: "confirm-input",
       confirm_input_expected_value: confirm_input,
@@ -17,6 +16,7 @@
     {}
   end
   input_field_id = "confirm-input-#{id || confirm_input.hash.abs}" if confirm_input
+  form_id = "#{input_field_id}-form" if confirm_input
 
   # The message is the dialog's accessible DESCRIPTION, not body copy: the
   # component wires description: to aria-describedby, and an alertdialog
@@ -41,7 +41,7 @@
         <label for="<%= input_field_id %>" class="block text-sm font-medium text-text-body">
           <%= t("modals.confirm_input_label", name: confirm_input) %>
         </label>
-        <input id="<%= input_field_id %>" type="text" autocomplete="off"
+        <input id="<%= input_field_id %>" type="text" name="confirm_name" form="<%= form_id %>" autocomplete="off"
                data-confirm-input-target="input"
                data-action="input->confirm-input#check"
                class="form-input w-full">
@@ -57,7 +57,7 @@
           _top lets a dialog inside a Turbo frame, like the members table, still show the redirect's flash (#1050). %>
       <%= button_to confirm_text, confirm_url, method: confirm_method, class: confirm_class,
             disabled: confirm_input.present?,
-            form: { data: { turbo_frame: "_top" } },
+            form: { id: form_id, data: { turbo_frame: "_top" } },
             data: { turbo_submits_with: confirm_text }.merge(confirm_input ? { confirm_input_target: "button" } : {}) %>
     </div>
   <% end %>

@@ -70,7 +70,6 @@ module UI
       content_tag(:button,
         type: "button",
         class: TRIGGER_CLS,
-        "aria-haspopup": "true",
         "aria-expanded": "false",
         "aria-controls": @panel_id,
         data: { mega_menu_target: "trigger", state: "closed",

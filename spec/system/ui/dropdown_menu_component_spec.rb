@@ -27,10 +27,7 @@ RSpec.describe "Dropdown menu component accessibility", type: :system do
       expect(page).to have_css("button[aria-haspopup='menu'][aria-expanded='true']")
 
       scope = [ "[role='menu']:not([hidden])" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 

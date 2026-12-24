@@ -43,8 +43,7 @@ RSpec.describe "Deleting a project resource", type: :system do
       click_button I18n.t("workspaces.projects.resources.show.delete")
       expect(page).to have_css("dialog[open]")
 
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 

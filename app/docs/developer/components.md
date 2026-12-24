@@ -21,14 +21,15 @@ The ergonomic entry point is the `ui` helper:
 
 ```erb
 <%= ui :button, "Save changes", variant: :solid, tone: :primary %>
-<%= ui :dialog, title: "Edit profile" do |d| %>
+<%= ui :dialog, id: "edit-profile", title: "Edit profile" do |d| %>
   <% d.with_trigger { tag.button("Open", type: "button") } %>
   Body content
 <% end %>
 ```
 
 `ui(:name, …)` renders `UI::NameComponent`, forwarding all arguments. The component class stays
-an implementation detail; an unknown name raises `NameError` (a boundary guard).
+an implementation detail; an unknown name raises `NameError`, which says
+[where to look](#when-a-component-is-missing).
 
 ### Prescribed paths (use these first)
 
@@ -38,7 +39,7 @@ for you. Reach for it before `ui`:
 | Need | Use | Renders |
 |---|---|---|
 | Form field | `f.text_field :email` / `f.text_area` / `f.file_field` (`TailwindFormBuilder`) | `UI::Input` / `Textarea` / `FileInput` **with** label, help, error, ARIA |
-| Modal | `render "shared/modal", title: "…" do … end` | `UI::DialogComponent` + the `modal` Stimulus controller |
+| Modal | `render "shared/modal", id: "…", title: "…" do … end` | `UI::DialogComponent` + the `modal` Stimulus controller |
 | User avatar | `avatar_for(user, size: :md)` | `UI::AvatarComponent` (handles upload / gravatar / initials / hue) |
 
 Use `ui :input` / `ui :dialog` / `ui :avatar` directly only for standalone cases outside those
@@ -99,6 +100,23 @@ gem's default component. Those live here instead.
 5. **Lock the contract** — add `spec/components/ui/badge_component_spec.rb` (markup/ARIA/parity),
    test-first.
 6. **Commit** the component (+ controller + preview + spec).
+
+## When a component is missing
+
+1. **Look under another name.** Run `bin/rails g modelrails_ui:list` and browse
+   [`/lookbook`](/lookbook). What you want may be listed under a different word.
+2. **Build it in your app.** `bin/rails g modelrails_ui:new_component price_tag`
+   starts `UI::PriceTagComponent` in `app/components/ui/`, with a preview and
+   specs to fill in. One example fails until you say what your component
+   renders. `ui :price_tag` then renders it. The
+   component is yours, so the test suite does not ask it to point at a gem doc,
+   but the accessibility and design-token checks still apply to it. Pick a name
+   the gem does not use, and delete any gem doc pointer you copied, or the suite
+   treats your file as a vendored copy.
+3. **Offer it or ask for it.** If other apps would use it, add it to the gem by
+   following its
+   [contributing guide](https://github.com/dschmura/modelrails_ui/blob/main/CONTRIBUTING.md),
+   or [request it](https://github.com/dschmura/modelrails_ui/issues/new?template=component_request.yml).
 
 ## Accessibility & guardrails
 

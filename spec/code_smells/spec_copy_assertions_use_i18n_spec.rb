@@ -25,7 +25,7 @@ RSpec.describe "Code smell: spec copy assertions go through I18n.t" do
   allowed = {
     "spec/system/ui/card_component_spec.rb:35" => "preview fixture text, not app copy",
     "spec/system/ui/card_component_spec.rb:36" => "preview fixture text, not app copy",
-    "spec/system/ui/dialog_component_spec.rb:60" => "preview fixture text, not app copy",
+    "spec/system/ui/dialog_component_spec.rb:57" => "preview fixture text, not app copy",
     "spec/system/ui/timeline_component_spec.rb:26" => "preview fixture text, not app copy",
     "spec/views/shared/section_nav_strip_spec.rb:12" => "arbitrary local passed to a generic partial spec, not app copy",
     "spec/config/vocabulary_fork_spec.rb:38" => "type: :config spec asserting the template's real key against a deliberately absent override — proves defaults are template-owned, not app copy a rename must survive",

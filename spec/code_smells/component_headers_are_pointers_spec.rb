@@ -2,10 +2,8 @@
 
 require "rails_helper"
 
-# Every vendored UI::* component's class-level comment is the three-line pointer
-# to docs/components/<name>.md in the modelrails_ui gem; the prose lives there
-# (modelrails_ui 0.16.0). The detector is inlined because the gem is
-# development-only and is not loaded in the test group.
+# A vendored UI::* component's class comment is a three-line pointer to its doc in
+# the modelrails_ui gem. A component you write yourself is not held to it.
 RSpec.describe "Component headers are pointers" do
   # A method, not a bare constant: a describe-level constant lands on Object (#607).
   def doc_parent
@@ -13,6 +11,12 @@ RSpec.describe "Component headers are pointers" do
       "menubar_menu" => "menubar", "tabs_item" => "tabs",
       "card_content" => "card", "card_description" => "card", "card_footer" => "card",
       "card_header" => "card", "card_title" => "card" }.freeze
+  end
+
+  def vendored_component_files
+    Dir.glob(Rails.root.join("app/components/ui/*_component.rb")).select do |file|
+      VendoredComponents.vendored?(File.basename(file, "_component.rb"))
+    end
   end
 
   # Shared with the heading sweep below and its positive control, so both judge the same pattern.
@@ -77,8 +81,13 @@ RSpec.describe "Component headers are pointers" do
     block.size == 3 && block.any? { |l| l.include?("docs/components/#{doc_parent.fetch(name, name)}.md") }
   end
 
+  # Positive control: if nothing were recognised as vendored, every sweep here would pass empty.
+  it "sweeps the vendored components" do
+    expect(vendored_component_files.map { |f| File.basename(f) }).to include("kbd_component.rb", "card_title_component.rb")
+  end
+
   it "keeps every vendored UI component's class comment to the three-line doc pointer" do
-    offenders = Dir.glob(Rails.root.join("app/components/ui/*_component.rb")).reject do |file|
+    offenders = vendored_component_files.reject do |file|
       pointer?(File.basename(file, "_component.rb"), File.readlines(file))
     end
 
@@ -111,15 +120,9 @@ RSpec.describe "Component headers are pointers" do
     expect(pointer?("kbd", prose_above_pointer)).to be(false)
   end
 
-  # Bundler resolves the development-only gem without loading it.
-  def gem_docs
-    spec = Bundler.definition.specs.find { |s| s.name == "modelrails_ui" }
-    Pathname(spec.full_gem_path).join("docs/components")
-  end
-
   it "points every vendored component at a doc in the pinned gem that says when to use it" do
-    gem_docs_dir = gem_docs
-    offenders = Dir.glob(Rails.root.join("app/components/ui/*_component.rb")).filter_map do |file|
+    gem_docs_dir = VendoredComponents.gem_root.join("docs/components")
+    offenders = vendored_component_files.filter_map do |file|
       name = File.basename(file, "_component.rb")
       doc = gem_docs_dir.join("#{doc_parent.fetch(name, name)}.md")
       next "#{name}: no #{doc.basename} in the pinned gem" unless doc.exist?
@@ -136,7 +139,7 @@ RSpec.describe "Component headers are pointers" do
     # A nested `#` inside a commented code sample is not a heading — every real
     # header title/section line has exactly one space after the comment marker
     # (`# # Title`, `# ## Use when`), so the space is literal here.
-    offenders = Dir.glob(Rails.root.join("app/components/ui/*_component.rb")).select do |file|
+    offenders = vendored_component_files.select do |file|
       File.readlines(file).any? { |l| l.match?(heading_regex) }
     end
 

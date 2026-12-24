@@ -20,8 +20,7 @@ RSpec.describe "A workspace with no hue of its own", type: :system do
     expect(page).to have_no_css("main[data-workspace-branded]")
     expect(page).to have_no_css("main[style*='--ws-primary']")
     axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "resolves the interactive color exactly as pages outside a workspace do" do
@@ -47,7 +46,6 @@ RSpec.describe "A workspace with no hue of its own", type: :system do
     find("tr", text: "Bob Baker").hover
 
     axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "AAA violations: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

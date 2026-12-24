@@ -70,9 +70,10 @@ RSpec.describe "Lookbook Pages" do
 
       siblings = Dir.glob(preview_root.join("*_component_preview.rb")).select do |path|
         File.read(path).match?(/^\s*#\s*@logical_path\s+#{Regexp.escape(section)}\s*$/)
-      end.map { |path| File.basename(path, "_component_preview.rb") }.sort
+      end.map { |path| File.basename(path, "_component_preview.rb") }
+        .reject { |name| VendoredComponents.own?(name) }.sort
 
-      it "#{rel} routes every #{section} sibling" do
+      it "#{rel} routes every vendored #{section} sibling" do
         expect(siblings).not_to be_empty
         # Match the backtick-delimited token, not a bare substring: otherwise `dialog`
         # would be falsely "covered" by `alert_dialog` and a dropped row would slip through.

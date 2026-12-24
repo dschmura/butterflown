@@ -106,10 +106,7 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
       expect(page).to have_css("#{data_table_wrapper} table")
 
       scope = [ data_table_wrapper ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 

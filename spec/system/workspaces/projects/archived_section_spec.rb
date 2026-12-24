@@ -45,8 +45,7 @@ RSpec.describe "Projects index archived section", type: :system do
   it "passes axe AAA in both themes with an archived project present" do
     workspace = sign_in_with_active_and_archived_projects.workspace
     visit workspace_projects_path(workspace)
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   # The pointer resting on a row is a state a visitor reaches. A static
@@ -57,7 +56,6 @@ RSpec.describe "Projects index archived section", type: :system do
     workspace = sign_in_with_active_and_archived_projects.workspace
     visit workspace_projects_path(workspace)
     within("[data-test='archived-projects']") { page.find("li", match: :first).hover }
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

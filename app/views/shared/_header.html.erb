@@ -1,5 +1,7 @@
 <header class="sticky top-0 z-40 bg-chrome border-b-[length:var(--chrome-border-width)] border-chrome-border"
         data-controller="mobile-menu"
+        data-mobile-menu-open-label-value="<%= t("navigation.mobile_menu.open") %>"
+        data-mobile-menu-close-label-value="<%= t("navigation.mobile_menu.close") %>"
         data-action="keydown@window->mobile-menu#close click@window->mobile-menu#closeOnOutsideClick">
   <nav aria-label="<%= t("navigation.aria_label") %>"
        class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -47,8 +49,6 @@
             individual screen readers handle aria-expanded reporting. %>
         <button data-action="click->mobile-menu#toggle"
                 data-mobile-menu-target="button"
-                data-mobile-menu-open-label-value="<%= t("navigation.mobile_menu.open") %>"
-                data-mobile-menu-close-label-value="<%= t("navigation.mobile_menu.close") %>"
                 aria-expanded="false"
                 aria-controls="mobile-menu-panel"
                 class="btn-touch-target relative md:hidden text-on-chrome

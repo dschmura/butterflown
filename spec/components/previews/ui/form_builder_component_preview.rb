@@ -20,10 +20,11 @@ module UI
 
       attribute :title, :string
       attribute :body, :string
+      attribute :publish_at, :datetime
       attribute :terms, :boolean
     end
 
-    # A complete small form: text field with hint, textarea, checkbox row, submit.
+    # A complete small form: text field with hint, textarea, date-time, checkbox row, submit.
     def default
     end
 

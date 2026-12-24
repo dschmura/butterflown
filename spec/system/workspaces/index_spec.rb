@@ -192,8 +192,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       signed_in_user_with_two_workspaces
       axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
       visit workspaces_path
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations: #{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
 
     it "passes axe at iPhone-SE viewport in both themes (responsive sanity)" do
@@ -201,8 +200,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
       cdp_resize(375, 667)
       visit workspaces_path
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "AAA violations (375x667): #{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 end

@@ -20,8 +20,8 @@ module UI
   #   `role="listbox"`; the controller promotes each `[data-command-value]` item to
   #   `role="option"` and tracks the highlighted one via `aria-activedescendant`
   #   (DOM focus stays on the input — ↑/↓ move the active option, Enter activates,
-  #   Escape closes). The input + items carry the AAA `focus-ring`; the empty state
-  #   is an i18n live region.
+  #   Escape closes). The search row shows the focus outline for its input, and items
+  #   carry the AAA `focus-ring`; the empty state is an i18n live region.
   # - **You supply:** an optional `with_trigger` and grouped item markup styled with
   #   the exposed `GROUP_WRAPPER` / `GROUP` / `ITEM` / `SHORTCUT` / `SEPARATOR`
   #   constants. Each actionable item carries a `data-command-value` (filter text).

@@ -58,10 +58,7 @@ RSpec.describe "Badge component accessibility", type: :system do
       # out of scope. NO color-contrast exclude — a real contrast failure on the
       # badge (any variant, either theme) still fails this spec.
       scope = [ "#{element}.rounded-full" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 
@@ -72,9 +69,6 @@ RSpec.describe "Badge component accessibility", type: :system do
     # host-chrome best-practice advisories stay out (no color-contrast exclude).
     expect(page).to have_css("[data-showcase=badge] span.rounded-full", minimum: 10)
     scope = [ "[data-showcase=badge]" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 end

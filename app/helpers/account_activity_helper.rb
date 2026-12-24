@@ -1,32 +1,14 @@
 # frozen_string_literal: true
 
 module AccountActivityHelper
-  # The label for one row of the recent-account-activity card.
-  #
-  # Metadata stays off the card as a rule. The OS on a new-device sign-in is
-  # the exception (#832): "signed in from a new device" alone gives a user
-  # nothing to recognise or disown, and the platform is what makes the row
-  # actionable.
-  #
-  # The exception is sanctioned by the LOCALE, not by the metadata — an
-  # `<action>_with_os` key has to exist for the OS to appear at all. A row
-  # carrying an `os` alongside something that must not render, such as a
-  # passkey's user-supplied nickname, falls through to the bare label with no
-  # second guard to remember. Adding a metadata-naming label is therefore a
-  # deliberate act, which is the property worth having here.
-  #
-  # Only the actions whose writer records an os render the _with_os label; any
-  # other action renders its bare label whatever its metadata carries, which is
-  # what keeps user-supplied text (a passkey nickname) off the page without a
-  # second guard. Dynamic key, no fallback:
-  # spec/code_smells/dynamic_i18n_keys_have_values_spec.rb proves every
-  # SECURITY_ACTIONS member has its label and every os-recording one its variant.
+  # Metadata stays off the card, so user-typed text can't reach it. A new-device sign-in is
+  # the exception: a row from before `device` was recorded has only the system's name.
   def account_activity_label(entry)
-    os = entry.metadata&.dig("os").presence
+    device = entry.metadata.to_h.values_at("device", "os").find(&:present?)
     bare = "settings.sessions.activity.#{entry.action}"
 
-    if os && ActivityLog::SECURITY_ACTIONS_WITH_OS.include?(entry.action)
-      t("#{bare}_with_os", os: os)
+    if device && ActivityLog::SECURITY_ACTIONS_WITH_OS.include?(entry.action)
+      t("#{bare}_with_os", os: device)
     else
       t(bare)
     end

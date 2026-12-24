@@ -32,7 +32,7 @@ RSpec.describe "Axe transient violation message", type: :system do
     # only_first: the violation exists for the check and is gone by the message.
     planting("probe-transient", only_first: true) do
       expect {
-        expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+        expect_aaa_in_both_themes
       }.to raise_error(RSpec::Expectations::ExpectationNotMetError, /probe-transient/)
     end
   end
@@ -42,7 +42,7 @@ RSpec.describe "Axe transient violation message", type: :system do
 
     planting("probe-stable") do
       expect {
-        expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+        expect_aaa_in_both_themes
       }.to raise_error(RSpec::Expectations::ExpectationNotMetError, /probe-stable/)
     end
   end
@@ -53,7 +53,7 @@ RSpec.describe "Axe transient violation message", type: :system do
     ensure_light_mode
     baseline = axe_audit_run_count
 
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     expect(axe_audit_run_count).to eq(baseline + 2),
       "a paired assertion should cost exactly two audits — one per theme"

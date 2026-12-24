@@ -13,10 +13,7 @@ RSpec.describe "Sidebar component accessibility", type: :system do
       expect(page).to have_css("aside nav[aria-label]")
 
       scope = [ "aside" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 end

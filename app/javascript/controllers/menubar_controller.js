@@ -15,13 +15,19 @@ export default class extends Controller {
   static targets = ["item"]   // the bar-item buttons (each is also a `menu` trigger)
   static outlets = ["menu"]   // the per-item submenu `menu` controllers (one per item)
 
+  initialize() {
+    this.keepTabStop = this.keepTabStop.bind(this)
+  }
+
   connect() {
     this._typeAhead = new TypeAhead()
     this.resetRovingTabindex()
+    this.element.addEventListener("turbo:morph-element", this.keepTabStop)
   }
 
   disconnect() {
     this._typeAhead.cancel()
+    this.element.removeEventListener("turbo:morph-element", this.keepTabStop)
   }
 
   // --- roving tabindex across bar items -----------------------------------
@@ -35,6 +41,26 @@ export default class extends Controller {
   resetRovingTabindex() {
     const first = this.enabledIndexes[0] ?? 0
     this.itemTargets.forEach((el, i) => el.setAttribute("tabindex", i === first ? "0" : "-1"))
+  }
+
+  // The server sends every bar item out of the tab order, on a refresh and in a stream.
+  itemTargetConnected() {
+    this.ensureTabStop()
+  }
+
+  itemTargetDisconnected() {
+    this.ensureTabStop()
+  }
+
+  keepTabStop({ target }) {
+    if (target === this.element) this.ensureTabStop()
+  }
+
+  ensureTabStop() {
+    if (this.enabledIndexes.some((i) => this.itemTargets[i].getAttribute("tabindex") === "0")) return
+
+    this.resetRovingTabindex()
+    this.syncRoving({ target: document.activeElement })
   }
 
   // Whichever bar item gains focus becomes the single tabbable item (covers click,

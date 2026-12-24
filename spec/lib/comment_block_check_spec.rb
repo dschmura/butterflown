@@ -67,6 +67,13 @@ RSpec.describe CommentBlockCheck do
     expect(violations(yaml, path: "spec/fixtures/vocabulary.course.yml", added: 1..4)).to eq([ 1..3 ])
   end
 
+  it "skips the schema files Rails writes, and no other file under db" do
+    expect(violations(ruby_comment(9), path: "db/schema.rb", added: 1..9)).to be_empty
+    expect(violations(ruby_comment(9), path: "db/cable_schema.rb", added: 1..9)).to be_empty
+    expect(violations(ruby_comment(9), path: "db/seeds.rb", added: 1..9)).to eq([ 1..9 ])
+    expect(violations(ruby_comment(9), path: "db/migrate/20260101000000_change_schema.rb", added: 1..9)).to eq([ 1..9 ])
+  end
+
   describe ".added_lines" do
     it "reads the new-side line numbers from a zero-context diff" do
       diff = "@@ -3,0 +4,3 @@\n+a\n+b\n+c\n@@ -10 +13 @@\n-x\n+y\n@@ -20,2 +22,0 @@\n-p\n-q\n"

@@ -287,4 +287,31 @@ RSpec.describe "Sessions new-device detection", type: :request do
       }.to raise_error(ArgumentError, /SECURITY_ACTIONS/)
     end
   end
+
+  describe "how one sign-in is described" do
+    def chrome_on_mac
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " \
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    end
+
+    def device_list_text = Nokogiri::HTML(response.body).at_css("[data-testid='device-list']").text
+
+    def recent_activity_text = Nokogiri::HTML(response.body).at_css("[data-testid='account-activity-item']").text
+
+    it "uses the same words in the notice, the mail and the sessions page" do
+      user = create(:user)
+
+      post session_path,
+        params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" },
+        headers: { "User-Agent" => chrome_on_mac }
+      get settings_sessions_path
+
+      notice = user.notifications.sole
+      mail = NotificationMailer.with(notification: notice, recipient: user, record: user).sign_in_from_new_device
+      descriptions = [ notice.message, mail.subject, mail.html_part.decoded, mail.text_part.decoded,
+                       device_list_text, recent_activity_text ]
+      expect(descriptions).to all(include("Chrome on macOS"))
+      expect(descriptions.join).not_to include("Macintosh")
+    end
+  end
 end

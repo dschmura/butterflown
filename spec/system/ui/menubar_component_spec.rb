@@ -24,10 +24,7 @@ RSpec.describe "Menubar component accessibility", type: :system do
     expect(bar_item("File")["aria-expanded"]).to eq("true")
 
     scope = [ "[role='menu']:not([hidden])" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "ArrowDown on a bar item opens its submenu and focuses the first item" do

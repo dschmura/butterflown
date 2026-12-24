@@ -226,7 +226,7 @@ en:
     remove_photo: "Remove photo"
     cancel: "Cancel"
     edit_photo: "Edit photo"
-    initial_color_name: "Blue"
+    default_color_name: "Default"
     crop_hint: "Drag to move · Pinch to zoom"
     image_quality_tip: "High quality images work best. We recommend using a photo where your face is centered and clearly visible."
     gif_static_warning: "Animated GIFs will be saved as a static image."

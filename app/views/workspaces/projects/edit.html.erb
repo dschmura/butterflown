@@ -41,6 +41,7 @@
             <%= t("workspaces.projects.archive.trigger") %>
           </button>
           <%= render "shared/confirm_dialog",
+                id: dom_id(@project, :archive),
                 title: t("workspaces.projects.archive.title"),
                 message: t("workspaces.projects.archive.confirm"),
                 confirm_text: t("workspaces.projects.archive.confirm_action"),
@@ -56,6 +57,7 @@
             <%= t("workspaces.projects.destroy.trigger") %>
           </button>
           <%= render "shared/confirm_dialog",
+                id: dom_id(@project, :destroy),
                 title: t("workspaces.projects.destroy.title"),
                 message: t("workspaces.projects.destroy.confirm"),
                 confirm_text: t("workspaces.projects.destroy.confirm_action"),
