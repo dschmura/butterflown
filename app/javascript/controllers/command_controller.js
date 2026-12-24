@@ -2,6 +2,9 @@ import { Controller } from "@hotwired/stimulus"
 import { nextActive } from "keyboard/keyboard_nav"
 import { commandScore } from "search/command_score"
 
+const TAB_STOPS = ["a[href]", "button", "input", "select", "textarea", "summary", "[tabindex]"]
+  .map(stop => `${stop}:not(:disabled, [tabindex^="-"])`).join()
+
 // Command palette behavior. Owns the WAI-ARIA APG combobox + listbox contract:
 // the input is the combobox (keeps DOM focus), the list is the listbox, and each
 // `[data-command-value]` item is promoted to a `role="option"` with a stable id.
@@ -23,13 +26,47 @@ export default class extends Controller {
   }
 
   _onKeydown(event) {
-    if (event.key === "k" && (event.metaKey || event.ctrlKey)) {
+    if (event.key === "k" && (event.metaKey || event.ctrlKey) && this._takesShortcut(event)) {
       event.preventDefault()
       this.panelTarget.hidden ? this.open() : this.close()
     }
+    if (event.key === "Tab") this._keepTabInside(event)
+    if (event.key === "Escape") this._closeOnEscape(event)
+  }
+
+  _closeOnEscape(event) {
+    if (event.defaultPrevented || this.panelTarget.hidden || this._isCovered) return
+
+    event.preventDefault()
+    this.close()
+  }
+
+  _keepTabInside(event) {
+    if (event.defaultPrevented || this.panelTarget.hidden || this._isCovered) return
+
+    const stops = Array.from(this.panelTarget.querySelectorAll(TAB_STOPS)).filter(el => el.checkVisibility())
+    const [from, to] = event.shiftKey ? [stops[0], stops.at(-1)] : [stops.at(-1), stops[0]]
+    if (this.panelTarget.contains(document.activeElement) && document.activeElement !== from) return
+
+    event.preventDefault()
+    to.focus()
+  }
+
+  // Every palette on the page hears the shortcut, and only one should answer.
+  _takesShortcut(event) {
+    if (event.defaultPrevented || this._isCovered) return false
+    if (!this.panelTarget.hidden) return true
+
+    return this.element.checkVisibility() && !document.querySelector("[data-command-target~=panel]:not([hidden])")
+  }
+
+  // A modal dialog that the palette isn't in is on top of it.
+  get _isCovered() {
+    return Array.from(document.querySelectorAll("dialog:modal")).some(dialog => !dialog.contains(this.element))
   }
 
   open() {
+    if (this.panelTarget.hidden) this._returnFocusTo = document.activeElement
     this._captureAuthoredOrder()
     this.panelTarget.hidden = false
     document.body.style.overflow = "hidden"
@@ -40,11 +77,26 @@ export default class extends Controller {
     this.filter()
   }
 
-  close() {
+  close(event) {
+    // The component also sends Escape here, after _closeOnEscape has left the palette open.
+    if (event?.key === "Escape" && !this.panelTarget.hidden) return
+
+    // The key that closes the palette must not also press the button that gets focus back.
+    if (event?.type === "keydown" && !this.panelTarget.hidden) event.preventDefault()
+
+    const returnFocusTo = this.panelTarget.hidden || this._focusIsElsewhere ? null : this._returnFocusTo
+    this._returnFocusTo = null
     this.panelTarget.hidden = true
     document.body.style.overflow = ""
     this.inputTarget.setAttribute("aria-expanded", "false")
     this._setActive(null)
+    returnFocusTo?.focus()
+  }
+
+  // Pressing the scrim leaves focus on the page, or on a focusable element around the palette.
+  get _focusIsElsewhere() {
+    const focused = document.activeElement
+    return focused && !this.panelTarget.contains(focused) && !focused.contains(this.panelTarget)
   }
 
   // The authored order is captured once, because sorting is destructive: after the first
