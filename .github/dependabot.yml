@@ -16,6 +16,10 @@ updates:
     bundler:
       patterns:
         - "*"
+      # A new major version can break the app, so each one arrives alone.
+      update-types:
+        - minor
+        - patch
   ignore:
     # Bumped by hand with the re-vendor pre-flight; Dependabot's default cooldown
     # proposed this git-tag gem as a downgrade three times (#665, #888, #1261).
