@@ -1,0 +1,7 @@
+<%# ✗ Two records, so the same labels repeat. Use a table with one row for each project. %>
+<%= ui :metadata_list, columns: 2 do |list| %>
+  <% list.with_item(label: "Project") { "Garden plan" } %>
+  <% list.with_item(label: "Seats") { 12 } %>
+  <% list.with_item(label: "Project") { "Book club" } %>
+  <% list.with_item(label: "Seats") { 8 } %>
+<% end %>

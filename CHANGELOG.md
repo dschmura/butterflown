@@ -4,6 +4,16 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.23-3
+
+### Changed
+
+- Each file type in the workspace file limits has a bolder heading.
+
+### Added
+
+- `metadata_list` takes `layout: :aligned`, which lines the values up in a column.
+
 ## v2026.12.23-2
 
 ### Fixed
