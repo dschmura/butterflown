@@ -114,7 +114,7 @@ module UI
           date_picker_format: @format.to_s,
           date_picker_min: @min&.iso8601,
           date_picker_max: @max&.iso8601,
-          action: "change->date-picker#commit keydown->date-picker#commitOnEnter"
+          action: "change->date-picker#commit keydown->date-picker#commitOnEnter keydown->date-picker#triggerKeydown"
         }.compact
       )
     end
