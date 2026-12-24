@@ -4,12 +4,6 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
-## v2026.12.24-5
-
-### Changed
-
-- Twenty-one gems move to newer minor or patch versions.
-
 ## v2026.12.24-4
 
 ### Changed
