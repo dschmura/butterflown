@@ -16,7 +16,8 @@ updates:
     bundler:
       patterns:
         - "*"
-      # A new major version can break the app, so each one arrives alone.
+      # Majors get their own PR, but Bundler still brings one along here when a gem
+      # in the group newly allows it. Check the lockfile for those before merging.
       update-types:
         - minor
         - patch
