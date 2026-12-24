@@ -9,7 +9,7 @@ RSpec.describe "Agreeing to the code of conduct", type: :system do
     click_button I18n.t("magic_link_callbacks.confirm.sign_in_button")
 
     expect(page).to have_selector(:element, "h1", text: I18n.t("code_of_conducts.show.title"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     click_button I18n.t("code_of_conducts.show.agree")
 
@@ -29,7 +29,7 @@ RSpec.describe "Agreeing to the code of conduct", type: :system do
       expect(page).to have_css("footer a", text: I18n.t("code_of_conducts.show.title"))
       widths = page.evaluate_script("[document.documentElement.scrollWidth, document.documentElement.clientWidth]")
       expect(widths.first).to be <= widths.last
-      expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+      expect_aaa_in_both_themes
     end
   end
 end

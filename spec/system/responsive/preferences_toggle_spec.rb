@@ -66,7 +66,7 @@ RSpec.describe "Preferences toggle label at narrow viewports", type: :system do
         assert_title_rendered_once_visually(title)
       end
 
-      expect(axe_violations_in_both_themes).to be_empty
+      expect_aaa_in_both_themes
     end
   end
 

@@ -8,9 +8,22 @@ export default class extends Controller {
   static targets = ["input", "button", "status"]
   static values = { expected: String, matchedMessage: String }
 
+  connect() {
+    this.recheck = ({ target }) => { if (target === this.element) this.check() }
+    this.stopUnmatched = (event) => { if (!this.check()) event.preventDefault() }
+    this.element.addEventListener("turbo:morph-element", this.recheck)
+    this.element.addEventListener("submit", this.stopUnmatched)
+  }
+
+  disconnect() {
+    this.element.removeEventListener("turbo:morph-element", this.recheck)
+    this.element.removeEventListener("submit", this.stopUnmatched)
+  }
+
   check() {
     const matched = this.inputTarget.value.trim() === this.expectedValue
     this.buttonTarget.disabled = !matched
     this.statusTarget.textContent = matched ? this.matchedMessageValue : ""
+    return matched
   }
 }

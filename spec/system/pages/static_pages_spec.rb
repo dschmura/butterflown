@@ -97,8 +97,7 @@ RSpec.describe "Static pages", type: :system do
         path = page_name == "home" ? root_path : page_path(page_name)
         visit path
 
-        expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-          "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+        expect_aaa_in_both_themes(axe_options)
       end
     end
   end

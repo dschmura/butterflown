@@ -26,8 +26,7 @@ RSpec.describe "Members role authorization (admin actor)", type: :system do
       expect(page).not_to have_link(I18n.t("workspaces.members.index.edit_role"))
     end
     page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 
   it "renders the invitation form (Owner omitted from the role select) accessibly in both themes" do
@@ -39,7 +38,6 @@ RSpec.describe "Members role authorization (admin actor)", type: :system do
     within "select" do
       expect(page).not_to have_text("Owner")
     end
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

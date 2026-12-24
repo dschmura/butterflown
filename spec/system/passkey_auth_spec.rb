@@ -95,8 +95,7 @@ RSpec.describe "Passkeys", type: :system do
       # signal under (it still doesn't; only PROMOTED_BEST_PRACTICE_RULES
       # survive the filter, #464), and the audit has run AAA locally since #542,
       # not AA. What the narrowing did do was drop the A/AA foundation (#829).
-      expect(axe_clean_in_both_themes?).to eq(true),
-        "AAA violations:\n#{axe_violations_in_both_themes.join("\n")}"
+      expect_aaa_in_both_themes
     end
   end
 

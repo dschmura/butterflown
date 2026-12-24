@@ -47,10 +47,7 @@ RSpec.describe "File input component selection display", type: :system do
       expect(page).to have_css("[data-controller='file-input']")
 
       scope = [ "[data-controller='file-input']" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
   end
 

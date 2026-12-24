@@ -93,6 +93,11 @@ It builds a scratch database from `db/migrate` alone and dumps that, so the
 result holds exactly this branch's migrations. Use it for a `db/schema.rb`
 merge or rebase conflict too: take either side, then regenerate.
 
+If every migrate moves columns around in `db/schema.rb` without adding or
+removing any, your development database was built when Rails 8.1 sorted that
+file alphabetically. `bin/rails db:reset` rebuilds it in the committed order,
+once. It erases your development data and seeds again.
+
 ## Operations
 
 Recipes for running the app, rather than for developing it. These arrive as support tickets.

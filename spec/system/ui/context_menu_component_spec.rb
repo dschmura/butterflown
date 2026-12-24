@@ -30,10 +30,7 @@ RSpec.describe "Context menu component accessibility", type: :system do
 
     expect(page).to have_css("[data-menu-target='trigger'][aria-expanded='true']")
     scope = [ "[role='menu']:not([hidden])" ]
-    expect(axe_clean_in_both_themes?(include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(include: scope)
   end
 
   it "opens via the keyboard (Shift+F10 on the focused host) and focuses the first item" do

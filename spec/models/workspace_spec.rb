@@ -35,6 +35,14 @@ RSpec.describe Workspace, type: :model do
       expect(workspace.to_param).to eq("acme-corp")
     end
 
+    it "keeps its address when it is renamed" do
+      workspace = create(:workspace, name: "Acme Corp")
+
+      workspace.update!(name: "Harbor Collective")
+
+      expect(workspace.reload.slug).to eq("acme-corp")
+    end
+
     it "generates a fallback slug for non-Latin names" do
       workspace = create(:workspace, name: "日本語の名前")
       expect(workspace.slug).to be_present

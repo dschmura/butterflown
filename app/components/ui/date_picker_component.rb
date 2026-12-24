@@ -114,7 +114,7 @@ module UI
           date_picker_format: @format.to_s,
           date_picker_min: @min&.iso8601,
           date_picker_max: @max&.iso8601,
-          action: "change->date-picker#commit keydown->date-picker#commitOnEnter"
+          action: "change->date-picker#commit keydown->date-picker#commitOnEnter keydown->date-picker#triggerKeydown"
         }.compact
       )
     end
@@ -165,10 +165,16 @@ module UI
         }) do
         render UI::CalendarComponent.new(
           selected: @value,
+          month: opening_month,
           min: @min,
           max: @max
         )
       end
+    end
+
+    # The value's month, else the one nearest today with an allowed day.
+    def opening_month
+      @value&.to_date || [ [ Date.today, @min&.to_date ].compact.max, @max&.to_date ].compact.min
     end
 
     def calendar_icon

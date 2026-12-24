@@ -15,7 +15,7 @@ RSpec.describe "Complete dialog behavior", type: :system do
     )
     expect(focused_in_dialog).to be(true)
 
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Escape closes (reopen first if theme switching closed it)
     click_button "Open dialog" unless page.has_css?("dialog[open]")

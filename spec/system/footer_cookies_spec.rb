@@ -99,10 +99,7 @@ RSpec.describe "Footer: Cookie settings reopens Biscuit banner", type: :system d
       expect(page).not_to have_css("input[data-category='marketing']:checked")
 
       scope = [ "[data-biscuit-target='banner']" ]
-      expect(axe_clean_in_both_themes?(include: scope)).to(
-        be(true),
-        axe_violations_in_both_themes(include: scope).join("\n")
-      )
+      expect_aaa_in_both_themes(include: scope)
     end
 
     it "offers Cancel: dismisses without changing consent, discards toggles, and closes on Escape" do

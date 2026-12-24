@@ -68,8 +68,7 @@ RSpec.describe "Magic link sign-in", type: :system do
       visit magic_link_callback_path(token: token)
       expect(page).to have_button(I18n.t("magic_link_callbacks.confirm.sign_in_button"))
       expect(page).to have_link(I18n.t("magic_link_callbacks.confirm.cancel"))
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 

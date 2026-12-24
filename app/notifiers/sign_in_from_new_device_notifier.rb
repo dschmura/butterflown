@@ -36,7 +36,7 @@ class SignInFromNewDeviceNotifier < ApplicationNotifier
         I18n.t(
           "notifications.sign_in_from_new_device.message",
           locale: recipient_locale,
-          os: event.params[:os]
+          os: SignInDevice.new(event.params[:user_agent]).label
         )
       end
     end

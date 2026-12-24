@@ -18,7 +18,6 @@ RSpec.describe "Resources index", type: :system do
     expect(page).to have_link("Kickoff notes")
 
     page.find("li", text: "Kickoff notes").hover
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+    expect_aaa_in_both_themes(axe_options)
   end
 end

@@ -10,12 +10,11 @@ module UI
               "bg-interactive text-text-on-interactive shadow-lg motion-safe:transition-transform " \
               "hover:bg-interactive-hover focus-ring active:scale-95"
 
-    PANEL_CLS = "absolute bottom-16 right-0 flex flex-col-reverse items-end gap-2"
+    PANEL_CLS = "absolute bottom-16 flex w-max max-w-[calc(100vw-3rem)] flex-col-reverse gap-2"
 
-    ACTION_CLS = "flex items-center gap-2 rounded-full bg-surface-raised px-4 py-2 text-sm font-medium " \
+    ACTION_CLS = "flex min-h-input items-center gap-2 rounded-full bg-surface-raised px-4 py-2 text-sm font-medium " \
                  "shadow-md border border-border transition-colors " \
-                 "hover:bg-surface-sunken hover:text-text-heading focus-ring " \
-                 "whitespace-nowrap"
+                 "hover:bg-surface-sunken hover:text-text-heading focus-ring"
 
     PLUS_PATH = "M12 5v14M5 12h14"
 
@@ -24,6 +23,13 @@ module UI
       bottom_right:  "fixed bottom-6 right-6",
       bottom_left:   "fixed bottom-6 left-6",
       bottom_center: "fixed bottom-6 left-1/2 -translate-x-1/2"
+    }.freeze
+
+    # Where the actions line up with the button, so they grow towards the middle of the screen.
+    PANEL_ALIGN = {
+      bottom_right:  "right-0 items-end",
+      bottom_left:   "left-0 items-start",
+      bottom_center: "left-1/2 -translate-x-1/2 items-center"
     }.freeze
 
     renders_many :actions, "UI::SpeedDialComponent::ActionComponent"
@@ -49,8 +55,8 @@ module UI
           action: "click@document->speed-dial#closeOnClickOutside"
         }.merge(caller_data),
         **@html_attrs) do
-        concat action_panel
         concat fab_button
+        concat action_panel
       end
     end
 
@@ -83,7 +89,7 @@ module UI
     def action_panel
       content_tag(:div,
         id: @panel_id,
-        class: PANEL_CLS,
+        class: cn(PANEL_CLS, PANEL_ALIGN.fetch(@position)),
         hidden: true,
         data: { speed_dial_target: "panel" }) do
         safe_join(actions)

@@ -19,6 +19,7 @@
     <div class="mt-4" data-controller="modal">
       <button type="button" class="btn-outline-danger btn-touch-target" data-action="click->modal#open"><%= t(".delete") %></button>
       <%= render "shared/confirm_dialog",
+            id: "delete-reflection",
             title: t(".delete_title"),
             message: t(".delete_warning"),
             confirm_text: t(".delete"),

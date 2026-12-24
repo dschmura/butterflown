@@ -70,9 +70,6 @@ RSpec.describe "Range component live value readout", type: :system do
     # No color-contrast exclude (`exclude: []`) — the <output>'s text-text-body
     # readout and the slider's interactive tokens are held to AAA here.
     scope = [ "label", "div[data-controller='range']" ]
-    expect(axe_clean_in_both_themes?(exclude: [], include: scope)).to(
-      be(true),
-      axe_violations_in_both_themes(exclude: [], include: scope).join("\n")
-    )
+    expect_aaa_in_both_themes(exclude: [], include: scope)
   end
 end

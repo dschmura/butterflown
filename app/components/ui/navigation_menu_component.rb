@@ -123,8 +123,11 @@ module UI
           style: "anchor-name: --#{@panel_id}",
           data: {
             controller: "navigation-menu",
-            action: "mouseenter->navigation-menu#open mouseleave->navigation-menu#scheduleClose " \
-                    "click@document->navigation-menu#closeOnClickOutside"
+            action: "pointerenter->navigation-menu#open pointerleave->navigation-menu#scheduleClose " \
+                    "focusout->navigation-menu#closeOnFocusOut " \
+                    "keydown.esc@document->navigation-menu#closeOnEscape " \
+                    "click@document->navigation-menu#closeOnClickOutside " \
+                    "navigation-menu:open@document->navigation-menu#closeForAnother"
           }) do
           concat trigger_btn
           concat flyout
@@ -136,13 +139,25 @@ module UI
           type: "button",
           class: cn(NavigationMenuComponent::TRIGGER, @extra_class),
           "aria-expanded": "false",
-          "aria-haspopup": "true",
           "aria-controls": @panel_id,
-          data: { navigation_menu_target: "trigger", state: "closed" },
-          **@html_attrs) do
+          **@html_attrs.reject { |key, _| key.to_s.match?(/\Adata\b/) },
+          data: trigger_data) do
           concat @label
           concat chevron
         end
+      end
+
+      # The caller's data adds to the wiring that opens the flyout and can't replace it.
+      def trigger_data
+        attrs = @html_attrs.transform_keys(&:to_s)
+        flat = attrs.to_h { |key, value| [ key[/\Adata-(.+)/, 1], value ] }.except(nil)
+        given = flat.merge(attrs["data"].to_h).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+        given.merge(
+          navigation_menu_target: "trigger",
+          state: "closed",
+          action: [ "click->navigation-menu#toggle", given[:action] ].compact.join(" ")
+        )
       end
 
       def flyout
@@ -152,10 +167,9 @@ module UI
           class: NavigationMenuComponent::CONTENT,
           style: "position-anchor: --#{@panel_id}",
           hidden: true,
-          data: {
-            navigation_menu_target: "content",
-            action: "mouseenter->navigation-menu#open mouseleave->navigation-menu#scheduleClose"
-          })
+          # A click on plain text in the panel keeps focus in it, so the panel stays open.
+          tabindex: "-1",
+          data: { navigation_menu_target: "content" })
       end
 
       def chevron

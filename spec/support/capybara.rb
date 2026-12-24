@@ -34,7 +34,10 @@ CUPRITE_DRIVER_OPTIONS = {
   # hosts resolve to nothing (#1207, #1233); merged into one key, or root loses it.
   browser_options: {
     "host-resolver-rules" =>
-      "MAP *.youtube.com ~NOTFOUND, MAP *.google.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND"
+      "MAP *.youtube.com ~NOTFOUND, MAP *.google.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND",
+    # Light, and with a mouse, whatever the machine has; see /docs/developer/testing.
+    # A CI machine has no mouse, and hover styles don't apply without one.
+    "blink-settings" => "preferredColorScheme=1,primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"
   }.merge(
     Process.uid.zero? ? { "no-sandbox" => nil, "disable-dev-shm-usage" => nil } : {}
   )

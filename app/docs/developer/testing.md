@@ -228,6 +228,12 @@ A system spec waits for observable state, never for a clock. `visit` already wai
 
 `spec/support/cdp_helpers.rb` wraps the Ferrum/CDP operations the specs need — Cuprite exposes the underlying `Ferrum::Browser` at `page.driver.browser`. The helpers came out of the Playwright→Ferrum migration (#497): `cdp_evaluate` / `cdp_evaluate_async` / `cdp_execute` for JS, `cdp_add_init_script` (call before visiting), `cdp_press`, `cdp_click_at`, `cdp_clear_cookies`, `cdp_resize`, `cdp_emulate_reduced_motion`, `cdp_intercept`, and raw `cdp_command` — each documented at its definition. Two gotchas the helpers encode: Ferrum's `evaluate` wraps source in a returning function, which breaks UMD bundles like axe-core (`cdp_execute` runs the raw statement instead), and network interception has no per-route handler — every intercepted request **must** call `.continue`, `.abort`, or `.respond`, or Ferrum leaves it hanging.
 
+### Color scheme
+
+Every system spec starts in the light color scheme, whatever theme the machine is set to: `spec/support/capybara.rb` launches Chrome with it. A page with no saved theme follows the system, so without this a spec that reads a color could pass on a light machine and fail on a dark one. A spec about dark mode asks for it, either with `ensure_dark_mode` or, to test following the system, by emulating `prefers-color-scheme` as `spec/system/theme_preference_spec.rb` does.
+
+The browser also reports a mouse on every machine. A CI machine has none, and Tailwind applies `hover:` styles only when there is one, so a spec about hover could pass on your machine and fail in CI. This does not cover people without a mouse: make sure nothing needs hover to be reached.
+
 ### Stimulus readiness gate
 
 The importmap module fetch and Stimulus boot lag behind page load, so anything that lands before a controller connects reads a page the controller has not touched yet — a dispatched event is silently dropped, and an element still carries the class the server rendered. That is harmless while a warm spec always runs first, but random spec ordering can make any spec the *first* to run against a cold module cache — an intermittent, load-dependent failure.

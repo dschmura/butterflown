@@ -33,6 +33,33 @@ RSpec.describe "Cuprite driver configuration", type: :system do
     expect(page.driver.options[:window_size]).to eq([ 1400, 1400 ])
   end
 
+  describe "the color scheme a page sees" do
+    def dark_scheme_preferred? = page.evaluate_script("matchMedia('(prefers-color-scheme: dark)').matches")
+
+    it "is light on a machine set to dark, and stays light when a spec emulates something else" do
+      visit new_session_path
+
+      expect(dark_scheme_preferred?).to be false
+
+      cdp_emulate_reduced_motion
+
+      expect(dark_scheme_preferred?).to be false
+    end
+
+    # On a machine set to light, only this example notices the option is gone.
+    it "is set by the driver, not by the machine" do
+      expect(page.driver.options[:browser_options]).to include("blink-settings" => include("preferredColorScheme=1"))
+    end
+  end
+
+  # On a machine with a mouse, only the driver's options show that this is gone.
+  it "has a mouse, so hover styles apply on every machine" do
+    expect(page.driver.options[:browser_options]).to include("blink-settings" => include("primaryHoverType=2", "primaryPointerType=4"))
+
+    visit new_session_path
+    expect(page.evaluate_script("matchMedia('(hover: hover) and (pointer: fine)').matches")).to be true
+  end
+
   # Chromium refuses to start as root without --no-sandbox ("Running as root
   # without --no-sandbox is not supported", crbug.com/638180), and the
   # devcontainer's remoteUser IS root — so every system spec there died with

@@ -177,12 +177,14 @@ RSpec.describe SignInFromNewDeviceNotifier, type: :notifier do
   end
 
   describe "#message" do
-    it "renders the localized new-device message with the OS substituted" do
+    it "names the browser and the system" do
       user = create_ada
-      described_class.with(record: user, user_agent: user_agent, os: os).deliver(user)
-      notification = user.notifications.last
-      expect(notification.message).to eq(
-        I18n.t("notifications.sign_in_from_new_device.message", os: os)
+      chrome = "#{user_agent} Chrome/126.0.0.0 Safari/537.36"
+
+      described_class.with(record: user, user_agent: chrome, os: os).deliver(user)
+
+      expect(user.notifications.last.message).to eq(
+        I18n.t("notifications.sign_in_from_new_device.message", os: "Chrome on macOS")
       )
     end
   end

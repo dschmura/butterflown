@@ -17,7 +17,7 @@ module UI
                   "group-hover:scale-105"
     # Caption sits on a solid tinted surface (AAA), not white text over a gradient image.
     CAP_CLS     = "absolute inset-x-0 bottom-0 bg-surface-overlay/95 px-3 py-2 text-sm text-text-body " \
-                  "opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none"
+                  "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
 
     DIALOG_CLS  = "m-auto bg-transparent backdrop:bg-black/80 p-4"
     PANEL_CLS   = "relative opacity-0"
@@ -46,7 +46,7 @@ module UI
       grid_attrs.merge!(@html_attrs)
 
       content_tag(:div, **grid_attrs) do
-        body = safe_join(images.map { |img| cell(img) })
+        body = safe_join(images.each_with_index.map { |img, index| cell(img, index) })
         @lightbox ? safe_join([ body, lightbox_dialog ]) : body
       end
     end
@@ -63,16 +63,22 @@ module UI
       end
     end
 
-    def cell(img)
+    def cell(img, index)
       return plain_cell(img) unless @lightbox
 
       content_tag(:button, type: "button",
         class: cn(TRIGGER_CLS, @aspect),
-        "aria-label": t("ui.gallery.enlarge", alt: img.alt, default: "Enlarge %{alt}"),
-        data: { action: "gallery#open modal#open",
+        "aria-label": t("ui.gallery.enlarge", alt: described(img), default: "Enlarge %{alt}"),
+        data: { action: "gallery#open modal#open", gallery_index_param: index,
                 gallery_src_param: img.src, gallery_alt_param: img.alt }) do
         caption_wrap(img)
       end
+    end
+
+    # The caption shows on the button, so its name has to contain it (WCAG 2.5.3).
+    def described(img)
+      alt, caption = img.alt.to_s, img.caption.to_s.strip
+      alt.downcase.include?(caption.downcase) ? alt : "#{alt}, #{caption}"
     end
 
     def plain_cell(img)
@@ -83,9 +89,12 @@ module UI
 
     def caption_wrap(img)
       inner = [ img ]
-      inner << content_tag(:figcaption, img.caption, class: CAP_CLS) if img.caption
+      inner << content_tag(:figcaption, img.caption, class: caption_cls) if img.caption
       safe_join(inner)
     end
+
+    # Without a lightbox nothing takes focus or a tap, so there is no moment to reveal it.
+    def caption_cls = @lightbox ? CAP_CLS : cn(CAP_CLS, "opacity-100")
 
     def lightbox_dialog
       content_tag(:dialog, class: DIALOG_CLS, data: { modal_target: "dialog" }) do

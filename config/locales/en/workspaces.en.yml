@@ -77,6 +77,7 @@ en:
       rate_limited: "Too many requests. Please try again later."
     destroy:
       success: "%{Workspace} deleted."
+      name_mismatch: "That isn't the %{workspace}'s name, so nothing was deleted."
       trigger: "Delete permanently"
       title: "Delete this %{workspace} for good?"
       confirm: "This can't be undone. The %{workspace} and everything in it will be gone."

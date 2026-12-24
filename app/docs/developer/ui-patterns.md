@@ -149,7 +149,8 @@ OKLCH color-mix resolution varied across Chromium/Ubuntu builds. Direct
 literals are deterministic. See PR #81 for the change.
 
 The `primary_color` column on `workspaces` is an integer OKLCH hue (0–360)
-whose stored default is `210` (the sky the picker opens on). `Identity#custom_hue`
+whose stored default is `210`, which the picker shows as "Default" in your brand
+color. `Identity#custom_hue`
 returns the hue only when it is set and not `210`, and only then does the
 layout emit `--ws-primary-light`/`--ws-primary-dark`, from `Workspace::Accent`.
 A stored `210` cannot be told from "never chose", so picking exactly 210
@@ -184,7 +185,7 @@ seam over `UI::FormBuilder` (the vendored, regenerable parent). It provides:
 
 ### Available Methods
 
-`text_field`, `email_field`, `password_field`, `url_field`, `tel_field`, `number_field`, `date_field`, `search_field`, `text_area`, `select`, `checkbox` (canonical; `check_box` is an alias), `collection_checkboxes` (alias `collection_check_boxes`), `collection_radio_buttons`, `file_field`, `submit`, `error_summary`
+`text_field`, `email_field`, `password_field`, `url_field`, `tel_field`, `number_field`, `date_field`, `time_field`, `datetime_field` (alias `datetime_local_field`), `search_field`, `text_area`, `select`, `checkbox` (canonical; `check_box` is an alias), `collection_checkboxes` (alias `collection_check_boxes`), `collection_radio_buttons`, `file_field`, `submit`, `error_summary`
 
 ### Field Options
 
@@ -238,10 +239,12 @@ Uses the native `<dialog>` element with a Stimulus controller for open/close man
 ### Usage
 
 ```erb
-<%= render "shared/modal", title: "Confirm action", size: :md do %>
+<%= render "shared/modal", id: "confirm-action", title: "Confirm action", size: :md do %>
   <p>Modal content here.</p>
 <% end %>
 ```
+
+The `id` keeps the dialog open when [the page refreshes itself](/docs/developer/form-drafts#refreshes-while-something-is-open).
 
 ### Sizes
 
@@ -283,6 +286,7 @@ Two display styles based on severity:
 
 - Duration: 500ms per word + 1s buffer (minimum 5s, maximum 15s)
 - Multiple toasts stagger with a 2s delay between each
+- The time stops while the mouse or focus is on the pill, and goes on from there afterwards
 
 ### Usage
 

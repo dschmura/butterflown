@@ -62,6 +62,18 @@ RSpec.describe "Operations activity ledger", type: :system do
            from: I18n.l(from, format: :ledger_short), to: I18n.l(to, format: :ledger_day))
   end
 
+  # Each value's width, and its place against its label and against the list, in pixels.
+  def detail_positions
+    page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll("details[open] dd"), (value) => {
+        const list = value.closest("dl").getBoundingClientRect();
+        const label = value.previousElementSibling.getBoundingClientRect();
+        const box = value.getBoundingClientRect();
+        return { left: Math.round(box.left - list.left), below: box.top >= label.bottom, roomy: box.width >= 160 };
+      })
+    JS
+  end
+
   # The component derives the text input's id as `<wrapper>-input`.
   def workspace_combobox
     find_field("workspace-input")
@@ -80,7 +92,33 @@ RSpec.describe "Operations activity ledger", type: :system do
     expect(page).to have_css("details[open] dd", text: "Launch plan")
     expect(page).to have_css("details[open] dd",
       text: I18n.t("operations.activity_logs.index.details.only_person", email: priya.email_address))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
+  end
+
+  it "lines up the values in a row's details" do
+    ledger_scene
+    sign_in_operator
+    visit operations_activity_logs_path
+    rename_row.find("summary").click
+
+    expect(page).to have_css("details[open] dd", count: 4)
+    expect(detail_positions).to eq([ { "left" => 140, "below" => false, "roomy" => true } ] * 4)
+  end
+
+  { "a phone" => 390, "a phone held sideways" => 667 }.each do |screen, width|
+    it "puts each value under its label on #{screen}, with room for its words" do
+      ledger_scene
+      sign_in_operator
+
+      with_viewport(width) do
+        visit operations_activity_logs_path
+        rename_row.find("summary").click
+
+        expect(page).to have_css("details[open] dd", count: 4)
+        expect(detail_positions).to eq([ { "left" => 0, "below" => true, "roomy" => true } ] * 4)
+        page.scroll_to(0, 0)
+      end
+    end
   end
 
   # The caveats popover is the one control on the card whose trigger carries no
@@ -95,7 +133,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     click_button I18n.t("operations.activity_logs.index.about.label")
     expect(page).to have_text(I18n.t("operations.activity_logs.index.about.best_effort"))
     expect(page).to have_text(I18n.t("operations.activity_logs.index.about.derived"))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   it "applies a select change inside the frame, advances the URL, keeps focus, and announces the count" do
@@ -122,7 +160,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     expect(page.evaluate_script("document.activeElement.id")).to eq("kind")
     expect(page).to have_css("#activity_results_status", text: I18n.t("activity.kinds.project"), visible: :all)
     within_results { expect(page).to have_no_text(I18n.t("activity.actions.membership.created")) }
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   it "narrows by workspace through the combobox without an Apply button" do
@@ -162,7 +200,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     click_button I18n.t("operations.activity_logs.index.ranges_menu.all")
     fill_in "from", with: "2026-09-03"
     fill_in "to", with: Date.current.iso8601
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     click_button I18n.t("operations.activity_logs.index.ranges.use")
     expect(page).to have_current_path(/range=custom/)
@@ -232,7 +270,7 @@ RSpec.describe "Operations activity ledger", type: :system do
       expect(page).to have_link("Beta Works")
     end
     expect(page).to have_current_path(/q=priya/)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # The custom-range state is the one where the band and the popover both hold a
@@ -250,7 +288,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     click_button custom_range_trigger_label(Date.new(2026, 9, 3), to)
     expect(page).to have_field("from", with: "2026-09-03")
     expect(page).to have_field("to", with: to.iso8601)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # Every range control is a submitter of the band form it sits OUTSIDE of
@@ -310,7 +348,7 @@ RSpec.describe "Operations activity ledger", type: :system do
 
     visit operations_activity_logs_path(q: "nobody@example.com")
     within_results { expect(page).to have_text(I18n.t("operations.activity_logs.index.empty")) }
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 
   # Every control that must navigate the whole page hands focus back to
@@ -384,7 +422,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     find("button[aria-controls=activity_range]").send_keys(:escape)
     find("button[aria-controls=activity_about]").click
     expect(page).to have_css("#activity_about:not([hidden])")
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
     find("button[aria-controls=activity_about]").send_keys(:escape)
 
     rename_row.find("summary").click
@@ -396,14 +434,14 @@ RSpec.describe "Operations activity ledger", type: :system do
     end
     # Opening the row scrolls the caveats button under the sticky header, where a long app name overlaps it.
     page.scroll_to(0, 0)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     visit operations_activity_logs_path(q: "nobody@example.com")
     within_results do
       expect(page).to have_text(I18n.t("operations.activity_logs.index.empty"))
       expect(page).to have_link(I18n.t("operations.activity_logs.index.summary.clear"))
     end
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
   # The search shape of the Workspace filter is what a GROWN instance sees, and
   # nothing else in this suite ever renders it — so without this example the AAA
@@ -418,25 +456,25 @@ RSpec.describe "Operations activity ledger", type: :system do
     visit operations_activity_logs_path
     expect(page).to have_field("workspace_q")
     expect(page).to have_no_css("[data-filter=workspace] [role=option]")
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Several matches: the choices are offered rather than one being guessed.
     visit operations_activity_logs_path(workspace_q: "o")
     expect(page).to have_css("[data-role=workspace-candidate]", minimum: 2)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # No match — a message, not a silently unfiltered page.
     visit operations_activity_logs_path(workspace_q: "zzz-no-such-workspace")
     expect(page).to have_text(
       I18n.t("operations.activity_logs.index.filters.workspace_no_match", query: "zzz-no-such-workspace")
     )
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # Applied, with the clear affordance — the state that replaces a selected
     # option, since there is no option list here to hold one.
     visit operations_activity_logs_path(workspace: acme.slug)
     expect(page).to have_text(I18n.t("operations.activity_logs.index.filters.workspace_applied", name: acme.name))
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # And it clears back to the search box.
     find("[data-filter=workspace] a").click
@@ -455,12 +493,12 @@ RSpec.describe "Operations activity ledger", type: :system do
 
     visit operations_activity_logs_path(range: "all")
     expect(page).to have_css("[data-role=top-actor]", minimum: 2)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
 
     # A way INTO the ledger: clicking a name applies the person filter through the
     # same `q` pivot the row details use, and the box outside the frame shows it.
     within("[data-role=top-actors]") { click_link(match: :first) }
     expect(page).to have_field("q", with: priya.email_address).or have_field("q", with: other.email_address)
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 end

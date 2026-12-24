@@ -12,14 +12,11 @@ module UI
     OVERLAY = "fixed inset-0 z-50 bg-neutral-950/80"
     DIALOG  = "fixed left-[50%] top-[50%] z-50 w-full translate-x-[-50%] translate-y-[-50%] " \
               "overflow-hidden rounded-lg border border-border bg-surface-overlay shadow-lg"
-    SEARCH  = "flex h-10 w-full items-center gap-2 border-b border-border px-3"
-    # The input keeps DOM focus (combobox pattern) and carries the AAA offset
-    # focus-ring itself; min-h-input holds the 44px target floor (WCAG 2.5.5
-    # AAA) and, being the form-control token, moves with --form-input-height
-    # rather than stranding this input at 44 when a fork retunes it.
-    # Both were regressions caught by the open-state audit (#463): the old
-    # comment claimed a row-level ring no CSS actually painted.
-    INPUT   = "flex-1 min-h-input bg-transparent text-sm text-text-body outline-none focus-ring placeholder:text-text-muted"
+    # The outline is on the row, and inside it because DIALOG clips what is outside.
+    SEARCH  = "flex w-full items-center gap-2 rounded-t-[inherit] border-b border-border px-3 " \
+              "focus-within:outline focus-within:outline-2 " \
+              "focus-within:-outline-offset-2 focus-within:outline-interactive-focus"
+    INPUT   = "flex-1 min-h-input bg-transparent text-sm text-text-body outline-none placeholder:text-text-muted"
     LIST    = "max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto p-1"
     EMPTY   = "py-6 text-center text-sm text-text-muted"
 
@@ -86,11 +83,8 @@ module UI
           role: "dialog",
           "aria-modal": "true",
           "aria-label": I18n.t("modelrails_ui.command.dialog_label", default: "Command palette"),
-          # `esc`, not `escape` — Stimulus's KeyboardEvent filter vocabulary
-          # (every other floating component here uses keydown.esc). The
-          # `escape` spelling is an unknown filter that never matches, which
-          # left the documented Escape-closes behavior dead until the
-          # keyboard-driven spec caught it (#463).
+          # An older command controller closes on Escape through this; the current one listens itself.
+          # `esc`, not `escape`, which Stimulus doesn't know and throws on.
           data: { action: "keydown.esc@window->command#close" }) {
           concat search_bar
           concat content_tag(:div,

@@ -11,6 +11,6 @@ RSpec.describe "An axe audit waits for Turbo to settle", type: :system do
       setTimeout(() => document.documentElement.removeAttribute("aria-busy"), 400)
     JS
 
-    expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
+    expect_aaa_in_both_themes
   end
 end

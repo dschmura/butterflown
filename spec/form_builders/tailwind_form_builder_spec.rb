@@ -98,6 +98,18 @@ RSpec.describe TailwindFormBuilder, type: :component do
     end
   end
 
+  describe "#time_field and #datetime_field" do
+    it "wraps each in a labelled field that shows hours and minutes" do
+      builder = tailwind_builder_for(User.new(created_at: Time.zone.local(2026, 3, 4, 9, 30)))
+
+      time = Capybara.string(builder.time_field(:created_at))
+      datetime = Capybara.string(builder.datetime_field(:created_at))
+
+      expect(time).to have_field("Created at", type: "time", with: "09:30")
+      expect(datetime).to have_field("Created at", type: "datetime-local", with: "2026-03-04T09:30")
+    end
+  end
+
   describe "#text_area" do
     it "renders a textarea" do
       result = parse(tailwind_builder_for.text_area(:first_name))

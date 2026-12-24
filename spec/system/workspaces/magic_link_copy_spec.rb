@@ -58,7 +58,6 @@ RSpec.describe "Magic link copy control", type: :system do
     reveal_magic_link
     axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
 
-    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-      axe_violations_in_both_themes(axe_options).join("\n")
+    expect_aaa_in_both_themes(axe_options)
   end
 end

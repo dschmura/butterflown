@@ -24,7 +24,8 @@ module UI
 
     DOTS_CLS  = "mt-3 flex justify-center gap-0.5"
     # 44px hit area carries an 8px visual dot via ::before (target-size without a giant dot).
-    DOT_CLS   = "grid size-11 place-items-center rounded-full focus-ring " \
+    # The outline is drawn inside it, where the carousel can't clip it.
+    DOT_CLS   = "grid size-11 place-items-center rounded-full focus-ring focus-visible:-outline-offset-2 " \
                 "before:size-2 before:rounded-full before:bg-text-muted/40 before:transition " \
                 "aria-[current=true]:before:w-4 aria-[current=true]:before:bg-interactive"
 

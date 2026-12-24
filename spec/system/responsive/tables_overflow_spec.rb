@@ -67,7 +67,7 @@ RSpec.describe "Tables at narrow viewports", type: :system do
         expect(only_table).to be(true),
           "scroll region must wrap only the table — anything else scrolls with it"
 
-        expect(axe_violations_in_both_themes).to be_empty
+        expect_aaa_in_both_themes
       end
     end
   end
@@ -93,7 +93,7 @@ RSpec.describe "Tables at narrow viewports", type: :system do
         expect(region).to have_css("tbody td:last-child a, tbody td:last-child button",
                                    visible: :all)
 
-        expect(axe_violations_in_both_themes).to be_empty
+        expect_aaa_in_both_themes
       end
     end
   end

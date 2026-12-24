@@ -53,8 +53,7 @@ RSpec.describe "Settings hub — workspace context", type: :system do
 
       visit edit_workspace_path(workspace)
 
-      expect(axe_clean_in_both_themes?(axe_options)).to be(true),
-        "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+      expect_aaa_in_both_themes(axe_options)
     end
   end
 

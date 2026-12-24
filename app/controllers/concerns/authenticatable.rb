@@ -157,7 +157,8 @@ module Authenticatable
     # See /docs/developer/application-flows (Best-effort side work at sign-in).
     def detect_and_record_new_device(user)
       ua = Current.session.user_agent.to_s
-      os = parse_os_from_user_agent(ua)
+      device = SignInDevice.new(ua)
+      os = device.digest_os
 
       # Before anything that can raise, or a failed audit write re-alerts on every sign-in.
       new_browser = !user.seen_browser?(ua, os)
@@ -165,7 +166,7 @@ module Authenticatable
 
       if new_browser
         ActivityLog.record_security_event!(action: "user.signed_in_new_device", user: user,
-                                          metadata: { os: os })
+                                          metadata: { os: os, device: device.label })
 
         if Rails.configuration.x.session.new_device_notification
           SignInFromNewDeviceNotifier.with(record: user, user_agent: ua, os: os).deliver(user)
@@ -173,19 +174,6 @@ module Authenticatable
       end
     rescue ActiveRecord::ActiveRecordError => e
       Rails.logger.warn("[new-device-detection] swallowed error for user=#{user.id}: #{e.class}: #{e.message}")
-    end
-
-    # Digest inputs: renaming one re-alerts every user on that platform; iOS precedes
-    # Mac. Pinned by spec/requests/known_device_os_labels_spec.rb (#643).
-    def parse_os_from_user_agent(user_agent)
-      case user_agent
-      when /iPhone|iPad|iPod/      then "iOS"
-      when /Android/               then "Android"
-      when /Windows/               then "Windows"
-      when /Macintosh|Mac OS X/    then "Macintosh"
-      when /Linux/                 then "Linux"
-      else                              "Other"
-      end
     end
 
     def sync_theme_cookie_to_preferences(user)

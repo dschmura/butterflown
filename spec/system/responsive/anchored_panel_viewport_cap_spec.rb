@@ -52,8 +52,7 @@ RSpec.describe "Anchored panels — viewport ceiling", type: :system do
       expect(measured["maxWidth"].to_f).to be <= (measured["viewport"] - 32),
         "the ceiling must leave a gutter on both sides of a #{measured["viewport"]}px viewport"
 
-      expect(axe_violations_in_both_themes).to be_empty,
-        axe_violations_in_both_themes.join("\n")
+      expect_aaa_in_both_themes
     end
   end
 
