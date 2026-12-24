@@ -292,6 +292,7 @@ Two display styles based on severity:
 
 - Duration: 500ms per word + 1s buffer (minimum 5s, maximum 15s)
 - Multiple toasts stagger with a 2s delay between each
+- The time stops while the mouse or focus is on the pill, and goes on from there afterwards
 
 ### Usage
 
