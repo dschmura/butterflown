@@ -9,7 +9,7 @@
 <div data-controller="toast-pill"
      data-toast-pill-timeout-value="<%= timeout %>"
      data-toast-pill-stagger-value="<%= timing[:stagger_ms] %>"
-     data-action="mouseenter->toast-pill#pause mouseleave->toast-pill#resume"
+     data-action="mouseenter->toast-pill#pause mouseleave->toast-pill#resume focusin->toast-pill#pause focusout->toast-pill#resume"
      role="status"
      class="pointer-events-auto rounded-full bg-surface-toast shadow-lg
             px-4 py-2 flex items-center gap-2
