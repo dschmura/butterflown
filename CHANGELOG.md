@@ -4,6 +4,12 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.24-6
+
+### Security
+
+- Nokogiri 1.19.8 limits how much memory and time crafted HTML can use up.
+
 ## v2026.12.24-5
 
 ### Changed
