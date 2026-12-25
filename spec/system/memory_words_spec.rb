@@ -23,62 +23,6 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
   def toolbar_button(name) = find("lexxy-toolbar button[name='#{name}']")
 
-  # Read only when the image never loads: what the browser holds for it, whether it counts as on screen, and what the
-  # server answers when asked again.
-  def image_report(selector)
-    page.evaluate_async_script(<<~JS, selector)
-      const [selector, done] = [arguments[0], arguments[arguments.length - 1]]
-      const image = document.querySelector(selector)
-      const address = image.currentSrc || image.src
-      const entry = performance.getEntriesByName(new URL(address, location.href).href).at(-1)
-      const style = getComputedStyle(image)
-      const seen = { address, currentSrc: image.currentSrc, complete: image.complete, loading: image.loading,
-                     box: image.getBoundingClientRect().toJSON(),
-                     timing: entry && { status: entry.responseStatus, bytes: entry.transferSize, duration: entry.duration },
-                     page: { visibility: document.visibilityState, ready: document.readyState, scrollY, innerWidth, innerHeight },
-                     style: { display: style.display, visibility: style.visibility, width: style.width, height: style.height,
-                              aspectRatio: style.aspectRatio, contentVisibility: style.contentVisibility },
-                     hiddenBy: image.closest("[hidden], details:not([open]), [inert]")?.outerHTML?.slice(0, 120) }
-      const onScreen = new Promise((resolve) => {
-        const watcher = new IntersectionObserver(([change]) => {
-          watcher.disconnect()
-          resolve({ intersecting: change.isIntersecting, ratio: change.intersectionRatio, root: change.rootBounds?.toJSON() })
-        })
-        watcher.observe(image)
-        setTimeout(() => resolve("no answer from the observer in 2s"), 2000)
-      })
-      const fetched = fetch(address).then(async (response) => ({ status: response.status, type: response.headers.get("content-type"),
-                                                                 bytes: (await response.arrayBuffer()).byteLength }))
-                                    .catch((error) => String(error))
-      Promise.all([ onScreen, fetched ]).then(([observed, answer]) => done(JSON.stringify({ ...seen, observed, fetched: answer })))
-    JS
-  end
-
-  # Chrome's own record of each sized-image request and the page load that made it (#84). Read it before image_report,
-  # whose own fetch would join the list.
-  def image_requests
-    traffic = page.driver.browser.network.traffic.select(&:request)
-    loads = traffic.map(&:request).select { it.resource_type?("Document") }.map(&:loader_id).uniq
-    traffic.select { it.url.include?("/files/") && it.url.include?("size=") }.map do |exchange|
-      { size: exchange.url[/size=(\d+)/, 1], type: exchange.request.resource_type,
-        page_load: "#{loads.index(exchange.request.loader_id)&.next || "unknown"} of #{loads.size}",
-        status: exchange.response&.status, finished: exchange.finished?,
-        error: exchange.error&.then { { type: it.type, text: it.error_text, canceled: it.canceled? } } }
-    end
-  end
-
-  # This process's own server log, since CI's workers share one file. A request Chrome sent that isn't here never reached the app (#84).
-  def server_log
-    lines = StringIO.new
-    logger = Logger.new(lines, formatter: ->(_, time, _, message) { "#{time.strftime("%T.%L")} [#{Thread.current.object_id}] #{message}\n" })
-    Rails.logger.broadcast_to(logger)
-    yield -> { lines.string.lines.grep(/\] (Started|Completed) /).map { it.sub(%r{/files/[^?"]+}, "/files/…").strip } }
-  ensure
-    Rails.logger.stop_broadcasting_to(logger)
-  end
-
-  def puma_threads = ObjectSpace.each_object(Puma::Server).map(&:stats)
-
   def form_draft_fields
     page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1]
@@ -137,17 +81,9 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(page).to have_text(I18n.t("stored_files.stored_file.preparing_audio"))
-    server_log do |served|
-      perform_enqueued_jobs(only: StoredFile::ProcessJob)
-      page.refresh
-      expect(find("[data-memory-words] img")[:src]).to include("/files/")
-      page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
-        expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
-      end
-    rescue RSpec::Expectations::ExpectationNotMetError => error
-      seen = "Chrome's requests for it: #{image_requests}\nPuma: #{puma_threads}\nThe server's log:\n  #{served.call.join("\n  ")}"
-      raise error, "#{error.message}\n#{seen}\nThe image: #{image_report('[data-memory-words] img')}"
-    end
+    perform_enqueued_jobs(only: StoredFile::ProcessJob)
+    page.refresh
+    expect(page).to have_css("[data-memory-words] img[src*='/files/']", wait: 10) { |image| image.evaluate_script("this.naturalWidth").positive? }
     expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
   end
