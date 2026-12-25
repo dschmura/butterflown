@@ -85,8 +85,26 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     working = Thread.list.select { it == holder || it.name.to_s.match?(/\A(puma srv tp \d|worker-)/) } - [ Thread.current ]
     working.map do |thread|
       frames = thread.backtrace.to_a.first(40).map { it.sub(%r{\A.*/gems/}, "") }
-      "[#{thread.object_id}] #{thread.name} #{thread.status}\n    #{frames.join("\n    ")}"
-    end.push("Holding the connection: #{holder&.object_id || "nobody"}")
+      "[#{thread.object_id}] #{thread.name} #{thread.status} #{kernel_wait(thread)}\n    #{frames.join("\n    ")}"
+    end.push("Holding the connection: #{holder&.object_id || "nobody"}", *disk_pressure)
+  end
+
+  # Linux's own view of a thread: its state, the call it's in (1 is a write, 202 a lock), and the file that call is on.
+  def kernel_wait(thread)
+    task = "/proc/self/task/#{thread.native_thread_id}"
+    return unless File.exist?(task)
+
+    call, file = File.read("#{task}/syscall").split.first(2)
+    { state: File.read("#{task}/stat")[/\) (\S)/, 1], call:, waits_in: File.read("#{task}/wchan"),
+      file: (File.readlink("/proc/self/fd/#{file.hex}") if call == "1") }
+  rescue SystemCallError => unreadable
+    unreadable.message
+  end
+
+  def disk_pressure
+    %w[/proc/pressure/io /proc/pressure/memory /proc/meminfo].select { File.readable?(it) }.flat_map do |path|
+      File.readlines(path, chomp: true).grep(/some|full|MemAvailable|Dirty|Writeback:/).map { "#{path}: #{it}" }
+    end
   end
 
   def form_draft_fields
