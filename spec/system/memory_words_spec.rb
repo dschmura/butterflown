@@ -79,6 +79,16 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
   def puma_threads = ObjectSpace.each_object(Puma::Server).map(&:stats)
 
+  # Where each request and background thread is waiting, and which thread holds the connection the tests share (#84).
+  def waiting_threads
+    holder = ActiveRecord::Base.lease_connection.lock.instance_variable_get(:@owner)
+    working = Thread.list.select { it == holder || it.name.to_s.match?(/\A(puma srv tp \d|worker-)/) } - [ Thread.current ]
+    working.map do |thread|
+      frames = thread.backtrace.to_a.first(40).map { it.sub(%r{\A.*/gems/}, "") }
+      "[#{thread.object_id}] #{thread.name} #{thread.status}\n    #{frames.join("\n    ")}"
+    end.push("Holding the connection: #{holder&.object_id || "nobody"}")
+  end
+
   def form_draft_fields
     page.evaluate_async_script(<<~JS)
       const done = arguments[arguments.length - 1]
@@ -145,8 +155,14 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
         expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
       end
     rescue RSpec::Expectations::ExpectationNotMetError => error
+      waiting = waiting_threads
       seen = "Chrome's requests for it: #{image_requests}\nPuma: #{puma_threads}\nThe server's log:\n  #{served.call.join("\n  ")}"
-      raise error, "#{error.message}\n#{seen}\nThe image: #{image_report('[data-memory-words] img')}"
+      image = begin
+        image_report("[data-memory-words] img")
+      rescue Ferrum::Error => no_answer
+        no_answer.message
+      end
+      raise error, "#{error.message}\n#{seen}\nThe image: #{image}\nThe threads:\n  #{waiting.join("\n  ")}"
     end
     expect(page).to have_css("[data-memory-words] audio[controls][src*='/files/']")
     expect_aaa_in_both_themes
