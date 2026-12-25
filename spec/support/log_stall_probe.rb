@@ -4,9 +4,9 @@ module LogStallProbe
   STALLED = {}
   class << self; attr_accessor :example; end
 
-  def write(...)
+  define_method(:write) do |message|
     WRITING[Thread.current] = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    super
+    super(message)
   ensure
     began = WRITING.delete(Thread.current)
     if (seen = STALLED.delete(Thread.current))
@@ -14,7 +14,7 @@ module LogStallProbe
     end
   end
 
-  def self.look(thread, seconds)
+  def self.look_at_stall(thread, seconds)
     task = "/proc/self/task/#{thread.native_thread_id}"
     call, fd = File.read("#{task}/syscall").split.first(2)
     file = File.readlink("/proc/self/fd/#{fd.hex}") if call == "1"
@@ -28,13 +28,13 @@ module LogStallProbe
     "LOG-STALL could not look: #{unreadable.class} #{unreadable.message}"
   end
 
-  def self.watch
+  def self.watch_log_writes
     Thread.new do
       loop do
         sleep 0.25
         now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         WRITING.to_a.each do |thread, began|
-          STALLED[thread] ||= look(thread, now - began) if began && now - began > 1
+          STALLED[thread] ||= look_at_stall(thread, now - began) if began && now - began > 1
         end
       end
     end
@@ -44,7 +44,7 @@ end
 if ENV["CI"].present? && File.directory?("/proc/self/task")
   Logger::LogDevice.prepend(LogStallProbe)
   RSpec.configure do |config|
-    config.before(:suite) { LogStallProbe.watch }
+    config.before(:suite) { LogStallProbe.watch_log_writes }
     config.before { |example| LogStallProbe.example = example.location }
   end
 end
