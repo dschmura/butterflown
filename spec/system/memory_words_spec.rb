@@ -101,6 +101,27 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     unreadable.message
   end
 
+  # Temporary: processor ticks (10 ms each) and switches per thread of this process, by kernel thread id.
+  def thread_ticks
+    Dir["/proc/self/task/*"].to_h do |task|
+      stat = File.read("#{task}/stat").split(") ").last.split
+      switches = File.readlines("#{task}/status").grep(/ctxt_switches/).map { it[/\d+/].to_i }
+      [ File.basename(task).to_i, [ File.read("#{task}/comm").strip, stat[11].to_i, stat[12].to_i, *switches ] ]
+    rescue SystemCallError
+      [ 0, [ "gone", 0, 0, 0, 0 ] ]
+    end
+  end
+
+  def busiest_threads(before, since)
+    return [] unless File.directory?("/proc/self/task")
+
+    ruby = Thread.list.to_h { [ it.native_thread_id, "#{it.name || (it == Thread.main ? "MAIN" : "?")} #{it.backtrace.to_a.first.to_s.sub(%r{\A.*/gems/}, "")}" ] }
+    rows = thread_ticks.map { |id, (name, *now)| [ id, name, *now.zip(before.fetch(id, [ nil, 0, 0, 0, 0 ]).drop(1)).map { _1 - _2.to_i } ] }
+    [ "#{(Process.clock_gettime(Process::CLOCK_MONOTONIC) - since).round(1)}s, load #{File.read("/proc/loadavg").strip}",
+      *rows.sort_by { -(it[2] + it[3]) }.first(14).map { |id, name, user, system, waited, pushed| "#{id} #{name}: user #{user} system #{system} waited #{waited} pushed off #{pushed} | #{ruby[id]}" },
+      *`ps -eo pcpu,etimes,args --sort=-pcpu | head -12 | cut -c1-140`.lines(chomp: true) ]
+  end
+
   def disk_pressure
     %w[/proc/pressure/io /proc/pressure/memory /proc/meminfo].select { File.readable?(it) }.flat_map do |path|
       File.readlines(path, chomp: true).grep(/some|full|MemAvailable|Dirty|Writeback:/).map { "#{path}: #{it}" }
@@ -169,10 +190,16 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
       perform_enqueued_jobs(only: StoredFile::ProcessJob)
       page.refresh
       expect(find("[data-memory-words] img")[:src]).to include("/files/")
+      ticks, since, log = thread_ticks, Process.clock_gettime(Process::CLOCK_MONOTONIC), File.size("log/test.log")
+      tries = 0
       page.document.synchronize(10, errors: [ RSpec::Expectations::ExpectationNotMetError ]) do
+        tries += 1
         expect(page.evaluate_script("document.querySelector('[data-memory-words] img').naturalWidth")).to be > 0
       end
+      warn ([ "TRIES #{tries}, log grew #{File.size("log/test.log") - log} bytes" ] + busiest_threads(ticks, since)).map { "PASS-BUSY #{it}" }.join("\n")
     rescue RSpec::Expectations::ExpectationNotMetError => error
+      busy = [ "TRIES #{tries}, log grew #{File.size("log/test.log") - log} bytes" ] + busiest_threads(ticks, since)
+      warn busy.map { "BUSY #{it}" }.join("\n")
       waiting = waiting_threads
       seen = "Chrome's requests for it: #{image_requests}\nPuma: #{puma_threads}\nThe server's log:\n  #{served.call.join("\n  ")}"
       image = begin
