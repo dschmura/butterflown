@@ -4,6 +4,16 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.25
+
+### Changed
+
+- Kamal connects to your servers through net-ssh 8.3, which includes several security fixes. It refuses host keys marked `@revoked`, and very old SSH servers may need `KexAlgorithms +diffie-hellman-group14-sha1` in your SSH config.
+
+### Security
+
+- SimpleCov 1.3.3 fixes three problems in how coverage reports handle crafted files. Only tests use it.
+
 ## v2026.12.24-6
 
 ### Security
