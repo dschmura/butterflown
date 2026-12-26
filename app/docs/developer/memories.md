@@ -61,7 +61,7 @@ A written part's words are rich text: `has_rich_text :words, encrypted: true` in
 
 ### Drafts of the words
 
-The memory and reflection forms keep a draft of the words in the tab only. It's encrypted under a key derived from the current sign-in (`FormDraftKey.for_session`: the session id and the server's secret). So it's unreadable after you sign out, and a new sign-in can't read it. It's cleared on save, on sign-out, and on any page that loads signed out or under another sign-in, in this tab or another. It's **not** protected from code running on the page: the key ships in the page, so encryption only keeps the draft unreadable once the sign-in has ended. See [form drafts](/docs/developer/form-drafts).
+The memory and reflection forms keep a draft of the words in the tab only, and only once something is written: picking who sees an empty memory leaves no draft. It's encrypted under a key derived from the current sign-in (`FormDraftKey.for_session`: the session id and the server's secret). So it's unreadable after you sign out, and a new sign-in can't read it. It's cleared on save, on sign-out, and on any page that loads signed out or under another sign-in, in this tab or another. It's **not** protected from code running on the page: the key ships in the page, so encryption only keeps the draft unreadable once the sign-in has ended. See [form drafts](/docs/developer/form-drafts).
 
 ## Photos
 

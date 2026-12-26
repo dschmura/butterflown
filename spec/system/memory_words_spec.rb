@@ -137,6 +137,41 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(stored("session")).to be_empty
   end
 
+  it "offers no draft of a memory with nothing written, whoever was picked to see it" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    choose_audience "community"
+    wait_out_draft_autosave_window
+    expect(stored("session")).to be_empty
+    write_words form_text("words_label"), with: "Oh"
+    wait_for_session_draft(draft_key: "workspace_#{community.id}:new_memory")
+    press(:backspace)
+    press(:backspace)
+
+    wait_for_storage("!Object.keys(sessionStorage).some((key) => key.startsWith('draft:v1:'))")
+    visit new_workspace_memory_path(community)
+    wait_out_draft_autosave_window
+    expect(page).to have_no_button(I18n.t("form_draft.recover"))
+  end
+
+  it "keeps the words of a draft on offer while someone picks who sees the new memory" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "Half a thought."
+    wait_for_session_draft(draft_key: "workspace_#{community.id}:new_memory")
+
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(I18n.t("form_draft.recover"))
+    choose_audience "community"
+    wait_out_draft_autosave_window
+    click_button I18n.t("form_draft.recover")
+
+    expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "Half a thought.")
+  end
+
   it "lets the tab's drafts go when the member signs out" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))

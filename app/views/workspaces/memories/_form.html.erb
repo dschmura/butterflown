@@ -130,7 +130,7 @@
               <div class="space-y-3">
                 <%= f.text_field :content_warning, label: t("workspaces.memories.form.warning_label"), help: t("workspaces.memories.form.warning_hint"),
                       maxlength: 60, "aria-describedby": "memory-warning-preview",
-                      data: { memory_form_target: "warning", action: "input->memory-form#previewSoon change->memory-form#preview" } %>
+                      data: { form_draft_content: "", memory_form_target: "warning", action: "input->memory-form#previewSoon change->memory-form#preview" } %>
                 <div class="space-y-2">
                   <p class="text-sm font-medium text-text-heading"><%= t("workspaces.memories.form.warning_preview") %></p>
                   <p id="memory-warning-preview" class="rounded-md border border-border bg-surface-raised px-4 py-3 text-sm text-text-body"
