@@ -14,6 +14,33 @@ RSpec.describe "Combobox component accessibility", type: :system do
     expect_aaa_in_both_themes(include: scope)
   end
 
+  it "has options 44px high, with an outline on the one the arrow keys are on" do
+    visit "/rails/view_components/ui/combobox_component/default"
+    find("[role='combobox']").click
+    cdp_press(:down)
+
+    options = page.all("[role='option']", count: 5)
+    outlined = options.select { |option| option.style("outline-style")["outline-style"] == "solid" }
+
+    expect(options.map { |option| option.evaluate_script("this.offsetHeight") }).to all(be >= 44)
+    expect(outlined.map(&:text)).to eq([ "Canada" ])
+  end
+
+  # In the middle of the window, neither side has room for the whole list.
+  it "shows the last option inside a short window" do
+    with_viewport(ResponsiveViewport::PHONE, 340) do
+      visit "/rails/view_components/ui/combobox_component/default"
+      find("[data-controller='combobox']").execute_script("Object.assign(this.style, { position: 'absolute', top: '145px' })")
+      find("[role='combobox']").click
+
+      cdp_press(:end)
+
+      top, bottom = find("[role='option']", text: "Argentina").evaluate_script("(({ top, bottom }) => [ top, bottom ])(this.getBoundingClientRect())")
+      expect(top).to be >= 0
+      expect(bottom).to be <= 340
+    end
+  end
+
   # Characterization net over combobox_controller.js's keyboard contract
   # (fizzy adoption plan rev 3, Task B): the six handled keys
   # (Escape/↓/↑/Home/End/Enter), aria-activedescendant movement, and the
