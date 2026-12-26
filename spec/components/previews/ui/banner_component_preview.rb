@@ -23,7 +23,7 @@ module UI
   #   the `banner` Stimulus controller, which the gem does not yet ship.
   #
   # ## Variants
-  # `default` · `info` · `success` · `warning` · `destructive`
+  # `default` · `info` · `success` · `warning` · `danger`
   # @display background bleed
   # @logical_path Feedback & Status
   class BannerComponentPreview < ViewComponent::Preview
