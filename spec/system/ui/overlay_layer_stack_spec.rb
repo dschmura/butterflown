@@ -58,4 +58,33 @@ RSpec.describe "Overlay layer stack", type: :system do
 
     expect(page).to have_no_css(dialog)
   end
+
+  it "closes the menu and then the dialog when focus is on nothing" do
+    open_menu_in_dialog
+    page.execute_script("document.activeElement.blur()")
+
+    press_escape
+    expect(page).to have_no_css(menu_layer)
+    expect(page).to have_css(dialog)
+
+    press_escape
+    expect(page).to have_no_css(dialog)
+  end
+
+  it "hides a tooltip under the mouse and then closes the menu" do
+    open_menu_in_dialog
+    page.evaluate_async_script(<<~JS, ApplicationController.render(inline: '<%= render(UI::TooltipComponent.new(text: "Two people can edit")) { "Shared" } %>'))
+      document.querySelector("dialog[open] p").insertAdjacentHTML("afterbegin", arguments[0])
+      requestAnimationFrame(() => requestAnimationFrame(arguments[1]))
+    JS
+    find("[data-controller=floating]", text: "Shared").hover
+    expect(page).to have_css("[role=tooltip]", style: { opacity: "1" })
+
+    press_escape
+    expect(page).to have_css("[data-dismissed]", text: "Shared")
+    expect(page).to have_css(menu_layer)
+
+    press_escape
+    expect(page).to have_no_css(menu_layer)
+  end
 end

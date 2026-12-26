@@ -1,0 +1,11 @@
+<div class="space-y-4">
+  <%= ui(:toast_trigger, template: "ferry-note", region: "notes", variant: :outline, tone: :neutral) do %>
+    When does the ferry leave?
+  <% end %>
+
+  <div id="notes" role="status" aria-atomic="false" class="space-y-2"></div>
+
+  <template id="ferry-note">
+    <p class="rounded-md border border-border bg-surface-raised p-3 text-text-body">Every hour, on the hour</p>
+  </template>
+</div>

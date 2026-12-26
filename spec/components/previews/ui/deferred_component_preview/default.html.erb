@@ -1,0 +1,7 @@
+<%# This page loads itself again for the frame. Your app would point src: at a page of its own. %>
+<h2 class="mb-2 text-lg font-semibold text-text-heading">Visits</h2>
+<% if params[:part] == "visits" %>
+  <%= tag.turbo_frame("1,204 visits this week", id: "visits") %>
+<% else %>
+  <%= ui :deferred, id: "visits", src: "#{request.path}?part=visits" %>
+<% end %>

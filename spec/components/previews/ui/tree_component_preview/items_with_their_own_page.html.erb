@@ -1,0 +1,10 @@
+<%= ui :tree, label: "Catalog", class: "max-w-sm" do |tree| %>
+  <% tree.with_item(label: "Lamps", expanded: true) do |lamps| %>
+    <% lamps.with_item(label: "All lamps", href: "#lamps") %>
+    <% lamps.with_item(label: "Desk lamps", expanded: true) do |desk| %>
+      <% desk.with_item(label: "All desk lamps", href: "#desk-lamps") %>
+      <% desk.with_item(label: "Clamp lamps", href: "#clamp-lamps") %>
+    <% end %>
+  <% end %>
+  <% tree.with_item(label: "Chairs", href: "#chairs") %>
+<% end %>

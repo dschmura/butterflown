@@ -15,13 +15,15 @@ module UI
     # so the modern path takes its width from the anchor via `anchor-size(width)`, and
     # `w-full` stays on the pre-Baseline `absolute` fallback.
     PANEL = "z-50 overflow-hidden rounded-md border border-border bg-surface-overlay shadow-md mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-right] supports-[position-area:bottom]:[width:anchor-size(width)] supports-[position-area:bottom]:[position-try-fallbacks:flip-block] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:left-0 not-supports-[position-area:bottom]:w-full"
-    LIST = "max-h-[200px] overflow-y-auto p-1"
-    # `focus-ring` keeps the AAA offset outline if an option takes DOM focus;
-    # `aria-selected:` styles the controller-tracked active option for pointer +
-    # keyboard parity.
+    # Half the window, less half the field and the gap: there is always that much room on one side.
+    LIST = "max-h-[min(200px,50dvh-2rem)] overflow-y-auto overscroll-contain p-1"
+    # `aria-selected:` is the chosen option. `data-active:` is the one the arrow keys are on;
+    # its outline tells the two apart, and stays in forced colors.
     OPTION = "relative flex w-full cursor-pointer select-none items-center rounded-sm " \
-             "px-2 py-1.5 text-sm text-text-body focus-ring hover:bg-surface-sunken hover:text-text-heading " \
-             "aria-selected:bg-surface-sunken aria-selected:text-text-heading"
+             "min-h-input px-2 py-1.5 text-sm text-text-body focus-ring hover:bg-surface-sunken hover:text-text-heading " \
+             "aria-selected:bg-surface-sunken aria-selected:text-text-heading " \
+             "data-active:bg-surface-sunken data-active:text-text-heading " \
+             "data-active:outline-2 data-active:-outline-offset-2 data-active:outline-interactive-focus"
     EMPTY = "py-4 text-center text-sm text-text-muted"
 
     # Input height per size.

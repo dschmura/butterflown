@@ -11,7 +11,7 @@ require "rails_helper"
 # plain-join `cn` this would emit both `rounded-md rounded-full` and fail.
 RSpec.describe "cn class override", type: :component do
   it "lets a passthrough class override the component's base utility" do
-    render_inline(UI::ButtonComponent.new("X", variant: :primary, class: "rounded-full"))
+    render_inline(UI::ButtonComponent.new("X", variant: :solid, tone: :primary, class: "rounded-full"))
 
     expect(page).to have_css("button.rounded-full")
     expect(page).not_to have_css("button.rounded-md")

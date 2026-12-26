@@ -133,6 +133,7 @@ export default class extends Controller {
 
   connect() {
     this.disarmed = false
+    this.draftsDropped ??= 0
     this.pendingSave = null
     this.scopeDigest = scopeFor(this.keyPrefix)
     KEY_PREFIXES.forEach((prefix) => resolveKey(prefix, scopeFor(prefix))) // scrub + warm both keys, even on a no-op
@@ -250,8 +251,7 @@ export default class extends Controller {
 
   discard(event) {
     event.preventDefault()
-    this.cancelPendingSave()
-    this.safely(() => this.store.removeItem(this.storageKey))
+    this.dropDraft()
     this.announce(this.statusText("discarded"))
     this.hideNotice()
     this.focusFirstField()
@@ -260,12 +260,9 @@ export default class extends Controller {
   submitEnd(event) {
     if (event.target !== this.element) return
     if (event.detail.success) {
-      // ORDER MATTERS: cancel the trailing debounce BEFORE deleting, and
-      // disarm so the redirect's turbo:before-visit flush can't resurrect
-      // the draft (zombie-draft panel finding).
-      this.cancelPendingSave()
-      this.disarmed = true
-      this.safely(() => this.store.removeItem(this.storageKey))
+      this.dropDraft()
+      // The form may stay on the page, and what is typed next needs a draft again.
+      this.disarmed = false
       this.hideNotice()
     } else {
       // 422 re-render already shows the submitted values — suppress the
@@ -310,13 +307,21 @@ export default class extends Controller {
 
   // ---------- persistence ----------
 
+  // Also stops a draft that is still being encrypted, or it would come back.
+  dropDraft() {
+    this.cancelPendingSave()
+    this.draftsDropped += 1
+    this.safely(() => this.store.removeItem(this.storageKey))
+  }
+
   async persist() {
     this.pendingSave = null
+    const dropped = this.draftsDropped
     const key = await resolveKey(this.keyPrefix, this.scopeDigest)
     if (!key || this.disarmed) return
     const payload = JSON.stringify({ savedAt: Date.now(), data: serializeForm(this.element) })
     const blob = await this.encrypt(key, payload)
-    if (!blob) return
+    if (!blob || dropped !== this.draftsDropped) return
     this.writeWithQuotaRetry(blob)
   }
 

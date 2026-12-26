@@ -4,23 +4,17 @@ RSpec.describe "A date picked in a calendar that a form sends", type: :system do
   def value_to_send = find("input[name='event[date]']", visible: :all).value
   def pressed_days = page.all("[aria-pressed=true]").map { |day| day["data-calendar-date-param"] }
 
+  def server_shows(date)
+    allow(UI::CalendarComponent).to receive(:new).and_wrap_original do |build, **options|
+      build.call(**options, name: "event[date]", selected: Date.parse(date))
+    end
+  end
+
   def pick_the_twentieth
-    allow(UI::CalendarComponent).to receive(:new).and_wrap_original { |build, **options| build.call(**options, name: "event[date]") }
+    server_shows "2026-06-15"
     visit "/rails/view_components/ui/calendar_component/default"
     find("[data-calendar-date-param='2026-06-20']").click
     expect(value_to_send).to eq("2026-06-20")
-  end
-
-  def send_it_in_a_form
-    cdp_intercept("/save_the_date") { |request| request.respond(responseCode: 204) }
-    page.evaluate_async_script(<<~JS)
-      const form = Object.assign(document.createElement("form"), { method: "post", action: "/save_the_date" })
-      const calendar = document.querySelector("[data-controller~=calendar]")
-      calendar.before(form)
-      form.append(calendar)
-      form.addEventListener("turbo:submit-end", ({ detail }) => arguments[0](detail.success))
-      requestAnimationFrame(() => form.requestSubmit())
-    JS
   end
 
   it "stays when the page refreshes itself" do
@@ -34,10 +28,34 @@ RSpec.describe "A date picked in a calendar that a form sends", type: :system do
 
   it "gives way to the server's date once its form has been sent" do
     pick_the_twentieth
-    send_it_in_a_form
+    save_slowly "input[name='event[date]']"
 
     refresh_this_page
 
     expect(value_to_send).to eq("2026-06-15")
+  end
+
+  it "stays when it was picked while the form was saving another" do
+    pick_the_twentieth
+    save_slowly("input[name='event[date]']") { find("[data-calendar-date-param='2026-06-25']").click }
+
+    server_shows "2026-06-20"
+    refresh_this_page
+
+    expect(value_to_send).to eq("2026-06-25")
+    expect(pressed_days).to eq(%w[2026-06-25])
+  end
+
+  it "stays when the save was refused, after the page shows the server's date again" do
+    pick_the_twentieth
+    save_slowly "input[name='event[date]']", status: 422
+
+    %w[2026-06-20 2026-06-15].each do |date|
+      server_shows date
+      refresh_this_page
+    end
+
+    expect(value_to_send).to eq("2026-06-20")
+    expect(pressed_days).to eq(%w[2026-06-20])
   end
 end

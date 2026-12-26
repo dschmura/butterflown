@@ -1,0 +1,12 @@
+<%= ui :tree, label: "Handbook", class: "max-w-sm" do |tree| %>
+  <% tree.with_item(label: "Getting started", expanded: true) do |start| %>
+    <% start.with_item(label: "Install", expanded: true) do |install| %>
+      <% install.with_item(label: "On a laptop", href: "#laptop") %>
+      <% install.with_item(label: "On a server", href: "#server", "aria-current": "page") %>
+    <% end %>
+    <% start.with_item(label: "First steps", href: "#first-steps") %>
+  <% end %>
+  <% tree.with_item(label: "Running it") do |running| %>
+    <% running.with_item(label: "Backups", href: "#backups") %>
+  <% end %>
+<% end %>

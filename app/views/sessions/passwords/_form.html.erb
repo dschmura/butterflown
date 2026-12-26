@@ -9,10 +9,8 @@
         tabindex: -1,
         class: "bg-surface text-text-muted cursor-default" %>
 
-  <%# value: nil — the builder fills fields from the model, and this one must never echo back. %>
   <%= form.password_field :password,
         label: t("sessions.passwords.new.password_label"),
-        value: nil,
         required: true,
         autofocus: sign_in.errors.none?,
         autocomplete: "current-password",

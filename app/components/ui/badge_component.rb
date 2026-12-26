@@ -26,11 +26,8 @@ module UI
       [ :link, :primary ] => "text-interactive underline-offset-4 [a&]:hover:underline"
     }.freeze
 
-    # Legacy flat `variant:` values → `[variant, tone]`. Per-component (badge `danger`
-    # is the SOFT chip, so `danger`/`destructive`→`[soft,danger]` — NOT solid, unlike
-    # button). When a caller passes one of these in `variant:`, the shim wins and the
-    # passed `tone:` is ignored.
-    SHIM = {
+    # What each `variant:` meant before it had a `tone:`, so an error can say what to write.
+    OLD_VARIANTS = {
       default: [ :solid, :primary ], secondary: [ :soft, :primary ], info: [ :soft, :info ],
       success: [ :soft, :success ], warning: [ :soft, :warning ], danger: [ :soft, :danger ],
       destructive: [ :soft, :danger ], outline: [ :outline, :neutral ], ghost: [ :ghost, :neutral ],
@@ -38,8 +35,8 @@ module UI
     }.freeze
 
     # label   — positional or keyword shorthand for plain-text badges without a block.
-    # variant — shape axis (see COMBOS); also accepts a legacy flat value via SHIM.
-    # tone    — signal axis (see COMBOS); ignored when `variant:` is a legacy flat value.
+    # variant — shape axis (see COMBOS).
+    # tone    — signal axis (see COMBOS).
     # href    — renders an <a> tag (a clickable tag/filter link); sets tag: :a automatically.
     def initialize(label = nil, variant: :solid, tone: :primary, href: nil, **html_attrs)
       @label = label || html_attrs.delete(:label)
@@ -64,30 +61,30 @@ module UI
 
     private
 
-    # Resolve the (variant, tone) cell. A legacy flat value in `variant:` is translated
-    # through SHIM (passed `tone:` ignored); otherwise the two axes are used directly.
-    # Fail loud on an unproven cell in development/test so misuse is caught immediately;
-    # fall back to [:solid, :primary] in production so a bad cell never 500s a page. The
-    # Rails.respond_to?(:env) guard stays correct even when the Rails module is defined
-    # but Rails.env isn't booted (the gem's Rails-less tests load rails/generators, which
-    # defines Rails without Rails.env).
+    # An unproven pair raises, except in production, where it shows as the default badge.
+    # An old name raises there too: a "Failed" badge must not turn into the default one.
     def coerce_axes(variant, tone)
-      variant = variant.to_sym
-      if SHIM.key?(variant)
-        @variant, @tone = SHIM[variant]
-      else
-        @variant, @tone = variant, tone.to_sym
-      end
+      @variant, @tone = variant.to_sym, tone.to_sym
       return if COMBOS.key?([ @variant, @tone ])
+
+      refuse_old_variant
 
       unless defined?(Rails) && Rails.respond_to?(:env) && Rails.env.production?
         raise ArgumentError,
           "UI::BadgeComponent: unproven cell [#{@variant.inspect}, #{@tone.inspect}]. " \
-          "Expected one of: #{COMBOS.keys.map(&:inspect).join(", ")} " \
-          "(legacy flat aliases: #{SHIM.keys.join(", ")})."
+          "Expected one of: #{COMBOS.keys.map(&:inspect).join(", ")}."
       end
 
       @variant, @tone = :solid, :primary
+    end
+
+    def refuse_old_variant
+      variant, tone = OLD_VARIANTS[@variant]
+      return unless variant
+
+      given = "variant: #{@variant.inspect}"
+      given += ", tone: #{@tone.inspect}" unless @tone == :primary
+      raise ArgumentError, "badge: use variant: #{variant.inspect}, tone: #{tone.inspect} instead of #{given}"
     end
   end
 end
