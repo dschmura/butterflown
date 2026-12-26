@@ -103,6 +103,10 @@ en:
       progress: "Progress"
       completed: "Completed"
       pending: "Pending"
+    tag_group:
+      empty: "None"
+      remove: "Remove %{label}"
+      removed: "Removed %{label}"
     timepicker:
       label: "Pick time"
       hint: "Time format: %{pattern}"
