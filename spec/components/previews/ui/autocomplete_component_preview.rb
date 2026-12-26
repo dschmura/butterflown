@@ -29,6 +29,10 @@ module UI
     def default
     end
 
+    # The form field writes the label, so the field takes its name from `label:` instead.
+    def in_a_form_field
+    end
+
     # @!endgroup
 
     # @!group Reference
