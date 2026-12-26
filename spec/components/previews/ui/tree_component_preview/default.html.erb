@@ -1,0 +1,10 @@
+<%= ui :tree, label: "Shared files", class: "max-w-sm" do |tree| %>
+  <% tree.with_item(label: "Events") do |events| %>
+    <% events.with_item(label: "Spring fair") do |fair| %>
+      <% fair.with_item(label: "Budget") %>
+      <% fair.with_item(label: "Floor plan") %>
+    <% end %>
+    <% events.with_item(label: "Open day") %>
+  <% end %>
+  <% tree.with_item(label: "Logos") %>
+<% end %>

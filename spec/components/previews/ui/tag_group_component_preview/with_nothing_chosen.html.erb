@@ -1,0 +1,3 @@
+<%= ui :tag_group, label: "Reviewers", name: "draft[reviewer_ids]" do |group| %>
+  <% group.with_empty { "Nobody yet. Add a reviewer to ask for a review." } %>
+<% end %>
