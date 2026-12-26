@@ -29,6 +29,10 @@ module UI
     def default
     end
 
+    # Your own region and markup. The region is a live region, empty from the start.
+    def your_own_region
+    end
+
     # @!endgroup
 
     # @!group Reference

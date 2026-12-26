@@ -304,6 +304,19 @@ redirect_to @workspace, notice: t(".success")
 
 The layout renders flash messages as the appropriate toast type automatically.
 
+When the page already knows what to say, `ui :toast_trigger` shows a toast from a button,
+with no request. Write the toast in a `<template>`:
+
+```erb
+<template id="tour-toast">
+  <%= render "shared/toast_pill", type: :info, message: t(".tour") %>
+</template>
+<%= ui(:toast_trigger, template: "tour-toast", region: "toast-pills") { t(".when") } %>
+```
+
+Use `region: "toast-cards"` with `shared/toast_card`. If the server does the work or
+decides what to say, use a flash.
+
 ## Confirmation Dialogs
 
 **Partial:** `shared/_confirm_dialog.html.erb`
