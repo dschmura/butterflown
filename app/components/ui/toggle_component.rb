@@ -5,13 +5,8 @@ module UI
   # Usage, options and the accessibility contract: docs/components/toggle.md in the
   # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class ToggleComponent < ApplicationComponent
-    # Hover and selected are intentionally DISTINCT surfaces so clicking to select
-    # gives immediate feedback (the prior version painted both `bg-surface-sunken`,
-    # so an off item already looked selected on hover and the click produced no
-    # visible change). Off-hover is the neutral `surface-sunken`; the selected (on)
-    # state is the tinted `interactive-subtle` / `text-interactive` pairing (AAA,
-    # same as badge `:secondary`). Hover is scoped to `data-[state=off]` so a
-    # selected toggle keeps its tinted look on hover instead of reverting to neutral.
+    # Off hovers neutral and on is tinted, so hovering never looks like choosing.
+    # The hover is only for data-[state=off]: a chosen toggle keeps its tint.
     BASE = "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap " \
            "transition-[color,box-shadow] outline-none " \
            "data-[state=off]:hover:bg-surface-sunken data-[state=off]:hover:text-text-body " \
