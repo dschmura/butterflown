@@ -56,4 +56,7 @@
     <%= form.text_field :name, label: "Mini name" %>
     <%= form.submit "Save mini" %>
   <% end %>
+
+  <template id="harness-toast"><%= render "shared/toast_card", type: :warning, message: "Saving takes a minute" %></template>
+  <%= ui(:toast_trigger, template: "harness-toast", region: "toast-cards") { "How long does it take?" } %>
 </div>
