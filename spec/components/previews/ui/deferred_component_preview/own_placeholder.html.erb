@@ -1,0 +1,11 @@
+<% if params[:part] == "team" %>
+  <%= tag.turbo_frame(id: "team") do %>
+    <p class="h-6">Ada Park</p>
+    <p class="mt-2 h-6">Sam Reyes</p>
+  <% end %>
+<% else %>
+  <%= ui :deferred, id: "team", src: "#{request.path}?part=team" do %>
+    <%= ui :skeleton, class: "h-6 w-32" %>
+    <%= ui :skeleton, class: "mt-2 h-6 w-40" %>
+  <% end %>
+<% end %>

@@ -13,6 +13,7 @@ waiting. Ephemeral flashes are neither — use the app's toast system (`shared/_
 |-----------|---------------------------------------------------------------------------|--------------|
 | `alert`   | an inline message tied to surrounding content (form error summary)        | `banner`     |
 | `banner`  | a page-level announcement strip — promo, cookie notice, system notice     | `alert`      |
+| `toast_trigger` | a button whose short answer is in the page already                  | a flash toast (the server decides) |
 
 <%= embed UI::AlertComponentPreview %>
 
@@ -33,6 +34,7 @@ waiting. Ephemeral flashes are neither — use the app's toast system (`shared/_
 | `meter`    | an amount within a known range, such as storage used             | `progress`   |
 | `spinner`  | an indeterminate wait, announced to assistive tech               | `progress`   |
 | `skeleton` | loading placeholder blocks while content arrives                 | `spinner`    |
+| `deferred` | one slow part of a page that is useful without it                | the page itself |
 | `stepper`  | where-you-are in a multi-step flow (display, not links)          | `progress`   |
 | `empty_state` | a list or panel has nothing in it, or a search found nothing  | `skeleton`   |
 

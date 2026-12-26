@@ -1,0 +1,6 @@
+<div class="max-w-md">
+  <%= ui :form_field, label: "Job title", hint: "Pick one or write your own.", id: "person_job_title" do |f| %>
+    <%= ui :autocomplete, name: "person[job_title]", label: "Job title", label_hidden: true,
+          options: ["Designer", "Developer", "Editor", "Librarian"], **f.input_attrs %>
+  <% end %>
+</div>
