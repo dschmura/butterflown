@@ -12,7 +12,7 @@ module UI
 
     PANEL_CLS = "absolute bottom-16 flex w-max max-w-[calc(100vw-3rem)] flex-col-reverse gap-2"
 
-    ACTION_CLS = "flex min-h-input items-center gap-2 rounded-full bg-surface-raised px-4 py-2 text-sm font-medium " \
+    ACTION_CLS = "flex min-h-input items-center gap-2 rounded-full bg-surface-raised px-4 py-2 text-start text-sm font-medium " \
                  "shadow-md border border-border transition-colors " \
                  "hover:bg-surface-sunken hover:text-text-heading focus-ring"
 

@@ -25,6 +25,29 @@ RSpec.describe "Where a speed dial's actions are", type: :system do
     end
   end
 
+  it "starts every line of a long label at the same edge, in a link and in a button" do
+    with_viewport(ResponsiveViewport::PHONE) do
+      open_at "bottom_right"
+
+      lines = page.all("[data-speed-dial-target=panel] > *", count: 3).map do |action|
+        action.evaluate_script(<<~JS)
+          (() => {
+            this.append(" from a template that somebody in the workspace shared")
+            const text = document.createRange()
+            text.selectNodeContents(this)
+            return Array.from(text.getClientRects(), ({ top, left }) => [ Math.round(top), Math.round(left) ])
+          })()
+        JS
+      end
+
+      lines.each do |line|
+        starts = line.group_by(&:first).values.map { |pieces| pieces.map(&:last).min }
+        expect(starts.size).to be > 1
+        expect(starts.uniq.size).to eq(1)
+      end
+    end
+  end
+
   it "centres them over a button at the bottom centre" do
     open_at "bottom_center"
 
