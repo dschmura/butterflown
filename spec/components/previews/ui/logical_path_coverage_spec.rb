@@ -25,6 +25,7 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "form_builder" => "Forms & Inputs", "error_summary" => "Forms & Inputs", "copy" => "Forms & Inputs",
     "field_group" => "Forms & Inputs",
     "chip_group" => "Forms & Inputs",
+    "tag_group" => "Forms & Inputs",
     "input_group" => "Forms & Inputs",
     "button" => "Actions", "button_group" => "Actions", "speed_dial" => "Actions", "command" => "Actions",
     "dialog" => "Overlays", "drawer" => "Overlays", "sheet" => "Overlays",
