@@ -15,6 +15,10 @@ en:
     toaster:
       label: "Notifications"
       dismiss: "Dismiss"
+    autocomplete:
+      results_one: "1 suggestion available."
+      results_other: "%{count} suggestions available."
+      empty: "No suggestions."
     bottom_nav:
       nav_label: "Bottom navigation"
     calendar:
