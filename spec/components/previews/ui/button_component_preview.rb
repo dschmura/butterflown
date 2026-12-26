@@ -22,7 +22,8 @@ module UI
   #   icon-only button — and a valid `variant` (an unknown one raises in development).
   #
   # ## Variants
-  # `primary` · `secondary` · `danger` · `text` · `text_interactive` · `text_danger`
+  # `variant` is the shape (`solid` · `outline` · `text`) and `tone` the meaning
+  # (`primary` · `neutral` · `danger`); the showcase has every pair.
   # @logical_path Actions
   class ButtonComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -74,7 +75,7 @@ module UI
     #
     # An icon-only button **must** carry an `aria-label:`, or screen-reader users hear nothing.
     # Prefer visible text; if the design is truly icon-only, pass a label:
-    # `ui :button, "★", variant: :secondary, "aria-label": "Add to favorites"`.
+    # `ui :button, "★", variant: :outline, tone: :neutral, "aria-label": "Add to favorites"`.
     # @label Don't · icon-only without a label
     def dont_icon_only_without_label
     end
