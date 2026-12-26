@@ -1,0 +1,6 @@
+<%= ui :toolbar, label: "Photo list" do %>
+  <%= ui :button, "Select all", variant: :outline, tone: :neutral %>
+  <%= ui :input, "aria-label": "Search photos", value: "harbor", class: "w-48" %>
+  <%= ui :button, "Sort", variant: :outline, tone: :neutral, disabled: true %>
+  <%= ui :button, "Delete", variant: :solid, tone: :danger %>
+<% end %>

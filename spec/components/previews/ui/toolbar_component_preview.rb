@@ -29,6 +29,14 @@ module UI
     def default
     end
 
+    # Right and Left move the cursor in the search box, and leave it at its edge.
+    def with_text_box
+    end
+
+    # Up and Down move between the controls.
+    def vertical
+    end
+
     # @!endgroup
 
     # @!group Reference
