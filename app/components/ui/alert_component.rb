@@ -34,9 +34,8 @@ module UI
       danger:  "M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"
     }.freeze
 
-    # Deprecated `variant:` alias → `tone:`. The old flat `variant` enum maps 1:1 onto
-    # tone except `default`→`neutral` and `destructive`→`danger`. Resolved in coerce_tone.
-    VARIANT_ALIASES = { default: :neutral, destructive: :danger }.freeze
+    # The two tones `variant:` had another name for, so an error can say what to write.
+    OLD_VARIANTS = { default: :neutral, destructive: :danger }.freeze
 
     # Live-region semantics by urgency: only `danger` is urgent (assertive); the
     # neutral tone and info/success/warning announce politely.
@@ -52,8 +51,9 @@ module UI
     # icon: true renders the tone's severity glyph (ICONS); false suppresses it.
     # role: overrides the tone's live-region role (e.g. :note for persistent context)
     # and suppresses aria-live entirely — see the comment in #call.
-    def initialize(tone: :neutral, variant: nil, title: nil, description: nil, icon: true, role: nil, **html_attrs)
-      @tone = coerce_tone(tone, variant)
+    def initialize(tone: :neutral, title: nil, description: nil, icon: true, role: nil, **html_attrs)
+      refuse_variant(html_attrs[:variant]) if html_attrs.key?(:variant)
+      @tone = coerce_tone(tone)
       @title = title
       @description = description
       @icon = icon
@@ -89,25 +89,24 @@ module UI
 
     private
 
-    # Resolve the tone, accepting the deprecated `variant:` alias. When `variant:` is
-    # passed (non-nil) it wins (legacy call sites) and is mapped onto a tone via
-    # VARIANT_ALIASES (default→neutral, destructive→danger, the rest 1:1); otherwise
-    # the new `tone:` axis is used.
-    #
-    # Fail loud on an unknown tone in development/test so misuse is caught immediately;
-    # fall back to :neutral in production so a bad tone never 500s a page. The
-    # Rails.respond_to?(:env) guard stays correct even when the Rails module is defined
-    # but Rails.env isn't booted (the gem's Rails-less tests load rails/generators,
-    # which defines Rails without Rails.env).
-    def coerce_tone(tone, variant)
-      tone = variant.nil? ? tone.to_sym : VARIANT_ALIASES.fetch(variant.to_sym, variant.to_sym)
+    # Raises in production too. As an HTML attribute it would leave a red alert neutral.
+    def refuse_variant(given)
+      name = given.to_s.to_sym
+      tone = OLD_VARIANTS.fetch(name, name)
+      raise ArgumentError, "alert: use tone: #{tone.inspect} instead of variant: #{given.to_sym.inspect}" if VARIANTS.key?(tone)
+
+      raise ArgumentError, "alert: use tone: instead of variant: #{given.inspect}. Tones: #{VARIANTS.keys.join(", ")}"
+    end
+
+    # An unknown tone raises, except in production, where it shows as neutral.
+    def coerce_tone(tone)
+      tone = tone.to_sym
       return tone if VARIANTS.key?(tone)
 
       unless defined?(Rails) && Rails.respond_to?(:env) && Rails.env.production?
         raise ArgumentError,
           "UI::AlertComponent: unknown tone #{tone.inspect}. " \
-          "Expected one of: #{VARIANTS.keys.join(", ")} " \
-          "(deprecated variant: alias — default→neutral, destructive→danger)."
+          "Expected one of: #{VARIANTS.keys.join(", ")}."
       end
 
       :neutral
