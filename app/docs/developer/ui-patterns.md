@@ -319,6 +319,26 @@ For destructive actions. Two variants:
 | `:danger` | Exclamation triangle | Red | Deleting, deactivating |
 | `:info` | Information circle | Blue | Informational confirmations |
 
+## Parts That Load Later
+
+`ui :deferred` loads a slow part of a page after the rest:
+
+```erb
+<%= ui :deferred, id: "visits", src: workspace_visits_path(@workspace) %>
+```
+
+The address in `src:` is a page of its own, and anyone can open it directly. Its
+controller needs the same care as any other: sign-in, records found through
+`@workspace`, and `authorize`. Its view puts the part in a frame with the same id:
+
+```erb
+<%= turbo_frame_tag "visits" do %>
+  <p><%= t(".this_week", count: @count) %></p>
+<% end %>
+```
+
+After a form in the part saves, redirect to the part's own address, not to the page around it.
+
 ## Accessibility Standards
 
 ModelRails targets **WCAG 2.2 Level AAA**:
