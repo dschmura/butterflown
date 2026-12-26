@@ -31,6 +31,14 @@ module UI
     def default
     end
 
+    # Pages that are links. The current one is marked, and the items around it start open.
+    def links
+    end
+
+    # When an item that holds others has a page too, that page comes first inside it.
+    def items_with_their_own_page
+    end
+
     # @!endgroup
 
     # @!group Reference
