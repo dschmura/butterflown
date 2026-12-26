@@ -12,11 +12,11 @@ module UI
     # Base signal tokens are TEXT colors, so the fill is the dedicated `-surface`
     # token — never `bg-<signal>` (a solid fill) or an opacity hack like `bg-<signal>/10`.
     VARIANTS = {
-      default:     "bg-surface-raised border-border text-text-body",
-      info:        "bg-info-surface border-info-border text-info",
-      success:     "bg-success-surface border-success-border text-success",
-      warning:     "bg-warning-surface border-warning-border text-warning",
-      destructive: "bg-danger-surface border-danger-border text-danger"
+      default: "bg-surface-raised border-border text-text-body",
+      info:    "bg-info-surface border-info-border text-info",
+      success: "bg-success-surface border-success-border text-success",
+      warning: "bg-warning-surface border-warning-border text-warning",
+      danger:  "bg-danger-surface border-danger-border text-danger"
     }.freeze
 
     # The dismiss control tints on hover rather than fading. An opacity fade
@@ -26,11 +26,11 @@ module UI
     # a hurry. Keyed by variant because the ground differs per tone; the icon is
     # non-text, so the floor here is 3:1, not 7:1 (modelrails_ui #256).
     DISMISS_HOVER = {
-      default:     "hover:bg-surface-sunken",
-      info:        "hover:bg-info-hover",
-      success:     "hover:bg-success-hover",
-      warning:     "hover:bg-warning-hover",
-      destructive: "hover:bg-danger-hover"
+      default: "hover:bg-surface-sunken",
+      info:    "hover:bg-info-hover",
+      success: "hover:bg-success-hover",
+      warning: "hover:bg-warning-hover",
+      danger:  "hover:bg-danger-hover"
     }.freeze
 
     # message:     banner text — positional, `message:`, or `label:` keyword, or block content
@@ -92,14 +92,13 @@ module UI
       t("ui.banner.dismiss", default: "Dismiss")
     end
 
-    # Fail loud on an unknown variant in development/test so misuse is caught
-    # immediately; fall back to :default in production so a bad variant never 500s
-    # a page. The Rails.respond_to?(:env) guard stays correct even when the Rails
-    # module is defined but Rails.env isn't booted (the gem's Rails-less render
-    # tests load rails/generators, which defines Rails without Rails.env).
+    # An unknown variant raises, except in production, where it shows as the default banner.
+    # The old name for `:danger` raises there too: a failure must not look like ordinary news.
     def resolve_variant(variant)
       variant = variant.to_sym
       return variant if VARIANTS.key?(variant)
+
+      raise ArgumentError, "banner: use variant: :danger instead of variant: :destructive" if variant == :destructive
 
       unless defined?(Rails) && Rails.respond_to?(:env) && Rails.env.production?
         raise ArgumentError,

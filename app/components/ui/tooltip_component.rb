@@ -55,17 +55,14 @@ module UI
     private
 
     def wrapper_attrs
-      # merge_html_attrs, not a flat merge: a caller's `data:` would otherwise
-      # replace this hash wholesale and take data-controller with it.
       merge_html_attrs({
         class: cn("group/tooltip relative inline-flex min-h-input items-center rounded-md focus-ring", @extra_class),
         style: "anchor-name: --#{@id}",
         tabindex: "0",
         "aria-describedby": @id,
-        data: {
+        data: add_caller_data(@html_attrs,
           controller: "floating",
-          action: "keydown.esc->floating#dismiss mouseleave->floating#clearDismissed focusout->floating#clearDismissed"
-        }
+          action: "keydown.esc->floating#dismiss mouseleave->floating#clearDismissed focusout->floating#clearDismissed")
       }, @html_attrs)
     end
 
@@ -75,6 +72,16 @@ module UI
         role: "tooltip",
         style: "position-anchor: --#{@id}",
         class: cn(BUBBLE_BASE, POSITIONS.fetch(@side)))
+    end
+
+    # Takes the caller's data out of attrs. Their controllers and actions run after the tooltip's own.
+    def add_caller_data(attrs, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      given.merge(wiring) { |_key, theirs, ours| (ours.split | theirs.to_s.split).join(" ") }
     end
 
     def coerce_enum(name, value, map)

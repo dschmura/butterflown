@@ -10,13 +10,16 @@ export default class extends Controller {
   #openedByPointer = false
   #opensOnClick = false
   #mouseIsOver = false
+  #mousePressed = false
 
   connect() {
+    document.addEventListener("mousedown", this.#noteMousePress, true)
     document.addEventListener("pointerover", this.#closeForMouseElsewhere)
     document.addEventListener("focusin", this.#closeForFocusElsewhere)
   }
 
   disconnect() {
+    document.removeEventListener("mousedown", this.#noteMousePress, true)
     document.removeEventListener("pointerover", this.#closeForMouseElsewhere)
     document.removeEventListener("focusin", this.#closeForFocusElsewhere)
     clearTimeout(this.#closeTimer)
@@ -66,7 +69,7 @@ export default class extends Controller {
 
   // relatedTarget is null when the window loses focus, and when focus goes to nothing on the page.
   closeOnFocusOut({ relatedTarget }) {
-    if (relatedTarget && !this.element.contains(relatedTarget)) this.#hide()
+    if (!this.#mousePressed && relatedTarget && !this.element.contains(relatedTarget)) this.#hide()
   }
 
   // The click that closes a dialog arrives here once the dialog is gone.
@@ -86,8 +89,15 @@ export default class extends Controller {
     if (this.#mouseIsOver && !this.element.contains(target)) this.scheduleClose({})
   }
 
+  // Closing before the mouse button is up can move the page and lose the click, so the click closes it.
+  // The browser moves focus before the timeout runs.
+  #noteMousePress = () => {
+    this.#mousePressed = true
+    setTimeout(() => { this.#mousePressed = false })
+  }
+
   #closeForFocusElsewhere = ({ target }) => {
-    if (!this.#openedByPointer && !this.element.contains(target)) this.#hide()
+    if (!this.#mousePressed && !this.#openedByPointer && !this.element.contains(target)) this.#hide()
   }
 
   // Behind a dialog it keeps trying. Focus the dialog then gives back to the panel holds it open.

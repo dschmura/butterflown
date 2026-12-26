@@ -20,10 +20,10 @@ module UI
   #   the surrounding text, and a valid `variant` (an unknown one raises in development).
   #
   # ## Variants
-  # Signal levels: `info` · `success` · `warning` · `danger` (tinted chips —
+  # `variant` is the shape and `tone` the meaning; the showcase has every pair.
+  # Signal tones: `info` · `success` · `warning` · `danger` (tinted chips —
   # soft `*-surface` + saturated `text-<level>`, matching the alert + toast cards).
-  # Style levels: `default` · `secondary` · `outline` · `ghost` · `link`.
-  # (`destructive` is a non-breaking alias for `danger`.)
+  # Shapes: `solid` · `soft` · `outline` · `ghost` · `link`.
   # @logical_path Feedback & Status
   class BadgeComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -64,10 +64,6 @@ module UI
 
     # Error / removed / failed status — tinted danger chip; keeps a danger focus ring.
     def danger
-    end
-
-    # `variant: :destructive` is a non-breaking alias for `:danger`.
-    def destructive
     end
 
     # Outlined label — a border with no fill.

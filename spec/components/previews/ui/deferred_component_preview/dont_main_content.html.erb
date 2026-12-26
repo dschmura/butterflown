@@ -1,0 +1,7 @@
+<%# ✗ The whole page waits. Render the order with the page instead. %>
+<h2 class="mb-2 text-lg font-semibold text-text-heading">Order 1042</h2>
+<% if params[:part] == "order" %>
+  <%= tag.turbo_frame("Two desk lamps, on their way", id: "order") %>
+<% else %>
+  <%= ui :deferred, id: "order", src: "#{request.path}?part=order", loading: :eager %>
+<% end %>

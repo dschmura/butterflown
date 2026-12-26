@@ -76,4 +76,23 @@ RSpec.describe "Toasts while the page refreshes itself", type: :system do
 
     expect(errors).to be_empty
   end
+
+  it "replaces a toast the page showed by itself with the result of what the person does next" do
+    sign_in_via_cookie(create(:user))
+    visit "/draft_harness"
+    dismiss_cookie_banner
+    click_button "How long does it take?"
+    expect(errors).to eq([ "Saving takes a minute" ])
+    refresh_this_page
+    expect(errors).to eq([ "Saving takes a minute" ])
+
+    page.execute_script(<<~JS)
+      document.head.insertAdjacentHTML("beforeend", '<meta name="turbo-refresh-method" content="morph">')
+      document.getElementById("harness-main").action += "?pass=1"
+    JS
+    click_button "Save", exact: true
+
+    expect(page).to have_css("#toast-pills [role=status]", text: "Saved", count: 1)
+    expect(errors).to be_empty
+  end
 end

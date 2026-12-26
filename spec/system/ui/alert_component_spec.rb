@@ -23,7 +23,7 @@ RSpec.describe "Alert component accessibility", type: :system do
     "info"        => "status",
     "success"     => "status",
     "warning"     => "status",
-    "destructive" => "alert",
+    "danger"      => "alert",
     "with_slots"  => "alert"
   }.each do |scenario, role|
     it "#{scenario} has role=#{role} and passes AAA in both themes" do

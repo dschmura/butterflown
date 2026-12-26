@@ -16,12 +16,14 @@ export default class extends Controller {
   connect() {
     this.element.addEventListener("turbo:before-morph-element", this.#remember)
     this.element.addEventListener("turbo:morph-element", this.#redraw)
+    document.addEventListener("turbo:submit-start", this.#noteSending)
     document.addEventListener("turbo:submit-end", this.#handBackAfterSave)
   }
 
   disconnect() {
     this.element.removeEventListener("turbo:before-morph-element", this.#remember)
     this.element.removeEventListener("turbo:morph-element", this.#redraw)
+    document.removeEventListener("turbo:submit-start", this.#noteSending)
     document.removeEventListener("turbo:submit-end", this.#handBackAfterSave)
   }
 
@@ -93,12 +95,14 @@ export default class extends Controller {
 
   // A morph puts the server's month back in the attributes and in the days, but not in step.
   // The month the visitor turned to and the date they picked stay; otherwise the server's show.
-  #remember = ({ target }) => {
+  #remember = ({ target, detail: { newElement } }) => {
     if (target !== this.element) return
 
     this.#monthBeforeMorph = this.monthValue
     const date = this.#field?.value
-    this.#pickedDate = date === this.#serverDate ? null : date
+    // A refused form comes back showing what it sent, which the server hasn't kept.
+    this.#isRefused = (newElement?.dataset.calendarSelectedValue ?? "") === this.#refusedDate
+    this.#pickedDate = date === (this.#isRefused ? this.#refusedDate : this.#serverDate) ? null : date
   }
 
   #redraw = ({ target, detail: { newElement } }) => {
@@ -107,7 +111,8 @@ export default class extends Controller {
     const turned = this.#monthBeforeMorph !== this.#serverMonth
     this.#serverMonth = newElement.dataset.calendarMonthValue
     this.monthValue = turned ? this.#monthBeforeMorph : this.#serverMonth
-    this.#serverDate = newElement.dataset.calendarSelectedValue ?? ""
+    if (!this.#isRefused) this.#serverDate = newElement.dataset.calendarSelectedValue ?? ""
+    this.#refusedDate = null
     if (this.#field) {
       if (this.#pickedDate && this.#allowed(this.#pickedDate)) this.#field.value = this.#pickedDate
       // What the form would send wins, so the pressed day can't contradict it.
@@ -117,9 +122,17 @@ export default class extends Controller {
     queueMicrotask(() => this.#render(this.monthValue))
   }
 
-  // What the form has sent is the server's to keep, change or clear.
+  // What the form has sent is the server's to keep, change or clear. A date picked meanwhile is not.
+  #noteSending = ({ target }) => {
+    if (this.#field?.form === target) this.#sentDate = this.#field.value
+  }
+
   #handBackAfterSave = ({ target, detail: { success } }) => {
-    if (success && this.#field?.form === target) this.#serverDate = this.#field.value
+    if (this.#field?.form !== target) return
+
+    const sent = this.#sentDate ?? this.#field.value
+    if (success) this.#serverDate = sent
+    this.#refusedDate = success ? null : sent
   }
 
   get #field() {
@@ -276,6 +289,9 @@ export default class extends Controller {
 
   #serverMonth = null
   #serverDate = ""
+  #sentDate = null
+  #refusedDate = null
+  #isRefused = false
   #pickedDate = null
   #monthBeforeMorph = null
 }

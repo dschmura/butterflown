@@ -79,17 +79,13 @@ module UI
 
     private
 
-    # merge_html_attrs, not a flat merge: a caller's `data:` would otherwise replace
-    # this hash wholesale and take data-controller with it, so the popover would
-    # silently never open. Same bug #204 fixed for `trigger_attrs:`, one site over.
     def wrapper_attrs
       merge_html_attrs({
         class: cn("relative inline-block", @extra_class),
         style: "anchor-name: --#{@id}",
-        data: {
+        data: add_caller_data(@html_attrs,
           controller: "floating",
-          action: "keydown.esc->floating#close click@document->floating#closeOnClickOutside"
-        }
+          action: "keydown.esc->floating#close click@document->floating#closeOnClickOutside")
       }, @html_attrs)
     end
 
@@ -130,6 +126,16 @@ module UI
         style: "position-anchor: --#{@id}",
         data: { floating_target: "panel" },
         class: cn(PANEL_BASE, PLACEMENTS.fetch(:"#{@side}_#{@align}")))
+    end
+
+    # Takes the caller's data out of attrs. Their controllers and actions run after the popover's own.
+    def add_caller_data(attrs, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      given.merge(wiring) { |_key, theirs, ours| (ours.split | theirs.to_s.split).join(" ") }
     end
 
     def coerce_enum(name, value, allowed)

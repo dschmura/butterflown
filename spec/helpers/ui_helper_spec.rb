@@ -6,7 +6,7 @@ RSpec.describe UIHelper, type: :helper do
   it "renders the named UI:: component, forwarding positional + keyword args" do
     rendered = nil
     allow(helper).to receive(:render) { |component| rendered = component }
-    helper.ui(:button, "Save", variant: :primary)
+    helper.ui(:button, "Save", variant: :solid, tone: :primary)
     expect(rendered).to be_a(UI::ButtonComponent)
   end
 

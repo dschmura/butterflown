@@ -1,9 +1,9 @@
 GIT
   remote: https://github.com/dschmura/modelrails_ui.git
-  revision: 39a64f27c67ee6bd2e07b2b16328b1618d403032
-  tag: v0.27.2
+  revision: d83c06a43f2cfecdb595ae848d93584a1858e7f7
+  tag: v0.28.1
   specs:
-    modelrails_ui (0.27.2)
+    modelrails_ui (0.28.1)
       railties (>= 8.0)
       view_component (>= 4.14)
 
@@ -965,7 +965,7 @@ CHECKSUMS
   mixlib-cli (2.1.8) sha256=e6f27be34d580f6ed71731ca46b967e57793a627131c1f6e1ed2dad39ea3bdf9
   mixlib-config (3.0.27) sha256=d7748b1898e4f16502afec1de00b5ad65c6de405114b1b0c65ec61b1a9100148
   mixlib-shellout (3.4.10) sha256=7c8a6c5a6c90922a8871ed682129c19c9b1a514eedea2e867077229e6a415f0c
-  modelrails_ui (0.27.2)
+  modelrails_ui (0.28.1)
   msgpack (1.8.8) sha256=c7eab4ba08d2b272bf1d8bf1c2f9342b90d8e7a230efd2bf66389052f123320e
   multi_xml (0.9.1) sha256=7ce766b59c17241ed62976caeae1fae9b2431b263398c35396239a68c4a64e57
   net-http (0.11.1) sha256=2d9b4c8547220c22943efa35447b324a8f84151a98a15159ff62f608981aac48

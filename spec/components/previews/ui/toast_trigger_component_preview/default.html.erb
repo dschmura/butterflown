@@ -1,0 +1,8 @@
+<%# An app page has the toast regions already: the layout renders them. A preview needs its own. %>
+<%= render "shared/toasts" %>
+
+<template id="tour-toast">
+  <%= render "shared/toast_pill", type: :info, message: "The tour starts on Monday" %>
+</template>
+
+<%= ui(:toast_trigger, template: "tour-toast", region: "toast-pills") { "When is the tour?" } %>
