@@ -1,0 +1,4 @@
+<%# ✗ The status can't be removed, but its tag offers to. Use badge. %>
+<%= ui :tag_group, label: "Status", id: "status" do |group| %>
+  <% group.with_item(label: "Published", value: "published") %>
+<% end %>
