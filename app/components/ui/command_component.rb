@@ -16,8 +16,9 @@ module UI
     SEARCH  = "flex w-full items-center gap-2 rounded-t-[inherit] border-b border-border px-3 " \
               "focus-within:outline focus-within:outline-2 " \
               "focus-within:-outline-offset-2 focus-within:outline-interactive-focus"
-    INPUT   = "flex-1 min-h-input bg-transparent text-sm text-text-body outline-none placeholder:text-text-muted"
-    LIST    = "max-h-[300px] scroll-py-1 overflow-x-hidden overflow-y-auto p-1"
+    INPUT   = "min-h-input flex-1 bg-transparent text-sm text-text-body outline-none placeholder:text-text-muted"
+    # Leaves room in a short window for the search row and a gap above and below.
+    LIST    = "max-h-[min(300px,100dvh-6rem)] scroll-py-1 overflow-x-hidden overflow-y-auto p-1"
     EMPTY   = "py-6 text-center text-sm text-text-muted"
 
     # Panel max-width per size.
@@ -35,7 +36,7 @@ module UI
     # outline when an item takes DOM focus (e.g. Tab); `aria-selected:` styles the
     # controller-tracked active option for pointer + keyboard parity.
     ITEM          = "relative flex w-full cursor-default select-none items-center gap-2 rounded-sm " \
-                    "px-2 py-1.5 text-sm text-text-body outline-none focus-ring " \
+                    "min-h-input px-2 py-1.5 text-sm text-text-body outline-none focus-ring " \
                     "hover:bg-surface-sunken hover:text-text-heading " \
                     "aria-selected:bg-surface-sunken aria-selected:text-text-heading " \
                     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 " \
