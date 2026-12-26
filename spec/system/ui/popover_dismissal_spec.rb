@@ -9,6 +9,18 @@ RSpec.describe "Leaving an open popover", type: :system do
     expect(page).to have_link("Sign out")
   end
 
+  def open_in_a_dialog
+    visit "/rails/view_components/ui/popover_component/basic"
+    page.execute_script(<<~JS)
+      document.body.insertAdjacentHTML("beforeend", "<dialog aria-label='Settings' class='bg-surface-raised text-text-body'></dialog>")
+      const dialog = document.querySelector("dialog")
+      dialog.append(document.querySelector("[data-controller=floating]"))
+      dialog.showModal()
+    JS
+    click_button "Open popover"
+    expect(page).to have_link("Sign out")
+  end
+
   it "tabbing out closes it" do
     open_from_the_keyboard
 
@@ -31,15 +43,17 @@ RSpec.describe "Leaving an open popover", type: :system do
   end
 
   it "Escape closes it and leaves the dialog it is in open" do
-    visit "/rails/view_components/ui/popover_component/basic"
-    page.execute_script(<<~JS)
-      document.body.insertAdjacentHTML("beforeend", "<dialog aria-label='Settings' class='bg-surface-raised text-text-body'></dialog>")
-      const dialog = document.querySelector("dialog")
-      dialog.append(document.querySelector("[data-controller=floating]"))
-      dialog.showModal()
-    JS
-    click_button "Open popover"
-    expect(page).to have_link("Sign out")
+    open_in_a_dialog
+
+    cdp_press("Escape")
+
+    expect(page).to have_no_link("Sign out")
+    expect(page).to have_css("dialog[open]")
+  end
+
+  it "Escape closes it, and not the dialog it is in, when focus is on nothing" do
+    open_in_a_dialog
+    page.execute_script("document.activeElement.blur()")
 
     cdp_press("Escape")
 
