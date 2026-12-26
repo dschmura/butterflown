@@ -1,9 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The memory form's small helps: warning preview, audience-dependent fields, more photos on request.
+// The memory form's small helps: warning preview, more photos on request.
 // Without script every part stays visible and one photo can still be added. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "audience", "people", "guests", "photos", "photoTemplate", "addPhoto", "announcer"]
+  static targets = ["warning", "preview", "photos", "photoTemplate", "addPhoto", "announcer"]
   static values = { limit: Number, added: String }
 
   connect() {
@@ -13,7 +13,6 @@ export default class extends Controller {
   // Also after a refused save: it renders at the same address, so Turbo morphs the page, keeps this
   // controller connected, and puts back what the server drew.
   setUp() {
-    this.audienceChosen()
     if (this.hasAddPhotoTarget) this.addPhotoTarget.classList.remove("hidden")
     this.refreshAddPhoto()
   }
@@ -32,12 +31,6 @@ export default class extends Controller {
     const label = this.warningTarget.value.trim()
     const { template, empty } = this.previewTarget.dataset
     this.previewTarget.textContent = label ? template.replace("%{label}", label) : empty
-  }
-
-  audienceChosen() {
-    const chosen = this.audienceTargets.find((radio) => radio.checked)?.value
-    this.showOnly(this.peopleTargets, chosen === "specific_people")
-    this.showOnly(this.guestsTargets, chosen && chosen !== "only_me")
   }
 
   photoChosen(event) {
@@ -75,12 +68,5 @@ export default class extends Controller {
 
   refreshAddPhoto() {
     if (this.hasAddPhotoTarget) this.addPhotoTarget.disabled = this.newPhotos().length >= this.limitValue
-  }
-
-  showOnly(targets, shown) {
-    targets.forEach((target) => {
-      target.hidden = !shown
-      target.querySelectorAll("input").forEach((input) => { input.disabled = !shown })
-    })
   }
 }

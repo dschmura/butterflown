@@ -151,7 +151,7 @@ RSpec.describe "Joining a community, at its edges", type: :request, community_me
     end
   end
 
-  describe "Save as draft" do
+  describe "Keep as a draft" do
     def draft_with(visibility:, person_ids: [], community:)
       post workspace_memories_path(community), params: { draft: "1", memory: { visibility: visibility, person_ids: [ "", *person_ids ],
         own_resources_attributes: { "0" => { kind: "written_reflection", words: "The cedar boathouse." } } } }

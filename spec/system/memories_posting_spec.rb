@@ -5,8 +5,6 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     Tempfile.create([ File.basename(name, ".*"), File.extname(name) ], binmode: true).tap { |file| file.write(bytes) && file.flush }.path
   end
 
-  def form_text(key) = I18n.t("workspaces.memories.form.#{key}")
-
   it "shares words and two photos from the feed, with the warning previewed as the feed will show it" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
@@ -14,7 +12,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     visit workspace_path(community)
 
     click_link I18n.t("workspaces.memories.prompt.share")
-    expect(page).to have_checked_field(form_text("visibility.only_me"))
+    expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words form_text("words_label"), with: "We rowed to the island before breakfast."
     attach_file form_text("add_photo"), photo_file
@@ -32,12 +30,12 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
       fill_in form_text("alt_label"), with: "The dock at dawn"
     end
 
-    find("summary", text: form_text("details_summary")).click
+    choose_audience "community"
+    find("summary", text: form_text("warning_summary")).click
     fill_in form_text("warning_label"), with: "Grief"
     expect(page).to have_text(I18n.t("workspaces.memories.content_warning", label: "Grief"))
-    choose form_text("visibility.community")
     expect_aaa_in_both_themes
-    click_button form_text("save")
+    click_button form_text("audience_line.save_community")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved"))
     expect(page).to have_css("h1", text: I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
@@ -54,9 +52,9 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     visit new_workspace_memory_path(community)
 
     expect(page).to have_no_field("Odalys Brightwater")
-    choose form_text("visibility.specific_people")
+    choose_audience "specific_people"
     check "Odalys Brightwater"
-    choose form_text("visibility.only_me")
+    choose_audience "only_me"
 
     expect(page).to have_no_field("Odalys Brightwater")
   end
@@ -69,7 +67,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     write_words form_text("words_label"), with: "The night the boathouse roof leaked."
     attach_file form_text("add_photo"), photo_file(png_declaring(10_000, 10_001), name: "huge.png")
     fill_in form_text("alt_label"), with: "Rain on the boathouse floor"
-    click_button form_text("save")
+    click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_css("[data-slot='error-summary']:focus")
     expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "The night the boathouse roof leaked.")

@@ -1,12 +1,12 @@
 <% content_for(:title) { title_with_error_count(t(".title", community: @workspace.name), @memory) } %>
-<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+<div class="mx-auto max-w-6xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
           { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
           { label: t(".heading") }
         ] %>
   </div>
-  <header class="mt-6 mb-10">
+  <header class="mt-6 mb-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
   </header>
   <%= render "workspaces/memories/form", memory: @memory, workspace: @workspace,

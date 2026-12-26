@@ -91,7 +91,7 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     more_members(8, community:)
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
-    choose I18n.t("workspaces.memories.form.visibility.specific_people")
+    choose_audience "specific_people"
     check "Ben Lund"
 
     fill_in I18n.t("workspaces.memories.people_filter.label"), with: "park"

@@ -31,6 +31,15 @@ module MemoriesHelper
     own + named + parts
   end
 
+  # What the form's script needs to say who will see the memory: its words, whom the author named, and who sees it now.
+  def memory_audience_data(memory)
+    guests = memory.workspace.memberships.kept.joins(:role).where(roles: { slug: Membership::Preset::GUEST_ROLE_SLUG }).pluck(:user_id)
+    named = memory.named_by_author.sort_by(&:full_name).map { |person| { id: person.id, name: person.full_name, guest: guests.include?(person.id) } }
+
+    { memory_audience_words_value: t("workspaces.memories.form.audience_line"), memory_audience_named_value: named,
+      memory_audience_saved_value: (memory.visibility_in_database if memory.persisted?).to_s }
+  end
+
   private
 
   def memory_error_anchor(attribute, people)
