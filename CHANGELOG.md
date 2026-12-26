@@ -4,6 +4,27 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.26-3
+
+### Security
+
+- `f.password_field` starts empty. A form that came back with an error used to send the refused password to the page. If a form of yours uses it for a saved token, skip blank values when you save, or pass `value:`.
+
+### Added
+
+- `f.password_field` takes `reveal: true`, which adds a button that shows what is typed.
+- New `autocomplete` component: a text field that suggests answers and accepts any text.
+- New `deferred` component: a part of a page that loads after the rest, with a "Try again" button when it can't.
+- New `sensitive_input` component: a masked field for a password, a token or an API key, with a button that shows it and one that copies it.
+- New `tag_group` component: what is chosen already, as a list of tags with a Remove button each.
+- New `toast_trigger` component: a button that shows a toast already written in the page.
+- New `toolbar` component: a named group of controls with one Tab stop, and arrow keys inside.
+- New `tree` component: a nested list for things like folders and pages, with arrow keys and type-ahead.
+
+### Fixed
+
+- A toast from `toast_trigger` makes way when the server answers with a flash. It used to stay beside the new one.
+
 ## v2026.12.26-2
 
 ### Fixed
