@@ -56,6 +56,9 @@ export default class extends Controller {
   }
 
   filter() {
+    // Choosing an option closes the list and leaves focus in the field, so typing opens it.
+    if (this.panelTarget.hidden) this._showPanel()
+
     const query = this.inputTarget.value.toLowerCase().trim()
     const visible = this.optionTargets.filter(option => {
       const match = option.dataset.comboboxLabel.toLowerCase().includes(query)
@@ -91,9 +94,18 @@ export default class extends Controller {
   // aria-activedescendant rather than moving focus onto options.
   navigate(event) {
     if (event.key === "Escape") {
+      if (event.defaultPrevented || this.panelTarget.hidden) return
+
+      event.preventDefault()
       this.close()
       return
     }
+
+    // An open list that scrolls would be a Tab stop of its own, before the next field.
+    if (event.key === "Tab" && !this.panelTarget.hidden) return this.close()
+
+    // The press that picked an option, still held, would send the form.
+    if (event.key === "Enter" && event.repeat) return event.preventDefault()
 
     // Reopen handling runs BEFORE the visible set is computed: after Escape
     // on a zero-match filter the stale option.hidden states would leave
