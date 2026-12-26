@@ -67,6 +67,30 @@ RSpec.describe "Menu submenus", type: :system do
     expect(page).to have_css("[data-menu-target=menu]")
   end
 
+  it "closes a submenu the mouse opened on Escape, leaving the parent menu open" do
+    open_parent_menu
+    find(sub_trigger).hover
+    expect(page).to have_css(sub_panel)
+    expect(focused_text).to eq("Edit")
+
+    cdp_press(:Escape)
+
+    expect(page).to have_no_css(sub_panel)
+    expect(page).to have_css("[data-menu-target=menu]")
+    expect(focused_text).to eq("Edit")
+  end
+
+  it "closes a submenu the mouse opened when focus moves on to another item" do
+    open_parent_menu
+    find(sub_trigger).hover
+    expect(page).to have_css(sub_panel)
+
+    2.times { cdp_press(:Down) }
+
+    expect(focused_text).to eq("Duplicate")
+    expect(page).to have_no_css(sub_panel)
+  end
+
   it "navigates within the submenu" do
     open_parent_menu
 
