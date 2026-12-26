@@ -4,10 +4,10 @@ import { Controller } from "@hotwired/stimulus"
 export default class extends Controller {
   // A page with a message of its own answers what the person did, so older toasts make way for it.
   noteAnswer({ detail: { newBody } }) {
-    this.answered = newBody.querySelector("template[data-controller~='toast-flash']") !== null
+    if (newBody.querySelector("template[data-controller~='toast-flash']")) this.element.replaceChildren()
   }
 
   keepToasts(event) {
-    if (event.target !== this.element && !this.answered) event.preventDefault()
+    if (event.target !== this.element) event.preventDefault()
   }
 }
