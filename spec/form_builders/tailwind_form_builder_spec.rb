@@ -111,6 +111,32 @@ RSpec.describe TailwindFormBuilder, type: :component do
 
       expect(result).to have_field(type: "password", with: "given-example")
     end
+
+    it "adds a button that shows what is typed, when asked" do
+      result = parse(tailwind_builder_for.password_field(:password, reveal: true, help: "At least 12 characters."))
+
+      name = I18n.t!("modelrails_ui.sensitive_input.button_label", action: I18n.t!("modelrails_ui.sensitive_input.show"), label: "Password")
+      expect(result).to have_css("label[for='user_password']", text: "Password", count: 1)
+      expect(result).to have_css("input#user_password[type='password'][name='user[password]'][autocomplete='new-password']")
+      expect(result).to have_css("[data-sensitive-input-show-label-value='#{name}'] button[hidden]", visible: :all)
+      expect(result).to have_css("input[aria-describedby='user_password-hint']")
+    end
+
+    it "never sends a password back with the button either, and shows the error" do
+      user = User.new(password: "refused-example")
+      user.errors.add(:password, :too_short, count: 12)
+
+      result = parse(tailwind_builder_for(user).password_field(:password, reveal: true))
+
+      expect(result.native.to_html).not_to include("refused-example")
+      expect(result).to have_css("input#user_password[aria-invalid='true']")
+      expect(result).to have_text(user.errors[:password].first)
+    end
+
+    it "refuses a value with the button, and says what to use for a saved secret" do
+      expect { tailwind_builder_for.password_field(:password, reveal: true, value: "given-example") }
+        .to raise_error(ArgumentError, /use ui :sensitive_input with value:/)
+    end
   end
 
   describe "#time_field and #datetime_field" do

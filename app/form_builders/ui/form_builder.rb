@@ -42,8 +42,11 @@ module UI
       input_field(method, "email", options)
     end
 
+    # reveal: adds a button that shows what was typed, and never sends a password back to the page
     def password_field(method, options = {})
       options = options.symbolize_keys
+      return sensitive_field(method, options) if options.delete(:reveal)
+
       options = { autocomplete: "new-password" }.merge(options)
       input_field(method, "password", { value: nil }.merge(options))
     end
@@ -333,6 +336,25 @@ module UI
           name: name,
           value: field_value(method, opts),
           class: opts.delete(:class),
+          **control_kwargs(field),
+          **opts
+        ))
+      end
+    end
+
+    def sensitive_field(method, options)
+      if options[:value].present?
+        raise ArgumentError, "UI::FormBuilder: password_field with reveal: true never sends a value to the page. " \
+          "To show a saved secret, use ui :sensitive_input with value:."
+      end
+
+      wrapped_field(method, options.except(:value)) do |field, opts|
+        name = opts.key?(:name) ? opts.delete(:name) : field_name(method)
+        @template.render(UI::SensitiveInputComponent.new(
+          name: name,
+          label: options[:label].presence || default_label(method),
+          label_hidden: true,
+          autocomplete: "new-password",
           **control_kwargs(field),
           **opts
         ))

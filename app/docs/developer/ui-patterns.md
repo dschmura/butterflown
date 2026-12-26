@@ -200,6 +200,10 @@ seam over `UI::FormBuilder` (the vendored, regenerable parent). It provides:
 | `label:` | String | Custom label text (auto-generated from attribute name if omitted) |
 | `required:` | Boolean | Adds required indicator and `aria-required` |
 | `help:` | String | Help text shown below the field, linked via `aria-describedby` |
+| `reveal:` | Boolean | `password_field` only: adds a button that shows what is typed. It raises if you also pass `value:` |
+
+`password_field` starts empty, also after an error. If a form edits a stored secret,
+ignore a blank value when you save, so it doesn't erase the secret.
 
 ### Error States
 
