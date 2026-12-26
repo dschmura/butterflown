@@ -53,7 +53,12 @@ module UI
     # and merge predictably instead of racing a component class on source order.
     TRIGGER_BASE = "focus-ring min-h-input"
 
-    PANEL_BASE = "z-50 min-w-[8rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-border " \
+    # As high as the room beside the trigger, but at least half of what the trigger leaves free:
+    # a longer menu then doesn't fit on the smaller side and flips to the other.
+    PANEL_BASE = "z-50 min-w-[8rem] max-w-[calc(100vw-2rem)] rounded-md border border-border " \
+                 "max-h-[calc(50dvh-1.75rem)] " \
+                 "supports-[position-area:bottom]:max-h-[max(100%-0.25rem,50dvh-anchor-size(height)/2-0.25rem)] " \
+                 "scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain " \
                  "bg-surface-overlay p-1 text-text-body shadow-md outline-none"
 
     # Menu item: focus-visible AND hover share the same highlight (roving focus must be
@@ -61,7 +66,7 @@ module UI
     # semantic tokens. SVG sizing/colour normalised. AAA contrast of the focus highlight
     # is adjudicated by the app 0b CI axe (the 7:1 hook is CI-only), not locally.
     ITEM = "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm " \
-           "px-2 py-1.5 text-sm outline-none " \
+           "min-h-input px-2 py-1.5 text-sm outline-none " \
            "hover:bg-surface-sunken hover:text-text-heading " \
            "focus-visible:bg-surface-sunken focus-visible:text-text-heading " \
            "aria-disabled:pointer-events-none aria-disabled:opacity-60 aria-disabled:cursor-not-allowed " \
@@ -70,7 +75,7 @@ module UI
     SEPARATOR = "-mx-1 my-1 h-px bg-border"
 
     # Opens to the side of its parent item, flipping to the other side near the edge.
-    SUBMENU_PLACEMENT = "supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:right_span-bottom] supports-[position-area:bottom]:[position-try-fallbacks:flip-inline] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:left-full not-supports-[position-area:bottom]:top-0"
+    SUBMENU_PLACEMENT = "supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:right_span-bottom] supports-[position-area:bottom]:[position-try-fallbacks:flip-inline,flip-block,flip-block_flip-inline] not-supports-[position-area:bottom]:static not-supports-[position-area:bottom]:max-h-none not-supports-[position-area:bottom]:min-w-0"
 
     # Signal tones are TEXT colours, never a fill — a menu item keeps the surface
     # highlight it shares with every other item and only its label changes colour.
@@ -197,10 +202,10 @@ module UI
     # the pre-Baseline `absolute` fallback offsets. `span-right`/`span-left` edge-align the
     # menu to the trigger (unlike a tooltip, which centres). One line per placement.
     PLACEMENTS = {
-      bottom_start: "mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-right] supports-[position-area:bottom]:[position-try-fallbacks:flip-block] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:left-0",
-      bottom_end: "mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-left] supports-[position-area:bottom]:[position-try-fallbacks:flip-block] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:right-0",
-      top_start: "mb-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:top_span-right] supports-[position-area:bottom]:[position-try-fallbacks:flip-block] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:bottom-full not-supports-[position-area:bottom]:left-0",
-      top_end: "mb-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:top_span-left] supports-[position-area:bottom]:[position-try-fallbacks:flip-block] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:bottom-full not-supports-[position-area:bottom]:right-0"
+      bottom_start: "mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-right] supports-[position-area:bottom]:[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:left-0",
+      bottom_end: "mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-left] supports-[position-area:bottom]:[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:right-0",
+      top_start: "mb-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:top_span-right] supports-[position-area:bottom]:[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:bottom-full not-supports-[position-area:bottom]:left-0",
+      top_end: "mb-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:top_span-left] supports-[position-area:bottom]:[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:bottom-full not-supports-[position-area:bottom]:right-0"
     }.freeze
 
     # side:          :bottom | :top
