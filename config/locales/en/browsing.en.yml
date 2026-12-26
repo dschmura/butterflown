@@ -20,7 +20,7 @@ en:
         empty: "No tag like that. Clear the search to see them all, or search the memories’ words above."
     follow_choices:
       label: "Find a memory"
-      hint: "Type words from it, its caption or a tag. The list then shows the memories you can see that have them, older ones too."
+      hint: "Type words from it, its caption or a tag."
       newest: "Showing the newest memories you can see."
       too_short:
         one: "Type at least %{count} letter to find a memory."

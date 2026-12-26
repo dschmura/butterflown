@@ -85,7 +85,7 @@ en:
           in: " in %{item}"
       people_filter:
         label: "Find a person"
-        hint: "Type part of their name. The list shows only the people who match."
+        hint: "Type part of their name."
         shown_one: "1 person shown"
         shown_other: "__COUNT__ people shown"
         empty: "No one by that name. Clear the search to see everyone."

@@ -18,7 +18,6 @@
 <% hint = "ps-8 text-base leading-relaxed text-text-muted" %>
 <% labels = person_labels(people, workspace) %>
 <% draft_key = memory.persisted? ? dom_id(memory, :draft) : "#{dom_id(workspace)}:new_memory" %>
-<% rule = Struct.new(:value, :text, :hint) %>
 <%= form_with model: memory, url: memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_memories_path(workspace),
       scope: :memory, multipart: true,
       id: "memory-draft-form",
@@ -60,7 +59,7 @@
                   <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
                   <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter" } do %>
                     <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
-                          label: t("workspaces.memories.form.people_legend"), help: t("workspaces.memories.form.people_hint") %>
+                          label: t("workspaces.memories.form.people_legend") %>
                   <% end %>
                 </div>
               <% end %>
@@ -68,7 +67,7 @@
           <% end %>
         </fieldset>
         <div data-memory-audience-target="guests">
-          <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label"), help: t("workspaces.memories.form.guests_hint") %>
+          <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label") %>
         </div>
         <% if workspace.anonymous_posting? %>
           <%= tag.div class: "space-y-2", data: { memory_audience_target: "sharing", filled_in: ("" if memory.anonymous?) } do %>
@@ -93,8 +92,7 @@
           <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
             <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
             <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
-            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"),
-                  hint: t("workspaces.memories.form.words_hint") %>
+            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label") %>
           <% end %>
         </div>
 
@@ -145,14 +143,10 @@
           <%= tag.details open: limited, class: "group/row", data: { memory_row: "replies" } do %>
             <summary class="<%= summary %>"><%= t("workspaces.memories.form.replies_summary") %><%= icon :chevron_down, size: :sm, class: chevron %></summary>
             <div class="space-y-6 px-4 pt-2 pb-4">
-              <%= f.collection_radio_buttons :comment_rule,
-                    [ rule.new("viewers", t("workspaces.memories.form.comment_rule.viewers"), t("workspaces.memories.form.comment_rule.viewers_hint")),
-                      rule.new("author", t("workspaces.memories.form.comment_rule.author"), t("workspaces.memories.form.comment_rule.author_hint")) ],
-                    :value, :text, label: t("workspaces.memories.form.comment_rule.legend"), description_method: :hint %>
-              <%= f.collection_radio_buttons :reflect_rule,
-                    [ rule.new("viewers", t("workspaces.memories.form.reflect_rule.viewers"), t("workspaces.memories.form.reflect_rule.viewers_hint")),
-                      rule.new("author", t("workspaces.memories.form.reflect_rule.author"), t("workspaces.memories.form.reflect_rule.author_hint")) ],
-                    :value, :text, label: t("workspaces.memories.form.reflect_rule.legend"), description_method: :hint %>
+              <% { comment_rule: nil, reflect_rule: t("workspaces.memories.form.reflect_rule.hint") }.each do |attribute, help| %>
+                <%= f.collection_radio_buttons attribute, %w[viewers author].map { |who| [ who, t("workspaces.memories.form.#{attribute}.#{who}") ] },
+                      :first, :last, label: t("workspaces.memories.form.#{attribute}.legend"), help: help %>
+              <% end %>
             </div>
           <% end %>
         <% end %>
