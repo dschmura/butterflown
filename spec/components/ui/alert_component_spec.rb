@@ -9,30 +9,21 @@ RSpec.describe UI::AlertComponent, type: :component do
     expect(page).to have_css("div[role='status'][aria-live='polite']", text: "Heads up")
   end
 
-  # The deprecated `variant:` axis is still honored for legacy call sites.
-  describe "deprecated variant: alias" do
-    it "renders variant: :default on the raised surface as a polite status" do
-      render_inline(described_class.new(variant: :default, title: "Heads up"))
-
-      expect(page).to have_css("div[role='status'][aria-live='polite'].bg-surface-raised", text: "Heads up")
-    end
-
-    it "renders variant: :danger as an assertive alert on the danger surface" do
-      render_inline(described_class.new(variant: :danger, title: "Couldn't save"))
-
-      expect(page).to have_css("div[role='alert'][aria-live='assertive'].bg-danger-surface", text: "Couldn't save")
-    end
-
-    # `destructive` maps onto the canonical `danger`.
-    it "renders variant: :destructive identically to danger" do
-      render_inline(described_class.new(variant: :destructive, title: "Couldn't save"))
-
-      expect(page).to have_css("div[role='alert'][aria-live='assertive'].bg-danger-surface", text: "Couldn't save")
+  it "raises on variant:, saying which tone to write" do
+    { default: :neutral, destructive: :danger, warning: :warning }.each do |variant, tone|
+      expect { described_class.new(variant:, title: "Heads up") }
+        .to raise_error(ArgumentError, "alert: use tone: #{tone.inspect} instead of variant: #{variant.inspect}")
     end
   end
 
+  it "raises on variant: in production too, where a red alert would turn neutral" do
+    allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("production"))
+
+    expect { described_class.new(variant: :danger, title: "Couldn't save") }.to raise_error(ArgumentError)
+  end
+
   describe "tone:" do
-    it "renders tone: :neutral identically to the legacy variant: :default" do
+    it "renders tone: :neutral on the raised surface as a polite status" do
       render_inline(described_class.new(tone: :neutral, title: "Heads up"))
 
       expect(page).to have_css("div[role='status'][aria-live='polite'].bg-surface-raised", text: "Heads up")

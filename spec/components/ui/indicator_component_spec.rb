@@ -43,11 +43,11 @@ RSpec.describe UI::IndicatorComponent, type: :component do
     expect(page).not_to have_css("span.text-text-heading", visible: :all)
   end
 
-  # `destructive` is a non-breaking alias for the canonical `danger`.
-  it "renders the destructive alias as danger" do
-    render_inline(described_class.new(variant: :destructive)) { "x" }
+  it "raises on the old name for danger, in production too, where a red dot would change colour" do
+    allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("production"))
 
-    expect(page).to have_css("span.bg-danger.text-text-on-interactive", visible: :all)
+    expect { described_class.new(variant: :destructive) }
+      .to raise_error(ArgumentError, "indicator: use variant: :danger instead of variant: :destructive")
   end
 
   it "places the dot per the position keyword" do

@@ -18,11 +18,10 @@ module UI
   # - **Guarantees:** an urgency-matched live region, AAA-contrast text, and a
   #   tone-matched severity icon (`aria-hidden` — a non-color severity cue;
   #   `icon: false` suppresses it).
-  # - **You supply:** a title and/or description, and a valid `variant`.
+  # - **You supply:** a title and/or description, and a valid `tone`.
   #
-  # ## Variants
-  # `default` · `info` · `success` · `warning` · `danger`
-  # (`destructive` is a non-breaking alias for `danger`.)
+  # ## Tones
+  # `neutral` · `info` · `success` · `warning` · `danger`
   # @logical_path Feedback & Status
   class AlertComponentPreview < ViewComponent::Preview
     include UIHelper
@@ -53,9 +52,8 @@ module UI
     def warning
     end
 
-    # Error / destructive message — announced assertively (role=alert).
-    # `variant: :destructive` is a non-breaking alias for `:danger`.
-    def destructive
+    # Error message — announced assertively (role=alert).
+    def danger
     end
 
     # Rich content via slots — a destructive summary wrapping a list of errors.
