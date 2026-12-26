@@ -1,0 +1,5 @@
+<%# ✗ Nothing opens here. Use ui :list_group with ui :list_group_item. %>
+<%= ui :tree, label: "Offices", class: "max-w-sm" do |tree| %>
+  <% tree.with_item(label: "North", href: "#north") %>
+  <% tree.with_item(label: "South", href: "#south") %>
+<% end %>
