@@ -41,6 +41,7 @@ RSpec.describe "Lookbook preview logical_path coverage" do
     "alert" => "Feedback & Status", "banner" => "Feedback & Status", "badge" => "Feedback & Status",
     "progress" => "Feedback & Status", "spinner" => "Feedback & Status", "skeleton" => "Feedback & Status",
     "indicator" => "Feedback & Status", "stepper" => "Feedback & Status",
+    "toast_trigger" => "Feedback & Status",
     "empty_state" => "Feedback & Status",
     "meter" => "Feedback & Status",
     "deferred" => "Feedback & Status",
