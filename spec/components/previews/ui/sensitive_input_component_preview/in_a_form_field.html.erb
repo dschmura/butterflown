@@ -1,0 +1,5 @@
+<div class="max-w-md">
+  <%= ui :form_field, label: "API key", hint: "From your provider's settings.", error: "That key has expired.", id: "expired_api_key" do |f| %>
+    <%= ui :sensitive_input, name: "service[api_key]", label: "API key", label_hidden: true, **f.input_attrs %>
+  <% end %>
+</div>

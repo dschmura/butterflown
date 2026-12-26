@@ -30,6 +30,14 @@ module UI
     def default
     end
 
+    # A key the person may read. Copy puts it on the clipboard and leaves it masked.
+    def copyable
+    end
+
+    # The form field writes the label, so the input takes its name from `label:` instead.
+    def in_a_form_field
+    end
+
     # @!endgroup
 
     # @!group Reference
