@@ -128,4 +128,36 @@ RSpec.describe "A menu item with an action of the app's own", type: :system do
 
     expect_it_printed_and_closed "Print", opener: "File"
   end
+
+  it "runs an action given to a whole menubar, and the arrow keys still move along it" do
+    show <<~ERB
+      <%= render(UI::MenubarComponent.new(label: "Main", data: { controller: "report", action: "keydown->report#print" })) do |bar| %>
+        <% bar.with_menu(label: "File") { |menu| menu.with_item { "New" } } %>
+        <% bar.with_menu(label: "Edit") { |menu| menu.with_item { "Undo" } } %>
+      <% end %>
+    ERB
+    find("[role=menuitem]", text: "File").execute_script("this.focus()")
+
+    cdp_press("ArrowRight")
+
+    expect(focused_text).to eq("Edit")
+    expect(page.evaluate_script("window.printed.length")).to eq(1)
+  end
+
+  it "runs an action given to one menu of a menubar, and a click outside still closes it" do
+    show <<~ERB
+      <%= render(UI::MenubarComponent.new(label: "Main")) do |bar| %>
+        <% bar.with_menu(label: "File", data: { controller: "report", action: "click->report#print" }) do |menu| %>
+          <% menu.with_item { "New" } %>
+        <% end %>
+      <% end %>
+    ERB
+
+    find("[role=menuitem]", text: "File").click
+
+    expect(page).to have_css("[role=menu]")
+    expect(page.evaluate_script("window.printed.length")).to eq(1)
+    cdp_click_at(1300, 1300)
+    expect(page).to have_no_css("[role=menu]")
+  end
 end
