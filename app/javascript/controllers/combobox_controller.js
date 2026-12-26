@@ -243,6 +243,7 @@ export default class extends Controller {
   // Track the keyboard-highlighted option via aria-activedescendant; DOM focus
   // never leaves the input.
   _setActive(option) {
+    this.optionTargets.forEach(other => other.toggleAttribute("data-active", other === option))
     if (option) {
       this.activeId = option.id
       this.inputTarget.setAttribute("aria-activedescendant", option.id)
