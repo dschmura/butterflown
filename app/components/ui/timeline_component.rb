@@ -47,9 +47,6 @@ module UI
         muted:   "bg-text-muted"
       }.freeze
 
-      # `destructive` is a non-breaking alias for the canonical `danger`.
-      VARIANT_ALIASES = { destructive: :danger }.freeze
-
       DOT_CLS = "absolute -left-1.5 mt-1.5 size-3 rounded-full ring-4 ring-surface-raised shrink-0"
       # text-text-muted is AAA (resolves to the same neutral as text-text-body);
       # de-emphasis comes from size/weight, not a lower-contrast colour.
@@ -62,7 +59,6 @@ module UI
       # datetime:    optional machine-readable value for the <time datetime> attr
       # description: optional supporting text
       # variant:     dot colour — :default, :info, :success, :warning, :danger, :muted
-      #              (:destructive is an alias for :danger)
       def initialize(title:, date: nil, datetime: nil, description: nil, variant: :default, **html_attrs)
         @title = title
         @date = date
@@ -95,19 +91,17 @@ module UI
         content_tag(:time, @date, **attrs)
       end
 
-      # Fail loud on an unknown variant in development/test so misuse is caught
-      # immediately; fall back to :default in production so a bad variant never
-      # 500s a page. The Rails.respond_to?(:env) guard stays correct even when the
-      # Rails module is defined but Rails.env isn't booted (the gem's Rails-less
-      # tests load rails/generators, which defines Rails without Rails.env).
+      # An unknown variant raises, except in production, where it shows as the default dot.
+      # The old name for `:danger` raises there too: a red dot must not change color.
       def coerce_variant(variant)
-        variant = VARIANT_ALIASES.fetch(variant, variant)
         return variant if VARIANTS.key?(variant)
+
+        raise ArgumentError, "timeline: use variant: :danger instead of variant: :destructive" if variant == :destructive
 
         unless defined?(Rails) && Rails.respond_to?(:env) && Rails.env.production?
           raise ArgumentError,
             "UI::TimelineComponent::ItemComponent: unknown variant #{variant.inspect}. " \
-            "Expected one of: #{VARIANTS.keys.join(", ")} (alias: destructive→danger)."
+            "Expected one of: #{VARIANTS.keys.join(", ")}."
         end
 
         :default
