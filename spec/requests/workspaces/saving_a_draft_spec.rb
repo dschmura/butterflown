@@ -6,7 +6,7 @@ RSpec.describe "Saving a memory as a draft", type: :request, community_members: 
                 own_resources_attributes: { "0" => { kind: "written_reflection", words: "The boathouse smelled of cedar." } } } }
   end
 
-  it "offers Save as draft beside Save memory on a new memory, with a hint that says what it does" do
+  it "offers Keep as a draft beside Save memory on a new memory, with a hint that says what it does" do
     community = lakeside
     author = member_in(community)
     sign_in(author)

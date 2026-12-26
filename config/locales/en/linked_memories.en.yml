@@ -16,7 +16,7 @@ en:
         follows:
           heading: "Follows from"
           label: "This follows from… (optional)"
-          hint: "A memory you can see that yours carries on from. Anyone who can see both finds each from the other."
+          hint: "The memory yours carries on from. Each links to the other, for anyone who can see both."
           none: "Nothing: it stands on its own"
           choice: "“%{words}” – %{credit}, %{date}"
           photo_choice: "Photo: %{words} – %{credit}, %{date}"

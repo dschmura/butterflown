@@ -25,6 +25,7 @@ Opt-in, client-side draft recovery for long forms. As the user types, an encrypt
 - **Form must have an `id`** — `form_with` does not auto-id the form element; the default draft key falls back to `action:method`. Assign an explicit `id:` so drafts are keyed consistently.
 - Repeated identical forms on one page must set `data-form-draft-key-value` (e.g., `dom_id(record, :draft)`) to avoid collisions.
 - Exclude any field with `data-form-draft-ignore`, or every field inside an element carrying it. Passwords are always excluded, regardless.
+- Mark the fields that hold what someone writes with `data-form-draft-content`, and a draft is kept only while one of them has something in it. Without the mark, any change to the form keeps a draft. While an earlier draft is still on offer, a form with nothing written leaves it alone.
 - Keep a draft to the tab with `data-form-draft-storage-value="session"`. It goes into `sessionStorage` instead of `localStorage`, under a key derived from the current sign-in (`FormDraftKey.for_session`: the session id and the server's secret, delivered as `form-draft-session-key` and `form-draft-session-scope`).
   - Tab-only, and unreadable after you sign out, but not protected from code running on the page: the key ships in it.
   - It ends when the tab closes.

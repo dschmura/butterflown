@@ -76,6 +76,7 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     sign_in_via_form(writer)
     visit new_workspace_memory_path(community)
 
+    find("summary", text: I18n.t("workspaces.memories.form.follows.heading")).click
     expect(page).to have_no_select(I18n.t("workspaces.memories.form.follows.label"), with_options: [ /regatta/ ])
     fill_in I18n.t("workspaces.follow_choices.label"), with: "regatta"
     expect(page).to have_css("[role=status]", text: I18n.t("workspaces.follow_choices.found", count: 1))
@@ -83,8 +84,8 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     expect(page).to have_field(I18n.t("workspaces.follow_choices.label"), with: "regatta")
     expect_aaa_in_both_themes
     write_words I18n.t("workspaces.memories.form.words_label"), with: "The dinner after."
-    choose I18n.t("workspaces.memories.form.visibility.community")
-    click_button I18n.t("workspaces.memories.form.save")
+    choose_audience "community"
+    click_button I18n.t("workspaces.memories.form.audience_line.save_community")
 
     expect(page).to have_css("[data-follows-from]")
     expect(Memory.order(:id).last.follows_memory_id).to eq(older.id)

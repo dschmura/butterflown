@@ -53,7 +53,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(page.evaluate_script("document.activeElement.isContentEditable")).to be(true)
     page.driver.browser.keyboard.type("boldly")
     expect_aaa_in_both_themes
-    click_button I18n.t("workspaces.memories.form.save")
+    click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(page).to have_css("[data-memory-words] u", text: "boldly")
@@ -77,7 +77,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     find("lexxy-editor input[type=file]", visible: :all).set(audio)
     expect(page).to have_css("lexxy-editor .attachment--file, lexxy-editor action-text-attachment[content-type^='audio']", wait: 10)
     expect_aaa_in_both_themes
-    click_button I18n.t("workspaces.memories.form.save")
+    click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(page).to have_text(I18n.t("stored_files.stored_file.preparing_audio"))
@@ -106,7 +106,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect_aaa_in_both_themes
     page.driver.browser.keyboard.type("https://club.example/")
     press(:enter)
-    click_button I18n.t("workspaces.memories.form.save")
+    click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
 
     expect(page).to have_css("[data-memory-words] a[href='https://club.example/']", text: "lub")
   end
@@ -131,10 +131,45 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     click_button I18n.t("form_draft.recover")
     expect(words_editor(label)).to have_css("[contenteditable]", text: "The island before breakfast.")
     expect(page).to have_field(I18n.t("workspaces.memories.form.alt_label"), with: "")
-    click_button I18n.t("workspaces.memories.form.save")
+    click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(stored("session")).to be_empty
+  end
+
+  it "offers no draft of a memory with nothing written, whoever was picked to see it" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    choose_audience "community"
+    wait_out_draft_autosave_window
+    expect(stored("session")).to be_empty
+    write_words form_text("words_label"), with: "Oh"
+    wait_for_session_draft(draft_key: "workspace_#{community.id}:new_memory")
+    press(:backspace)
+    press(:backspace)
+
+    wait_for_storage("!Object.keys(sessionStorage).some((key) => key.startsWith('draft:v1:'))")
+    visit new_workspace_memory_path(community)
+    wait_out_draft_autosave_window
+    expect(page).to have_no_button(I18n.t("form_draft.recover"))
+  end
+
+  it "keeps the words of a draft on offer while someone picks who sees the new memory" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "Half a thought."
+    wait_for_session_draft(draft_key: "workspace_#{community.id}:new_memory")
+
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(I18n.t("form_draft.recover"))
+    choose_audience "community"
+    wait_out_draft_autosave_window
+    click_button I18n.t("form_draft.recover")
+
+    expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "Half a thought.")
   end
 
   it "lets the tab's drafts go when the member signs out" do
@@ -308,7 +343,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     JS
     visit new_workspace_memory_path(community)
     write_words label, with: "Kept anyway."
-    click_button I18n.t("workspaces.memories.form.save")
+    click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(page).to have_css("[data-memory-words]", text: "Kept anyway.")

@@ -114,6 +114,12 @@ class Memory < ApplicationRecord
       }
     end
 
+    # The members its author named, who see it once it's shared, whoever its audience holds (MENTIONED).
+    def named_by_author
+      named = Mention.joins(:memory_resource).where(memory_resources: { memory_id: id }, mentioned_by_id: author_id)
+      workspace.people_to_name(by: author).where(id: named.select(:mentioned_user_id))
+    end
+
     def hide_for!(user) = personal_hides.find_or_create_by!(user: user)
 
     # Takes off only the whole-memory hide; a resource they hid on its own stays hidden.

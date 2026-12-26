@@ -13,9 +13,9 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
     click_link I18n.t("workspaces.memories.actions.follow")
     expect(find_field(I18n.t("workspaces.memories.form.follows.label")).value).to eq(upstream.id.to_s)
     write_words I18n.t("workspaces.memories.form.words_label"), with: "The dinner after, when we finally dried off."
-    choose I18n.t("workspaces.memories.form.visibility.community")
+    choose_audience "community"
     expect_aaa_in_both_themes
-    click_button I18n.t("workspaces.memories.form.save")
+    click_button I18n.t("workspaces.memories.form.audience_line.save_community")
 
     within("[data-follows-from]") { find("a", text: "Follows from the memory by Ana Ruiz").click }
     within("[data-related-memories]") { expect(page).to have_text("The dinner after") }

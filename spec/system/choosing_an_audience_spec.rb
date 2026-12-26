@@ -1,0 +1,174 @@
+require "rails_helper"
+
+RSpec.describe "Choosing who sees a memory", type: :system, community_members: true, taking_part: true do
+  def line(key, **) = form_text("audience_line.#{key}", **)
+  def opening_line = find("#memory-audience > summary")
+
+  it "says who will see it in the line at the top and on the save button, as the choice changes" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    expect(opening_line).to have_text(line("only_me"))
+    expect(page).to have_button(line("save_only_me"))
+    expect(page).to have_no_button(form_text("save_draft"))
+    expect_aaa_in_both_themes
+    choose_audience "community"
+
+    expect(opening_line).to have_text(line("community"))
+    expect(page).to have_css("[role=status]", text: line("community"), visible: :all)
+    expect(page).to have_button(line("save_community"))
+    expect(page).to have_button(form_text("save_draft"))
+    check form_text("guests_label")
+    expect(opening_line).to have_text(line("community_and_guests"))
+    expect_aaa_in_both_themes
+  end
+
+  it "names the people picked, and asks for someone until there is one" do
+    community = lakeside
+    author = member_in(community)
+    person_in(community, "Ben", "Lund")
+    person_in(community, "Cleo", "Park")
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+
+    choose_audience "specific_people"
+    expect(opening_line).to have_text(line("nobody_yet"))
+    expect(page).to have_no_field(form_text("guests_label"))
+    expect(page).to have_button(line("save_nobody_yet"), exact: true)
+    check "Ben Lund"
+    check "Cleo Park"
+
+    expect(opening_line).to have_text("You, Ben Lund, and Cleo Park will see this")
+    expect(page).to have_button("Share with Ben Lund and Cleo Park")
+  end
+
+  it "offers an invitation instead of specific people while there is no one to pick, to someone who may invite" do
+    community = lakeside
+    sign_in_via_form(member_in(community, :admin))
+    visit new_workspace_memory_path(community)
+
+    opening_line.click
+
+    expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
+    expect(page).to have_text(form_text("no_people"))
+    invite = find_link(form_text("invite_someone"))
+    expect(invite["href"]).to end_with(new_workspace_invitation_path(community))
+    expect(invite["target"]).to eq("_blank")
+    expect_aaa_in_both_themes
+  end
+
+  it "says why specific people can't be picked to someone who may not invite" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    opening_line.click
+
+    expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
+    expect(page).to have_text(form_text("no_people"))
+    expect(page).to have_no_link(form_text("invite_someone"))
+  end
+
+  it "keeps the choice on a memory already shared with people who have all left" do
+    community = lakeside
+    author = member_in(community)
+    friend = person_in(community, "Ben", "Lund")
+    memory = community_memory(community, author, visibility: "specific_people", person_ids: [ friend.id ])
+    community.memberships.find_by!(user: friend).leave!
+    sign_in_via_form(author)
+
+    visit edit_workspace_memory_path(community, memory)
+    opening_line.click
+
+    expect(page).to have_checked_field(form_text("visibility.specific_people"))
+  end
+
+  it "counts the people once there are too many to name" do
+    community = lakeside
+    author = member_in(community)
+    people = %w[Ada Ben Cleo Dov].map { |first| person_in(community, first, "Lund") }
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+
+    choose_audience "specific_people"
+    people.each { |person| check person.full_name }
+
+    expect(opening_line).to have_text(line("people_counted", number: 4))
+    expect(page).to have_button(line("save_people_counted", number: 4))
+  end
+
+  it "offers a content warning and who may reply once the memory is to be shared" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    expect(page).to have_no_text(form_text("viewers_heading"))
+    expect(page).to have_text(form_text("viewers_later"))
+    choose_audience "community"
+
+    expect(page).to have_text(form_text("viewers_heading"))
+    expect(page).to have_no_text(form_text("viewers_later"))
+  end
+
+  it "keeps a warning already written in reach on a private memory" do
+    community = lakeside
+    author = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "Words." } ], content_warning: "Grief").tap(&:save!)
+    sign_in_via_form(author)
+
+    visit edit_workspace_memory_path(community, memory)
+
+    expect(page).to have_field(form_text("warning_label"), with: "Grief")
+  end
+
+  it "says that someone the author named sees it too, and only saves changes while the audience stays" do
+    community = lakeside
+    author = member_in(community)
+    friend = person_in(community, "Ben", "Lund")
+    named = person_in(community, "Cleo", "Park")
+    memory = community_memory(community, author, visibility: "specific_people", person_ids: [ friend.id ])
+    memory.resources.first.mention(by: author, person: named)
+    sign_in_via_form(author)
+
+    visit edit_workspace_memory_path(community, memory)
+    expect(opening_line).to have_text("You and Ben Lund will see this, and so will Cleo Park, because you named them")
+    expect(page).to have_button(line("save_changes"))
+    choose_audience "only_me"
+
+    expect(opening_line).to have_text(line("only_me"))
+    expect(page).to have_button(line("save_only_me"))
+  end
+
+  it "opens the choices when sharing is refused for want of someone to share with" do
+    community = lakeside
+    author = member_in(community)
+    person_in(community, "Ben", "Lund")
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "The dinner after."
+    choose_audience "specific_people"
+
+    click_button line("save_nobody_yet"), exact: true
+
+    expect(page).to have_css("[data-slot='error-summary']:focus")
+    expect(page).to have_field("Ben Lund", type: "checkbox")
+    expect(page).to have_button(line("save_nobody_yet"), exact: true)
+  end
+
+  it "sets the details beside the writing where there is room, and below it on a phone" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    left_edge = ->(id) { page.evaluate_script("document.getElementById('#{id}').getBoundingClientRect().left") }
+
+    with_viewport(1440, 900) do
+      visit new_workspace_memory_path(community)
+      expect(left_edge.call("memory-details-heading")).to be > left_edge.call("memory-photos-heading") + 300
+    end
+    with_viewport(390, 844) do
+      visit new_workspace_memory_path(community)
+      expect(left_edge.call("memory-details-heading")).to be < 60
+      expect(page.evaluate_script("document.documentElement.scrollWidth")).to be <= 390
+    end
+  end
+end
