@@ -3,6 +3,15 @@ module PageHelpers
     page.evaluate_script("document.activeElement.textContent.trim()")
   end
 
+  # Where Tab goes from the page's last control is up to the browser, and differs between systems.
+  def add_a_button_after_everything
+    page.execute_script(<<~JS)
+      const button = Object.assign(document.createElement("button"), { textContent: "After" })
+      button.style.padding = "1rem"
+      document.body.append(button)
+    JS
+  end
+
   def focused_text_after(*keys)
     keys.map do |key|
       cdp_press(key)

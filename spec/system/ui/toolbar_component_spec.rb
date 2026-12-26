@@ -19,13 +19,12 @@ RSpec.describe "Toolbar component", type: :system do
     end
   end
 
-  # Nothing else on the page takes focus: the first Tab leaves, Shift and Tab goes to the page, and Tab enters again.
   it "is one Tab stop, and Tab comes back to the control you left" do
     enter("default")
+    add_a_button_after_everything
 
     expect(focused_text).to eq("Bold")
-    expect(focused_text_after("ArrowRight", "Tab")).not_to include("Underline")
-    expect(focused_text_after("Shift+Tab", "Tab").last).to eq("Italic")
+    expect(focused_text_after("ArrowRight", "Tab", "Shift+Tab")).to eq(%w[Italic After Italic])
   end
 
   it "moves with Left and Right and wraps, and Home and End go to the ends" do

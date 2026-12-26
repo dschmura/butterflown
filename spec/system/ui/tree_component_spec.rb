@@ -62,14 +62,13 @@ RSpec.describe "Tree component", type: :system do
     expect(focused_text).to eq("Open day")
   end
 
-  # Nothing else on the page takes focus: the first Tab leaves, Shift and Tab goes to the page, and Tab enters again.
   it "is one Tab stop, and Tab comes back to the row you left" do
     enter("default")
+    add_a_button_after_everything
 
     expect(focused_text).to eq("Events")
     expect(focused_text_after("ArrowRight", "ArrowDown")).to eq([ "Events", "Spring fair" ])
-    expect(focused_text_after("Tab")).not_to include("Open day")
-    expect(focused_text_after("Shift+Tab", "Tab").last).to eq("Spring fair")
+    expect(focused_text_after("Tab", "Shift+Tab")).to eq([ "After", "Spring fair" ])
   end
 
   it "opens with a click, Enter and Space" do
