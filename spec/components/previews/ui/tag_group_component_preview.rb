@@ -30,6 +30,14 @@ module UI
     def default
     end
 
+    # A tag's text can be a link. Its Remove button stays a separate target.
+    def with_links
+    end
+
+    # Nothing is chosen yet. The `empty` slot says what to do about it.
+    def with_nothing_chosen
+    end
+
     # @!endgroup
 
     # @!group Reference
