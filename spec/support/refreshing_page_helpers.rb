@@ -28,6 +28,24 @@ module RefreshingPageHelpers
     expect(render_method).to eq("morph")
   end
 
+  # Sends one field in a form through Turbo. The server answers once the block has run.
+  def save_slowly(field, status: 204)
+    held = nil
+    cdp_intercept("/slow_save") { |request| held = request }
+    page.execute_script(<<~JS, field)
+      const form = Object.assign(document.createElement("form"), { id: "slow-save", method: "post", action: "/slow_save" })
+      document.body.append(form)
+      document.querySelector(arguments[0]).setAttribute("form", form.id)
+      form.addEventListener("turbo:submit-end", () => { form.dataset.ended = "true" })
+      form.requestSubmit()
+    JS
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until held }
+
+    yield if block_given?
+    held.respond(responseCode: status)
+    expect(page).to have_css("#slow-save[data-ended]", visible: :all)
+  end
+
   # Back shows Turbo's own copy of the page, as it was left.
   def leave_and_come_back
     here = page.current_path

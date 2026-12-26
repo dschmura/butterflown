@@ -31,14 +31,15 @@ module UI
 
     # Panel is `fixed` (positioned by the controller's `openAt`, not anchor positioning —
     # a context menu tethers to a point, not an element).
-    PANEL = "fixed z-50 min-w-[8rem] overflow-hidden rounded-md border border-border " \
+    PANEL = "fixed z-50 min-w-[8rem] rounded-md border border-border " \
+            "max-h-[calc(100dvh-2rem)] scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain " \
             "bg-surface-overlay p-1 text-text-body shadow-md outline-none"
 
     # Menu item — focus-visible AND hover share the highlight (roving focus must be visible);
     # disabled items inert + de-emphasised on semantic tokens; SVG normalised. (Identical to
     # dropdown_menu; AAA contrast adjudicated by the app 0b CI axe, not locally.)
     ITEM = "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm " \
-           "px-2 py-1.5 text-sm outline-none " \
+           "min-h-input px-2 py-1.5 text-sm outline-none " \
            "hover:bg-surface-sunken hover:text-text-heading " \
            "focus-visible:bg-surface-sunken focus-visible:text-text-heading " \
            "aria-disabled:pointer-events-none aria-disabled:opacity-60 aria-disabled:cursor-not-allowed " \
@@ -67,21 +68,22 @@ module UI
 
     private
 
-    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    # Takes the caller's data out of attrs. It adds to our wiring and can't replace it.
     def add_caller_data(attrs, action:, **wiring)
       nested = (attrs.delete(:data) || attrs.delete("data")).to_h
       names = attrs.keys.grep(/\Adata-/)
       flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
       given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
 
-      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" "))
+      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" ")) do |key, theirs, ours|
+        (key == :controller) ? (ours.split | theirs.to_s.split).join(" ") : ours
+      end
     end
 
     def wrapper_attrs
-      caller_data = @html_attrs.delete(:data) || {}
       {
         class: cn("relative", @extra_class),
-        data: { controller: "menu", action: "click@document->menu#closeOnClickOutside" }.merge(caller_data)
+        data: add_caller_data(@html_attrs, controller: "menu", action: "click@document->menu#closeOnClickOutside")
       }.merge(@html_attrs)
     end
 

@@ -38,7 +38,16 @@ export default class extends Controller {
   }
 
   closeOnEscape(event) {
-    if (event.key === "Escape") this.close({ restoreFocus: true })
+    if (event.key !== "Escape" || event.defaultPrevented) return
+    if (!this.hasMenuTarget || !this.menuTarget.checkVisibility() || this.#isCovered) return
+
+    event.preventDefault()
+    this.close({ restoreFocus: true })
+  }
+
+  // A modal dialog that this menu isn't in is on top of it.
+  get #isCovered() {
+    return [...document.querySelectorAll("dialog:modal")].some((dialog) => !dialog.contains(this.element))
   }
 
   // The browser moves focus before the timeout runs. Closing then would move the page from under the mouse.
