@@ -59,6 +59,14 @@ en:
       label: "Choose date"
       placeholder: "Pick a date"
       hint: "Date format: %{pattern}"
+    deferred:
+      loading: "Loading…"
+      failed: "This section couldn't load."
+      # A form or button in it got no usable answer. It is said even if nothing was typed.
+      unsure: "We can't tell if that worked. Anything you typed is still here."
+      retry: "Try again"
+      # A link in its place when JavaScript is off.
+      open: "Open this section"
     error_summary:
       heading:
         one: "1 error prevented this form from being saved:"
