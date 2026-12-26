@@ -43,8 +43,9 @@ module UI
     end
 
     def password_field(method, options = {})
+      options = options.symbolize_keys
       options = { autocomplete: "new-password" }.merge(options)
-      input_field(method, "password", options)
+      input_field(method, "password", { value: nil }.merge(options))
     end
 
     def url_field(method, options = {})
