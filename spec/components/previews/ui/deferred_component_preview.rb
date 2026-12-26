@@ -30,6 +30,15 @@ module UI
     def default
     end
 
+    # A placeholder in the shape of what arrives keeps the page from jumping.
+    def own_placeholder
+    end
+
+    # The page at the address doesn't have this part, so a message and "Try again" take the
+    # placeholder's place.
+    def cant_load
+    end
+
     # @!endgroup
 
     # @!group Reference
