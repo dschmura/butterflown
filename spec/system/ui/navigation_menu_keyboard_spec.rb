@@ -122,4 +122,22 @@ RSpec.describe "A navigation menu's flyout", type: :system do
 
     expect_it_closed
   end
+
+  # Without CSS anchor positioning, closing the flyout can move the page while the mouse button is down.
+  it "takes the first click below it when closing it moves the page" do
+    visit "/rails/view_components/ui/navigation_menu_component/default"
+    page.execute_script(<<~JS, flyout)
+      Object.assign(document.querySelector(arguments[0]).style, { position: "static" })
+      document.body.insertAdjacentHTML("beforeend", "<button class=btn-primary>Below</button>")
+      document.body.lastElementChild.addEventListener("click", ({ target }) => { target.textContent = "Clicked" })
+    JS
+    button.execute_script("this.focus()")
+    cdp_press("Enter")
+    expect(page).to have_css(flyout)
+
+    click_button "Below"
+
+    expect(page).to have_button("Clicked")
+    expect_it_closed
+  end
 end

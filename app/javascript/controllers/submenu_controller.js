@@ -15,10 +15,12 @@ export default class extends Controller {
   static values = { open: { type: Boolean, default: false } }
 
   connect() {
+    document.addEventListener("focusin", this.#closeForAnotherItem)
     this._typeAhead = new TypeAhead()
   }
 
   disconnect() {
+    document.removeEventListener("focusin", this.#closeForAnotherItem)
     this._typeAhead.cancel()
     if (this.closeTimer) clearTimeout(this.closeTimer)
   }
@@ -69,6 +71,13 @@ export default class extends Controller {
     this.close({ restoreFocus: false })
   }
 
+  // The mouse can open this while focus is elsewhere in the parent menu, and stay on it.
+  #closeForAnotherItem = ({ target }) => {
+    if (this.element.contains(target)) return
+
+    if (this.element.closest("[role=menu]")?.contains(target)) this.close()
+  }
+
   // Hovering away closes after a beat so the pointer can cross the gap between the
   // sub-trigger and its panel without the submenu vanishing.
   scheduleClose() {
@@ -103,6 +112,7 @@ export default class extends Controller {
         break
       case "ArrowLeft":
       case "Escape":
+        if (event.defaultPrevented) return // a tooltip on top took it
         // Stop here so the parent menu keeps its own Escape handling for its own layer.
         event.preventDefault()
         event.stopPropagation()

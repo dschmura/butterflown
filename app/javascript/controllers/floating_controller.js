@@ -1,6 +1,19 @@
 import { Controller } from "@hotwired/stimulus"
 import * as topLayer from "overlays/top_layer"
 
+// What closes itself on Escape, while it is open.
+const OPEN_LAYERS = [
+  "[data-floating-open-value=true]",
+  "[data-controller~=floating][data-state=open]",
+  "[data-menu-open-value=true]",
+  "[data-date-picker-target=popover][data-open=true]",
+  "[data-timepicker-target=popover][data-open=true]",
+  "[data-mega-menu-target=panel]:not([hidden])",
+  "[data-navigation-menu-target=content]:not([hidden])",
+  "[data-speed-dial-target=panel]:not([hidden])",
+  "[data-command-target=panel]:not([hidden])"
+].join()
+
 // Behavior for the floating-overlays band. Wave 5a wires popover (click toggle).
 // Non-modal: CSS owns positioning; this owns open/close, aria-expanded sync,
 // focus return, and Escape / outside-click dismissal. No focus trap (Tab may leave).
@@ -20,6 +33,7 @@ export default class extends Controller {
   connect() {
     window.addEventListener("keydown", this.#dismissOnEscape, true)
     document.addEventListener("keydown", this.#closeCardOnEscape, true)
+    document.addEventListener("keydown", this.#closeOnEscapeElsewhere, true)
     this.element.addEventListener("turbo:morph-element", this.followPanel)
     this.element.addEventListener("keydown", this.#closeOnEscape)
     document.addEventListener("mousedown", this.#noteMousePress, true)
@@ -32,6 +46,7 @@ export default class extends Controller {
   disconnect() {
     window.removeEventListener("keydown", this.#dismissOnEscape, true)
     document.removeEventListener("keydown", this.#closeCardOnEscape, true)
+    document.removeEventListener("keydown", this.#closeOnEscapeElsewhere, true)
     this.element.removeEventListener("turbo:morph-element", this.followPanel)
     this.element.removeEventListener("keydown", this.#closeOnEscape)
     document.removeEventListener("mousedown", this.#noteMousePress, true)
@@ -90,10 +105,24 @@ export default class extends Controller {
   #closeOnEscape = (event) => {
     if (event.key !== "Escape") return
     if (!this.openValue) return this.hoverEscape(event)
-    if (event.defaultPrevented || this.#isCovered) return
+    if (event.defaultPrevented || this.#isCovered || this.#hasOpenLayer) return
 
     event.preventDefault()
     this.close()
+  }
+
+  // With focus outside the popover, on something beside it or on nothing, the key never reaches it.
+  // Capturing hears it ahead of a flyout around this.
+  #closeOnEscapeElsewhere = (event) => {
+    if (!this.openValue || this.element.contains(event.target) || this.#isInAnotherLayer(event.target)) return
+
+    this.#closeOnEscape(event)
+  }
+
+  // The layer the key was pressed in closes first, unless this popover is in it.
+  #isInAnotherLayer(target) {
+    const layer = target.closest?.("[role=menu], [data-floating-target=panel], [aria-modal=true], dialog")
+    return layer?.checkVisibility() && !layer.contains(this.element)
   }
 
   // A modal dialog that this element isn't in is on top of it.
@@ -118,10 +147,19 @@ export default class extends Controller {
 
   // A click on plain text focuses what is around the popover, or nothing. It hasn't left the popover.
   #closeOnFocusOut = ({ relatedTarget }) => {
+    this.#closeCardOnFocusOut(relatedTarget)
     if (this.#mousePressed || !relatedTarget) return
     if (relatedTarget.contains(this.element) || this.element.contains(relatedTarget)) return
 
     if (this.openValue && !this.#isCovered) this.#hide()
+  }
+
+  // Stimulus skips the card's own focusout action for the button of a popover in the card.
+  // With the mouse on the card, the mouse leaving closes it.
+  #closeCardOnFocusOut(relatedTarget) {
+    if (this.element.dataset.state !== "open" || this.element.contains(relatedTarget)) return
+
+    if (!this.element.matches(":hover")) this.hoverClose()
   }
 
   // A host may keep the panel open through a refresh and reset what is around it.
@@ -153,6 +191,10 @@ export default class extends Controller {
     this.element.removeAttribute("data-dismissed")
   }
 
+  get #hasOpenLayer() {
+    return this.element.querySelector(OPEN_LAYERS)
+  }
+
   // Hover-intent for hover_card: closing waits a moment, so the pointer can cross the gap from the
   // trigger to the card, which CSS :hover can't do.
   hoverOpen() {
@@ -168,6 +210,7 @@ export default class extends Controller {
     clearTimeout(this.hideTimer)
     this.hideTimer = setTimeout(() => {
       this.hideTimer = null
+      if (this.#hasOpenLayer) return this.hoverClose() // closing would hide that too
       if (!this.#hasFocus) this.element.dataset.state = "closed"
     }, this.hideDelayValue)
   }
@@ -179,6 +222,7 @@ export default class extends Controller {
 
   hoverEscape(event) {
     if (this.element.dataset.state !== "open" || event?.defaultPrevented || this.#isCovered) return
+    if (this.#hasOpenLayer) return
 
     event?.preventDefault()
     if (this.hideTimer) {

@@ -18,11 +18,13 @@ export default class extends Controller {
   }
 
   connect() {
+    document.addEventListener("keydown", this.#closeOnEscapeElsewhere, true)
     this.element.addEventListener("turbo:morph-element", this.followPanel)
     this._typeAhead = new TypeAhead()
   }
 
   disconnect() {
+    document.removeEventListener("keydown", this.#closeOnEscapeElsewhere, true)
     this.element.removeEventListener("turbo:morph-element", this.followPanel)
     this._typeAhead.cancel()
   }
@@ -99,6 +101,38 @@ export default class extends Controller {
     }
   }
 
+  // With focus outside the menu, on its trigger or on nothing, the key never reaches it.
+  // Capturing hears it ahead of a flyout around this.
+  #closeOnEscapeElsewhere = (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !this.openValue) return
+    if (this.menuTarget.contains(event.target) || this.#isCovered || this.#isInAnotherLayer(event.target)) return
+
+    event.preventDefault()
+    this.#closeTopLayer()
+  }
+
+  #closeTopLayer() {
+    const submenu = this.element.querySelector("[data-submenu-open-value=true]")
+    if (!submenu) return this.close()
+
+    this.#closeSubmenus()
+    if (this.menuTarget.contains(document.activeElement)) return
+
+    this.focusItem(this.itemTargets.find((item) => submenu.contains(item)))
+  }
+
+  // The layer the key was pressed in closes first, unless this menu is in it.
+  #isInAnotherLayer(target) {
+    const layer = target.closest?.("[role=menu], [data-floating-target=panel], [aria-modal=true], dialog")
+    return layer?.checkVisibility() && !layer.contains(this.element)
+  }
+
+  // A modal dialog or command palette that this menu isn't in is on top of it.
+  get #isCovered() {
+    const covers = document.querySelectorAll("dialog:modal, [data-command-target=panel]:not([hidden])")
+    return [...covers].some((cover) => !cover.contains(this.element))
+  }
+
   // --- roving navigation --------------------------------------------------
 
   get enabledItems() {
@@ -123,7 +157,7 @@ export default class extends Controller {
   // Menu keydown — delegated from items via bubbling.
   navigate(event) {
     const items = this.enabledItems
-    if (!items.length) return
+    if (!items.length && event.key !== "Escape") return
     const current = items.indexOf(document.activeElement)
 
     switch (event.key) {
@@ -149,8 +183,9 @@ export default class extends Controller {
         this.focusItem(items[items.length - 1])
         break
       case "Escape":
+        if (event.defaultPrevented) return // a tooltip on top took it
         event.preventDefault()
-        this.close()
+        this.#closeTopLayer()
         break
       case "Tab":
         // Let focus leave naturally to the next page element, but close the menu.
