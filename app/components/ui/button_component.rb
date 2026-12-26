@@ -6,8 +6,7 @@ module UI
     # Usage, options and the accessibility contract: docs/components/button.md in the
     # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
 
-    # The proven (variant, tone) cells. Keys are [variant, tone]; values are the app's
-    # canonical .btn-* classes (byte-identical to the former flat VARIANTS values).
+    # The proven [variant, tone] pairs.
     COMBOS = {
       [ :solid, :primary ] => "btn-primary",
       [ :solid, :danger ] => "btn-danger",
@@ -16,9 +15,8 @@ module UI
       [ :text, :danger ] => "btn-touch-target btn-text btn-text-danger"
     }.freeze
 
-    # Legacy flat `variant:` → [variant, tone]. Lets every existing call site keep
-    # working unchanged (the new two-axis API is the canonical form).
-    SHIM = {
+    # What each `variant:` meant before it had a `tone:`, so an error can say what to write.
+    OLD_VARIANTS = {
       primary: [ :solid, :primary ],
       secondary: [ :outline, :neutral ],
       danger: [ :solid, :danger ],
@@ -57,33 +55,30 @@ module UI
 
     private
 
-    # Resolve the (variant, tone) axes into @variant/@tone. An explicit proven cell
-    # ([variant, tone] already in COMBOS) is used directly — this lets the new
-    # `variant: :text, tone: :danger` form work even though `:text` also names a legacy
-    # flat value. Otherwise, a legacy flat value in `variant:` is translated via SHIM
-    # (ignoring the passed tone). Fail loud on an unproven cell in development/test so
-    # misuse is caught immediately; fall back to [:solid, :primary] in production so a
-    # bad combo never 500s a page. The Rails.respond_to?(:env) guard stays correct even
-    # when the Rails module is defined but Rails.env isn't booted (the gem's Rails-less
-    # tests load rails/generators, which defines Rails without Rails.env).
+    # An unproven pair raises, except in production, where it shows as the default button.
+    # An old name raises there too: a Delete button must not turn into the default one.
     def coerce_axes(variant, tone)
-      variant = variant.to_sym
-      @variant, @tone = variant, tone.to_sym
+      @variant, @tone = variant.to_sym, tone.to_sym
       return if COMBOS.key?([ @variant, @tone ])
 
-      if SHIM.key?(variant)
-        @variant, @tone = SHIM[variant]
-        return
-      end
+      refuse_old_variant
 
       unless defined?(Rails) && Rails.respond_to?(:env) && Rails.env.production?
         raise ArgumentError,
           "UI::ButtonComponent: unproven cell [#{@variant.inspect}, #{@tone.inspect}]. " \
-          "Proven cells: #{COMBOS.keys.map(&:inspect).join(", ")}. " \
-          "Legacy flat variant values are also accepted: #{SHIM.keys.join(", ")}."
+          "Proven cells: #{COMBOS.keys.map(&:inspect).join(", ")}."
       end
 
       @variant, @tone = :solid, :primary
+    end
+
+    def refuse_old_variant
+      variant, tone = OLD_VARIANTS[@variant]
+      return unless variant
+
+      given = "variant: #{@variant.inspect}"
+      given += ", tone: #{@tone.inspect}" unless @tone == :primary
+      raise ArgumentError, "button: use variant: #{variant.inspect}, tone: #{tone.inspect} instead of #{given}"
     end
 
     def component_classes

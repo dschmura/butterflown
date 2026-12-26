@@ -5,17 +5,17 @@ require "rails_helper"
 # Parity: UI::ButtonComponent reproduces the app's .btn-* button system
 # (app/assets/tailwind/application.css @layer components) so new code can use the
 # gem component and look identical to existing .btn-primary/.btn-secondary/etc.
-#
-# Two-axis API (converged-conventions B2): variant: × tone:. Legacy flat `variant:`
-# values are still accepted via SHIM (back-compat, byte-identical .btn-* output).
 RSpec.describe UI::ButtonComponent, "app .btn-* parity", type: :component do
-  # ---- Legacy flat `variant:` values (back-compat) -------------------------------
+  it "applies the app's button classes for each variant and tone" do
+    { %i[solid primary] => "btn-primary",
+      %i[outline neutral] => "btn-secondary",
+      %i[solid danger] => "btn-danger",
+      %i[text primary] => "btn-touch-target btn-text btn-text-interactive",
+      %i[text danger] => "btn-touch-target btn-text btn-text-danger" }.each do |(variant, tone), classes|
+      render_inline(described_class.new("Save", variant:, tone:))
 
-  it "primary applies .btn-primary" do
-    render_inline(described_class.new("Save", variant: :primary))
-    b = page.find("button")
-    expect(b.text).to eq("Save")
-    expect(b[:class]).to eq("btn-primary")
+      expect(page.find("button", text: "Save")[:class]).to eq(classes)
+    end
   end
 
   it "renders an inert button unless a type is given" do
@@ -23,52 +23,18 @@ RSpec.describe UI::ButtonComponent, "app .btn-* parity", type: :component do
     expect(page.find("button")[:type]).to eq("button")
   end
 
-  it "secondary applies .btn-secondary" do
-    render_inline(described_class.new("Cancel", variant: :secondary))
-    expect(page.find("button")[:class]).to eq("btn-secondary")
+  it "raises on an old name, saying what to write" do
+    { primary: "variant: :solid, tone: :primary", secondary: "variant: :outline, tone: :neutral",
+      destructive: "variant: :solid, tone: :danger", text_danger: "variant: :text, tone: :danger" }.each do |old, now|
+      expect { described_class.new("Save", variant: old) }
+        .to raise_error(ArgumentError, "button: use #{now} instead of variant: #{old.inspect}")
+    end
   end
 
-  it "danger applies .btn-danger" do
-    render_inline(described_class.new("Delete", variant: :danger))
-    expect(page.find("button")[:class]).to eq("btn-danger")
-  end
+  it "raises on an old name in production too, where a Delete button would look like any other" do
+    allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("production"))
 
-  # `destructive` is a non-breaking alias for the canonical `danger` — identical render.
-  it "renders the destructive alias identically to danger" do
-    render_inline(described_class.new("Delete", variant: :danger))
-    danger_class = page.find("button")[:class]
-
-    render_inline(described_class.new("Delete", variant: :destructive))
-    destructive_class = page.find("button")[:class]
-
-    expect(destructive_class).to eq(danger_class)
-  end
-
-  it "text applies the text-button interactive class trio" do
-    render_inline(described_class.new("Learn more", variant: :text))
-    expect(page.find("button")[:class]).to eq("btn-touch-target btn-text btn-text-interactive")
-  end
-
-  it "text_interactive applies the text-button interactive class trio" do
-    render_inline(described_class.new("Learn more", variant: :text_interactive))
-    expect(page.find("button")[:class]).to eq("btn-touch-target btn-text btn-text-interactive")
-  end
-
-  it "text_danger applies the text-button danger class trio" do
-    render_inline(described_class.new("Delete", variant: :text_danger))
-    expect(page.find("button")[:class]).to eq("btn-touch-target btn-text btn-text-danger")
-  end
-
-  # ---- Two-axis `variant:` × `tone:` API -----------------------------------------
-
-  it "variant: :solid, tone: :primary applies .btn-primary" do
-    render_inline(described_class.new("Save", variant: :solid, tone: :primary))
-    expect(page.find("button")[:class]).to eq("btn-primary")
-  end
-
-  it "variant: :text, tone: :danger applies the text-button danger class trio" do
-    render_inline(described_class.new("Delete", variant: :text, tone: :danger))
-    expect(page.find("button")[:class]).to eq("btn-touch-target btn-text btn-text-danger")
+    expect { described_class.new("Delete", variant: :danger) }.to raise_error(ArgumentError)
   end
 
   it "raises ArgumentError on an unproven (variant, tone) cell (fail-loud in dev/test)" do
@@ -89,7 +55,7 @@ RSpec.describe UI::ButtonComponent, "app .btn-* parity", type: :component do
   # ---- Rendering / fallback -------------------------------------------------------
 
   it "renders as a link when href is given" do
-    render_inline(described_class.new("Home", href: "/", variant: :primary))
+    render_inline(described_class.new("Home", href: "/"))
     expect(page).to have_link("Home", href: "/")
   end
 
