@@ -85,6 +85,12 @@ en:
     search_input:
       placeholder: "Search…"
       label: "Search"
+    sensitive_input:
+      show: "Show"
+      hide: "Hide"
+      # The spoken name of each button, such as "Show API key".
+      button_label: "%{action} %{label}"
+      copy_failed: "Couldn't copy %{label}. Show it, then use your browser or device copy command."
     sidebar:
       toggle: "Toggle sidebar"
       nav_label: "Sidebar"
