@@ -16,6 +16,7 @@ primitive directly when you're outside a form or building something custom.
 | `textarea`       | multi-line free text — comments, descriptions, notes                   | `input`           |
 | `floating_label` | a compact field whose label starts inside and floats on focus/value    | `input` + `label` |
 | `search_input`   | a standalone search/filter box with a built-in accessible name         | `input`           |
+| `sensitive_input` | a password, a token or an API key the person may need to check         | `copy` (a value they only take away) |
 
 <%= embed UI::InputComponentPreview %>
 
@@ -37,6 +38,7 @@ primitive directly when you're outside a form or building something custom.
 | `select`      | a single choice from a short, known list                    | `combobox`              |
 | `combobox`    | a long list that needs type-to-filter                       | `select`; `command` (Actions section, ⌘K launcher) |
 | `radio_group` | a small fixed set where every option stays visible          | `select`                |
+| `autocomplete` | any answer is fine, and suggestions save typing            | `combobox` (the answer must be in the list) |
 
 <%= embed UI::SelectComponentPreview %>
 
@@ -49,6 +51,7 @@ primitive directly when you're outside a form or building something custom.
 | `toggle`       | a standalone pressed/unpressed action button                   | `checkbox` / `switch`  |
 | `toggle_group` | related toggles with single- or multi-active enforcement       | `toggle`               |
 | `chip_group`   | a multi-select the SERVER stores — chips that post with the form | `toggle_group`       |
+| `tag_group`    | what is chosen already, as tags the person can remove          | `chip_group` (the whole set stays in view) |
 
 <%= embed UI::SwitchComponentPreview %>
 

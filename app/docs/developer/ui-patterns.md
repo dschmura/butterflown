@@ -200,6 +200,10 @@ seam over `UI::FormBuilder` (the vendored, regenerable parent). It provides:
 | `label:` | String | Custom label text (auto-generated from attribute name if omitted) |
 | `required:` | Boolean | Adds required indicator and `aria-required` |
 | `help:` | String | Help text shown below the field, linked via `aria-describedby` |
+| `reveal:` | Boolean | `password_field` only: adds a button that shows what is typed. It raises if you also pass `value:` |
+
+`password_field` starts empty, also after an error. If a form edits a stored secret,
+ignore a blank value when you save, so it doesn't erase the secret.
 
 ### Error States
 
@@ -304,6 +308,19 @@ redirect_to @workspace, notice: t(".success")
 
 The layout renders flash messages as the appropriate toast type automatically.
 
+When the page already knows what to say, `ui :toast_trigger` shows a toast from a button,
+with no request. Write the toast in a `<template>`:
+
+```erb
+<template id="tour-toast">
+  <%= render "shared/toast_pill", type: :info, message: t(".tour") %>
+</template>
+<%= ui(:toast_trigger, template: "tour-toast", region: "toast-pills") { t(".when") } %>
+```
+
+Use `region: "toast-cards"` with `shared/toast_card`. If the server does the work or
+decides what to say, use a flash.
+
 ## Confirmation Dialogs
 
 **Partial:** `shared/_confirm_dialog.html.erb`
@@ -314,6 +331,26 @@ For destructive actions. Two variants:
 |---------|------|--------|---------|
 | `:danger` | Exclamation triangle | Red | Deleting, deactivating |
 | `:info` | Information circle | Blue | Informational confirmations |
+
+## Parts That Load Later
+
+`ui :deferred` loads a slow part of a page after the rest:
+
+```erb
+<%= ui :deferred, id: "visits", src: workspace_visits_path(@workspace) %>
+```
+
+The address in `src:` is a page of its own, and anyone can open it directly. Its
+controller needs the same care as any other: sign-in, records found through
+`@workspace`, and `authorize`. Its view puts the part in a frame with the same id:
+
+```erb
+<%= turbo_frame_tag "visits" do %>
+  <p><%= t(".this_week", count: @count) %></p>
+<% end %>
+```
+
+After a form in the part saves, redirect to the part's own address, not to the page around it.
 
 ## Accessibility Standards
 
