@@ -16,6 +16,7 @@ export default class extends Controller {
   connect() {
     document.addEventListener("reset", this.#followReset)
     this.element.addEventListener("turbo:before-morph-element", this.#keepUnsaved)
+    document.addEventListener("turbo:submit-start", this.#noteSending)
     document.addEventListener("turbo:submit-end", this.#handBackAfterSave)
     this.#outsideHandler = (e) => {
       if (!this.element.contains(e.target)) this.close()
@@ -34,6 +35,7 @@ export default class extends Controller {
     document.removeEventListener("click", this.#outsideHandler)
     document.removeEventListener("reset", this.#followReset)
     this.element.removeEventListener("turbo:before-morph-element", this.#keepUnsaved)
+    document.removeEventListener("turbo:submit-start", this.#noteSending)
     document.removeEventListener("turbo:submit-end", this.#handBackAfterSave)
   }
 
@@ -260,16 +262,34 @@ export default class extends Controller {
 
   // The value attribute holds what the server wrote, whatever has been typed since.
   #keepUnsaved = (event) => {
-    if (event.target === this.element) this.#unsaved = this.#readUnsaved()
+    if (event.target === this.element && event.detail.newElement) this.#compareWith(event.detail.newElement)
     // Written again, the error would be announced again.
     if (this.#unsaved && this.hasErrorTarget && event.target === this.errorTarget) event.preventDefault()
   }
 
-  #readUnsaved() {
-    if (!this.hasInputTarget || this.inputTarget.value === this.inputTarget.defaultValue) return null
+  // A refused form comes back showing what it sent, which the server hasn't kept: that stays unsaved.
+  #compareWith(newElement) {
+    const shown = this.#shownIn(newElement)
+    const saved = { text: this.hasInputTarget ? this.inputTarget.defaultValue : undefined, stored: this.#serverStored }
+    const isRefused = shown.stored.slice(0, 10) === this.#refused?.slice(0, 10)
+
+    this.#unsaved = this.#readUnsaved(isRefused ? shown : saved)
+    this.#savedBefore = isRefused ? saved : null
+  }
+
+  #shownIn(element) {
+    const fromServer = element.querySelector("[data-controller~=calendar]")?.dataset.calendarSelectedValue
+    return {
+      text: element.querySelector("[data-date-picker-target=input]")?.defaultValue,
+      stored: element.querySelector("[data-date-picker-target=hidden]")?.value ?? fromServer ?? ""
+    }
+  }
+
+  #readUnsaved(known) {
+    if (!this.hasInputTarget || this.inputTarget.value === known.text) return null
 
     const { value: text, selectionStart, selectionEnd } = this.inputTarget
-    const stored = this.hasHiddenTarget && this.hiddenTarget.value !== this.#serverStored ? this.hiddenTarget.value : null
+    const stored = this.hasHiddenTarget && this.hiddenTarget.value !== known.stored ? this.hiddenTarget.value : null
     return { text, stored, selection: [selectionStart, selectionEnd], rejected: this.inputTarget.getAttribute("aria-invalid") === "true" }
   }
 
@@ -286,12 +306,24 @@ export default class extends Controller {
     if (stored !== null && this.hasHiddenTarget) this.hiddenTarget.value = stored
   }
 
-  // What the form has sent is the server's to keep, change or clear.
-  #handBackAfterSave = ({ target, detail: { success } }) => {
-    if (!success || !this.hasInputTarget || this.inputTarget.form !== target) return
+  // What the form has sent is the server's to keep, change or clear. A date typed or picked meanwhile is not.
+  #noteSending = ({ target }) => {
+    if (this.hasInputTarget && this.inputTarget.form === target) this.#sent = this.#entered
+  }
 
-    this.inputTarget.defaultValue = this.inputTarget.value
-    this.#serverStored = this.hasHiddenTarget ? this.hiddenTarget.value : this.#storedDate ?? this.#serverStored
+  #handBackAfterSave = ({ target, detail: { success } }) => {
+    if (!this.hasInputTarget || this.inputTarget.form !== target) return
+
+    const { text, stored } = this.#sent ?? this.#entered
+    this.#refused = success ? null : stored ?? this.#serverStored
+    if (!success) return
+
+    this.inputTarget.defaultValue = text
+    this.#serverStored = stored ?? this.#serverStored
+  }
+
+  get #entered() {
+    return { text: this.inputTarget.value, stored: this.hasHiddenTarget ? this.hiddenTarget.value : this.#storedDate }
   }
 
   // Text the script can't read leaves the server's day pressed.
@@ -299,14 +331,22 @@ export default class extends Controller {
     if (target !== this.element) return
 
     const fromServer = newElement.querySelector("[data-controller~=calendar]")?.dataset.calendarSelectedValue
-    this.#serverStored = newElement.querySelector("[data-date-picker-target=hidden]")?.value ?? fromServer ?? ""
-    const input = newElement.querySelector("[data-date-picker-target=input]")
-    if (input && this.hasInputTarget) this.inputTarget.defaultValue = input.defaultValue
+    const { text, stored } = this.#savedBefore ?? this.#shownIn(newElement)
+    this.#serverStored = stored
+    this.#refused = null
+    if (text !== undefined && this.hasInputTarget) this.#setSavedText(text)
     if (this.#unsaved) {
       if (this.#stillUnsaved(this.#unsaved, fromServer)) this.#restoreUnsaved(this.#unsaved)
       else this.#clearError()
     }
     this.#pressDay(this.#storedDate ?? fromServer ?? "")
+  }
+
+  // A field that arrived with the refresh would show its new default instead of its own text.
+  #setSavedText(text) {
+    const { value } = this.inputTarget
+    this.inputTarget.defaultValue = text
+    if (this.inputTarget.value !== value) this.inputTarget.value = value
   }
 
   // The browser resets the text, but never a hidden field. It does so after this event, unless stopped.
@@ -334,5 +374,8 @@ export default class extends Controller {
 
   #outsideHandler = null
   #serverStored = ""
+  #sent = null
+  #refused = null
+  #savedBefore = null
   #unsaved = null
 }

@@ -14,6 +14,33 @@ RSpec.describe "Combobox component accessibility", type: :system do
     expect_aaa_in_both_themes(include: scope)
   end
 
+  it "has options 44px high, with an outline on the one the arrow keys are on" do
+    visit "/rails/view_components/ui/combobox_component/default"
+    find("[role='combobox']").click
+    cdp_press(:down)
+
+    options = page.all("[role='option']", count: 5)
+    outlined = options.select { |option| option.style("outline-style")["outline-style"] == "solid" }
+
+    expect(options.map { |option| option.evaluate_script("this.offsetHeight") }).to all(be >= 44)
+    expect(outlined.map(&:text)).to eq([ "Canada" ])
+  end
+
+  # In the middle of the window, neither side has room for the whole list.
+  it "shows the last option inside a short window" do
+    with_viewport(ResponsiveViewport::PHONE, 340) do
+      visit "/rails/view_components/ui/combobox_component/default"
+      find("[data-controller='combobox']").execute_script("Object.assign(this.style, { position: 'absolute', top: '145px' })")
+      find("[role='combobox']").click
+
+      cdp_press(:end)
+
+      top, bottom = find("[role='option']", text: "Argentina").evaluate_script("(({ top, bottom }) => [ top, bottom ])(this.getBoundingClientRect())")
+      expect(top).to be >= 0
+      expect(bottom).to be <= 340
+    end
+  end
+
   # Characterization net over combobox_controller.js's keyboard contract
   # (fizzy adoption plan rev 3, Task B): the six handled keys
   # (Escape/↓/↑/Home/End/Enter), aria-activedescendant movement, and the
@@ -32,6 +59,12 @@ RSpec.describe "Combobox component accessibility", type: :system do
           return id ? document.getElementById(id).textContent.trim() : null;
         })()
       JS
+    end
+
+    def hold_enter
+      key = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 }
+      [ false, true, true ].each { |repeat| cdp_command("Input.dispatchKeyEvent", type: "keyDown", autoRepeat: repeat, text: "\r", **key) }
+      cdp_command("Input.dispatchKeyEvent", type: "keyUp", **key)
     end
 
     it "opens on focus with the first option active (activedescendant, not DOM focus)" do
@@ -191,6 +224,59 @@ RSpec.describe "Combobox component accessibility", type: :system do
       expect(input["aria-expanded"]).to eq("true")
       expect(active_option_text).to eq("United States")
     end
+
+    it "opens the list again when the person types after a choice" do
+      visit "/rails/view_components/ui/combobox_component/default"
+      input.click
+      cdp_press(:down)
+      cdp_press(:enter)
+      expect(page).to have_no_css("[role='listbox']")
+
+      cdp_press("Backspace")
+
+      expect(page).to have_css("[role='option']", text: "Canada", count: 1)
+      expect(input["aria-expanded"]).to eq("true")
+    end
+
+    it "closes the list on Escape, and the dialog around it on the next" do
+      visit "/rails/view_components/ui/combobox_component/default"
+      page.execute_script(<<~JS)
+        document.body.insertAdjacentHTML("beforeend", "<dialog aria-label='Address' class='bg-surface-raised text-text-body'></dialog>")
+        const dialog = document.querySelector("dialog")
+        dialog.append(document.querySelector("[data-controller=combobox]"))
+        dialog.showModal()
+      JS
+      input.click
+      expect(page).to have_css("[role='listbox']")
+
+      cdp_press("Escape")
+      expect(page).to have_no_css("[role='listbox']")
+      expect(page).to have_css("dialog[open]")
+
+      cdp_press("Escape")
+      expect(page).to have_no_css("dialog[open]")
+    end
+
+    it "picks an option when Enter is held, and sends the form on the next press" do
+      visit "/rails/view_components/ui/combobox_component/default"
+      page.execute_script(<<~JS)
+        const form = document.createElement("form")
+        const combobox = document.querySelector("[data-controller=combobox]")
+        window.sent = 0
+        form.addEventListener("submit", (event) => { event.preventDefault(); window.sent += 1 })
+        combobox.before(form)
+        form.append(combobox)
+      JS
+      input.click
+      cdp_press(:down)
+
+      hold_enter
+      expect(input.value).to eq("Canada")
+      expect(page.evaluate_script("window.sent")).to eq(0)
+
+      cdp_press(:enter)
+      expect(page.evaluate_script("window.sent")).to eq(1)
+    end
   end
 
   # #684: options are not tab stops, and focus leaving the widget dismisses it.
@@ -209,6 +295,20 @@ RSpec.describe "Combobox component accessibility", type: :system do
       expect(page.evaluate_script("document.activeElement.id")).to eq(second_input["id"])
       expect(first_input["aria-expanded"]).to eq("false")
       expect(page).to have_css("[role='option'][tabindex='-1']", visible: :all)
+    end
+
+    it "Tab goes to the next field, not into a list that scrolls" do
+      visit "/rails/view_components/ui/combobox_component/two_on_a_page"
+      first_input, second_input = page.all("[role='combobox']", minimum: 2)
+      first_input.click
+      list = find("[role='listbox']")
+      list.execute_script("this.style.maxHeight = '40px'")
+      expect(list.evaluate_script("this.scrollHeight > this.clientHeight")).to be(true)
+
+      cdp_press("Tab")
+
+      expect(page.evaluate_script("document.activeElement.id")).to eq(second_input["id"])
+      expect(first_input["aria-expanded"]).to eq("false")
     end
 
     it "still commits a pointer selection: mousedown keeps focus on the input, click selects" do

@@ -4,6 +4,30 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.26-2
+
+### Fixed
+
+- A date picked in `ui :calendar` while its form is saving, or refused with errors, stays when the page refreshes itself.
+- Typing in `ui :combobox` after a choice opens the list again. Escape closes only the list, not the dialog around it, and holding Enter to pick an option no longer sends the form. Tab closes the list and goes to the next field, also when the list scrolls.
+- A date entered in `ui :date_picker` while its form is saving, or refused with errors, stays when the page refreshes itself.
+- A `controller` or `action` in the `data:` of `ui :popover`, `ui :tooltip` and `ui :hover_card` runs after the component's own. It was dropped.
+- Escape closes only an open `ui :popover`, not the dialog or hover card around it, wherever focus is. A `ui :hover_card` stays while a popover, menu or picker in it is open.
+- A form with drafts keeps them again after it saves and stays on the page. They stopped after the first save.
+- A `controller` or `action` in the `data:` of `ui :dropdown_menu` and `ui :context_menu` runs after the menu's own. It used to replace it, and the menu didn't open. A click outside closes the menu again if you had replaced that action.
+- Escape closes one layer of a `ui :dropdown_menu`, `ui :context_menu` or `ui :menubar` at a time: a tooltip under the mouse, a submenu, the menu, then the dialog around it. A submenu the mouse opened closes when focus moves to another item.
+- A `controller` or `action` in the `data:` of `ui :menubar`, or of one of its menus, runs after the component's own. It used to replace it, and the arrow keys or the menu stopped working.
+- Escape closes a tooltip under the mouse or a dialog on top before the phone menu of `ui :navbar`.
+- The first click below an open flyout of `ui :navigation_menu` works in browsers without CSS anchor positioning.
+- A rating chosen in `ui :rating_input` while its form is saving, or refused with errors, stays when the page refreshes itself.
+- A long label in `ui :speed_dial` that wraps starts at the same edge in a button and in a link.
+
+### Changed
+
+- The options of `ui :combobox` are at least 44px high, and the one the arrow keys are on has an outline. In a short window the last one can be reached.
+- The items of `ui :command` are at least 44px high; they were 32px. In a short window the last one can be reached.
+- The items of `ui :dropdown_menu`, `ui :context_menu` and `ui :menubar` are at least 44px high; they were 32px. A menu longer than the window scrolls. It was cut off.
+
 ## v2026.12.26
 
 ### Changed

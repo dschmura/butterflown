@@ -48,18 +48,15 @@ module UI
 
     private
 
-    # merge_html_attrs, not a flat merge: a caller's `data:` would otherwise replace
-    # this hash wholesale and take data-controller with it.
     def wrapper_attrs
       merge_html_attrs({
         class: cn("group relative inline-block", @extra_class),
         style: "anchor-name: --#{@id}",
-        data: {
+        data: add_caller_data(@html_attrs,
           controller: "floating",
           action: "mouseenter->floating#hoverOpen mouseleave->floating#hoverClose " \
                    "focusin->floating#hoverOpen focusout->floating#hoverClose " \
-                   "keydown.esc->floating#hoverEscape"
-        }
+                   "keydown.esc->floating#hoverEscape")
       }, @html_attrs)
     end
 
@@ -75,6 +72,16 @@ module UI
         attrs["aria-label"] = @label
       end
       content_tag(:div, content, **attrs)
+    end
+
+    # Takes the caller's data out of attrs. Their controllers and actions run after the card's own.
+    def add_caller_data(attrs, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      given.merge(wiring) { |_key, theirs, ours| (ours.split | theirs.to_s.split).join(" ") }
     end
 
     def coerce_enum(name, value, map)

@@ -27,7 +27,7 @@ module UI
 
     # Bar-item button (also the submenu's `menu` trigger). `aria-expanded:` highlights it
     # while its submenu is open. Focus-visible ring; disabled-safe.
-    TRIGGER = "flex cursor-pointer select-none items-center rounded-sm px-3 py-1.5 text-sm " \
+    TRIGGER = "flex cursor-pointer select-none min-h-input items-center rounded-sm px-3 py-1.5 text-sm " \
               "font-medium outline-none " \
               "hover:bg-surface-sunken hover:text-text-heading " \
               "focus-visible:bg-surface-sunken focus-visible:text-text-heading " \
@@ -35,13 +35,13 @@ module UI
               "aria-disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:pointer-events-none"
 
     # Submenu panel — CSS anchor positioning (bottom_start, below the bar item, start-aligned,
-    # flip-to-stay-on-screen), the same shape as dropdown_menu's bottom_start placement.
-    PANEL = "z-50 min-w-[12rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-border bg-surface-overlay p-1 text-text-body shadow-md outline-none mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-right] supports-[position-area:bottom]:[position-try-fallbacks:flip-block] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:left-0"
+    # flip-to-stay-on-screen), the same shape as dropdown_menu's bottom_start placement and height.
+    PANEL = "z-50 min-w-[12rem] max-w-[calc(100vw-2rem)] max-h-[calc(50dvh-1.75rem)] supports-[position-area:bottom]:max-h-[max(100%-0.25rem,50dvh-anchor-size(height)/2-0.25rem)] scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain rounded-md border border-border bg-surface-overlay p-1 text-text-body shadow-md outline-none mt-1 supports-[position-area:bottom]:fixed supports-[position-area:bottom]:[position-area:bottom_span-right] supports-[position-area:bottom]:[position-try-fallbacks:flip-block,flip-inline,flip-block_flip-inline] not-supports-[position-area:bottom]:absolute not-supports-[position-area:bottom]:top-full not-supports-[position-area:bottom]:left-0"
 
     # Submenu item — identical to dropdown_menu's ITEM (focus-visible highlight + aria-disabled
     # treatment + SVG normalisation).
     ITEM = "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-sm " \
-           "px-2 py-1.5 text-sm outline-none " \
+           "min-h-input px-2 py-1.5 text-sm outline-none " \
            "hover:bg-surface-sunken hover:text-text-heading " \
            "focus-visible:bg-surface-sunken focus-visible:text-text-heading " \
            "aria-disabled:pointer-events-none aria-disabled:opacity-60 aria-disabled:cursor-not-allowed " \
@@ -60,30 +60,30 @@ module UI
     end
 
     def call
-      caller_data = @html_attrs.delete(:data) || {}
       content_tag(:div, safe_join([ trigger_button, submenu_panel ]),
         class: cn("relative", @extra_class),
         # closeOnClickOutside gives the band its mutual exclusion: clicking another bar item
         # is "outside" this wrapper, so this submenu closes as the other opens (matches
         # dropdown_menu/context_menu; the keyboard ←/→-follow path closes explicitly instead).
-        data: {
+        data: add_caller_data(@html_attrs,
           controller: "menu",
           menubar_item: "",
-          action: "click@document->menu#closeOnClickOutside"
-        }.merge(caller_data),
+          action: "click@document->menu#closeOnClickOutside"),
         **@html_attrs)
     end
 
     private
 
-    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    # Takes the caller's data out of attrs. It adds to our wiring and can't replace it.
     def add_caller_data(attrs, action:, **wiring)
       nested = (attrs.delete(:data) || attrs.delete("data")).to_h
       names = attrs.keys.grep(/\Adata-/)
       flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
       given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
 
-      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" "))
+      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" ")) do |key, theirs, ours|
+        (key == :controller) ? (ours.split | theirs.to_s.split).join(" ") : ours
+      end
     end
 
     def trigger_button

@@ -82,4 +82,38 @@ RSpec.describe "Navbar component accessibility", type: :system do
     expect(page).to have_no_css("[data-navbar-target='menu']")
     expect(toggle["aria-expanded"]).to eq("false")
   end
+
+  it "Escape hides a tooltip under the mouse before it closes the menu" do
+    visit_mobile_navbar
+    page.evaluate_async_script(<<~JS, ApplicationController.render(inline: '<%= render(UI::TooltipComponent.new(text: "Nine to five", side: :bottom)) { "Opening hours" } %>'))
+      document.querySelector("nav").insertAdjacentHTML("afterend", `<main style="padding: 24rem 8rem">${arguments[0]}</main>`)
+      requestAnimationFrame(() => requestAnimationFrame(arguments[1]))
+    JS
+    toggle.click
+    find("[aria-describedby]", text: "Opening hours").hover
+    expect(page).to have_css("[role=tooltip]", style: { opacity: "1" })
+
+    cdp_press("Escape")
+    expect(page).to have_css("[data-dismissed]", text: "Opening hours")
+    expect(page).to have_css("[data-navbar-target='menu']")
+
+    cdp_press("Escape")
+    expect(page).to have_no_css("[data-navbar-target='menu']")
+  end
+
+  it "Escape closes a dialog in the navbar before it closes the menu" do
+    visit_mobile_navbar
+    toggle.click
+    page.execute_script(<<~JS)
+      document.querySelector("nav").insertAdjacentHTML("beforeend", "<dialog aria-label='Notice' class='bg-surface-raised'><button class=btn-primary>Got it</button></dialog>")
+      document.querySelector("dialog").showModal()
+    JS
+
+    cdp_press("Escape")
+    expect(page).to have_no_css("dialog[open]")
+    expect(page).to have_css("[data-navbar-target='menu']")
+
+    cdp_press("Escape")
+    expect(page).to have_no_css("[data-navbar-target='menu']")
+  end
 end
