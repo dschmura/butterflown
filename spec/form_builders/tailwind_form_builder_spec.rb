@@ -96,6 +96,21 @@ RSpec.describe TailwindFormBuilder, type: :component do
 
       expect(result).to have_css("input[autocomplete='current-password']")
     end
+
+    it "starts empty, even when a password was refused" do
+      user = User.new(password: "refused-example")
+
+      result = parse(tailwind_builder_for(user).password_field(:password))
+
+      expect(result).to have_css("input[type='password']:not([value])")
+      expect(result.native.to_html).not_to include("refused-example")
+    end
+
+    it "sends a value only when it is given one" do
+      result = parse(tailwind_builder_for.password_field(:password, value: "given-example"))
+
+      expect(result).to have_field(type: "password", with: "given-example")
+    end
   end
 
   describe "#time_field and #datetime_field" do
