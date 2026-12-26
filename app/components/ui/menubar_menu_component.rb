@@ -60,30 +60,30 @@ module UI
     end
 
     def call
-      caller_data = @html_attrs.delete(:data) || {}
       content_tag(:div, safe_join([ trigger_button, submenu_panel ]),
         class: cn("relative", @extra_class),
         # closeOnClickOutside gives the band its mutual exclusion: clicking another bar item
         # is "outside" this wrapper, so this submenu closes as the other opens (matches
         # dropdown_menu/context_menu; the keyboard ←/→-follow path closes explicitly instead).
-        data: {
+        data: add_caller_data(@html_attrs,
           controller: "menu",
           menubar_item: "",
-          action: "click@document->menu#closeOnClickOutside"
-        }.merge(caller_data),
+          action: "click@document->menu#closeOnClickOutside"),
         **@html_attrs)
     end
 
     private
 
-    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    # Takes the caller's data out of attrs. It adds to our wiring and can't replace it.
     def add_caller_data(attrs, action:, **wiring)
       nested = (attrs.delete(:data) || attrs.delete("data")).to_h
       names = attrs.keys.grep(/\Adata-/)
       flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
       given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
 
-      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" "))
+      given.merge(wiring, action: "#{action} #{given[:action]}".split.uniq.join(" ")) do |key, theirs, ours|
+        (key == :controller) ? (ours.split | theirs.to_s.split).join(" ") : ours
+      end
     end
 
     def trigger_button

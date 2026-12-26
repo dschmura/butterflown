@@ -19,17 +19,29 @@ module UI
     end
 
     def call
-      caller_data = @html_attrs.delete(:data) || {}
       content_tag(:div, safe_join(menus),
         role: "menubar",
         "aria-label": @label,
         class: cn(BAR, @extra_class),
-        data: {
+        data: add_caller_data(@html_attrs,
           controller: "menubar",
           menubar_menu_outlet: "[data-menubar-item]",
-          action: "keydown->menubar#navigate focusin->menubar#syncRoving"
-        }.merge(caller_data),
+          action: "keydown->menubar#navigate focusin->menubar#syncRoving"),
         **@html_attrs)
+    end
+
+    private
+
+    # Takes the caller's data out of attrs. It adds to our wiring and can't replace it.
+    def add_caller_data(attrs, **wiring)
+      nested = (attrs.delete(:data) || attrs.delete("data")).to_h
+      names = attrs.keys.grep(/\Adata-/)
+      flat = names.to_h { |name| [ name[/\Adata-(.+)/, 1], attrs.delete(name) ] }
+      given = flat.merge(nested).transform_keys { |key| key.to_s.tr("-", "_").to_sym }
+
+      given.merge(wiring) do |key, theirs, ours|
+        %i[controller action].include?(key) ? (ours.split | theirs.to_s.split).join(" ") : ours
+      end
     end
   end
 end
