@@ -43,6 +43,47 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect(page).to have_button("Share with Ben Lund and Cleo Park")
   end
 
+  it "offers an invitation instead of specific people while there is no one to pick, to someone who may invite" do
+    community = lakeside
+    sign_in_via_form(member_in(community, :admin))
+    visit new_workspace_memory_path(community)
+
+    opening_line.click
+
+    expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
+    expect(page).to have_text(form_text("no_people"))
+    invite = find_link(form_text("invite_someone"))
+    expect(invite["href"]).to end_with(new_workspace_invitation_path(community))
+    expect(invite["target"]).to eq("_blank")
+    expect_aaa_in_both_themes
+  end
+
+  it "says why specific people can't be picked to someone who may not invite" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    opening_line.click
+
+    expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
+    expect(page).to have_text(form_text("no_people"))
+    expect(page).to have_no_link(form_text("invite_someone"))
+  end
+
+  it "keeps the choice on a memory already shared with people who have all left" do
+    community = lakeside
+    author = member_in(community)
+    friend = person_in(community, "Ben", "Lund")
+    memory = community_memory(community, author, visibility: "specific_people", person_ids: [ friend.id ])
+    community.memberships.find_by!(user: friend).leave!
+    sign_in_via_form(author)
+
+    visit edit_workspace_memory_path(community, memory)
+    opening_line.click
+
+    expect(page).to have_checked_field(form_text("visibility.specific_people"))
+  end
+
   it "counts the people once there are too many to name" do
     community = lakeside
     author = member_in(community)

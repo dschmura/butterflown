@@ -44,7 +44,7 @@ en:
         anonymous_how: "How this works"
         anonymous_promise: "Anonymous posts follow every rule in the code of conduct. An admin can find out who posted something anonymously only when it has been flagged, or someone has asked the admins to remove it, and only while that is still open. They must record a reason for the decision. Each time it happens, it’s logged and the other admins can see it."
         anonymous_label: "Post anonymously"
-        audience_change: "Choose who sees it"
+        audience_change: "Change"
         audience_heading: "Who can see it"
         audience_line:
           and_named: "%{line}, and so will %{names}, because you named them"
@@ -73,7 +73,8 @@ en:
         caption_label: "Caption"
         guests_hint: "Guests see only what is opened to them."
         guests_label: "Also let the community’s guests see it"
-        no_people: "There’s no one else in this community to share with by name yet."
+        invite_someone: "Invite someone"
+        no_people: "There’s no one else here to pick yet. Once someone joins, you can choose them by name."
         people_hint: "Only used when you choose “Specific people”."
         people_legend: "Share with these people"
         photo_added: "Photo %{number} added."
