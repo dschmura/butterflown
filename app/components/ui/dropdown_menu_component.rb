@@ -170,7 +170,7 @@ module UI
       content_tag(tag_name, capture(&block), **attrs, **el)
     end
 
-    # Takes the caller's data out of attrs. It adds to the item's wiring and can't replace it.
+    # Takes the caller's data out of attrs. It adds to our wiring and can't replace it.
     def add_caller_data(attrs, action:, **wiring)
       nested = (attrs.delete(:data) || attrs.delete("data")).to_h
       names = attrs.keys.grep(/\Adata-/)
@@ -180,7 +180,9 @@ module UI
       own = action.split
       # Stimulus reads "menu#activate" on a button as "click->menu#activate".
       extra = given[:action].to_s.split.reject { |theirs| own.any? { |ours| ours.end_with?("->#{theirs}") } }
-      given.merge(wiring, action: (own | extra).join(" "))
+      given.merge(wiring, action: (own | extra).join(" ")) do |key, theirs, ours|
+        (key == :controller) ? (ours.split | theirs.to_s.split).join(" ") : ours
+      end
     end
 
     def validate_tone(tone)
@@ -238,12 +240,11 @@ module UI
     private
 
     def wrapper_attrs
-      caller_data = @html_attrs.delete(:data) || {}
       caller_style = @html_attrs.delete(:style)
       {
         class: cn("relative inline-block", @extra_class),
         style: [ "anchor-name: --#{@id}", caller_style ].compact.join("; "),
-        data: { controller: "menu", action: "click@document->menu#closeOnClickOutside" }.merge(caller_data)
+        data: add_caller_data(@html_attrs, controller: "menu", action: "click@document->menu#closeOnClickOutside")
       }.merge(@html_attrs)
     end
 
