@@ -42,7 +42,7 @@ gem "pagy"
 gem "markdowndocs", "~> 0.12"
 
 # User-facing notifications (in-app, email, digest) — see `app/notifiers/`.
-gem "noticed", "~> 3.2"
+gem "noticed", "~> 3.3"
 
 # IDN punycode conversion for email domain canonicalization (EmailNormalizer).
 # Already pulled in transitively by capybara/webmock in test, but those are
@@ -74,7 +74,7 @@ gem "ruby-vips", require: false
 gem "active_storage_validations"
 gem "activestorage-hotcell-client"
 # The object_storage service in config/storage.yml; without it production can't upload its database backups.
-gem "aws-sdk-s3", "~> 1.248", require: false
+gem "aws-sdk-s3", "~> 1.249", require: false
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
