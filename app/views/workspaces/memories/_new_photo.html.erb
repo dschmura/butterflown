@@ -1,15 +1,19 @@
-<%# locals: (f:, alt_hint:, photo:, index:, number:, removable:) -%>
+<%# locals: (f:, alt_hint:, photo:, index:, number:, removable:, block:) -%>
 <%# A refused save gives the photo back without its file, which no browser refills: its name says which to choose again. %>
 <% lost = photo.photo.filename.to_s if photo.photo.attached? %>
 <%= f.fields_for :own_resources, photo, child_index: index do |p| %>
-  <%= tag.fieldset class: "rounded-lg border border-border bg-surface-raised p-4 pt-2", data: { memory_new_photo: "", photo_lost: lost } do %>
-    <legend class="px-1 text-base font-medium text-text-heading"><%= t("workspaces.memories.form.photo_number", number: number) %></legend>
+  <%= tag.fieldset class: [ "p-4 pt-2 group-data-[mode=one]/photos:pt-4", block ], data: { memory_new_photo: "", photo_lost: lost, photo_refused: ("" if photo.errors.any?) } do %>
+    <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: number) %></legend>
     <%= p.hidden_field :kind %>
-    <div class="flex flex-col gap-4 sm:flex-row">
+    <div class="flex flex-col gap-4 group-data-[mode=grid]/photos:block sm:flex-row group-data-[mode=one]/photos:flex-col">
       <div data-photo-preview hidden>
-        <img alt="" class="size-24 rounded-md bg-surface-sunken object-cover sm:size-32">
+        <img alt="" class="aspect-square w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-80 group-data-[mode=one]/photos:w-auto">
       </div>
-      <div class="min-w-0 flex-1 space-y-3">
+      <div class="hidden aspect-square items-end p-3 group-data-[mode=grid]/photos:flex" data-photo-undrawn>
+        <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
+      </div>
+      <%= render "workspaces/memories/photo_tile", number: number %>
+      <div class="min-w-0 flex-1 space-y-3 group-data-[mode=grid]/photos:hidden">
         <div class="flex flex-wrap items-center justify-between gap-x-4">
           <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
           <%= tag.button t("workspaces.memories.form.remove_new_photo", number: number), type: "button", hidden: !removable,
