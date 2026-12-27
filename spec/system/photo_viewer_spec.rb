@@ -93,7 +93,10 @@ RSpec.describe "Looking at a memory's photos", :photos, type: :system, community
     visit workspace_memory_path(community, memory)
     open_photo(2, 2, "The dock")
 
-    within("dialog[open]") { click_link I18n.t("workspaces.memories.actions.tag") }
+    within("dialog[open]") do
+      click_link I18n.t("workspaces.memories.actions.tag")
+      click_link I18n.t("workspaces.memories.tags.box.all")
+    end
     expect(page).to have_css("[data-tag-form]")
     page.go_back
 

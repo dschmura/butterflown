@@ -10,12 +10,17 @@ export default class extends Controller {
     this.show(index)
   }
 
-  previous() {
-    if (this.dialog.open) this.show(this.index - 1)
+  previous(event) {
+    if (this.dialog.open && !this.typing(event)) this.show(this.index - 1)
   }
 
-  next() {
-    if (this.dialog.open) this.show(this.index + 1)
+  next(event) {
+    if (this.dialog.open && !this.typing(event)) this.show(this.index + 1)
+  }
+
+  // In a field the arrow keys move through the word.
+  typing({ target }) {
+    return target.localName === "input"
   }
 
   show(index) {

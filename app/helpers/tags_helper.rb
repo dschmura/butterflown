@@ -25,6 +25,12 @@ module TagsHelper
     tag_target_heading(target)
   end
 
+  # The frame an item's tags stand in on the memory, and the box to change them opens in.
+  def tags_frame_id(target) = "tags-on-#{target.is_a?(Memory) ? 'memory' : target.id}"
+
+  # The community's words the box suggests: those the item doesn't carry already.
+  def tag_suggestions(tags, target) = tags.choices.map(&:name) - tags.on(target).map { |tagging| tagging.tag.name }
+
   # The community's words, after a first choice that picks none of them, so someone who means to type a new
   # one is never stuck with a word they chose.
   def tag_choices(tags) = [ Choice.new(id: "", name: t("workspaces.memories.tags.index.form.none")), *tags.choices ]

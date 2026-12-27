@@ -94,6 +94,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   # only opens a namespace is never a read.
   allowed_methods = {
     "app/helpers/tags_helper.rb" => {
+      tags_frame_id: "asks whether a tag's target is the memory already shown, to name its frame; reads nothing",
       tag_target_heading: "asks whether a tag's target is the memory already shown, to name it; reads nothing",
       tag_target_name: "asks whether a tag's target is the memory already shown, to name it in a sentence; reads nothing"
     },
