@@ -24,6 +24,8 @@ servers:
   web:
     hosts:
       - <%= deploy_host %>
+    options:
+      group-add: 10001   # the cells' group, which lets the app use their sockets
 
   # === TRAP for SQLite users ===
   # The job: role below runs a separate `bin/jobs` Solid Queue supervisor.
@@ -71,6 +73,9 @@ env:
   clear:
     # RAILS_HOST: app.yourdomain.com   # required; production refuses to boot without it
     RAILS_HOST: butterflown.com
+    # Uploads are opened only in the sandboxed cells under accessories: below (/docs/developer/hot-cell)
+    HOTCELL_ROOT: /run/hotcell
+    HOTCELL_GROUP: "10001"
     # Daily backups of the database and uploads, to a folder or a bucket: /docs/developer/backups
     BACKUP_PATH: /backups               # the folder mounted under volumes: below
 
@@ -137,6 +142,8 @@ aliases:
 volumes:
   - "butterflown_storage:/rails/storage"
   - "/srv/backups/butterflown:/backups"   # the BACKUP_PATH folder, writable by uid 1000
+  - "butterflown_hotcell_sockets:/run/hotcell/active_storage"
+  - "butterflown_hotcell_media_sockets:/run/hotcell/media"
 
 # Bridge fingerprinted assets, like JS and CSS, between versions to avoid
 # hitting 404 on in-flight requests. Combines all files from new and old
@@ -165,8 +172,42 @@ hooks_output:
 # Use a different ssh user than root
 ssh:
   user: deploy
-# Hot Cell (sandboxed image processing) is an accessory too, shipped off; its full block, the
-# group-add, volume and env lines, and the order to boot them in: /docs/developer/hot-cell.
+
+# The cells that open uploads: no network, no access to the app. Their images are loaded onto the host by hand, since
+# the local registry only serves the app's deploy; `bin/kamal deploy` never restarts them. /docs/developer/hot-cell
+accessories:
+  active_storage:
+    image: butterflown-hotcell:1.2.0-2
+    roles: [ web ]
+    network: none
+    volumes:
+      - butterflown_hotcell_sockets:/run/hotcell/cell
+    options:
+      cpus: 2
+      memory: 2g
+      memory-swap: 2g
+      read-only: true
+      tmpfs: /tmp:rw,nosuid,nodev,noexec,size=512m
+      cap-drop: ALL
+      security-opt: no-new-privileges:true
+      user: "10001:10001"
+      pids-limit: 512
+  media:
+    image: butterflown-hotcell-media:1.2.0-2
+    roles: [ web ]
+    network: none
+    volumes:
+      - butterflown_hotcell_media_sockets:/run/hotcell/cell
+    options:
+      cpus: 2
+      memory: 6g
+      memory-swap: 6g
+      read-only: true
+      tmpfs: /tmp:rw,nosuid,nodev,noexec,size=1280m
+      cap-drop: ALL
+      security-opt: no-new-privileges:true
+      user: "10001:10001"
+      pids-limit: 512
 
 # Use accessory services (secrets come from .kamal/secrets).
 # accessories:
