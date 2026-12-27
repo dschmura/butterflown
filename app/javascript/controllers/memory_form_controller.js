@@ -5,7 +5,7 @@ const stem = (name) => name.replace(/\.[^.]+$/, "")
 // The memory form's small helps: warning preview, several photos picked at once, and their descriptions asked for
 // while the browser still has the files. Without script one photo is added each save. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "photos", "photoTemplate", "addPhotos", "picker", "picked", "description"]
+  static targets = ["warning", "preview", "photos", "photoTemplate", "photoBox", "addPhotos", "picker", "picked", "description"]
   static values = { limit: Number, maxBytes: Number, words: Object }
 
   connect() {
@@ -15,7 +15,7 @@ export default class extends Controller {
   // Also after a refused save: it renders at the same address, so Turbo morphs the page, keeps this
   // controller connected, and puts back what the server drew.
   setUp() {
-    this.addPhotosTarget.hidden = false
+    this.photoBoxTarget.hidden = false
     this.newPhotos().forEach((block) => {
       if (this.fileOf(block)) this.showPhoto(block)
       else if (this.untouched(block)) block.remove()
@@ -49,17 +49,55 @@ export default class extends Controller {
   photosPicked(event) {
     const files = [...event.target.files]
     event.target.value = ""
+    this.takeAll(files)
+  }
+
+  // A photo let go anywhere on the page is taken: a browser would otherwise open it and leave the form.
+  dragPhotos(event) {
+    if (!this.dropsHere(event)) return
+
+    event.preventDefault()
+    this.photoBoxTarget.toggleAttribute("data-dragging", true)
+  }
+
+  dragLeft(event) {
+    if (!event.relatedTarget) this.photoBoxTarget.removeAttribute("data-dragging")
+  }
+
+  dropPhotos(event) {
+    this.photoBoxTarget.removeAttribute("data-dragging")
+    if (!this.dropsHere(event)) return
+
+    event.preventDefault()
+    this.takeAll([...event.dataTransfer.files])
+  }
+
+  // The writing box and a file field each take what is dropped on them.
+  dropsHere(event) {
+    return !event.defaultPrevented && event.dataTransfer?.types.includes("Files") &&
+      !event.target.closest?.("lexxy-editor, input[type=file]")
+  }
+
+  takeAll(files) {
     if (files.length === 0) return
 
-    const tooBig = files.filter((file) => file.size >= this.maxBytesValue)
-    const leftOut = files.filter((file) => !tooBig.includes(file)).filter((file) => !this.take(file))
-    const added = files.length - tooBig.length - leftOut.length
+    const photos = files.filter((file) => this.isPhoto(file))
+    const tooBig = photos.filter((file) => file.size >= this.maxBytesValue)
+    const leftOut = photos.filter((file) => !tooBig.includes(file)).filter((file) => !this.take(file))
+    const added = photos.length - tooBig.length - leftOut.length
     this.say([
       added > 0 && this.counted("added", added),
-      ...tooBig.map((file) => this.wordsValue.too_big.replace("%{name}", () => file.name)),
+      ...files.filter((file) => !photos.includes(file)).map((file) => this.named("not_a_photo", file)),
+      ...tooBig.map((file) => this.named("too_big", file)),
       leftOut.length > 0 && this.counted("left_out", leftOut.length)
     ])
     this.refresh()
+  }
+
+  // The chooser offers only photos; a drop can hold anything.
+  isPhoto(file) {
+    const accepted = this.pickerTarget.accept.split(",")
+    return accepted.includes(file.type) || accepted.some((kind) => kind.startsWith(".") && file.name.toLowerCase().endsWith(kind))
   }
 
   photoChosen(event) {
@@ -198,6 +236,10 @@ export default class extends Controller {
 
   counted(key, count) {
     return this.wordsValue[`${key}_${count === 1 ? "one" : "other"}`].replace("%{count}", count)
+  }
+
+  named(key, file) {
+    return this.wordsValue[key].replace("%{name}", () => file.name)
   }
 
   say(lines) {

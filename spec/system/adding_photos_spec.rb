@@ -8,6 +8,63 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
 
   def new_photos = all("[data-memory-new-photo]")
 
+  # As if dragged in from a folder on the computer.
+  def drop_on(selector, *files)
+    page.execute_script(<<~JS, selector, files)
+      const dropped = new DataTransfer()
+      arguments[1].forEach(([name, type]) => dropped.items.add(new File(["x"], name, { type })))
+      const target = document.querySelector(arguments[0])
+      window.dropsTaken = ["dragover", "drop"].map((name) =>
+        !target.dispatchEvent(new DragEvent(name, { bubbles: true, cancelable: true, dataTransfer: dropped })))
+    JS
+  end
+
+  it "opens a chooser that takes several, and says so beside the button" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    page.execute_script(<<~JS)
+      document.querySelector("[data-memory-form-target='picker']").addEventListener("click", (event) => {
+        event.preventDefault()
+        window.chooserTakesSeveral = event.target.multiple
+      })
+    JS
+
+    click_button form_text("add_photos")
+
+    expect(page.evaluate_script("window.chooserTakesSeveral")).to be(true)
+    expect(page).to have_text(form_text("photos_limit", count: 10))
+    expect(page).to have_text(form_text("photos_drag"))
+  end
+
+  it "takes several dragged in together, and leaves out what isn't a photo" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add_photos"))
+
+    drop_on("#memory-photos-heading", %w[pier.jpg image/jpeg], %w[notes.pdf application/pdf], [ "dock.HEIC", "" ])
+
+    expect(page).to have_css("[data-memory-new-photo]", count: 2)
+    expect(new_photos.map { |block| block.find("[data-photo-name]").text }).to eq(%w[pier.jpg dock.HEIC])
+    expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
+    expect(page).to have_text(form_text("photos_picked.not_a_photo", name: "notes.pdf"))
+  end
+
+  it "keeps the page when photos are dropped beside the box, and leaves the writing its own drops" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add_photos"))
+
+    drop_on("h1", %w[pier.jpg image/jpeg])
+
+    expect(page.evaluate_script("window.dropsTaken")).to eq([ true, true ])
+    expect(page).to have_css("[data-memory-new-photo]", count: 1)
+    drop_on("lexxy-editor", %w[dock.jpg image/jpeg])
+    expect(page).to have_css("[data-memory-new-photo]", count: 1)
+  end
+
   it "takes several at once, shows each one, and saves them undescribed on a memory for its author alone" do
     community = lakeside
     author = member_in(community)
