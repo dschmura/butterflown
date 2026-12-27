@@ -7,8 +7,9 @@ RSpec.describe "Code smell: memories are read through visible_to" do
   constants = %i[Memory MemoryResource MemoryAccess Mention MemoryLink ActionText]
   calls = %i[memories accesses mentions own_resources own_parts]
   # Projects have resources too, so `resources` counts only on a receiver named for a memory.
-  # The exit page is the other door; the rest here read through visible_to.
-  readers = %i[visible_to on_exit_page_of hidden_for reflections_for followable_by browse_for featuring]
+
+  # The exit page is the other door, and describe_for takes memories already read; the rest read through visible_to.
+  readers = %i[visible_to describe_for on_exit_page_of hidden_for reflections_for followable_by browse_for featuring]
 
   # Files that define the rule, or only build new memories. Reviewed; add with a reason.
   allowed = {
@@ -35,6 +36,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/views/workspaces/memories/_form.html.erb" => "the author's own form: their own parts, after MemoryPolicy#create? or #update?",
     "app/models/memory/reflecting.rb" => "the writer's own parts on a memory reached through visible_to, for their form; ReflectionPolicy guards it",
     "app/models/memory/composing.rb" => "the author's own resources and named people, for their form; MemoryPolicy#update? guards it",
+    "app/models/memory/described.rb" => "defines describe_for: which descriptions to withhold, asking MemoryResource.visible_to",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
     "app/models/memory/purging.rb" => "defines the purge of memories their author deleted; never shows",
     "app/jobs/deleted_memories_sweep_job.rb" => "calls the purge of memories their author deleted; never shows",
@@ -81,6 +83,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     Composing: "the rules of the author's form; its constants read nothing",
     Credit: "a name for a person; reads one membership",
     Feed: "builds feed cards from memories already read through visible_to",
+    Moment: "when a memory happened, from its text; reads nothing",
     Reading: "reads one memory's resources, comments, mentions and tags through visible_to",
     Reflecting: "the writer's own parts on a memory already read through visible_to; ReflectionPolicy guards it",
     Linking: "its constants set how far a chain is read and how many choices the picker offers",

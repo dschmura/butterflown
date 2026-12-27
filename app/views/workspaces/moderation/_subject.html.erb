@@ -20,6 +20,20 @@
         <div class="max-w-prose text-base text-text-heading" data-subject-comment><%= about.words %></div>
       <% else %>
         <% parts = about.is_a?(Memory) ? about.resources.where(contributor_id: about.author_id).order(:id) : [ about ] %>
+        <% if about.is_a?(Memory) && about.described? %>
+          <% label = parts.filter_map(&:content_warning).first %>
+          <% description = render("workspaces/memories/description", description: about.description) %>
+          <% if label %>
+            <details class="rounded-md border border-border" data-content-warning>
+              <summary class="flex min-h-input cursor-pointer items-center px-4 text-sm font-medium text-text-heading focus-ring">
+                <%= t("workspaces.memories.content_warning_open", label: label) %>
+              </summary>
+              <div class="px-4 pb-4"><%= description %></div>
+            </details>
+          <% else %>
+            <%= description %>
+          <% end %>
+        <% end %>
         <% parts.each do |part| %>
           <% content = capture do %>
             <% if part.kind_photo? %>

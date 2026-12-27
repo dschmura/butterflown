@@ -1,0 +1,7 @@
+<%# locals: (description:, class: nil) -%>
+<%# When a memory happened and where, as its author gave them; nothing for one with neither. %>
+<% if description&.happened || description&.place %>
+  <p class="<%= token_list("text-base text-text-body", local_assigns[:class]) %>" data-memory-when-where>
+    <% if description.happened %><span class="sr-only"><%= t("workspaces.memories.when_spoken") %> </span><%= description.happened %><% end %><% if description.happened && description.place %> <span aria-hidden="true">·</span> <% end %><% if description.place %><span class="sr-only"><%= t("workspaces.memories.where_spoken") %> </span><%= description.place %><% end %>
+  </p>
+<% end %>

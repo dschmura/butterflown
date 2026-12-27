@@ -2,7 +2,7 @@ class Memory
   # One page of a community's feed as one viewer sees it: each memory with the author's own words and photo
   # that viewer may see, and how many reflections and comments it has. See /docs/developer/screens.
   class Feed
-    Entry = Data.define(:memory, :words, :photo, :warning, :reflection_count, :comment_count)
+    Entry = Data.define(:memory, :description, :words, :photo, :warning, :reflection_count, :comment_count)
 
     def initialize(page, viewer:)
       @page = page
@@ -20,12 +20,14 @@ class Memory
     def entry_for(memory)
       own = author_parts.fetch(memory.id, [])
       shown = [ own.find(&:kind_written_reflection?), own.find(&:ready_to_serve?) ]
-      Entry.new(memory: memory, words: shown.first, photo: shown.last,
+      Entry.new(memory: memory, description: descriptions[memory.id], words: shown.first, photo: shown.last,
         warning: shown.compact.filter_map(&:content_warning).first,
         reflection_count: reflection_counts.fetch(memory.id, 0), comment_count: comment_counts.fetch(memory.id, 0))
     end
 
     def ids = @page.map(&:id)
+
+    def descriptions = @descriptions ||= Memory.describe_for(@viewer, @page.to_a)
 
     def author_parts
       @author_parts ||= begin

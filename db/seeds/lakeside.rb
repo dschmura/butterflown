@@ -59,7 +59,8 @@ module LakesideSeeds
 
     frozen_lake = post(community, ana, "community", "The winter the lake froze solid, we walked all the way to the island. " \
       "Mr. Hale made us go in pairs and count off every ten minutes. I had never heard the ice sing before.",
-      photo: { alt_text: "A frozen lake under a pale winter sky, the far shore a dark line of pines", body: "From the boathouse steps" })
+      photo: { alt_text: "A frozen lake under a pale winter sky, the far shore a dark line of pines", body: "From the boathouse steps" },
+      title: "The winter the lake froze", happened: "1987-24~", place: "The boathouse")
     fog = frozen_lake.add_reflection(by: ben, body: "I was one of the pairs. What I remember is the fog coming off the ice " \
       "on the way back, and how quiet everyone got.")
     Comment.create!(commentable: frozen_lake, author: cleo, body: "I'd forgotten the counting off. Thank you for this.")

@@ -10,8 +10,8 @@ Rails.application.config.filter_parameters += [
   # Free text written to the author or the admins: a removal request's or flag's reason, an author's note, a block
   # report's note. Named here, since encryption filters an attribute only once its model has loaded.
   :reason, /\Anote\z/,
-  # What a member writes into a memory (its words, a caption), and who they share it with; matched at any depth.
-  :words, :alt_text, :taken_on, :place, :content_warning, :person_ids,
+  # What a member writes into a memory (its title, when and where, its words, a caption), and who they share it with; matched at any depth.
+  "memory.title", :moment_attributes, :words, :alt_text, :taken_on, :place, :content_warning, :person_ids,
   # Who a member mentions: a person, or a typed name for someone who isn't a member.
   :mentioned_user_id, :typed_name,
   # Joining: who an admin invites, the years a member was there, the admins' welcome and invitation message.

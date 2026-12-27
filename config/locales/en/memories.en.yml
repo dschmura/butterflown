@@ -39,8 +39,13 @@ en:
       memory:
         anonymous: "Post anonymously"
         author: "Author"
+        place: "Where"
+        title: "Title"
         person_ids: "The people you share it with"
         visibility: "Who can see it"
+      memory/moment:
+        day: "Day"
+        year: "Year"
       memory/own_resources: &memory_parts
         alt_text: "The photo's description"
         body: "Your words"

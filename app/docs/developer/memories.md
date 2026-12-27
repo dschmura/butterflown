@@ -34,6 +34,15 @@ An anonymous memory still records its author, because admins can reveal one.
 
 The audience values avoid `private`, which would collide with Ruby's `Module#private` as an enum scope. Each choice is checked in the model and by a database constraint.
 
+## Title, when and where
+
+An author may give the whole memory a title, when it happened and where (`Memory::Described`). All three are optional and encrypted. They are apart from a photo's own when and where, which show only if its author ticks them.
+
+- **When is as exact as the author knows:** a day, a month, a season or a year, perhaps only around then. `Memory::Moment` keeps it in the `happened` column as one short text in the Extended Date/Time Format: `1987-02-14`, `1987-02`, `1987-24` (winter), `1987`, with `~` for "around". So it can be put in order later, though not by the database, since the column is encrypted. A month or season with no year is refused; a year with the month left open keeps the year.
+- **Who sees them.** They belong to no part, so hiding a part wouldn't hide them. `Memory.describe_for(viewer, memories)` gives them only to someone who sees every part the author made: once moderation hides the author's words, or the viewer hides them for themselves, the title goes too. Every page and the search read them through it, except a former member's own page and the admins' view of a flagged memory.
+- **A content warning covers them**, on the card and on the page, as it covers the words.
+- **Keeping a reflection** as your own memory never brings the original's.
+
 ## Resources
 
 `MemoryResource` is named apart from the template's `Resource`, which belongs to exactly one project. A written reflection needs words and carries no image; a photo needs an image (the app's `IMAGE_CONTENT_TYPES`, under 20 MB) and may carry a caption in the same column. A content warning is a short label of 60 characters or fewer.
@@ -119,7 +128,7 @@ A reflection is a memory attached to another memory, so when the original goes, 
 
 The reflection itself stays with the original and goes when the original is destroyed, so for a deleted original the offer lasts until [the purge](#when-a-memory-is-deleted), 90 days after the deletion. A memory already kept stays: it is a memory of its own.
 
-Not yet built from the spec's data model: video, audio and document resources; the image fingerprint behind duplicate detection; a memory's date or era, place and topics.
+Not yet built from the spec's data model: video, audio and document resources; the image fingerprint behind duplicate detection; a memory's topics.
 
 ## Linked memories
 

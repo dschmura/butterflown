@@ -1,0 +1,194 @@
+require "rails_helper"
+
+RSpec.describe "A memory's title, when and where", type: :request, community_members: true, taking_part: true do
+  def form(**memory)
+    { memory: { visibility: "community", person_ids: [ "" ], **memory,
+                own_resources_attributes: { "0" => { kind: "written_reflection", words: "<p>Out on the ice.</p>" } } } }
+  end
+
+  def card = parsed_page.at_css("[data-memory-card]")
+
+  def newest_in(community) = community.memories.order(:id).last
+
+  describe "the form" do
+    it "asks for them, all optional, with when and where closed until wanted" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      get new_workspace_memory_path(community)
+
+      expect(parsed_page.at_css("label[for=memory_title]").text.strip).to eq(form_text("title_label"))
+      expect(parsed_page.css("[data-memory-row]").map { |row| row["data-memory-row"] }).to eq(%w[when where follows warning replies])
+      expect(parsed_page.css("[data-memory-row][open]")).to be_empty
+      expect(parsed_page.at_css("[name='memory[moment_attributes][precision]'][checked]")["value"]).to eq("year")
+    end
+
+    it "saves them, and shows them again to be changed" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      post workspace_memories_path(community), params: form(title: "Winter Carnival", place: "The pond",
+        moment_attributes: { precision: "season", season: "winter", month: "", day: "", year: "1987", around: "1" })
+      get edit_workspace_memory_path(community, newest_in(community))
+
+      expect(newest_in(community)).to have_attributes(title: "Winter Carnival", happened: "1987-24~", place: "The pond")
+      expect(parsed_page.css("[data-memory-row][open]").map { |row| row["data-memory-row"] }).to eq(%w[when where])
+      expect(parsed_page.at_css("#memory_title")["value"]).to eq("Winter Carnival")
+      expect(parsed_page.at_css("#memory_moment_attributes_season option[selected]")["value"]).to eq("winter")
+      expect(parsed_page.at_css("#memory_moment_attributes_year")["value"]).to eq("1987")
+      expect(parsed_page.at_css("#memory_moment_attributes_around")["checked"]).to be_present
+    end
+
+    it "needs neither: a memory without them saves as before" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      post workspace_memories_path(community), params: form(title: "", place: "", moment_attributes: { precision: "year", year: "", around: "0" })
+
+      expect(response).to redirect_to(workspace_memory_path(community, newest_in(community)))
+      expect(newest_in(community)).to have_attributes(title: nil, happened: nil, place: nil)
+    end
+
+    it "gives back a year it can't take, with the row open and the summary leading to it" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      post workspace_memories_path(community), params: form(moment_attributes: { precision: "year", year: "87" })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(parsed_page.at_css("[data-memory-row=when]")["open"]).to be_present
+      expect(parsed_page.at_css("#memory_moment_attributes_year").to_h).to include("value" => "87", "aria-invalid" => "true")
+      expect(parsed_page.css("a[href='#memory_moment_attributes_year']").map(&:text)).to eq([ "Year needs four digits, like 1987" ])
+    end
+
+    it "keeps what is typed out of the log" do
+      filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+      sent = { "memory" => { "title" => "Winter Carnival", "place" => "The pond", "moment_attributes" => { "year" => "1987" } },
+               "project" => { "title" => "Reunion" } }
+
+      expect(filter.filter(sent)).to eq("memory" => { "title" => "[FILTERED]", "place" => "[FILTERED]", "moment_attributes" => "[FILTERED]" },
+        "project" => { "title" => "Reunion" })
+    end
+  end
+
+  describe "the page and the card" do
+    it "lead with the title, still say whose it is, and give when and where" do
+      community = lakeside
+      memory = carnival(community, person_in(community, "Ana", "Ruiz"))
+      sign_in(member_in(community))
+
+      get workspace_memory_path(community, memory)
+
+      expect(parsed_page.at_css("h1").text.strip).to eq("Winter Carnival")
+      expect(parsed_page.title).to start_with("Winter Carnival")
+      expect(parsed_page.at_css("article header").text).to include(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
+      expect(parsed_page.at_css("[data-memory-when-where]").text.squish).to include("Winter 1987").and include("The pond")
+
+      get workspace_path(community)
+
+      expect(card.at_css("h3").text.strip).to eq("Winter Carnival")
+      expect(card.text).to include("Ana Ruiz")
+      expect(card.at_css("[data-memory-when-where]").text.squish).to include("Winter 1987").and include("The pond")
+    end
+
+    it "read as they did for a memory with none" do
+      community = lakeside
+      memory = community_memory(community, person_in(community, "Ana", "Ruiz"))
+      sign_in(member_in(community))
+
+      get workspace_memory_path(community, memory)
+
+      expect(parsed_page.at_css("h1").text.strip).to eq(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
+      expect(parsed_page.at_css("[data-memory-when-where]")).to be_nil
+
+      get workspace_path(community)
+
+      expect(card.at_css("h3").text.strip).to eq("Ana Ruiz")
+      expect(card.at_css("[data-memory-when-where]")).to be_nil
+    end
+
+    it "keep them behind a content warning, like the words" do
+      community = lakeside
+      memory = carnival(community, member_in(community), content_warning: "Grief")
+      sign_in(member_in(community))
+
+      get workspace_memory_path(community, memory)
+
+      expect(parsed_page.at_css("details[data-content-warning]").text).to include("Winter Carnival").and include("The pond")
+      parsed_page.css("details[data-content-warning]").remove
+      expect(response.parsed_body.title).not_to include("Winter Carnival")
+      expect(parsed_page.at_css("h1").text).not_to include("Winter Carnival")
+
+      get workspace_path(community)
+
+      expect(card.text).not_to include("Winter Carnival")
+      expect(card.text).not_to include("The pond")
+    end
+
+    it "keep them behind the fold for someone who blocked the author" do
+      community = lakeside
+      author = member_in(community)
+      viewer = member_in(community)
+      memory = carnival(community, author)
+      Block.create!(workspace: community, blocker: viewer, blocked: author)
+      sign_in(viewer)
+
+      get workspace_memory_path(community, memory)
+
+      expect(parsed_page.at_css("h1").text).not_to include("Winter Carnival")
+      expect(parsed_page.title).not_to include("Winter Carnival")
+      expect(parsed_page.at_css("[data-memory-body] details").text).to include("Winter Carnival")
+    end
+
+    it "say nothing of them once moderation hides the author's words" do
+      community = lakeside
+      memory = carnival(community, member_in(community))
+      memory.resources.first.hide!
+      sign_in(member_in(community))
+
+      get workspace_memory_path(community, memory)
+      page = response.body
+      get workspace_path(community)
+
+      expect([ page, response.body ]).to all(satisfy { |body| body.exclude?("Winter Carnival") && body.exclude?("The pond") })
+    end
+  end
+
+  describe "where a memory is named" do
+    it "goes by its title on My Butterflown and when choosing what a memory follows" do
+      community = lakeside
+      author = member_in(community)
+      memory = carnival(community, author)
+      sign_in(author)
+
+      get home_path
+      expect(parsed_page.at_css("[data-home-memory='#{memory.id}']").text).to include("Winter Carnival")
+
+      get new_workspace_memory_path(community)
+      expect(parsed_page.at_css("#memory_follows_memory_id option[value='#{memory.id}']").text).to include("Winter Carnival")
+    end
+
+    it "goes with its author when they leave, on their page and in their download" do
+      community = lakeside
+      author = member_in(community)
+      carnival(community, author)
+      community.memberships.find_by(user: author).leave!
+      sign_in(author)
+
+      pages = [ exit_path(community), exit_download_path(community) ].map { |path| get(path) && response.body }
+
+      expect(pages).to all(include("Winter Carnival").and(include("Winter 1987")).and(include("The pond")))
+    end
+
+    it "is there for the admins when the memory is flagged" do
+      community = lakeside
+      memory = carnival(community, member_in(community))
+      flag = Flag.create!(flaggable: memory, flagger: member_in(community), reason: "It mocks a teacher by name.")
+      sign_in(member_in(community, :admin))
+
+      get workspace_moderation_flag_path(community, flag)
+
+      expect(parsed_page.at_css("[data-item-subject]").text).to include("Winter Carnival").and include("The pond")
+    end
+  end
+end

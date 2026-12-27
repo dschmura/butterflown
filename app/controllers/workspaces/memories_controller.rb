@@ -92,7 +92,8 @@ module Workspaces
 
     # Never the author, the community, or anything moderation or deletion sets; anonymous only where allowed.
     def memory_attributes
-      permitted = memory_params.permit(:visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule, :follows_memory_id, person_ids: [])
+      permitted = memory_params.permit(:title, :place, :visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule,
+        :follows_memory_id, person_ids: [], moment_attributes: %i[precision day month season year around])
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
       permitted.to_h.symbolize_keys
     end

@@ -22,6 +22,11 @@
     <% page.memories.each do |memory| %>
       <article>
         <p class="meta"><%= l(viewer_day(memory.created_at), format: :long) %> · <%= t("exits.show.audience.#{memory.visibility}") %><%= " · #{t('exits.show.anonymous')}" if memory.anonymous? %></p>
+        <% if (description = memory.description) %>
+          <%= tag.h3 description.title if description.title %>
+          <% when_and_where = [ description.happened, description.place ].compact %>
+          <%= tag.p when_and_where.join(" · "), class: "meta" if when_and_where.any? %>
+        <% end %>
         <%= render "exits/downloads/parts", parts: page.parts_on(memory.id) %>
       </article>
     <% end %>

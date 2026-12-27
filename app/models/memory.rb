@@ -10,6 +10,7 @@ class Memory < ApplicationRecord
   include Taggable
   include Browsing
   include Composing
+  include Described
   include SeenThrough
   include Linking
 

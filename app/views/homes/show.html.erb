@@ -38,7 +38,7 @@
                   <li class="rounded-lg border border-border bg-surface-raised p-4" data-home-memory="<%= entry.memory.id %>">
                     <p class="text-sm text-text-body"><%= posted_on(entry.memory) %></p>
                     <p class="mt-2 font-serif text-base text-text-heading">
-                      <%= entry.words ? truncate(entry.words.body, length: 160, separator: " ") : (entry.photo ? photo_alt(entry.photo) : t(".untitled")) %>
+                      <%= entry.description&.title || (entry.words ? truncate(entry.words.body, length: 160, separator: " ") : (entry.photo ? photo_alt(entry.photo) : t(".untitled"))) %>
                     </p>
                     <div class="mt-2 flex flex-wrap gap-x-2">
                       <%= link_to t(".open"), workspace_memory_path(community, entry.memory), class: link %>

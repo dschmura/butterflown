@@ -22,7 +22,7 @@
       scope: :memory, multipart: true,
       id: "memory-draft-form",
       data: { controller: "memory-form memory-audience form-draft", **memory_audience_data(memory), form_draft_storage_value: "session", form_draft_key_value: draft_key,
-              action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
+              action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged change->memory-form#showFilledIn turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_words_value: t("workspaces.memories.form.photos_picked"), memory_form_max_bytes_value: MemoryResource::Photo::MAX_BYTES },
       class: "group/form space-y-8 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
   <%= render "shared/form_draft_notice" %>
@@ -88,6 +88,8 @@
   <div class="@container">
     <div class="grid gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:items-start">
       <div class="min-w-0 space-y-10">
+        <%= f.text_field :title, label: t("workspaces.memories.form.title_label"), maxlength: 120, autocomplete: "off", class: "font-serif text-xl",
+              data: { form_draft_content: "" } %>
         <div class="[&_[data-slot=label]]:font-serif [&_[data-slot=label]]:text-2xl [&_[data-slot=label]]:font-normal">
           <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
             <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
@@ -103,6 +105,17 @@
       <div class="min-w-0 space-y-6">
         <section aria-labelledby="memory-details-heading" class="<%= card %>" data-memory-follows>
           <h2 id="memory-details-heading" class="<%= card_heading %>"><%= t("workspaces.memories.form.details_heading") %></h2>
+          <%= tag.details open: memory.moment.present? || memory.moment.errors.any?, class: "group/row", data: { memory_row: "when" } do %>
+            <summary class="<%= summary %>"><%= t("workspaces.memories.form.when.heading") %><%= icon :chevron_down, size: :sm, class: chevron %></summary>
+            <div class="px-4 pt-2 pb-4"><%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment %></div>
+          <% end %>
+          <%= tag.details open: memory.place.present? || memory.errors.include?(:place), class: "group/row", data: { memory_row: "where" } do %>
+            <summary class="<%= summary %>"><%= t("workspaces.memories.form.where.heading") %><%= icon :chevron_down, size: :sm, class: chevron %></summary>
+            <div class="px-4 pt-2 pb-4">
+              <%= f.text_field :place, label: t("workspaces.memories.form.where.label"), help: t("workspaces.memories.form.where.hint"), maxlength: 200,
+                    autocomplete: "off", data: { form_draft_content: "" } %>
+            </div>
+          <% end %>
           <%= tag.details open: memory.follows_memory_id.present? || memory.errors.include?(:follows_memory_id), class: "group/row", data: { memory_row: "follows" } do %>
             <summary class="<%= summary %>"><%= t("workspaces.memories.form.follows.heading") %><%= icon :chevron_down, size: :sm, class: chevron %></summary>
             <div class="px-4 pt-2 pb-4">

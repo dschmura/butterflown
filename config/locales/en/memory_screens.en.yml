@@ -4,6 +4,19 @@ en:
       anonymous: "A community member"
       former_member: "A former member"
       former_member_named: "%{name} (former member)"
+    moment:
+      around: "Around %{date}"
+      seasons:
+        spring: "Spring"
+        summer: "Summer"
+        autumn: "Autumn"
+        winter: "Winter"
+      seasons_within:
+        spring: "spring"
+        summer: "summer"
+        autumn: "autumn"
+        winter: "winter"
+      within: "%{period} %{year}"
     photo_numbered: "Photo %{number}"
     photo_numbered_undescribed: "Photo %{number}, not described yet"
     photo_undescribed: "A photo, not described yet"
@@ -113,6 +126,25 @@ en:
         share_details_label: "Show when and where with the photo"
         taken_on_hint: "Like “Spring 1998”."
         taken_on_label: "When"
+        title_label: "Title (optional)"
+        when:
+          around: "Around then, I’m not sure"
+          day: "Day"
+          heading: "When"
+          month: "Month"
+          not_sure: "Not sure"
+          precision: "How exactly do you know?"
+          precisions:
+            day: "Day"
+            month: "Month"
+            season: "Season"
+            year: "Year"
+          season: "Season"
+          year: "Year"
+        where:
+          heading: "Where"
+          hint: "Like “The boathouse”, or a town."
+          label: "Where it happened"
         viewers_heading: "For the people who’ll see it"
         viewers_later: "When you share it, you can also add a content warning and choose who can reply."
         visibility:
@@ -155,6 +187,8 @@ en:
       read_context: " from %{credit}, %{date}"
       read_warning: ", content warning: %{label}"
       reflection_comments: "Comments on this reflection"
+      when_spoken: "When:"
+      where_spoken: "Where:"
       with: "With %{names}"
       index:
         empty: "Nothing has been shared here yet. When someone shares a memory, it will appear here."
@@ -180,6 +214,7 @@ en:
         reflections: "Reflections"
         reflections_lede: "Other people’s own memories of the same moment. Each stands beside the memory, not over it."
         title: "A memory from %{credit} – %{community}"
+        title_named: "%{title}, a memory from %{credit} – %{community}"
       update:
         saved: "Your changes are saved."
   homes:

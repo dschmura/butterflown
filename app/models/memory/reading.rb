@@ -13,6 +13,13 @@ class Memory
 
     def author_parts = resources.reject(&:perspective?)
 
+    # Its title, when and where, for a viewer who may have them.
+    def description
+      return @description if defined?(@description)
+
+      @description = Memory.describe_for(@viewer, [ memory ])[memory.id]
+    end
+
     def reflections
       resources.select(&:reflection?).map do |resource|
         photos = resources.select { |photo| photo.kind_photo? && photo.contributor_id == resource.contributor_id }

@@ -10,6 +10,11 @@ module TakingPartHelpers
       visibility: "community", **attrs).tap(&:save!)
   end
 
+  # A community memory with everything an author may say about the whole of it.
+  def carnival(community, author, **attrs)
+    community_memory(community, author, title: "Winter Carnival", happened: "1987-24", place: "The pond", **attrs)
+  end
+
   # A memory only its author can see: a draft, which leaving holds for 90 days.
   def private_memory(community, author, body: "A draft.")
     community.post_memory(author: author, resources: [ { kind: "written_reflection", body: body } ], visibility: "only_me").tap(&:save!)
