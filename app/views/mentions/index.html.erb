@@ -25,7 +25,7 @@
           <% memory = resource.memory %>
           <% community = memory.workspace %>
           <% hidden = @hidden_memories.include?(memory.id) || @hidden_parts.include?(resource.id) %>
-          <% item = t(".item", credit: credit_label(memory.credit), date: l(memory.created_at.to_date, format: :long), community: community.name) %>
+          <% item = t(".item", credit: credit_label(memory.credit), date: l(viewer_day(memory.created_at), format: :long), community: community.name) %>
           <li class="rounded-lg border border-border bg-surface-raised p-4" data-mention="<%= mention.id %>">
             <p class="text-sm text-text-body"><%= community.name %> · <%= posted_on(memory) %></p>
             <p class="mt-1 text-base text-text-heading"><%= t(".in_memory", credit: credit_label(memory.credit)) %></p>

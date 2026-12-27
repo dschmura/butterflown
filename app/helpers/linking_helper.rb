@@ -44,6 +44,6 @@ module LinkingHelper
     photo = parts.find(&:kind_photo?)
     key, text = words ? [ "choice", words ] : [ "photo_choice", (photo_alt(photo) if photo) ]
     t("workspaces.memories.form.follows.#{key}", credit: credit_label(memory.credit),
-      date: l(memory.created_at.to_date, format: :long), words: text.to_s.truncate(70, separator: " "))
+      date: l(viewer_day(memory.created_at), format: :long), words: text.to_s.truncate(70, separator: " "))
   end
 end

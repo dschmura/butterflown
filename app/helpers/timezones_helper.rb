@@ -28,6 +28,12 @@ module TimezonesHelper
     "Indian"   => "Indian/"
   }.freeze
 
+  # The signed-in reader's zone, kept from their browser; UserPreferences#time_zone owns the fallback.
+  def viewer_time_zone = Current.user&.preferences&.time_zone || Time.zone
+
+  # The day a time falls on for the reader. Times are kept in UTC, whose day turns over in the American evening.
+  def viewer_day(time) = time.in_time_zone(viewer_time_zone).to_date
+
   def timezone_options_for_select
     all_zones = TZInfo::Timezone.all_identifiers.sort
     common_set = COMMON_US_ZONES.to_set

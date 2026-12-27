@@ -16,7 +16,7 @@
         <span class="text-sm text-text-muted">
           <%= t("workspaces.projects.resources.show.created_by", name: @resource.created_by.full_name) %>
           &middot; <%# erblint:disable HardCodedString - presentational glyph, not language (#498) %>
-          <%= l @resource.created_at.to_date %>
+          <%= l viewer_day(@resource.created_at) %>
         </span>
       </div>
     </div>

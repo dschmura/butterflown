@@ -15,7 +15,7 @@
           tabindex: ("-1" if flash[:notice]), autofocus: (true if flash[:notice]), data: { record_heading: true } %>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-place>
       <% if @membership.kept? %>
-        <%= t(".here", role: @membership.role&.name, date: l(@membership.created_at.to_date, format: :long)) %>
+        <%= t(".here", role: @membership.role&.name, date: l(viewer_day(@membership.created_at), format: :long)) %>
       <% elsif @membership.departure_removed_for_cause? %>
         <%= t(".removed_for_cause") %>
       <% elsif @membership.departure_left? %>
@@ -52,21 +52,21 @@
       <ul role="list" class="<%= moderation_list_classes %>">
         <% flags.each do |flag| %>
           <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4" data-history-flag>
-            <%= link_to t(".flag", date: l(flag.created_at.to_date, format: :long)), workspace_moderation_flag_path(@workspace, flag),
+            <%= link_to t(".flag", date: l(viewer_day(flag.created_at), format: :long)), workspace_moderation_flag_path(@workspace, flag),
                   class: quiet_link_classes(flush: true) %>
             <%= status_pill item_state(flag) %>
           </li>
         <% end %>
         <% requests.each do |request| %>
           <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4" data-history-request>
-            <%= link_to t(".request", date: l(request.created_at.to_date, format: :long)), workspace_moderation_removal_request_path(@workspace, request),
+            <%= link_to t(".request", date: l(viewer_day(request.created_at), format: :long)), workspace_moderation_removal_request_path(@workspace, request),
                   class: quiet_link_classes(flush: true) %>
             <%= status_pill item_state(request) %>
           </li>
         <% end %>
         <% reports.each do |report| %>
           <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4" data-history-report>
-            <%= link_to t(".report", date: l(report.created_at.to_date, format: :long), reason: t("workspaces.people.block_reports.new.reasons.#{report.reason}")),
+            <%= link_to t(".report", date: l(viewer_day(report.created_at), format: :long), reason: t("workspaces.people.block_reports.new.reasons.#{report.reason}")),
                   workspace_moderation_block_report_path(@workspace, report), class: quiet_link_classes(flush: true) %>
             <%= status_pill item_state(report) %>
           </li>

@@ -12,6 +12,8 @@ RSpec.describe "Moderating", type: :system, community_members: true, taking_part
     memory = community_memory(community, ana, body: "The regatta, the year it rained.")
 
     flag = flag_on(memory, by: ben)
+    # Kept, so the browser's own zone isn't taken and the day below is the same at any hour.
+    (pat.preferences || pat.create_preferences!).update!(timezone: "UTC")
     sign_in_via_form(pat)
     visit workspace_path(community)
 

@@ -66,7 +66,7 @@ module TakingPartHelper
   # What an action acts on, for its accessible name: whose memory, reflection or comment, and from when.
   def item_name(record)
     kind = { "Comment" => "comment", "MemoryResource" => "reflection" }.fetch(record.class.name, "memory")
-    t("workspaces.memories.actions.item.#{kind}", credit: credit_label(record.credit), date: l(record.created_at.to_date, format: :long))
+    t("workspaces.memories.actions.item.#{kind}", credit: credit_label(record.credit), date: l(viewer_day(record.created_at), format: :long))
   end
 
   # Asked by the action row and by the composer; answered once per item on the page.

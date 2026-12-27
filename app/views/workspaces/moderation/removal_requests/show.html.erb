@@ -16,9 +16,9 @@
     </h1>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body">
       <% if request_item.open? %>
-        <%= t(".asked", date: l(request_item.created_at.to_date, format: :long)) %> <%= clock_words(request_item) %>.
+        <%= t(".asked", date: l(viewer_day(request_item.created_at), format: :long)) %> <%= clock_words(request_item) %>.
       <% else %>
-        <%= t(".asked_on", date: l(request_item.created_at.to_date, format: :long)) %>
+        <%= t(".asked_on", date: l(viewer_day(request_item.created_at), format: :long)) %>
       <% end %>
     </p>
     <%= render "workspaces/moderation/status", item: request_item %>
@@ -41,8 +41,8 @@
       <h2 id="item-history" class="text-xl font-medium text-text-heading"><%= t(".history_heading") %></h2>
       <p class="mt-2 max-w-prose text-base text-text-body">
         <%= history.answer == "kept" ?
-              t(".history_kept", asked: l(history.asked_at.to_date, format: :long), answered: l(history.answered_at.to_date, format: :long)) :
-              t(".history_silent", asked: l(history.asked_at.to_date, format: :long)) %>
+              t(".history_kept", asked: l(viewer_day(history.asked_at), format: :long), answered: l(viewer_day(history.answered_at), format: :long)) :
+              t(".history_silent", asked: l(viewer_day(history.asked_at), format: :long)) %>
       </p>
       <% if history.note.present? %>
         <p class="mt-2 max-w-prose text-base text-text-heading"><%= t(".history_note", note: history.note) %></p>
@@ -52,8 +52,8 @@
 
   <% if request_item.relayed_at %>
     <p class="mt-6 max-w-prose text-base text-text-body" data-relayed>
-      <%= request_item.awaiting_relayed_answer? ? t(".relayed_waiting", date: l(request_item.relayed_at.to_date, format: :long)) :
-            t(".relayed", date: l(request_item.relayed_at.to_date, format: :long)) %>
+      <%= request_item.awaiting_relayed_answer? ? t(".relayed_waiting", date: l(viewer_day(request_item.relayed_at), format: :long)) :
+            t(".relayed", date: l(viewer_day(request_item.relayed_at), format: :long)) %>
     </p>
   <% end %>
 

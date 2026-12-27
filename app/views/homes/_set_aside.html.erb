@@ -13,7 +13,7 @@
       <ol role="list" class="mt-4 space-y-3">
         <% mine.your_requests.each do |request| %>
           <li class="<%= item %>" data-home-request="<%= request.id %>">
-            <p class="text-sm text-text-body"><%= t(".requests.item", community: request.workspace.name, date: l(request.created_at.to_date, format: :long)) %></p>
+            <p class="text-sm text-text-body"><%= t(".requests.item", community: request.workspace.name, date: l(viewer_day(request.created_at), format: :long)) %></p>
             <p class="mt-1 text-base text-text-heading"><%= removal_request_status(request) %></p>
             <%= link_to t(".requests.open"), workspace_removal_request_path(request.workspace, request), class: "-ms-2 #{link}" %>
           </li>

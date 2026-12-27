@@ -27,7 +27,7 @@ module MemoriesHelper
   end
 
   def posted_on(record)
-    time_tag record.created_at, l(record.created_at.to_date, format: :long)
+    time_tag record.created_at, l(viewer_day(record.created_at), format: :long)
   end
 
   # A memory's or a reflection's form summary: each error once, in plain words, linked to its field, a part's
