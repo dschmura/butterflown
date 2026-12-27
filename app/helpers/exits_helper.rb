@@ -24,6 +24,6 @@ module ExitsHelper
     words = parts.find(&:kind_written_reflection?)&.body.to_s.squish
     return t("exits.show.item_named", opening: words.truncate(48, separator: " ")) if words.present?
 
-    t("exits.show.item_dated", date: l(created_at.to_date, format: :long))
+    t("exits.show.item_dated", date: l(viewer_day(created_at), format: :long))
   end
 end

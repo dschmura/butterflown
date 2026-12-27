@@ -1,7 +1,7 @@
 module RemovalRequestsHelper
   # Where a request stands, in a sentence for the person who made it; the deadline in words, never a countdown.
   def removal_request_status(request)
-    date = l(request.due_at.to_date, format: :long)
+    date = l(viewer_day(request.due_at), format: :long)
     key = if request.open?
       request.to_author? ? "waiting_for_author" : "with_admins"
     elsif request.outcome_kept?

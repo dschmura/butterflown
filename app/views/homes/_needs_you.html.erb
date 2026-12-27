@@ -22,7 +22,7 @@
             <li class="<%= item %>" data-home-request="<%= request.id %>">
               <p class="text-base text-text-heading"><%= t(".asked.item", community: request.workspace.name) %></p>
               <p class="mt-1 text-base text-text-body">
-                <%= request.to_author? ? t(".asked.by", date: l(request.due_at.to_date, format: :long)) : t(".asked.relayed") %>
+                <%= request.to_author? ? t(".asked.by", date: l(viewer_day(request.due_at), format: :long)) : t(".asked.relayed") %>
               </p>
               <%= link_to workspace_removal_request_path(request.workspace, request), class: link do %>
                 <%= t(".asked.answer") %><span class="sr-only"> <%= t("homes.needs_you.asked_context", community: request.workspace.name) %></span>
@@ -43,7 +43,7 @@
               <p class="text-sm text-text-body"><%= t(".keep.item", community: reflection.memory.workspace.name) %> · <%= posted_on(reflection) %></p>
               <p class="mt-2 font-serif text-base text-text-heading"><%= truncate(reflection.body, length: 160, separator: " ") %></p>
               <%= link_to new_workspace_memory_resource_keeping_path(reflection.memory.workspace, reflection), class: link do %>
-                <%= t(".keep.action") %><span class="sr-only"> <%= t("homes.needs_you.keep_context", community: reflection.memory.workspace.name, date: l(reflection.created_at.to_date, format: :long)) %></span>
+                <%= t(".keep.action") %><span class="sr-only"> <%= t("homes.needs_you.keep_context", community: reflection.memory.workspace.name, date: l(viewer_day(reflection.created_at), format: :long)) %></span>
               <% end %>
             </li>
           <% end %>

@@ -41,7 +41,7 @@
           <% page.memories.each do |memory| %>
             <li class="py-4" data-exit-memory="<%= memory.id %>">
               <p class="text-sm text-text-muted">
-                <%= l(memory.created_at.to_date, format: :long) %> · <%= t("exits.show.audience.#{memory.visibility}") %><%= " · #{t('.anonymous')}" if memory.anonymous? %>
+                <%= l(viewer_day(memory.created_at), format: :long) %> · <%= t("exits.show.audience.#{memory.visibility}") %><%= " · #{t('.anonymous')}" if memory.anonymous? %>
               </p>
               <%= render "exits/parts", parts: page.parts_on(memory.id) %>
               <% if page.deleting_allowed? %>
@@ -61,7 +61,7 @@
         <ul role="list" class="<%= moderation_list_classes %>">
           <% page.reflections.each do |reflection| %>
             <li class="py-4" data-exit-reflection="<%= reflection.id %>">
-              <p class="text-sm text-text-muted"><%= l(reflection.created_at.to_date, format: :long) %></p>
+              <p class="text-sm text-text-muted"><%= l(viewer_day(reflection.created_at), format: :long) %></p>
               <%= render "exits/parts", parts: page.parts_on(reflection.memory_id) %>
               <% if page.deleting_allowed? %>
                 <%= render "exits/delete", url: exit_reflection_path(page.workspace, reflection), item: names[[ :reflection, reflection.id ]],

@@ -31,7 +31,7 @@
         <p class="mt-2" data-follows-from>
           <%= link_to workspace_memory_path(@workspace, upstream), class: quiet_link_classes(flush: true) do %>
             <span><span class="font-normal text-text-muted"><%= t(".follows_from") %></span>
-              <%= t(".follows_from_link", credit: credit_label(upstream.credit), date: l(upstream.created_at.to_date, format: :long)) %></span>
+              <%= t(".follows_from_link", credit: credit_label(upstream.credit), date: l(viewer_day(upstream.created_at), format: :long)) %></span>
           <% end %>
         </p>
       <% end %>

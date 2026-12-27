@@ -11,7 +11,7 @@
   <% else %>
     <% if item.hid_at %>
       <div role="note" class="<%= notice_card_classes(class: "mt-4") %> text-base text-text-body" data-subject-hidden>
-        <%= t("workspaces.moderation.subject.hidden", date: l(item.hid_at.to_date, format: :long)) %>
+        <%= t("workspaces.moderation.subject.hidden", date: l(viewer_day(item.hid_at), format: :long)) %>
       </div>
     <% end %>
     <div class="<%= notice_card_classes(class: "mt-4") %> space-y-6">

@@ -22,6 +22,7 @@ Inside a community the footer is one quiet line: Privacy, Contact and the copyri
 - A card says "Only you" or "Specific people" when the memory isn't shared with the whole community, so an author can tell a draft at a glance.
 - A card shows its counts only when there is something to count, read as a phrase ("1 reflection, 2 comments").
 - Its "Read the memory" link carries the rest of its name for a screen reader, after the visible words: who it's from, the date, and any content warning.
+- Every day shown, here and on the other pages, is the reader's own: `viewer_day(time)`, in the time zone kept from their browser, or UTC until one is known. A time's own `to_date` is UTC's day, which is already tomorrow in the American evening; `days_are_the_readers_own_spec.rb` catches it.
 - A thin rule in the community's accent tops each card, so each community's feed looks its own.
 
 ## A memory's page

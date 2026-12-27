@@ -1,7 +1,7 @@
 <% request = @removal_request %>
 <% part = request.memory_resource %>
 <% asker = request.requester_id == Current.user.id %>
-<% date = l(request.due_at.to_date, format: :long) %>
+<% date = l(viewer_day(request.due_at), format: :long) %>
 <% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
 <% control = UI::FormBuilder::CHECKBOX_CLASSES %>
 <% missing = request.errors[:base] %>
