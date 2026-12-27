@@ -154,10 +154,12 @@ export default class extends Controller {
     const url = URL.createObjectURL(file)
     // Some browsers can't draw an iPhone's HEIC; its name still says which photo it is.
     preview.hidden = false
+    const undrawn = block.querySelector("[data-photo-undrawn]")
+    undrawn.hidden = true
     image.onload = () => URL.revokeObjectURL(url)
-    image.onerror = () => { URL.revokeObjectURL(url); preview.hidden = true }
+    image.onerror = () => { URL.revokeObjectURL(url); preview.hidden = true; undrawn.hidden = false }
     image.src = url
-    block.querySelector("[data-photo-name]").textContent = file.name
+    block.querySelectorAll("[data-photo-name]").forEach((place) => { place.textContent = file.name })
     block.querySelector("[data-photo-file]").hidden = true
     this.removeButton(block).hidden = false
   }
@@ -198,6 +200,7 @@ export default class extends Controller {
 
     event.preventDefault()
     missing.forEach((description) => this.mark(description, true))
+    this.dispatch("missing", { detail: { photo: missing[0].closest("fieldset") } })
     this.descriptionField(missing[0]).focus()
   }
 
@@ -262,5 +265,6 @@ export default class extends Controller {
       this.descriptionField(description).setAttribute("aria-required", String(this.sharing && this.needsDescribing(description)))
       if (!this.sharing) this.mark(description, false)
     })
+    this.dispatch("changed")
   }
 }
