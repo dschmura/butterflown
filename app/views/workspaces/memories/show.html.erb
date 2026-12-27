@@ -1,6 +1,13 @@
 <% memory = @reading.memory %>
 <% credit = credit_label(memory.credit) %>
-<% content_for(:title) { t(".title", credit: credit, community: @workspace.name) } %>
+<% parts = @reading.author_parts %>
+<% shared_warning = parts.map(&:content_warning).uniq.then { |labels| labels.first if labels.size == 1 } %>
+<%# Behind a content warning or a block's fold, the title, when and where wait there with the words. -%>
+<% description = @reading.description %>
+<% covered = shared_warning.present? || @reading.folded?(memory) %>
+<% heading = (description&.title unless covered) || t(".heading", credit: credit) %>
+<% titled = heading == description&.title %>
+<% content_for(:title) { titled ? t(".title_named", title: heading, credit: credit, community: @workspace.name) : t(".title", credit: credit, community: @workspace.name) } %>
 <%# Only while a file is being prepared: each finished one refreshes the page, which then stops listening. -%>
 <% @reading.preparing_files.each do |record| %>
   <%= turbo_stream_from record %>
@@ -10,7 +17,7 @@
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
           { label: t(".back"), href: workspace_path(@workspace) },
-          { label: t(".heading", credit: credit) }
+          { label: heading }
         ] %>
   </div>
 
@@ -18,9 +25,11 @@
     <header class="mt-6">
       <% related = @reading.related %>
       <% focus_heading = flash[:focus] == "related" && related.empty? %>
-      <%= tag.h1 t(".heading", credit: credit), id: "memory-heading", class: "font-serif text-3xl sm:text-4xl text-text-heading",
+      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl sm:text-4xl text-text-heading",
             tabindex: ("-1" if focus_heading), autofocus: focus_heading %>
+      <%= render "workspaces/memories/when_where", description: description, class: "mt-2 text-lg" unless covered %>
       <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-body">
+        <%= tag.span t(".heading", credit: credit), class: "font-medium text-text-heading" if titled %>
         <%= posted_on(memory) %>
         <%= render "workspaces/memories/audience", memory: memory %>
         <% if policy(memory).update? %>
@@ -39,10 +48,9 @@
 
     <div class="mt-8" data-memory-body>
       <%= render layout: "workspaces/memories/fold", locals: { folded: @reading.folded?(memory) } do %>
-        <% parts = @reading.author_parts %>
-        <% shared_warning = parts.map(&:content_warning).uniq.then { |labels| labels.first if labels.size == 1 } %>
         <% body = capture do %>
           <div class="space-y-10">
+            <%= render "workspaces/memories/description", description: description, title_tag: :h2 if covered %>
             <%= render "workspaces/memories/parts", parts: parts, reading: @reading, viewer: Current.user,
                   warned_above: shared_warning.present? %>
           </div>

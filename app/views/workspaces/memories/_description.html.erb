@@ -1,0 +1,8 @@
+<%# locals: (description:, title_tag: :p, class: nil) -%>
+<%# A memory's title, when and where together, for a page that doesn't lead with the title. %>
+<% if description %>
+  <div class="<%= local_assigns[:class] %>">
+    <%= content_tag(title_tag, description.title, class: "font-serif text-2xl text-text-heading") if description.title %>
+    <%= render "workspaces/memories/when_where", description: description %>
+  </div>
+<% end %>

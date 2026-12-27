@@ -43,6 +43,7 @@
               <p class="text-sm text-text-muted">
                 <%= l(viewer_day(memory.created_at), format: :long) %> · <%= t("exits.show.audience.#{memory.visibility}") %><%= " · #{t('.anonymous')}" if memory.anonymous? %>
               </p>
+              <%= render "workspaces/memories/description", description: memory.description, class: "mt-2" %>
               <%= render "exits/parts", parts: page.parts_on(memory.id) %>
               <% if page.deleting_allowed? %>
                 <%= render "exits/delete", url: exit_memory_path(page.workspace, memory), item: names[[ :memory, memory.id ]],

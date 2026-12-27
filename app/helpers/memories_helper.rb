@@ -66,6 +66,7 @@ module MemoriesHelper
     when :base then nil
     when :person_ids then people.any? ? "#memory_person_ids_#{people.first.id}" : "#memory_visibility_specific_people"
     when :visibility then "#memory_visibility_only_me"
+    when /\Amoment\.(\w+)\z/ then "#memory_moment_attributes_#{$1}"
     else "#memory_#{attribute}"
     end
   end

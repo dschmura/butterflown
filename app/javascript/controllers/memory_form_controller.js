@@ -40,6 +40,12 @@ export default class extends Controller {
     this.previewTarget.textContent = label ? template.replace("%{label}", label) : empty
   }
 
+  // Nobody types into a closed row: a recovered draft just did, so it opens to show what came back.
+  showFilledIn({ target }) {
+    const row = target.closest("details:not([open])")
+    if (row && "formDraftContent" in target.dataset && target.value) row.open = true
+  }
+
   // ---------- photos ----------
 
   choosePhotos() {

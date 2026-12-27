@@ -1,0 +1,39 @@
+<%# locals: (f:, moment:) -%>
+<%# When it happened, as exactly as the author knows. The choice shows its own fields with CSS alone, so it works
+    without script, and only what was chosen is read. %>
+<%= f.fields_for :moment, moment do |m| %>
+  <div class="group/when space-y-4">
+    <fieldset>
+      <legend class="text-base text-text-body"><%= t("workspaces.memories.form.when.precision") %></legend>
+      <div class="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-surface-sunken p-1">
+        <% Memory::Moment::PRECISIONS.each do |precision| %>
+          <label class="relative flex min-h-input cursor-pointer items-center justify-center rounded-md border border-transparent px-1 text-base text-text-body
+                        has-[:checked]:border-border-strong has-[:checked]:bg-surface-raised has-[:checked]:font-medium has-[:checked]:text-text-heading">
+            <%= m.radio_button :precision, precision, class: "absolute inset-0 size-full cursor-pointer appearance-none rounded-md bg-transparent focus-ring" %>
+            <span><%= t("workspaces.memories.form.when.precisions.#{precision}") %></span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+    <div class="hidden group-has-[[value=day]:checked]/when:block">
+      <%= m.date_field :day, label: t("workspaces.memories.form.when.day"), max: Date.current.iso8601, data: { form_draft_content: "" } %>
+    </div>
+    <div class="flex gap-3 group-has-[[value=day]:checked]/when:hidden">
+      <div class="hidden min-w-0 flex-1 group-has-[[value=month]:checked]/when:block">
+        <%= m.select :month, (1..12).map { |number| [ Memory::Moment.month_name(number), number.to_s ] },
+              { include_blank: t("workspaces.memories.form.when.not_sure"), label: t("workspaces.memories.form.when.month") } %>
+      </div>
+      <div class="hidden min-w-0 flex-1 group-has-[[value=season]:checked]/when:block">
+        <%= m.select :season, Memory::Moment::SEASONS.keys.rotate(-1).map { |season| [ t("memories.moment.seasons").fetch(season.to_sym), season ] },
+              { include_blank: t("workspaces.memories.form.when.not_sure"), label: t("workspaces.memories.form.when.season") } %>
+      </div>
+      <div class="min-w-0 flex-1">
+        <%= m.text_field :year, label: t("workspaces.memories.form.when.year"), inputmode: "numeric", maxlength: 4, autocomplete: "off",
+              data: { form_draft_content: "" } %>
+      </div>
+    </div>
+    <div class="group-has-[[value=day]:checked]/when:hidden">
+      <%= m.checkbox :around, label: t("workspaces.memories.form.when.around") %>
+    </div>
+  </div>
+<% end %>

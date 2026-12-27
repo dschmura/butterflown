@@ -72,6 +72,7 @@ class Memory
       Tagging.visible_to(@viewer).where(taggable_type: "Memory", taggable_id: memories.keys)
         .or(Tagging.visible_to(@viewer).where(taggable_type: "MemoryResource", taggable_id: by_part.keys)).includes(:tag)
         .each { |tagging| (texts[tagging.taggable_type == "Memory" ? tagging.taggable_id : by_part[tagging.taggable_id]] ||= []) << tagging.tag.name }
+      Memory.describe_for(@viewer, batch).each { |id, description| (texts[id] ||= []).concat(description.to_h.values.compact) }
       texts
     end
 

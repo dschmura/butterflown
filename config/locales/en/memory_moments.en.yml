@@ -1,0 +1,17 @@
+en:
+  activemodel:
+    attributes:
+      memory/moment:
+        day: "Day"
+        year: "Year"
+    errors:
+      models:
+        memory/moment:
+          attributes:
+            day:
+              not_a_day: "isn’t a date on the calendar"
+              not_yet: "can’t be in the future"
+            year:
+              blank: "is needed with a month or a season"
+              not_a_year: "needs four digits, like 1987"
+              not_yet: "can’t be in the future"
