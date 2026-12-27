@@ -57,7 +57,7 @@ class Memory
     # People and typed names shown on a resource, as credits: approved, and readable with their name under any block.
     def named_on(resource)
       named_mentions.fetch(resource.id, []).map do |mention|
-        next Credit.new(name: mention.typed_name, former_member: false) if mention.mentioned_user.nil?
+        next Credit.new(name: mention.typed_name, former_member: false) if mention.mentioned_user_id.nil?
 
         Credit.of(mention.mentioned_user, community: memory.workspace)
       end

@@ -43,6 +43,8 @@ en:
         title: "Title"
         person_ids: "The people you share it with"
         visibility: "Who can see it"
+        who_ids: "Who was there"
+        who_others: "Who was there"
       memory/moment:
         day: "Day"
         year: "Year"
@@ -76,6 +78,15 @@ en:
               too_many_photos: "Add up to %{count} photos at a time; save, then add the rest."
             person_ids:
               blank: "needs at least one person: choose who to share it with"
+            who_ids:
+              format: "%{message}"
+              not_mentionable: "Someone you named can’t be mentioned here. Choose someone else."
+            who_others:
+              format: "%{message}"
+              is_a_member: "%{name} is a member here. Choose them from the list instead of typing their name, so they can say yes."
+              not_mentionable: "%{name} can’t be mentioned here. Take their name out."
+              too_long: "A name can be up to %{count} characters. Put a comma between names."
+              too_many: "Add up to %{count} people at a time; save, then add the rest."
         block:
           attributes:
             blocked:

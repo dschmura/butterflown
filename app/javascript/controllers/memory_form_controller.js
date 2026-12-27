@@ -43,7 +43,8 @@ export default class extends Controller {
   // Nobody types into a closed row: a recovered draft just did, so it opens to show what came back.
   showFilledIn({ target }) {
     const row = target.closest("details:not([open])")
-    if (row && "formDraftContent" in target.dataset && target.value) row.open = true
+    const filledIn = target.type === "checkbox" ? target.checked : "formDraftContent" in target.dataset && target.value
+    if (row && filledIn) row.open = true
   }
 
   // ---------- photos ----------

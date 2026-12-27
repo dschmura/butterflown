@@ -116,6 +116,9 @@
                     autocomplete: "off", data: { form_draft_content: "" } %>
             </div>
           <% end %>
+          <% if policy(memory).name_people? %>
+            <%= render "workspaces/memories/who_was_there", f: f, memory: memory, summary: summary, chevron: chevron %>
+          <% end %>
           <%= tag.details open: memory.follows_memory_id.present? || memory.errors.include?(:follows_memory_id), class: "group/row", data: { memory_row: "follows" } do %>
             <summary class="<%= summary %>"><%= t("workspaces.memories.form.follows.heading") %><%= icon :chevron_down, size: :sm, class: chevron %></summary>
             <div class="px-4 pt-2 pb-4">
