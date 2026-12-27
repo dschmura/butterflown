@@ -83,7 +83,8 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
-    expect(page).to have_css("img[alt='#{I18n.t("memories.photo_undescribed")}']", count: 2)
+    expect(all("[data-photo-grid] button img").map { |image| image["alt"] })
+      .to eq([ 1, 2 ].map { |number| I18n.t("memories.photo_numbered_undescribed", number: number) })
     expect(Memory.sole.own_parts.map(&:alt_text)).to contain_exactly(be_blank, be_blank)
   end
 
@@ -138,8 +139,8 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     { pier => "The pier", dock => "The dock", lake => "The lake" }.each { |photo, words| photo.fill_in form_text("alt_label"), with: words }
     click_button form_text("audience_line.save_community")
 
-    expect(page).to have_css("img[alt='The pier']")
-    expect(page).to have_css("[data-memory-body] img", count: 3)
+    expect(page).to have_css("[data-photo-grid] img[alt='The pier']")
+    expect(page).to have_css("[data-photo-grid] button", count: 3)
     expect(memory.reload.visibility).to eq("community")
   end
 

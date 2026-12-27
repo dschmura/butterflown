@@ -29,7 +29,7 @@ module RemovalRequestsHelper
   # A part named by what it is, never by more than the person already saw.
   def removal_request_part_label(part)
     if part.kind_photo?
-      t("workspaces.removal_requests.form.part_photo", alt: photo_alt(part))
+      t("workspaces.removal_requests.form.part_photo", alt: photo_name(part))
     else
       t("workspaces.removal_requests.form.part_words", words: part.body.to_s.truncate(80, separator: " "))
     end

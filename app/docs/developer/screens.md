@@ -40,6 +40,8 @@ Inside a community the footer is one quiet line: Privacy, Contact and the copyri
 
 - Photos load only from `memory_photo_path`, the photo controller that asks `visible_to` on every request. See [memories](/docs/developer/memories#photos).
 - A photo's date and place show only when its contributor shared them (`details_shown_to?`). The caption sits under the photo; the alt text describes it to someone who can't see it.
+- Two photos or more in a row show as a grid of squares, the author's and a reflection's alike (`_parts.html.erb`, `parts_in_groups`). Pressing one opens it in a dialog, with its caption, who is in it, its tags and Tags, and Previous, Next and the arrow keys go round the rest (`photo_viewer_controller.js`, beside the shared `modal`). One photo alone keeps the full width. A photo with a content warning of its own is never in a grid: it stays folded where it is.
+- A photo not described yet, which only its author sees, goes by its number among theirs ("Photo 2", `photo_name`), so several can be told apart.
 - A resource with a content warning is folded in a `details` element, closed until the reader opens it. No script is involved, so it works with the keyboard and a screen reader as the browser provides.
 - What the viewer blocked is folded behind one line only they see, "Hidden because you blocked this person · Show", a native `details` they can open (`Memory::Reading#folded?`):
   - the whole body of a memory whose author they blocked;

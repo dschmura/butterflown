@@ -4,6 +4,8 @@ en:
       anonymous: "A community member"
       former_member: "A former member"
       former_member_named: "%{name} (former member)"
+    photo_numbered: "Photo %{number}"
+    photo_numbered_undescribed: "Photo %{number}, not described yet"
     photo_undescribed: "A photo, not described yet"
   workspaces:
     memories:
@@ -132,6 +134,12 @@ en:
         heading: "Share a memory"
         title: "Share a memory – %{community}"
       no_reflection_comments: "No comments on this reflection yet."
+      photo_viewer:
+        next: "Next"
+        open: "Open photo %{number} of %{total}: %{description}"
+        position: "Photo %{number} of %{total}"
+        previous: "Previous"
+        title: "Photos"
       prompt:
         heading: "Something to remember"
         questions:

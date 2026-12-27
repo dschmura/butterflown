@@ -23,6 +23,9 @@
     <section class="mt-10" aria-labelledby="tags-on-<%= key %>-heading" data-tags-on="<%= key %>">
       <%= tag.h2 heading, id: "tags-on-#{key}-heading", class: "text-lg font-medium text-text-heading",
             tabindex: ("-1" if focused), autofocus: focused %>
+      <% if target == @tags.part && target.ready_to_serve? && target.content_warning.blank? %>
+        <%= image_tag memory_photo_path(target), alt: "", class: "mt-3 max-h-56 rounded-md bg-surface-sunken" %>
+      <% end %>
       <% taggings = @tags.on(target) %>
       <% if taggings.empty? %>
         <p class="mt-2 text-base text-text-body"><%= t(".none") %></p>

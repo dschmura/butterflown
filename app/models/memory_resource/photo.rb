@@ -33,6 +33,9 @@ class MemoryResource < ApplicationRecord
     # For those it is shown to: on a memory only its author sees, it can wait until the memory is shared.
     def description_needed? = kind_photo? && (memory.nil? || memory.visibility != "only_me" || perspective?)
 
+    # Every photo its contributor has on the memory, in the order they were added.
+    def ids_among_its_photos = MemoryResource.kind_photo.where(memory_id: memory_id, contributor_id: contributor_id).order(:id).ids
+
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?
 
     # The exact upload, decrypted. Raises Original::Unreadable for a file changed or not encrypted by this app.

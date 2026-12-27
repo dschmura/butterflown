@@ -10,6 +10,22 @@ module MemoriesHelper
   # A photo's description, or words that say it has none yet: only its author sees one like that.
   def photo_alt(photo) = photo.alt_text.presence || t("memories.photo_undescribed")
 
+  # The same where several are told apart: one not described yet goes by its number among its contributor's.
+  def photo_name(photo) = photo.alt_text.presence || t("memories.photo_numbered_undescribed", number: photo_number(photo))
+
+  def photo_number(photo)
+    @photo_ids ||= {}
+    ids = @photo_ids[[ photo.memory_id, photo.contributor_id ]] ||= photo.ids_among_its_photos
+    ids.index(photo.id).to_i + 1
+  end
+
+  # A memory's parts as its page lays them out: photos in a row stand together, and a warning of a photo's own
+  # keeps it apart, folded.
+  def parts_in_groups(parts, warned_above:)
+    together = ->(part) { part.kind_photo? && part.ready_to_serve? && (warned_above || part.content_warning.blank?) }
+    parts.slice_when { |one, following| !(together.(one) && together.(following)) }.to_a
+  end
+
   def posted_on(record)
     time_tag record.created_at, l(record.created_at.to_date, format: :long)
   end

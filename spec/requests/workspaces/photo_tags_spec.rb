@@ -66,4 +66,46 @@ RSpec.describe "Tags on a photo", :photos, type: :request, community_members: tr
 
     expect(parsed_page.css("[data-tags-on]").map { |section| section["data-tags-on"] }).to eq([ "memory" ])
   end
+
+  it "opens from a photo with that photo chosen and shown, so its tag doesn't land on the memory" do
+    community = lakeside
+    author = member_in(community)
+    memory = photo_memory(community, author)
+    photo = photo_of(memory)
+    sign_in(author)
+
+    get workspace_memory_tags_path(community, memory, part: photo.id)
+
+    expect(parsed_page.at_css("input[name='tagging[on]'][checked]")["value"]).to eq(photo.id.to_s)
+    expect(parsed_page.at_css("[data-tags-on='#{photo.id}'] img")["src"]).to eq(memory_photo_path(photo))
+  end
+
+  it "keeps a photo with a content warning out of sight on its Tags page" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    photo = photo_on(memory, by: author, content_warning: "Flooding")
+    sign_in(author)
+
+    get workspace_memory_tags_path(community, memory, part: photo.id)
+
+    expect(parsed_page.css("[data-tags-on] img")).to be_empty
+  end
+
+  it "tells photos not described yet apart by number" do
+    community = lakeside
+    author = member_in(community)
+    memory = private_memory(community, author)
+    photo_on(memory, by: author)
+    second = photo_on(memory, by: author, alt_text: nil)
+    sign_in(author)
+
+    get workspace_memory_tags_path(community, memory, part: second.id)
+    heading = parsed_page.at_css("[data-tags-on='#{second.id}'] h2").text.squish
+    get workspace_memory_path(community, memory)
+
+    expect(heading).to eq(I18n.t("memories.photo_numbered", number: 2))
+    expect(parsed_page.css("[data-photo-grid] button img").map { |image| image["alt"] })
+      .to eq([ "The cast on stage, bowing", I18n.t("memories.photo_numbered_undescribed", number: 2) ])
+  end
 end
