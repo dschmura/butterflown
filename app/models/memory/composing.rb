@@ -11,13 +11,15 @@ class Memory
     UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "words", "photo", "alt_text", "taken_on", "place").values.all?(&:blank?) }
 
     included do
-      has_many :own_resources, ->(memory) { where(contributor_id: memory.author_id).order(:id) }, class_name: "MemoryResource"
+      has_many :own_resources, ->(memory) { where(contributor_id: memory.author_id).order(:id) }, class_name: "MemoryResource", inverse_of: :memory
       accepts_nested_attributes_for :own_resources, allow_destroy: true, reject_if: UNTOUCHED
 
       # Only when the form names people: a memory shared with nobody yet is still its author's alone.
       validate :someone_named, if: -> { @naming_people && visibility == "specific_people" }
       validate :keeps_its_own_resource, on: :update
       validate :photos_at_a_time
+      validate :photos_described, on: :update, if: :will_save_change_to_visibility?
+      before_validation :load_files_of_changed_photos, on: :update
       before_validation :label_own_parts, if: -> { defined?(@content_warning) }
       # Shared with anyone but named people, the names go, so an old grant never comes back on its own.
       before_save :let_named_people_go, unless: -> { visibility == "specific_people" }
@@ -52,12 +54,35 @@ class Memory
     # The author's own resources for their form, unsaved ones included.
     def own_parts = new_record? ? resources.select { |resource| resource.contributor_id == author_id } : own_resources.to_a
 
+    # Everything their form shows of what is saved, read at once however many photos there are.
+    def load_own_parts
+      written, photos = own_parts.partition(&:kind_written_reflection?)
+      { rich_text_words: written, photo_attachment: photos }.each do |association, records|
+        ActiveRecord::Associations::Preloader.new(records: records, associations: association).call if records.any?
+      end
+    end
+
     private
+
+    # Checking a changed photo reads its files; several are read at once.
+    def load_files_of_changed_photos
+      changed = own_resources.target.select { |part| part.kind_photo? && part.persisted? && part.changed? }
+      ActiveRecord::Associations::Preloader.new(records: changed, associations: %i[photo_attachment photo_original_attachment]).call if changed.any?
+    end
 
     def photos_at_a_time
       parts = new_record? ? own_parts : own_resources.target
       added = parts.count { |part| part.new_record? && part.kind_photo? && !part.marked_for_destruction? }
       errors.add(:base, :too_many_photos, count: PHOTOS_AT_A_TIME) if added > PHOTOS_AT_A_TIME
+    end
+
+    # Sharing checks the photos the form didn't send, too: they may have waited for a description.
+    def photos_described
+      missing = own_parts.reject(&:marked_for_destruction?).select { |part| part.description_needed? && part.alt_text.blank? }
+      return if missing.empty?
+
+      missing.each { |part| part.errors.add(:alt_text, :blank) unless part.errors.added?(:alt_text, :blank) }
+      errors.add(:"own_resources.alt_text", :blank) unless errors.include?(:"own_resources.alt_text")
     end
 
     def let_named_people_go

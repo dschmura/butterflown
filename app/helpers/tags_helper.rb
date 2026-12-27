@@ -10,7 +10,7 @@ module TagsHelper
     t("workspaces.memories.tags.target.reflection", credit: credit_label(target.credit))
   end
 
-  def photo_description(photo) = photo.alt_text.to_s.truncate(60, separator: " ")
+  def photo_description(photo) = photo_alt(photo).truncate(60, separator: " ")
 
   # The same, inside a sentence.
   def tag_target_name(target)

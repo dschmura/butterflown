@@ -119,7 +119,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
 
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
-    attach_file I18n.t("workspaces.memories.form.add_photo"), jpeg_tempfile
+    pick_photos jpeg_tempfile
     fill_in I18n.t("workspaces.memories.form.alt_label"), with: "Two canoes on a pebble beach"
     write_words label, with: "The island before breakfast."
     wait_for_session_draft(draft_key:)
@@ -130,7 +130,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
     click_button I18n.t("form_draft.recover")
     expect(words_editor(label)).to have_css("[contenteditable]", text: "The island before breakfast.")
-    expect(page).to have_field(I18n.t("workspaces.memories.form.alt_label"), with: "")
+    expect(page).to have_no_field(I18n.t("workspaces.memories.form.alt_label"))
     click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))

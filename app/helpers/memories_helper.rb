@@ -7,6 +7,9 @@ module MemoriesHelper
     credit.former_member? ? t("memories.credit.former_member_named", name: credit.name) : credit.name
   end
 
+  # A photo's description, or words that say it has none yet: only its author sees one like that.
+  def photo_alt(photo) = photo.alt_text.presence || t("memories.photo_undescribed")
+
   def posted_on(record)
     time_tag record.created_at, l(record.created_at.to_date, format: :long)
   end

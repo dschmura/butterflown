@@ -7,6 +7,8 @@ class MemoryResource < ApplicationRecord
     DETAILS = %i[alt_text taken_on place].freeze
     # Checked on the upload's declared size before anything copies or reads it, and on the stored file.
     MAX_BYTES = 20.megabytes
+    # What the form's file chooser offers; what is taken is decided by the file's contents.
+    PICKER_ACCEPTS = "image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif".freeze
 
     included do
       # Ciphertext only, attached by cleaning alone. Purged with the photo.
@@ -16,7 +18,8 @@ class MemoryResource < ApplicationRecord
 
       # Ciphertext: an upload under MAX_BYTES, with its nonce and tag.
       validates :photo_original, content_type: Original::STORED_AS[:content_type], size: { less_than: MAX_BYTES + 1.kilobyte }
-      validates :alt_text, presence: true, length: { maximum: 1000 }, if: :kind_photo?
+      validates :alt_text, presence: true, if: :description_needed?
+      validates :alt_text, length: { maximum: 1000 }, if: :kind_photo?
       validates :taken_on, length: { maximum: 40 }
       validates :place, length: { maximum: 200 }
       validate :details_only_on_a_photo, :photo_cleaned, :original_kept_by_cleaning
@@ -26,6 +29,9 @@ class MemoryResource < ApplicationRecord
     end
 
     def details_shown_to?(viewer) = share_details? || (viewer.present? && contributor_id == viewer.id)
+
+    # For those it is shown to: on a memory only its author sees, it can wait until the memory is shared.
+    def description_needed? = kind_photo? && (memory.nil? || memory.visibility != "only_me" || perspective?)
 
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?
 

@@ -4,6 +4,7 @@ en:
       anonymous: "A community member"
       former_member: "A former member"
       former_member_named: "%{name} (former member)"
+    photo_undescribed: "A photo, not described yet"
   workspaces:
     memories:
       audience:
@@ -35,11 +36,13 @@ en:
         title: "Change your memory – %{community}"
       held: "The admins are looking at this memory, so it can’t be changed for now. You can still delete it."
       form:
-        add_another_photo: "Add another photo"
+        add_photos: "Add photos"
         add_photo: "Choose the photo"
         about_photo: "About the photo (optional)"
-        alt_hint: "For someone who can’t see it, like “Six of us on the gym steps, squinting into the sun.”"
-        alt_label: "Describe the photo (needed with a photo)"
+        alt_hint: "For someone who can’t see it. Needed once you share the memory."
+        alt_hint_on_reflection: "For someone who can’t see it. Needed with the photo."
+        alt_label: "Describe the photo"
+        alt_missing: "Describe this photo before you share it."
         anonymous_hint: "Your name shows as “A community member”."
         anonymous_how: "How this works"
         anonymous_promise: "Anonymous posts follow every rule in the code of conduct. An admin can find out who posted something anonymously only when it has been flagged, or someone has asked the admins to remove it, and only while that is still open. They must record a reason for the decision. Each time it happens, it’s logged and the other admins can see it."
@@ -73,12 +76,18 @@ en:
         invite_someone: "Invite someone"
         no_people: "There’s no one else here to pick yet. Once someone joins, you can choose them by name."
         people_legend: "Share with these people"
-        photo_added: "Photo %{number} added."
+        photo_again: "Choose “%{name}” again: the browser lets go of a photo when a save doesn’t go through."
         photo_error: "Photo %{number}: %{message}"
         photo_hint: "Under 20 MB. Its location is removed before it’s kept."
         photo_number: "Photo %{number}"
         photo_files: "Which photos work"
         photo_files_answer: "JPEG, PNG, GIF, WebP or HEIC, each under 20 MB. Where a photo was taken and the camera’s details are removed from the file before it’s kept."
+        photos_picked:
+          added_one: "1 photo added."
+          added_other: "%{count} photos added."
+          left_out_one: "1 photo didn’t fit. Save, then come back to add it."
+          left_out_other: "%{count} photos didn’t fit. Save, then come back to add them."
+          too_big: "“%{name}” is 20 MB or more, so it wasn’t added."
         photos_heading: "Photos"
         photos_limit:
           one: "1 at a time."

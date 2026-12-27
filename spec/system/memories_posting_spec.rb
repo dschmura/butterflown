@@ -15,19 +15,10 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words form_text("words_label"), with: "We rowed to the island before breakfast."
-    attach_file form_text("add_photo"), photo_file
-    alt = find_field(form_text("alt_label"))
-    expect(alt["aria-required"]).to eq("true")
-    alt.fill_in(with: "Two canoes on a pebble beach")
-
-    click_button form_text("add_another_photo")
-    expect(page).to have_css("legend", text: form_text("photo_number").sub("%{number}", "2"))
-    expect(page).to have_css("[aria-live='polite']", text: I18n.t("workspaces.memories.form.photo_added", number: 2), visible: :all)
-    second_file = page.evaluate_script("document.activeElement.getAttribute('type')")
-    expect(second_file).to eq("file")
-    within(all("[data-memory-new-photo]").last) do
-      attach_file form_text("add_photo"), photo_file(name: "dock.jpg")
-      fill_in form_text("alt_label"), with: "The dock at dawn"
+    pick_photos photo_file, photo_file(name: "dock.jpg")
+    expect(page).to have_css("legend", text: form_text("photo_number", number: 2))
+    all("[data-memory-new-photo]").zip([ "Two canoes on a pebble beach", "The dock at dawn" ]).each do |block, description|
+      block.fill_in form_text("alt_label"), with: description
     end
 
     choose_audience "community"
@@ -65,14 +56,14 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     visit new_workspace_memory_path(community)
 
     write_words form_text("words_label"), with: "The night the boathouse roof leaked."
-    attach_file form_text("add_photo"), photo_file(png_declaring(10_000, 10_001), name: "huge.png")
+    pick_photos photo_file(png_declaring(10_000, 10_001), name: "huge.png")
     fill_in form_text("alt_label"), with: "Rain on the boathouse floor"
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_css("[data-slot='error-summary']:focus")
     expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "The night the boathouse roof leaked.")
     expect(page).to have_field(form_text("alt_label"), with: "Rain on the boathouse floor")
-    expect(page).to have_button(form_text("add_another_photo"))
+    expect(page).to have_button(form_text("add_photos"))
     expect(page).to have_no_field(form_text("guests_label"), visible: :visible)
     expect_aaa_in_both_themes
   end

@@ -3,7 +3,7 @@
   <% if resource.kind_photo? %>
     <% if resource.ready_to_serve? %>
       <figure>
-        <%= image_tag memory_photo_path(resource), alt: resource.alt_text, loading: "lazy",
+        <%= image_tag memory_photo_path(resource), alt: photo_alt(resource), loading: "lazy",
               class: "w-full rounded-md bg-surface-sunken" %>
         <% details = [ resource.taken_on, resource.place ].compact_blank if resource.details_shown_to?(viewer) %>
         <% if resource.body.present? || details.present? %>
