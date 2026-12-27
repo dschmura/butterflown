@@ -2,8 +2,9 @@ import { Controller } from "@hotwired/stimulus"
 
 // Keeps a half-written comment and an opened fold through a refresh nobody asked for; see /docs/developer/memories.
 export default class extends Controller {
+  // A form in a frame leaves the rest of the page as it is.
   submitted(event) {
-    if (event.detail.success) this.sent = true
+    if (event.detail.success && !event.target.closest("turbo-frame")) this.sent = true
   }
 
   rendered() {
@@ -12,6 +13,10 @@ export default class extends Controller {
 
   keepEditor(event) {
     if (!this.sent && event.target.localName === "lexxy-editor" && event.detail.newElement) event.preventDefault()
+  }
+
+  keepTagBox(event) {
+    if (event.target.localName === "turbo-frame" && event.detail.newElement && event.target.querySelector("[data-tag-box-target='box']")) event.preventDefault()
   }
 
   keepOpen(event) {

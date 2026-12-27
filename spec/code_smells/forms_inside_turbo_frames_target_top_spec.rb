@@ -63,7 +63,12 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
       "the role form posts to members#update, which branches on the " \
       "Turbo-Frame header: a frame request gets the role_cell partial back " \
       "(the frame's own content), and the last-owner error gets a toast " \
-      "Turbo Stream precisely so the message is not left in a dropped flash."
+      "Turbo Stream precisely so the message is not left in a dropped flash.",
+    "app/views/workspaces/memories/tags/box.html.erb form_with workspace_memory_tags_path" =>
+      "adding a tag redirects to the same frame, which carries the notice itself " \
+      "(_tag_message) for tag_box_controller.js to announce.",
+    "app/views/workspaces/memories/tags/box.html.erb button_to workspace_memory_tag_path" =>
+      "taking a tag off, answered the same way."
   }.freeze
 
   # site => reason, one entry per offending form. Entries here are BROKEN, not

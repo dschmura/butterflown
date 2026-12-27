@@ -12,7 +12,7 @@ en:
               format: "%{message}"
             tag_id:
               format: "%{message}"
-              taken: "It already has that tag. Choose another, or a different part."
+              taken: "It already has that tag. Choose another."
               too_many: "It has %{count} tags, as many as one memory or reflection holds. Take one off to add another."
 
   workspaces:
@@ -55,6 +55,14 @@ en:
             first_label: "Type a tag"
             new_hint: "A few words, up to 60 characters. Capitals and spacing don’t make a new tag: “spring musical” is “Spring Musical”."
             submit: "Add tag"
+        box:
+          heading: "Tags on %{item}"
+          label: "Add a tag"
+          hint: "A place, a year, an event. Never a person’s name."
+          add: "Add"
+          done: "Done"
+          all: "All tags"
+          remove: "Remove the tag %{name} on %{item}"
         create:
           added: "%{name} is added."
           choose_a_tag: "Choose a tag from the list, or type a new one."

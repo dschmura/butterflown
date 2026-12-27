@@ -1,0 +1,51 @@
+<% target = @tagging.taggable %>
+<% item = tag_target_name(target) %>
+<% taggings = @tags.on(target) %>
+<% field_id = "#{tags_frame_id(target)}-field" %>
+<% error = @tagging.errors.map(&:message).first %>
+<%= turbo_frame_tag tags_frame_id(target) do %>
+  <%= render "workspaces/memories/tag_message" %>
+  <div role="group" aria-label="<%= t(".heading", item: item) %>" class="mt-6 space-y-4 rounded-lg border border-border bg-surface-raised p-4" data-tag-box-target="box">
+    <% if taggings.any? %>
+      <ul role="list" class="flex flex-wrap gap-2">
+        <% taggings.each do |tagging| %>
+          <li class="inline-flex min-h-input max-w-full items-center rounded-full border border-border ps-4 text-sm text-text-heading <%= "pe-4" unless part_policy(tagging).destroy? %>" data-tagging="<%= tagging.id %>">
+            <span class="min-w-0 break-words" data-tag-name><%= tagging.tag.name %></span>
+            <% if part_policy(tagging).destroy? %>
+              <%= button_to workspace_memory_tag_path(@workspace, @memory, tagging), method: :delete, "aria-label": t(".remove", name: tagging.tag.name, item: item),
+                    class: "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-body hover:text-text-heading focus-ring" do %>
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="size-4"><path d="M18 6 6 18M6 6l12 12" /></svg>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if may_tag?(target) %>
+      <%= form_with scope: :tagging, url: workspace_memory_tags_path(@workspace, @memory), data: { tag_box_target: "form" } do |f| %>
+        <%= f.hidden_field :on, value: @tags.key_for(target), id: nil %>
+        <%= hidden_field_tag :done, "1", id: nil, disabled: true, data: { tag_box_target: "finish" } %>
+        <%= render UI::LabelComponent.new(t(".label"), for: field_id) %>
+        <div class="mt-2 flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <%= ui :autocomplete, name: "tagging[name]", id: field_id, label: t(".label"), label_hidden: true, value: @typed_name,
+                  options: tag_suggestions(@tags, target), maxlength: Tag::NAME_LIMIT, autofocus: true, enterkeyhint: "done",
+                  invalid: error.present?, describedby: token_list(("#{field_id}-error" if error), "#{field_id}-hint"),
+                  data: { tag_box_target: "field" } %>
+          </div>
+          <%= button_tag t(".add"), class: "btn-secondary btn-touch-target" %>
+        </div>
+        <% if error %>
+          <p id="<%= field_id %>-error" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= error %></p>
+        <% end %>
+        <p id="<%= field_id %>-hint" class="mt-2 text-sm text-text-body"><%= t(".hint") %></p>
+      <% end %>
+    <% end %>
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 -ms-2">
+      <%= link_to t(".done"), workspace_memory_path(@workspace, @memory), class: quiet_link_classes,
+            data: { tag_box_target: "done", action: "tag-box#done" } %>
+      <%= link_to t(".all"), workspace_memory_tags_path(@workspace, @memory, part: @tags.part&.id),
+            class: quiet_link_classes, data: { turbo_frame: "_top" } %>
+    </div>
+  </div>
+<% end %>

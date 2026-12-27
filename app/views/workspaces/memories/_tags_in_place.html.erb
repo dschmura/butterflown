@@ -1,0 +1,10 @@
+<%# locals: (target:, tags:, label:, workspace:) -%>
+<%# An item's tags, in the frame the box to change them opens in. See /docs/developer/tags. -%>
+<div data-controller="tag-box"
+     data-action="turbo:frame-render->tag-box#drawn turbo:frame-missing->tag-box#lost turbo:before-frame-render->tag-box#keepTyped submit->tag-box#send:capture turbo:submit-start->tag-box#sending turbo:submit-end->tag-box#sent change->tag-box#picked keydown.esc->tag-box#close">
+  <%= turbo_frame_tag tags_frame_id(target) do %>
+    <%= render "workspaces/memories/tag_message" %>
+    <%= render "workspaces/memories/tag_list", tags: tags, workspace: workspace, label: label %>
+  <% end %>
+  <p role="status" class="sr-only" data-tag-box-target="status"></p>
+</div>
