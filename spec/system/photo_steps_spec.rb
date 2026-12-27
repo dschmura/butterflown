@@ -1,0 +1,170 @@
+require "rails_helper"
+
+RSpec.describe "Dating and describing several photos", :photos, type: :system, community_members: true, taking_part: true do
+  def step_text(key, **) = I18n.t("workspaces.memories.form.photo_steps.#{key}", **)
+
+  def several_photos(count, folder: Dir.mktmpdir)
+    Array.new(count) { |n| File.join(folder, "lake-#{n + 1}.jpg").tap { |path| File.binwrite(path, jpeg_with_location) } }
+  end
+
+  def new_form_with(count, community: lakeside)
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pick_photos(*several_photos(count))
+    expect(page).to have_css("[data-memory-new-photo]", count: count)
+  end
+
+  def description = find_field(form_text("alt_label"))
+
+  def saved_photos = Memory.sole.own_parts.select(&:kind_photo?)
+
+  it "leaves up to three photos as they were, each with its fields in view" do
+    new_form_with(3)
+
+    expect(page).to have_field(form_text("alt_label"), count: 3)
+    expect(page).to have_no_button(step_text("describe"))
+  end
+
+  it "shows four or more as a grid, and gives those ticked one date and place" do
+    new_form_with(5)
+
+    expect(page).to have_no_field(form_text("alt_label"))
+    expect(page).to have_text(step_text("undescribed_other", count: 5))
+    check step_text("select", number: 1)
+    check step_text("select", number: 3)
+    expect(page).to have_css("[role=status]", text: step_text("selected_other", count: 2), visible: :all)
+    fill_in step_text("when"), with: "Winter 1987"
+    fill_in step_text("where"), with: "The pond"
+    check step_text("share")
+    expect_aaa_in_both_themes
+    click_button step_text("apply_other", count: 2)
+
+    expect(page).to have_text("Winter 1987 · The pond", count: 2)
+    expect(page).to have_no_field(step_text("when"))
+    expect(page).to have_unchecked_field(step_text("select", number: 1))
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(saved_photos.map(&:taken_on)).to eq([ "Winter 1987", nil, "Winter 1987", nil, nil ].map(&:to_s))
+    expect(saved_photos.map(&:share_details)).to eq([ true, false, true, false, false ])
+  end
+
+  it "leaves what a photo already has when a box is left blank" do
+    new_form_with(4)
+    check step_text("select", number: 1)
+    fill_in step_text("when"), with: "1987"
+    click_button step_text("apply_one")
+    click_button step_text("select_all")
+    expect(page).to have_field(step_text("when"), with: "")
+
+    fill_in step_text("where"), with: "The pond"
+    find_field(step_text("where")).send_keys(:enter)
+
+    expect(page).to have_text("1987 · The pond", count: 1)
+    expect(page).to have_text("The pond", count: 4)
+    expect(Memory.count).to eq(0)
+  end
+
+  it "describes them one at a time, Enter going on to the next, and back to the grid after the last" do
+    new_form_with(4)
+
+    click_button step_text("describe")
+    expect(page).to have_text(step_text("position", number: 1, total: 4))
+    expect(page).to have_field(form_text("alt_label"), count: 1, focused: true)
+    expect_aaa_in_both_themes
+    [ "Skates", "The fort", "Cocoa" ].each.with_index(2) do |words, following|
+      description.send_keys(words, :enter)
+      expect(page).to have_text(step_text("position", number: following, total: 4))
+    end
+    click_button step_text("previous")
+    expect(page).to have_field(form_text("alt_label"), with: "Cocoa")
+    click_button step_text("next")
+    description.send_keys("The hill", :enter)
+
+    expect(page).to have_no_field(form_text("alt_label"))
+    expect(page).to have_text(step_text("all_described"))
+    expect(page).to have_button(step_text("change", number: 2, description: "The fort"))
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(saved_photos.map(&:alt_text)).to eq([ "Skates", "The fort", "Cocoa", "The hill" ])
+  end
+
+  it "opens the first photo still to be described when sharing needs it" do
+    new_form_with(4)
+    click_button step_text("describe_one", number: 1)
+    description.send_keys("Skates")
+    click_button step_text("done")
+    choose_audience "community"
+
+    click_button form_text("audience_line.save_community")
+
+    expect(page).to have_text(step_text("position", number: 2, total: 4))
+    expect(page).to have_text(form_text("alt_missing"))
+    expect(page).to have_field(form_text("alt_label"), focused: true)
+    expect(Memory.count).to eq(0)
+  end
+
+  it "numbers the rest again when one is taken out, and goes back to blocks at three" do
+    new_form_with(5)
+    click_button step_text("describe_one", number: 2)
+
+    click_button form_text("remove_new_photo", number: 2)
+
+    expect(page).to have_field(step_text("select", number: 4))
+    expect(page).to have_no_field(step_text("select", number: 5))
+    click_button step_text("describe_one", number: 4)
+    click_button form_text("remove_new_photo", number: 4)
+    expect(page).to have_field(form_text("alt_label"), count: 3)
+  end
+
+  it "shows every block again after a refused save, so the summary's links lead somewhere" do
+    community = lakeside
+    new_form_with(4, community: community)
+    pick_photos(File.join(Dir.mktmpdir, "huge.png").tap { |path| File.binwrite(path, png_declaring(10_000, 10_001)) })
+
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[data-slot='error-summary']:focus")
+    expect(page).to have_field(form_text("alt_label"), count: 5)
+    expect(page).to have_no_button(step_text("describe"))
+  end
+
+  it "works on a phone for a memory's saved photos, showing which will be removed" do
+    community = lakeside
+    author = member_in(community)
+    uploads = several_photos(4).map { |path| { kind: "photo", photo: Rack::Test::UploadedFile.new(path, "image/jpeg") } }
+    memory = community.post_memory(author: author, resources: uploads).tap(&:save!)
+    sign_in_via_form(author)
+
+    with_viewport(320, 720) do
+      visit edit_workspace_memory_path(community, memory)
+      click_button step_text("describe_one", number: 4)
+      check form_text("remove_photo")
+      click_button step_text("done")
+
+      expect(page).to have_text(step_text("removing"), count: 1)
+      expect(page).to have_text(step_text("undescribed_other", count: 3))
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    end
+    with_viewport(390, 844) do
+      visit edit_workspace_memory_path(community, memory)
+      expect(page).to have_button(step_text("describe"))
+      expect_aaa_in_both_themes
+    end
+  end
+
+  it "does the same for a reflection, whose photos all need describing" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_reflection_path(community, memory)
+    write_words I18n.t("workspaces.memories.reflections.form.words_label"), with: "I was there too."
+    pick_photos(*several_photos(4))
+    check step_text("select", number: 2)
+
+    click_button I18n.t("workspaces.memories.reflections.form.save")
+
+    expect(page).to have_text(step_text("position", number: 1, total: 4))
+    expect(page).to have_field(form_text("alt_label"), focused: true)
+    expect(page).to have_text(form_text("alt_missing"))
+  end
+end

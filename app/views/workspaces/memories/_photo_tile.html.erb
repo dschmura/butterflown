@@ -1,0 +1,16 @@
+<%# locals: (number:) -%>
+<%# A photo's controls while the form shows several as a grid: the picture ticks it, the line under it opens its fields.
+    The script fills in the words; without it the grid never shows. %>
+<div class="hidden group-data-[mode=grid]/photos:block">
+  <label class="absolute inset-x-0 top-0 aspect-square cursor-pointer">
+    <span class="absolute start-1 top-1 flex size-11 items-center justify-center">
+      <span class="flex size-8 items-center justify-center rounded-md bg-surface-raised">
+        <input type="checkbox" class="<%= UI::FormBuilder::CHECKBOX_CLASSES %>" data-photo-tick
+               aria-label="<%= t("workspaces.memories.form.photo_steps.select", number: number) %>" data-action="photo-steps#ticked">
+      </span>
+    </span>
+  </label>
+  <p class="px-3 pt-2 text-sm text-text-body" data-photo-meta></p>
+  <button type="button" class="flex min-h-input w-full items-center px-3 py-2 text-start text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded-md"
+          data-photo-open data-action="photo-steps#open"><span class="line-clamp-2 break-words" data-photo-caption></span></button>
+</div>

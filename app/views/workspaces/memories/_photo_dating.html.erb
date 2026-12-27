@@ -1,0 +1,26 @@
+<%# Under the grid, so ticking a photo never moves it. Nothing here has a name: the script copies it into each photo's own fields. %>
+<% fields = "workspaces.memories.form.photo_steps" %>
+<div class="rounded-lg border border-border bg-surface-raised p-4 sm:p-6" data-photo-steps-target="dating" hidden>
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <p class="text-base font-medium text-text-heading" data-photo-steps-target="count"></p>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="all" data-action="photo-steps#tickAll"></button>
+  </div>
+  <div class="mt-4 space-y-4" data-photo-steps-target="fields" data-action="keydown.enter->photo-steps#applyOnEnter" hidden>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <%= render UI::FormFieldComponent.new(label: t("#{fields}.when"), hint: t("workspaces.memories.form.taken_on_hint"), id: "photos-when") do |field| %>
+        <%= render UI::InputComponent.new(maxlength: 40, autocomplete: "off", data: { photo_steps_target: "when" }, **field.html_input_attrs) %>
+      <% end %>
+      <%= render UI::FormFieldComponent.new(label: t("#{fields}.where"), hint: t("workspaces.memories.form.place_hint"), id: "photos-where") do |field| %>
+        <%= render UI::InputComponent.new(maxlength: 200, autocomplete: "off", data: { photo_steps_target: "where" }, **field.html_input_attrs) %>
+      <% end %>
+    </div>
+    <div>
+      <label class="<%= UI::FormBuilder::CHECKBOX_ROW_CLASSES %>">
+        <input type="checkbox" class="<%= UI::FormBuilder::CHECKBOX_CLASSES %>" aria-describedby="photos-share-hint" data-photo-steps-target="share">
+        <span><%= t("#{fields}.share") %></span>
+      </label>
+      <p id="photos-share-hint" class="ps-8 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.share_details_hint") %></p>
+    </div>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="apply" data-action="photo-steps#apply"></button>
+  </div>
+</div>
