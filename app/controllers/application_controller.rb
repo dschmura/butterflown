@@ -56,6 +56,11 @@ class ApplicationController < ActionController::Base
     landing == root_path && Current.user&.memberships&.kept&.exists? ? home_path : landing
   end
 
+  # The template's first-run steps start a community, so someone already in one never needs them.
+  def require_onboarding
+    super unless Current.user&.memberships&.kept&.exists?
+  end
+
   def require_code_of_conduct
     return unless Rails.configuration.x.code_of_conduct.required
     # Pages open to visitors skip authentication, so the session is loaded here or they'd pass unseen.
