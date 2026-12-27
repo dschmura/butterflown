@@ -38,6 +38,7 @@ en:
           photo: "The photo “%{description}”"
         index:
           title: "Tags on %{credit}’s memory, %{community}"
+          whole_memory: "A tag here goes on the whole memory. To tag one photo, press it."
           heading: "Tags"
           lede: "Tags help people find memories. A tag is never a person’s name. Tagging a memory doesn’t change who can see it."
           none: "No tags yet."
