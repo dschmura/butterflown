@@ -13,7 +13,7 @@
   <%= turbo_stream_from record %>
 <% end %>
 <div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16" data-controller="keeps-place"
-     data-action="turbo:submit-end@document->keeps-place#submitted turbo:render@document->keeps-place#rendered turbo:before-morph-element->keeps-place#keepEditor turbo:before-morph-attribute->keeps-place#keepOpen">
+     data-action="turbo:submit-end@document->keeps-place#submitted turbo:render@document->keeps-place#rendered turbo:before-morph-element->keeps-place#keepEditor turbo:before-morph-element->keeps-place#keepTagBox turbo:before-morph-attribute->keeps-place#keepOpen">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
           { label: t(".back"), href: workspace_path(@workspace) },
@@ -65,7 +65,7 @@
         <% else %>
           <%= body %>
         <% end %>
-        <%= render "workspaces/memories/tag_list", tags: @reading.tags_on(memory), workspace: @workspace, label: t("workspaces.memories.tag_list.on_memory") %>
+        <%= render "workspaces/memories/tags_in_place", target: memory, tags: @reading.tags_on(memory), workspace: @workspace, label: t("workspaces.memories.tag_list.on_memory") %>
       <% end %>
     </div>
     <% @reading.author_parts.each do |part| %>
@@ -73,7 +73,7 @@
     <% end %>
     <% reflecting = Memory::Reflecting.new(memory: memory, writer: Current.user) %>
     <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", item: item_name(memory),
-          **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts) %>
+          **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts, folded: @reading.folded?(memory)) %>
   </article>
 
   <% if related.any? %>

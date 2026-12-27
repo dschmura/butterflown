@@ -1,0 +1,5 @@
+<%# locals: () -%>
+<%# What just changed, for the status line outside the frame to say: one that arrives with its words isn't read out. -%>
+<% if turbo_frame_request? && notice.present? %>
+  <span hidden data-tag-box-target="message"><%= notice %></span>
+<% end %>

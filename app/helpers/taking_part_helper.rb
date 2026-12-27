@@ -2,7 +2,8 @@
 # allows. Labels and hints are plain words from the code of conduct. See /docs/developer/screens.
 module TakingPartHelper
   # `parts` are the author's resources as the viewer sees them (Memory::Reading#author_parts).
-  def memory_actions(memory, reflecting:, parts:)
+  # Folded, its tags are out of sight, so Tags leads to their own page.
+  def memory_actions(memory, reflecting:, parts:, folded: false)
     workspace = memory.workspace
     direct = []
     if reflecting.persisted?
@@ -18,7 +19,8 @@ module TakingPartHelper
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
     end
     if may_tag?(memory)
-      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on }
+      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on,
+                  frame: (tags_frame_id(memory) unless folded) }
     end
 
     more = []
@@ -38,7 +40,8 @@ module TakingPartHelper
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory, part: reflection.id), about: :in }
     end
     if may_tag?(reflection)
-      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory, part: reflection.id), about: :on }
+      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory, part: reflection.id), about: :on,
+                  frame: tags_frame_id(reflection) }
     end
 
     more = []

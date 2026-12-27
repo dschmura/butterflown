@@ -16,6 +16,7 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
     visit workspace_memory_path(community, memory)
 
     click_link I18n.t("workspaces.memories.actions.tag")
+    click_link I18n.t("workspaces.memories.tags.box.all")
     expect(page).to have_css("h1", text: I18n.t("workspaces.memories.tags.index.heading"))
     fill_in I18n.t("workspaces.memories.tag_filter.label"), with: "spring"
     expect(page).to have_css("[role=status]", text: I18n.t("workspaces.memories.tag_filter.shown_one"))
@@ -90,7 +91,10 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
     sign_in_via_form(ben)
     visit workspace_memory_path(community, memory)
 
-    within("[data-reflection='#{reflection.id}']") { click_link I18n.t("workspaces.memories.actions.tag") }
+    within("[data-reflection='#{reflection.id}']") do
+      click_link I18n.t("workspaces.memories.actions.tag")
+      click_link I18n.t("workspaces.memories.tags.box.all")
+    end
     expect(page).to have_css("[data-tags-on='#{reflection.id}']")
     choose I18n.t("workspaces.memories.tags.target.reflection", credit: "Ben Okafor")
     fill_in I18n.t("workspaces.memories.tags.index.form.first_label"), with: "Boathouse"

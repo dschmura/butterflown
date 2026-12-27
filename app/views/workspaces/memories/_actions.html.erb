@@ -9,7 +9,7 @@
         data: { actions: id } do %>
     <% direct.each do |action| %>
       <%= link_to named.(action[:label], action[:about]), action[:href], class: link,
-            data: (action[:field] ? { controller: "field-jump", action: "field-jump#go" } : {}) %>
+            data: { turbo_frame: action[:frame], **(action[:field] ? { controller: "field-jump", action: "field-jump#go" } : {}) } %>
     <% end %>
     <% if more.any? %>
       <details class="basis-full sm:basis-auto" data-controller="disclosure" data-action="keydown.esc->disclosure#close">
