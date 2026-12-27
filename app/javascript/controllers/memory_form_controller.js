@@ -1,10 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-// The memory form's small helps: warning preview, more photos on request.
-// Without script every part stays visible and one photo can still be added. See /docs/developer/screens.
+const stem = (name) => name.replace(/\.[^.]+$/, "")
+
+// The memory form's small helps: warning preview, several photos picked at once, and their descriptions asked for
+// while the browser still has the files. Without script one photo is added each save. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "photos", "photoTemplate", "addPhoto", "announcer"]
-  static values = { limit: Number, added: String }
+  static targets = ["warning", "preview", "photos", "photoTemplate", "photoBox", "addPhotos", "picker", "picked", "description"]
+  static values = { limit: Number, maxBytes: Number, words: Object }
 
   connect() {
     this.setUp()
@@ -13,8 +15,13 @@ export default class extends Controller {
   // Also after a refused save: it renders at the same address, so Turbo morphs the page, keeps this
   // controller connected, and puts back what the server drew.
   setUp() {
-    if (this.hasAddPhotoTarget) this.addPhotoTarget.classList.remove("hidden")
-    this.refreshAddPhoto()
+    this.photoBoxTarget.hidden = false
+    this.newPhotos().forEach((block) => {
+      if (this.fileOf(block)) this.showPhoto(block)
+      else if (this.untouched(block)) block.remove()
+      else this.removeButton(block).hidden = false
+    })
+    this.refresh()
   }
 
   disconnect() {
@@ -33,40 +40,221 @@ export default class extends Controller {
     this.previewTarget.textContent = label ? template.replace("%{label}", label) : empty
   }
 
-  photoChosen(event) {
-    const block = event.target.closest("[data-memory-new-photo]")
-    const alt = block?.querySelector("input[name$='[alt_text]']")
-    alt?.setAttribute("aria-required", event.target.files.length > 0 ? "true" : "false")
+  // ---------- photos ----------
+
+  choosePhotos() {
+    this.pickerTarget.click()
   }
 
-  addPhoto() {
-    if (this.newPhotos().length >= this.limitValue) return
+  photosPicked(event) {
+    const files = [...event.target.files]
+    event.target.value = ""
+    this.takeAll(files)
+  }
 
-    const number = this.photoNumber()
-    const index = `${Date.now()}${Math.floor(Math.random() * 1000)}`
-    const html = this.photoTemplateTarget.innerHTML.replaceAll("NEW_PHOTO", index).replaceAll("NEW_NUMBER", number)
-    this.photosTarget.insertAdjacentHTML("beforeend", html)
-    const block = this.newPhotos().at(-1)
-    this.announcerTarget.textContent = this.addedValue.replace("%{number}", number)
-    block.querySelector("input[type='file']")?.focus()
-    this.refreshAddPhoto()
+  // A photo let go anywhere on the page is taken: a browser would otherwise open it and leave the form.
+  dragPhotos(event) {
+    if (!this.dropsHere(event)) return
+
+    event.preventDefault()
+    this.photoBoxTarget.toggleAttribute("data-dragging", true)
+  }
+
+  dragLeft(event) {
+    if (!event.relatedTarget) this.photoBoxTarget.removeAttribute("data-dragging")
+  }
+
+  dropPhotos(event) {
+    this.photoBoxTarget.removeAttribute("data-dragging")
+    if (!this.dropsHere(event)) return
+
+    event.preventDefault()
+    this.takeAll([...event.dataTransfer.files])
+  }
+
+  // The writing box and a file field each take what is dropped on them.
+  dropsHere(event) {
+    return !event.defaultPrevented && event.dataTransfer?.types.includes("Files") &&
+      !event.target.closest?.("lexxy-editor, input[type=file]")
+  }
+
+  takeAll(files) {
+    if (files.length === 0) return
+
+    const photos = files.filter((file) => this.isPhoto(file))
+    const tooBig = photos.filter((file) => file.size >= this.maxBytesValue)
+    const leftOut = photos.filter((file) => !tooBig.includes(file)).filter((file) => !this.take(file))
+    const added = photos.length - tooBig.length - leftOut.length
+    this.say([
+      added > 0 && this.counted("added", added),
+      ...files.filter((file) => !photos.includes(file)).map((file) => this.named("not_a_photo", file)),
+      ...tooBig.map((file) => this.named("too_big", file)),
+      leftOut.length > 0 && this.counted("left_out", leftOut.length)
+    ])
+    this.refresh()
+  }
+
+  // The chooser offers only photos; a drop can hold anything.
+  isPhoto(file) {
+    const accepted = this.pickerTarget.accept.split(",")
+    return accepted.includes(file.type) || accepted.some((kind) => kind.startsWith(".") && file.name.toLowerCase().endsWith(kind))
+  }
+
+  photoChosen(event) {
+    const block = event.target.closest("[data-memory-new-photo]")
+    if (this.fileOf(block)) this.showPhoto(block)
+    this.refresh()
   }
 
   removePhoto(event) {
-    event.target.closest("[data-memory-new-photo]")?.remove()
-    this.refreshAddPhoto()
-    this.addPhotoTarget.focus()
+    event.target.closest("[data-memory-new-photo]").remove()
+    this.say([])
+    this.refresh()
+    this.addPhotosTarget.focus()
+  }
+
+  // A photo a refused save lost goes back where its description is; any other gets a place of its own.
+  take(file) {
+    const block = this.newPhotos().find((place) => this.waitsFor(place, file)) ?? this.addPlace()
+    if (!block) return false
+
+    const chosen = new DataTransfer()
+    chosen.items.add(file)
+    this.fileInput(block).files = chosen.files
+    this.showPhoto(block)
+    return true
+  }
+
+  // Cleaning renames a photo to .jpg, so only the name before the extension is compared.
+  waitsFor(block, file) {
+    return !this.fileOf(block) && block.dataset.photoLost && stem(block.dataset.photoLost) === stem(file.name)
+  }
+
+  addPlace() {
+    if (this.newPhotos().length >= this.limitValue) return null
+
+    this.placesAdded = (this.placesAdded ?? 0) + 1
+    const index = `${Date.now()}${String(this.placesAdded).padStart(4, "0")}`
+    const number = this.element.querySelectorAll("[data-memory-photo], [data-memory-new-photo]").length + 1
+    const html = this.photoTemplateTarget.innerHTML.replaceAll("NEW_PHOTO", index).replaceAll("NEW_NUMBER", number)
+    this.photosTarget.insertAdjacentHTML("beforeend", html)
+    return this.newPhotos().at(-1)
+  }
+
+  showPhoto(block) {
+    const file = this.fileOf(block)
+    const preview = block.querySelector("[data-photo-preview]")
+    const image = preview.querySelector("img")
+    const url = URL.createObjectURL(file)
+    // Some browsers can't draw an iPhone's HEIC; its name still says which photo it is.
+    preview.hidden = false
+    image.onload = () => URL.revokeObjectURL(url)
+    image.onerror = () => { URL.revokeObjectURL(url); preview.hidden = true }
+    image.src = url
+    block.querySelector("[data-photo-name]").textContent = file.name
+    block.querySelector("[data-photo-file]").hidden = true
+    this.removeButton(block).hidden = false
+  }
+
+  untouched(block) {
+    const written = [...block.querySelectorAll("input[type=text]")].some((field) => field.value.trim() !== "")
+    return !written && !("photoLost" in block.dataset) && !block.querySelector("[aria-invalid=true]")
   }
 
   newPhotos() {
     return Array.from(this.photosTarget.querySelectorAll("[data-memory-new-photo]"))
   }
 
-  photoNumber() {
-    return this.element.querySelectorAll("[data-memory-photo], [data-memory-new-photo]").length + 1
+  fileInput(block) {
+    return block.querySelector("input[type=file]")
   }
 
-  refreshAddPhoto() {
-    if (this.hasAddPhotoTarget) this.addPhotoTarget.disabled = this.newPhotos().length >= this.limitValue
+  fileOf(block) {
+    return this.fileInput(block).files[0]
+  }
+
+  removeButton(block) {
+    return block.querySelector("[data-photo-remove]")
+  }
+
+  // ---------- descriptions ----------
+
+  audienceChanged(event) {
+    if (event.target.name?.endsWith("[visibility]")) this.refresh()
+  }
+
+  // The server asks too, but its refusal would cost every photo chosen.
+  checkDescriptions(event) {
+    if (event.submitter?.name === "draft" || !this.sharing) return
+
+    const missing = this.descriptionTargets.filter((description) => this.lacking(description))
+    if (missing.length === 0) return
+
+    event.preventDefault()
+    missing.forEach((description) => this.mark(description, true))
+    this.descriptionField(missing[0]).focus()
+  }
+
+  descriptionWritten(event) {
+    const description = event.target.closest("[data-memory-form-target='description']")
+    if (event.target.value.trim() !== "") this.mark(description, false)
+  }
+
+  mark(description, missing) {
+    const line = description.querySelector("[data-photo-missing]")
+    if (line.hidden !== missing) return
+
+    const field = this.descriptionField(description)
+    const described = (field.getAttribute("aria-describedby") ?? "").split(" ").filter((id) => id && id !== line.id)
+    line.hidden = !missing
+    field.setAttribute("aria-invalid", String(missing))
+    field.setAttribute("aria-describedby", (missing ? [line.id, ...described] : described).join(" "))
+  }
+
+  lacking(description) {
+    return this.needsDescribing(description) && this.descriptionField(description).value.trim() === ""
+  }
+
+  needsDescribing(description) {
+    const block = description.closest("[data-memory-new-photo]")
+    if (block) return Boolean(this.fileOf(block))
+
+    return !description.closest("[data-memory-photo]").querySelector("input[type=checkbox][name$='[_destroy]']").checked
+  }
+
+  descriptionField(description) {
+    return description.querySelector("input[type=text]")
+  }
+
+  // A reflection has no audience of its own: whoever sees the memory sees it.
+  get sharing() {
+    const audiences = [...this.element.querySelectorAll("input[type=radio][name$='[visibility]']")]
+    return audiences.length === 0 || audiences.some((audience) => audience.checked && audience.value !== "only_me")
+  }
+
+  // ---------- words ----------
+
+  counted(key, count) {
+    return this.wordsValue[`${key}_${count === 1 ? "one" : "other"}`].replace("%{count}", count)
+  }
+
+  named(key, file) {
+    return this.wordsValue[key].replace("%{name}", () => file.name)
+  }
+
+  say(lines) {
+    this.pickedTarget.replaceChildren(...lines.filter(Boolean).map((line) => {
+      const paragraph = document.createElement("p")
+      paragraph.textContent = line
+      return paragraph
+    }))
+  }
+
+  refresh() {
+    this.addPhotosTarget.disabled = this.newPhotos().length >= this.limitValue
+    this.descriptionTargets.forEach((description) => {
+      this.descriptionField(description).setAttribute("aria-required", String(this.sharing && this.needsDescribing(description)))
+      if (!this.sharing) this.mark(description, false)
+    })
   }
 }

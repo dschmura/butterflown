@@ -43,15 +43,8 @@
         <% shared_warning = parts.map(&:content_warning).uniq.then { |labels| labels.first if labels.size == 1 } %>
         <% body = capture do %>
           <div class="space-y-10">
-            <% parts.each do |resource| %>
-              <div>
-                <%= render "workspaces/memories/resource", resource: resource, named: @reading.named_on(resource), viewer: Current.user,
-                      warned_above: shared_warning.present? %>
-                <% if resource.kind_photo? %>
-                  <%= render "workspaces/memories/photo_tags", photo: resource, reading: @reading, workspace: @workspace %>
-                <% end %>
-              </div>
-            <% end %>
+            <%= render "workspaces/memories/parts", parts: parts, reading: @reading, viewer: Current.user,
+                  warned_above: shared_warning.present? %>
           </div>
         <% end %>
         <% if shared_warning.present? %>

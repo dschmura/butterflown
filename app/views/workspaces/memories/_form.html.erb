@@ -22,8 +22,8 @@
       scope: :memory, multipart: true,
       id: "memory-draft-form",
       data: { controller: "memory-form memory-audience form-draft", **memory_audience_data(memory), form_draft_storage_value: "session", form_draft_key_value: draft_key,
-              action: "turbo:morph@document->memory-form#setUp turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
-              memory_form_added_value: t("workspaces.memories.form.photo_added", number: "%{number}") },
+              action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
+              memory_form_words_value: t("workspaces.memories.form.photos_picked"), memory_form_max_bytes_value: MemoryResource::Photo::MAX_BYTES },
       class: "group/form space-y-8 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
   <%= render "shared/form_draft_notice" %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(memory, indexed_parts, people)) %>
@@ -96,7 +96,8 @@
           <% end %>
         </div>
 
-        <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered %>
+        <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered,
+              alt_hint: t("workspaces.memories.form.alt_hint") %>
       </div>
 
       <div class="min-w-0 space-y-6">
@@ -155,7 +156,7 @@
     </div>
   </div>
 
-  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:not([type=submit]):focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
               sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
     <%= f.submit t("workspaces.memories.form.save"), data: { memory_audience_target: "save" } %>
     <% unless memory.persisted? %>

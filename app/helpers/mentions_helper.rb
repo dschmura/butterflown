@@ -20,7 +20,7 @@ module MentionsHelper
   # what they hid for themselves.
   def mentioned_part(resource, hidden:)
     return t("mentions.part.hidden") if hidden
-    return t("mentions.part.photo", alt: resource.alt_text) if resource.kind_photo?
+    return t("mentions.part.photo", alt: photo_alt(resource)) if resource.kind_photo?
 
     excerpt = truncate(resource.body.to_s.squish, length: 120, separator: " ")
     resource.reflection? ? t("mentions.part.reflection", credit: credit_label(resource.credit), words: excerpt) : excerpt
@@ -28,7 +28,7 @@ module MentionsHelper
 
   # Which part of a memory, as the People page names it.
   def part_heading(resource)
-    return t("workspaces.memories.mentions.part.photo", alt: resource.alt_text) if resource.kind_photo?
+    return t("workspaces.memories.mentions.part.photo", alt: photo_name(resource)) if resource.kind_photo?
     return t("workspaces.memories.mentions.part.reflection", credit: credit_label(resource.credit)) if resource.reflection?
 
     t("workspaces.memories.mentions.part.words")

@@ -66,4 +66,80 @@ RSpec.describe "Tags on a photo", :photos, type: :request, community_members: tr
 
     expect(parsed_page.css("[data-tags-on]").map { |section| section["data-tags-on"] }).to eq([ "memory" ])
   end
+
+  it "opens from a photo with that photo chosen and shown, so its tag doesn't land on the memory" do
+    community = lakeside
+    author = member_in(community)
+    memory = photo_memory(community, author)
+    photo = photo_of(memory)
+    sign_in(author)
+
+    get workspace_memory_tags_path(community, memory, part: photo.id)
+
+    expect(parsed_page.at_css("input[name='tagging[on]'][checked]")["value"]).to eq(photo.id.to_s)
+    expect(parsed_page.at_css("[data-tags-on='#{photo.id}'] img")["src"]).to eq(memory_photo_path(photo))
+  end
+
+  it "keeps a photo with a content warning out of sight on its Tags page" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    photo = photo_on(memory, by: author, content_warning: "Flooding")
+    sign_in(author)
+
+    get workspace_memory_tags_path(community, memory, part: photo.id)
+
+    expect(parsed_page.css("[data-tags-on] img")).to be_empty
+  end
+
+  it "tells photos not described yet apart by number" do
+    community = lakeside
+    author = member_in(community)
+    memory = private_memory(community, author)
+    photo_on(memory, by: author)
+    second = photo_on(memory, by: author, alt_text: nil)
+    sign_in(author)
+
+    get workspace_memory_tags_path(community, memory, part: second.id)
+    heading = parsed_page.at_css("[data-tags-on='#{second.id}'] h2").text.squish
+    get workspace_memory_path(community, memory)
+
+    expect(heading).to eq(I18n.t("memories.photo_numbered", number: 2))
+    expect(parsed_page.css("[data-photo-grid] button img").map { |image| image["alt"] })
+      .to eq([ "The cast on stage, bowing", I18n.t("memories.photo_numbered_undescribed", number: 2) ])
+  end
+
+  it "shows the memory's photos on its own Tags page, each leading to that photo's tags" do
+    community = lakeside
+    author = member_in(community)
+    memory = photo_memory(community, author)
+    photo_on(memory, by: author, alt_text: "The storm", content_warning: "Flooding")
+    photo = photo_of(memory)
+    sign_in(member_in(community))
+
+    get workspace_memory_tags_path(community, memory)
+
+    links = parsed_page.css("[data-tags-on='memory'] a:has(img)")
+    expect(links.map { |link| link["href"] }).to eq([ workspace_memory_tags_path(community, memory, part: photo.id) ])
+    expect(links.first["aria-label"]).to eq(I18n.t("workspaces.memories.tag_list.on_photo", description: "Two canoes at the dock"))
+    expect(parsed_page.text).to include(I18n.t("workspaces.memories.tags.index.whole_memory"))
+  end
+
+  it "shows no photo of someone the viewer blocked, on the memory's Tags page or the photo's own" do
+    community = lakeside
+    author = member_in(community)
+    viewer = member_in(community)
+    memory = photo_memory(community, author)
+    photo = photo_of(memory)
+    Block.create!(blocker: viewer, blocked: author, workspace: community)
+    sign_in(viewer)
+
+    pictures = [ nil, photo.id ].map do |part|
+      get workspace_memory_tags_path(community, memory, part: part)
+      expect(response).to have_http_status(:ok)
+      parsed_page.css("[data-tags-on] img").size
+    end
+
+    expect(pictures).to eq([ 0, 0 ])
+  end
 end

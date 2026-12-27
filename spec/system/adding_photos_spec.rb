@@ -1,0 +1,186 @@
+require "rails_helper"
+
+RSpec.describe "Adding photos to a memory", :photos, type: :system, community_members: true, taking_part: true do
+  def photos_named(*names, bytes: jpeg_with_location)
+    folder = Dir.mktmpdir
+    names.map { |name| File.join(folder, name).tap { |path| File.binwrite(path, bytes) } }
+  end
+
+  def new_photos = all("[data-memory-new-photo]")
+
+  # As if dragged in from a folder on the computer.
+  def drop_on(selector, *files)
+    page.execute_script(<<~JS, selector, files)
+      const dropped = new DataTransfer()
+      arguments[1].forEach(([name, type]) => dropped.items.add(new File(["x"], name, { type })))
+      const target = document.querySelector(arguments[0])
+      window.dropsTaken = ["dragover", "drop"].map((name) =>
+        !target.dispatchEvent(new DragEvent(name, { bubbles: true, cancelable: true, dataTransfer: dropped })))
+    JS
+  end
+
+  it "opens a chooser that takes several, and says so beside the button" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    page.execute_script(<<~JS)
+      document.querySelector("[data-memory-form-target='picker']").addEventListener("click", (event) => {
+        event.preventDefault()
+        window.chooserTakesSeveral = event.target.multiple
+      })
+    JS
+
+    click_button form_text("add_photos")
+
+    expect(page.evaluate_script("window.chooserTakesSeveral")).to be(true)
+    expect(page).to have_text(form_text("photos_limit", count: 10))
+    expect(page).to have_text(form_text("photos_drag"))
+  end
+
+  it "takes several dragged in together, and leaves out what isn't a photo" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add_photos"))
+
+    drop_on("#memory-photos-heading", %w[pier.jpg image/jpeg], %w[notes.pdf application/pdf], [ "dock.HEIC", "" ])
+
+    expect(page).to have_css("[data-memory-new-photo]", count: 2)
+    expect(new_photos.map { |block| block.find("[data-photo-name]").text }).to eq(%w[pier.jpg dock.HEIC])
+    expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
+    expect(page).to have_text(form_text("photos_picked.not_a_photo", name: "notes.pdf"))
+  end
+
+  it "keeps the page when photos are dropped beside the box, and leaves the writing its own drops" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add_photos"))
+
+    drop_on("h1", %w[pier.jpg image/jpeg])
+
+    expect(page.evaluate_script("window.dropsTaken")).to eq([ true, true ])
+    expect(page).to have_css("[data-memory-new-photo]", count: 1)
+    drop_on("lexxy-editor", %w[dock.jpg image/jpeg])
+    expect(page).to have_css("[data-memory-new-photo]", count: 1)
+  end
+
+  it "takes several at once, shows each one, and saves them undescribed on a memory for its author alone" do
+    community = lakeside
+    author = member_in(community)
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    expect(page).to have_no_css("[data-memory-new-photo]")
+
+    pick_photos(*photos_named("pier.jpg", "dock.jpg", "lake.jpg"))
+
+    expect(page).to have_css("[role=status]", text: form_text("photos_picked.added_other", count: 3))
+    expect(page).to have_css("[data-memory-new-photo]", count: 3)
+    expect(new_photos.map { |block| block.find("[data-photo-name]").text }).to eq(%w[pier.jpg dock.jpg lake.jpg])
+    expect(new_photos.map { |block| block.find("img")["naturalWidth"].to_i }).to all(be_positive)
+    expect_aaa_in_both_themes
+    new_photos[1].click_button form_text("remove_new_photo", number: 2)
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(all("[data-photo-grid] button img").map { |image| image["alt"] })
+      .to eq([ 1, 2 ].map { |number| I18n.t("memories.photo_numbered_undescribed", number: number) })
+    expect(Memory.sole.own_parts.map(&:alt_text)).to contain_exactly(be_blank, be_blank)
+  end
+
+  it "asks for the missing descriptions before it shares, and keeps the photos meanwhile" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pick_photos(*photos_named("pier.jpg", "dock.jpg"))
+    new_photos.first.fill_in form_text("alt_label"), with: "The pier"
+    choose_audience "community"
+
+    click_button form_text("audience_line.save_community")
+
+    expect(page).to have_text(form_text("alt_missing"), count: 1)
+    expect(page.evaluate_script("document.activeElement === document.querySelectorAll('[data-memory-new-photo] input[type=text][name$=\"[alt_text]\"]')[1]")).to be(true)
+    expect(Memory.count).to eq(0)
+    expect_aaa_in_both_themes
+    new_photos.last.fill_in form_text("alt_label"), with: "The dock"
+    expect(page).to have_no_text(form_text("alt_missing"))
+    click_button form_text("audience_line.save_community")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved"))
+    expect(Memory.sole.own_parts.map(&:alt_text)).to eq([ "The pier", "The dock" ])
+  end
+
+  it "lets a draft go undescribed, whatever audience was picked" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pick_photos(*photos_named("pier.jpg", "dock.jpg"))
+    choose_audience "community"
+
+    click_button form_text("save_draft")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+  end
+
+  it "asks for a saved photo's description when its memory is shared later, unless the photo is to go" do
+    community = lakeside
+    author = member_in(community)
+    uploads = photos_named("pier.jpg", "dock.jpg", "lake.jpg").map { |path| { kind: "photo", photo: Rack::Test::UploadedFile.new(path, "image/jpeg") } }
+    memory = community.post_memory(author: author, resources: uploads).tap(&:save!)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    choose_audience "community"
+    pier, dock, lake = all("[data-memory-photo]").to_a
+    lake.check form_text("remove_photo")
+    click_button form_text("audience_line.save_community")
+    expect(page).to have_text(form_text("alt_missing"), count: 2)
+    lake.uncheck form_text("remove_photo")
+    { pier => "The pier", dock => "The dock", lake => "The lake" }.each { |photo, words| photo.fill_in form_text("alt_label"), with: words }
+    click_button form_text("audience_line.save_community")
+
+    expect(page).to have_css("[data-photo-grid] img[alt='The pier']")
+    expect(page).to have_css("[data-photo-grid] button", count: 3)
+    expect(memory.reload.visibility).to eq("community")
+  end
+
+  it "leaves out a photo that is too big and any past the limit, and says which" do
+    stub_const("Memory::Composing::PHOTOS_AT_A_TIME", 2)
+    stub_const("MemoryResource::Photo::MAX_BYTES", 5.kilobytes)
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    huge = photos_named("huge.jpg", bytes: "x" * 6.kilobytes)
+
+    pick_photos(*huge, *photos_named("pier.jpg", "dock.jpg", "lake.jpg"))
+
+    expect(page).to have_text(form_text("photos_picked.too_big", name: "huge.jpg"))
+    expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
+    expect(page).to have_text(form_text("photos_picked.left_out_one"))
+    expect(page).to have_button(form_text("add_photos"), disabled: true)
+  end
+
+  it "puts a photo picked again back with its description after a refused save" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pier = photos_named("pier.jpg")
+    pick_photos(*pier, *photos_named("huge.png", bytes: png_declaring(10_000, 10_001)))
+    new_photos.first.fill_in form_text("alt_label"), with: "The pier"
+
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_css("[data-slot='error-summary']:focus")
+    expect(page).to have_text(form_text("photo_again", name: "pier.jpg"))
+    expect_aaa_in_both_themes
+    pick_photos(*pier)
+
+    expect(page).to have_css("[data-memory-new-photo]", count: 2)
+    expect(new_photos.first).to have_css("[data-photo-name]", text: "pier.jpg")
+    expect(new_photos.first).to have_field(form_text("alt_label"), with: "The pier")
+    new_photos.last.click_button form_text("remove_new_photo", number: 2)
+    pick_photos(*photos_named("dock.jpg"))
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.sole.own_parts.map(&:alt_text)).to match([ "The pier", be_blank ])
+  end
+end

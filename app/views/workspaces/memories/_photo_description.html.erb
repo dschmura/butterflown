@@ -1,0 +1,7 @@
+<%# locals: (p:, hint:) -%>
+<%# The missing line is the script's, for a photo that must be described before the form goes. %>
+<div class="space-y-2" data-memory-form-target="description">
+  <%= p.text_field :alt_text, label: t("workspaces.memories.form.alt_label"), help: hint,
+        data: { action: "input->memory-form#descriptionWritten" } %>
+  <p id="<%= p.field_id(:alt_text) %>_missing" class="text-base text-danger" data-photo-missing hidden><%= t("workspaces.memories.form.alt_missing") %></p>
+</div>

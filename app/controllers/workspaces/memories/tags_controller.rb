@@ -16,7 +16,7 @@ module Workspaces
       def index
         authorize @memory, :show?
         @tags = Memory::Tags.new(@memory, viewer: Current.user, part_id: params[:part])
-        @tagging = Tagging.new(taggable: @memory, added_by: Current.user)
+        @tagging = Tagging.new(taggable: @tags.part || @memory, added_by: Current.user)
       end
 
       def create

@@ -41,7 +41,8 @@ module LinkingHelper
   # The words first, so a list of them reads as what each memory says; a photo alone by its description.
   def follow_label(memory, parts)
     words = parts.find(&:kind_written_reflection?)&.body
-    key, text = words ? [ "choice", words ] : [ "photo_choice", parts.find(&:kind_photo?)&.alt_text ]
+    photo = parts.find(&:kind_photo?)
+    key, text = words ? [ "choice", words ] : [ "photo_choice", (photo_alt(photo) if photo) ]
     t("workspaces.memories.form.follows.#{key}", credit: credit_label(memory.credit),
       date: l(memory.created_at.to_date, format: :long), words: text.to_s.truncate(70, separator: " "))
   end
