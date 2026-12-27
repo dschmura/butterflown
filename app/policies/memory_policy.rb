@@ -27,6 +27,11 @@ class MemoryPolicy < ApplicationPolicy
     update? && membership.may_post_memories?
   end
 
+  # Naming who was there mentions them, so it asks what mentioning does, of an author who may save the form.
+  def name_people?
+    (record.new_record? ? create? : update?) && membership.may_tag?
+  end
+
   def destroy?
     (authored_by_current_member? && record.workspace.accepts_new_memories?) || deletable_from_exit_page? || clearing_a_removal_for_cause?
   end

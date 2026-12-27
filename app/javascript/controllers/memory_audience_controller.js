@@ -6,8 +6,8 @@ const NAMED_ON_THE_BUTTON = 2
 // Says who will see the memory, at the top of its form and on its save button, and shows only what that audience
 // needs. Without script the choices stand alone and the buttons keep plain words. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["panel", "line", "status", "choice", "people", "guests", "sharing", "private", "save", "draft"]
-  static values = { words: Object, named: Array, saved: String }
+  static targets = ["panel", "line", "status", "choice", "people", "guests", "sharing", "private", "save", "draft", "who", "unnamed"]
+  static values = { words: Object, named: Array, guests: Array, author: Number, saved: String }
 
   connect() {
     this.setUp()
@@ -36,6 +36,8 @@ export default class extends Controller {
     this.sharingTargets.forEach((target) => { target.hidden = !this.#shared && !("filledIn" in target.dataset) })
     this.privateTargets.forEach((target) => { target.hidden = this.#shared })
     this.draftTargets.forEach((target) => { target.hidden = !this.#shared })
+    this.#enable(this.whoTargets, !this.#anonymous)
+    this.unnamedTargets.forEach((target) => { target.hidden = !this.#anonymous })
   }
 
   #enable(targets, shown) {
@@ -74,10 +76,22 @@ export default class extends Controller {
   // Members the author named on the memory see it once shared, whoever its audience holds.
   get #namedBesides() {
     if (!this.#shared) return []
-    if (this.#audience === "community") return this.namedValue.filter((person) => person.guest && !this.#withGuests)
+    if (this.#audience === "community") return this.#named.filter((person) => person.guest && !this.#withGuests)
 
     const picked = this.#picked.map((person) => person.id)
-    return this.namedValue.filter((person) => !picked.includes(person.id))
+    return this.#named.filter((person) => !picked.includes(person.id))
+  }
+
+  // As ticked on the form; from the server for an author who can't name anyone now.
+  get #named() {
+    if (!this.hasWhoTarget) return this.namedValue
+
+    return this.#ticked(this.whoTargets).filter((person) => person.id !== this.authorValue)
+      .map((person) => ({ ...person, guest: this.guestsValue.includes(person.id) }))
+  }
+
+  get #anonymous() {
+    return this.element.querySelector("input[type=checkbox][name='memory[anonymous]']")?.checked ?? false
   }
 
   get #audience() {
@@ -93,7 +107,11 @@ export default class extends Controller {
   }
 
   get #picked() {
-    return this.peopleTargets.flatMap((target) => [...target.querySelectorAll("input[type=checkbox]:checked")])
+    return this.#ticked(this.peopleTargets)
+  }
+
+  #ticked(targets) {
+    return targets.flatMap((target) => [...target.querySelectorAll("input[type=checkbox]:checked:enabled")])
       .map((box) => ({ id: Number(box.value), name: box.closest("label").textContent.trim() }))
   }
 

@@ -1,0 +1,90 @@
+require "rails_helper"
+
+# Naming who was there while writing a memory. /docs/developer/screens
+RSpec.describe "Who was there", type: :system, community_members: true, taking_part: true do
+  def who = find("[data-memory-row='who']")
+
+  def open_who = who.find("summary").click
+
+  def audience_line = find("[data-memory-audience-target='line']")
+
+  it "names members and others, says at the top that they'll see it, and shows them on the memory" do
+    community = lakeside
+    author = member_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    community.memberships.find_by(user: ana).update!(mention_setting: "okay")
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "The regatta, in the rain."
+    choose_audience "specific_people"
+    within("#memory-audience") { check ben.full_name }
+
+    open_who
+    within(who) do
+      fill_in I18n.t("workspaces.memories.people_filter.label"), with: "ana"
+      check ana.full_name
+      fill_in form_text("who.others_label"), with: "Old Mr Hale"
+    end
+    expect(audience_line).to have_text(form_text("audience_line.and_named", line: "You and Ben Okafor will see this", names: "Ana Ruiz"))
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_people", names: "Ben Okafor and Ana Ruiz")
+
+    expect(page).to have_css("[data-memory-body]", text: "Ana Ruiz")
+    expect(page).to have_css("[data-memory-body]", text: "Old Mr Hale")
+    expect(Memory.visible_to(ana).count).to eq(1)
+  end
+
+  it "steps aside while the memory is anonymous" do
+    community = lakeside
+    community.update!(anonymous_posting: true)
+    ana = person_in(community, "Ana", "Ruiz")
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    choose_audience "community"
+    open_who
+    within(who) { check ana.full_name }
+
+    check form_text("anonymous_label")
+    expect(who).to have_text(form_text("who.anonymous"))
+    expect(who).to have_no_field(ana.full_name)
+    expect_aaa_in_both_themes
+    uncheck form_text("anonymous_label")
+
+    expect(who).to have_checked_field(ana.full_name)
+  end
+
+  it "comes back open, with the names, when a draft is recovered" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    fill_in form_text("title_label"), with: "The regatta"
+    open_who
+    within(who) do
+      check ana.full_name
+      fill_in form_text("who.others_label"), with: "Old Mr Hale"
+    end
+    wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
+
+    visit new_workspace_memory_path(community)
+    click_button I18n.t("form_draft.recover")
+
+    expect(who).to have_checked_field(ana.full_name)
+    expect(who).to have_field(form_text("who.others_label"), with: "Old Mr Hale")
+  end
+
+  it "fits a phone" do
+    community = lakeside
+    person_in(community, "Ana", "Ruiz")
+    sign_in_via_form(member_in(community))
+
+    with_viewport(320, 700) do
+      visit new_workspace_memory_path(community)
+      open_who
+
+      expect(who).to have_field(form_text("who.others_label"))
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    end
+  end
+end
