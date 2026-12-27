@@ -5,10 +5,10 @@
     <div class="mt-2 max-w-prose font-serif text-lg leading-relaxed text-text-body"><%= part.words %></div>
   <% elsif part.kind_photo? %>
     <div class="mt-2 flex flex-wrap items-center gap-x-3" data-exit-photo="<%= part.id %>">
-      <p class="text-sm text-text-muted"><%= t("exits.show.photo", description: part.alt_text) %></p>
+      <p class="text-sm text-text-muted"><%= t("exits.show.photo", description: photo_alt(part)) %></p>
       <% unless part.hidden_at? %>
         <%= link_to memory_photo_original_path(part), class: quiet_link_classes(flush: true), data: { turbo: false } do %>
-          <%= t("exits.show.photo_download") %><span class="sr-only">: <%= part.alt_text %></span>
+          <%= t("exits.show.photo_download") %><span class="sr-only">: <%= photo_alt(part) %></span>
         <% end %>
       <% end %>
     </div>

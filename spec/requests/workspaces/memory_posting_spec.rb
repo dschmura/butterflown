@@ -239,11 +239,11 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       expect(folds.first.at_css("img[alt='The empty chair']")).to be_present
     end
 
-    it "asks for a description of a photo, linked to its field" do
+    it "asks for a description of a photo it shares, linked to its field" do
       community = lakeside
       sign_in(member_in(community))
 
-      post workspace_memories_path(community), params: form(photo: { photo: upload })
+      post workspace_memories_path(community), params: form(visibility: "community", photo: { photo: upload })
 
       expect(response).to have_http_status(:unprocessable_content)
       link = page.at_css("[data-slot='error-summary'] a[href='#memory_own_resources_attributes_1_alt_text']")

@@ -5,12 +5,18 @@ module TagsHelper
   # What a tag is on, as a heading: the memory itself, or whose reflection.
   def tag_target_heading(target)
     return t("workspaces.memories.tags.target.memory") if target.is_a?(Memory)
-    return t("workspaces.memories.tags.target.photo", description: photo_description(target)) if target.kind_photo?
+    if target.kind_photo?
+      return photo_description(target) if target.alt_text.blank?
+
+      return t("workspaces.memories.tags.target.photo", description: photo_description(target))
+    end
 
     t("workspaces.memories.tags.target.reflection", credit: credit_label(target.credit))
   end
 
-  def photo_description(photo) = photo.alt_text.to_s.truncate(60, separator: " ")
+  def photo_description(photo)
+    photo.alt_text.presence&.truncate(60, separator: " ") || t("memories.photo_numbered", number: photo_number(photo))
+  end
 
   # The same, inside a sentence.
   def tag_target_name(target)

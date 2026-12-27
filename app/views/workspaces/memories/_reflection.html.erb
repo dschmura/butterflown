@@ -13,12 +13,7 @@
       <%= removal_requested_notice(resource, reading.open_requests_on(resource)) %>
       <% if reflection.photos.any? %>
         <div class="mt-6 space-y-6">
-          <% reflection.photos.each do |photo| %>
-            <div>
-              <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer %>
-              <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: memory.workspace %>
-            </div>
-          <% end %>
+          <%= render "workspaces/memories/parts", parts: reflection.photos, reading: reading, viewer: viewer %>
         </div>
       <% end %>
       <%= render "workspaces/memories/tag_list", tags: reading.tags_on(resource), workspace: memory.workspace,

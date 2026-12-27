@@ -17,7 +17,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
 
     click_link actions("reflect")
     write_words I18n.t("workspaces.memories.reflections.form.words_label"), with: "I steered, badly."
-    attach_file photo_field("add_photo"), jpeg_tempfile
+    pick_photos jpeg_tempfile
     fill_in photo_field("alt_label"), with: "The cox's seat, empty"
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.memories.reflections.form.save")

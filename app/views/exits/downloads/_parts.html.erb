@@ -3,6 +3,6 @@
   <% if part.kind_written_reflection? %>
     <div><%= part.words %></div>
   <% elsif part.kind_photo? %>
-    <p class="meta"><%= t("exits.show.photo", description: part.alt_text) %></p>
+    <p class="meta"><%= t("exits.show.photo", description: photo_alt(part)) %></p>
   <% end %>
 <% end %>

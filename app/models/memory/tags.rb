@@ -24,6 +24,14 @@ class Memory
       @part = found if found && (found.reflection? || found.kind_photo?)
     end
 
+    # The author's photos, to show what a tag on the memory covers. None once the page is about one part.
+    def photos = part || reading.folded?(memory) ? [] : reading.author_parts.select { |found| in_the_open?(found) }
+
+    # Whether a target's picture may stand on the page unasked: never one behind a warning or a block's fold.
+    def pictured?(target)
+      target != memory && in_the_open?(target) && !reading.folded?(target) && !reading.folded?(memory)
+    end
+
     # The target a form names: "memory", or the reflection's id.
     def target_named(key) = targets.find { |target| key_for(target) == key.to_s }
 
@@ -36,6 +44,10 @@ class Memory
     def choices = @choices ||= Tag.most_used_by(viewer, community: memory.workspace, limit: CHOICES_LIMIT)
 
     private
+
+    def in_the_open?(found) = found.ready_to_serve? && found.content_warning.blank?
+
+    def reading = @reading ||= Reading.new(memory, viewer: viewer)
 
     # Each handed the target already in hand, so asking a policy about a row reads nothing more.
     def taggings

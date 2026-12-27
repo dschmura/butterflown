@@ -42,7 +42,9 @@ module Workspaces
 
     def edit
       authorize @memory
-      refuse_while_held
+      return if refuse_while_held
+
+      @memory.load_own_parts
     end
 
     def update
