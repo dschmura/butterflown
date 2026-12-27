@@ -6,6 +6,7 @@
 ---
 name: butterflown
 product_name: Butterflown
+preset: none
 template_url: git@github.com:dschmura/modelrails_base.git
 template_baseline: 33c3bc45b0d74bcbc7540d0b5ec6c4819a75d60e
 template_release: v2026.11.25-3

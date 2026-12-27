@@ -18,6 +18,8 @@ An admin's invitation form (`/workspaces/:slug/invitations/new`) asks for one pe
 - An invitation lasts 14 days (`config.x.invitations.lifetime`, set in `config/application.rb`), and so does its don't-invite-me link.
 - The form posts `invitation[emails]`, the template's field, so `Invitation.bulk_invite!` keeps every check it makes (blocks, duplicates, the cap). A missing address, or a name or note over its limit, comes back with an error summary; whether an address was already invited or blocked is never said.
 
+**Nobody gets a community of their own.** `.fork.yml` records the [`none` preset](/docs/developer/presets-none), which production and development read, so a new account belongs only to the community that invited it. The template's first-run steps ask for a community and a project; accepting an invitation skips them, and so does belonging to any community (`ApplicationController#require_onboarding`). Only an account in no community sees them. The specs run on the template's default preset and switch to `none` where it matters.
+
 ## The invitation page
 
 `/invitations/:token/accept` names the community, who invited them and their role, shows the note as plain text, and links to the code of conduct, which the invitee will agree to before joining. One primary link, "Continue with your email", leads to the email-first page, which makes the account or signs them in.
