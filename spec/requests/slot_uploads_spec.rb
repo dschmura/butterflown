@@ -163,6 +163,7 @@ RSpec.describe "Uploading into a file slot", type: :request do
   def mp4_bytes = "\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom".b
 
   it "refuses a video in a slot that takes video while the app has video off, keeping nothing" do
+    allow(StoredFiles).to receive(:config).and_return(StoredFiles.config.deep_dup.tap { it.video.enabled = false })
     workspace = create(:workspace)
     sign_in_as_owner_of(workspace)
     holder = TestHolder.create!(workspace:)

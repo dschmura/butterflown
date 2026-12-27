@@ -160,7 +160,7 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
         expect(page.at_css("lexxy-editor[name*='[words]']")["value"]).to include("Keep these words.")
         expect(page.at_css("input[value='A photo']")).to be_present
         expect(page.at_css("input[name='memory[content_warning]']")["value"]).to eq("Grief")
-        file = page.at_css("input[type='file']")
+        file = page.at_css("input[type='file'][name*='[photo]']")
         expect(file["aria-invalid"]).to eq("true")
         expect(page.at_css("##{file['id']}-error").text).to eq(message)
         expect(page.at_css("[data-slot='error-summary'] a[href='##{file['id']}']").text)

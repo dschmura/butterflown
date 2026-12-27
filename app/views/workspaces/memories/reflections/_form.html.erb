@@ -23,7 +23,7 @@
       <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
       <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
       <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.reflections.form.words_label"),
-            hint: t("workspaces.memories.reflections.form.words_hint") %>
+            hint: t("workspaces.memories.reflections.form.words_hint"), adds: true %>
     <% end %>
   </section>
 

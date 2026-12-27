@@ -326,9 +326,9 @@ RSpec.describe "Project stored file uploads", type: :request do
     limits = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
 
     expect(limits[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf image/svg+xml] +
-                                        StoredFile::AUDIO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys)
-    expect(limits.slice(:image, :pdf, :svg, :audio)).to eq(image: StoredFiles.config.image[:size], pdf: StoredFiles.config.pdf[:size],
-                                                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size])
+                                        StoredFile::AUDIO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys + StoredFile::VIDEO_CONTENT_TYPES)
+    expect(limits.slice(:image, :pdf, :svg, :audio, :video))
+      .to eq(%i[image pdf svg audio video].index_with { StoredFiles.config[it][:size] })
   end
 
   it "refuses a PDF one byte over the size it states to the editor" do
@@ -511,6 +511,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "refuses a video with the turned-off refusal naming video while the app has video off, creating nothing" do
+      switch_video_off
       user, project = project_with(role: "editor")
       sign_in(user)
 
@@ -611,6 +612,7 @@ RSpec.describe "Project stored file uploads", type: :request do
     end
 
     it "leaves video out of the editor's types, sized 0, while the app has video off" do
+      switch_video_off
       media_tools_available
 
       limits = [ create(:workspace), nil ].map { Workspaces::Projects::StoredFileUploadsController.editor_limits(it) }
@@ -746,9 +748,9 @@ RSpec.describe "Project stored file uploads", type: :request do
       media_tools_available
       limits = Workspaces::Projects::StoredFileUploadsController.editor_limits
 
-      expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES - StoredFile::VIDEO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys,
+      expect(limits).to eq(types: RichTextUploadsController::CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys,
                            image: StoredFiles.config.image[:size], pdf: StoredFiles.config.pdf[:size],
-                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size], video: 0)
+                           svg: StoredFiles.config.svg[:size], audio: StoredFiles.config.audio[:size], video: StoredFiles.config.video[:size])
     end
 
     it "still says the type is not allowed for a type the route never takes, whatever is turned off" do
@@ -789,10 +791,10 @@ RSpec.describe "Project stored file uploads", type: :request do
       project.workspace.update!(file_limits: { "image" => { "enabled" => false } })
       image_off = Workspaces::Projects::StoredFileUploadsController.editor_limits(project.workspace)
 
-      audio = StoredFile::AUDIO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys
-      expect(pdf_off[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[image/svg+xml] + audio)
+      recordings = StoredFile::AUDIO_CONTENT_TYPES + StoredFile::AUDIO_TYPE_ALIASES.keys + StoredFile::VIDEO_CONTENT_TYPES
+      expect(pdf_off[:types]).to match_array(ApplicationRecord::IMAGE_CONTENT_TYPES + %w[image/svg+xml] + recordings)
       expect(pdf_off[:pdf]).to eq(0)
-      expect(image_off[:types]).to match_array(%w[application/pdf] + audio)
+      expect(image_off[:types]).to match_array(%w[application/pdf] + recordings)
     end
   end
 end

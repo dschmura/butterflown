@@ -8,7 +8,7 @@ keywords: video mp4 mov webm mkv ffmpeg h264 hdr poster frame gps location playe
 
 A video's picture and sound are encoded again into a new MP4. Everything else in the file is dropped.
 
-**Video is off until you turn it on, and in production it needs the media cell.** See [Set Up Files and Media](/docs/developer/files-setup#7-turn-on-video).
+**Butterflown has video on, and in production it needs the media cell.** To turn it off or on, see [Set Up Files and Media](/docs/developer/files-setup#7-turn-on-video).
 
 ## The risks
 
@@ -36,7 +36,7 @@ A video shows as the browser's own player with a still picture, the poster, unti
 
 ## Video cleaning
 
-`StoredFile::VideoCleaning` (`app/models/stored_file/video_cleaning.rb`) turns an uploaded video into a fresh MP4 of one picture and at most one sound. [Processing](/docs/developer/files-processing#processing) calls it for a stored file of kind `video` once the app turns video on (`video.enabled` in `config/stored_files.yml`, off as shipped), on the `stored_files_video` queue. `video.enabled` is the only switch: nothing else refuses video once it is on. Like audio, it runs ffmpeg and ffprobe only through [`StoredFile::MediaTools`](/docs/developer/files-processing#reaching-the-media-cell).
+`StoredFile::VideoCleaning` (`app/models/stored_file/video_cleaning.rb`) turns an uploaded video into a fresh MP4 of one picture and at most one sound. [Processing](/docs/developer/files-processing#processing) calls it for a stored file of kind `video` once the app turns video on (`video.enabled` in `config/stored_files.yml`, on here), on the `stored_files_video` queue. `video.enabled` is the only switch: nothing else refuses video once it is on. Like audio, it runs ffmpeg and ffprobe only through [`StoredFile::MediaTools`](/docs/developer/files-processing#reaching-the-media-cell).
 
 - **Entry point.** `StoredFile::VideoCleaning.clean(io, seconds:, short_side:, fps:, audio_track: nil, video_track: nil)` returns a `StoredFile::Cleaning::Cleaned` carrying a `path:` (`video/mp4`, extension `mp4`, and the output's width and height), which the caller must `discard`, or raises `StoredFile::Cleaning::Refused`. The caller passes the limits from `config/stored_files.yml` `video` (600 seconds, a short side of 1080, 60 frames a second); none of the limits is taken from what the file says about itself, though the rate, the size and the claimed length below are read from it.
 - **What the bytes are.** Sniffed from the bytes alone: MP4, MOV, M4V, WebM or Matroska (Marcel names Matroska bytes `application/x-matroska`, and `video/x-matroska` only when told a `.mkv` name, so `StoredFile::VIDEO_CONTENT_TYPES` lists both: the slot route, processing and this cleaner read that one list, and an MKV upload is proven end to end in `spec/requests/slot_uploads_spec.rb`. A Matroska file holding only sound is therefore kind `video`, and refused as `:no_video`). Anything else is `:not_allowed`. A file with no video stream (cover pictures don't count) is `:no_video`; one with no sound is fine and comes out silent.

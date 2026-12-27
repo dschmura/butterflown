@@ -844,6 +844,7 @@ RSpec.describe StoredFile do
       def downloads_watched = allow(ActiveStorage::Blob.service).to receive(:download).and_call_original
 
       it "is refused as not re-homable, read from nowhere, while the app has video off" do
+        switch_video_off
         blob = legacy_video
         resource = resource_embedding(blob)
         downloads_watched

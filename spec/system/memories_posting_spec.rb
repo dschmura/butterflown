@@ -63,7 +63,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(page).to have_css("[data-slot='error-summary']:focus")
     expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "The night the boathouse roof leaked.")
     expect(page).to have_field(form_text("alt_label"), with: "Rain on the boathouse floor")
-    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"))
     expect(page).to have_no_field(form_text("guests_label"), visible: :visible)
     expect_aaa_in_both_themes
   end

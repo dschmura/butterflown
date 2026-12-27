@@ -32,30 +32,30 @@ RSpec.describe EditorMessagesHelper, type: :helper do
   it "words the type refusal with every kind the workspace takes" do
     data = editor_data_for(create(:workspace))
 
-    expect(type_refusal(data)).to eq("%{name} can't be added. Add an image, a PDF or a recording.")
+    expect(type_refusal(data)).to eq("%{name} can't be added. Add an image, a PDF, a recording or a video.")
   end
 
   it "leaves a recording out of the refusal when audio is off" do
     data = editor_data_for(create(:workspace, file_limits: { "audio" => { "enabled" => false } }))
 
-    expect(type_refusal(data)).to eq("%{name} can't be added. Add an image or a PDF.")
+    expect(type_refusal(data)).to eq("%{name} can't be added. Add an image, a PDF or a video.")
   end
 
   it "leaves a PDF out of the refusal when PDFs are off" do
     data = editor_data_for(create(:workspace, file_limits: { "pdf" => { "enabled" => false } }))
 
-    expect(type_refusal(data)).to eq("%{name} can't be added. Add an image or a recording.")
+    expect(type_refusal(data)).to eq("%{name} can't be added. Add an image, a recording or a video.")
   end
 
   it "names only images when nothing else is on" do
-    off = { "pdf" => { "enabled" => false }, "audio" => { "enabled" => false } }
+    off = %w[pdf audio video].index_with { { "enabled" => false } }
     data = editor_data_for(create(:workspace, file_limits: off))
 
     expect(type_refusal(data)).to eq("%{name} can't be added. Add an image.")
   end
 
   it "names no kind when every one is off" do
-    off = { "image" => { "enabled" => false }, "pdf" => { "enabled" => false }, "audio" => { "enabled" => false } }
+    off = %w[image pdf audio video].index_with { { "enabled" => false } }
     data = editor_data_for(create(:workspace, file_limits: off))
 
     expect(type_refusal(data)).to eq("%{name} can't be added.")

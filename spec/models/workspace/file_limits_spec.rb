@@ -79,6 +79,8 @@ RSpec.describe Workspace, type: :model do
 
     it "answers false for a file type the app turned off, though the workspace sets nothing for it" do
       workspace = build(:workspace, file_limits: {})
+      video_off = StoredFiles.config.deep_dup.tap { it.video.enabled = false }
+      allow(StoredFiles).to receive(:config).and_return(video_off)
 
       expect(workspace.file_limit(:video, :size)).to be(false)
       expect(workspace.file_limit(:video, :seconds)).to be(false)
@@ -132,6 +134,8 @@ RSpec.describe Workspace, type: :model do
 
   describe "file_limits validation" do
     it "does not check what is stored for a file type the app turned off, so a hidden row cannot block a save" do
+      video_off = StoredFiles.config.deep_dup.tap { it.video.enabled = false }
+      allow(StoredFiles).to receive(:config).and_return(video_off)
       workspace = create(:workspace)
       workspace.update_column(:file_limits, { "video" => { "size" => StoredFiles.config.video[:size] + 1 } })
       workspace.file_limits = workspace.file_limits.merge("pdf" => { "size" => 1.megabyte })

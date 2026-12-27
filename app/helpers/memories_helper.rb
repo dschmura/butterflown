@@ -10,6 +10,14 @@ module MemoriesHelper
   # A photo's description, or words that say it has none yet: only its author sees one like that.
   def photo_alt(photo) = photo.alt_text.presence || t("memories.photo_undescribed")
 
+  # A written part's opening words or, when it holds only files, what they are.
+  def words_excerpt(part, length:)
+    text = part.body.to_s.squish
+    return text.truncate(length, separator: " ") if text.present?
+
+    part.word_file_kinds.tally.map { |kind, count| word_files_label(kind, count) }.join(", ")
+  end
+
   # The same where several are told apart: one not described yet goes by its number among its contributor's.
   def photo_name(photo) = photo.alt_text.presence || t("memories.photo_numbered_undescribed", number: photo_number(photo))
 
@@ -60,6 +68,15 @@ module MemoriesHelper
   end
 
   private
+
+  def word_files_label(kind, count)
+    case kind
+    when "audio" then t("memories.word_files.audio", count: count)
+    when "image" then t("memories.word_files.image", count: count)
+    when "pdf" then t("memories.word_files.pdf", count: count)
+    when "video" then t("memories.word_files.video", count: count)
+    end
+  end
 
   def memory_error_anchor(attribute, people)
     case attribute.to_sym

@@ -18,7 +18,7 @@ Start here, then read the page for the part you need.
 | [SVG](/docs/developer/files-images#drawing-svgs) | Yes | Yes | A PNG drawing of it | Recommended |
 | [PDF](/docs/developer/files-pdfs) | Yes | Yes | A cleaned PDF to download | Recommended |
 | [Sound](/docs/developer/files-audio): MP3, M4A, AAC, WAV, AIFF, FLAC, Ogg, Opus, WebM, AMR | Yes | Yes | An M4A in a player | **Required** |
-| [Video](/docs/developer/files-video): MP4, MOV, M4V, WebM, MKV | Once you turn video on | Once you turn video on | An MP4 in a player | **Required** |
+| [Video](/docs/developer/files-video): MP4, MOV, M4V, WebM, MKV | Yes | Yes | An MP4 in a player | **Required** |
 | [Captions](/docs/developer/files-captions): SRT, WebVTT | On the video's details page | On the video's details page | WebVTT in the player | Not used |
 | [Transcript](/docs/developer/files-captions#transcripts) | On the recording's details page | On the recording's details page | Text folded under the player | Not used |
 | [YouTube, Vimeo or SoundCloud link](/docs/developer/embeds) | Pasted as a link | No | A title and picture, then the site's player | Not used, except to clean the picture |

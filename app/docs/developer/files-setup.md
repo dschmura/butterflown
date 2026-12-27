@@ -55,7 +55,7 @@ If you build your own image, install `libvips`, `libimage-exiftool-perl` and `qp
 | SVG | 1 MB | 10 seconds to draw |
 | PDF | 50 MB | |
 | Sound | 100 MB | 30 minutes |
-| Video | 500 MB | 10 minutes, 1080p, 60 frames a second. Off until you turn it on |
+| Video | 500 MB | 10 minutes, 1080p, 60 frames a second |
 | Captions | 1 MB | |
 
 A workspace's admins can lower these for their own documents, or turn a kind off, in the workspace's settings. They can't raise them.
@@ -78,7 +78,7 @@ Sound needs no other switch.
 
 ## 7. Turn on video
 
-Do this only once the media cell is running.
+Butterflown has video on. It needs the media cell: without one, production refuses every video. To turn it off, set `video.enabled: false`. To turn it on again, once the media cell is running:
 
 1. Set `video.enabled: true` in `config/stored_files.yml`.
 2. Deploy.

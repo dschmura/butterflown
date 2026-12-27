@@ -175,6 +175,7 @@ RSpec.describe "Workspace Settings", type: :request do
 
     describe "file types the app turned off" do
       it "leaves a file type the app turned off out of the form, keeping the workspace's limits for it" do
+        allow(StoredFiles).to receive(:config).and_return(StoredFiles.config.deep_dup.tap { it.video.enabled = false })
         workspace = create(:workspace, file_limits: { "video" => { "size" => 5.megabytes } })
         sign_in_as_owner_of(workspace)
         get edit_workspace_settings_path(workspace)

@@ -8,7 +8,7 @@ class MemoryResource < ApplicationRecord
 
       before_validation :take_plain_body_into_words, if: :kind_written_reflection?
       validate :words_hold_no_attachments, if: :kind_written_reflection?
-      validate :words_present, if: :kind_written_reflection?
+      validate :words_present, if: -> { kind_written_reflection? && word_file_nodes.empty? }
     end
 
     class_methods do
@@ -20,7 +20,7 @@ class MemoryResource < ApplicationRecord
 
     # A written part reads as its plain words wherever text is excerpted; a photo's caption is its body.
     def body
-      kind_written_reflection? && words.present? ? plain_words : super
+      kind_written_reflection? && (words.present? || word_file_nodes.any?) ? plain_words : super
     end
 
     private

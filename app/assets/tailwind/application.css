@@ -187,6 +187,7 @@ lexxy-editor[preset="memory"] .lexxy-editor__content {
 
 .lexxy-content a {
   color: var(--color-interactive);
+  padding-block: 0.25rem; /* A link alone on its line is a target of its own (WCAG 2.5.8); inline, it moves nothing. */
 }
 
 .lexxy-content a:hover {

@@ -21,7 +21,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
   def message_region = find("[data-controller~='editor-messages'] [role='status'][aria-live='polite']", visible: :all)
 
   # The sentence names the kinds a workspace takes, here all of them.
-  def type_refusal(name, kinds: %w[image pdf audio])
+  def type_refusal(name, kinds: %w[image pdf audio video])
     phrase = kinds.map { I18n.t("stored_files.editor.kinds.#{it}") }.to_sentence(**I18n.t("stored_files.editor.kinds_sentence"))
     I18n.t("stored_files.editor.type_not_allowed", name:, phrase:)
   end
@@ -133,7 +133,7 @@ RSpec.describe "The document editor's upload messages", type: :system do
 
     with_file("standup.mp3", 1.kilobyte) do |path|
       add_files_through_editor(path)
-      expect(message_region).to have_text(type_refusal("standup.mp3", kinds: %w[image pdf]), exact: true)
+      expect(message_region).to have_text(type_refusal("standup.mp3", kinds: %w[image pdf video]), exact: true)
     end
   end
 

@@ -21,8 +21,9 @@ module ExitsHelper
   private
 
   def exit_item_name(parts, created_at, title: nil)
-    words = title || parts.find(&:kind_written_reflection?)&.body.to_s.squish
-    return t("exits.show.item_named", opening: words.truncate(48, separator: " ")) if words.present?
+    written = parts.find(&:kind_written_reflection?)
+    opening = title&.truncate(48, separator: " ") || (words_excerpt(written, length: 48) if written)
+    return t("exits.show.item_named", opening: opening) if opening.present?
 
     t("exits.show.item_dated", date: l(viewer_day(created_at), format: :long))
   end

@@ -53,10 +53,14 @@ module StoredFileFixtures
   # Request specs: the serving route for a stored file, by its signed id.
   def served_path(stored_file, **params) = stored_file_path(stored_file.signed_id(purpose: :stored_file), **params)
 
-  # Video is off by default (config/stored_files.yml); an example that needs it turns it on here.
-  def switch_video_on
+  # Video is on (config/stored_files.yml); these say which way an example means it, whatever the file says.
+  def switch_video_on = switch_video(true)
+
+  def switch_video_off = switch_video(false)
+
+  def switch_video(enabled)
     allow(StoredFiles.config.video).to receive(:[]).and_call_original
-    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
+    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(enabled)
   end
 
   # Request specs: a document's reader page, parsed.

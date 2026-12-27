@@ -1,4 +1,4 @@
-# Words written as encrypted rich text, holding only the images, PDFs and audio their writer uploaded through the
+# Words written as encrypted rich text, holding only the images, PDFs, audio and video their writer uploaded through the
 # community's route. A written part's and a comment's. See /docs/developer/memories.
 module WrittenWords
   extend ActiveSupport::Concern
@@ -83,6 +83,11 @@ module WrittenWords
     fragment = Nokogiri::HTML5.fragment(words.body&.to_html.to_s)
     fragment.css(ActionText::Attachment.tag_name).each(&:remove)
     ActionText::Content.new(fragment.to_html).to_plain_text
+  end
+
+  # What kinds of file the words hold, in order, read from the words alone.
+  def word_file_kinds
+    word_file_nodes.map { |node| node["content-type"] == "application/pdf" ? "pdf" : node["content-type"].to_s[/\A(audio|image|video)\//, 1] }.compact
   end
 
   private

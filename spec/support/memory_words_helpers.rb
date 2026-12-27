@@ -13,9 +13,9 @@ module MemoryWordsHelpers
     page.driver.browser.keyboard.type(with)
   end
 
-  # Through the chooser the "Add photos" button opens, which the page keeps out of sight.
+  # Through the chooser "Photos" opens, which the page keeps out of sight.
   def pick_photos(*paths)
-    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"))
     find("[data-memory-form-target='picker']", visible: :all).set(paths)
   end
 
