@@ -156,6 +156,20 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
   end
 
+  it "takes the first press of the save button on a phone, where the button stays in view" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+
+    with_viewport(390, 844) do
+      visit new_workspace_memory_path(community)
+      click_button I18n.t("cookie_consent.reject_non_essential")
+      expect(page).to have_no_button(I18n.t("cookie_consent.reject_non_essential"))
+      click_button line("save_only_me")
+
+      expect(page).to have_css("[data-slot='error-summary']")
+    end
+  end
+
   it "sets the details beside the writing where there is room, and below it on a phone" do
     community = lakeside
     sign_in_via_form(member_in(community))
