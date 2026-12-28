@@ -179,7 +179,7 @@ export default class extends Controller {
 
   // Anywhere in the section: one moved among the saved photos leaves the place it was added in.
   newPhotos() {
-    return Array.from(this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]"))
+    return Array.from(this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]:not([data-removed])"))
   }
 
   fileInput(block) {
@@ -235,7 +235,7 @@ export default class extends Controller {
 
   needsDescribing(description) {
     const block = description.closest("[data-memory-new-photo]")
-    if (block) return Boolean(this.fileOf(block))
+    if (block) return !block.disabled && Boolean(this.fileOf(block))
 
     return !description.closest("[data-memory-photo]").querySelector("input[type=checkbox][name$='[_destroy]']").checked
   }

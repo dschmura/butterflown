@@ -123,12 +123,12 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     new_form_with(5)
     click_button step_text("describe_one", number: 2)
 
-    click_button form_text("remove_new_photo", number: 2)
+    click_button step_text("remove_one")
 
     expect(page).to have_field(step_text("select", number: 4))
     expect(page).to have_no_field(step_text("select", number: 5))
     click_button step_text("describe_one", number: 4)
-    click_button form_text("remove_new_photo", number: 4)
+    click_button step_text("remove_one")
     expect(page).to have_css("[data-photo-face]", count: 3)
     expect(page).to have_no_field(step_text("select", number: 1))
   end
@@ -145,7 +145,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_no_button(step_text("describe"))
   end
 
-  it "works on a phone for a memory's saved photos, showing which will be removed" do
+  it "works on a phone for a memory's saved photos, one of them removed" do
     community = lakeside
     author = member_in(community)
     uploads = several_photos(4).map { |path| { kind: "photo", photo: Rack::Test::UploadedFile.new(path, "image/jpeg") } }
@@ -155,10 +155,9 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     with_viewport(320, 720) do
       visit edit_workspace_memory_path(community, memory)
       click_button step_text("describe_one", number: 4)
-      check form_text("remove_photo")
-      click_button step_text("done")
+      click_button step_text("remove_one")
 
-      expect(page).to have_text(step_text("removing"), count: 1)
+      expect(page).to have_text(step_text("removed_one"))
       expect(page).to have_text(step_text("undescribed_other", count: 3))
       expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
     end

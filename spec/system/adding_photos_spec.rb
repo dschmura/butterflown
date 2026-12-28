@@ -80,7 +80,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(new_photos.map { |block| block.find("img")["naturalWidth"].to_i }).to all(be_positive)
     expect_aaa_in_both_themes
     click_button step_text("describe_one", number: 2)
-    click_button form_text("remove_new_photo", number: 2)
+    click_button step_text("remove_one")
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
@@ -134,14 +134,14 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     choose_audience "community"
     describe_photo(1, "The pier")
     click_button step_text("describe_one", number: 3)
-    check form_text("remove_photo")
+    click_button step_text("remove_one")
     click_button form_text("audience_line.save_community")
-    expect(page).to have_text(step_text("position", number: 2, total: 3))
+    expect(page).to have_text(step_text("position", number: 2, total: 2))
     expect(page).to have_text(form_text("alt_missing"))
     fill_in form_text("alt_label"), with: "The dock"
-    click_button step_text("next")
-    uncheck form_text("remove_photo")
-    fill_in form_text("alt_label"), with: "The lake"
+    click_button step_text("undo")
+    click_button step_text("done")
+    describe_photo(3, "The lake")
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_css("[data-photo-grid] img[alt='The pier']")
