@@ -26,7 +26,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     within("[data-reflection]") do
       expect(page).to have_text("Ben Okafor")
       expect(page).to have_css("img[alt=\"The cox's seat, empty\"]")
-      write_words I18n.t("workspaces.memories.comments.form.label_on_reflection"), with: "I remember the splash."
+      write_comment I18n.t("workspaces.memories.comments.form.label_on_reflection"), with: "I remember the splash."
       click_button I18n.t("workspaces.memories.comments.form.post")
     end
     expect(page).to have_text(I18n.t("workspaces.memories.comments.create.posted"))

@@ -15,6 +15,12 @@ module MemoryWordsHelpers
     page.driver.browser.keyboard.type(with)
   end
 
+  # A comment's editor waits in a one-line box until it is pressed.
+  def write_comment(label, with:)
+    find("summary", text: label, exact_text: true).click if page.has_css?("summary", text: label, exact_text: true, wait: 1)
+    write_words(label, with: with)
+  end
+
   # Through the chooser "Photos" opens, which the page keeps out of sight.
   def pick_photos(*paths)
     expect(page).to have_button(form_text("add.button"))

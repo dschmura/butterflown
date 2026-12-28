@@ -56,7 +56,7 @@ RSpec.describe "A memory's file being prepared", :photos, type: :system, communi
 
   it "keeps a half-written comment, which can still be posted, and then empties the box" do
     file = reading_while_it_prepares
-    write_words comment_label, with: "I remember that"
+    write_comment comment_label, with: "I remember that"
 
     finish_preparing(file)
 
@@ -65,15 +65,16 @@ RSpec.describe "A memory's file being prepared", :photos, type: :system, communi
     page.driver.browser.keyboard.type(" day")
     click_button I18n.t("workspaces.memories.comments.form.post")
     expect(page).to have_css("[data-comment-words]", text: "I remember that day")
+    find("summary", text: comment_label, exact_text: true).click
     expect(words_editor(comment_label)).to have_no_css("[contenteditable]", text: "I remember that day")
   end
 
   it "keeps a half-written comment begun after another was posted" do
     file = reading_while_it_prepares
-    write_words comment_label, with: "First."
+    write_comment comment_label, with: "First."
     click_button I18n.t("workspaces.memories.comments.form.post")
     expect(page).to have_css("[data-comment-words]", text: "First.")
-    write_words comment_label, with: "Second thought"
+    write_comment comment_label, with: "Second thought"
 
     finish_preparing(file)
 
