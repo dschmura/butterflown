@@ -2,7 +2,7 @@
 <%# A photo as a thumbnail. Pressing the picture opens it larger with its fields, as does the line under it, which is the
     one a keyboard meets. The script fills in the words; without it no thumbnail shows. %>
 <div class="hidden group-data-[mode=grid]/photos:block">
-  <div class="absolute inset-x-0 top-0 aspect-square cursor-pointer" data-photo-face data-action="click->photo-steps#open">
+  <div class="absolute inset-x-0 top-0 aspect-(--photo-shape) cursor-pointer" data-photo-face data-action="click->photo-steps#open">
     <span class="absolute start-1 bottom-1 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading shadow-sm" data-photo-cover-mark hidden><%= t("workspaces.memories.form.photo_steps.cover") %></span>
   </div>
   <label class="absolute start-1 top-1 hidden size-11 cursor-pointer items-center justify-center group-data-[ticks]/photos:flex">

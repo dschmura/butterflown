@@ -33,6 +33,32 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(order_on_the_page).to eq([ "The dock", "The lake", "The pier" ])
   end
 
+  it "shows the cover at once as the page will, and puts it back in its place when it stops being one" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    wide = -> { page.evaluate_script("[...document.querySelectorAll('[data-memory-photo]')].map((photo) => photo.offsetWidth > photo.parentElement.offsetWidth / 2)") }
+
+    from_the_menu_of(3, "use_cover")
+
+    expect(photos_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
+    expect(wide.call).to eq([ true, false, false ])
+    expect(page).to have_css("[role=status]", text: step_text("cover_chosen"), visible: :all)
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
+    expect_aaa_in_both_themes
+    from_the_menu_of(2, "use_cover")
+    expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
+    expect(wide.call).to eq([ true, false, false ])
+    from_the_menu_of(3, "use_cover")
+    from_the_menu_of(1, "no_cover")
+
+    expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
+    expect(wide.call).to eq([ false, false, false ])
+    expect(memory.resources.reload.select(&:cover?)).to be_empty
+  end
+
   it "changes the cover, and takes it off again" do
     community = lakeside
     author = member_in(community)
@@ -43,7 +69,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
 
     from_the_menu_of(2, "use_cover")
     expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
-    from_the_menu_of(2, "no_cover")
+    from_the_menu_of(1, "no_cover")
     expect(page).to have_no_css("[data-photo-cover-mark]")
     click_button form_text("audience_line.save_changes")
 
@@ -77,7 +103,6 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     describe_photo(2, "The lake")
 
     from_the_menu_of(2, "use_cover")
-    from_the_menu_of(2, "move_earlier")
     pick_photos(*files("shore.jpg"))
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
     describe_photo(3, "The shore")

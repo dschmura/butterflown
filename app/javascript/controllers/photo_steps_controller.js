@@ -74,13 +74,16 @@ export default class extends Controller {
 
   // ---------- the cover and the order ----------
 
-  // One at most: the page puts it above the words.
+  // One at most, shown at once as the page will show it: large, before the others, which keep their places.
   chooseCover({ currentTarget }) {
     const photo = currentTarget.closest("fieldset")
     const chosen = !this.isCover(photo)
+    if (this.photos.some((other) => !this.placeOf(other).value)) this.keepPlaces()
     this.photos.forEach((other) => { this.coverOf(other).value = chosen && other === photo ? "1" : "0" })
     this.arrange()
-    this.say(this.fill(chosen ? "cover_chosen" : "cover_off", { number: this.photos.indexOf(photo) + 1 }))
+    photo.querySelector("[aria-haspopup]").focus({ preventScroll: true })
+    photo.scrollIntoView({ block: "nearest" })
+    this.say(this.wordsValue[chosen ? "cover_chosen" : "cover_off"])
   }
 
   moveEarlier({ currentTarget }) {
@@ -95,7 +98,7 @@ export default class extends Controller {
   move(item, by) {
     const photo = item.closest("fieldset")
     const neighbour = this.photos[this.photos.indexOf(photo) + by]
-    if (!neighbour || item.getAttribute("aria-disabled") === "true") return
+    if (!neighbour || this.isCover(neighbour) || item.getAttribute("aria-disabled") === "true") return
 
     by < 0 ? photo.after(neighbour) : photo.before(neighbour)
     this.moved(photo)
@@ -111,15 +114,19 @@ export default class extends Controller {
   }
 
   moved(photo) {
-    this.photos.forEach((other, index) => { this.placeOf(other).value = index + 1 })
+    this.keepPlaces()
     this.arrange()
     this.say(this.fill("moved", { number: this.photos.indexOf(photo) + 1, total: this.photos.length }))
   }
 
-  // After a refused save the server draws the photos it has first, whatever places they were given.
+  keepPlaces() {
+    this.photos.forEach((photo, index) => { this.placeOf(photo).value = index + 1 })
+  }
+
+  // The cover, then the places given: after a refused save the server draws the photos it has before those being added.
   putInOrder() {
     const photos = this.photos
-    const place = (photo) => Number(this.placeOf(photo)?.value) || Infinity
+    const place = (photo) => (this.isCover(photo) ? 0 : Number(this.placeOf(photo)?.value) || Infinity)
     const sorted = [...photos].sort((one, other) => (place(one) === place(other) ? 0 : place(one) - place(other)))
     if (sorted.every((photo, index) => photo === photos[index])) return
 
@@ -135,14 +142,16 @@ export default class extends Controller {
     const item = (name) => menu.querySelector(`[data-photo-do='${name}']`)
     menu.hidden = false
     menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
-    photo.querySelector("[data-photo-cover-mark]").hidden = !this.isCover(photo)
-    item("cover").textContent = this.wordsValue[this.isCover(photo) ? "no_cover" : "use_cover"]
-    item("earlier").setAttribute("aria-disabled", String(number === 1))
-    item("later").setAttribute("aria-disabled", String(number === this.photos.length))
+    const cover = this.isCover(photo)
+    photo.toggleAttribute("data-cover", cover)
+    photo.querySelector("[data-photo-cover-mark]").hidden = !cover
+    item("cover").textContent = this.wordsValue[cover ? "no_cover" : "use_cover"]
+    item("earlier").setAttribute("aria-disabled", String(cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))))
+    item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
   }
 
   isCover(photo) {
-    return this.coverOf(photo).value === "1"
+    return this.coverOf(photo)?.value === "1"
   }
 
   coverOf(photo) {
