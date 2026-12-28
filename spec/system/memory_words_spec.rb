@@ -117,7 +117,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     pick_photos jpeg_tempfile
-    fill_in I18n.t("workspaces.memories.form.alt_label"), with: "Two canoes on a pebble beach"
+    describe_photo(1, "Two canoes on a pebble beach")
     write_words label, with: "The island before breakfast."
     wait_for_session_draft(draft_key:)
 

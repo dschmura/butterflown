@@ -58,6 +58,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     expect(page).to have_no_css("lexxy-toolbar button[name='image'], lexxy-toolbar button[name='file']")
     pick_photos jpeg_tempfile
     expect(page).to have_css("#memory-photos-heading")
+    click_button step_text("describe_one", number: 1)
     click_button form_text("remove_new_photo", number: 1)
     expect(page).to have_no_css("#memory-photos-heading")
     expect(focused_text).to eq(form_text("add.button"))

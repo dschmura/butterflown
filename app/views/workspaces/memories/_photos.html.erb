@@ -6,12 +6,12 @@
   <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-photo-steps-target="bar" hidden>
     <p class="text-base text-text-body" data-photo-steps-target="progress"></p>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#describeAll"><%= t("workspaces.memories.form.photo_steps.describe") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#describeAll"><%= t("workspaces.memories.form.photo_steps.describe") %></button>
   </div>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="stepping" hidden>
     <p class="basis-full text-base font-medium text-text-heading sm:me-auto sm:basis-auto" data-photo-steps-target="position"></p>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#next"><%= t("workspaces.memories.form.photo_steps.next") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#next"><%= t("workspaces.memories.form.photo_steps.next") %></button>
     <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
@@ -21,7 +21,7 @@
       <%= t("workspaces.memories.form.photo_steps.arranging") %>
     </p>
   <% end %>
-  <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-2 data-[mode=grid]:gap-3 sm:data-[mode=grid]:grid-cols-3"
+  <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-2 data-[mode=grid]:gap-3 sm:data-[mode=grid]:grid-cols-4"
        data-photo-steps-target="list" data-controller="photo-drag"
        data-action="keydown.enter->photo-steps#nextOnEnter photo-drag:dropped->photo-steps#dropped pointerdown->photo-drag#press pointerup->photo-drag#release dragstart->photo-drag#start dragover->photo-drag#over drop->photo-drag#drop dragend->photo-drag#end">
   <% block = "relative min-w-0 rounded-lg border border-border bg-surface-raised group-data-[mode=grid]/photos:p-0 " \
@@ -35,7 +35,7 @@
         <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
         <% if photo.ready_to_serve? %>
           <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), draggable: "false", 
-                class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-80" %>
+                class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-[28rem]" %>
         <% end %>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 space-y-4 group-data-[mode=grid]/photos:hidden">

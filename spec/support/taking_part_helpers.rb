@@ -57,8 +57,6 @@ module TakingPartHelpers
     Tempfile.create([ File.basename(name, ".*"), File.extname(name) ], binmode: true).tap { |file| file.write(jpeg_with_location) && file.flush }.path
   end
 
-  def photo_field(key) = I18n.t("workspaces.memories.form.#{key}")
-
   def jpeg_upload(name: "dock.jpg")
     Rack::Test::UploadedFile.new(StringIO.new(jpeg_with_location), "image/jpeg", true, original_filename: name)
   end

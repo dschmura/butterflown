@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-const GRID_FROM = 4
+// Fewer are as quickly dated one by one.
+const TICKS_FROM = 4
 
-// The photos on a memory's form: a cover and an order for any number, and for four or more a grid, one date and place
-// for those ticked, and descriptions one at a time. Each photo's own fields are the only ones sent. See /docs/developer/screens.
+// The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
+// those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint"]
+  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several"]
   static values = { words: Object }
 
   connect() {
@@ -16,7 +17,7 @@ export default class extends Controller {
   arrange() {
     this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
-    this.show(this.photos.length < GRID_FROM || this.refused ? "list" : this.current ? "one" : "grid")
+    this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
 
   // ---------- one at a time ----------
@@ -134,7 +135,7 @@ export default class extends Controller {
     const item = (name) => menu.querySelector(`[data-photo-do='${name}']`)
     menu.hidden = false
     menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
-    menu.querySelector("[data-photo-cover-mark]").hidden = !this.isCover(photo)
+    photo.querySelector("[data-photo-cover-mark]").hidden = !this.isCover(photo)
     item("cover").textContent = this.wordsValue[this.isCover(photo) ? "no_cover" : "use_cover"]
     item("earlier").setAttribute("aria-disabled", String(number === 1))
     item("later").setAttribute("aria-disabled", String(number === this.photos.length))
@@ -193,8 +194,9 @@ export default class extends Controller {
     this.listTarget.dataset.mode = mode
     this.barTarget.hidden = mode !== "grid"
     this.steppingTarget.hidden = mode !== "one"
-    this.datingTarget.hidden = mode !== "grid"
-    if (this.hasHintTarget) this.hintTarget.hidden = mode === "one" || this.photos.length < 2
+    this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
+    this.offerTicks(mode)
+    if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
     if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.photos.indexOf(this.current) + 1, total: this.photos.length })
     if (mode !== "grid") return
 
@@ -202,6 +204,13 @@ export default class extends Controller {
     this.progressTarget.textContent = left === 0 ? this.wordsValue.all_described : this.counted("undescribed", left)
     this.photos.forEach((photo, index) => this.caption(photo, index + 1))
     this.offerDating()
+  }
+
+  offerTicks(mode) {
+    const enough = this.photos.length >= TICKS_FROM
+    this.listTarget.toggleAttribute("data-ticks", enough)
+    this.datingTarget.hidden = mode !== "grid" || !enough
+    if (!enough) this.chosen.forEach((photo) => { this.tickOf(photo).checked = false })
   }
 
   offerDating() {
@@ -221,7 +230,7 @@ export default class extends Controller {
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
     const details = ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean)
-    photo.querySelector("[data-photo-meta]").textContent = this.leaving(photo) ? this.wordsValue.removing : details.join(" · ") || this.wordsValue.undated
+    photo.querySelector("[data-photo-meta]").textContent = this.leaving(photo) ? this.wordsValue.removing : details.join(" · ") || (this.listTarget.hasAttribute("data-ticks") ? this.wordsValue.undated : "")
     photo.querySelector("[data-photo-caption]").textContent = description || this.wordsValue.describe_short
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
       description ? this.fill("change", { number, description }) : this.fill("describe_one", { number }))

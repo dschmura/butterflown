@@ -8,7 +8,7 @@
     <%= render "workspaces/memories/photo_menu", p: p, index: index, number: number if arranged %>
     <div class="flex flex-col gap-4 group-data-[mode=grid]/photos:block sm:flex-row group-data-[mode=one]/photos:flex-col">
       <div data-photo-preview hidden>
-        <img alt="" draggable="false" class="aspect-square w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-80 group-data-[mode=one]/photos:w-auto">
+        <img alt="" draggable="false" class="aspect-square w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-[28rem] group-data-[mode=one]/photos:w-auto">
       </div>
       <div class="hidden aspect-square items-end p-3 group-data-[mode=grid]/photos:flex" data-photo-undrawn>
         <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
