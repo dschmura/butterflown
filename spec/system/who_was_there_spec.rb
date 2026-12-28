@@ -8,7 +8,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
   def audience_line = find("[data-memory-audience-target='line']")
 
-  it "names members and others, says at the top that they'll see it, and shows them on the memory" do
+  it "names members and others, says beside the writing that they'll see it, and shows them on the memory" do
     community = lakeside
     author = member_in(community)
     ana = person_in(community, "Ana", "Ruiz")
@@ -27,6 +27,8 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
       fill_in form_text("who.others_label"), with: "Old Mr Hale"
     end
     expect(audience_line).to have_text(form_text("audience_line.and_named", line: "You and Ben Okafor will see this", names: "Ana Ruiz"))
+    # From the top: a box half under the header is measured against the header's own buttons.
+    page.scroll_to(:top)
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_people", names: "Ben Okafor and Ana Ruiz")
 
