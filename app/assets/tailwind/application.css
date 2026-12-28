@@ -241,6 +241,46 @@ lexxy-editor,
   block-size: revert-layer;
 }
 
+/* A picked video in the editor: its still beside its name and length, with the caption under them (video_preview_controller.js). */
+figure.attachment [data-video-still] {
+  inline-size: 8rem;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background-color: var(--color-surface-sunken);
+  border-radius: var(--lexxy-radius);
+}
+
+figure.attachment:has([data-video-facts]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 1rem;
+  text-align: start;
+
+  & > [data-video-still],
+  & > .attachment__icon {
+    grid-row: span 2;
+  }
+
+  & > [data-video-facts] {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1ch;
+    align-self: end;
+    overflow-wrap: anywhere;
+    color: var(--color-text-heading);
+  }
+
+  & > .attachment__caption {
+    align-self: start;
+  }
+
+  & .attachment__caption,
+  & .attachment__caption-text {
+    padding-inline-start: 0;
+    text-align: start;
+  }
+}
+
 /* The ALT dialog floats over the form, so it needs a visible edge; Save is its only filled button. */
 .lexxy-alternative-text-dialog {
   @apply shadow-lg;

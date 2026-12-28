@@ -132,6 +132,7 @@ en:
       video_caption: ": %{caption}"
       video_unlengthed: "Video"
     editor:
+      add_caption: "Add a caption"
       too_large_image: "%{name} is %{size}. Images can be up to %{limit}."
       too_large_svg: "%{name} is %{size}. SVG images can be up to %{limit}."
       too_large_pdf: "%{name} is %{size}. PDFs can be up to %{limit}."

@@ -68,7 +68,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     writing
 
     pick_into_the_words "video", video
-    expect(page).to have_css("lexxy-editor .attachment", text: I18n.t("workspaces.memories.editor.shown_as.video"), wait: 10)
+    expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "tape.mp4", wait: 10)
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     2.times { perform_enqueued_jobs(only: StoredFile::ProcessJob) }

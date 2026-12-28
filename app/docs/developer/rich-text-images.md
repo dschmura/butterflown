@@ -193,6 +193,7 @@ The `new` and `edit` views each render this partial.
 - **`direct_upload_url`** is the route from step 2. Without it, `config/initializers/rich_text_attachments.rb` turns the editor's attachments off.
 - **`blob_url_template`** is the uploader-only preview route, so the editor draws a new image from it. Lexxy's default template points at an Active Storage route that doesn't know the stored file's signed id.
 - **`editor-messages`** refuses a file before it uploads if its type isn't allowed or it is over the size limit, and says why in the live region. `editor_messages_data(@workspace)` (`app/helpers/editor_messages_helper.rb`) writes the wrapper's controller, actions, types, limits and wording: the types and limits from `RichTextUploadsController.editor_limits`, and the wording from `stored_files.editor`. The live region has to be in the page, empty, from the first render.
+- **`video-preview`**, on the same wrapper, shows a picked video's still, name and length while the writer works. See [Files in Documents](/docs/developer/files-in-documents).
 - **The field's chrome and error.** `UI::FormFieldComponent` gives the editor its label, and shows the first of `@note.errors.messages_for(:content)`, where `write` puts its refusals. `**field.html_input_attrs` passes the label's and the error's wiring to the editor.
 
 ## 4. The save

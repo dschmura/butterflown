@@ -5,8 +5,10 @@ module EditorMessagesHelper
     seconds = workspace ? workspace.file_limit(:video, :seconds) : StoredFiles.config.video[:seconds]
     limits[:video], seconds = video_limits_for(Current.user, workspace).values_at(:size, :seconds) if asks && limits[:video].positive?
     {
-      controller: "editor-messages",
-      action: "lexxy:file-accept->editor-messages#refuse lexxy:upload-end->editor-messages#uploaded",
+      controller: "editor-messages video-preview",
+      action: "lexxy:file-accept->editor-messages#refuse lexxy:upload-end->editor-messages#uploaded " \
+              "lexxy:upload-start->video-preview#start lexxy:upload-end->video-preview#finish",
+      video_preview_caption_value: t("stored_files.editor.add_caption"),
       editor_messages_types_value: limits[:types],
       editor_messages_image_limit_value: limits[:image],
       editor_messages_pdf_limit_value: limits[:pdf],
