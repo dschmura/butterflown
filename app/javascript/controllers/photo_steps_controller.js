@@ -5,7 +5,7 @@ const GRID_FROM = 4
 // The photos on a memory's form: a cover and an order for any number, and for four or more a grid, one date and place
 // for those ticked, and descriptions one at a time. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status"]
+  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint"]
   static values = { words: Object }
 
   connect() {
@@ -97,6 +97,19 @@ export default class extends Controller {
     if (!neighbour || item.getAttribute("aria-disabled") === "true") return
 
     by < 0 ? photo.after(neighbour) : photo.before(neighbour)
+    this.moved(photo)
+  }
+
+  // It takes the place of the one it is let go on, which makes room on the side it came from.
+  dropped({ detail: { photo, onto } }) {
+    const photos = this.photos
+    if (!photos.includes(photo) || !photos.includes(onto)) return
+
+    photos.indexOf(photo) < photos.indexOf(onto) ? onto.after(photo) : onto.before(photo)
+    this.moved(photo)
+  }
+
+  moved(photo) {
     this.photos.forEach((other, index) => { this.placeOf(other).value = index + 1 })
     this.arrange()
     this.say(this.fill("moved", { number: this.photos.indexOf(photo) + 1, total: this.photos.length }))
@@ -181,6 +194,7 @@ export default class extends Controller {
     this.barTarget.hidden = mode !== "grid"
     this.steppingTarget.hidden = mode !== "one"
     this.datingTarget.hidden = mode !== "grid"
+    if (this.hasHintTarget) this.hintTarget.hidden = mode === "one" || this.photos.length < 2
     if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.photos.indexOf(this.current) + 1, total: this.photos.length })
     if (mode !== "grid") return
 
