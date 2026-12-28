@@ -147,12 +147,20 @@ export default class extends Controller {
   addPlace() {
     if (this.full) return null
 
+    this.dropAnUndo()
+
     this.placesAdded = (this.placesAdded ?? 0) + 1
     const index = `${Date.now()}${String(this.placesAdded).padStart(4, "0")}`
     const number = this.element.querySelectorAll("[data-memory-photo], [data-memory-new-photo]").length + 1
     const html = this.photoTemplateTarget.innerHTML.replaceAll("NEW_PHOTO", index).replaceAll("NEW_NUMBER", number)
     this.photosTarget.insertAdjacentHTML("beforeend", html)
     return this.newPhotos().at(-1)
+  }
+
+  // Bringing a removed photo back must never pass the limit, so the oldest gives way to the one being added.
+  dropAnUndo() {
+    const added = this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]")
+    if (added.length >= this.limitValue) this.photoSectionTarget.querySelector("[data-memory-new-photo][data-removed]")?.remove()
   }
 
   showPhoto(block) {

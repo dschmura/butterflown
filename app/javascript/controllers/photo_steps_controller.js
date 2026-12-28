@@ -86,6 +86,7 @@ export default class extends Controller {
     const pressed = this.mode === "grid" ? photo.querySelector("[aria-haspopup]") : currentTarget
     pressed.focus({ preventScroll: true })
     photo.scrollIntoView({ block: "nearest" })
+    this.changed()
     this.say(this.wordsValue[chosen ? "cover_chosen" : "cover_off"])
   }
 
@@ -119,11 +120,13 @@ export default class extends Controller {
   moved(photo) {
     this.keepPlaces()
     this.arrange()
+    this.changed()
     this.say(this.fill("moved", { number: this.photos.indexOf(photo) + 1, total: this.photos.length }))
   }
 
+  // Removed ones keep a place too, to come back to.
   keepPlaces() {
-    this.photos.forEach((photo, index) => { this.placeOf(photo).value = index + 1 })
+    this.blocks.forEach((photo, index) => { this.placeOf(photo).value = index + 1 })
   }
 
   // The cover, then the places given: after a refused save the server draws the photos it has before those being added.
@@ -174,17 +177,22 @@ export default class extends Controller {
     this.setRemoved(photo, true)
     this.setCurrent(null)
     this.dispatch("removed")
-    this.undoTarget.focus()
-    this.say(this.removedCountTarget.textContent)
+    this.changed()
+    // After a refused save a saved photo stays in view, with its box ticked.
+    const next = photo.hidden ? this.undoTarget : this.field(photo, "_destroy")
+    next.focus()
+    this.say(this.counted("removed", this.blocks.filter((other) => this.leaving(other)).length))
   }
 
   // The last one first.
   putBack() {
-    const removed = this.blocks.filter((photo) => this.leaving(photo))
+    const removed = this.blocks.filter((photo) => photo.hidden)
     const photo = this.takenOut?.findLast((other) => removed.includes(other)) ?? removed.at(-1)
     this.setRemoved(photo, false)
     this.dispatch("removed")
-    photo.querySelector("[data-photo-open]").focus()
+    this.changed()
+    const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
+    back.focus()
     this.say(this.wordsValue.put_back)
   }
 
@@ -197,10 +205,16 @@ export default class extends Controller {
 
   // From the fields themselves, so it is right after a refused save or a page brought back by the browser too.
   showRemoved() {
-    const removed = this.blocks.filter((photo) => this.leaving(photo))
-    this.blocks.forEach((photo) => { photo.hidden = removed.includes(photo) && !this.refused })
-    this.removedTarget.hidden = removed.length === 0 || this.refused
+    const refused = this.refused
+    this.blocks.forEach((photo) => { photo.hidden = this.leaving(photo) && (photo.disabled || !refused) })
+    const removed = this.blocks.filter((photo) => photo.hidden)
+    this.removedTarget.hidden = removed.length === 0
     this.removedCountTarget.textContent = this.counted("removed", removed.length)
+  }
+
+  // Script fills the fields silently, and a page that refreshes itself keeps only a form it knows was changed.
+  changed() {
+    this.element.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
   // ---------- a date and place for several ----------

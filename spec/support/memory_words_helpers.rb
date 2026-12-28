@@ -17,7 +17,7 @@ module MemoryWordsHelpers
 
   # A comment's editor waits in a one-line box until it is pressed.
   def write_comment(label, with:)
-    find("summary", text: label, exact_text: true).click if page.has_css?("summary", text: label, exact_text: true, wait: 1)
+    find("summary", text: label, exact_text: true).click
     write_words(label, with: with)
   end
 
@@ -26,6 +26,12 @@ module MemoryWordsHelpers
     click_button step_text("describe_one", number: number)
     fill_in form_text("alt_label"), with: words
     click_button step_text("done")
+  end
+
+  # On a photo's thumbnail on a memory's form.
+  def from_the_menu_of(number, choice)
+    click_button step_text("more", number: number)
+    find("[role='menuitem']", text: step_text(choice), exact_text: true).click
   end
 
   # Its whole name: the writing's toolbar can show an Undo of its own.
