@@ -275,6 +275,13 @@ en:
         heading: "Saved for you alone"
         lede: "Nobody else can see it until you share it."
         share: "Share it with others"
+      side:
+        label: "About this memory"
+        no_tags: "No tags yet."
+        tags: "Tags"
+        when: "When"
+        when_and_where: "When and where"
+        where: "Where"
       show:
         back: "Memories"
         change: "Change or delete"

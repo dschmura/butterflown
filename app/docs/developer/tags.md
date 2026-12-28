@@ -40,7 +40,7 @@ Tags are plain text, not encrypted, so they can be filtered on. They name events
 
 ## Screens
 
-- **On a memory's page** its tags sit in a line under it, a reflection's under that reflection and a photo's under that photo (`Memory::Reading#tags_on`, through `Tagging.visible_to`), inside any fold. Each is a link to the feed filtered by it ([Browsing and search](browsing)).
+- **On a memory's page** its tags sit in the [side column](/docs/developer/screens#a-memorys-page), a reflection's under that reflection and a photo's under that photo (`Memory::Reading#tags_on`, through `Tagging.visible_to`), inside any fold. Each is a link to the feed filtered by it ([Browsing and search](browsing)).
 - **"Tags"** is an action under the memory, under each reflection and under each photo, offered when `TaggingPolicy#create?` allows.
 - **The box in place** (`tags/box.html.erb`, `tag_box_controller.js`). Pressing "Tags" swaps an item's line of tags for a box, in the item's own Turbo Frame (`_tags_in_place.html.erb`, `tags_frame_id`): its tags with Remove, one field that suggests the community's words, Done, and "All tags", which leads to the Tags page. `TagsController` answers a frame with the box and anything else with the page, so a browser without script still gets the page.
   - Picking a suggestion adds it; so does Enter on a new word. The field empties as the word is sent and keeps the focus, so several can be typed in a row. Done adds a word still in the field. Escape puts the box away without adding it.
