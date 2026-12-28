@@ -2,8 +2,8 @@ import { Controller } from "@hotwired/stimulus"
 
 const GRID_FROM = 4
 
-// Four photos or more on a memory's form: a grid of them, a date and place given to those ticked, and descriptions
-// written one at a time. Each photo's own fields stay the only ones sent. See /docs/developer/screens.
+// The photos on a memory's form: a cover and an order for any number, and for four or more a grid, one date and place
+// for those ticked, and descriptions one at a time. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
   static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status"]
   static values = { words: Object }
@@ -14,6 +14,7 @@ export default class extends Controller {
 
   // Whenever photos come, go or change, and after a refused save puts back what the server drew.
   arrange() {
+    this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
     this.show(this.photos.length < GRID_FROM || this.refused ? "list" : this.current ? "one" : "grid")
   }
@@ -68,6 +69,74 @@ export default class extends Controller {
   setCurrent(photo) {
     this.blocks.forEach((block) => block.toggleAttribute("data-current", block === photo))
     this.arrange()
+  }
+
+  // ---------- the cover and the order ----------
+
+  // One at most: the page puts it above the words.
+  chooseCover({ currentTarget }) {
+    const photo = currentTarget.closest("fieldset")
+    const chosen = !this.isCover(photo)
+    this.photos.forEach((other) => { this.coverOf(other).value = chosen && other === photo ? "1" : "0" })
+    this.arrange()
+    this.say(this.fill(chosen ? "cover_chosen" : "cover_off", { number: this.photos.indexOf(photo) + 1 }))
+  }
+
+  moveEarlier({ currentTarget }) {
+    this.move(currentTarget, -1)
+  }
+
+  moveLater({ currentTarget }) {
+    this.move(currentTarget, 1)
+  }
+
+  // The neighbour goes round it, so the photo and the focus in its menu stay put.
+  move(item, by) {
+    const photo = item.closest("fieldset")
+    const neighbour = this.photos[this.photos.indexOf(photo) + by]
+    if (!neighbour || item.getAttribute("aria-disabled") === "true") return
+
+    by < 0 ? photo.after(neighbour) : photo.before(neighbour)
+    this.photos.forEach((other, index) => { this.placeOf(other).value = index + 1 })
+    this.arrange()
+    this.say(this.fill("moved", { number: this.photos.indexOf(photo) + 1, total: this.photos.length }))
+  }
+
+  // After a refused save the server draws the photos it has first, whatever places they were given.
+  putInOrder() {
+    const photos = this.photos
+    const place = (photo) => Number(this.placeOf(photo)?.value) || Infinity
+    const sorted = [...photos].sort((one, other) => (place(one) === place(other) ? 0 : place(one) - place(other)))
+    if (sorted.every((photo, index) => photo === photos[index])) return
+
+    photos[0].before(sorted[0])
+    sorted.reduce((before, photo) => (before.after(photo), photo))
+  }
+
+  // Only a memory's own photos have the menu, not a reflection's.
+  offerMenu(photo, number) {
+    const menu = photo.querySelector("[data-photo-menu]")
+    if (!menu) return
+
+    const item = (name) => menu.querySelector(`[data-photo-do='${name}']`)
+    menu.hidden = false
+    menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
+    menu.querySelector("[data-photo-cover-mark]").hidden = !this.isCover(photo)
+    item("cover").textContent = this.wordsValue[this.isCover(photo) ? "no_cover" : "use_cover"]
+    item("earlier").setAttribute("aria-disabled", String(number === 1))
+    item("later").setAttribute("aria-disabled", String(number === this.photos.length))
+  }
+
+  isCover(photo) {
+    return this.coverOf(photo).value === "1"
+  }
+
+  coverOf(photo) {
+    return photo.querySelector("[data-photo-cover]")
+  }
+
+  placeOf(photo) {
+    return photo.querySelector("[data-photo-place]")
   }
 
   // ---------- a date and place for several ----------
@@ -150,6 +219,7 @@ export default class extends Controller {
     this.tickOf(photo).setAttribute("aria-label", this.fill("select", { number }))
     const remove = photo.querySelector("[data-photo-remove]")
     if (remove) remove.textContent = this.fill("remove", { number })
+    this.offerMenu(photo, number)
   }
 
   say(sentence) {

@@ -1,0 +1,108 @@
+require "rails_helper"
+
+RSpec.describe "The menu on each photo of a memory's form", :photos, type: :system, community_members: true, taking_part: true do
+  def from_the_menu_of(number, choice)
+    click_button step_text("more", number: number)
+    find("[role='menuitem']", text: step_text(choice), exact_text: true).click
+  end
+
+  def files(*names)
+    folder = Dir.mktmpdir
+    names.map { |name| File.join(folder, name).tap { |path| File.binwrite(path, jpeg_with_location) } }
+  end
+
+  def order_on_the_form = all("[data-memory-photo], [data-memory-new-photo]").map { |photo| photo.find_field(form_text("alt_label")).value }
+
+  def order_on_the_page = all("[data-photo-grid] button img").map { |image| image["alt"] }
+
+  it "chooses a cover and an order, which the memory's page then shows" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(3, "move_earlier")
+    expect(page).to have_css("[role=status]", text: step_text("moved", number: 2, total: 3), visible: :all)
+    from_the_menu_of(1, "move_later")
+    expect(order_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
+    from_the_menu_of(3, "use_cover")
+    expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
+    expect(order_on_the_page).to eq([ "The dock", "The lake", "The pier" ])
+  end
+
+  it "changes the cover, and takes it off again" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    photo_described(memory, "The pier").update!(cover: true)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(2, "use_cover")
+    expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
+    from_the_menu_of(2, "no_cover")
+    expect(page).to have_no_css("[data-photo-cover-mark]")
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("#memory-heading")
+    expect(page).to have_no_css("[data-memory-cover]")
+    expect(order_on_the_page).to eq([ "The pier", "The dock" ])
+  end
+
+  it "keeps the focus on the photo that moved, and offers no move past the ends" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(2, "move_earlier")
+
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
+    click_button step_text("more", number: 1)
+    expect(find("[role='menuitem']", text: step_text("move_earlier"))["aria-disabled"]).to eq("true")
+    expect(find("[role='menuitem']", text: step_text("move_later"))["aria-disabled"]).to eq("false")
+  end
+
+  it "takes a photo being added among the saved ones, its cover included" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    pick_photos(*files("lake.jpg"))
+    all("[data-memory-new-photo]").first.fill_in form_text("alt_label"), with: "The lake"
+
+    from_the_menu_of(2, "use_cover")
+    from_the_menu_of(2, "move_earlier")
+    pick_photos(*files("shore.jpg"))
+    expect(page).to have_css("[data-memory-new-photo]", count: 2)
+    all("[data-memory-new-photo]").last.fill_in form_text("alt_label"), with: "The shore"
+    expect(order_on_the_form).to eq([ "The lake", "The pier", "The shore" ])
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-memory-cover] img[alt='The lake']")
+    expect(order_on_the_page).to eq([ "The lake", "The pier", "The shore" ])
+  end
+
+  it "stands on each photo of the grid, on a phone too" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", "The shore", community: community, author: author)
+    sign_in_via_form(author)
+
+    with_viewport(390, 844) do
+      visit edit_workspace_memory_path(community, memory)
+      from_the_menu_of(4, "use_cover")
+
+      expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+      expect_aaa_in_both_themes
+    end
+  end
+end

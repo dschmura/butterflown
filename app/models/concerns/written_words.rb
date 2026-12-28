@@ -28,6 +28,8 @@ module WrittenWords
       @words_held_attachment = refused.any?
       @words_written = true
       refused.each(&:remove)
+      # One part has words among several photos sent with it: read for it alone.
+      ActiveRecord::Associations::Preloader.new(records: [ self ], associations: :rich_text_words).call if persisted?
       super(fragment.to_html)
     end
   end

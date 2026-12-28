@@ -4,6 +4,8 @@
 module MemoryWordsHelpers
   def form_text(key, **) = I18n.t("workspaces.memories.form.#{key}", **)
 
+  def step_text(key, **) = form_text("photo_steps.#{key}", **)
+
   def words_editor(label)
     find("lexxy-editor##{find('label', text: label, exact_text: true)[:for]}")
   end
