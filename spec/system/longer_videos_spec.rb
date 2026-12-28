@@ -13,26 +13,13 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
     [ community, member ]
   end
 
-  def clip
-    require_media_tools("ffmpeg", "ffprobe", "exiftool")
-    path = File.join(Dir.mktmpdir, "concert.webm")
-    system("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10:duration=2", "-c:v", "libvpx", path, exception: true)
-    path
-  end
-
-  def add_video(path)
-    click_button form_text("add.button")
-    find("[role='menuitem']", text: form_text("add.video")).click
-    find("[data-memory-add-target='picker']", visible: :all).set(path)
-  end
-
   def refusal = find("[data-editor-messages-target='status']")
 
   it "says so before anything is sent, and leads to asking, with the length and size filled in" do
     switch_longer_videos_on
     writing
 
-    add_video clip
+    add_video clip("concert.webm")
 
     expect(refusal).to have_text("concert.webm is 1 minute long")
     expect(StoredFile.count).to eq(0)
@@ -52,7 +39,7 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
   it "says so and offers nothing while asking is off" do
     writing
 
-    add_video clip
+    add_video clip("concert.webm")
 
     expect(refusal).to have_text("concert.webm is 1 minute long")
     expect(page).to have_no_link(I18n.t("longer_videos.ask"))
@@ -61,9 +48,9 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
   it "takes a video within the length into the words" do
     writing(seconds: 60)
 
-    add_video clip
+    add_video clip("concert.webm")
 
-    expect(page).to have_css("lexxy-editor .attachment", text: I18n.t("workspaces.memories.editor.shown_as.video"), wait: 10)
+    expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "concert.webm", wait: 10)
   end
 
   it "takes the longer one once the site admins have said yes" do
@@ -75,9 +62,9 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
     click_button form_text("add.button")
     expect(page).to have_text(form_text("add.recording_hint", minutes: 90, size: "1000 MB"))
     find("[role='menuitem']", text: form_text("add.video")).click
-    find("[data-memory-add-target='picker']", visible: :all).set(clip)
+    find("[data-memory-add-target='picker']", visible: :all).set(clip("concert.webm"))
 
-    expect(page).to have_css("lexxy-editor .attachment", text: I18n.t("workspaces.memories.editor.shown_as.video"), wait: 10)
+    expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "concert.webm", wait: 10)
   end
 
   it "lets a site admin answer from the list" do
