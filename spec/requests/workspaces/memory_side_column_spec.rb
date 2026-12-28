@@ -72,6 +72,16 @@ RSpec.describe "The side column on a memory's page", type: :request, community_m
     expect(side.at_css("a[href='#{workspace_memory_tags_path(community, memory)}']")).to be_nil
   end
 
+  it "always allows for someone named, so it never tells whether a guest was" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    sign_in(member_in(community))
+
+    get workspace_memory_path(community, memory)
+
+    expect(side.at_css("[data-memory-audience] p").text).to eq(I18n.t("workspaces.memories.side.audience_community", community: community.name))
+  end
+
   it "always says who can see it, in words that suit who is reading" do
     community = lakeside
     author = member_in(community)
@@ -90,7 +100,7 @@ RSpec.describe "The side column on a memory's page", type: :request, community_m
 
     memory.update!(visibility: "community")
     get workspace_memory_path(community, memory)
-    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_community", community: community.name))
+    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_community_yours", community: community.name))
 
     memory.update!(visible_to_guests: true)
     get workspace_memory_path(community, memory)

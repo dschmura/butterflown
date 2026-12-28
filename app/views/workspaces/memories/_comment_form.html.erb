@@ -1,7 +1,7 @@
 <%# locals: (memory:, reflection: nil, comment: nil) -%>
 <% anchor = reflection ? "comment-on-reflection-#{reflection.id}" : "comment-on-memory" %>
 <% comment ||= Comment.new %>
-<% label = reflection ? t("workspaces.memories.comments.form.label_on_reflection") : t("workspaces.memories.comments.form.label") %>
+<% label = reflection ? t("workspaces.memories.comments.form.label_on_reflection", credit: credit_label(reflection.credit)) : t("workspaces.memories.comments.form.label") %>
 <%# One line until it is wanted, and open at once on what a refused save gives back. %>
 <%= tag.details open: comment.errors.any?, class: "group/comment mt-4", data: { controller: "comment-box" } do %>
   <summary data-action="click->comment-box#pressed"

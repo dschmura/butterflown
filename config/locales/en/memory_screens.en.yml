@@ -131,7 +131,7 @@ en:
           applied_other: "Added to %{count} photos."
           apply_one: "Add to 1 photo"
           apply_other: "Add to %{count} photos"
-          arranging: "Photos show under your words, in this order. A cover goes above them."
+          arranging: "The menu on each one moves it or makes it the cover. Photos show under your words, in this order, and a cover goes above them."
           change: "Change photo %{number}: %{description}"
           cover: "Cover"
           cover_chosen: "This is the cover: it goes above your words."
@@ -291,7 +291,8 @@ en:
       side:
         add_tag: "Add a tag"
         audience: "Who can see it"
-        audience_community: "Everyone in %{community}."
+        audience_community: "Everyone in %{community}, and anyone its author named."
+        audience_community_yours: "Everyone in %{community}, and anyone you named."
         audience_guests: "Everyone in %{community}, and its guests."
         audience_only_me: "Only you, until you share it."
         audience_theirs: "Only the people its author chose or named."

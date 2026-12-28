@@ -53,7 +53,10 @@ module MemoriesHelper
     when "specific_people" then yours ? t("workspaces.memories.side.audience_yours") : t("workspaces.memories.side.audience_theirs")
     else
       name = memory.workspace.name
-      memory.visible_to_guests? ? t("workspaces.memories.side.audience_guests", community: name) : t("workspaces.memories.side.audience_community", community: name)
+      # Always with those named, who may be guests: said only when one is, it would tell that someone was.
+      return t("workspaces.memories.side.audience_guests", community: name) if memory.visible_to_guests?
+
+      yours ? t("workspaces.memories.side.audience_community_yours", community: name) : t("workspaces.memories.side.audience_community", community: name)
     end
   end
 
