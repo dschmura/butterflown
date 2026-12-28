@@ -28,13 +28,13 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_field(form_text("alt_label"), count: 1, focused: true)
     expect_aaa_in_both_themes
     click_button step_text("done")
-    expect(page).to have_button(step_text("describe_one", number: 2), focused: true)
+    expect(page).to have_button(step_text("describe_photo", number: 2), focused: true)
   end
 
   it "has no neighbours to step to when a photo is alone" do
     new_form_with(1)
 
-    click_button step_text("describe_one", number: 1)
+    click_button step_text("describe_photo", number: 1)
 
     expect(page).to have_field(form_text("alt_label"), focused: true)
     expect(page).to have_no_button(step_text("next"))
@@ -45,7 +45,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     new_form_with(5)
 
     expect(page).to have_no_field(form_text("alt_label"))
-    expect(page).to have_text(step_text("undescribed_other", count: 5))
+    expect(page).to have_button(step_text("describe_other", count: 5))
     check step_text("select", number: 1)
     check step_text("select", number: 3)
     expect(page).to have_css("[role=status]", text: step_text("selected_other", count: 2), visible: :all)
@@ -83,7 +83,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
   it "describes them one at a time, Enter going on to the next, and back to the grid after the last" do
     new_form_with(4)
 
-    click_button step_text("describe")
+    click_button step_text("describe_other", count: 4)
     expect(page).to have_text(step_text("position", number: 1, total: 4))
     expect(page).to have_field(form_text("alt_label"), count: 1, focused: true)
     expect_aaa_in_both_themes
@@ -97,7 +97,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     description.send_keys("The hill", :enter)
 
     expect(page).to have_no_field(form_text("alt_label"))
-    expect(page).to have_text(step_text("all_described"))
+    expect(page).to have_no_css("[data-photo-steps-target='describe']")
     expect(page).to have_button(step_text("change", number: 2, description: "The fort"))
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
@@ -106,7 +106,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
   it "opens the first photo still to be described when sharing needs it" do
     new_form_with(4)
-    click_button step_text("describe_one", number: 1)
+    click_button step_text("describe_photo", number: 1)
     description.send_keys("Skates")
     click_button step_text("done")
     choose_audience "community"
@@ -121,13 +121,13 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
   it "numbers the rest again when one is taken out, and leaves dating to each photo at three" do
     new_form_with(5)
-    click_button step_text("describe_one", number: 2)
+    click_button step_text("describe_photo", number: 2)
 
     click_button step_text("remove_one")
 
     expect(page).to have_field(step_text("select", number: 4))
     expect(page).to have_no_field(step_text("select", number: 5))
-    click_button step_text("describe_one", number: 4)
+    click_button step_text("describe_photo", number: 4)
     click_button step_text("remove_one")
     expect(page).to have_css("[data-photo-face]", count: 3)
     expect(page).to have_no_field(step_text("select", number: 1))
@@ -142,7 +142,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
     expect(page).to have_css("[data-slot='error-summary']:focus")
     expect(page).to have_field(form_text("alt_label"), count: 5)
-    expect(page).to have_no_button(step_text("describe"))
+    expect(page).to have_no_css("[data-photo-steps-target='describe']")
   end
 
   it "works on a phone for a memory's saved photos, one of them removed" do
@@ -154,16 +154,16 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
     with_viewport(320, 720) do
       visit edit_workspace_memory_path(community, memory)
-      click_button step_text("describe_one", number: 4)
+      click_button step_text("describe_photo", number: 4)
       click_button step_text("remove_one")
 
       expect(page).to have_text(step_text("removed_one"))
-      expect(page).to have_text(step_text("undescribed_other", count: 3))
+      expect(page).to have_button(step_text("describe_other", count: 3))
       expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
     end
     with_viewport(390, 844) do
       visit edit_workspace_memory_path(community, memory)
-      expect(page).to have_button(step_text("describe"))
+      expect(page).to have_button(step_text("describe_other", count: 4))
       expect_aaa_in_both_themes
     end
   end

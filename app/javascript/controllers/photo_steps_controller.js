@@ -6,7 +6,7 @@ const TICKS_FROM = 4
 // The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
 // those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
+  static targets = ["list", "describe", "count", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
   static values = { words: Object }
 
   connect() {
@@ -24,7 +24,7 @@ export default class extends Controller {
   // ---------- one at a time ----------
 
   describeAll() {
-    this.goTo(this.photos.find((photo) => this.undescribed(photo)) ?? this.photos[0])
+    this.goTo(this.photos.find((photo) => this.undescribed(photo)))
   }
 
   open({ target }) {
@@ -256,18 +256,23 @@ export default class extends Controller {
 
   show(mode) {
     this.listTarget.dataset.mode = mode
-    this.barTarget.hidden = mode !== "grid"
     this.steppingTarget.hidden = mode !== "one"
     this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
     this.offerTicks(mode)
+    this.offerDescribing(mode)
     if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
     if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.photos.indexOf(this.current) + 1, total: this.photos.length })
     if (mode !== "grid") return
 
-    const left = this.photos.filter((photo) => this.undescribed(photo)).length
-    this.progressTarget.textContent = left === 0 ? this.wordsValue.all_described : this.counted("undescribed", left)
     this.photos.forEach((photo, index) => this.caption(photo, index + 1))
     this.offerDating()
+  }
+
+  // One alone is as quickly opened by its own line.
+  offerDescribing(mode) {
+    const left = this.photos.filter((photo) => this.undescribed(photo)).length
+    this.describeTarget.hidden = mode !== "grid" || left === 0 || this.photos.length < 2
+    this.describeTarget.textContent = this.counted("describe", left)
   }
 
   offerTicks(mode) {
@@ -297,7 +302,7 @@ export default class extends Controller {
     photo.querySelector("[data-photo-meta]").textContent = details.join(" · ") || (this.listTarget.hasAttribute("data-ticks") ? this.wordsValue.undated : "")
     photo.querySelector("[data-photo-caption]").textContent = description || this.wordsValue.describe_short
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
-      description ? this.fill("change", { number, description }) : this.fill("describe_one", { number }))
+      description ? this.fill("change", { number, description }) : this.fill("describe_photo", { number }))
   }
 
   // One taken out leaves no gap: the errors a save brings back count from the first.

@@ -23,7 +23,7 @@ module MemoryWordsHelpers
 
   # From its thumbnail on a memory's or a reflection's form, and back to them all.
   def describe_photo(number, words)
-    click_button step_text("describe_one", number: number)
+    click_button step_text("describe_photo", number: number)
     fill_in form_text("alt_label"), with: words
     click_button step_text("done")
   end
