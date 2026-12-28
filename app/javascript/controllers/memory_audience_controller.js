@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 const NAMED_ON_THE_LINE = 3
 const NAMED_ON_THE_BUTTON = 2
 
-// Says who will see the memory, at the top of its form and on its save button, and shows only what that audience
+// Says who will see the memory, beside its writing and on its save button, and shows only what that audience
 // needs. Without script the choices stand alone and the buttons keep plain words. See /docs/developer/screens.
 export default class extends Controller {
   static targets = ["panel", "line", "status", "choice", "people", "guests", "sharing", "private", "save", "draft", "who", "unnamed"]

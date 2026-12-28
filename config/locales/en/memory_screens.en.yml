@@ -90,7 +90,6 @@ en:
         anonymous_how: "How this works"
         anonymous_promise: "Anonymous posts follow every rule in the code of conduct. An admin can find out who posted something anonymously only when it has been flagged, or someone has asked the admins to remove it, and only while that is still open. They must record a reason for the decision. Each time it happens, it’s logged and the other admins can see it."
         anonymous_label: "Post anonymously"
-        audience_change: "Change"
         audience_heading: "Who can see it"
         audience_line:
           and_named: "%{line}, and so will %{names}, because you named them"
