@@ -1,0 +1,24 @@
+<%# locals: (memory:, reading:, description:, tags_here:) -%>
+<%# The facts about a memory, beside its story: under it on a narrow screen. -%>
+<% panel = "rounded-lg border border-border bg-surface-raised p-4 sm:px-6" %>
+<aside class="space-y-4" aria-label="<%= t("workspaces.memories.side.label") %>" data-memory-side>
+  <% if description&.happened || description&.place %>
+    <section class="<%= panel %> hidden lg:block" aria-labelledby="memory-when-where-heading" data-memory-when-where>
+      <h2 id="memory-when-where-heading" class="text-base font-medium text-text-heading">
+        <%= if description.happened && description.place then t("workspaces.memories.side.when_and_where")
+            elsif description.happened then t("workspaces.memories.side.when")
+            else t("workspaces.memories.side.where") end %>
+      </h2>
+      <% if description.happened %><p class="mt-2 text-base text-text-body"><%= description.happened %></p><% end %>
+      <% if description.place %><p class="<%= description.happened ? "mt-1" : "mt-2" %> text-base wrap-anywhere text-text-body"><%= description.place %></p><% end %>
+    </section>
+  <% end %>
+  <% if tags_here %>
+    <%# The panel is the box's frame here, so the box draws none of its own. -%>
+    <section class="<%= panel %> [&_[data-memory-tags]]:mt-3 [&_[data-tag-box-target=box]]:mt-3 [&_[data-tag-box-target=box]]:border-0 [&_[data-tag-box-target=box]]:p-0" aria-labelledby="memory-tags-heading">
+      <h2 id="memory-tags-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.tags") %></h2>
+      <%= render "workspaces/memories/tags_in_place", target: memory, tags: reading.tags_on(memory), workspace: memory.workspace,
+            label: t("workspaces.memories.tag_list.on_memory"), empty: t("workspaces.memories.side.no_tags") %>
+    </section>
+  <% end %>
+</aside>
