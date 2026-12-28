@@ -134,7 +134,7 @@ en:
           arranging: "Photos show under your words, in this order. A cover goes above them."
           change: "Change photo %{number}: %{description}"
           cover: "Cover"
-          cover_chosen: "Photo %{number} is the cover: it goes above your words."
+          cover_chosen: "This is the cover: it goes above your words."
           cover_off: "No cover: every photo goes under your words."
           describe: "Describe them one at a time"
           describe_one: "Describe photo %{number}"
