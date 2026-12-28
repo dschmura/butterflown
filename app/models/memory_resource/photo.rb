@@ -22,7 +22,7 @@ class MemoryResource < ApplicationRecord
       validates :alt_text, length: { maximum: 1000 }, if: :kind_photo?
       validates :taken_on, length: { maximum: 40 }
       validates :place, length: { maximum: 200 }
-      validate :details_only_on_a_photo, :photo_cleaned, :original_kept_by_cleaning
+      validate :details_only_on_a_photo, :cover_is_the_authors_photo, :photo_cleaned, :original_kept_by_cleaning
 
       # Before validation, so the raw upload is replaced before its blob is ever uploaded or saved.
       before_validation :clean_the_upload, if: :kind_photo?
@@ -94,6 +94,10 @@ class MemoryResource < ApplicationRecord
     def original_kept_by_cleaning
       change = attachment_changes["photo_original"]
       errors.add(:photo_original, :not_allowed) if change && !change.attachable.equal?(@kept_original)
+    end
+
+    def cover_is_the_authors_photo
+      errors.add(:cover, :photos_only) if cover? && (!kind_photo? || perspective?)
     end
 
     def details_only_on_a_photo

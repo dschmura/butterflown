@@ -1,0 +1,23 @@
+<%# locals: (photos:, reading:, viewer:) -%>
+<%# Around several photos wherever they stand: pressing one opens it large, with its caption, who is in it and its tags.
+    The dialog comes first, so it is found before one of a viewer inside this one. %>
+<%= tag.div class: "space-y-8", data: { photo_grid: "", controller: "photo-viewer modal", photo_viewer_position_value: t("workspaces.memories.photo_viewer.position"),
+      action: "keydown.left->photo-viewer#previous keydown.right->photo-viewer#next turbo:morph-element->photo-viewer#redraw turbo:before-cache@document->photo-viewer#shut" } do %>
+  <%= ui :dialog, title: t("workspaces.memories.photo_viewer.title"), id: "photos-from-#{photos.first.id}", size: :full, wrapper: false do |dialog| %>
+    <% photos.each do |photo| %>
+      <div data-photo-viewer-target="slide" hidden>
+        <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer, warned_above: true,
+              image_class: "mx-auto max-h-[65dvh]" %>
+        <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: reading.memory.workspace %>
+      </div>
+    <% end %>
+    <% dialog.with_footer do %>
+      <div class="flex w-full items-center justify-between gap-2">
+        <button type="button" class="btn-secondary btn-touch-target" data-action="photo-viewer#previous"><%= t("workspaces.memories.photo_viewer.previous") %></button>
+        <p role="status" class="text-base text-text-body" data-photo-viewer-target="position"></p>
+        <button type="button" class="btn-secondary btn-touch-target" data-action="photo-viewer#next"><%= t("workspaces.memories.photo_viewer.next") %></button>
+      </div>
+    <% end %>
+  <% end %>
+  <%= yield %>
+<% end %>
