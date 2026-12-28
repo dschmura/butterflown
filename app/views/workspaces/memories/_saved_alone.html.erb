@@ -1,8 +1,0 @@
-<%# locals: (memory:) -%>
-<section class="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-border bg-surface-raised p-4 sm:px-6" aria-labelledby="saved-alone-heading">
-  <div>
-    <h2 id="saved-alone-heading" class="flex items-center gap-2 font-serif text-xl text-text-heading"><%= icon :lock_closed, size: :sm, class: "shrink-0" %><%= t("workspaces.memories.saved_alone.heading") %></h2>
-    <p class="mt-1 text-base text-text-body"><%= t("workspaces.memories.saved_alone.lede") %></p>
-  </div>
-  <%= link_to t("workspaces.memories.saved_alone.share"), edit_workspace_memory_path(memory.workspace, memory, share: true), class: "btn-primary btn-touch-target" %>
-</section>

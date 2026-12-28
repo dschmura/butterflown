@@ -92,10 +92,10 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
 
   it "leads from a private memory straight to who can see it, and says so no more once shared" do
     memory = private_memory_page
-    expect(page).to have_css("h2", text: I18n.t("workspaces.memories.saved_alone.heading"))
+    expect(page).to have_css("[data-memory-audience]", text: I18n.t("workspaces.memories.side.audience_only_me"))
     expect_aaa_in_both_themes
 
-    click_link I18n.t("workspaces.memories.saved_alone.share")
+    click_link I18n.t("workspaces.memories.side.share")
 
     expect(page).to have_css("#memory-audience[open]")
     expect(page).to have_css("#memory_visibility_only_me:focus")
@@ -103,7 +103,7 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     choose form_text("visibility.community")
     click_button form_text("audience_line.save_community")
     expect(page).to have_text(I18n.t("workspaces.memories.update.saved"))
-    expect(page).to have_no_text(I18n.t("workspaces.memories.saved_alone.heading"))
+    expect(page).to have_no_link(I18n.t("workspaces.memories.side.share"))
     expect(memory.reload.visibility).to eq("community")
   end
 end

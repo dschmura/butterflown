@@ -1,9 +1,8 @@
 <%# locals: (memory:, reading:, description:, who:, tags_here:) -%>
 <%# The facts about a memory, beside its story: under it on a narrow screen. -%>
-<% panel = "rounded-lg border border-border bg-surface-raised p-4 sm:px-6" %>
-<aside class="space-y-4" aria-label="<%= t("workspaces.memories.side.label") %>" data-memory-side>
+<aside class="divide-y divide-border rounded-lg border border-border bg-surface-raised px-4 sm:px-6" aria-label="<%= t("workspaces.memories.side.label") %>" data-memory-side>
   <% if description&.happened || description&.place %>
-    <section class="<%= panel %> hidden lg:block" aria-labelledby="memory-when-where-heading" data-memory-when-where>
+    <section class="py-4 hidden lg:block" aria-labelledby="memory-when-where-heading" data-memory-when-where>
       <h2 id="memory-when-where-heading" class="text-base font-medium text-text-heading">
         <%= if description.happened && description.place then t("workspaces.memories.side.when_and_where")
             elsif description.happened then t("workspaces.memories.side.when")
@@ -14,7 +13,7 @@
     </section>
   <% end %>
   <% if who.any? %>
-    <section class="<%= panel %>" aria-labelledby="memory-who-heading" data-memory-who>
+    <section class="py-4" aria-labelledby="memory-who-heading" data-memory-who>
       <h2 id="memory-who-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.who") %></h2>
       <ul role="list" class="mt-2 space-y-2 text-base text-text-body">
         <% who.each_with_index do |credit, n| %>
@@ -28,8 +27,8 @@
     </section>
   <% end %>
   <% if tags_here %>
-    <%# The panel is the box's frame here, so the box draws none of its own. -%>
-    <section class="<%= panel %> [&_[data-memory-tags]]:mt-3 [&_[data-tag-box-target=box]]:mt-3 [&_[data-tag-box-target=box]]:border-0 [&_[data-tag-box-target=box]]:p-0" aria-labelledby="memory-tags-heading">
+    <%# The column is the box's frame here, so the box draws none of its own. -%>
+    <section class="py-4 [&_[data-memory-tags]]:mt-3 [&_[data-tag-box-target=box]]:mt-3 [&_[data-tag-box-target=box]]:border-0 [&_[data-tag-box-target=box]]:p-0" aria-labelledby="memory-tags-heading">
       <h2 id="memory-tags-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.tags") %></h2>
       <% tags = reading.tags_on(memory) %>
       <%# In the frame with the tags, so what it says is redrawn with them. -%>
@@ -45,4 +44,12 @@
             label: t("workspaces.memories.tag_list.on_memory"), after: change %>
     </section>
   <% end %>
+  <section class="py-4" aria-labelledby="memory-audience-heading" data-memory-audience>
+    <h2 id="memory-audience-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.audience") %></h2>
+    <p class="mt-2 text-base text-text-body"><%= memory_audience_line(memory) %></p>
+    <% if may_share_with_others?(memory) %>
+      <%= link_to t("workspaces.memories.side.share"), edit_workspace_memory_path(memory.workspace, memory, share: true),
+            class: quiet_link_classes(flush: true, class: "mt-2") %>
+    <% end %>
+  </section>
 </aside>

@@ -16,7 +16,8 @@ RSpec.describe "The side column on a memory's page", type: :request, community_m
 
     get workspace_memory_path(community, memory)
 
-    expect(side.css("h2").map { it.text.strip }).to eq([ I18n.t("workspaces.memories.side.when_and_where"), I18n.t("workspaces.memories.side.tags") ])
+    expect(side.css("h2").map { it.text.strip }).to eq([ I18n.t("workspaces.memories.side.when_and_where"),
+      I18n.t("workspaces.memories.side.tags"), I18n.t("workspaces.memories.side.audience") ])
     expect(side.text.squish).to include("Winter 1987").and include("The pond").and include("Spring Musical")
   end
 
@@ -27,7 +28,7 @@ RSpec.describe "The side column on a memory's page", type: :request, community_m
 
     get workspace_memory_path(community, memory)
 
-    expect(side.css("h2").map { it.text.strip }).to eq([ I18n.t("workspaces.memories.side.where") ])
+    expect(side.css("h2").map { it.text.strip }).to eq([ I18n.t("workspaces.memories.side.where"), I18n.t("workspaces.memories.side.audience") ])
   end
 
   it "says there are no tags to someone who may add one" do
@@ -71,14 +72,30 @@ RSpec.describe "The side column on a memory's page", type: :request, community_m
     expect(side.at_css("a[href='#{workspace_memory_tags_path(community, memory)}']")).to be_nil
   end
 
-  it "isn't there when it would be empty" do
+  it "always says who can see it, in words that suit who is reading" do
     community = lakeside
-    memory = community_memory(community, member_in(community))
-    sign_in(member_in(community, preset: "reader"))
+    author = member_in(community)
+    friend = member_in(community)
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "The regatta." } ],
+      visibility: "specific_people", person_ids: [ friend.id ]).tap(&:save!)
+    line = -> { side.at_css("[data-memory-audience] p").text }
 
+    sign_in(friend)
     get workspace_memory_path(community, memory)
+    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_theirs"))
 
-    expect(side).to be_nil
+    sign_in(author)
+    get workspace_memory_path(community, memory)
+    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_yours"))
+
+    memory.update!(visibility: "community")
+    get workspace_memory_path(community, memory)
+    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_community", community: community.name))
+
+    memory.update!(visible_to_guests: true)
+    get workspace_memory_path(community, memory)
+    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_guests", community: community.name))
+    expect(side.css("[data-memory-audience] a")).to be_empty
   end
 
   it "leaves when and where behind a content warning" do

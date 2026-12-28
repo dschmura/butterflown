@@ -45,6 +45,18 @@ module MemoriesHelper
     memory.visibility == "only_me" && policy(memory).update? && !memory.held_by_moderation?
   end
 
+  # Who sees it, for whoever is reading. A name in it lets that person see it too, once it is shared.
+  def memory_audience_line(memory)
+    yours = memory.author_id == Current.user&.id
+    case memory.visibility
+    when "only_me" then t("workspaces.memories.side.audience_only_me")
+    when "specific_people" then yours ? t("workspaces.memories.side.audience_yours") : t("workspaces.memories.side.audience_theirs")
+    else
+      name = memory.workspace.name
+      memory.visible_to_guests? ? t("workspaces.memories.side.audience_guests", community: name) : t("workspaces.memories.side.audience_community", community: name)
+    end
+  end
+
   def posted_on(record)
     time_tag record.created_at, l(viewer_day(record.created_at), format: :long)
   end
