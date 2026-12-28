@@ -16,8 +16,7 @@
 <% folded = @reading.folded?(memory) %>
 <% tags_here = !folded && (@reading.tags_on(memory).any? || may_tag?(memory)) %>
 <% who = folded ? [] : @reading.who_was_there %>
-<% side = tags_here || who.any? || (!covered && (description&.happened || description&.place)) %>
-<div class="<%= token_list("mx-auto px-6 pt-4 pb-10 lg:pb-16", side ? "max-w-6xl" : "max-w-3xl") %>" data-controller="keeps-place"
+<div class="<%= token_list("mx-auto px-6 pt-4 pb-10 lg:pb-16", folded ? "max-w-3xl" : "max-w-6xl") %>" data-controller="keeps-place"
      data-action="turbo:submit-end@document->keeps-place#submitted turbo:render@document->keeps-place#rendered turbo:before-morph-element->keeps-place#keepEditor turbo:before-morph-element->keeps-place#keepTagBox turbo:before-morph-attribute->keeps-place#keepOpen">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
@@ -26,7 +25,7 @@
         ] %>
   </div>
 
-  <%= tag.div class: ("lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-x-12" if side) do %>
+  <%= tag.div class: ("lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-x-12" unless folded) do %>
   <article class="min-w-0" aria-labelledby="memory-heading">
     <header class="mt-6">
       <% related = @reading.related %>
@@ -41,7 +40,8 @@
           <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-text-body">
             <%= tag.span t(".heading", credit: credit), class: "font-medium text-text-heading" if titled %>
             <span><%= t(".added") %> <%= posted_on(memory) %></span>
-            <%= render "workspaces/memories/audience", memory: memory %>
+            <%# The side column says it on a wide screen; on a narrow one that comes too late. -%>
+            <span class="<%= "lg:hidden" unless folded %>"><%= render "workspaces/memories/audience", memory: memory %></span>
           </p>
         </div>
         <% if policy(memory).update? %>
@@ -57,7 +57,6 @@
         </p>
       <% end %>
     </header>
-    <%= render "workspaces/memories/saved_alone", memory: memory if may_share_with_others?(memory) %>
 
     <div class="mt-6" data-memory-body>
       <%= render layout: "workspaces/memories/fold", locals: { folded: folded } do %>
@@ -91,8 +90,8 @@
           **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts, folded: folded) %>
   </article>
 
-  <% if side %>
-    <div class="<%= token_list("mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-6", "hidden lg:block": !tags_here && who.none?) %>">
+  <% unless folded %>
+    <div class="mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-6">
       <%= render "workspaces/memories/side", memory: memory, reading: @reading, description: (description unless covered), who: who, tags_here: tags_here %>
     </div>
   <% end %>
