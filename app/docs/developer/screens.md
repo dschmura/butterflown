@@ -92,7 +92,7 @@ The form writes through the models, never around them:
 - **A draft of the words** is kept in the tab (`sessionStorage`), under a key for this sign-in ([Drafts of the words](/docs/developer/memories#drafts-of-the-words)). It's tab-only and unreadable after you sign out, but not protected from code running on the page. It ends when the tab closes, after 48 hours, when the memory is saved, or on sign-out, in this tab or another. The notice offering it is a visible chip with Recover and Discard buttons, not a live region alone. It never holds photos: the photos section is left out of the draft, so neither files nor their descriptions are kept.
 - **What a member writes stays out of the logs:** words, descriptions, when and where, the content warning and the people named are filtered parameters.
 - **One content warning** over everything of the author's (`Memory#content_warning=`), previewed as the feed shows it while it's typed. On the memory's page, parts that share one warning fold together behind it.
-- **Deleting** asks first, in plain words: it leaves everyone's view at once, and is gone for good after 90 days, the purge in [memories](/docs/developer/memories). It calls `discard!`, which starts that clock.
+- **Deleting** is at the end of the row that saves the form, away from "Save changes" (its dialog is outside the form, since it holds one of its own). It asks first, in plain words: it leaves everyone's view at once, and is gone for good after 90 days, the purge in [memories](/docs/developer/memories). It calls `discard!`, which starts that clock.
 
 ## Taking part
 
