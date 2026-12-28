@@ -2,7 +2,7 @@
 <%# A draft keeps words, never photos: nothing in here goes into one. %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
-         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
+         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
   <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-photo-steps-target="bar" hidden>
     <p class="text-base text-text-body" data-photo-steps-target="progress"></p>
@@ -15,6 +15,10 @@
     <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface-raised px-4 py-2" data-photo-steps-target="removed" hidden>
+    <p class="text-base text-text-heading" data-photo-steps-target="removedCount"></p>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="undo" data-action="photo-steps#putBack"><%= t("workspaces.memories.form.photo_steps.undo") %><span class="sr-only"> <%= t("workspaces.memories.form.photo_steps.undo_what") %></span></button>
+  </div>
   <% if arranged %>
     <p class="text-base leading-relaxed text-text-body" data-photo-steps-target="hint" hidden>
       <span class="pointer-coarse:hidden"><%= t("workspaces.memories.form.photo_steps.drag") %></span>
@@ -40,9 +44,10 @@
         <% end %>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 space-y-4 group-data-[mode=grid]/photos:hidden">
+        <%= render "workspaces/memories/photo_tools", arranged: arranged %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint %>
         <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any? %>
-        <%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %>
+        <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %></div>
         </div>
       <% end %>
     <% end %>

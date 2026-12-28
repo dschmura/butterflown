@@ -28,6 +28,9 @@ module MemoryWordsHelpers
     click_button step_text("done")
   end
 
+  # Its whole name: the writing's toolbar can show an Undo of its own.
+  def undo_removing = "#{step_text('undo')} #{step_text('undo_what')}"
+
   # Every photo's description as the form holds it, shown or not.
   def photos_on_the_form
     page.evaluate_script("[...document.querySelectorAll('[data-memory-photo], [data-memory-new-photo]')].map((photo) => photo.querySelector('input[name$=\"[alt_text]\"]').value)")

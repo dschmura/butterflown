@@ -6,7 +6,7 @@ const TICKS_FROM = 4
 // The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
 // those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several"]
+  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
   static values = { words: Object }
 
   connect() {
@@ -15,6 +15,7 @@ export default class extends Controller {
 
   // Whenever photos come, go or change, and after a refused save puts back what the server drew.
   arrange() {
+    this.showRemoved()
     this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
@@ -79,9 +80,11 @@ export default class extends Controller {
     const photo = currentTarget.closest("fieldset")
     const chosen = !this.isCover(photo)
     if (this.photos.some((other) => !this.placeOf(other).value)) this.keepPlaces()
-    this.photos.forEach((other) => { this.coverOf(other).value = chosen && other === photo ? "1" : "0" })
+    this.blocks.forEach((other) => { this.coverOf(other).value = chosen && other === photo ? "1" : "0" })
     this.arrange()
-    photo.querySelector("[aria-haspopup]").focus({ preventScroll: true })
+    // It has moved to the front, which takes the focus off whatever was pressed.
+    const pressed = this.mode === "grid" ? photo.querySelector("[aria-haspopup]") : currentTarget
+    pressed.focus({ preventScroll: true })
     photo.scrollIntoView({ block: "nearest" })
     this.say(this.wordsValue[chosen ? "cover_chosen" : "cover_off"])
   }
@@ -145,7 +148,7 @@ export default class extends Controller {
     const cover = this.isCover(photo)
     photo.toggleAttribute("data-cover", cover)
     photo.querySelector("[data-photo-cover-mark]").hidden = !cover
-    item("cover").textContent = this.wordsValue[cover ? "no_cover" : "use_cover"]
+    ;[item("cover"), photo.querySelector("[data-photo-cover-button]")].forEach((choice) => { choice.textContent = this.wordsValue[cover ? "no_cover" : "use_cover"] })
     item("earlier").setAttribute("aria-disabled", String(cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))))
     item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
   }
@@ -160,6 +163,44 @@ export default class extends Controller {
 
   placeOf(photo) {
     return photo.querySelector("[data-photo-place]")
+  }
+
+  // ---------- removing ----------
+
+  // Out of sight at once and out of the memory when the form is saved. One still being added is only left unsent.
+  remove({ currentTarget }) {
+    const photo = currentTarget.closest("fieldset")
+    this.takenOut = [...(this.takenOut ?? []).filter((other) => other !== photo), photo]
+    this.setRemoved(photo, true)
+    this.setCurrent(null)
+    this.dispatch("removed")
+    this.undoTarget.focus()
+    this.say(this.removedCountTarget.textContent)
+  }
+
+  // The last one first.
+  putBack() {
+    const removed = this.blocks.filter((photo) => this.leaving(photo))
+    const photo = this.takenOut?.findLast((other) => removed.includes(other)) ?? removed.at(-1)
+    this.setRemoved(photo, false)
+    this.dispatch("removed")
+    photo.querySelector("[data-photo-open]").focus()
+    this.say(this.wordsValue.put_back)
+  }
+
+  setRemoved(photo, removed) {
+    const saved = this.field(photo, "_destroy")
+    if (saved) saved.checked = removed
+    else photo.disabled = removed
+    photo.toggleAttribute("data-removed", removed)
+  }
+
+  // From the fields themselves, so it is right after a refused save or a page brought back by the browser too.
+  showRemoved() {
+    const removed = this.blocks.filter((photo) => this.leaving(photo))
+    this.blocks.forEach((photo) => { photo.hidden = removed.includes(photo) && !this.refused })
+    this.removedTarget.hidden = removed.length === 0 || this.refused
+    this.removedCountTarget.textContent = this.counted("removed", removed.length)
   }
 
   // ---------- a date and place for several ----------
@@ -239,7 +280,7 @@ export default class extends Controller {
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
     const details = ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean)
-    photo.querySelector("[data-photo-meta]").textContent = this.leaving(photo) ? this.wordsValue.removing : details.join(" · ") || (this.listTarget.hasAttribute("data-ticks") ? this.wordsValue.undated : "")
+    photo.querySelector("[data-photo-meta]").textContent = details.join(" · ") || (this.listTarget.hasAttribute("data-ticks") ? this.wordsValue.undated : "")
     photo.querySelector("[data-photo-caption]").textContent = description || this.wordsValue.describe_short
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
       description ? this.fill("change", { number, description }) : this.fill("describe_one", { number }))
@@ -266,7 +307,7 @@ export default class extends Controller {
 
   // The empty place offered without script isn't one.
   get photos() {
-    return this.blocks.filter((block) => "memoryPhoto" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
+    return this.blocks.filter((block) => !this.leaving(block)).filter((block) => "memoryPhoto" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
   }
 
   // The server sent one back: every block shows, so the summary's links lead to what each needs.
@@ -295,11 +336,11 @@ export default class extends Controller {
   }
 
   leaving(photo) {
-    return Boolean(this.field(photo, "_destroy")?.checked)
+    return photo.disabled || Boolean(this.field(photo, "_destroy")?.checked)
   }
 
   undescribed(photo) {
-    return !this.leaving(photo) && this.field(photo, "alt_text").value.trim() === ""
+    return this.field(photo, "alt_text").value.trim() === ""
   }
 
   // ---------- words ----------

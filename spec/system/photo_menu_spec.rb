@@ -59,6 +59,65 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(memory.resources.reload.select(&:cover?)).to be_empty
   end
 
+  it "chooses the cover from the photo opened larger, and stays there" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    all("[data-photo-face]").last.click
+
+    click_button step_text("use_cover")
+
+    expect(page).to have_button(step_text("no_cover"), focused: true)
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_changes")
+    expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
+  end
+
+  it "removes photos in one press, brings the last back first, and lets the rest go when saved" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    pick_photos(*files("shore.jpg"))
+    describe_photo(4, "The shore")
+
+    from_the_menu_of(1, "remove_one")
+    expect(page).to have_text(step_text("removed_one"))
+    expect(page).to have_button(undo_removing, focused: true)
+    expect_aaa_in_both_themes
+    all("[data-photo-face]").last.click
+    click_button step_text("remove_one")
+    all("[data-photo-face]").last.click
+    click_button step_text("remove_one")
+    expect(page).to have_text(step_text("removed_other", count: 3))
+    expect(memory.resources.reload.count(&:kind_photo?)).to eq(3)
+    click_button undo_removing
+    expect(page).to have_css("[data-photo-face]", count: 2)
+    expect(page).to have_button(step_text("change", number: 2, description: "The lake"), focused: true)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("#memory-heading")
+    expect(order_on_the_page).to eq([ "The dock", "The lake" ])
+    expect(memory.resources.reload.select(&:kind_photo?).map(&:alt_text)).to eq([ "The dock", "The lake" ])
+  end
+
+  it "leaves a removed photo where it was when the form is left without saving" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    from_the_menu_of(1, "remove_one")
+    expect(page).to have_text(step_text("removed_one"))
+
+    visit workspace_memory_path(community, memory)
+
+    expect(order_on_the_page).to eq([ "The pier", "The dock" ])
+  end
+
   it "changes the cover, and takes it off again" do
     community = lakeside
     author = member_in(community)

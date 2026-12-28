@@ -46,7 +46,7 @@ export default class extends Controller {
   }
 
   get photos() {
-    return this.element.closest("form").querySelectorAll("[data-memory-photo], [data-memory-new-photo]")
+    return this.element.closest("form").querySelectorAll("[data-memory-photo]:not([data-removed]), [data-memory-new-photo]:not([data-removed])")
   }
 
   get writing() {
