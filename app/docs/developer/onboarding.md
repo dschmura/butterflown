@@ -1,7 +1,7 @@
 ---
 title: Onboarding Journey
 description: How first-run onboarding works under the none posture — step flow, state model, email-verification gate, and fork seams.
-keywords: onboarding first-run wizard workspace project team invite none posture WORKSPACE_ON_SIGNUP onboarded_at email verification
+keywords: onboarding first-run wizard workspace team invite none posture WORKSPACE_ON_SIGNUP onboarded_at email verification
 ---
 
 # Onboarding Journey
@@ -28,18 +28,11 @@ Only one column is persisted: `users.onboarded_at`. Everything else is derived o
 
 - `User#onboarded?` — `onboarded_at.present?`
 - `User#onboarding_workspace` — `workspaces.kept.first` (the first kept workspace the user is an active member of)
-- `User#onboarding_step` — derived from the workspace + project state:
+- `User#onboarding_step` — derived from whether they have a workspace:
 
 ```ruby
 def onboarding_step
-  workspace = onboarding_workspace
-  if workspace.nil?
-    :workspace
-  elsif workspace.projects.kept.none?
-    :project
-  else
-    :team
-  end
+  onboarding_workspace ? :team : :workspace
 end
 ```
 
@@ -52,9 +45,9 @@ end
 | Step | Controller | What happens |
 |------|-----------|--------------|
 | `:workspace` | `Onboarding::WorkspacesController` (`new`/`create`) | Name the workspace |
-| `:project` | `Onboarding::ProjectsController` (`new`/`create`) | Name the first project |
-| *(tools interstitial)* | `Onboarding::ToolsController` (`new`/`create`) | Choose enabled tools — only reached from `ProjectsController#create` when `ProjectTools::Registry.toggleable.size > 1`; the resume dispatcher (`OnboardingsController#show`) never routes here |
 | `:team` | `Onboarding::TeamsController` (`new`/`create`) | Invite teammates or skip |
+
+Both ways out of the team step, inviting or skipping, land on `workspace_path`: the feed, with its prompt to share a memory. The template also asked for a first project and its tools here; projects are not part of a community, so neither step exists.
 
 `OnboardingsController#update` (PATCH `/onboarding`) is the "skip for now" / finish path; the team step's **Skip for now** button is the one place the wizard offers it.
 
@@ -77,8 +70,6 @@ resource :onboarding, only: %i[show update]
 
 namespace :onboarding do
   resource :workspace, only: %i[new create]
-  resource :project,   only: %i[new create]
-  resource :tools,     only: %i[new create]
   resource :team,      only: %i[new create]
 end
 ```
@@ -101,5 +92,3 @@ To customize onboarding in a fork:
 - **Different state** — override `User#onboarding_step` to return your custom symbols; add a corresponding `when` branch in `OnboardingsController#show`.
 - **Skip onboarding entirely** — override `User#onboarded?` to always return `true`, or remove the `RequiresOnboarding` include from `ApplicationController`.
 - **Different landing** — override `authenticated_home_path` in `Authenticatable` (see [Workspace-optional (none)](/docs/developer/presets-none)).
-
-See [Project Tools](/docs/developer/project-tools) for how the tools interstitial fits into the step flow.

@@ -190,8 +190,8 @@ recording it.
 ### The four surfaces
 
 **A. A form that failed to submit.** Any form rendering `form.error_summary` —
-registration with both name fields blank, or the onboarding workspace and
-project steps with the name blank, are the three used previously.
+registration with both name fields blank, or the onboarding workspace
+step with the name blank, are the two used previously.
 
 The markup pairs two things deliberately: the focus target is a **role-less**
 container carrying `tabindex="-1"` and `autofocus`, and its child carries

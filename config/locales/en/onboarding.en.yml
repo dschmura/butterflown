@@ -2,8 +2,6 @@ en:
   onboarding:
     steps:
       workspace: "%{Workspace}"
-      project: "%{Project}"
-      tools: "Tools"
       team: "Invite"
     workspaces:
       new:
@@ -13,20 +11,6 @@ en:
         submit: "Continue"
       create:
         success: "%{Workspace} created."
-    projects:
-      new:
-        title: "Create your first %{project}"
-        subtitle: "%{Projects} hold the work — you can add more later."
-        name_label: "%{Project} name"
-        description_label: "What's it about? (optional)"
-        submit: "Continue"
-      create:
-        success: "%{Project} created."
-    tools:
-      new:
-        title: "Pick your tools"
-        subtitle: "Turn on the tools this %{project} needs — you can change these later."
-        submit: "Save tools"
     teams:
       new:
         title: "Invite people"

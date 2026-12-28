@@ -120,7 +120,6 @@ RSpec.describe "User#can_invite? — verified_at writer inventory", type: :reque
       allow(TenancyConfig).to receive(:onboarding).and_return(:none)
       unverified = create(:user, :unverified_email, :with_zero_workspaces)
       workspace = create(:workspace)
-      create(:project, workspace: workspace)
       sign_in_as_owner_of(workspace, user: unverified)
 
       expect {

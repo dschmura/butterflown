@@ -87,7 +87,6 @@ RSpec.describe "One budget of invitation submissions per person", type: :request
     allow(TenancyConfig).to receive(:onboarding).and_return(:none)
     founder = create(:user, :with_zero_workspaces)
     workspace = create(:workspace)
-    create(:project, workspace: workspace)
     sign_in_as_owner_of(workspace, user: founder)
     count_rate_limits_in_memory
     10.times { post onboarding_team_path, params: { invitation: { emails: "", role_id: Role.system_default!("member").id } } }

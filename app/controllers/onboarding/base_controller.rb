@@ -24,7 +24,7 @@ module Onboarding
     end
 
     # During first-run the user owns exactly one workspace; resolve it so the
-    # project/team steps run inside its tenancy scope. Nil at the workspace step.
+    # team step runs inside its tenancy scope. Nil at the workspace step.
     def set_onboarding_workspace
       @workspace = Current.user.onboarding_workspace
       Current.workspace = @workspace if @workspace
