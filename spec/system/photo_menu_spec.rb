@@ -11,8 +11,6 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     names.map { |name| File.join(folder, name).tap { |path| File.binwrite(path, jpeg_with_location) } }
   end
 
-  def order_on_the_form = all("[data-memory-photo], [data-memory-new-photo]").map { |photo| photo.find_field(form_text("alt_label")).value }
-
   def order_on_the_page = all("[data-photo-grid] button img").map { |image| image["alt"] }
 
   it "chooses a cover and an order, which the memory's page then shows" do
@@ -25,7 +23,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     from_the_menu_of(3, "move_earlier")
     expect(page).to have_css("[role=status]", text: step_text("moved", number: 2, total: 3), visible: :all)
     from_the_menu_of(1, "move_later")
-    expect(order_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
+    expect(photos_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
     from_the_menu_of(3, "use_cover")
     expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
     expect_aaa_in_both_themes
@@ -76,14 +74,14 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
     pick_photos(*files("lake.jpg"))
-    all("[data-memory-new-photo]").first.fill_in form_text("alt_label"), with: "The lake"
+    describe_photo(2, "The lake")
 
     from_the_menu_of(2, "use_cover")
     from_the_menu_of(2, "move_earlier")
     pick_photos(*files("shore.jpg"))
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
-    all("[data-memory-new-photo]").last.fill_in form_text("alt_label"), with: "The shore"
-    expect(order_on_the_form).to eq([ "The lake", "The pier", "The shore" ])
+    describe_photo(3, "The shore")
+    expect(photos_on_the_form).to eq([ "The lake", "The pier", "The shore" ])
     click_button form_text("audience_line.save_changes")
 
     expect(page).to have_css("[data-memory-cover] img[alt='The lake']")

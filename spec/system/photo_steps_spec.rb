@@ -16,11 +16,29 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
   def saved_photos = Memory.sole.own_parts.select(&:kind_photo?)
 
-  it "leaves up to three photos as they were, each with its fields in view" do
-    new_form_with(3)
+  it "shows any number as thumbnails, and opens the one pressed larger, with its fields" do
+    new_form_with(2)
+    expect(page).to have_no_field(form_text("alt_label"))
+    expect(page).to have_no_field(step_text("select", number: 1))
+    expect_aaa_in_both_themes
 
-    expect(page).to have_field(form_text("alt_label"), count: 3)
-    expect(page).to have_no_button(step_text("describe"))
+    all("[data-photo-face]").last.click
+
+    expect(page).to have_text(step_text("position", number: 2, total: 2))
+    expect(page).to have_field(form_text("alt_label"), count: 1, focused: true)
+    expect_aaa_in_both_themes
+    click_button step_text("done")
+    expect(page).to have_button(step_text("describe_one", number: 2), focused: true)
+  end
+
+  it "has no neighbours to step to when a photo is alone" do
+    new_form_with(1)
+
+    click_button step_text("describe_one", number: 1)
+
+    expect(page).to have_field(form_text("alt_label"), focused: true)
+    expect(page).to have_no_button(step_text("next"))
+    expect(page).to have_button(step_text("done"))
   end
 
   it "shows four or more as a grid, and gives those ticked one date and place" do
@@ -101,7 +119,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(Memory.count).to eq(0)
   end
 
-  it "numbers the rest again when one is taken out, and goes back to blocks at three" do
+  it "numbers the rest again when one is taken out, and leaves dating to each photo at three" do
     new_form_with(5)
     click_button step_text("describe_one", number: 2)
 
@@ -111,7 +129,8 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_no_field(step_text("select", number: 5))
     click_button step_text("describe_one", number: 4)
     click_button form_text("remove_new_photo", number: 4)
-    expect(page).to have_field(form_text("alt_label"), count: 3)
+    expect(page).to have_css("[data-photo-face]", count: 3)
+    expect(page).to have_no_field(step_text("select", number: 1))
   end
 
   it "shows every block again after a refused save, so the summary's links lead somewhere" do

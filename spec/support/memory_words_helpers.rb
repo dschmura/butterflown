@@ -21,6 +21,18 @@ module MemoryWordsHelpers
     write_words(label, with: with)
   end
 
+  # From its thumbnail on a memory's or a reflection's form, and back to them all.
+  def describe_photo(number, words)
+    click_button step_text("describe_one", number: number)
+    fill_in form_text("alt_label"), with: words
+    click_button step_text("done")
+  end
+
+  # Every photo's description as the form holds it, shown or not.
+  def photos_on_the_form
+    page.evaluate_script("[...document.querySelectorAll('[data-memory-photo], [data-memory-new-photo]')].map((photo) => photo.querySelector('input[name$=\"[alt_text]\"]').value)")
+  end
+
   # Through the chooser "Photos" opens, which the page keeps out of sight.
   def pick_photos(*paths)
     expect(page).to have_button(form_text("add.button"))
