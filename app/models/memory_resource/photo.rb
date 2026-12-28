@@ -33,12 +33,12 @@ class MemoryResource < ApplicationRecord
     # For those it is shown to: on a memory only its author sees, it can wait until the memory is shared.
     def description_needed? = kind_photo? && (memory.nil? || memory.visibility != "only_me" || perspective?)
 
-    # The places its author gave the photos come first, then those without one as they were added.
-    def place_in_order = [ position || Float::INFINITY, id || Float::INFINITY ]
+    # The cover, then the places its author gave, then those without one as they were added.
+    def place_in_order = [ cover? ? 0 : 1, position || Float::INFINITY, id || Float::INFINITY ]
 
     # Every photo its contributor has on the memory, in order.
     def ids_among_its_photos
-      MemoryResource.kind_photo.where(memory_id: memory_id, contributor_id: contributor_id).select(:id, :position).sort_by(&:place_in_order).map(&:id)
+      MemoryResource.kind_photo.where(memory_id: memory_id, contributor_id: contributor_id).select(:id, :position, :cover).sort_by(&:place_in_order).map(&:id)
     end
 
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?

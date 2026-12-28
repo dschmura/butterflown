@@ -1,11 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "The menu on each photo of a memory's form", :photos, type: :system, community_members: true, taking_part: true do
-  def from_the_menu_of(number, choice)
-    click_button step_text("more", number: number)
-    find("[role='menuitem']", text: step_text(choice), exact_text: true).click
-  end
-
   def files(*names)
     folder = Dir.mktmpdir
     names.map { |name| File.join(folder, name).tap { |path| File.binwrite(path, jpeg_with_location) } }
@@ -46,6 +41,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(photos_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
     expect(wide.call).to eq([ true, false, false ])
     expect(page).to have_css("[role=status]", text: step_text("cover_chosen"), visible: :all)
+    expect(memory.resources.reload.select(&:cover?)).to be_empty
     expect(page).to have_button(step_text("more", number: 1), focused: true)
     expect_aaa_in_both_themes
     from_the_menu_of(2, "use_cover")
@@ -56,7 +52,6 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
 
     expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
     expect(wide.call).to eq([ false, false, false ])
-    expect(memory.resources.reload.select(&:cover?)).to be_empty
   end
 
   it "chooses the cover from the photo opened larger, and stays there" do
