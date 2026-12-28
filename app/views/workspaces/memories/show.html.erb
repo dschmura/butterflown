@@ -100,7 +100,7 @@
 
   <% if related.any? %>
     <% removable = policy(memory).update? ? @reading.links_the_author_may_remove : {} %>
-    <section class="mt-16 scroll-mt-24" aria-labelledby="related-heading" data-related-memories>
+    <section class="mt-12 scroll-mt-24" aria-labelledby="related-heading" data-related-memories>
       <%= tag.h2 t(".related"), id: "related-heading", class: "font-serif text-2xl text-text-heading",
             tabindex: ("-1" if flash[:focus] == "related"), autofocus: flash[:focus] == "related" %>
       <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".related_lede") %></p>
@@ -120,25 +120,29 @@
     </section>
   <% end %>
 
-  <section class="mt-16" aria-labelledby="reflections-heading">
+  <section class="mt-12" aria-labelledby="reflections-heading">
     <h2 id="reflections-heading" class="font-serif text-2xl text-text-heading"><%= t(".reflections") %></h2>
-    <p class="mt-2 max-w-prose text-sm text-text-body"><%= t(".reflections_lede") %></p>
     <% reflections = @reading.reflections %>
     <% if reflections.any? %>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".reflections_lede") %></p>
       <ol role="list" class="mt-6 space-y-8">
         <% reflections.each do |reflection| %>
           <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user, comment: @comment %></li>
         <% end %>
       </ol>
     <% else %>
-      <%= ui :empty_state, variant: :outlined, class: "mt-6", title: t(".no_reflections") %>
+      <div class="mt-2 flex flex-wrap items-center gap-x-2 text-base text-text-body" data-no-reflections>
+        <p><%= t(".no_reflections") %></p>
+        <% if may_reflect?(reflecting) %>
+          <%= link_to t(".add_reflection"), new_workspace_memory_reflection_path(@workspace, memory), class: quiet_link_classes %>
+        <% end %>
+      </div>
     <% end %>
   </section>
 
-  <section class="mt-16" aria-labelledby="comments-heading" data-memory-comments>
+  <section class="mt-12" aria-labelledby="comments-heading" data-memory-comments>
     <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
-    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments"),
-          page_level: true %>
+    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments") %>
     <% if may_comment_on?(memory) %>
       <%= render "workspaces/memories/comment_form", memory: memory, comment: (@comment if @comment&.commentable == memory) %>
     <% end %>

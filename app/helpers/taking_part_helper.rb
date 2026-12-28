@@ -8,7 +8,7 @@ module TakingPartHelper
     direct = []
     if reflecting.persisted?
       direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on } if part_policy(reflecting.words, ReflectionPolicy).update?
-    elsif part_policy(reflecting.words, ReflectionPolicy).create?
+    elsif may_reflect?(reflecting)
       direct << { label: t("workspaces.memories.actions.reflect"), href: new_workspace_memory_reflection_path(workspace, memory), about: :on }
     end
     direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory-body", about: :on, field: true } if may_comment_on?(memory)
@@ -86,6 +86,9 @@ module TakingPartHelper
     @may_mention ||= {}
     @may_mention.fetch(memory.id) { @may_mention[memory.id] = part_policy(Mention.new(memory_resource: part, mentioned_by: Current.user)).create? }
   end
+
+  # Not for someone who has: theirs is changed, not added to.
+  def may_reflect?(reflecting) = !reflecting.persisted? && part_policy(reflecting.words, ReflectionPolicy).create?
 
   def may_tag?(taggable) = part_policy(Tagging.new(taggable: taggable, added_by: Current.user)).create?
 
