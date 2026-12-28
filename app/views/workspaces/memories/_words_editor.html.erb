@@ -1,5 +1,7 @@
-<%# locals: (form:, part:, label:, hint: nil, id: nil) -%>
+<%# locals: (form:, part:, label:, hint: nil, id: nil, adds: false) -%>
 <% id ||= "#{form.object_name.to_s.gsub(/\]\[|\[|\]/, '_').delete_suffix('_')}_words" %>
+<%# With the button that adds everything beside it, the toolbar's own file buttons would be a second way in. %>
+<%= tag.div data: { memory_writing: "" }, class: ("[&_lexxy-toolbar_button[name=file]]:hidden! [&_lexxy-toolbar_button[name=image]]:hidden!" if adds) do %>
 <%= render UI::FormFieldComponent.new(label: label, hint: hint, error: part.errors.full_messages_for(:words).first, id: id) do |field| %>
   <% attrs = field.html_input_attrs %>
   <% attrs["aria-describedby"] = [ attrs["aria-describedby"], "#{id}-keys" ].compact.join(" ") %>
@@ -13,4 +15,6 @@
     </template>
   <% end %>
   <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.editor.keys_hint") %></p>
+<% end %>
+<%= render "workspaces/memories/add_menu" if adds %>
 <% end %>

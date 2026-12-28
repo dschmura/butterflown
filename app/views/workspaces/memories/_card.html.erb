@@ -26,7 +26,7 @@
       <%= render "workspaces/memories/when_where", description: entry.description, class: title ? "mt-1" : "mt-4" %>
       <% if entry.words %>
         <p class="mt-5 max-w-prose font-serif text-lg leading-relaxed text-text-heading">
-          <%= truncate(entry.words.body, length: 320, separator: " ") %>
+          <%= words_excerpt(entry.words, length: 320) %>
         </p>
       <% end %>
       <% if entry.photo %>
@@ -43,7 +43,7 @@
       <% end %>
       <%= link_to workspace_memory_path(workspace, memory),
             class: "-mr-2 ml-auto inline-flex min-h-input items-center rounded-md px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" do %>
-        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(viewer_day(memory.created_at), format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: title || entry.words.body.truncate(48, separator: " ")) if (title || entry.words) && !entry.warning %></span>
+        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(viewer_day(memory.created_at), format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: title || words_excerpt(entry.words, length: 48)) if (title || entry.words) && !entry.warning %></span>
       <% end %>
     </div>
     <% if footer %>

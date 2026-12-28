@@ -3,6 +3,10 @@ en:
     memories:
       editor:
         keys_hint: "Shift+Tab from here reaches the formatting toolbar."
+        shown_as:
+          audio: "Sound"
+          pdf: "PDF"
+          video: "Video"
   activerecord:
     attributes:
       memory_resource:

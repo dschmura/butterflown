@@ -41,7 +41,7 @@
           <% mine.reflections_to_keep.each do |reflection| %>
             <li class="<%= item %>" data-home-reflection="<%= reflection.id %>">
               <p class="text-sm text-text-body"><%= t(".keep.item", community: reflection.memory.workspace.name) %> · <%= posted_on(reflection) %></p>
-              <p class="mt-2 font-serif text-base text-text-heading"><%= truncate(reflection.body, length: 160, separator: " ") %></p>
+              <p class="mt-2 font-serif text-base text-text-heading"><%= words_excerpt(reflection, length: 160) %></p>
               <%= link_to new_workspace_memory_resource_keeping_path(reflection.memory.workspace, reflection), class: link do %>
                 <%= t(".keep.action") %><span class="sr-only"> <%= t("homes.needs_you.keep_context", community: reflection.memory.workspace.name, date: l(viewer_day(reflection.created_at), format: :long)) %></span>
               <% end %>

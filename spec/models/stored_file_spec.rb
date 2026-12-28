@@ -411,8 +411,8 @@ RSpec.describe StoredFile do
     expect(lists).to all(be_frozen)
   end
 
-  it "ships video off, with the limits the later steps read" do
-    expect(StoredFiles.config.video).to include(enabled: false, size: 500.megabytes, seconds: 600, short_side: 1080, frames_per_second: 60)
+  it "takes video, with the limits the later steps read" do
+    expect(StoredFiles.config.video).to include(enabled: true, size: 500.megabytes, seconds: 600, short_side: 1080, frames_per_second: 60)
     expect(StoredFiles.config.audio).to include(size: 100.megabytes, seconds: 1800)
     expect(StoredFiles.config.caption).to include(size: 1.megabyte)
   end

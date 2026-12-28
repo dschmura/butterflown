@@ -11,7 +11,7 @@ shared:
     size: <%= 100.megabytes %>
     seconds: 1800
   video:
-    enabled: false
+    enabled: true
     size: <%= 500.megabytes %>
     seconds: 600
     short_side: 1080

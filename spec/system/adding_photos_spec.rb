@@ -19,7 +19,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     JS
   end
 
-  it "opens a chooser that takes several, and says so beside the button" do
+  it "opens a chooser that takes several, and says so beside the choice" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -30,32 +30,32 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
       })
     JS
 
-    click_button form_text("add_photos")
+    click_button form_text("add.button")
+    find("[role='menuitem']", text: form_text("add.photos_hint", count: 10)).click
 
     expect(page.evaluate_script("window.chooserTakesSeveral")).to be(true)
-    expect(page).to have_text(form_text("photos_limit", count: 10))
-    expect(page).to have_text(form_text("photos_drag"))
+    expect(page).to have_text(form_text("add.drag"))
   end
 
-  it "takes several dragged in together, and leaves out what isn't a photo" do
+  it "takes several dragged in together, and leaves what isn't a photo to the writing" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
-    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"))
 
-    drop_on("#memory-photos-heading", %w[pier.jpg image/jpeg], %w[notes.pdf application/pdf], [ "dock.HEIC", "" ])
+    drop_on("h1", %w[pier.jpg image/jpeg], %w[notes.txt text/plain], [ "dock.HEIC", "" ])
 
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
     expect(new_photos.map { |block| block.find("[data-photo-name]").text }).to eq(%w[pier.jpg dock.HEIC])
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
-    expect(page).to have_text(form_text("photos_picked.not_a_photo", name: "notes.pdf"))
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt")
   end
 
   it "keeps the page when photos are dropped beside the box, and leaves the writing its own drops" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
-    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"))
 
     drop_on("h1", %w[pier.jpg image/jpeg])
 
@@ -158,6 +158,8 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
     expect(page).to have_text(form_text("photos_picked.left_out_one"))
     expect(page).to have_button(form_text("add_photos"), disabled: true)
+    click_button form_text("add.button")
+    expect(page).to have_css("[role='menuitem'][aria-disabled='true']", text: form_text("add.photos"))
   end
 
   it "puts a photo picked again back with its description after a refused save" do

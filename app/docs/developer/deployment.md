@@ -1211,7 +1211,8 @@ response is handed over.
 Every [stored file](stored-files)'s upload passes through the app, which encrypts
 it before it's stored. That includes the editor's files, and it's true even when
 your files end up in a bucket. The largest upload is the largest `size` of a file type that's on in
-`config/stored_files.yml`: 100 MB as shipped, 500 MB with video on.
+`config/stored_files.yml`: 500 MB, for video, or
+100 MB with video off.
 
 **A proxy in front of the app** must allow a body of that size, and the time a
 slow connection takes to send it. Kamal's proxy needs no change for the size: it

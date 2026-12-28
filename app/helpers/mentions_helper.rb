@@ -22,7 +22,7 @@ module MentionsHelper
     return t("mentions.part.hidden") if hidden
     return t("mentions.part.photo", alt: photo_alt(resource)) if resource.kind_photo?
 
-    excerpt = truncate(resource.body.to_s.squish, length: 120, separator: " ")
+    excerpt = words_excerpt(resource, length: 120)
     resource.reflection? ? t("mentions.part.reflection", credit: credit_label(resource.credit), words: excerpt) : excerpt
   end
 

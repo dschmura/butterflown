@@ -20,6 +20,19 @@ en:
     photo_numbered: "Photo %{number}"
     photo_numbered_undescribed: "Photo %{number}, not described yet"
     photo_undescribed: "A photo, not described yet"
+    word_files:
+      audio:
+        one: "A recording"
+        other: "%{count} recordings"
+      image:
+        one: "A picture"
+        other: "%{count} pictures"
+      pdf:
+        one: "A PDF"
+        other: "%{count} PDFs"
+      video:
+        one: "A video"
+        other: "%{count} videos"
   workspaces:
     memories:
       audience:
@@ -51,7 +64,22 @@ en:
         title: "Change your memory – %{community}"
       held: "The admins are looking at this memory, so it can’t be changed for now. You can still delete it."
       form:
-        add_photos: "Add photos"
+        add:
+          audio: "Sound recording"
+          button: "Add photos, video and more"
+          drag: "Or drag files onto the page."
+          link: "Link"
+          link_add: "Add the link"
+          link_hint: "To a page, or a video kept somewhere else"
+          link_invalid: "That isn’t a web address. One looks like example.com/page."
+          link_label: "Web address"
+          pdf: "Letter or PDF"
+          pdf_hint: "A scan saved as a PDF, up to %{size}"
+          photos: "Photos"
+          photos_hint: "One, or up to %{count} together"
+          recording_hint: "Up to %{minutes} minutes and %{size}"
+          video: "Video or tape"
+        add_photos: "Add more photos"
         add_photo: "Choose the photo"
         about_photo: "About the photo (optional)"
         alt_hint: "For someone who can’t see it. Needed once you share the memory."
@@ -126,18 +154,13 @@ en:
           undescribed_other: "%{count} photos aren’t described yet."
           when: "When they were taken"
           where: "Where they were taken"
-        photos_drag: "Or drag them here."
         photos_picked:
           added_one: "1 photo added."
           added_other: "%{count} photos added."
           left_out_one: "1 photo didn’t fit. Save, then come back to add it."
           left_out_other: "%{count} photos didn’t fit. Save, then come back to add them."
-          not_a_photo: "“%{name}” isn’t a kind of photo that works here, so it wasn’t added."
           too_big: "“%{name}” is 20 MB or more, so it wasn’t added."
         photos_heading: "Photos"
-        photos_limit:
-          one: "Choose 1 at a time."
-          other: "Choose several at once, up to %{count}."
         person_detail: "%{name} (%{role}, joined %{year})"
         place_hint: "Like “The boathouse”."
         place_label: "Where"

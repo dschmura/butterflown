@@ -9,14 +9,14 @@ RSpec.describe StoredFiles do
   end
 
   it "answers the largest file type's size, whichever type a fork raised" do
-    config = described_class.config.deep_dup.tap { it.image[:size] = it.audio[:size] + 1 }
+    config = described_class.config.deep_dup.tap { it.image[:size] = it.video[:size] + 1 }
     allow(described_class).to receive(:config).and_return(config)
 
     expect(described_class.largest_size).to eq(config.image[:size])
   end
 
   it "leaves a turned-off file type's size out of the largest" do
-    config = described_class.config.deep_dup.tap { it.video[:size] = 900.megabytes }
+    config = described_class.config.deep_dup.tap { it.video.merge!(enabled: false, size: 900.megabytes) }
     allow(described_class).to receive(:config).and_return(config)
 
     expect(described_class.largest_size).to eq(config.audio[:size])

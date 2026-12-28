@@ -94,7 +94,7 @@
           <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
             <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
             <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
-            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label") %>
+            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"), adds: true %>
           <% end %>
         </div>
 

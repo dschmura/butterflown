@@ -18,12 +18,10 @@ RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe 
     processing_upload(video_bytes(name), kind: "video", **attributes)
   end
 
-  def turn_video_on
-    allow(StoredFiles.config.video).to receive(:[]).and_call_original
-    allow(StoredFiles.config.video).to receive(:[]).with(:enabled).and_return(true)
-  end
+  def turn_video_on = switch_video_on
 
   it "refuses a video as file_type_turned_off while the app has video off, reading none of its bytes" do
+    switch_video_off
     workspaced, workspaced_revision = processing_video("phone.mov", workspace: create(:workspace))
     alone, alone_revision = processing_video("phone.mov")
     allow(ActiveStorage::Blob.service).to receive(:download).and_call_original

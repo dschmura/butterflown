@@ -5,7 +5,7 @@ const stem = (name) => name.replace(/\.[^.]+$/, "")
 // The memory form's small helps: warning preview, several photos picked at once, and their descriptions asked for
 // while the browser still has the files. Without script one photo is added each save. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "photos", "photoTemplate", "photoBox", "addPhotos", "picker", "picked", "description"]
+  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "photosItem", "addPhotos", "picker", "picked", "description"]
   static values = { limit: Number, maxBytes: Number, words: Object }
 
   connect() {
@@ -15,7 +15,7 @@ export default class extends Controller {
   // Also after a refused save: it renders at the same address, so Turbo morphs the page, keeps this
   // controller connected, and puts back what the server drew.
   setUp() {
-    this.photoBoxTarget.hidden = false
+    this.addPhotosTarget.hidden = false
     this.newPhotos().forEach((block) => {
       if (this.fileOf(block)) this.showPhoto(block)
       else if (this.untouched(block)) block.remove()
@@ -50,7 +50,7 @@ export default class extends Controller {
   // ---------- photos ----------
 
   choosePhotos() {
-    this.pickerTarget.click()
+    if (!this.full) this.pickerTarget.click()
   }
 
   photosPicked(event) {
@@ -59,20 +59,20 @@ export default class extends Controller {
     this.takeAll(files)
   }
 
-  // A photo let go anywhere on the page is taken: a browser would otherwise open it and leave the form.
+  // A file let go anywhere on the page is taken: a browser would otherwise open it and leave the form.
   dragPhotos(event) {
     if (!this.dropsHere(event)) return
 
     event.preventDefault()
-    this.photoBoxTarget.toggleAttribute("data-dragging", true)
+    this.dropPlaceTarget.toggleAttribute("data-dragging", true)
   }
 
   dragLeft(event) {
-    if (!event.relatedTarget) this.photoBoxTarget.removeAttribute("data-dragging")
+    if (!event.relatedTarget) this.dropPlaceTarget.removeAttribute("data-dragging")
   }
 
   dropPhotos(event) {
-    this.photoBoxTarget.removeAttribute("data-dragging")
+    this.dropPlaceTarget.removeAttribute("data-dragging")
     if (!this.dropsHere(event)) return
 
     event.preventDefault()
@@ -85,16 +85,18 @@ export default class extends Controller {
       !event.target.closest?.("lexxy-editor, input[type=file]")
   }
 
+  // What isn't a photo goes into the words, where the editor takes it or says why not.
   takeAll(files) {
-    if (files.length === 0) return
-
     const photos = files.filter((file) => this.isPhoto(file))
+    const others = files.filter((file) => !photos.includes(file))
+    if (others.length > 0) this.dispatch("files", { detail: { files: others } })
+    if (photos.length === 0) return
+
     const tooBig = photos.filter((file) => file.size >= this.maxBytesValue)
     const leftOut = photos.filter((file) => !tooBig.includes(file)).filter((file) => !this.take(file))
     const added = photos.length - tooBig.length - leftOut.length
     this.say([
       added > 0 && this.counted("added", added),
-      ...files.filter((file) => !photos.includes(file)).map((file) => this.named("not_a_photo", file)),
       ...tooBig.map((file) => this.named("too_big", file)),
       leftOut.length > 0 && this.counted("left_out", leftOut.length)
     ])
@@ -117,7 +119,8 @@ export default class extends Controller {
     event.target.closest("[data-memory-new-photo]").remove()
     this.say([])
     this.refresh()
-    this.addPhotosTarget.focus()
+    const next = this.photoSectionTarget.hidden ? this.dropPlaceTarget.querySelector("button") : this.addPhotosTarget
+    next.focus()
   }
 
   // A photo a refused save lost goes back where its description is; any other gets a place of its own.
@@ -137,8 +140,12 @@ export default class extends Controller {
     return !this.fileOf(block) && block.dataset.photoLost && stem(block.dataset.photoLost) === stem(file.name)
   }
 
+  get full() {
+    return this.newPhotos().length >= this.limitValue
+  }
+
   addPlace() {
-    if (this.newPhotos().length >= this.limitValue) return null
+    if (this.full) return null
 
     this.placesAdded = (this.placesAdded ?? 0) + 1
     const index = `${Date.now()}${String(this.placesAdded).padStart(4, "0")}`
@@ -261,7 +268,9 @@ export default class extends Controller {
   }
 
   refresh() {
-    this.addPhotosTarget.disabled = this.newPhotos().length >= this.limitValue
+    this.addPhotosTarget.disabled = this.full
+    this.photosItemTarget.setAttribute("aria-disabled", String(this.full))
+    this.photoSectionTarget.hidden = !this.element.querySelector("[data-memory-photo], [data-memory-new-photo]")
     this.descriptionTargets.forEach((description) => {
       this.descriptionField(description).setAttribute("aria-required", String(this.sharing && this.needsDescribing(description)))
       if (!this.sharing) this.mark(description, false)
