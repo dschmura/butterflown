@@ -56,11 +56,18 @@ class Memory
 
     # People and typed names shown on a resource, as credits: approved, and readable with their name under any block.
     def named_on(resource)
-      named_mentions.fetch(resource.id, []).map do |mention|
-        next Credit.new(name: mention.typed_name, former_member: false) if mention.mentioned_user_id.nil?
+      named_mentions.fetch(resource.id, []).map { |mention| credit_of(mention) }
+    end
 
-        Credit.of(mention.mentioned_user, community: memory.workspace)
-      end
+    # Everyone named on the author's own parts, once each and the author first; no one when nobody is named.
+    # A part behind its own content warning keeps its names there.
+    def who_was_there
+      named = author_parts.reject { |part| part.content_warning.present? }.flat_map { |part| named_mentions.fetch(part.id, []) }
+      return [] if named.empty?
+
+      once = named.uniq { |mention| mention.mentioned_user_id || mention.typed_name.downcase }
+      author, others = once.partition { |mention| mention.mentioned_user_id == memory.author_id }
+      [ author.any? ? credit_of(author.first) : memory.credit, *others.map { |mention| credit_of(mention) } ]
     end
 
     # The tags on the memory, one of its reflections or one of its photos, by name, read once for the page.
@@ -87,6 +94,12 @@ class Memory
     end
 
     private
+
+    def credit_of(mention)
+      return Credit.new(name: mention.typed_name, former_member: false) if mention.mentioned_user_id.nil?
+
+      Credit.of(mention.mentioned_user, community: memory.workspace)
+    end
 
     def blocked_by_viewer
       @blocked_by_viewer ||= Block.where(blocker_id: @viewer.id)

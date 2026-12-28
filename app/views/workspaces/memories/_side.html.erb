@@ -1,4 +1,4 @@
-<%# locals: (memory:, reading:, description:, tags_here:) -%>
+<%# locals: (memory:, reading:, description:, who:, tags_here:) -%>
 <%# The facts about a memory, beside its story: under it on a narrow screen. -%>
 <% panel = "rounded-lg border border-border bg-surface-raised p-4 sm:px-6" %>
 <aside class="space-y-4" aria-label="<%= t("workspaces.memories.side.label") %>" data-memory-side>
@@ -11,6 +11,19 @@
       </h2>
       <% if description.happened %><p class="mt-2 text-base text-text-body"><%= description.happened %></p><% end %>
       <% if description.place %><p class="<%= description.happened ? "mt-1" : "mt-2" %> text-base wrap-anywhere text-text-body"><%= description.place %></p><% end %>
+    </section>
+  <% end %>
+  <% if who.any? %>
+    <section class="<%= panel %>" aria-labelledby="memory-who-heading" data-memory-who>
+      <h2 id="memory-who-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.who") %></h2>
+      <ul role="list" class="mt-2 space-y-1 text-base text-text-body">
+        <% who.each_with_index do |credit, n| %>
+          <li class="flex flex-wrap justify-between gap-x-3">
+            <span class="min-w-0 wrap-anywhere"><%= credit_label(credit) %></span>
+            <% if n.zero? %><span class="text-sm"><%= t("workspaces.memories.side.wrote_this") %></span><% end %>
+          </li>
+        <% end %>
+      </ul>
     </section>
   <% end %>
   <% if tags_here %>

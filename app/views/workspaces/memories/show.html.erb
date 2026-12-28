@@ -15,7 +15,8 @@
 <%# Behind a block's fold there is no side column: what it would say waits in the fold. -%>
 <% folded = @reading.folded?(memory) %>
 <% tags_here = !folded && (@reading.tags_on(memory).any? || may_tag?(memory)) %>
-<% side = tags_here || (!covered && (description&.happened || description&.place)) %>
+<% who = folded ? [] : @reading.who_was_there %>
+<% side = tags_here || who.any? || (!covered && (description&.happened || description&.place)) %>
 <div class="<%= token_list("mx-auto px-6 pt-4 pb-10 lg:pb-16", side ? "max-w-6xl" : "max-w-3xl") %>" data-controller="keeps-place"
      data-action="turbo:submit-end@document->keeps-place#submitted turbo:render@document->keeps-place#rendered turbo:before-morph-element->keeps-place#keepEditor turbo:before-morph-element->keeps-place#keepTagBox turbo:before-morph-attribute->keeps-place#keepOpen">
   <div class="mt-4">
@@ -59,7 +60,7 @@
           <div class="space-y-10">
             <%= render "workspaces/memories/description", description: description, title_tag: :h2 if covered %>
             <%= render "workspaces/memories/parts", parts: parts, reading: @reading, viewer: Current.user,
-                  warned_above: shared_warning.present? %>
+                  warned_above: shared_warning.present?, named_beside: who.any? %>
           </div>
         <% end %>
         <% if shared_warning.present? %>
@@ -86,8 +87,8 @@
   </article>
 
   <% if side %>
-    <div class="<%= token_list("mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-6", "hidden lg:block": !tags_here) %>">
-      <%= render "workspaces/memories/side", memory: memory, reading: @reading, description: (description unless covered), tags_here: tags_here %>
+    <div class="<%= token_list("mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-6", "hidden lg:block": !tags_here && who.none?) %>">
+      <%= render "workspaces/memories/side", memory: memory, reading: @reading, description: (description unless covered), who: who, tags_here: tags_here %>
     </div>
   <% end %>
 
