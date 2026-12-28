@@ -164,6 +164,7 @@ en:
           tick_some: "Tick the ones from the same day to date them together."
           undated: "No date yet"
           undo: "Undo"
+          undo_what: "removing a photo"
           use_cover: "Use as the cover"
           undescribed_one: "1 photo isn’t described yet."
           undescribed_other: "%{count} photos aren’t described yet."

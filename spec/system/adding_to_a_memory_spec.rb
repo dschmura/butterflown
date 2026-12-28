@@ -62,7 +62,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     click_button step_text("remove_one")
     expect(page).to have_no_css("[data-photo-face]")
     expect(page).to have_text(step_text("removed_one"))
-    expect(focused_text).to eq(step_text("undo"))
+    expect(focused_text).to eq(undo_removing)
   end
 
   it "puts a video in the words, though nothing is written, and plays it once it is ready" do

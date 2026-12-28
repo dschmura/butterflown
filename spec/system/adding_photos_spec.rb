@@ -139,7 +139,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(step_text("position", number: 2, total: 2))
     expect(page).to have_text(form_text("alt_missing"))
     fill_in form_text("alt_label"), with: "The dock"
-    click_button step_text("undo")
+    click_button undo_removing
     click_button step_text("done")
     describe_photo(3, "The lake")
     click_button form_text("audience_line.save_community")

@@ -17,7 +17,7 @@
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface-raised px-4 py-2" data-photo-steps-target="removed" hidden>
     <p class="text-base text-text-heading" data-photo-steps-target="removedCount"></p>
-    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="undo" data-action="photo-steps#putBack"><%= t("workspaces.memories.form.photo_steps.undo") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="undo" data-action="photo-steps#putBack"><%= t("workspaces.memories.form.photo_steps.undo") %><span class="sr-only"> <%= t("workspaces.memories.form.photo_steps.undo_what") %></span></button>
   </div>
   <% if arranged %>
     <p class="text-base leading-relaxed text-text-body" data-photo-steps-target="hint" hidden>
