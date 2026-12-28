@@ -1,4 +1,7 @@
 class CreateLongerVideoRequests < ActiveRecord::Migration[8.2]
+  # In a transaction, rolling back would delete rows in other tables. See /docs/developer/releasing.
+  disable_ddl_transaction!
+
   def change
     create_table :longer_video_requests do |t|
       t.references :workspace, null: false, foreign_key: { on_delete: :cascade }
