@@ -34,6 +34,11 @@ module MemoriesHelper
     parts.slice_when { |one, following| !(together.(one) && together.(following)) }.to_a
   end
 
+  # On its author's own page, while nobody else can see it.
+  def may_share_with_others?(memory)
+    memory.visibility == "only_me" && policy(memory).update? && !memory.held_by_moderation?
+  end
+
   def posted_on(record)
     time_tag record.created_at, l(viewer_day(record.created_at), format: :long)
   end

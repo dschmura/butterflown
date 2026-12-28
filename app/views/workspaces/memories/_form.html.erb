@@ -1,11 +1,11 @@
-<%# locals: (memory:, workspace:, people:) -%>
+<%# locals: (memory:, workspace:, people:, sharing: false) -%>
 <% parts = memory.own_parts %>
 <% words = parts.find(&:kind_written_reflection?) || memory.new_part("written_reflection") %>
 <% photos = parts.select { |part| part.kind_photo? && part.persisted? } %>
 <% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ memory.new_part("photo") ] %>
 <% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
 <% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>
-<% audience_open = (memory.errors.attribute_names & %i[visibility person_ids anonymous]).any? || memory.accesses.any? { |access| access.errors.any? } %>
+<% audience_open = sharing || (memory.errors.attribute_names & %i[visibility person_ids anonymous]).any? || memory.accesses.any? { |access| access.errors.any? } %>
 <% someone_to_pick = people.any? || memory.visibility == "specific_people" %>
 <% warned = memory.content_warning.present? || memory.errors.include?(:content_warning) %>
 <% limited = memory.comment_rule == "author" || memory.reflect_rule == "author" %>
@@ -45,7 +45,7 @@
             <% unavailable = audience == "specific_people" && !someone_to_pick %>
             <div>
               <label class="<%= row %><%= " cursor-not-allowed" if unavailable %>">
-                <%= f.radio_button :visibility, audience, class: control, disabled: unavailable, "aria-describedby": "memory_visibility_#{audience}_hint",
+                <%= f.radio_button :visibility, audience, class: control, disabled: unavailable, autofocus: sharing && memory.visibility == audience, "aria-describedby": "memory_visibility_#{audience}_hint",
                       data: { memory_audience_target: "choice" } %>
                 <span><%= t("workspaces.memories.form.visibility.#{audience}") %></span>
               </label>
@@ -94,7 +94,7 @@
           <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
             <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
             <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
-            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"), adds: true %>
+            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"), adds: true, stuck: true %>
           <% end %>
         </div>
 
