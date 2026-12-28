@@ -2,7 +2,7 @@
 <%# A photo's controls while the form shows several as a grid: the picture ticks it, the line under it opens its fields.
     The script fills in the words; without it the grid never shows. %>
 <div class="hidden group-data-[mode=grid]/photos:block">
-  <label class="absolute inset-x-0 top-0 aspect-square cursor-pointer">
+  <label class="absolute inset-x-0 top-0 aspect-square cursor-pointer" data-photo-face>
     <span class="absolute start-1 top-1 flex size-11 items-center justify-center">
       <span class="flex size-8 items-center justify-center rounded-md bg-surface-raised">
         <input type="checkbox" class="<%= UI::FormBuilder::CHECKBOX_CLASSES %>" data-photo-tick

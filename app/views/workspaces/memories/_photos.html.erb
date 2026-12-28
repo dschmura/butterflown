@@ -15,18 +15,26 @@
     <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
+  <% if arranged %>
+    <p class="text-base leading-relaxed text-text-body" data-photo-steps-target="hint" hidden>
+      <span class="pointer-coarse:hidden"><%= t("workspaces.memories.form.photo_steps.drag") %></span>
+      <%= t("workspaces.memories.form.photo_steps.arranging") %>
+    </p>
+  <% end %>
   <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-2 data-[mode=grid]:gap-3 sm:data-[mode=grid]:grid-cols-3"
-       data-photo-steps-target="list" data-action="keydown.enter->photo-steps#nextOnEnter">
+       data-photo-steps-target="list" data-controller="photo-drag"
+       data-action="keydown.enter->photo-steps#nextOnEnter photo-drag:dropped->photo-steps#dropped pointerdown->photo-drag#press pointerup->photo-drag#release dragstart->photo-drag#start dragover->photo-drag#over drop->photo-drag#drop dragend->photo-drag#end">
   <% block = "relative min-w-0 rounded-lg border border-border bg-surface-raised group-data-[mode=grid]/photos:p-0 " \
              "group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-4 group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-interactive " \
-             "group-data-[mode=one]/photos:[&:not([data-current])]:hidden" %>
+             "group-data-[mode=one]/photos:[&:not([data-current])]:hidden " \
+             "data-dragged:opacity-50 data-drop-here:ring-4 data-drop-here:ring-interactive" %>
   <% photos.each_with_index do |photo, n| %>
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>
       <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, photo_refused: ("" if photo.errors.any?) } do %>
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
         <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
         <% if photo.ready_to_serve? %>
-          <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), 
+          <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), draggable: "false", 
                 class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-80" %>
         <% end %>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
