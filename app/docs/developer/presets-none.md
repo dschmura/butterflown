@@ -88,19 +88,16 @@ Controllers that must be reachable mid-wizard (the wizard steps themselves, sign
 | `onboarding_step` | Redirects to |
 |---|---|
 | `:workspace` | `new_onboarding_workspace_path` — name the workspace |
-| `:project` | `new_onboarding_project_path` — create the first project |
 | `:team` | `new_onboarding_team_path` — invite teammates |
 
 **Wizard steps** (all under `Onboarding::BaseController`):
 
-1. **`Onboarding::WorkspacesController`** — user names their workspace; on save, redirected to the project step.
-2. **`Onboarding::ProjectsController`** — user creates their first project; on save, routed to the tools step (if the registry offers a real choice) or directly to the team step.
-3. **`Onboarding::ToolsController`** — self-hiding interstitial for toggling project tools; skipped automatically when there is no real choice.
-4. **`Onboarding::TeamsController`** — invite teammates by email; completing or skipping stamps `users.onboarded_at` and lands on the project home (`workspace_project_path`).
+1. **`Onboarding::WorkspacesController`** — user names their workspace; on save, redirected to the team step.
+2. **`Onboarding::TeamsController`** — invite teammates by email; completing or skipping stamps `users.onboarded_at` and lands on the workspace (`workspace_path`).
 
-**Skipping.** The "Skip for now" action (`PATCH /onboarding`) hits `OnboardingsController#update`, which sets `onboarded_at` immediately and redirects to the workspace/project home (or `root_path` if neither exists yet).
+**Skipping.** The "Skip for now" action (`PATCH /onboarding`) hits `OnboardingsController#update`, which sets `onboarded_at` immediately and redirects to the workspace (or `root_path` if none exists yet).
 
-**Completing.** `TeamsController#create` sets `onboarded_at: Time.current` and redirects to the project home. Once `onboarded?` is true the guard never fires again.
+**Completing.** `TeamsController#create` sets `onboarded_at: Time.current` and redirects to the workspace. Once `onboarded?` is true the guard never fires again.
 
 **Joining.** Accepting an invitation or an open join link stamps `onboarded_at` too, inside the membership transaction (`Workspace#admit`, the one membership-grant seam). An invitee never sees the wizard — it exists for the self-signup who has nowhere to go, and its invite step would refuse a Member. If a wizard step ever refuses someone anyway (data from before the stamp), `Onboarding::BaseController` marks them onboarded and sends them to their workspace rather than inheriting the workspace redirect the guard would bounce straight back.
 

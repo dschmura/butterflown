@@ -222,22 +222,12 @@ RSpec.describe User, type: :model do
       expect(user.onboarding_step).to eq(:workspace)
     end
 
-    it "#onboarding_step is :project with a workspace but no project" do
+    it "#onboarding_step is :team with a workspace, which needs no project" do
       user = create(:user, :with_zero_workspaces)
 
       join(user, create(:workspace))
 
-      expect(user.onboarding_step).to eq(:project)
-    end
-
-    it "#onboarding_step is :team with a workspace that has a project" do
-      user = create(:user, :with_zero_workspaces)
-      workspace = create(:workspace)
-      join(user, workspace)
-
-      create(:project, workspace: workspace)
-
-      expect(user.reload.onboarding_step).to eq(:team)
+      expect(user.onboarding_step).to eq(:team)
     end
   end
 end
