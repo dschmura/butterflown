@@ -79,7 +79,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(new_photos.map { |block| block.first("[data-photo-name]", visible: :all).text(:all) }).to eq(%w[pier.jpg dock.jpg lake.jpg])
     expect(new_photos.map { |block| block.find("img")["naturalWidth"].to_i }).to all(be_positive)
     expect_aaa_in_both_themes
-    click_button step_text("describe_one", number: 2)
+    click_button step_text("describe_photo", number: 2)
     click_button step_text("remove_one")
     click_button form_text("audience_line.save_only_me")
 
@@ -133,7 +133,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
 
     choose_audience "community"
     describe_photo(1, "The pier")
-    click_button step_text("describe_one", number: 3)
+    click_button step_text("describe_photo", number: 3)
     click_button step_text("remove_one")
     click_button form_text("audience_line.save_community")
     expect(page).to have_text(step_text("position", number: 2, total: 2))
