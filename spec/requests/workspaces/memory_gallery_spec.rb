@@ -54,6 +54,15 @@ RSpec.describe "A memory's photos on its page", :photos, type: :request, communi
     expect(parsed_page.css("[data-photo-viewer-target='slide']").size).to eq(9)
   end
 
+  it "count nothing at six, where every one of them shows, and one at seven" do
+    counts = [ 6, 7 ].map do |total|
+      open_page(*(1..total).map { |n| "Photo #{n}" })
+      parsed_page.css("[data-photo-viewer-index-param]").last.text.strip
+    end
+
+    expect(counts).to eq([ "", "+1" ])
+  end
+
   it "leave one with a content warning of its own folded, after the rest" do
     open_page do |memory, author|
       photo_on(memory, by: author, alt_text: "The storm", content_warning: "Flooding")

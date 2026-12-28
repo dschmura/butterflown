@@ -134,14 +134,15 @@ RSpec.describe "A video in a document", type: :request do
     expect(figure.at_css("video")["title"]).to eq(figure.at_css("p.attachment__label").text)
   end
 
-  it "adds the writer's caption to both the label's announced text and the title" do
+  it "names the player with the writer's caption, and leaves the label under the caption without it" do
     _, resource = video_in_a_document(caption: "Site visit")
 
     figure = page_of(resource).at_css("figure.attachment")
 
     announced = "#{I18n.t('stored_files.stored_file.video', duration: '0:02')}#{I18n.t('stored_files.stored_file.video_caption', caption: 'Site visit')}"
-    expect(figure.at_css("p.attachment__label").text).to eq(announced)
     expect(figure.at_css("video")["title"]).to eq(announced)
+    expect(figure.at_css("figcaption").text).to eq("Site visit")
+    expect(figure.at_css("p.attachment__label").text).to eq(I18n.t("stored_files.stored_file.video", duration: "0:02"))
   end
 
   it "leaves the length out of the label and title when none was read" do

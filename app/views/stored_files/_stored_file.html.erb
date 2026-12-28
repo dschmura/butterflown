@@ -70,7 +70,7 @@
     <% if caption %><figcaption class="attachment__caption"><%= caption %></figcaption><% end %>
     <% if label || facts.present? %>
       <div class="attachment__facts">
-        <% if label %><p class="attachment__label text-sm text-text-body"><%= label %><% if caption %><span class="sr-only"><%= caption_suffix %></span><% end %></p><% end %>
+        <% if label %><p class="attachment__label text-sm text-text-body"><%= label %></p><% end %>
         <%= facts %>
       </div>
     <% end %>

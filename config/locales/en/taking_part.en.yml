@@ -56,7 +56,7 @@ en:
       comments:
         form:
           label: "Add a comment"
-          label_on_reflection: "Comment on this reflection"
+          label_on_reflection: "Comment on %{credit}’s reflection"
           hint: "A short note. Up to 2,000 characters."
           post: "Post comment"
         create:
