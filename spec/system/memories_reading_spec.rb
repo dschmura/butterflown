@@ -28,8 +28,8 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     card.click_link(I18n.t("workspaces.memories.read"))
 
     expect(page).to have_css("h1", text: I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
-    expect(page).to have_css("figure img[alt='Two canoes pulled up on a pebble beach']")
-    expect(page).to have_css("figcaption", text: "The north shore")
+    expect(page).to have_css("[data-photo-grid] img[alt='Two canoes pulled up on a pebble beach']")
+    expect(page).to have_css("[data-photo-grid]", text: "The north shore")
     within("[data-reflection='#{reflection.id}']") do
       expect(page).to have_text("Ben Okafor")
       expect(page).to have_text("The fog was the best part.")
@@ -37,7 +37,7 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     within("[data-memory-comments]") { expect(page).to have_text("Thank you for writing this down.") }
     # The photo controller answered with an image the browser could decode, not just a tag with a src.
     page.document.synchronize do
-      raise Capybara::ExpectationNotMet, "photo not decoded" unless page.evaluate_script("document.querySelector('figure img').naturalWidth").to_i.positive?
+      raise Capybara::ExpectationNotMet, "photo not decoded" unless page.evaluate_script("document.querySelector('[data-photo-grid] img').naturalWidth").to_i.positive?
     end
     expect_aaa_in_both_themes
   end

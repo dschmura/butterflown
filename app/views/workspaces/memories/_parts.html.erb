@@ -1,18 +1,16 @@
 <%# locals: (parts:, reading:, viewer:, warned_above: false, named_beside: false) -%>
-<%# A memory's or a reflection's own parts in order, two photos or more in a row as a grid. %>
-<% parts_in_groups(parts, warned_above: warned_above).each do |group| %>
-  <% if group.many? %>
-    <%= render "workspaces/memories/photo_grid", photos: group, reading: reading, viewer: viewer %>
-  <% else %>
-    <% group.each do |part| %>
-      <div>
-        <%# The side column names who the story names; a photo still says who is in it. -%>
-        <% named = named_beside && !part.kind_photo? && part.content_warning.blank? ? [] : reading.named_on(part) %>
-        <%= render "workspaces/memories/resource", resource: part, named: named, viewer: viewer, warned_above: warned_above %>
-        <% if part.kind_photo? %>
-          <%= render "workspaces/memories/photo_tags", photo: part, reading: reading, workspace: reading.memory.workspace %>
-        <% end %>
-      </div>
-    <% end %>
-  <% end %>
+<%# A memory's or a reflection's own parts: the words, the photos together, then any photo behind a warning of its own. %>
+<% photos, others = parts.partition { |part| photo_in_the_open?(part, warned_above: warned_above) } %>
+<% covered, words = others.partition(&:kind_photo?) %>
+<% words.each do |part| %>
+  <%# The side column names who the story names. -%>
+  <% named = named_beside && part.content_warning.blank? ? [] : reading.named_on(part) %>
+  <%= render "workspaces/memories/resource", resource: part, named: named, viewer: viewer, warned_above: warned_above %>
+<% end %>
+<%= render "workspaces/memories/photo_grid", photos: photos, reading: reading, viewer: viewer if photos.any? %>
+<% covered.each do |photo| %>
+  <div>
+    <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer, warned_above: warned_above %>
+    <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: reading.memory.workspace %>
+  </div>
 <% end %>

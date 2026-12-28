@@ -56,7 +56,7 @@ RSpec.describe "Looking at a memory's photos", :photos, type: :system, community
     expect(page.evaluate_script("document.activeElement.closest('[data-photo-grid]') !== null")).to be(true)
   end
 
-  it "leaves one photo alone at full width, and a photo with a warning of its own folded" do
+  it "opens one photo alone too, and leaves a photo with a warning of its own folded" do
     community = lakeside
     author = member_in(community)
     memory = memory_with_photos(community, author, "The pier")
@@ -65,8 +65,10 @@ RSpec.describe "Looking at a memory's photos", :photos, type: :system, community
 
     visit workspace_memory_path(community, memory)
 
-    expect(page).to have_no_css("[data-photo-grid]")
-    expect(page).to have_css("figure img[alt='The pier']")
+    expect(page).to have_css("[data-photo-grid] button", count: 1)
+    open_photo(1, 1, "The pier")
+    expect(page).to have_css("dialog[open] figure img[alt='The pier']")
+    page.driver.browser.keyboard.type(:escape)
     expect(page).to have_no_css("img[alt='The storm']")
     expect(page).to have_css("summary", text: I18n.t("workspaces.memories.content_warning_open", label: "Flooding"))
   end

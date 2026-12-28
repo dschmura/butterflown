@@ -1,18 +1,31 @@
 <%# locals: (photos:, reading:, viewer:) -%>
-<%# Several photos as squares; pressing one opens it large, with its caption, who is in it and its tags. %>
+<%# A memory's photos together; pressing one opens it whole, with its caption, who is in it and its tags. The last square
+    counts those there is no room for, which the viewer still goes through. %>
+<% shown = photos.first(MemoriesHelper::PHOTOS_SHOWN) %>
+<% unshown = photos.size - shown.size %>
 <%= tag.div data: { photo_grid: "", controller: "photo-viewer modal", photo_viewer_position_value: t("workspaces.memories.photo_viewer.position"),
       action: "keydown.left->photo-viewer#previous keydown.right->photo-viewer#next turbo:morph-element->photo-viewer#redraw turbo:before-cache@document->photo-viewer#shut" } do %>
-  <ul role="list" class="<%= class_names("grid grid-cols-2 gap-2", "sm:grid-cols-3": photos.size > 2) %>">
-    <% photos.each.with_index(1) do |photo, number| %>
+  <ul role="list" class="<%= class_names("grid gap-2", "grid-cols-2": shown.many?, "sm:grid-cols-3": shown.size > 2) %>">
+    <% shown.each.with_index(1) do |photo, number| %>
+      <% counts = unshown.positive? && photo == shown.last %>
+      <% name = t("workspaces.memories.photo_viewer.open", number: number, total: photos.size, description: photo_name(photo)) %>
       <li>
-        <%= button_tag type: "button", class: "block aspect-square w-full cursor-zoom-in overflow-hidden rounded-md bg-surface-sunken focus-ring",
-              "aria-label": t("workspaces.memories.photo_viewer.open", number: number, total: photos.size, description: photo_name(photo)),
+        <%= button_tag type: "button", class: [ "relative block w-full cursor-zoom-in overflow-hidden rounded-md bg-surface-sunken focus-ring", photos.one? ? "aspect-[3/2]" : "aspect-square" ],
+              "aria-label": (counts ? t("workspaces.memories.photo_viewer.open_more", more: unshown, open: name) : name),
               data: { action: "photo-viewer#open modal#open", photo_viewer_index_param: number - 1 } do %>
           <%= image_tag memory_photo_path(photo), alt: photo_name(photo), loading: "lazy", class: "size-full object-cover" %>
+          <% if counts %>
+            <span aria-hidden="true" class="absolute inset-0 flex items-center justify-center bg-scrim">
+              <span class="rounded-full bg-surface-overlay px-4 py-1 text-xl font-medium text-text-heading">+<%= unshown %></span>
+            </span>
+          <% end %>
         <% end %>
       </li>
     <% end %>
   </ul>
+  <% if photos.one? && photos.first.body.present? %>
+    <p class="mt-3 max-w-prose font-serif text-base italic text-text-heading"><%= photos.first.body %></p>
+  <% end %>
   <%= ui :dialog, title: t("workspaces.memories.photo_viewer.title"), id: "photos-from-#{photos.first.id}", size: :full, wrapper: false do |dialog| %>
     <% photos.each do |photo| %>
       <div data-photo-viewer-target="slide" hidden>

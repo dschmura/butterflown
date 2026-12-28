@@ -236,6 +236,7 @@ en:
       photo_viewer:
         next: "Next"
         open: "Open photo %{number} of %{total}: %{description}"
+        open_more: "+%{more}. %{open}"
         position: "Photo %{number} of %{total}"
         previous: "Previous"
         title: "Photos"

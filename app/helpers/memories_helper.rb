@@ -1,4 +1,7 @@
 module MemoriesHelper
+  # How many of a memory's photos its page shows; the viewer goes through them all.
+  PHOTOS_SHOWN = 6
+
   # The words a credit reads as: a name, a former member with or without one, or a community member.
   def credit_label(credit)
     return t("memories.credit.anonymous") if credit.anonymous?
@@ -32,11 +35,9 @@ module MemoriesHelper
     ids.index(photo.id).to_i + 1
   end
 
-  # A memory's parts as its page lays them out: photos in a row stand together, and a warning of a photo's own
-  # keeps it apart, folded.
-  def parts_in_groups(parts, warned_above:)
-    together = ->(part) { part.kind_photo? && part.ready_to_serve? && (warned_above || part.content_warning.blank?) }
-    parts.slice_when { |one, following| !(together.(one) && together.(following)) }.to_a
+  # One that stands with the memory's other photos: a warning of its own keeps a photo apart, folded.
+  def photo_in_the_open?(part, warned_above:)
+    part.kind_photo? && part.ready_to_serve? && (warned_above || part.content_warning.blank?)
   end
 
   # On its author's own page, while nobody else can see it.
