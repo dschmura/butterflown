@@ -44,7 +44,7 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     expect_aaa_in_both_themes
 
     visit workspace_memory_path(community, memory)
-    expect(page).to have_text(I18n.t("workspaces.memories.with", names: "Cleo Park"))
+    expect(page).to have_css("[data-memory-who] li", text: "Cleo Park")
   end
 
   it "asks before an author's mention lets someone see a memory, and shows a refusal in plain words" do

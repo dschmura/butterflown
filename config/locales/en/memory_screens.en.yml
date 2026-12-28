@@ -284,6 +284,8 @@ en:
         when: "When"
         when_and_where: "When and where"
         where: "Where"
+        who: "Who was there"
+        wrote_this: "wrote this"
       show:
         back: "Memories"
         change: "Change or delete"

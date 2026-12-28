@@ -1,4 +1,4 @@
-<%# locals: (parts:, reading:, viewer:, warned_above: false) -%>
+<%# locals: (parts:, reading:, viewer:, warned_above: false, named_beside: false) -%>
 <%# A memory's or a reflection's own parts in order, two photos or more in a row as a grid. %>
 <% parts_in_groups(parts, warned_above: warned_above).each do |group| %>
   <% if group.many? %>
@@ -6,7 +6,9 @@
   <% else %>
     <% group.each do |part| %>
       <div>
-        <%= render "workspaces/memories/resource", resource: part, named: reading.named_on(part), viewer: viewer, warned_above: warned_above %>
+        <%# The side column names who the story names; a photo still says who is in it. -%>
+        <% named = named_beside && !part.kind_photo? && part.content_warning.blank? ? [] : reading.named_on(part) %>
+        <%= render "workspaces/memories/resource", resource: part, named: named, viewer: viewer, warned_above: warned_above %>
         <% if part.kind_photo? %>
           <%= render "workspaces/memories/photo_tags", photo: part, reading: reading, workspace: reading.memory.workspace %>
         <% end %>

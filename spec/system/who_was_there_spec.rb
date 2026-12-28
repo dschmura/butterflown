@@ -30,8 +30,8 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_people", names: "Ben Okafor and Ana Ruiz")
 
-    expect(page).to have_css("[data-memory-body]", text: "Ana Ruiz")
-    expect(page).to have_css("[data-memory-body]", text: "Old Mr Hale")
+    expect(page).to have_css("[data-memory-who]", text: "Ana Ruiz")
+    expect(page).to have_css("[data-memory-who]", text: "Old Mr Hale")
     expect(Memory.visible_to(ana).count).to eq(1)
   end
 
