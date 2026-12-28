@@ -1,7 +1,7 @@
 <%# locals: (memory:, workspace:, people:, sharing: false) -%>
 <% parts = memory.own_parts %>
 <% words = parts.find(&:kind_written_reflection?) || memory.new_part("written_reflection") %>
-<% photos = parts.select { |part| part.kind_photo? && part.persisted? } %>
+<% photos = parts.select { |part| part.kind_photo? && part.persisted? }.sort_by(&:place_in_order) %>
 <% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ memory.new_part("photo") ] %>
 <% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
 <% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>

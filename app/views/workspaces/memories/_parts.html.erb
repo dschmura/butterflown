@@ -3,7 +3,7 @@
     photo behind a warning of its own. %>
 <% photos, others = parts.partition { |part| photo_in_the_open?(part, warned_above: warned_above) } %>
 <% covered, words = others.partition(&:kind_photo?) %>
-<% cover, rest = photos.partition(&:cover?).then { |chosen, unchosen| [ chosen.first, unchosen ] } %>
+<% cover, rest = photos.sort_by(&:place_in_order).partition(&:cover?).then { |chosen, unchosen| [ chosen.first, unchosen ] } %>
 <% written = capture do %>
   <% words.each do |part| %>
     <%# The side column names who the story names. -%>

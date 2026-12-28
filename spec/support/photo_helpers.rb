@@ -13,6 +13,13 @@ module PhotoHelpers
 
   def embedded_location?(bytes) = Vips::Image.new_from_buffer(bytes, "").get_fields.any? { |field| field.include?("GPS") }
 
+  def photo_described(memory, description) = memory.resources.reload.find { |part| part.alt_text == description }
+
+  # A memory of the community's with a photo for each description, in that order.
+  def memory_with(*descriptions, community:, author:)
+    community_memory(community, author).tap { |memory| descriptions.each { |description| photo_on(memory, by: author, alt_text: description) } }
+  end
+
   def photo_on(memory, by:, alt_text: "The cast on stage, bowing", bytes: jpeg_with_location, filename: "stage.jpg", content_type: "image/jpeg", **attrs)
     resource = MemoryResource.new(memory: memory, contributor: by, kind: "photo", alt_text: alt_text, **attrs)
     resource.photo.attach(io: StringIO.new(bytes), filename: filename, content_type: content_type)

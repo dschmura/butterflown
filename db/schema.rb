@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_28_190000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_28_200000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -411,6 +411,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_190000) do
     t.string "original_content_type"
     t.string "original_key_fingerprint"
     t.boolean "cover", default: false, null: false
+    t.integer "position"
     t.index ["contributor_id"], name: "index_memory_resources_on_contributor_id"
     t.index ["kept_as_memory_id"], name: "index_memory_resources_on_kept_as_memory_id"
     t.index ["memory_id"], name: "index_memory_resources_on_memory_id"

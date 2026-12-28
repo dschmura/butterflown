@@ -7,12 +7,6 @@ RSpec.describe "A memory's cover photo", :photos, type: :request, community_memb
     body.css(".prose[data-memory-words], img").map { |node| node.name == "img" ? node["alt"] : "story" }
   end
 
-  def memory_with(*descriptions, community:, author:)
-    community_memory(community, author).tap { |memory| descriptions.each { |description| photo_on(memory, by: author, alt_text: description) } }
-  end
-
-  def photo(memory, description) = memory.resources.reload.find { |part| part.alt_text == description }
-
   def save_photos(memory, attributes)
     patch workspace_memory_path(memory.workspace, memory), params: { memory: { own_resources_attributes: attributes } }
   end
@@ -21,7 +15,7 @@ RSpec.describe "A memory's cover photo", :photos, type: :request, community_memb
     community = lakeside
     author = member_in(community)
     memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
-    photo(memory, "The dock").update!(cover: true, body: "Flat calm")
+    photo_described(memory, "The dock").update!(cover: true, body: "Flat calm")
     sign_in(member_in(community))
 
     get workspace_memory_path(community, memory)
@@ -37,10 +31,10 @@ RSpec.describe "A memory's cover photo", :photos, type: :request, community_memb
     community = lakeside
     author = member_in(community)
     memory = memory_with("The pier", "The dock", community: community, author: author)
-    photo(memory, "The dock").update!(cover: true)
+    photo_described(memory, "The dock").update!(cover: true)
     sign_in(author)
 
-    save_photos(memory, "0" => { id: photo(memory, "The pier").id, cover: "1" })
+    save_photos(memory, "0" => { id: photo_described(memory, "The pier").id, cover: "1" })
 
     expect(response).to redirect_to(workspace_memory_path(community, memory))
     expect(memory.resources.reload.select(&:cover?).map(&:alt_text)).to eq([ "The pier" ])
@@ -50,10 +44,10 @@ RSpec.describe "A memory's cover photo", :photos, type: :request, community_memb
     community = lakeside
     author = member_in(community)
     memory = memory_with("The pier", community: community, author: author)
-    photo(memory, "The pier").update!(cover: true)
+    photo_described(memory, "The pier").update!(cover: true)
     sign_in(author)
 
-    save_photos(memory, "0" => { id: photo(memory, "The pier").id, cover: "0" })
+    save_photos(memory, "0" => { id: photo_described(memory, "The pier").id, cover: "0" })
 
     expect(memory.resources.reload.select(&:cover?)).to be_empty
   end
@@ -62,7 +56,7 @@ RSpec.describe "A memory's cover photo", :photos, type: :request, community_memb
     community = lakeside
     author = member_in(community)
     memory = memory_with("The storm", community: community, author: author)
-    photo(memory, "The storm").update!(cover: true, content_warning: "Flooding")
+    photo_described(memory, "The storm").update!(cover: true, content_warning: "Flooding")
     sign_in(member_in(community))
 
     get workspace_memory_path(community, memory)
