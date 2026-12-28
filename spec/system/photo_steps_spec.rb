@@ -1,8 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Dating and describing several photos", :photos, type: :system, community_members: true, taking_part: true do
-  def step_text(key, **) = I18n.t("workspaces.memories.form.photo_steps.#{key}", **)
-
   def several_photos(count, folder: Dir.mktmpdir)
     Array.new(count) { |n| File.join(folder, "lake-#{n + 1}.jpg").tap { |path| File.binwrite(path, jpeg_with_location) } }
   end

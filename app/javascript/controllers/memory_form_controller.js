@@ -177,8 +177,9 @@ export default class extends Controller {
     return !written && !("photoLost" in block.dataset) && !block.querySelector("[aria-invalid=true]")
   }
 
+  // Anywhere in the section: one moved among the saved photos leaves the place it was added in.
   newPhotos() {
-    return Array.from(this.photosTarget.querySelectorAll("[data-memory-new-photo]"))
+    return Array.from(this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]"))
   }
 
   fileInput(block) {

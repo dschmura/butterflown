@@ -1,4 +1,4 @@
-<%# locals: (f:, owner:, photos:, numbered:, alt_hint:) -%>
+<%# locals: (f:, owner:, photos:, numbered:, alt_hint:, arranged: false) -%>
 <%# A draft keeps words, never photos: nothing in here goes into one. %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
@@ -24,6 +24,7 @@
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>
       <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, photo_refused: ("" if photo.errors.any?) } do %>
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
+        <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
         <% if photo.ready_to_serve? %>
           <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), 
                 class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-80" %>
@@ -39,13 +40,13 @@
   <% end %>
   <div class="contents" data-memory-form-target="photos">
     <% numbered.each do |photo, index, number| %>
-      <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block %>
+      <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block, arranged: arranged %>
     <% end %>
   </div>
   </div>
   <%= render "workspaces/memories/photo_dating" %>
   <template data-memory-form-target="photoTemplate">
-    <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: owner.new_part("photo"), index: "NEW_PHOTO", number: "NEW_NUMBER", removable: true, block: block %>
+    <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: owner.new_part("photo"), index: "NEW_PHOTO", number: "NEW_NUMBER", removable: true, block: block, arranged: arranged %>
   </template>
   <div class="space-y-2">
     <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="addPhotos"
