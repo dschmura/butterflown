@@ -7,6 +7,11 @@ module MemoriesHelper
     credit.former_member? ? t("memories.credit.former_member_named", name: credit.name) : credit.name
   end
 
+  # Initials, never the person's picture: a Gravatar's address holds a hash of their email. See /docs/developer/screens.
+  def credit_initials(credit, class: nil)
+    ui :avatar, fallback: credit.initials, size: :sm, class: binding.local_variable_get(:class), data: { initials: "" } if credit.initials
+  end
+
   # A photo's description, or words that say it has none yet: only its author sees one like that.
   def photo_alt(photo) = photo.alt_text.presence || t("memories.photo_undescribed")
 

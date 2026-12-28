@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Who was there, on a memory's page", type: :request, community_members: true, taking_part: true do
   def panel = parsed_page.at_css("[data-memory-who]")
 
-  def people = panel.css("li").map { it.text.squish }
+  def people = panel.css("li").each { |person| person.css("[data-initials]").remove }.map { it.text.squish }
 
   def wrote(name) = "#{name} #{I18n.t('workspaces.memories.side.wrote_this')}"
 
