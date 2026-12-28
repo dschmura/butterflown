@@ -15,7 +15,7 @@ RSpec.describe "Tagging memories", type: :system, community_members: true, takin
     sign_in_via_form(ben)
     visit workspace_memory_path(community, memory)
 
-    click_link I18n.t("workspaces.memories.actions.tag")
+    click_link I18n.t("workspaces.memories.side.add_tag")
     click_link I18n.t("workspaces.memories.tags.box.all")
     expect(page).to have_css("h1", text: I18n.t("workspaces.memories.tags.index.heading"))
     fill_in I18n.t("workspaces.memories.tag_filter.label"), with: "spring"

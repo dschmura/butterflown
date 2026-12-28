@@ -276,6 +276,8 @@ en:
         lede: "Nobody else can see it until you share it."
         share: "Share it with others"
       side:
+        add_tag: "Add a tag"
+        change_tags: "Change the tags"
         label: "About this memory"
         no_tags: "No tags yet."
         tags: "Tags"

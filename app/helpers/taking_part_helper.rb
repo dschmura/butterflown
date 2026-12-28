@@ -18,9 +18,9 @@ module TakingPartHelper
     if parts.any? && may_mention_in?(memory, parts.first)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
     end
-    if may_tag?(memory)
-      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on,
-                  frame: (tags_frame_id(memory) unless folded) }
+    # Its own panel opens the tags, but a memory folded behind a block has none.
+    if folded && may_tag?(memory)
+      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on }
     end
 
     more = []
