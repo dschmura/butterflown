@@ -31,18 +31,23 @@
     <header class="mt-6">
       <% related = @reading.related %>
       <% focus_heading = flash[:focus] == "related" && related.empty? %>
-      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl sm:text-4xl text-text-heading",
+      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl leading-tight wrap-anywhere text-text-heading sm:text-4xl lg:text-5xl",
             tabindex: ("-1" if focus_heading), autofocus: focus_heading %>
       <%# On a narrow screen the side column comes after the story, too late to say when and where. -%>
       <%= render "workspaces/memories/when_where", description: description, class: "mt-2 text-lg lg:hidden" unless covered %>
-      <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-body">
-        <%= tag.span t(".heading", credit: credit), class: "font-medium text-text-heading" if titled %>
-        <%= posted_on(memory) %>
-        <%= render "workspaces/memories/audience", memory: memory %>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div class="flex items-center gap-3">
+          <%= credit_initials(memory.credit, class: "shrink-0") %>
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-text-body">
+            <%= tag.span t(".heading", credit: credit), class: "font-medium text-text-heading" if titled %>
+            <span><%= t(".added") %> <%= posted_on(memory) %></span>
+            <%= render "workspaces/memories/audience", memory: memory %>
+          </p>
+        </div>
         <% if policy(memory).update? %>
-          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory), class: quiet_link_classes %>
+          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory), class: "btn-secondary" %>
         <% end %>
-      </p>
+      </div>
       <% if (upstream = @reading.follows) %>
         <p class="mt-2" data-follows-from>
           <%= link_to workspace_memory_path(@workspace, upstream), class: quiet_link_classes(flush: true) do %>
@@ -54,10 +59,10 @@
     </header>
     <%= render "workspaces/memories/saved_alone", memory: memory if may_share_with_others?(memory) %>
 
-    <div class="mt-8" data-memory-body>
+    <div class="mt-6" data-memory-body>
       <%= render layout: "workspaces/memories/fold", locals: { folded: folded } do %>
         <% body = capture do %>
-          <div class="space-y-10">
+          <div class="space-y-8">
             <%= render "workspaces/memories/description", description: description, title_tag: :h2 if covered %>
             <%= render "workspaces/memories/parts", parts: parts, reading: @reading, viewer: Current.user,
                   warned_above: shared_warning.present?, named_beside: who.any? %>

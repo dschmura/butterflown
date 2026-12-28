@@ -287,8 +287,9 @@ en:
         who: "Who was there"
         wrote_this: "wrote this"
       show:
+        added: "Added"
         back: "Memories"
-        change: "Change or delete"
+        change: "Edit or delete"
         comments: "Comments"
         heading: "A memory from %{credit}"
         no_comments: "No comments yet."

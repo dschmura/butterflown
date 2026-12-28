@@ -351,7 +351,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
 
       get workspace_memory_path(community, memory)
 
-      expect(Nokogiri::HTML(response.body).css("[data-memory-who] li").drop(1).map { it.text.squish }).to eq([ named.full_name, I18n.t("memories.credit.former_member") ])
+      expect(Nokogiri::HTML(response.body).css("[data-memory-who] li").drop(1).map { it.element_children.last.text.squish }).to eq([ named.full_name, I18n.t("memories.credit.former_member") ])
       expect(response.body).not_to include(waiting.full_name)
       expect(response.body).not_to include(gone.full_name)
     end

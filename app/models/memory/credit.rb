@@ -11,6 +11,9 @@ class Memory
       new(name: (person.full_name unless membership&.name_removed?), former_member: true)
     end
 
+    # From the name shown, so a name that isn't gives none.
+    def initials = name && name.split.values_at(0, -1).uniq.map { |word| word[0].upcase }.join
+
     def former_member? = former_member
     def anonymous? = name.nil? && !former_member
   end
