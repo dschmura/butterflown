@@ -10,7 +10,7 @@ module Onboarding
       @workspace = Workspace.create_owned(workspace_params, owner: Current.user)
 
       if @workspace.persisted?
-        redirect_to new_onboarding_project_path, notice: t(".success")
+        redirect_to new_onboarding_team_path, notice: t(".success")
       else
         render :new, status: :unprocessable_entity
       end

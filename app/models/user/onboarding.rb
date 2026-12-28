@@ -20,14 +20,7 @@ class User < ApplicationRecord
     end
 
     def onboarding_step
-      workspace = onboarding_workspace
-      if workspace.nil?
-        :workspace
-      elsif workspace.projects.kept.none?
-        :project
-      else
-        :team
-      end
+      onboarding_workspace ? :team : :workspace
     end
 
     # Read side of the unique partial index that enforces at most one personal workspace per user.

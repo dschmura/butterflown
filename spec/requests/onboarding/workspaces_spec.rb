@@ -16,7 +16,7 @@ RSpec.describe "Onboarding · account step", type: :request do
     expect(response).to have_http_status(:ok)
   end
 
-  it "creates the workspace + owner membership and advances to the project step" do
+  it "creates the workspace + owner membership and advances to the team step" do
     configure_onboarding
     user = signed_in_newcomer
 
@@ -27,7 +27,7 @@ RSpec.describe "Onboarding · account step", type: :request do
     workspace = user.reload.workspaces.kept.first
     expect(workspace.name).to eq("Acme Co")
     expect(workspace.owner).to eq(user)
-    expect(response).to redirect_to(new_onboarding_project_path)
+    expect(response).to redirect_to(new_onboarding_team_path)
     expect(flash[:notice]).to eq(I18n.t("onboarding.workspaces.create.success"))
   end
 
