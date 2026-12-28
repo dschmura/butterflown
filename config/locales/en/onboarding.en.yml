@@ -8,11 +8,11 @@ en:
     workspaces:
       new:
         title: "Name your %{workspace}"
-        subtitle: "This is the %{workspace} your team will join."
+        subtitle: "The people you invite will join you here."
         name_label: "%{Workspace} name"
         submit: "Continue"
       create:
-        success: "Account created."
+        success: "%{Workspace} created."
     projects:
       new:
         title: "Create your first %{project}"
@@ -30,7 +30,7 @@ en:
     teams:
       new:
         title: "Invite people"
-        subtitle: "Add teammates by email — or skip and invite them later."
+        subtitle: "Invite people by email, or skip this and do it later."
         emails_label: "Email addresses"
         emails_help: "One email per line, or comma-separated."
         role_label: "Role"

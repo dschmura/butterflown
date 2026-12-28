@@ -44,4 +44,4 @@ en:
         description: "Capacity and plan — visible to all members, editable by Owner and Admin."
       workspace_members:
         h1_html: "Members"
-        description: "Invite teammates, manage roles, deactivate access."
+        description: "Invite people, manage roles, deactivate access."
