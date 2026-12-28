@@ -23,6 +23,7 @@ class Memory
       before_validation :label_own_parts, if: -> { defined?(@content_warning) }
       # Shared with anyone but named people, the names go, so an old grant never comes back on its own.
       before_save :let_named_people_go, unless: -> { visibility == "specific_people" }
+      before_save :one_cover
       after_save { @naming_people = false }
     end
 
@@ -83,6 +84,16 @@ class Memory
 
       missing.each { |part| part.errors.add(:alt_text, :blank) unless part.errors.added?(:alt_text, :blank) }
       errors.add(:"own_resources.alt_text", :blank) unless errors.include?(:"own_resources.alt_text")
+    end
+
+    # Before the parts are saved, so the one chosen never meets the one it replaces (the index allows one).
+    def one_cover
+      parts = new_record? ? own_parts : own_resources.target
+      *replaced, chosen = parts.select { |part| part.cover? && part.cover_changed? }
+      return unless chosen
+
+      replaced.each { |part| part.cover = false }
+      MemoryResource.where(memory_id: id, cover: true).where.not(id: chosen.id).update_all(cover: false) if persisted?
     end
 
     def let_named_people_go

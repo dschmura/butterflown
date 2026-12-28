@@ -131,6 +131,8 @@ en:
           attributes:
             memory:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
+            cover:
+              photos_only: "can only be a photo of the memory's own author"
             photo:
               # A photo's refusal names the photo itself, on the field and in the summary alike.
               format: "%{message}"
