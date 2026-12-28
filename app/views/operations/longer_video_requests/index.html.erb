@@ -1,0 +1,43 @@
+<% content_for(:title) { t(".title") } %>
+<%= render "shared/settings_page_header", title: t(".title"),
+      description: t(".description", length: video_minutes(LongerVideos.seconds), size: number_to_human_size(LongerVideos.bytes), count: LongerVideos.config[:good_for_days]) %>
+
+<% if @requests.any? %>
+  <%= render UI::TableComponent.new(caption: t(".caption"), scroll: :horizontal) do |table| %>
+    <% table.with_header do %>
+      <% [ t(".columns.person"), t(".columns.community"), t(".columns.video"), t(".columns.note"), t(".columns.asked"), t(".columns.status"), t(".columns.actions") ].each do |column| %>
+        <th scope="col" class="<%= UI::TableComponent::TH %>"><%= column %></th>
+      <% end %>
+    <% end %>
+    <% table.with_body do %>
+      <% @requests.each do |request| %>
+        <% name = request.user.full_name %>
+        <tr class="h-12 border-t border-border align-middle">
+          <th scope="row" class="px-4 py-2 text-left font-medium whitespace-nowrap"><%= name %></th>
+          <td class="px-4 py-2 text-text-body"><%= request.workspace.name %></td>
+          <td class="px-4 py-2 text-text-body whitespace-nowrap">
+            <%= request.seconds ? video_minutes(request.seconds) : t("longer_videos.length_unknown") %>, <%= number_to_human_size(request.bytes) %>
+          </td>
+          <td class="min-w-48 px-4 py-2 text-text-body"><%= request.note %></td>
+          <td class="px-4 py-2 text-text-body whitespace-nowrap"><%= time_tag request.created_at, l(viewer_day(request.created_at)) %></td>
+          <td class="px-4 py-2 whitespace-nowrap"><%= longer_video_status(request) %></td>
+          <td class="px-4 py-2 whitespace-nowrap">
+            <% if request.waiting? %>
+              <div class="flex items-center gap-2">
+                <%= button_to t(".approve"), operations_longer_video_request_approval_path(request), class: "btn-text btn-text-interactive text-sm",
+                      "aria-label": t(".approve_aria_label", name: name) %>
+                <%= button_to t(".decline"), operations_longer_video_request_decline_path(request), class: "btn-text btn-text-danger text-sm",
+                      "aria-label": t(".decline_aria_label", name: name) %>
+              </div>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    <% end %>
+    <% table.with_footer do %>
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  <% end %>
+<% else %>
+  <%= render "shared/empty_state", message: t(".empty") %>
+<% end %>

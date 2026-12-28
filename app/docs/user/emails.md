@@ -59,6 +59,8 @@ Each of these is the email side of an in-app notification, so your [notification
 | Added to a workspace | Someone adds you to a workspace or re-admits you | `NotificationMailer.workspace_member_added` | The added member |
 | Removed from a workspace | Someone else removes you from a workspace | `NotificationMailer.workspace_member_removed` | The removed member |
 | Workspace near capacity | A workspace reaches 80% of a limit | `NotificationMailer.workspace_capacity_approaching` | Workspace owners |
+| Longer video asked for | Someone asks to add a video past the usual limits | `NotificationMailer.longer_video_asked` | Operators |
+| Longer video answered | An operator allows or declines your longer video | `NotificationMailer.longer_video_answered` | You |
 | Sign-in from a new device | Your account signs in from a browser and system it hasn't seen | `NotificationMailer.sign_in_from_new_device` | You |
 | Account locked | Too many wrong passwords lock your account | `NotificationMailer.password_locked` | You |
 | Notification digest | Your daily or weekly digest has unread notifications | `NotificationMailer.digest` | You |

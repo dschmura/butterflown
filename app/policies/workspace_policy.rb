@@ -38,6 +38,10 @@ class WorkspacePolicy < ApplicationPolicy
     membership.may_post_memories? || membership.may_reflect? || membership.may_comment?
   end
 
+  def ask_for_longer_video?
+    LongerVideos.enabled? && record.file_type_on?(:video) && upload_into_words?
+  end
+
   private
 
   # archive?/unarchive?/destroy? share one predicate so the three can't

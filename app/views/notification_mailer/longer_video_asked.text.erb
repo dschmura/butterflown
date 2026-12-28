@@ -1,0 +1,7 @@
+<%= t("notification_mailer.longer_video_asked.heading") %>
+
+<%= t("notification_mailer.longer_video_asked.greeting", name: @recipient.first_name) %>
+
+<%= t("notification_mailer.longer_video_asked.body", user_name: @request.user.full_name, workspace_name: @request.workspace.name, size: number_to_human_size(@request.bytes)) %>
+
+<%= t("notification_mailer.longer_video_asked.action") %>: <%= @requests_url %>

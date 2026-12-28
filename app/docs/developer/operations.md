@@ -177,6 +177,9 @@ Reach for `bin/kamal console` only when you mean to change something.
   `ACCESS_REQUESTS` is on. Pending requests first; admit lets the address sign
   up, decline closes the request. Operators get a daily count by email; see
   [Access requests](users-and-workspaces#access-requests).
+- **Longer videos** (`/operations/longer_video_requests`) — only while
+  [longer videos](longer-videos) are on. Waiting requests first; allow or
+  decline each.
 - **Operators** (`/operations/operatorships`) — who can do all this, and who
   granted them. Granting takes an email that must already belong to a user;
   revoking removes an `Operatorship`, except the last one — see [How it

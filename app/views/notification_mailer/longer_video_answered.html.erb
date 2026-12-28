@@ -1,0 +1,7 @@
+<h1><%= @approved ? t("notification_mailer.longer_video_answered.approved_heading") : t("notification_mailer.longer_video_answered.declined_heading") %></h1>
+
+<p><%= t("notification_mailer.longer_video_answered.greeting", name: @recipient.first_name) %></p>
+
+<p><%= @approved ? t("notification_mailer.longer_video_answered.approved", workspace_name: @workspace.name) : t("notification_mailer.longer_video_answered.declined", workspace_name: @workspace.name) %></p>
+
+<p><%= link_to t("notification_mailer.longer_video_answered.action"), @request_url %></p>

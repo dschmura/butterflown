@@ -193,11 +193,20 @@ class StoredFile < ApplicationRecord
       case file_type
       when :pdf then PdfCleaning.clean(source)
       when :audio then AudioCleaning.clean(source, seconds: workspace_limit(:audio, :seconds), track: edits.to_h["audio_track"])
-      when :video then VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
+      when :video then cleaned_video(source)
       when :caption then CaptionCleaning.clean(source)
       when :svg then SvgDrawing.draw(source)
       when :image then Cleaning.clean_image(source, pixels: workspace_limit(:image, :pixels), longest_side: workspace_limit(:image, :longest_side))
       end
+    end
+
+    # A video's length is known only here, so this is where one past the usual length takes the permission its uploader holds.
+    def cleaned_video(source)
+      VideoCleaning.clean(source, **video_limits, audio_track: edits.to_h["audio_track"], video_track: edits.to_h["video_track"])
+    rescue Cleaning::Refused => refusal
+      raise unless refusal.reason == :too_long && !longer_video? && LongerVideoRequest.usable_by(uploader, workspace)&.use_for!(self)
+
+      cleaned_video(rewound(source))
     end
 
     # A PDF's image tags mean something else (its Creator wrote it); an SVG's XML is never handed to exiftool.
@@ -233,7 +242,13 @@ class StoredFile < ApplicationRecord
     # An SVG is drawn as an image, so it takes the image file type too.
     def kind_file_type = kind.to_sym
 
+    # The site admins' yes outranks the community's own lower limit, but never a community that turned video off.
     def workspace_limit(file_type, key)
+      usual = usual_limit(file_type, key)
+      usual && longer_video? && file_type.to_sym == :video && LongerVideos.limit(key) || usual
+    end
+
+    def usual_limit(file_type, key)
       return workspace.file_limit(file_type, key) if workspace && (holder.nil? || holder.workspace_file_limits_apply?)
 
       limits = StoredFiles.config[file_type.to_sym]

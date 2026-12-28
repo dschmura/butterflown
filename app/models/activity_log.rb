@@ -82,7 +82,7 @@ class ActivityLog < ApplicationRecord
   # Classified by what they hang off, so they appear in both partitions.
   POLYMORPHIC_TRACKABLES = %w[Invitation].freeze
   # Operations ledger only; for_workspace_feed never reads these.
-  INSTANCE_LEVEL_TRACKABLES = %w[AccessRequest].freeze
+  INSTANCE_LEVEL_TRACKABLES = %w[AccessRequest LongerVideoRequest].freeze
 
   # `projects:` arrives policy-scoped and stays a subselect, keeping this one query.
   scope :for_workspace_feed, ->(workspace, projects:) {
@@ -103,7 +103,7 @@ class ActivityLog < ApplicationRecord
 
   # One entry per action family (activity_log_filters_spec). The prefix filter walks
   # the created_at index; re-EXPLAIN past ~5M rows, in-memory measure (#1165).
-  KINDS = %w[workspace membership invitation project resource user operatorship access_request removal_request flag block_report author_reveal operator_intervention].freeze
+  KINDS = %w[workspace membership invitation project resource user operatorship access_request longer_video_request removal_request flag block_report author_reveal operator_intervention].freeze
 
   scope :of_kind, ->(kind) { where(arel_table[:action].matches("#{kind}.%")) }
   # Actor, User trackable, or a Membership of theirs; widening on purpose, since a rule-out

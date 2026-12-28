@@ -1,0 +1,21 @@
+<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<% state = @request.waiting? ? :waiting : @request.usable? ? :ready : @request.declined_at? ? :declined : :over %>
+<div class="mx-auto max-w-3xl space-y-8 px-6 pt-10 pb-10 lg:pb-16">
+  <header>
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading">
+      <%= { waiting: t(".waiting"), ready: t(".ready"), declined: t(".declined"), over: t(".over") }[state] %>
+    </h1>
+    <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body">
+      <%= case state
+          when :waiting then t(".waiting_lede")
+          when :ready then t(".ready_lede", length: video_minutes(LongerVideos.seconds), size: number_to_human_size(LongerVideos.bytes), date: l(viewer_day(@request.lapses_at), format: :long))
+          when :declined then t(".declined_lede")
+          else t(".over_lede")
+          end %>
+    </p>
+  </header>
+  <%= render "workspaces/longer_video_requests/facts", request: @request %>
+  <% if state == :ready && policy(@workspace.draft_memory(by: Current.user)).create? %>
+    <%= link_to t(".share"), new_workspace_memory_path(@workspace), class: "btn-primary btn-touch-target inline-flex" %>
+  <% end %>
+</div>

@@ -101,6 +101,7 @@ Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Qu
 | `workspace_capacity_sweep` | Every 12 hours | `default` | Alerts workspace owners approaching member limits |
 | `access_request_digest` | Daily at 9am (`ACCESS_REQUEST_DIGEST_SCHEDULE`) | `mailers` | Emails a count of access requests nobody has been emailed about; no new requests, no mail |
 | `access_request_sweep` | Daily at 3am | `low` | Deletes access requests older than 180 days, decided or not |
+| `longer_video_request_sweep` | Daily at 3:20am | `low` | Deletes [longer video](/docs/developer/longer-videos) requests older than 180 days, answered or not |
 | `digest_mailer` | Every 15 minutes | `mailers` | Polls the `digest_next_due_at` index to send pending digest emails per each user's cadence |
 | `notification_dispatch_reconcile` | Every 15 minutes | `default` | Re-enqueues `Noticed::EventJob` for events whose enqueue never landed — rows committed, `dispatched_at` still NULL between 5 minutes and 24 hours old. On `default`, not `low`: it re-delivers a notification a user is waiting on (#927) |
 | `notification_cleanup` | Daily at 3am UTC | `low` | Batched deletion of old notifications (chunks of 100 with SQLite lock release between transactions) |
@@ -113,7 +114,7 @@ Recurring jobs are declared in `config/recurring.yml` and dispatched by Solid Qu
 
 ### Why the sweeps are on the `low` queue
 
-Eight of the fourteen entries are pure housekeeping — nothing downstream is waiting on them — so they belong on `low`, where they cannot delay work someone *is* waiting on. Four stay on `default`: three because they put a notification in front of a user: the two `workspace_*` sweeps dispatch user-facing notifiers, and `notification_dispatch_reconcile` re-delivers one that already failed to arrive. `database_backup` is the fourth. The remaining two, `digest_mailer` and `access_request_digest`, send mail and sit on `mailers`.
+Nine of the fifteen entries are pure housekeeping — nothing downstream is waiting on them — so they belong on `low`, where they cannot delay work someone *is* waiting on. Four stay on `default`: three because they put a notification in front of a user: the two `workspace_*` sweeps dispatch user-facing notifiers, and `notification_dispatch_reconcile` re-delivers one that already failed to arrive. `database_backup` is the fourth. The remaining two, `digest_mailer` and `access_request_digest`, send mail and sit on `mailers`.
 
 A recurring entry with **no** `queue:` key is not "the default queue" — Solid Queue resolves it to `SolidQueue::RecurringJob`, whose queue is `solid_queue_recurring`. Nothing in `config/queue.yml` polls that, so such a job enqueues and is never claimed, silently. Always name a queue.
 

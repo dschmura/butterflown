@@ -120,6 +120,8 @@ end
 | `WorkspaceJoinedNotifier` | `workspace_activity` | `success` | Someone admits themselves through an open join link — the joiner's own orientation, since the actor rule drops them from `WorkspaceMemberAddedNotifier` |
 | `ProjectMembershipChangedNotifier` | `project_activity` | `info` | Project member role changed |
 | `WorkspaceCapacityApproachingNotifier` | `billing` | `warning` | Sweep job finds a workspace approaching its plan limit |
+| `LongerVideoAskedNotifier` | `account_access` | `info` | Someone asks to add a [longer video](/docs/developer/longer-videos); to every operator |
+| `LongerVideoAnsweredNotifier` | `account_access` | `info` | An operator allows or declines it; to whoever asked |
 | `WelcomeNotifier` | `account_access` | `info` | A real registration completes — `MagicLinkCallbacksController#create`, or either signup branch of `OauthLink` |
 
 **Member removal is `account_access`, not `workspace_activity`, on purpose.** Removal used to be silent; a removed member found out by hitting a wall (#933). The category is the user's opt-out axis, and `workspace_activity` is the chattiest one, carrying every join and every workspace created. A member who had muted it would learn they lost access through neither channel, which is the silence this notifier exists to end. `WorkspaceRoleChangedNotifier` sits in `account_access` for the same reason: it changes this person's access, it is not workspace news.

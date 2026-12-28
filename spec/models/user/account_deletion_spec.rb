@@ -393,12 +393,14 @@ RSpec.describe User, type: :model do
       named_on = memory_of(neighbour, community, "specific_people").tap { |memory| memory.accesses.create!(user: person) }
       memory_of(neighbour, community, "community").resources.first.hide_for!(person)
 
+      create(:longer_video_request, user: person)
       delete_after_the_hold(person)
 
       expect(operatorship.reload.discarded?).to be(true)
       expect(person.client_accesses.count).to eq(0)
       expect(named_on.accesses.where(user: person)).to be_empty
       expect(PersonalHide.where(user: person)).to be_empty
+      expect(LongerVideoRequest.where(user: person)).to be_empty
     end
 
     it "takes their name off their personal workspace when they asked" do

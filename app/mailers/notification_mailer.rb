@@ -134,6 +134,26 @@ class NotificationMailer < ApplicationMailer
     mail(to: @recipient.email_address, subject: t("notification_mailer.password_locked.subject"))
   end
 
+  def longer_video_asked
+    @recipient = params[:recipient]
+    @request = params[:record]
+    @requests_url = operations_longer_video_requests_url
+
+    return unless EmailRecipientThrottle.allow!(@recipient.email_address, kind: :longer_video_asked)
+
+    mail(to: @recipient.email_address, subject: t("notification_mailer.longer_video_asked.subject", workspace_name: @request.workspace.name))
+  end
+
+  def longer_video_answered
+    @recipient = params[:recipient]
+    @request = params[:record]
+    @approved = @request.approved_at.present?
+    @workspace = @request.workspace
+    @request_url = workspace_longer_video_request_url(@workspace)
+
+    mail(to: @recipient.email_address, subject: t("notification_mailer.longer_video_answered.subject", workspace_name: @workspace.name))
+  end
+
   # Daily/weekly digest. Unlike the per-event mailers above, `digest` takes
   # positional args (user + array of notifications) because it's invoked
   # directly by `DigestMailerJob`, not through Noticed's `deliver_by :email`

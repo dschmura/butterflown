@@ -61,6 +61,11 @@ production:
     # Requests older than 180 days are deleted, decided or not.
     schedule: every day at 3am
 
+  longer_video_request_sweep:
+    class: LongerVideoRequestSweepJob
+    queue: low
+    schedule: every day at 3:20am
+
   unattached_blobs_sweep:
     class: UnattachedBlobsSweepJob
     queue: low

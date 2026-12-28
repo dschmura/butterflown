@@ -243,6 +243,8 @@ Rails.application.routes.draw do
       resources :flags, only: %i[new create]
       # Images, PDFs and audio in a memory's words: uploaded and served here only. /docs/developer/memories
       resources :word_uploads, only: :create
+      # Asking the site admins to allow one longer video. /docs/developer/longer-videos
+      resource :longer_video_request, only: %i[new create show]
       resources :word_files, only: :show
       # Finding people and memories: the community's people and each person's page, browsing its tags, and searching
       # its memories' words, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
@@ -345,6 +347,12 @@ Rails.application.routes.draw do
     end
     resources :activity_logs, only: :index
     resources :operatorships, only: %i[index create destroy]
+    resources :longer_video_requests, only: :index do
+      scope module: :longer_video_requests do
+        resource :approval, only: :create
+        resource :decline,  only: :create
+      end
+    end
     resources :access_requests, only: :index do
       scope module: :access_requests do
         resource :admission, only: :create
