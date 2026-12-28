@@ -45,6 +45,7 @@
         </p>
       <% end %>
     </header>
+    <%= render "workspaces/memories/saved_alone", memory: memory if may_share_with_others?(memory) %>
 
     <div class="mt-8" data-memory-body>
       <%= render layout: "workspaces/memories/fold", locals: { folded: @reading.folded?(memory) } do %>

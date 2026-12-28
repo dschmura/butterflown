@@ -1,4 +1,4 @@
-<%# locals: (form:, part:, label:, hint: nil, id: nil, adds: false) -%>
+<%# locals: (form:, part:, label:, hint: nil, id: nil, adds: false, stuck: false) -%>
 <% id ||= "#{form.object_name.to_s.gsub(/\]\[|\[|\]/, '_').delete_suffix('_')}_words" %>
 <%# With the button that adds everything beside it, the toolbar's own file buttons would be a second way in. %>
 <%= tag.div data: { memory_writing: "" }, class: ("[&_lexxy-toolbar_button[name=file]]:hidden! [&_lexxy-toolbar_button[name=image]]:hidden!" if adds) do %>
@@ -17,4 +17,5 @@
   <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.editor.keys_hint") %></p>
 <% end %>
 <%= render "workspaces/memories/add_menu" if adds %>
+<%= render "workspaces/memories/stuck" if stuck %>
 <% end %>

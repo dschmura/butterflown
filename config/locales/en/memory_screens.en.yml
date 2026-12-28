@@ -51,7 +51,7 @@ en:
           other: "%{count} reflections"
       create:
         saved: "Your memory is saved and shared."
-        saved_private: "Your memory is saved. Only you can see it until you share it."
+        saved_private: "Your memory is saved."
       destroy:
         deleted: "Your memory is deleted. It's gone from everyone's view now, and gone for good after 90 days."
       edit:
@@ -220,7 +220,15 @@ en:
         warning_summary: "Content warning"
         warning_preview: "How it shows in the feed"
         warning_preview_empty: "No warning: the memory shows as written."
+        stuck:
+          heading: "Stuck?"
+          questions:
+            - "Who was your roommate?"
+            - "What was playing?"
+            - "What was for dinner?"
+            - "Who made you laugh?"
         words_label: "What do you remember?"
+        words_label_photos: "Anything to say about them?"
       new:
         heading: "Share a memory"
         title: "Share a memory – %{community}"
@@ -263,6 +271,10 @@ en:
           clear: "Show every memory"
           empty: "Nothing you can see is tagged that yet."
         title: "Memories – %{community}"
+      saved_alone:
+        heading: "Saved for you alone"
+        lede: "Nobody else can see it until you share it."
+        share: "Share it with others"
       show:
         back: "Memories"
         change: "Change or delete"
