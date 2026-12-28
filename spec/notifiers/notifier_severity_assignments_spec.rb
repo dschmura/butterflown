@@ -10,6 +10,8 @@ RSpec.describe "Notifier severity assignments" do
     WorkspaceInvitationExpiringSoonNotifier => :warning,
     WorkspaceInvitationResentNotifier    => :info,
     WorkspaceRoleChangedNotifier         => :info,
+    LongerVideoAskedNotifier             => :info,
+    LongerVideoAnsweredNotifier          => :info,
     WorkspaceCreatedNotifier             => :success,
     WorkspaceJoinedNotifier              => :success,
     WorkspaceMemberAddedNotifier         => :success,

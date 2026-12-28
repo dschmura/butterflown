@@ -1,0 +1,7 @@
+<%# locals: (request:) -%>
+<dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-lg border border-border bg-surface-raised p-4 text-base sm:px-6">
+  <dt class="text-text-muted"><%= t("longer_videos.length") %></dt>
+  <dd class="text-text-heading"><%= request.seconds ? video_minutes(request.seconds) : t("longer_videos.length_unknown") %></dd>
+  <dt class="text-text-muted"><%= t("longer_videos.size") %></dt>
+  <dd class="text-text-heading"><%= number_to_human_size(request.bytes) %></dd>
+</dl>

@@ -16,7 +16,10 @@ module StoredFiles
   end
 
   # The largest size any file type that is on takes, so a stored file holds what a fork's raised ceiling lets through.
-  def largest_size = config.values.grep(Hash).reject { it[:enabled] == false }.filter_map { it[:size] }.max
+  def largest_size
+    usual = config.values.grep(Hash).reject { it[:enabled] == false }.filter_map { it[:size] }
+    [ *usual, (LongerVideos.bytes if LongerVideos.enabled?) ].compact.max
+  end
 
   # The words an upload route refuses a file type with; "Audio" and "Video" are mass nouns, so they take "is".
   def turned_off_sentence(file_type)

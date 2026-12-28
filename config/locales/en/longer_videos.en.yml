@@ -1,0 +1,97 @@
+en:
+  longer_videos:
+    ask: "Ask to add a longer video"
+    length: "Length"
+    length_unknown: "Not known"
+    minutes:
+      one: "1 minute"
+      other: "%{count} minutes"
+    size: "Size"
+  workspaces:
+    longer_video_requests:
+      new:
+        heading: "Ask to add a longer video"
+        lede: "Videos here are usually up to %{usual} long. The site admins can allow a longer one, just this once. They see what’s on this page, never your memory."
+        not_a_video: "Pick a video in your memory first. If it’s too long, you can ask about it from there."
+        note_hint: "Like “The spring concert, all of it”."
+        note_label: "What is it? (optional)"
+        submit: "Ask the site admins"
+        title: "Ask to add a longer video – %{community}"
+      create:
+        asked: "Sent to the site admins."
+      show:
+        declined: "The site admins said no this time"
+        declined_lede: "You can still add a shorter part of it, or a link to where the whole video is."
+        over: "You’ve added your longer video, or the time to add it has passed"
+        over_lede: "To add another, pick it in your memory and ask again."
+        ready: "You can add your longer video"
+        ready_lede: "One video, up to %{length} and %{size}, until %{date}."
+        share: "Share a memory"
+        title: "Your longer video – %{community}"
+        waiting: "You’ve asked the site admins"
+        waiting_lede: "We’ll tell you when they answer. Until then you can save your memory without the video and add it later."
+  operations:
+    longer_video_requests:
+      index:
+        title: "Longer videos"
+        description:
+          one: "People who asked to add a video past the usual limits. A yes allows one video, up to %{length} and %{size}, for %{count} day."
+          other: "People who asked to add a video past the usual limits. A yes allows one video, up to %{length} and %{size}, for %{count} days."
+        caption: "Longer video requests"
+        empty: "Nobody has asked to add a longer video."
+        columns:
+          person: "Person"
+          community: "%{Workspace}"
+          video: "Video"
+          note: "Note"
+          asked: "Asked"
+          status: "Status"
+          actions: "Actions"
+        status:
+          waiting: "Waiting"
+          approved: "Allowed"
+          declined: "Declined"
+          lapsed: "Lapsed"
+        approve: "Allow"
+        approve_aria_label: "Allow %{name}’s longer video"
+        decline: "Decline"
+        decline_aria_label: "Decline %{name}’s longer video"
+      approvals:
+        create:
+          success: "Allowed. We’ve told them they can add it."
+          already_answered: "That request was already answered."
+      declines:
+        create:
+          success: "Declined. We’ve told them."
+          already_answered: "That request was already answered."
+  notifications:
+    longer_video_asked:
+      message: "%{user_name} would like to add a longer video in %{workspace_name}"
+    longer_video_answered:
+      approved: "You can add your longer video in %{workspace_name}"
+      declined: "The site admins said no to your longer video in %{workspace_name}"
+  notification_mailer:
+    longer_video_asked:
+      subject: "A longer video in %{workspace_name}"
+      heading: "Someone would like to add a longer video"
+      greeting: "Hi %{name},"
+      body: "%{user_name} would like to add a video of %{size} in %{workspace_name}, past the usual limits."
+      action: "Answer the request"
+    longer_video_answered:
+      subject: "Your longer video in %{workspace_name}"
+      greeting: "Hi %{name},"
+      approved_heading: "You can add your longer video"
+      approved: "The site admins said yes to your longer video in %{workspace_name}. Add it to a memory as you would any other."
+      declined_heading: "The site admins said no this time"
+      declined: "The site admins said no to your longer video in %{workspace_name}. You can still add a shorter part of it, or a link to where the whole video is."
+      action: "See your request"
+  activity:
+    kinds:
+      longer_video_request: "Longer videos"
+    actions:
+      longer_video_request:
+        created: "asked to add a longer video"
+        updated: "changed a longer video request"
+        approved: "allowed a longer video"
+        declined: "declined a longer video"
+        used: "added a longer video"

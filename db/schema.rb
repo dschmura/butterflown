@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_27_170000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_28_120000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -283,6 +283,25 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_27_170000) do
     t.index ["invited_by_id"], name: "index_invitations_on_invited_by_id"
     t.index ["role_id"], name: "index_invitations_on_role_id"
     t.index ["token"], name: "index_invitations_on_token", unique: true
+  end
+
+  create_table "longer_video_requests", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "user_id", null: false
+    t.integer "decided_by_id"
+    t.integer "stored_file_id"
+    t.integer "seconds"
+    t.bigint "bytes", null: false
+    t.text "note"
+    t.datetime "approved_at"
+    t.datetime "declined_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["decided_by_id"], name: "index_longer_video_requests_on_decided_by_id"
+    t.index ["stored_file_id"], name: "index_longer_video_requests_on_stored_file_id"
+    t.index ["user_id"], name: "index_longer_video_requests_on_user_id"
+    t.index ["workspace_id", "user_id"], name: "index_longer_video_requests_on_one_waiting", unique: true, where: "approved_at IS NULL AND declined_at IS NULL"
+    t.index ["workspace_id"], name: "index_longer_video_requests_on_workspace_id"
   end
 
   create_table "magic_link_tokens", force: :cascade do |t|
@@ -631,6 +650,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_27_170000) do
     t.integer "parent_id"
     t.integer "copied_by_id"
     t.datetime "original_removed_at"
+    t.boolean "longer_video", default: false, null: false
     t.index ["copied_by_id"], name: "index_stored_files_on_copied_by_id"
     t.index ["copied_from_id"], name: "index_stored_files_on_copied_from_id"
     t.index ["holder_type", "holder_id", "slot"], name: "index_stored_files_on_holder_type_and_holder_id_and_slot"
@@ -822,6 +842,10 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_27_170000) do
   add_foreign_key "invitations", "roles"
   add_foreign_key "invitations", "users", column: "accepted_by_id"
   add_foreign_key "invitations", "users", column: "invited_by_id"
+  add_foreign_key "longer_video_requests", "stored_files", on_delete: :nullify
+  add_foreign_key "longer_video_requests", "users", column: "decided_by_id", on_delete: :nullify
+  add_foreign_key "longer_video_requests", "users", on_delete: :cascade
+  add_foreign_key "longer_video_requests", "workspaces", on_delete: :cascade
   add_foreign_key "memberships", "roles"
   add_foreign_key "memberships", "users"
   add_foreign_key "memberships", "workspaces"

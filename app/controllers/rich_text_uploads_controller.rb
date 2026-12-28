@@ -62,11 +62,13 @@ class RichTextUploadsController < DirectUploadsController
     @stored_file_blob_args ||= declared.merge(filename: "upload", content_type: StoredFile.canonical_content_type(declared[:content_type]))
   end
 
+  def create_stored_file(kind) = StoredFile.create!(state: "waiting", kind:, uploader: Current.user, workspace: @holding_workspace)
+
   # A row and no blob: the bytes are sent to the app, which seals them before any is stored.
   def accepted_upload_json
     content_type = blob_args[:content_type]
     byte_size = blob_args[:byte_size].to_i
-    stored_file = StoredFile.create!(state: "waiting", kind: StoredFile.kind_for(content_type), uploader: Current.user, workspace: @holding_workspace)
+    stored_file = create_stored_file(StoredFile.kind_for(content_type))
     declared = StoredFile::DeclaredUpload.new(stored_file_id: stored_file.id, byte_size:, checksum: blob_args[:checksum])
     signed_id = stored_file.signed_id(purpose: :stored_file)
 

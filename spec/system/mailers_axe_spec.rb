@@ -77,6 +77,12 @@ RSpec.describe "Mailer templates", type: :system do
     "NotificationMailer#workspace_capacity_approaching" => -> {
       NotificationMailer.with(notification: nil, recipient: create_ada, record: create_acme).workspace_capacity_approaching
     },
+    "NotificationMailer#longer_video_asked" => -> {
+      NotificationMailer.with(notification: nil, recipient: create_ada, record: create(:longer_video_request)).longer_video_asked
+    },
+    "NotificationMailer#longer_video_answered" => -> {
+      NotificationMailer.with(notification: nil, recipient: create_ada, record: create(:longer_video_request, :approved)).longer_video_answered
+    },
     "NotificationMailer#sign_in_from_new_device" => -> {
       user = create_ada
       SignInFromNewDeviceNotifier.with(record: user, user_agent: "Mozilla/5.0 (Macintosh) Safari/605.1", os: "macOS").deliver(user)

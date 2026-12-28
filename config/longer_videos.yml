@@ -1,0 +1,10 @@
+# A video past the limits in stored_files.yml, one at a time, by asking the site admins.
+# Change a number here and deploy; nothing else holds a copy. See /docs/developer/longer-videos.
+shared:
+  enabled: false
+  minutes: 90
+  megabytes: 1000
+  # An approval not used by then lapses.
+  good_for_days: 14
+development:
+  enabled: true

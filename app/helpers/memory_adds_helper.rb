@@ -4,8 +4,9 @@ module MemoryAddsHelper
 
   def memory_adds(workspace)
     limits = RichTextUploadsController.editor_limits(workspace)
-    size = ->(kind) { number_to_human_size(limits[kind]) }
-    minutes = ->(kind) { workspace.file_limit(kind, :seconds) / 60 }
+    video = video_limits_for(Current.user, workspace)
+    size = ->(kind) { number_to_human_size(kind == :video ? video[:size] : limits[kind]) }
+    minutes = ->(kind) { (kind == :video ? video[:seconds] : workspace.file_limit(kind, :seconds)) / 60 }
     [
       Offer.new(t("workspaces.memories.form.add.photos"), t("workspaces.memories.form.add.photos_hint", count: Memory::Composing::PHOTOS_AT_A_TIME),
                 { action: "memory-form#choosePhotos", memory_form_target: "photosItem" }),

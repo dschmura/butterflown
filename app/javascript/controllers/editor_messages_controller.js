@@ -1,8 +1,28 @@
 import { Controller } from "@hotwired/stimulus"
 
+const PATIENCE = 5000
+
+// In seconds, or null when this browser can't read the video: the server measures every one again.
+function lengthOf(file) {
+  return new Promise((resolve) => {
+    const video = document.createElement("video")
+    const address = URL.createObjectURL(file)
+    const answer = () => {
+      clearTimeout(timer)
+      URL.revokeObjectURL(address)
+      resolve(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null)
+    }
+    const timer = setTimeout(answer, PATIENCE)
+    video.preload = "metadata"
+    video.onloadedmetadata = answer
+    video.onerror = answer
+    video.src = address
+  })
+}
+
 // Says plainly why the editor did not add a file; see /docs/developer/stored-files.
 export default class extends Controller {
-  static targets = ["status", "message"]
+  static targets = ["status", "message", "ask"]
   static values = {
     types: Array,
     imageLimit: Number,
@@ -15,12 +35,17 @@ export default class extends Controller {
     svgLimitLabel: String,
     audioLimitLabel: String,
     videoLimitLabel: String,
+    videoSeconds: Number,
+    askUrl: String,
+    longestSeconds: Number,
+    longestSize: Number,
     messages: Object
   }
 
   initialize() {
     this.batch = 0
     this.batchOf = new WeakMap()
+    this.measured = new WeakSet()
   }
 
   disconnect() {
@@ -32,10 +57,44 @@ export default class extends Controller {
     const { file } = event.detail
     this.#joinDrop(file)
     const message = this.#refusal(file)
-    if (!message) return
+    const video = this.typesValue.includes(file.type) && this.#fileType(file) === "video" && this.videoSecondsValue > 0
+    if (!message && (!video || this.measured.has(file))) return
 
     event.preventDefault()
-    this.#show(message, this.batchOf.get(file))
+    if (video) this.#measure(file, message, event.target)
+    else this.#show(message, this.batchOf.get(file))
+  }
+
+  // The editor asks for an answer at once and a length takes a moment, so a video that may come in is handed back to it.
+  async #measure(file, tooLarge, editor) {
+    const seconds = await lengthOf(file)
+    if (!this.element.isConnected) return
+
+    const batch = this.batchOf.get(file)
+    if (tooLarge) return this.#show(tooLarge, batch, this.#askAddress(file, seconds))
+    if (seconds > this.videoSecondsValue) return this.#show(this.#tooLong(file, seconds), batch, this.#askAddress(file, seconds))
+
+    this.measured.add(file)
+    editor.contents.uploadFiles([file], { selectLast: true })
+  }
+
+  #tooLong(file, seconds) {
+    return this.#format(this.messagesValue.too_long_video, { name: file.name, length: this.#minutes(seconds), limit: this.#minutes(this.videoSecondsValue) })
+  }
+
+  // Rounded up, so a video just over never reads as the limit.
+  #minutes(seconds) {
+    return new Intl.NumberFormat(document.documentElement.lang || undefined, { style: "unit", unit: "minute", unitDisplay: "long" })
+      .format(Math.ceil(seconds / 60))
+  }
+
+  // Only for one the site admins could say yes to; a length no browser could read is left for them to judge.
+  #askAddress(file, seconds) {
+    if (!this.askUrlValue || file.size > this.longestSizeValue || seconds > this.longestSecondsValue) return null
+
+    const facts = new URLSearchParams({ bytes: file.size })
+    if (seconds) facts.set("seconds", Math.ceil(seconds))
+    return `${this.askUrlValue}?${facts}`
   }
 
   uploaded(event) {
@@ -99,12 +158,17 @@ export default class extends Controller {
     return template.replace(/%\{(\w+)\}/g, (_, key) => values[key])
   }
 
-  #show(text, batch) {
+  #show(text, batch, askAddress = null) {
     this.#clearBefore(batch)
     const alert = this.messageTarget.content.firstElementChild.cloneNode(true)
     alert.removeAttribute("role") // The region around it announces; a second live region would say it twice.
     alert.removeAttribute("aria-live")
     alert.querySelector("[data-slot='alert-description']").textContent = text
+    if (askAddress && this.hasAskTarget) {
+      const link = this.askTarget.content.firstElementChild.cloneNode(true)
+      link.href = askAddress
+      alert.querySelector("[data-slot='alert-description']").append(link)
+    }
     alert.dataset.batch = batch
     this.statusTarget.append(alert)
   }

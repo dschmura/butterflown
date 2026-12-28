@@ -18,6 +18,8 @@ RSpec.describe "Settings::Notifications record-preload guard", type: :request do
       PasswordChangedNotifier
       PasswordLockedNotifier
       SignInFromNewDeviceNotifier
+      LongerVideoAnsweredNotifier
+      LongerVideoAskedNotifier
       WorkspaceCapacityApproachingNotifier
       WorkspaceCreatedNotifier
       WorkspaceJoinedNotifier
@@ -79,6 +81,9 @@ RSpec.describe "Settings::Notifications record-preload guard", type: :request do
       WorkspaceCapacityApproachingNotifier
         .with(record: workspace, metric: :members, current: 8, limit: 10).deliver(user)
       WorkspaceCreatedNotifier.with(record: workspace, creator: user).deliver(user)
+      longer_video = create(:longer_video_request, workspace: workspace)
+      LongerVideoAskedNotifier.with(record: longer_video, idempotency_key: SecureRandom.uuid).deliver(user)
+      LongerVideoAnsweredNotifier.with(record: longer_video).deliver(user)
       WorkspaceRoleChangedNotifier.with(record: membership).deliver(user)
 
       create(:project_membership, user: user)

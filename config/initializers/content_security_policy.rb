@@ -9,6 +9,8 @@ Rails.application.configure do
     policy.default_src :self
     policy.font_src    :self, :data
     policy.img_src     :self, :data, :blob, "https://www.gravatar.com"
+    # blob: lets the editor read a picked video's length before it is sent. See /docs/developer/longer-videos.
+    policy.media_src   :self, :blob
     policy.object_src  :none
     # cdn.jsdelivr.net is DEVELOPMENT ONLY, mirroring the dev-only chart.js pin
     # in config/importmap.rb (Lookbook) — the two lines must move together. Test

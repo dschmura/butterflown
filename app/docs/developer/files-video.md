@@ -24,6 +24,8 @@ A video's picture and sound are encoded again into a new MP4. Everything else in
 
 **What stays:** everything that can be seen and heard. Flashing is not checked.
 
+A member of a community can ask for [one longer video](/docs/developer/longer-videos).
+
 ## In a document
 
 A video shows as the browser's own player with a still picture, the poster, until someone plays it. Nothing plays by itself. Its owner can pick another frame or upload a poster, and add [captions and a transcript](/docs/developer/files-captions). The upload, the save and the player are in [Files in Documents](/docs/developer/files-in-documents).
