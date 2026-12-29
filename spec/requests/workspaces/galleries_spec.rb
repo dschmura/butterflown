@@ -57,7 +57,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     sign_in(member_in(community))
 
     expect(photos_shown(community)[memory.id]).to eq((1..6).map { "Photo #{it}" })
-    expect(parsed_page.at_css("[data-gallery-memory='#{memory.id}']").text).to include(I18n.t("workspaces.galleries.show.all_photos", count: 8))
+    expect(parsed_page.at_css("[data-gallery-memory='#{memory.id}']").text).to include(I18n.t("workspaces.galleries.show.all_items", count: 8))
   end
 
   it "includes photos on a reflection, except from someone the viewer blocked" do
@@ -155,6 +155,78 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     3.times { memory_with("Three", "Four", "Five", community: community, author: author) }
 
     expect(selects_for(workspace_gallery_path(community))).to eq(few)
+  end
+
+  describe "files in the words" do
+    # Its files made ready once the words hold them, as their job leaves them, without the job.
+    def words_holding(community, author, *files)
+      memory_with_words(community, author, words_with(*files)).tap { files.each { |file| file.reload.update_columns(state: "ready") } }
+    end
+
+    def file_of(community, author, kind, **attrs) = create(:stored_file, uploader: author, workspace: community, kind: kind, **attrs)
+
+    def tiles(community)
+      get workspace_gallery_path(community)
+      parsed_page.css("[data-gallery-memory] li").map { it.text.squish.presence || it.at_css("img")["alt"] }
+    end
+
+    it "shows a picture, a video, sound and a PDF, in that order after the photos, by what they are and say" do
+      community = lakeside
+      author = member_in(community)
+      picture = file_of(community, author, "image", description: "The old gate")
+      video = file_of(community, author, "video", details: { "duration" => 192 })
+      sound = file_of(community, author, "audio", details: { "duration" => 65 }, description: "The bus singalong")
+      paper = file_of(community, author, "pdf")
+      memory = words_holding(community, author, picture, video, sound, paper)
+      photo_on(memory, by: author, alt_text: "The dock")
+      sign_in(member_in(community))
+
+      expect(tiles(community)).to eq([ "The dock", "The old gate", "Video, 3:12", "Sound, 1:05 The bus singalong", "PDF" ])
+    end
+
+    it "shows a video's still, and no still as a picture of its own" do
+      community = lakeside
+      author = member_in(community)
+      video = file_of(community, author, "video")
+      words_holding(community, author, video)
+      still = create(:stored_file, parent: video.reload, kind: "image", slot: "poster", state: "ready", uploader: author)
+      sign_in(member_in(community))
+
+      expect(tiles(community)).to eq([ "Video" ])
+      drawn = parsed_page.css("[data-gallery-memory] li img").sole["src"]
+      expect(StoredFile.find_signed(drawn[%r{files/([^/?]+)}, 1], purpose: :stored_file)).to eq(still)
+    end
+
+    it "leaves out one still being prepared, one behind a warning, and a blocked person's" do
+      community = lakeside
+      author, blocked, viewer = Array.new(3) { member_in(community) }
+      words_holding(community, author, file_of(community, author, "pdf")).resources.sole.update!(content_warning: "Illness")
+      waiting = file_of(community, author, "pdf")
+      words_holding(community, author, waiting)
+      waiting.update_columns(state: "processing")
+      open = community_memory(community, author)
+      sound = file_of(community, blocked, "audio")
+      open.resources.create!(contributor: blocked, kind: "written_reflection", words: words_with(sound))
+      sound.reload.update_columns(state: "ready")
+      sign_in(viewer)
+      expect(tiles(community)).to eq([ "Sound" ])
+
+      Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+
+      expect(tiles(community)).to eq([])
+    end
+
+    it "asks the database the same number of questions for many files as for one" do
+      community = lakeside
+      author = member_in(community)
+      words_holding(community, author, file_of(community, author, "video"))
+      sign_in(member_in(community))
+      selects_for(workspace_gallery_path(community))
+      few = selects_for(workspace_gallery_path(community))
+      3.times { words_holding(community, author, file_of(community, author, "video"), file_of(community, author, "pdf")) }
+
+      expect(selects_for(workspace_gallery_path(community))).to eq(few)
+    end
   end
 
   describe "filtered" do
