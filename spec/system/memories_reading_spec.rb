@@ -25,7 +25,9 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     expect_aaa_in_both_themes
     expect(card).to have_css("img[alt='Two canoes pulled up on a pebble beach']")
 
-    card.click_link(I18n.t("workspaces.memories.read"))
+    photo = card.find("img[alt='Two canoes pulled up on a pebble beach']")
+    x, y, width, height = photo.rect.values_at("x", "y", "width", "height")
+    page.driver.browser.mouse.click(x: x + (width / 2), y: y + (height / 2))
 
     expect(page).to have_css("h1", text: I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
     expect(page).to have_css("[data-photo-grid] img[alt='Two canoes pulled up on a pebble beach']")
@@ -61,8 +63,6 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     expect(page).to have_text("What happened in the dorm that spring.")
   end
 
-  it "reads on a phone, with nothing wider than the screen" do
-    community = lakeside
   it "sets a story, lists and all, in the size it is written in, a little smaller on a phone" do
     community = lakeside
     author = member_in(community)
@@ -83,6 +83,8 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     expect(size_of.("[contenteditable] li")).to eq([ "19px", "1.7" ])
   end
 
+  it "reads on a phone, with nothing wider than the screen" do
+    community = lakeside
     author = member_in(community)
     memory = create(:memory, workspace: community, author: author, visibility: "community",
       resources: [ written(author, "A long memory. " * 40) ])
