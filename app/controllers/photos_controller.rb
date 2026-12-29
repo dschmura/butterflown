@@ -73,6 +73,7 @@ class PhotosController < ApplicationController
 
   def load_the_page
     @pagy, @photos = pagy(mine.newest_first, limit: 24)
+    Photo.load_file_names_of(@photos)
     @places = Photo::Places.new(@photos.to_a, viewer: Current.user)
     @allowance = Photo::Allowance.new(Current.user)
   end

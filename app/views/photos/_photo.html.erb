@@ -1,6 +1,6 @@
 <%# locals: (photo:, places:) -%>
 <%# One of the person's own photos, whole, never cropped, with what they said of it and where it is. %>
-<% described = photo.description.presence || t("memories.photo_undescribed") %>
+<% described = own_photo_name(photo) %>
 <li class="flex flex-col overflow-hidden rounded-lg border border-border bg-surface-raised" data-photo="<%= photo.id %>">
   <%= image_tag photo_path(photo), alt: described, loading: "lazy", class: "aspect-[4/3] w-full bg-surface-sunken object-contain" %>
   <div class="space-y-1 p-4">
