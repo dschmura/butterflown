@@ -37,7 +37,7 @@ RSpec.describe "Mobile workspace switcher", type: :request do
       get workspace_path(personal)
 
       items = mobile_menu_items(response.body)
-      workspace_items = items.reject { |a| a["href"] == workspaces_path }
+      workspace_items = items.reject { |a| [ workspaces_path, edit_workspace_path(personal), workspace_moderation_path(personal) ].include?(a["href"]) }
       expect(workspace_items.size).to eq(5)
       expect(workspace_items.first["href"]).to eq(workspace_path(personal))
       expect(items.map { |a| a["href"] }).to include(workspaces_path)
@@ -74,7 +74,7 @@ RSpec.describe "Mobile workspace switcher", type: :request do
   end
 
   describe "user with 1 workspace" do
-    it "still renders the trigger (it is the only thing naming the workspace on a phone) with only the index link in its menu" do
+    it "still renders the trigger (it is the only thing naming the workspace on a phone) with only its own places and the index link in its menu" do
       solo_user = create(:user)
       sign_in(solo_user)
       solo_user.reload
@@ -83,7 +83,9 @@ RSpec.describe "Mobile workspace switcher", type: :request do
 
       doc = Nokogiri::HTML(response.body)
       expect(doc.at_css("#workspace-switcher-button-mobile")).not_to be_nil
-      expect(mobile_menu_items(response.body).map { |a| a["href"] }).to eq([ workspaces_path ])
+      expect(mobile_menu_items(response.body).map { |a| a["href"] }).to eq(
+        [ workspace_moderation_path(solo_user.personal_workspace), edit_workspace_path(solo_user.personal_workspace), workspaces_path ]
+      )
     end
   end
 

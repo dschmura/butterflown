@@ -24,7 +24,7 @@
           instead of hoisting into the panel via content_for. %>
       <div class="flex shrink-0 items-center gap-2 lg:ms-auto">
         <% if community_bar? %>
-          <%= link_to workspace_browse_path(Current.workspace), class: "btn-touch-target hidden rounded text-on-chrome hover:text-on-chrome-hover focus-ring-chrome lg:inline-flex",
+          <%= link_to workspace_browse_path(Current.workspace), class: "btn-touch-target rounded text-on-chrome hover:text-on-chrome-hover focus-ring-chrome",
                 aria: { current: ("page" if current_page?(workspace_browse_path(Current.workspace))) } do %>
             <%= icon :search, size: :md %><span class="sr-only"><%= t("workspaces.memories.index.browse") %></span>
           <% end %>

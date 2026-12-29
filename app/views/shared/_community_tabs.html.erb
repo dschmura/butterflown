@@ -1,0 +1,26 @@
+<%# locals: (workspace:) -%>
+<%# A community's pages at the foot of the screen, below lg, with sharing in the middle. Its other places are in the
+    menu under its name. On a short screen it scrolls with the page. /docs/developer/screens %>
+<% items = community_nav_items.reject { |item| item[:menu] } %>
+<% share = may_share_a_memory? %>
+<nav aria-label="<%= workspace.name %>" class="bottom-0 z-30 border-t border-border bg-surface-raised pb-[env(safe-area-inset-bottom)] lg:hidden [@media(min-height:30rem)]:sticky" data-community-tabs>
+  <ul role="list" class="mx-auto flex max-w-lg items-stretch justify-around px-1">
+    <% items.each_with_index do |item, index| %>
+      <% if share && index == (items.size / 2.0).ceil %>
+        <li class="flex items-center px-1">
+          <%= tag.div(**community_accent_attributes) do %>
+            <%= link_to new_workspace_memory_path(workspace), class: "btn-primary btn-touch-target px-0" do %>
+              <%= icon :plus, size: :lg %><span class="sr-only"><%= t("workspaces.memories.prompt.share") %></span>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+      <li class="min-w-0 flex-1">
+        <%= link_to item[:href], aria: { current: community_nav_current(item) },
+              class: "flex min-h-14 flex-col items-center justify-center gap-1 border-t-2 border-transparent text-xs font-medium text-text-body hover:text-text-heading focus-ring aria-[current]:border-text-heading aria-[current]:font-semibold aria-[current]:text-text-heading" do %>
+          <%= icon item[:icon], size: :md %><span class="max-w-full truncate"><%= item[:label] %></span>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</nav>

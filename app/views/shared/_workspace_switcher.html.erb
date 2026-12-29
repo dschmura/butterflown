@@ -1,4 +1,4 @@
-<%# locals: (workspace:, id_suffix: "", capped: false, class: "mb-6", settings: nil) -%>
+<%# locals: (workspace:, id_suffix: "", capped: false, class: "mb-6", links: []) -%>
 <%# The workspace switcher as the sidebar's head, carrying identity (logo +
     name + role) and the switch affordance in ONE control. Being one control is
     what lets it clear mc-target-size-44 as a block; the identity bar this
@@ -43,12 +43,12 @@
         <% end %>
       <% end %>
     <% end %>
-    <% if settings %>
-      <%= link_to settings,
+    <% links.each_with_index do |link, index| %>
+      <%= link_to link[:href],
             role: "menuitem", tabindex: "-1", data: { menu_target: "item", action: "click->menu#activate" },
-            class: "flex min-h-[44px] items-center gap-3 border-t border-border px-3 py-2 text-sm text-text-body hover:bg-surface-sunken" do %>
+            class: "flex min-h-[44px] items-center gap-3 #{"border-t border-border" if index.zero?} px-3 py-2 text-sm text-text-body hover:bg-surface-sunken" do %>
         <span class="h-8 w-8 shrink-0" aria-hidden="true"></span>
-        <span class="block truncate"><%= t("workspaces.sidebar.settings") %></span>
+        <span class="block truncate"><%= link[:label] %></span>
       <% end %>
     <% end %>
     <%# On the workspaces index no workspace is current, so this row is —

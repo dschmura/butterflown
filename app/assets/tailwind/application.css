@@ -393,6 +393,18 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     }
   }
 
+  /* The same for a community's tabs, which give way to a form's own save bar. */
+  html:has([data-save-bar]) [data-community-tabs] {
+    display: none;
+  }
+
+  @media (width < 64rem) {
+    html:has([data-community-tabs]):not(:has([data-save-bar])) {
+      --toast-card-bottom: 5rem;
+      scroll-padding-block-end: 5rem;
+    }
+  }
+
   code, kbd, .font-mono {
     font-variant-ligatures: none;
   }

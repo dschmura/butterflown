@@ -50,7 +50,8 @@
           <div class="<%= community_bar? ? "lg:hidden" : "md:hidden" %> max-w-4xl px-6 pt-4">
             <div class="-mx-2">
               <%= render "shared/workspace_switcher",
-                    workspace: Current.workspace, id_suffix: "-mobile", capped: true %>
+                    workspace: Current.workspace, id_suffix: "-mobile", capped: true,
+                    links: community_bar? ? community_menu_links(narrow: true) : [] %>
             </div>
           </div>
           <% if current_workspace_section == :settings %>
@@ -68,13 +69,6 @@
                     items: workspace_settings_nav_items,
                     heading: t("settings.sidebar.strip_heading.workspace") %>
             </div>
-          <% else %>
-            <div class="max-w-4xl px-6">
-              <%= render "shared/section_nav_strip",
-                    items: workspace_shell_nav_items,
-                    heading: t("workspaces.sidebar.strip_heading"),
-                    class: "lg:hidden" %>
-            </div>
           <% end %>
           <%= yield %>
         <% end %>
@@ -88,5 +82,6 @@
     <% end %>
 
     <%= render "shared/layout_tail" %>
+    <%= render "shared/community_tabs", workspace: Current.workspace if community_bar? %>
   </body>
 </html>
