@@ -135,7 +135,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       links_the_author_may_remove: "only the memory's own author's link ids, to take off; the memories show through visible_to"
     },
     "app/models/memory_resource/keeping.rb" => {
-      photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
+      photo_parts: "names the writer's own photos, to use again, on an original they can no longer see; never shows it",
       held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them",
       follow_the_original: "links the kept memory to its original; each end still shows only through visible_to"
     }
