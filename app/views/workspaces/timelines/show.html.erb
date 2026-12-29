@@ -18,7 +18,10 @@
     <%= render "workspaces/timelines/years", workspace: @workspace, timeline: @timeline, year: @year %>
     <section class="mt-10" aria-labelledby="timeline-year-heading" data-timeline-year="<%= @year || "undated" %>">
       <h2 id="timeline-year-heading" tabindex="-1" class="scroll-mt-24 rounded-md font-serif text-2xl text-text-heading focus-ring"><%= place %></h2>
-      <% if @feed.empty? %>
+      <% if @feed.empty? && @pagy.count.positive? %>
+        <p class="mt-4 text-base text-text-body"><%= t(".none_on_page") %></p>
+        <%= link_to t(".first_page"), timeline_path_to(@workspace, @year), class: quiet_link_classes(flush: true, class: "mt-2") %>
+      <% elsif @feed.empty? %>
         <p class="mt-4 text-base text-text-body"><%= @year ? t(".none_in_year") : t(".none_undated") %></p>
       <% else %>
         <% unless @year %><p class="mt-2 max-w-prose text-base text-text-body"><%= t(".undated_lede") %></p><% end %>

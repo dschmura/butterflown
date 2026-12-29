@@ -7,10 +7,10 @@ module TimelinesHelper
     workspace_timeline_path(workspace, year: year || Workspaces::TimelinesController::UNDATED, anchor: "timeline-year-heading")
   end
 
-  # What a row's link adds for a screen reader: when it happened, else when it was shared, and by whom unless its name says so.
+  # What a row's link adds for a screen reader: when it happened, else when it was shared, and by whom unless its name says so or nobody else can see it.
   def timeline_entry_context(entry, name_says_who:)
     happened = entry.description&.happened unless entry.warning.present?
-    shared_by = t("workspaces.timelines.show.shared_by", credit: credit_label(entry.memory.credit)) unless name_says_who
+    shared_by = t("workspaces.timelines.show.shared_by", credit: credit_label(entry.memory.credit)) unless name_says_who || entry.memory.visibility == "only_me"
     shared_on = l(viewer_day(entry.memory.created_at), format: :long) unless happened
 
     [ happened, shared_by, shared_on ].compact.map { ", #{it}" }.join
