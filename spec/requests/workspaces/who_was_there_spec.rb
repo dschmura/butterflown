@@ -64,6 +64,30 @@ RSpec.describe "Who was there, on a memory's form", type: :request, community_me
     expect(left).to eq([ 1, 0 ])
   end
 
+  it "leaves a mention the author made of themselves after unticking the box, when they save something else" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author).tap { it.update!(author_was_there: false) }
+    memory.resources.first.mention(by: author, person: author)
+    sign_in(author)
+
+    save_naming(memory, author_was_there: "0", title: "The regatta")
+
+    expect(memory.reload.title).to eq("The regatta")
+    expect(mentions_on(memory).count).to eq(1)
+  end
+
+  it "sends an author who types their own name to the box" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    sign_in(author)
+
+    post_memory_naming(community, others: "ana ruiz")
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(parsed_page.at_css("[data-slot='error-summary']").text).to include(I18n.t("activerecord.errors.models.memory.attributes.who_others.is_the_author", name: "Ana Ruiz"))
+  end
+
   it "takes a form opened before the box was there, with the author ticked in the list" do
     community = lakeside
     author = member_in(community)

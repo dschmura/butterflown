@@ -386,6 +386,13 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     text-wrap: balance;
   }
 
+  /* On a phone, room for a save bar held at the foot, so what the keyboard reaches scrolls clear of it. */
+  @media (width < 40rem) {
+    html:has([data-save-bar]) {
+      scroll-padding-block-end: 9rem;
+    }
+  }
+
   code, kbd, .font-mono {
     font-variant-ligatures: none;
   }
