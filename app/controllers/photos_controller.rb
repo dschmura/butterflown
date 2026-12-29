@@ -1,6 +1,8 @@
 # Your photos: every photo the signed-in person has added, across their communities, and each image. Someone
 # else's is not found, like one that doesn't exist. See /docs/developer/memories.
 class PhotosController < ApplicationController
+  include SendsPhotos
+
   # It sets no-store for HTML only; an image sets its own headers.
   skip_after_action :prevent_authenticated_html_caching, only: :show
 
@@ -34,14 +36,7 @@ class PhotosController < ApplicationController
     photo = mine.find_by(id: params[:id])
     return head :not_found unless photo&.ready_to_serve?
 
-    response.headers["Cache-Control"] = "private, no-store"
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "inline", filename: photo.image.filename.to_s)
-    response.content_type = "image/jpeg"
-    response.charset = false
-    # Streamed, not buffered, so Rack::ETag has no body to digest.
-    bytes = photo.image.download
-    self.response_body = Enumerator.new { |out| out << bytes }
+    send_photo(photo.image, filename: photo.image.filename.to_s)
   end
 
   # Whether it can go now is the photo's to say; whose it is, `mine` answers.
