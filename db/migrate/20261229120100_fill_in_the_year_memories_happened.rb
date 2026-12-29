@@ -6,7 +6,13 @@ class FillInTheYearMemoriesHappened < ActiveRecord::Migration[8.2]
   end
 
   def up
-    Dated.where.not(happened: nil).find_each { |memory| memory.update_columns(happened_year: memory.happened[/\A\d{4}/]&.to_i) }
+    dated = Dated.where.not(happened: nil)
+    dated.find_each { |memory| memory.update_columns(happened_year: memory.happened[/\A\d{4}/]&.to_i) }
+
+    # Again once the deploy's old container is gone: until then it saves dates without their year. By name, so this
+    # still runs after the job is removed.
+    job = "Memory::MatchYearsJob".safe_constantize
+    job.set(wait: 10.minutes).perform_later if job && dated.exists?
   end
 
   # The column goes with the migration before this one; the date itself is untouched.

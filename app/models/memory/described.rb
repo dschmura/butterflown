@@ -16,7 +16,7 @@ class Memory
       validate :moment_from_the_form, if: -> { @moment_from_the_form }
 
       # The year alone, not encrypted, so the database can find and order by it.
-      before_save -> { self.happened_year = Moment.year_in(happened) }, if: :will_save_change_to_happened?
+      before_save -> { self.happened_year = year_of_date }, if: :will_save_change_to_happened?
     end
 
     class_methods do
@@ -62,11 +62,18 @@ class Memory
       self.happened = @moment.to_edtf if @moment.valid?
     end
 
+    def year_matches_date? = happened_year == year_of_date
+
+    # On its own, so the memory doesn't read as edited.
+    def match_year_to_date = update_columns(happened_year: year_of_date)
+
     def reload(*)
       super.tap { @moment = @moment_from_the_form = nil }
     end
 
     private
+
+    def year_of_date = Moment.year_in(happened)
 
     def moment_from_the_form
       return if moment.valid?
