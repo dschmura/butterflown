@@ -21,4 +21,17 @@ class Photo < ApplicationRecord
   validates :place, length: { maximum: 200 }
 
   def ready_to_serve? = image.attached? && cleaned_at.present?
+
+  # Files a memory's photo has already cleaned and sealed, held by both; each goes once neither holds it. Written
+  # straight in: attaching would clean them again, and look into a sealed original.
+  def hold!(files)
+    files.each do |name, blob|
+      held = ActiveStorage::Attachment.find_by(record: self, name: name)
+      next if held&.blob_id == blob&.id
+
+      held&.purge_later
+      ActiveStorage::Attachment.insert!({ record_type: self.class.name, record_id: id, name: name, blob_id: blob.id }) if blob
+    end
+    reload
+  end
 end

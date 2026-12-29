@@ -7,7 +7,8 @@ RSpec.describe "Code smell: uploads are sealed" do
   blobs = {
     "app/models/stored_file/processing.rb#made_blobs" => "the cleaned file",
     "app/models/stored_file/processing.rb#sealed_from" => "an original, already sealed",
-    "app/controllers/direct_uploads_controller.rb#accepted_upload_json" => "a fork's own direct upload, outside StoredFile; the base allows it no type"
+    "app/controllers/direct_uploads_controller.rb#accepted_upload_json" => "a fork's own direct upload, outside StoredFile; the base allows it no type",
+    "app/models/photo.rb#hold!" => "a memory photo's own files, cleaned and sealed already"
   }
 
   names = %w[upload upload_blob upload_attachment]
@@ -54,7 +55,7 @@ RSpec.describe "Code smell: uploads are sealed" do
     next "makes upload's blob or attachment" if name.match?(/\A(build|create)_upload_(blob|attachment)!?\z/)
 
     making = name.match?(/\A(create|build|new|insert|upsert)/)
-    next "makes an attachment by hand" if making && constant.call(call.receiver)&.end_with?("Attachment")
+    next "makes an attachment by hand" if making && constant.call(call.receiver)&.end_with?("Attachment") && !exempt.key?(place)
     "makes a blob not listed here" if making && constant.call(call.receiver)&.end_with?("Blob") && !exempt.key?(place)
   end
 
@@ -133,7 +134,7 @@ RSpec.describe "Code smell: uploads are sealed" do
       smells.call(path, scanned.fetch(path), blobs.except(place)).empty?
     end
 
-    expect(stale).to eq([]), "These no longer make a blob, so take them out of `blobs` here: #{stale.join(", ")}"
+    expect(stale).to eq([]), "These no longer make a blob or an attachment, so take them out of `blobs` here: #{stale.join(", ")}"
   end
 
   [
