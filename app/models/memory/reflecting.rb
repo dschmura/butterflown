@@ -27,7 +27,7 @@ class Memory
     # For the form, which shows each saved photo.
     def own_parts
       photos = own_resources.select { |part| part.kind_photo? && part.persisted? }
-      ActiveRecord::Associations::Preloader.new(records: photos, associations: { photo_attachment: :blob }).call if photos.any?
+      ActiveRecord::Associations::Preloader.new(records: photos, associations: Photo::ON_A_MEMORY).call if photos.any?
       own_resources
     end
 

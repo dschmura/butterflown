@@ -12,6 +12,15 @@ class MemoryResource < ApplicationRecord
       belongs_to :owned_photo, class_name: "::Photo", foreign_key: :photo_id, optional: true, dependent: :destroy
     end
 
+    # The photo as its contributor keeps it. The part's own files answer only until it has a record of theirs.
+    def image = owned_photo ? owned_photo.image : photo
+
+    def image_original = owned_photo ? owned_photo.image_original : photo_original
+
+    def ready_to_serve? = kind_photo? && (owned_photo ? owned_photo.ready_to_serve? : super)
+
+    def original_bytes = owned_photo ? owned_photo.original_bytes : super
+
     def let_the_original_go!
       super
       owned_photo&.let_the_original_go!
@@ -30,7 +39,7 @@ class MemoryResource < ApplicationRecord
       own.save!(validate: false)
       own.hold!(image: photo.blob, image_original: photo_original.blob) if new_files
       update_columns(photo_id: own.id) if photo_id.nil?
-      association(:owned_photo).target = own
+      association(:owned_photo).reset
     end
   end
 end

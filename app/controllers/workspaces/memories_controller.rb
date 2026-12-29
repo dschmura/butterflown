@@ -55,6 +55,7 @@ module Workspaces
       if @memory.update(**memory_attributes, own_resources_attributes: resource_params)
         redirect_to workspace_memory_path(@workspace, @memory), notice: t(".saved")
       else
+        @memory.load_own_parts
         render :edit, status: :unprocessable_content
       end
     end
