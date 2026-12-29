@@ -11,7 +11,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     sign_in_via_form(author)
     visit workspace_path(community)
 
-    click_link I18n.t("workspaces.memories.prompt.share")
+    within("main") { click_link I18n.t("workspaces.memories.prompt.share") }
     expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words form_text("words_label"), with: "We rowed to the island before breakfast."

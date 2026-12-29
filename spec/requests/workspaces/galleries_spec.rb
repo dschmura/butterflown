@@ -148,7 +148,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
     links = [ workspace_path(community), workspace_browse_path(community) ].map do |page|
       get page
-      parsed_page.css("a[href='#{workspace_gallery_path(community)}']").size
+      parsed_page.css("main a[href='#{workspace_gallery_path(community)}']").size
     end
 
     expect(links).to eq([ 1, 1 ])
