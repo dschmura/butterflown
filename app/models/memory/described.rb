@@ -36,7 +36,7 @@ class Memory
       end
 
       # Every year they could find something by, earliest first.
-      def years_shown_to(viewer) = happening_in(1.., viewer: viewer).distinct.order(:happened_year).pluck(:happened_year)
+      def years_shown_to(viewer) = happening_in(1000.., viewer: viewer).distinct.order(:happened_year).pluck(:happened_year)
 
       private
 

@@ -17,7 +17,7 @@ module Workspaces
       @pagy, page = pagy(gallery.memories.includes(:author, workspace: :memberships), limit: 12)
       @groups = gallery.groups(page)
       @tags = (Tag.most_used_by(Current.user, community: @workspace, limit: TAGS_OFFERED) | @chosen_tags).sort_by(&:normalized_name)
-      @years_offered = gallery.years_offered | [ @years&.begin, @years&.end ].compact
+      @years_offered = (gallery.years_offered | [ @years&.begin, @years&.end ].compact).sort
       @people = policy(:person).index? ? people.sort_by { |membership| [ membership.user.full_name.downcase, membership.id ] } : []
     end
 

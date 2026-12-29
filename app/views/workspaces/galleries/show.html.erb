@@ -14,7 +14,7 @@
 
   <% if filtered || @groups.any? %>
     <%= render "workspaces/galleries/filters", workspace: @workspace, tags: @tags, people: @people, chosen_tags: @chosen_tags, person: @person,
-          years: @years, years_offered: @years_offered.sort %>
+          years: @years, years_offered: @years_offered %>
   <% end %>
 
   <% if @groups.empty? %>
