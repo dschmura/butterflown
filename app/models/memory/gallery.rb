@@ -15,15 +15,19 @@ class Memory
     # The memory's own author is settled by hiding_authors_blocked_by, which keeps an anonymous one from being told apart.
     BY_SOMEONE_BLOCKED = "memory_resources.contributor_id <> memories.author_id AND memory_resources.contributor_id IN (?)".freeze
 
-    def initialize(community, viewer:)
+    # With every one of the tags, and shared by the person or naming them, as on their own page.
+    def initialize(community, viewer:, tags: [], person: nil)
       @community = community
       @viewer = viewer
+      @tags = tags
+      @person = person
     end
 
     # The memories with a photo to show, the newest first.
     def memories
-      Memory.browse_for(@viewer).hiding_authors_blocked_by(@viewer).where(workspace: @community, id: photos.select(:memory_id))
-        .order(created_at: :desc, id: :desc)
+      found = Memory.browse_for(@viewer, tags: @tags).hiding_authors_blocked_by(@viewer).where(workspace: @community, id: photos.select(:memory_id))
+      found = found.where(id: Memory.featuring(@person, viewer: @viewer).select(:id)) if @person
+      found.order(created_at: :desc, id: :desc)
     end
 
     # One page of them, each with its photos in their author's order, then those on its reflections.

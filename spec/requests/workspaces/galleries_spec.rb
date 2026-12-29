@@ -98,7 +98,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     sign_in(viewer)
 
     expect(photos_shown(community)).to eq(memory.id => [ "The gate" ])
-    expect(response.body).not_to match(/okafor/i)
+    expect(parsed_page.at_css("[data-gallery-memory]").to_html).not_to match(/okafor/i)
   end
 
   it "shows no photo behind a content warning, its own or one its writer gave beside it" do
@@ -155,5 +155,76 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     3.times { memory_with("Three", "Four", "Five", community: community, author: author) }
 
     expect(selects_for(workspace_gallery_path(community))).to eq(few)
+  end
+
+  describe "filtered" do
+    it "shows only photos of memories with every tag asked for, and says which, each with a way off" do
+      community = lakeside
+      author = member_in(community)
+      both, one = Array.new(2) { memory_with("A photo", community: community, author: author) }
+      [ both, one ].each { it.tag_with("1998", by: author) }
+      both.tag_with("Regatta", by: author)
+      year, regatta = tag_named(community, "1998").id, tag_named(community, "Regatta").id
+      sign_in(member_in(community))
+
+      expect(photos_shown(community, tag: [ year ]).keys).to eq([ one.id, both.id ])
+      expect(photos_shown(community, tag: [ year, regatta ]).keys).to eq([ both.id ])
+      ways_off = parsed_page.css("[data-gallery-chosen] a").map { it["href"] }
+      expect(ways_off).to eq([ workspace_gallery_path(community, tag: [ regatta ]), workspace_gallery_path(community, tag: [ year ]), workspace_gallery_path(community) ])
+      expect(parsed_page.css("[data-gallery-filters] input[type='checkbox'][checked]").map { it["value"].to_i }).to contain_exactly(year, regatta)
+    end
+
+    it "shows a person's memories and those naming them, never one they shared anonymously" do
+      community = lakeside
+      ana, ben = person_in(community, "Ana", "Ruiz"), person_in(community, "Ben", "Okafor")
+      hers = memory_with("By her", community: community, author: ana)
+      memory_with("By him", community: community, author: ben)
+      photo_on(community_memory(community, ana, anonymous: true), by: ana, alt_text: "By nobody")
+      sign_in(member_in(community))
+
+      expect(photos_shown(community, person: membership_of(ana, community).id)).to eq(hers.id => [ "By her" ])
+      expect(parsed_page.at_css("[data-gallery-chosen]").text).to include("Ana Ruiz")
+    end
+
+    it "reads the same across a block as for someone with no photos" do
+      community = lakeside
+      ana, viewer = person_in(community, "Ana", "Ruiz"), member_in(community)
+      memory_with("By her", community: community, author: ana)
+      Block.create!(workspace: community, blocker: ana, blocked: viewer)
+      sign_in(viewer)
+
+      expect(photos_shown(community, person: membership_of(ana, community).id)).to eq({})
+      expect(parsed_page.text).to include(I18n.t("workspaces.galleries.show.none_match"))
+    end
+
+    it "answers a tag they don't know and a person who isn't here as not found" do
+      community = lakeside
+      author = member_in(community)
+      memory_with("Mine", community: community, author: author).tap { it.tag_with("Secret", by: author) }.update!(visibility: "only_me")
+      elsewhere = lakeside(name: "Harbor Camp")
+      stranger = membership_of(member_in(elsewhere), elsewhere)
+      sign_in(member_in(community))
+
+      answers = [ { tag: tag_named(community, "Secret").id }, { tag: 0 }, { person: stranger.id }, { person: 0 } ].map do |asked|
+        get workspace_gallery_path(community, **asked)
+        [ response.status, flash[:alert] ]
+      end
+
+      expect(answers.uniq).to eq([ [ 302, I18n.t("errors.not_found") ] ])
+    end
+
+    it "offers a guest no people, and refuses a person asked for by address" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author, visible_to_guests: true)
+      photo_on(memory, by: author)
+      sign_in(member_in(community, :viewer))
+
+      photos_shown(community)
+      expect(parsed_page.css("[data-gallery-filters] input[name='person']")).to be_empty
+
+      get workspace_gallery_path(community, person: membership_of(author, community).id)
+      expect_refused_on_community_page(community)
+    end
   end
 end
