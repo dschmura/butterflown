@@ -182,4 +182,27 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
       expect_aaa_in_both_themes
     end
   end
+
+  it "moves a photo to first in one go, after the cover, and stays on it" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", "The shore", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(4, "move_first")
+    expect(photos_on_the_form).to eq([ "The shore", "The pier", "The dock", "The lake" ])
+    expect(page).to have_css("[role=status]", text: step_text("moved", number: 1, total: 4), visible: :all)
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
+    from_the_menu_of(3, "use_cover")
+    from_the_menu_of(4, "move_first")
+    expect(photos_on_the_form).to eq([ "The dock", "The lake", "The shore", "The pier" ])
+    click_button step_text("more", number: 2)
+    expect(find("[role='menuitem']", text: step_text("move_first"))["aria-disabled"]).to eq("true")
+    page.driver.browser.keyboard.type(:escape)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
+    expect(order_on_the_page).to eq([ "The dock", "The lake", "The shore", "The pier" ])
+  end
 end

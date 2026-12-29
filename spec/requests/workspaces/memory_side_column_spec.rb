@@ -108,6 +108,23 @@ RSpec.describe "The side column on a memory's page", type: :request, community_m
     expect(side.css("[data-memory-audience] a")).to be_empty
   end
 
+  it "tells its author nobody else sees it while the admins have it hidden, and only while they do" do
+    community = lakeside
+    author = member_in(community)
+    admin = member_in(community, :admin)
+    memory = community_memory(community, author)
+    flag = flag_on(memory, by: member_in(community))
+    line = -> { get(workspace_memory_path(community, memory)).then { side.at_css("[data-memory-audience] p").text } }
+    sign_in(author)
+    shared = I18n.t("workspaces.memories.side.audience_community_yours", community: community.name)
+
+    expect(line.call).to eq(shared)
+    flag.hide_now!(by: admin)
+    expect(line.call).to eq(I18n.t("workspaces.memories.side.audience_hidden"))
+    flag.resolve!("kept", by: admin)
+    expect(line.call).to eq(shared)
+  end
+
   it "leaves when and where behind a content warning" do
     community = lakeside
     memory = carnival_in(community, member_in(community))

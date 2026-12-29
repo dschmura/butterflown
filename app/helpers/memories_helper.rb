@@ -48,6 +48,8 @@ module MemoriesHelper
   # Who sees it, for whoever is reading. A name in it lets that person see it too, once it is shared.
   def memory_audience_line(memory)
     yours = memory.author_id == Current.user&.id
+    return t("workspaces.memories.side.audience_hidden") if yours && Flag.holding(memory).exists?
+
     case memory.visibility
     when "only_me" then t("workspaces.memories.side.audience_only_me")
     when "specific_people" then yours ? t("workspaces.memories.side.audience_yours") : t("workspaces.memories.side.audience_theirs")

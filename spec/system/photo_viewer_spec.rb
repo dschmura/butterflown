@@ -105,4 +105,17 @@ RSpec.describe "Looking at a memory's photos", :photos, type: :system, community
     expect(page).to have_css("[data-photo-grid]")
     expect(page).to have_no_css("dialog[open]")
   end
+
+  it "says each photo's description with its place, as it is stepped to" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with_photos(community, author, "The pier", "The dock")
+    sign_in_via_form(member_in(community))
+    visit workspace_memory_path(community, memory)
+    open_photo(1, 2, "The pier")
+
+    click_button viewer_text("next")
+
+    expect(page).to have_css("dialog[open] [role=status]", text: /#{viewer_text("position", number: 2, total: 2)}\s*The dock/, visible: :all)
+  end
 end
