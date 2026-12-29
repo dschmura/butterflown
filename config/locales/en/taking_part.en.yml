@@ -43,10 +43,10 @@ en:
           title: "Change your reflection · %{community}"
           heading: "Change your reflection"
           delete_heading: "Delete your reflection"
-          delete_lede: "Your words and the photos you added go, with the comments under them."
+          delete_lede: "Your words go, with the comments under them. Any photos you added come off the memory and stay in Your photos."
           delete: "Delete reflection"
           delete_title: "Delete your reflection?"
-          delete_warning: "It goes at once, for everyone, with its photos and comments. This can’t be undone."
+          delete_warning: "It goes at once, for everyone, with its photos and comments. This can’t be undone. The photos stay in Your photos, where only you see them."
         create:
           saved: "Your reflection is shared with everyone who can see this memory."
         update:

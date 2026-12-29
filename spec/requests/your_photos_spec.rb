@@ -55,6 +55,20 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     expect(card(photo).css("a")).to be_empty
   end
 
+  it "keeps a photo taken off its memory, or whose memory is gone, in no memory" do
+    community = lakeside
+    me = member_in(community)
+    taken_off = photo_on(community_memory(community, me), by: me).tap(&:destroy!).owned_photo
+    memory_gone = photo_in(community, by: me).tap { |photo| photo.parts.sole.memory.destroy! }
+    sign_in(me)
+
+    get photos_path
+
+    expect([ taken_off, memory_gone ].map { |photo| card(photo).text.squish }).to all(include(I18n.t("photos.index.unused")))
+    expect(card(taken_off).text).not_to include(I18n.t("photos.index.out_of_sight"))
+    expect(get(photo_path(taken_off)).then { response.status }).to eq(200)
+  end
+
   it "opens nothing in a community they came back to until they finish its joining steps" do
     community = lakeside
     me = member_in(community)

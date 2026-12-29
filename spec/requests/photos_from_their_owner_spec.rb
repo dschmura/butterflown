@@ -13,7 +13,9 @@ RSpec.describe "A memory's photo, from its contributor's own record", :photos, t
 
   # As one added while a deploy was switching over: no record until it is next saved.
   def without_a_record(part)
-    part.owned_photo.tap { part.update_columns(photo_id: nil) }.destroy!
+    own = part.photo_id
+    part.update_columns(photo_id: nil)
+    Photo.find(own).destroy!
     part
   end
 

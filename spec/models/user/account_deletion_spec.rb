@@ -194,6 +194,20 @@ RSpec.describe User, type: :model do
   end
 
   describe "#complete_deletion!" do
+    it "deletes their photos that no memory has, and leaves one they shared, without its original", :photos, community_members: true do
+      community = create(:workspace, max_members: 20)
+      person = member_in(community)
+      shared = photo_on(memory_of(person, community, "community"), by: person).owned_photo
+      private_one = photo_on(memory_of(person, community, "only_me"), by: person).owned_photo
+      loose = photo_on(memory_of(person, community, "community"), by: person).tap(&:destroy!).owned_photo
+
+      delete_after_the_hold(person)
+
+      expect(Photo.where(id: [ shared, private_one, loose ])).to eq([ shared ])
+      expect(shared.reload.image).to be_attached
+      expect(shared.image_original).not_to be_attached
+    end
+
     it "still completes for an account an operator suspended during the hold" do
       community = create(:workspace, max_members: 20)
       other_community = create(:workspace, max_members: 20)

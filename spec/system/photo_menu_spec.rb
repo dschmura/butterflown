@@ -80,7 +80,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     describe_photo(4, "The shore")
 
     from_the_menu_of(1, "remove_one")
-    expect(page).to have_text(step_text("removed_one"))
+    expect(page).to have_text("#{step_text("removed_one")} #{step_text("removed_stay")}")
     expect(page).to have_button(undo_removing, focused: true)
     expect_aaa_in_both_themes
     all("[data-photo-face]").last.click

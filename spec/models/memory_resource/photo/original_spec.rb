@@ -273,7 +273,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
   end
 
   describe "letting it go" do
-    it "goes with the photo" do
+    it "stays its owner's when the photo comes off the memory" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -283,10 +283,10 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { photo.destroy! }
 
-      expect(gone?(original)).to be(true)
+      expect(gone?(original)).to be(false)
     end
 
-    it "goes with the 90-day purge of a deleted memory, row and file" do
+    it "stays its owner's after the 90-day purge of a deleted memory, row and file" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -296,7 +296,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { Memory.purge_deleted }
 
-      expect(gone?(original)).to be(true)
+      expect(gone?(original)).to be(false)
     end
 
     it "stays whole, row and file, when the purge rolls back" do
@@ -319,7 +319,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
       expect(MemoryResource.find(original.record_id).photo_original).to be_attached
     end
 
-    it "goes with the purge of a private memory its author left behind, row and file" do
+    it "stays its owner's after the purge of a private memory they left behind, row and file" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
 
@@ -329,7 +329,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { Memory.purge_left_behind(now: 91.days.from_now) }
 
-      expect(gone?(original)).to be(true)
+      expect(gone?(original)).to be(false)
     end
 
     it "goes when its contributor's account is deleted, row and file, while the cleaned photo stays, credited" do
