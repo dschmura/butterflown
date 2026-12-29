@@ -82,6 +82,64 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     expect(card(photo).text).not_to include("The regatta")
   end
 
+  def picture(name, bytes = jpeg_with_location) = Rack::Test::UploadedFile.new(StringIO.new(bytes), "image/jpeg", original_filename: name)
+
+  it "adds photos to the person's own, in no memory" do
+    me = create(:user)
+    sign_in(me)
+
+    post photos_path, params: { photos: [ picture("boat.jpg"), picture("dock.jpg") ] }
+
+    expect(response).to redirect_to(photos_path)
+    expect(flash[:notice]).to eq(I18n.t("photos.create.added", count: 2))
+    expect(get(photos_path).then { parsed_page.css("[data-photo]").size }).to eq(2)
+    expect(me.photos.in_no_memory.count).to eq(2)
+  end
+
+  it "names a photo it refuses, and why, beside those it added" do
+    me = create(:user)
+    sign_in(me)
+
+    post photos_path, params: { photos: [ picture("boat.jpg"), picture("notes.jpg", "not a picture") ] }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    said = parsed_page.at_css("[data-photos-refused]").text.squish
+    expect(said).to include(I18n.t("photos.create.added", count: 1), I18n.t("photos.add.not_added", count: 1), "“notes.jpg”: The photo")
+    expect(me.photos.count).to eq(1)
+  end
+
+  it "takes uploads only: nothing chosen, or the id of a stored file, adds nothing" do
+    me = create(:user)
+    stored = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(jpeg_with_location), filename: "theirs.jpg", content_type: "image/jpeg")
+    sign_in(me)
+
+    [ {}, { photos: "" }, { photos: [ stored.signed_id ] } ].each do |sent|
+      post photos_path, params: sent
+      expect(flash[:alert]).to eq(I18n.t("photos.create.none_chosen"))
+    end
+
+    expect(Photo.count).to eq(0)
+  end
+
+  it "keeps adding to a sensible number an hour" do
+    sign_in(create(:user))
+    with_real_rate_limits
+    PhotosController::UPLOADS_AN_HOUR.times { post photos_path }
+
+    post photos_path, params: { photos: [ picture("boat.jpg") ] }
+
+    expect(response).to redirect_to(photos_path)
+    expect(flash[:alert]).to eq(I18n.t("photos.create.rate_limited"))
+    expect(Photo.count).to eq(0)
+  end
+
+  it "asks someone signed out to sign in before adding" do
+    post photos_path, params: { photos: [ picture("boat.jpg") ] }
+
+    expect(response).to redirect_to(new_session_url)
+    expect(Photo.count).to eq(0)
+  end
+
   it "says how much of the allowance photos in no memory take up" do
     community = lakeside
     me = member_in(community)

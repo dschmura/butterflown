@@ -50,4 +50,22 @@ RSpec.describe "Your photos", :photos, type: :system, community_members: true, t
     expect(page).to have_css("[data-photo]", count: 1)
     expect(page).to have_no_css("img[alt='Boat 1']")
   end
+
+  it "adds photos, and puts the keyboard on what was refused" do
+    folder = Dir.mktmpdir
+    good, bad = { "boat.jpg" => jpeg_with_location, "notes.jpg" => "not a picture" }.map { |name, bytes| File.join(folder, name).tap { |path| File.binwrite(path, bytes) } }
+    signed_in_with_photos(1)
+    visit photos_path
+
+    attach_file I18n.t("photos.add.label"), [ good ]
+    click_button I18n.t("photos.add.button")
+    expect(page).to have_text(I18n.t("photos.create.added", count: 1))
+    expect(page).to have_css("[data-photo]", count: 2)
+    expect_aaa_in_both_themes
+
+    attach_file I18n.t("photos.add.label"), [ bad ]
+    click_button I18n.t("photos.add.button")
+    expect(page).to have_css("[data-photos-refused]:focus", text: "notes.jpg")
+    expect_aaa_in_both_themes
+  end
 end

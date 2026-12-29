@@ -149,6 +149,7 @@ en:
           attributes:
             base:
               all_there_is_in_a_memory: "That photo is all you have in one of its memories, so it wasn’t deleted. Add something else to the memory, or delete the memory first."
+              no_room: "There isn’t room for it. Photos that aren’t in a memory can take up to %{total}, so delete some first."
               in_a_memory_that_cannot_change: "That photo is in a memory that can’t be changed right now, so it wasn’t deleted. It’s still in all its memories."
             image:
               # A photo's refusal names the photo itself, as it does on a memory.

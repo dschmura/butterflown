@@ -340,6 +340,25 @@ en:
       your_photos: "Your photos"
 
   photos:
+    add:
+      adding: "Adding…"
+      button: "Add photos"
+      heading: "Add photos"
+      hint: "Up to %{limit} at a time, each under %{size}. Only you see them until you use them in a memory."
+      label: "Choose photos"
+      left_out:
+        one: "1 more than the %{limit} that can be added at a time. Choose it again to add it."
+        other: "%{count} more than the %{limit} that can be added at a time. Choose them again to add them."
+      not_added:
+        one: "1 photo wasn’t added:"
+        other: "%{count} photos weren’t added:"
+      refused: "“%{name}”: %{reason}"
+    create:
+      added:
+        one: "1 photo added."
+        other: "%{count} photos added."
+      none_chosen: "Choose at least one photo to add."
+      rate_limited: "That’s a lot of photos in an hour. Wait a while, then add the rest."
     delete:
       button: "Delete photo"
       confirm: "Delete for good"
@@ -357,7 +376,7 @@ en:
       allowance_used: "Photos that aren’t in a memory take up %{used} of your %{total}."
       heading: "Your photos"
       lede: "Every photo you’ve added, in any of your communities. A photo stays here until you delete it, even if you take it off a memory or delete the memory. Only you see this page. Other people see a photo only in a memory they can open."
-      none: "No photos yet. Any photo you add to a memory shows here too."
+      none: "No photos yet. Any photo you add here or to a memory shows on this page."
       out_of_sight: "In a memory you can’t open now."
       unused: "Not in a memory."
       untitled: "A memory from %{date}"
