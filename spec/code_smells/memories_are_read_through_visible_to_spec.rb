@@ -30,6 +30,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory_resource/photo.rb" => "only opens the MemoryResource namespace; cleans a photo's upload",
     "app/models/concerns/cleans_photo_upload.rb" => "only names the cleaning and sealing kept in the MemoryResource namespace; reads no memory",
     "app/models/photo/places.rb" => "counts the parts a person's own photos are on, reads them through MemoryResource.visible_to, and memories' titles through describe_for",
+    "app/models/photo/deletion.rb" => "takes its owner's photo off the memories it is on, for their delete; never shows one",
     "app/models/photo.rb" => "only names the size limit and sealing kept in the MemoryResource namespace; reads no memory",
     "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",

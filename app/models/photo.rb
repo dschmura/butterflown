@@ -1,6 +1,7 @@
 # A person's photo, theirs across every community, whether or not a memory uses it. See /docs/developer/memories.
 class Photo < ApplicationRecord
   include CleansPhotoUpload
+  include Deletion
 
   # What to read before showing several of a memory's, so each isn't asked for on its own.
   ON_A_MEMORY = { owned_photo: :image_attachment }.freeze

@@ -1,0 +1,15 @@
+<%# locals: (photo:, places:, described:) -%>
+<%# Deleting is for good, so it asks once, naming the memories the photo comes off. -%>
+<div class="pt-2" data-controller="modal">
+  <button type="button" class="<%= danger_link_classes %>" data-action="click->modal#open">
+    <%= t("photos.delete.button") %><span class="sr-only"> <%= described %></span>
+  </button>
+  <%= render "shared/confirm_dialog",
+        title: t("photos.delete.title"),
+        message: photo_delete_message(photo, places),
+        confirm_text: t("photos.delete.confirm"),
+        confirm_url: photo_path(photo),
+        confirm_method: :delete,
+        variant: :danger,
+        id: "delete-photo-#{photo.id}" %>
+</div>

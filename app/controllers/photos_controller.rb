@@ -23,6 +23,17 @@ class PhotosController < ApplicationController
     self.response_body = Enumerator.new { |out| out << bytes }
   end
 
+  # Whether it can go now is the photo's to say; whose it is, `mine` answers.
+  def destroy
+    photo = mine.find(params[:id])
+    if photo.delete_for_good
+      redirect_to photos_path, notice: t(".deleted"), status: :see_other
+    else
+      refusal = photo.errors.full_messages.to_sentence
+      redirect_to photos_path, status: :see_other, alert: refusal
+    end
+  end
+
   private
 
   def mine = Current.user.photos
