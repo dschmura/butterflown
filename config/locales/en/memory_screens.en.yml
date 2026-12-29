@@ -56,8 +56,7 @@ en:
         deleted: "Your memory is deleted. It's gone from everyone's view now, and gone for good after 90 days."
       edit:
         delete: "Delete this memory"
-        delete_heading: "Delete it"
-        delete_lede: "You can delete it whenever you like; you’ll be asked to confirm first."
+        delete_short: "Delete"
         delete_title: "Delete this memory?"
         delete_warning: "It goes away for everyone now, reflections and comments on it too, and it’s gone for good after 90 days. To share it with fewer people instead, change who can see it above."
         heading: "Change your memory"
