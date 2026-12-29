@@ -15,9 +15,9 @@ RSpec.describe "Post-navigation focus management", type: :system do
     user = create(:user)
     sign_in_via_cookie(user)
     visit workspace_path(user.personal_workspace)
-    click_link I18n.t("workspaces.sidebar.settings")
+    within("[data-community-nav]") { click_link I18n.t("workspaces.memories.index.gallery") }
 
-    expect(page).to have_current_path(edit_workspace_path(user.personal_workspace))
+    expect(page).to have_current_path(workspace_gallery_path(user.personal_workspace))
     expect(page).to have_css("#main-content:focus")
   end
 

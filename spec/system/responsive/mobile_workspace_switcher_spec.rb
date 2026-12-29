@@ -104,7 +104,7 @@ RSpec.describe "Mobile workspace switcher — content column", type: :system, js
     visit workspaces_path
     index = measure.call("main h1")
     visit workspace_path(second_workspace)
-    workspace = measure.call("nav[aria-labelledby='section-nav-strip-heading'] a")
+    workspace = measure.call("main h1")
 
     expect(index["avatar_left"]).to eq(index["reference_left"])
     expect(workspace["avatar_left"]).to eq(workspace["reference_left"])

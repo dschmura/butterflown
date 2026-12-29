@@ -9,6 +9,10 @@
 
   <body class="min-h-dvh flex flex-col bg-surface text-text-heading">
     <%= render "shared/skip_link" %>
+    <%# A community's tabs come after everything on the page, so they have a skip link of their own. %>
+    <% if community_bar? %>
+      <a href="#community-tabs" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface-raised focus:p-4 focus:text-interactive focus:underline lg:hidden"><%= t("workspaces.sidebar.skip_to_pages") %></a>
+    <% end %>
 
     <%= render "shared/header" %>
     <%= render "shared/email_verification_banner" %>
@@ -18,24 +22,15 @@
 
     <% if Current.workspace %>
       <div class="flex-1 flex flex-col md:flex-row">
-        <%# Desktop sidebar — hidden below md where the section_nav_strip
-            inside <main> surfaces the same items instead. %>
-        <div class="hidden md:flex shrink-0">
-          <%= render "shared/workspace_sidebar",
-                current_workspace: Current.workspace %>
-        </div>
+        <%# The settings' sidebar; from md up. A community's other pages have the header's bar instead, from lg up. %>
+        <% unless community_bar? || still_joining? %>
+          <div class="hidden md:flex shrink-0">
+            <%= render "shared/workspace_sidebar",
+                  current_workspace: Current.workspace %>
+          </div>
+        <% end %>
 
-        <%# Personal: desaturated. Org with a chosen hue: its Workspace::Accent shades; with none, nothing,
-            so the brand's --primary-* shows (#1867). A hash keeps the conditional out of <main>. %>
-        <% main_context_attrs =
-             if Current.workspace.personal?
-               { data: { workspace_kind: "personal" } }
-             elsif (ws_hue = Current.workspace.identity.custom_hue)
-               { data: { workspace_branded: "" }, style: Workspace::Accent.for(ws_hue).style }
-             else
-               {}
-             end %>
-        <%= tag.main id: "main-content", tabindex: "-1", class: "flex-1 min-w-0", **main_context_attrs do %>
+        <%= tag.main id: "main-content", tabindex: "-1", class: "flex-1 min-w-0", **community_accent_attributes do %>
           <%# The section nav and page content share one left-aligned max-w-4xl
               column (px-6) so they line up on a single left edge next to the
               sidebar (widths vary — 4xl lists, 2xl forms — but the left edge is
@@ -56,10 +51,11 @@
               padding under the rule, and -mx-2 so that padding bleeds outward
               and the avatar lands on the same edge as the tab pills. -%>
           <%= render "shared/undo_notice", undo: flash[:undo] if flash[:undo].is_a?(Hash) %>
-          <div class="md:hidden max-w-4xl px-6 pt-4">
+          <div class="<%= community_bar? ? "lg:hidden" : "md:hidden" %> max-w-4xl px-6 pt-4">
             <div class="-mx-2">
               <%= render "shared/workspace_switcher",
-                    workspace: Current.workspace, id_suffix: "-mobile", capped: true %>
+                    workspace: Current.workspace, id_suffix: "-mobile", capped: true,
+                    links: community_bar? ? community_menu_links(narrow: true) : [] %>
             </div>
           </div>
           <% if current_workspace_section == :settings %>
@@ -77,12 +73,6 @@
                     items: workspace_settings_nav_items,
                     heading: t("settings.sidebar.strip_heading.workspace") %>
             </div>
-          <% else %>
-            <div class="max-w-4xl px-6">
-              <%= render "shared/section_nav_strip",
-                    items: workspace_shell_nav_items,
-                    heading: t("workspaces.sidebar.strip_heading") %>
-            </div>
           <% end %>
           <%= yield %>
         <% end %>
@@ -96,5 +86,6 @@
     <% end %>
 
     <%= render "shared/layout_tail" %>
+    <%= render "shared/community_tabs", workspace: Current.workspace if community_bar? %>
   </body>
 </html>
