@@ -12,6 +12,9 @@
   <% if @timeline.empty? %>
     <div class="mt-10"><%= render "shared/empty_state", message: t(".empty") %></div>
   <% else %>
+    <% if timeline_overview?(@timeline) %>
+      <%= render "workspaces/timelines/overview", workspace: @workspace, timeline: @timeline, year: @year %>
+    <% end %>
     <%= render "workspaces/timelines/years", workspace: @workspace, timeline: @timeline, year: @year %>
     <section class="mt-10" aria-labelledby="timeline-year-heading" data-timeline-year="<%= @year || "undated" %>">
       <h2 id="timeline-year-heading" class="font-serif text-2xl text-text-heading"><%= place %></h2>
