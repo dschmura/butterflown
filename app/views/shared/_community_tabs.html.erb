@@ -9,8 +9,8 @@
       <% if share && index == (items.size / 2.0).ceil %>
         <li class="flex items-center px-1">
           <%= tag.div(**community_accent_attributes) do %>
-            <%= link_to new_workspace_memory_path(workspace), class: "btn-primary btn-touch-target px-0" do %>
-              <%= icon :plus, size: :lg %><span class="sr-only"><%= t("workspaces.memories.prompt.share") %></span>
+            <%= link_to new_workspace_memory_path(workspace), class: "btn-primary min-h-12 flex-col gap-0 px-2 text-xs" do %>
+              <%= icon :plus, size: :lg %><span class="sr-only"><%= t("workspaces.memories.prompt.share") %></span><span aria-hidden="true"><%= t("workspaces.memories.prompt.share_short") %></span>
             <% end %>
           <% end %>
         </li>

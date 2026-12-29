@@ -40,7 +40,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     dismiss_cookie_banner
 
     tabs = all("[data-community-tabs] a").map { |link| link.text.strip }
-    expect(tabs).to eq([ "Memories", "Timeline", "Share a memory", "Gallery", "People" ])
+    expect(tabs).to eq([ "Memories", "Timeline", "Share a memory\nShare", "Gallery", "People" ])
     expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
     expect(page.evaluate_script("Math.round(document.querySelector('[data-community-tabs]').getBoundingClientRect().bottom) === innerHeight")).to be(true)
     expect_aaa_in_both_themes(include: "[data-community-tabs]")
@@ -55,6 +55,22 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_current_path(workspace_moderation_path(community))
     click_button "Lakeside School"
     expect(page).to have_css("#workspace-switcher-menu-mobile a[aria-current='page']", text: "Moderation")
+  end
+
+  it "leaves the way back to the tabs on a phone, so a page starts with its name" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit workspace_timeline_path(community)
+    expect(page).to have_css("nav[aria-label='#{I18n.t("ui.breadcrumb.label")}']")
+
+    cdp_resize(390, 844)
+
+    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_browse_path(community) ].each do |path|
+      visit path
+      expect(page).to have_css("[data-community-tabs]")
+      expect(page).to have_css("main h1")
+      expect(page).to have_no_css("nav[aria-label='#{I18n.t("ui.breadcrumb.label")}']")
+    end
   end
 
   it "gives way to the save bar while someone writes on a phone, and leaves a very short screen to the page" do
