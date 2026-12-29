@@ -13,7 +13,8 @@ class MemoryPhotosController < ApplicationController
 
     response.headers["Cache-Control"] = "private, no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "inline", filename: resource.image.filename.to_s)
+    # The file's own name could say who uploaded it, and an anonymous author must stay unnamed.
+    response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "inline", filename: "photo.jpg")
     response.content_type = "image/jpeg"
     response.charset = false
     # Streamed, not buffered, so Rack::ETag has no body to digest: a photo carries no validator a cache could keep.

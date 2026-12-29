@@ -23,7 +23,7 @@ class Photo < ApplicationRecord
 
     # Never says which memory, or why: one they can't open now could be another person's to explain.
     def reason_to_stay(used)
-      return :in_a_memory_that_cannot_change unless used.all? { |part| changeable_by_owner?(part) }
+      return :in_a_memory_that_cannot_change unless used.all? { |part| deletable_by_owner?(part) }
 
       :all_there_is_in_a_memory if used.any? { |part| all_its_author_has?(part) }
     end

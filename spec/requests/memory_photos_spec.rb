@@ -33,6 +33,19 @@ RSpec.describe "Memory photos", :photos, type: :request, community_members: true
     expect(embedded_location?(response.body)).to be(false)
   end
 
+  it "never sends the name of the file an anonymous author uploaded" do
+    community = create(:workspace, max_members: 20, anonymous_posting: true)
+    author = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community", anonymous: true)
+    photo = photo_on(memory, by: author, filename: "ana-ruiz-graduation.jpg")
+    sign_in(member_in(community))
+
+    get memory_photo_path(photo)
+
+    expect(response.headers["Content-Disposition"]).to include("photo.jpg")
+    expect(response.headers.to_h.to_s).not_to include("ana-ruiz")
+  end
+
   describe "every hard filter, on a URL that worked a moment before" do
     it "takes a block by the author" do
       community = create(:workspace, max_members: 20)
