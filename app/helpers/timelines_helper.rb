@@ -4,6 +4,9 @@ module TimelinesHelper
 
   def timeline_path_to(workspace, year) = workspace_timeline_path(workspace, year: year || Workspaces::TimelinesController::UNDATED)
 
+  # Two years or fewer have no shape to show.
+  def timeline_overview?(timeline) = timeline.years.size > 2
+
   # The nearest years with memories in them, either side of the one shown; those with no date come last.
   def timeline_neighbours(timeline, year)
     return [ timeline.years.keys.last, nil ] if year.nil?

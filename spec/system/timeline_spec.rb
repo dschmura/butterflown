@@ -7,6 +7,7 @@ RSpec.describe "A community's timeline", type: :system, community_members: true,
     carnival(community, author)
     community_memory(community, author, title: "The spring regatta").update!(happened: "1995-05")
     community_memory(community, author, title: "Dinner on the hill")
+    community_memory(community, author, title: "Snow in the yard").update!(happened: "2001")
     sign_in_via_form(member_in(community))
     visit workspace_path(community)
 

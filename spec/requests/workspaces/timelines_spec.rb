@@ -79,6 +79,23 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(neighbours.call("undated")).to eq([ "Earlier: 1995" ])
   end
 
+  it "draws a bar for each year, in its place among the empty ones, once there are more than two" do
+    community = lakeside
+    author = member_in(community)
+    %w[1984 1987 1987].each { happened(community, author, it) }
+    sign_in(member_in(community))
+    shown(community)
+    expect(parsed_page.css("[data-timeline-overview]")).to be_empty
+
+    happened(community, author, "1993")
+    shown(community, year: "1987")
+
+    bars = parsed_page.css("[data-timeline-overview] a")
+    expect(bars.map { it["href"] }).to eq([ 1984, 1987, 1993 ].map { |year| workspace_timeline_path(community, year: year) })
+    expect(bars.map { |bar| bar.css("rect").last.then { [ it["x"], it["height"] ] } }).to eq([ %w[1 50], %w[31 100], %w[91 50] ])
+    expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
+  end
+
   it "says when there is nothing, and opens at the first year when asked for what isn't one" do
     community = lakeside
     sign_in(member_in(community))
