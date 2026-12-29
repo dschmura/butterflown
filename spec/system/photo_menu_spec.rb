@@ -66,6 +66,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
 
     expect(page).to have_button(step_text("no_cover"), focused: true)
     expect_aaa_in_both_themes
+    click_button step_text("done")
     click_button form_text("audience_line.save_changes")
     expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
   end

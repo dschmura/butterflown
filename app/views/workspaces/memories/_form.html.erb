@@ -172,7 +172,7 @@
   </div>
 
   <%# No box of its own on a phone, where the bar sticks to the foot of the form and Delete stays under it. %>
-  <div class="contents sm:flex sm:items-start sm:justify-between sm:gap-4 sm:border-t sm:border-border sm:pt-6">
+  <div class="contents sm:flex sm:items-start sm:justify-between sm:gap-4 sm:border-t sm:border-border sm:pt-6 group-has-[[data-mode=one]]/form:hidden!">
     <div data-save-bar class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:not([type=submit]):focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 mt-8 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
                 sm:static sm:mx-0 sm:mt-0 sm:flex-1 sm:border-0 sm:bg-transparent sm:p-0">
       <%= f.submit t("workspaces.memories.form.save"), data: { memory_audience_target: "save" } %>

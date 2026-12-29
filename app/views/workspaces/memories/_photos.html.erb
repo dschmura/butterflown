@@ -14,9 +14,7 @@
   </div>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="stepping" hidden>
     <p class="basis-full text-base font-medium text-text-heading sm:me-auto sm:basis-auto" data-photo-steps-target="position"></p>
-    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
-    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#next"><%= t("workspaces.memories.form.photo_steps.next") %></button>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.all") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface-raised px-4 py-2" data-photo-steps-target="removed" hidden>
@@ -59,11 +57,18 @@
     <% end %>
   </div>
   </div>
+  <%# Where the open photo's fields end. The form's own buttons stay away until it is done: they send the whole memory. %>
+  <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="finish" hidden>
+    <button type="button" class="btn-primary" aria-describedby="photo-done-hint" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#next"><%= t("workspaces.memories.form.photo_steps.next") %></button>
+    <p id="photo-done-hint" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.photo_steps.done_hint") %></p>
+  </div>
   <%= render "workspaces/memories/photo_dating" %>
   <template data-memory-form-target="photoTemplate">
     <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: owner.new_part("photo"), index: "NEW_PHOTO", number: "NEW_NUMBER", removable: true, block: block, arranged: arranged %>
   </template>
-  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 group-has-[[data-mode=one]]/form:hidden!">
     <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="addPhotos"
             data-action="memory-form#choosePhotos" hidden><%= t("workspaces.memories.form.add_photos") %></button>
     <% if photos_to_choose_from? %>

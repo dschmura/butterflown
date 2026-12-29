@@ -105,6 +105,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect_aaa_in_both_themes
     fill_in form_text("alt_label"), with: "The dock"
     expect(page).to have_no_text(form_text("alt_missing"))
+    click_button step_text("done")
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved"))

@@ -6,7 +6,7 @@ const TICKS_FROM = 4
 // The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
 // those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "describe", "count", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
+  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
   static values = { words: Object }
 
   connect() {
@@ -44,11 +44,13 @@ export default class extends Controller {
     this.step(1)
   }
 
-  // Enter would send the form with the rest still to write.
+  // Enter would send the whole memory. In a photo's other boxes it does nothing.
   nextOnEnter(event) {
-    if (this.mode !== "one" || event.isComposing || !event.target.name?.endsWith("[alt_text]")) return
+    if (this.mode !== "one" || event.isComposing || !event.target.matches("input[type=text]")) return
 
     event.preventDefault()
+    if (!event.target.name.endsWith("[alt_text]")) return
+
     this.current === this.photos.at(-1) ? this.done() : this.next()
   }
 
@@ -280,7 +282,7 @@ export default class extends Controller {
 
   show(mode) {
     this.listTarget.dataset.mode = mode
-    this.steppingTarget.hidden = mode !== "one"
+    this.steppingTarget.hidden = this.finishTarget.hidden = mode !== "one"
     this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
     this.offerTicks(mode)
     this.offerDescribing(mode)
