@@ -386,22 +386,22 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     text-wrap: balance;
   }
 
-  /* On a phone, room for a save bar held at the foot, so what the keyboard reaches scrolls clear of it. */
+  /* Room for a community's tabs at the foot of the screen, so toasts and what the keyboard reaches stay clear. */
+  @media (width < 64rem) {
+    html:has([data-community-tabs]) {
+      --toast-card-bottom: 5rem;
+      scroll-padding-block-end: 5rem;
+    }
+  }
+
+  /* On a phone a form's save bar is held there instead: more room for it, and no tabs. */
   @media (width < 40rem) {
     html:has([data-save-bar]) {
       scroll-padding-block-end: 9rem;
     }
-  }
 
-  /* The same for a community's tabs, which give way to a form's own save bar. */
-  html:has([data-save-bar]) [data-community-tabs] {
-    display: none;
-  }
-
-  @media (width < 64rem) {
-    html:has([data-community-tabs]):not(:has([data-save-bar])) {
-      --toast-card-bottom: 5rem;
-      scroll-padding-block-end: 5rem;
+    html:has([data-save-bar]) [data-community-tabs] {
+      display: none;
     }
   }
 

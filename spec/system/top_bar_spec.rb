@@ -53,6 +53,8 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     within("#workspace-switcher-menu-mobile") { expect(page).to have_link("Settings") }
     click_link "Moderation"
     expect(page).to have_current_path(workspace_moderation_path(community))
+    click_button "Lakeside School"
+    expect(page).to have_css("#workspace-switcher-menu-mobile a[aria-current='page']", text: "Moderation")
   end
 
   it "gives way to the save bar while someone writes on a phone, and leaves a very short screen to the page" do
@@ -62,7 +64,10 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     visit new_workspace_memory_path(community)
     expect(page).to have_css("[data-save-bar]")
     expect(page).to have_no_css("[data-community-tabs]")
+    cdp_resize(800, 780)
+    expect(page).to have_css("[data-community-tabs]")
 
+    cdp_resize(390, 780)
     visit workspace_path(community)
     expect(page).to have_css("[data-community-tabs]")
     cdp_resize(320, 256)
@@ -93,5 +98,25 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_no_css("[data-community-search]")
     expect(page).to have_css("header a", text: "Browse and search")
     expect(page).to have_no_css("main a", text: "Browse and search")
+  end
+
+  it "leads the keyboard straight to the tabs, and marks the current one without colour" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    cdp_resize(800, 700)
+    visit workspace_gallery_path(community)
+    dismiss_cookie_banner
+
+    cdp_press("Tab")
+    cdp_press("Tab")
+    expect(page).to have_css("a[href='#community-tabs']:focus")
+    cdp_press("Enter")
+    cdp_press("Tab")
+    expect(page).to have_css("[data-community-tabs] a:focus", text: "Memories")
+
+    page.driver.browser.page.command("Emulation.setEmulatedMedia", features: [ { name: "forced-colors", value: "active" } ])
+    lines = page.evaluate_script("[...document.querySelectorAll('[data-community-tabs] li > a')].map((tab) => getComputedStyle(tab).borderTopColor)")
+    page.driver.browser.page.command("Emulation.setEmulatedMedia", features: [])
+    expect(lines.tally.values).to contain_exactly(1, 3)
   end
 end
