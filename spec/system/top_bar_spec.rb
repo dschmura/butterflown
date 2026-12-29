@@ -119,4 +119,22 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     page.driver.browser.page.command("Emulation.setEmulatedMedia", features: [])
     expect(lines.tally.values).to contain_exactly(1, 3)
   end
+
+  it "keeps what the keyboard reaches on a phone clear of the tabs" do
+    community = lakeside
+    member = member_in(community)
+    6.times { community_memory(community, member) }
+    sign_in_via_form(member)
+    cdp_resize(390, 700)
+    visit workspace_path(community)
+    dismiss_cookie_banner
+    page.execute_script("document.querySelector('[data-memory-card] a').focus({ preventScroll: true })")
+
+    bottoms = Array.new(5) do
+      cdp_press("Tab")
+      page.evaluate_script("[document.activeElement.getBoundingClientRect().bottom, document.querySelector('[data-community-tabs]').getBoundingClientRect().top]")
+    end
+
+    expect(bottoms).to all(satisfy { |focused, tabs| focused <= tabs })
+  end
 end

@@ -142,7 +142,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     expect(parsed_page.text).to include(I18n.t("workspaces.galleries.show.empty"))
   end
 
-  it "is found from every page of the community and from Browse, by guests too" do
+  it "is found from the bar, the tabs and Browse, by guests too" do
     community = lakeside
     sign_in(member_in(community, :viewer))
 
