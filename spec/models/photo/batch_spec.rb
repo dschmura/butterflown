@@ -20,6 +20,15 @@ RSpec.describe Photo::Batch, :photos, type: :model do
     expect(me.photos.map { |photo| embedded_location?(photo.image.download) }).to eq([ false, false ])
   end
 
+  it "adds nothing to an account whose deletion finished while the photo was being cleaned" do
+    me = create(:user)
+    batch = described_class.new(owner: me, uploads: [ upload("boat.jpg") ])
+    User.where(id: me.id).update_all(deleted_at: Time.current)
+
+    expect(batch.save).to be(false)
+    expect(Photo.count).to eq(0)
+  end
+
   it "keeps the good ones when another is refused, and says which and why" do
     me = create(:user)
     batch = described_class.new(owner: me, uploads: [ upload("boat.jpg"), upload("notes.jpg", "not a picture") ])

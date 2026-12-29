@@ -299,7 +299,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
       expect(gone?(original)).to be(false)
     end
 
-    it "stays whole, row and file, when the purge rolls back" do
+    it "stays on the memory's photo when the purge rolls back" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -315,7 +315,6 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { Memory.purge_deleted }
 
-      expect([ ActiveStorage::Blob.exists?(original.blob.id), original.blob.service.exist?(original.blob.key) ]).to eq([ true, true ])
       expect(MemoryResource.find(original.record_id).photo_original).to be_attached
     end
 

@@ -103,6 +103,33 @@ RSpec.describe MemoryResource, "using one of its contributor's own photos", :pho
       .to raise_error(ActiveRecord::RecordNotUnique)
   end
 
+  it "never puts older words back over newer ones, once the memory that kept them can change again" do
+    community = lakeside
+    me = member_in(community)
+    held = photo_in_a_memory(community, me, alt_text: "Boats at the start")
+    second = use(held.owned_photo, on: community_memory(community, me), by: me)
+    held.update_columns(hidden_at: Time.current)
+    described_class.find(second.id).update!(alt_text: "Eight boats")
+    held.update_columns(hidden_at: nil)
+
+    described_class.find(held.id).update!(place: "The river")
+
+    expect([ held, second ].map { |part| part.reload.slice("alt_text", "place").values }).to eq([ [ "Eight boats", "The river" ] ] * 2)
+    expect(held.owned_photo).to have_attributes(description: "Eight boats", place: "The river")
+  end
+
+  it "stays deleted when a save that started earlier still has it" do
+    community = lakeside
+    me = member_in(community)
+    part = photo_in_a_memory(community, me)
+    earlier = described_class.find(part.id)
+    part.owned_photo.delete_for_good
+
+    earlier.update(alt_text: "Eight boats")
+
+    expect(me.photos.count).to eq(0)
+  end
+
   it "leaves the words as they are where its owner is no longer let in, or their words are hidden" do
     me = create(:user)
     left, blocking, hiding, home = Array.new(4) { create(:workspace, max_members: 20).tap { |community| member_in(community, user: me) } }

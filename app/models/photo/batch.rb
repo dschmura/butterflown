@@ -38,6 +38,9 @@ class Photo < ApplicationRecord
     # Under their row's lock, so two uploads at once can't both take the last of the room.
     def keep(photo)
       @owner.with_lock do
+        # An account that finished being deleted meanwhile is never swept again, so nothing may be added to it.
+        next photo.errors.add(:owner, :required) && false if @owner.deleted?
+
         allowance = Allowance.new(@owner)
         next photo.save if photo.bytes_kept <= allowance.left
 

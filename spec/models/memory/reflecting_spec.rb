@@ -106,6 +106,21 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
     expect(reflecting(writer:, memory:).words.body).to eq("Mine.")
   end
 
+  it "refuses a chosen photo deleted while the rest was being checked, keeping what was written" do
+    community = lakeside
+    writer = member_in(community)
+    memory = community_memory(community, member_in(community))
+    photo = photo_on(community_memory(community, writer), by: writer).owned_photo
+    draft = reflecting(writer:, memory:)
+    draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "I steered." }, "1" => { "kind" => "photo", "photo_id" => photo.id.to_s } }
+    allow(draft).to receive(:valid?).and_wrap_original { |check| check.call.tap { Photo.find(photo.id).delete_for_good } }
+
+    expect(draft.save).to be(false)
+    expect(draft.own_resources.last.errors.of_kind?(:photo, :not_in_your_photos)).to be(true)
+    expect(draft.words.body).to eq("I steered.")
+    expect(memory.resources.where(contributor: writer)).to be_empty
+  end
+
   it "removes nothing when saving the rest fails part way" do
     community = lakeside
     author = member_in(community)
