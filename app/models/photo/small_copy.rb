@@ -4,8 +4,8 @@ class Photo < ApplicationRecord
   class SmallCopy
     # Sharp across a phone's whole screen, and never cropped.
     LONGEST_SIDE = 1200
-    # Making it failed, not the photo, which goes out whole instead.
-    FAILURES = MemoryResource::Photo::Cleaning::FAILURES
+    # Making it failed, or its file never arrived: not the photo's fault, which goes out whole instead.
+    FAILURES = [ *MemoryResource::Photo::Cleaning::FAILURES, "ActiveStorage::FileNotFoundError" ].freeze
 
     def initialize(image)
       @image = image
