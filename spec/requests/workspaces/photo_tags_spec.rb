@@ -77,7 +77,7 @@ RSpec.describe "Tags on a photo", :photos, type: :request, community_members: tr
     get workspace_memory_tags_path(community, memory, part: photo.id)
 
     expect(parsed_page.at_css("input[name='tagging[on]'][checked]")["value"]).to eq(photo.id.to_s)
-    expect(parsed_page.at_css("[data-tags-on='#{photo.id}'] img")["src"]).to eq(memory_photo_path(photo))
+    expect(parsed_page.at_css("[data-tags-on='#{photo.id}'] img")["src"]).to eq(memory_photo_path(photo, size: "small"))
   end
 
   it "keeps a photo with a content warning out of sight on its Tags page" do

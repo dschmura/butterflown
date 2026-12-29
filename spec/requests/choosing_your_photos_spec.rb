@@ -21,7 +21,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :request, community_m
 
     get photo_choices_path, headers: as_the_dialog
 
-    expect(boxes.sole.to_h).to include("value" => photo.id.to_s, "data-src" => photo_path(photo), "data-description" => "Boats at the start",
+    expect(boxes.sole.to_h).to include("value" => photo.id.to_s, "data-src" => photo_path(photo, size: "small"), "data-description" => "Boats at the start",
       "data-taken-on" => "May 1998", "data-place" => "The pond")
     expect(boxes.sole.parent.parent.text.squish).to include("Boats at the start", "May 1998 · The pond", I18n.t("photos.choices.used_in", places: "“The regatta”, Lakeside School"))
   end
@@ -88,7 +88,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :request, community_m
     expect(response).to have_http_status(:unprocessable_content)
     expect(block.at_css("input[name$='[photo_id]']")["value"]).to eq(photo.id.to_s)
     expect(block.at_css("input[name$='[alt_text]']")["value"]).to eq("Eight boats")
-    expect(block.at_css("[data-photo-preview] img")["src"]).to eq(photo_path(photo))
+    expect(block.at_css("[data-photo-preview] img")["src"]).to eq(photo_path(photo, size: "small"))
     expect(block.at_css("[data-photo-file]")["hidden"]).to be_present
     expect(block.at_css("[data-photo-shared]")["hidden"]).to be_nil
   end
