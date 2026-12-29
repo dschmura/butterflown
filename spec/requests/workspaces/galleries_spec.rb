@@ -1,0 +1,159 @@
+require "rails_helper"
+
+# A community's photos together, each under the memory it is on, inside what the viewer can see.
+# /docs/developer/browsing
+RSpec.describe "A community's gallery", :photos, type: :request, community_members: true, taking_part: true do
+  # The photos the page shows, by description, under each memory's id.
+  def photos_shown(community, **params)
+    get workspace_gallery_path(community, **params)
+    parsed_page.css("[data-gallery-memory]").to_h { |group| [ group["data-gallery-memory"].to_i, group.css("li img").map { it["alt"] } ] }
+  end
+
+  it "shows each memory's photos together, the newest memory first, and none for a memory without any" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    dawn = memory_with("Two canoes at dawn", "The far shore", community: community, author: author)
+    community_memory(community, author)
+    play = memory_with("The cast, bowing", community: community, author: author)
+    sign_in(member_in(community))
+
+    expect(photos_shown(community).to_a).to eq([ [ play.id, [ "The cast, bowing" ] ], [ dawn.id, [ "Two canoes at dawn", "The far shore" ] ] ])
+    first = parsed_page.at_css("[data-gallery-memory='#{dawn.id}']")
+    expect(first.css("li a").map { it["href"] }.uniq).to eq([ workspace_memory_path(community, dawn) ])
+    expect(first.at_css("li img")["src"]).to eq(memory_photo_path(photo_described(dawn, "Two canoes at dawn"), size: "small"))
+    expect(first.at_css("h2").text.squish).to eq(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
+  end
+
+  it "names a memory by its title, with when and where" do
+    community = lakeside
+    author = member_in(community)
+    memory = carnival(community, author)
+    photo_on(memory, by: author)
+    sign_in(member_in(community))
+
+    photos_shown(community)
+
+    group = parsed_page.at_css("[data-gallery-memory='#{memory.id}']")
+    expect(group.at_css("h2").text.squish).to eq("Winter Carnival")
+    expect(group.text).to include("1987", "The pond")
+  end
+
+  it "puts the cover first, then the order its author gave" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    photo_on(memory, by: author, alt_text: "Third", position: 2)
+    photo_on(memory, by: author, alt_text: "Second", position: 1)
+    photo_on(memory, by: author, alt_text: "Cover", cover: true)
+    sign_in(member_in(community))
+
+    expect(photos_shown(community)[memory.id]).to eq(%w[Cover Second Third])
+  end
+
+  it "shows six of a memory's photos at most, and says how many there are" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with(*(1..8).map { "Photo #{it}" }, community: community, author: author)
+    sign_in(member_in(community))
+
+    expect(photos_shown(community)[memory.id]).to eq((1..6).map { "Photo #{it}" })
+    expect(parsed_page.at_css("[data-gallery-memory='#{memory.id}']").text).to include(I18n.t("workspaces.galleries.show.all_photos", count: 8))
+  end
+
+  it "includes photos on a reflection, except from someone the viewer blocked" do
+    community = lakeside
+    author, writer, viewer = Array.new(3) { member_in(community) }
+    memory = memory_with("The dock", community: community, author: author)
+    memory.add_reflection(by: writer, body: "I remember.")
+    photo_on(memory, by: writer, alt_text: "The boathouse")
+    sign_in(viewer)
+    expect(photos_shown(community)[memory.id]).to eq([ "The dock", "The boathouse" ])
+
+    Block.create!(workspace: community, blocker: viewer, blocked: writer)
+
+    expect(photos_shown(community)[memory.id]).to eq([ "The dock" ])
+  end
+
+  it "leaves out what the viewer can't see, hid, or whose author they blocked" do
+    community = lakeside
+    author, blocked, viewer = Array.new(3) { member_in(community) }
+    shown = memory_with("Shown", "Hidden from me", community: community, author: author)
+    photo_described(shown, "Hidden from me").hide_for!(viewer)
+    memory_with("Private", community: community, author: author).update!(visibility: "only_me")
+    memory_with("Blocked", community: community, author: blocked)
+    memory_with("Elsewhere", community: lakeside(name: "Harbor Camp").tap { |camp| create(:membership, workspace: camp, user: author) }, author: author)
+    Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+    sign_in(viewer)
+
+    expect(photos_shown(community)).to eq(shown.id => [ "Shown" ])
+  end
+
+  it "keeps an anonymous author unnamed, and their memory in place for someone who blocked them" do
+    community = lakeside
+    author = person_in(community, "Ben", "Okafor")
+    viewer = member_in(community)
+    memory = community_memory(community, author, anonymous: true)
+    photo_on(memory, by: author, alt_text: "The gate", filename: "ben-okafor.jpg")
+    Block.create!(workspace: community, blocker: viewer, blocked: author)
+    sign_in(viewer)
+
+    expect(photos_shown(community)).to eq(memory.id => [ "The gate" ])
+    expect(response.body).not_to match(/okafor/i)
+  end
+
+  it "shows no photo behind a content warning, its own or one its writer gave beside it" do
+    community = lakeside
+    author, writer = Array.new(2) { member_in(community) }
+    memory_with("Warned words", community: community, author: author).resources.first.update!(content_warning: "Illness")
+    mixed = memory_with("In the open", "Warned photo", community: community, author: author)
+    photo_described(mixed, "Warned photo").update!(content_warning: "Blood")
+    open = memory_with("The dock", community: community, author: author)
+    open.add_reflection(by: writer, body: "I remember.").update!(content_warning: "Grief")
+    photo_on(open, by: writer, alt_text: "Beside the warned reflection")
+    sign_in(member_in(community))
+
+    expect(photos_shown(community).values.flatten).to eq([ "The dock" ])
+  end
+
+  it "says when there is nothing to show" do
+    community = lakeside
+    sign_in(member_in(community))
+
+    expect(photos_shown(community)).to eq({})
+    expect(parsed_page.text).to include(I18n.t("workspaces.galleries.show.empty"))
+  end
+
+  it "is found from the feed and from Browse, by guests too" do
+    community = lakeside
+    sign_in(member_in(community, :viewer))
+
+    links = [ workspace_path(community), workspace_browse_path(community) ].map do |page|
+      get page
+      parsed_page.css("a[href='#{workspace_gallery_path(community)}']").size
+    end
+
+    expect(links).to eq([ 1, 1 ])
+    expect(get(workspace_gallery_path(community)).then { response.status }).to eq(200)
+  end
+
+  it "is closed to anyone outside the community" do
+    community = lakeside
+    sign_in(create(:user))
+
+    get workspace_gallery_path(community)
+
+    expect(response).not_to have_http_status(:ok)
+  end
+
+  it "asks the database the same number of questions for many memories as for one" do
+    community = lakeside
+    author = member_in(community)
+    memory_with("One", "Two", community: community, author: author)
+    sign_in(member_in(community))
+    selects_for(workspace_gallery_path(community))
+    few = selects_for(workspace_gallery_path(community))
+    3.times { memory_with("Three", "Four", "Five", community: community, author: author) }
+
+    expect(selects_for(workspace_gallery_path(community))).to eq(few)
+  end
+end

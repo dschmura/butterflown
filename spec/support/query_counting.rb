@@ -14,10 +14,11 @@ module QueryCounting
     count_statements_touching(table, ->(sql) { sql.lstrip.match?(/\ASELECT\b/i) }, &block)
   end
 
-  # Every read a request's page makes, whatever table: for "the same number for one row as for five".
+  # Every read a request's page makes, whatever table: for "the same number for one row as for five". Less Bullet's
+  # own: looking at an attachment, its detector reads the blob, which the app doesn't.
   def selects_for(path)
     count = 0
-    counter = ->(*, payload) { count += 1 if payload[:sql].lstrip.start_with?("SELECT") && payload[:name] != "SCHEMA" }
+    counter = ->(*, payload) { count += 1 if payload[:sql].lstrip.start_with?("SELECT") && payload[:name] != "SCHEMA" && caller.none? { it.include?("/bullet/detector/") } }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get path }
     count
   end
