@@ -4,6 +4,7 @@ module Workspaces
     # they can't decide what they can't see. Anyone else finds nothing. See /docs/developer/moderation.
     class PhotosController < ApplicationController
       include WorkspaceScoped
+      include SendsPhotos
 
       # Generous for a page of photos; a scraper waits.
       PHOTOS_AN_HOUR = 600
@@ -19,20 +20,7 @@ module Workspaces
         return head(:not_found) unless resource&.kind_photo? && resource.ready_to_serve? && item
 
         authorize item, :review?
-        send_photo(resource)
-      end
-
-      private
-
-      # A generic name: the file's own could say who uploaded it, and an anonymous author must stay unnamed.
-      def send_photo(resource)
-        response.headers["Cache-Control"] = "private, no-store"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "inline", filename: "photo.jpg")
-        response.content_type = "image/jpeg"
-        response.charset = false
-        bytes = resource.image.download
-        self.response_body = Enumerator.new { |out| out << bytes }
+        send_photo(resource.image)
       end
     end
   end

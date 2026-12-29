@@ -4,7 +4,7 @@
 <%= button_tag type: "button", class: [ "relative block w-full cursor-zoom-in overflow-hidden rounded-md bg-surface-sunken focus-ring", wide ? "aspect-[3/2]" : "aspect-square" ],
       "aria-label": (unshown.positive? ? t("workspaces.memories.photo_viewer.open_more", more: unshown, open: name) : name),
       data: { action: "photo-viewer#open modal#open", photo_viewer_index_param: number - 1 } do %>
-  <%= image_tag memory_photo_path(photo), alt: photo_name(photo), loading: "lazy", class: "size-full object-cover" %>
+  <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_name(photo), loading: "lazy", class: "size-full object-cover" %>
   <% if unshown.positive? %>
     <span aria-hidden="true" class="absolute inset-0 flex items-center justify-center bg-scrim">
       <span class="rounded-full bg-surface-overlay px-4 py-1 text-xl font-medium text-text-heading">+<%= unshown %></span>

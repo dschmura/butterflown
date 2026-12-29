@@ -13,7 +13,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
 
   def chooser_text(key, count: nil) = I18n.t("photos.choices.script.#{key}").sub("%{count}", count.to_s)
 
-  def previews = all("[data-photo-preview] img").map { |image| image[:src][%r{/photos/\d+}] }
+  def previews = all("[data-photo-preview] img").map { |image| image[:src][%r{/photos/\d+.*}] }
 
   it "adds those ticked to a new memory, described as they are, and changes their words everywhere" do
     community = lakeside
@@ -32,7 +32,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
 
     expect(page).to have_no_css("dialog[open]")
     expect(page).to have_css("[data-memory-form-target='picked']", text: form_text("photos_picked.added_other", count: 2))
-    expect(previews).to eq([ photo_path(boats), photo_path(dock) ])
+    expect(previews).to eq([ photo_path(boats, size: "small"), photo_path(dock, size: "small") ])
     expect(photos_on_the_form).to eq([ "Boats at the start", "The dock" ])
 
     click_button step_text("change", number: 1, description: "Boats at the start")
@@ -84,7 +84,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     check "Boat 24", allow_label_click: true
     within("#photo-chooser") { click_link "2" }
     expect(page).to have_field("Boat 0", type: "checkbox")
-    expect(page.evaluate_script("document.activeElement.getAttribute('aria-label')")).to eq(I18n.t("photos.choices.page", number: 2, total: 2))
+    expect(page).to have_css("ul[aria-label='#{I18n.t("photos.choices.page", number: 2, total: 2)}']:focus")
     check "Boat 0", allow_label_click: true
     within("#photo-chooser") { click_link "1" }
     expect(page).to have_field("Boat 24", type: "checkbox", checked: true)

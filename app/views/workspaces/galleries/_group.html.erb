@@ -1,0 +1,37 @@
+<%# locals: (group:, workspace:) -%>
+<%# One memory's photos and files, each a way into it. %>
+<% memory = group.memory %>
+<% credit = credit_label(memory.credit) %>
+<% title = group.description&.title %>
+<% shown = group.first(MemoriesHelper::PHOTOS_SHOWN) %>
+<article aria-labelledby="gallery-memory-<%= memory.id %>" data-gallery-memory="<%= memory.id %>">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <h2 id="gallery-memory-<%= memory.id %>" class="font-serif text-2xl text-text-heading">
+      <%= title || t("workspaces.memories.show.heading", credit: credit) %>
+    </h2>
+    <%= render "workspaces/memories/when_where", description: group.description %>
+  </div>
+  <p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-text-body">
+    <% if title %><span><%= credit %></span><% end %>
+    <span><%= posted_on(memory) %></span>
+    <%= render "workspaces/memories/audience", memory: memory %>
+  </p>
+  <ul role="list" class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+    <% shown.each do |item| %>
+      <li>
+        <%= link_to workspace_memory_path(workspace, memory), class: "block h-full overflow-hidden rounded-md bg-surface-sunken focus-ring" do %>
+          <% if group.photos.include?(item) %>
+            <%= image_tag memory_photo_path(item, size: "small"), alt: photo_alt(item), loading: "lazy", class: "aspect-square w-full object-cover" %>
+          <% else %>
+            <%= render "workspaces/galleries/file", file: item %>
+          <% end %>
+          <%# With nothing said of it, only its memory tells it from the next one. %>
+          <% unless gallery_item_described?(item) %><span class="sr-only"><%= t("workspaces.galleries.show.in_memory", memory: title || t("workspaces.memories.show.heading", credit: credit), date: l(viewer_day(memory.created_at), format: :long)) %></span><% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <%= link_to workspace_memory_path(workspace, memory), class: quiet_link_classes(flush: true, class: "mt-1") do %>
+    <%= group.size > shown.size ? t("workspaces.galleries.show.all_items", count: group.size) : t("workspaces.galleries.show.open") %><span class="sr-only"><%= t("workspaces.galleries.show.open_context", memory: title || t("workspaces.memories.show.heading", credit: credit), date: l(viewer_day(memory.created_at), format: :long)) %></span>
+  <% end %>
+</article>

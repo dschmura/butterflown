@@ -37,7 +37,7 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     within("[data-memory-comments]") { expect(page).to have_text("Thank you for writing this down.") }
     # The photo controller answered with an image the browser could decode, not just a tag with a src.
     page.document.synchronize do
-      raise Capybara::ExpectationNotMet, "photo not decoded" unless page.evaluate_script("document.querySelector('[data-photo-grid] img').naturalWidth").to_i.positive?
+      raise Capybara::ExpectationNotMet, "photo not decoded" unless page.evaluate_script("document.querySelector('[data-photo-grid] button img').naturalWidth").to_i.positive?
     end
     expect_aaa_in_both_themes
   end

@@ -4,10 +4,10 @@
 <% used_in = places.of(photo).map { |memory| t("photos.choices.place", memory: photo_memory_name(memory, places), community: memory.workspace.name) } %>
 <li>
   <label class="relative flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-surface-raised has-checked:ring-4 has-checked:ring-interactive has-disabled:cursor-default">
-    <%= image_tag photo_path(photo), alt: "", loading: "lazy", class: "aspect-square w-full bg-surface-sunken object-cover" %>
+    <%= image_tag photo_path(photo, size: "small"), alt: "", loading: "lazy", class: "aspect-square w-full bg-surface-sunken object-cover" %>
     <span class="absolute start-2 top-2 flex size-8 items-center justify-center rounded-md bg-surface-raised">
       <%= tag.input type: "checkbox", value: photo.id, class: UI::FormBuilder::CHECKBOX_CLASSES,
-            data: { photo_chooser_target: "choice", action: "photo-chooser#tick", src: photo_path(photo),
+            data: { photo_chooser_target: "choice", action: "photo-chooser#tick", src: photo_path(photo, size: "small"),
                     description: photo.description, taken_on: photo.taken_on, place: photo.place } %>
     </span>
     <span class="block space-y-1 p-3 text-sm text-text-body">

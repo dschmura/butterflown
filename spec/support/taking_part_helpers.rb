@@ -25,6 +25,8 @@ module TakingPartHelpers
     community_memory(community, author, **attrs).tap { |memory| memory.tag_with(name, by: author) }
   end
 
+  def tag_named(community, name) = Tag.find_by!(workspace: community, normalized_name: Tag.normalized(name))
+
   # The memories a page lists as cards, in order, by id.
   def memories_listed = parsed_page.css("[data-memory-card]").map { |card| card["data-memory-card"].to_i }
 

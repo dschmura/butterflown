@@ -31,7 +31,7 @@
       <% end %>
       <% if entry.photo %>
         <div class="mt-5 rounded-md bg-surface p-1.5 ring-1 ring-black/5">
-          <%= image_tag memory_photo_path(entry.photo), alt: photo_alt(entry.photo), loading: "lazy",
+          <%= image_tag memory_photo_path(entry.photo, size: "small"), alt: photo_alt(entry.photo), loading: "lazy",
                 class: "aspect-[4/3] max-h-72 w-full rounded-md bg-surface-sunken object-cover" %>
         </div>
       <% end %>
