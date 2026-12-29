@@ -8,6 +8,7 @@ class MemoryResource < ApplicationRecord
   include Reflection
   include Photo
   include OwnedPhoto
+  include ChosenPhoto
   include Keeping
   include Words
   include SeenThrough
@@ -53,7 +54,7 @@ class MemoryResource < ApplicationRecord
 
   def photo_attached_to_a_photo
     if kind_photo?
-      errors.add(:photo, :blank) unless photo.attached?
+      errors.add(:photo, :blank) unless photo.attached? || photo_id
     elsif photo.attached?
       errors.add(:photo, :only_on_a_photo)
     end

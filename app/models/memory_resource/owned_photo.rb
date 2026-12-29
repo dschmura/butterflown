@@ -38,17 +38,30 @@ class MemoryResource < ApplicationRecord
     end
 
     def match_owned_photo
-      return unless photo_id.nil? || COPIED.keys.any? { |name| saved_change_to_attribute?(name) }
+      chosen = saved_change_to_photo_id?
+      return unless chosen || photo_id.nil? || COPIED.keys.any? { |name| saved_change_to_attribute?(name) }
 
-      new_files = photo_id.nil? || saved_change_to_photo_cleaned_at?
+      new_files = !chosen && (photo_id.nil? || saved_change_to_photo_cleaned_at?)
       # Asked for by id: a lookup beside each changed photo's own update, and none for the rest.
       own = ::Photo.find_by(id: photo_id) || ::Photo.new(owner: contributor)
       # Checked and cleaned here already, and a photo refuses files that didn't come through its own cleaning.
       own.assign_attributes(COPIED.to_h { |ours, its| [ its, self[ours] ] })
+      reworded = own.persisted? && own.changed?
       own.save!(validate: false)
       own.hold!(image: photo.blob, image_original: photo_original.blob) if new_files
+      hold_the_files_of(own) if chosen
+      own.reword_other_uses(except: self) if reworded
       update_columns(photo_id: own.id) if photo_id.nil?
       association(:owned_photo).reset
+    end
+
+    # Held here too, as every photo's are until nothing reads a part's own files.
+    def hold_the_files_of(own)
+      { photo: own.image, photo_original: own.image_original }.select { |_name, file| file.attached? }.each do |name, file|
+        ActiveStorage::Attachment.insert!({ record_type: self.class.name, record_id: id, name: name, blob_id: file.blob.id })
+      end
+      association(:photo_attachment).reset
+      association(:photo_original_attachment).reset
     end
   end
 end

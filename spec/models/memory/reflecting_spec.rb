@@ -47,7 +47,7 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
     draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "So many." }, **photos }
 
     expect(draft.save).to be(false)
-    expect(draft.errors).to be_added(:base, :too_many_photos, count: Memory::Composing::PHOTOS_AT_A_TIME)
+    expect(draft.errors.full_messages).to eq([ "Add up to 10 photos at a time; save, then add the rest." ])
   end
 
   it "changes only the writer's own parts, never the author's or another writer's" do
