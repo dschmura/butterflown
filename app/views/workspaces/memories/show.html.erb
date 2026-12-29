@@ -69,8 +69,9 @@
         <% end %>
         <% if shared_warning.present? %>
           <details class="rounded-md border border-border bg-surface-raised" data-content-warning>
-            <summary class="flex min-h-input cursor-pointer items-center px-4 text-sm font-medium text-text-heading focus-ring">
+            <summary class="flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-sm font-medium text-text-heading focus-ring">
               <%= t("workspaces.memories.content_warning_open", label: shared_warning) %>
+              <%= fold_chevron %>
             </summary>
             <div class="px-4 pt-2 pb-4"><%= body %></div>
           </details>

@@ -90,8 +90,9 @@
                 <%= tag.div class: "space-y-2", data: { memory_audience_target: "sharing", filled_in: ("" if memory.anonymous?) } do %>
                   <%= f.checkbox :anonymous, label: t("workspaces.memories.form.anonymous_label"), help: t("workspaces.memories.form.anonymous_hint") %>
                   <details class="ps-8">
-                    <summary class="inline-flex min-h-input cursor-pointer items-center text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
+                    <summary class="inline-flex min-h-input cursor-pointer items-center gap-2 text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
                       <%= t("workspaces.memories.form.anonymous_how") %>
+                      <%= fold_chevron %>
                     </summary>
                     <p class="mt-1 max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.anonymous_promise") %></p>
                   </details>
