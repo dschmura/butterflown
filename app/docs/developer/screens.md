@@ -129,13 +129,13 @@ A memory's page offers "Write a memory that follows from this" to anyone who may
 
 The direction is quiet, warm and archival, so photos and words carry the page.
 
-- **Warm neutrals.** `_brand.css` maps the neutral tokens to Tailwind's stone family, sets the light page to a warm paper, and puts the dark page and its cards a step apart so a card lifts off the page. Every surface, border and body text colour follows, in both themes.
+- **Warm neutrals.** `_brand.css` maps the neutral tokens to Tailwind's stone family, sets the light page to a warm paper, and puts the dark page, its cards and what is sunken or selected a step apart, each lighter than the last, so a card lifts off the page and a highlight off both. Every surface, border and body text colour follows, in both themes.
 - **Memory text in a serif.** Memory words, reflections and page headings use `font-serif`, the system serif stack; interface text stays sans-serif. No web font is loaded.
 - **A community's accent.** Each community has a hue, `primary_color` (0–360), picked on its profile. `Workspace::Accent` turns it into the two OKLCH shades the branded layout cascade reads, `--ws-primary-light` and `--ws-primary-dark`:
-  - It searches for the lightest shade in the light theme, and the darkest in the dark theme, that still reads at 7.2:1 (AAA's 7:1, with room for renderers) as text on the page, on a card, on its own subtle tint, and as a fill under the text it carries.
+  - It searches for the lightest shade in the light theme, and the darkest in the dark theme, that still reads at 7.2:1 (AAA's 7:1, with room for renderers) as text on the page, on a card, on a sunken part, on its own subtle tint, and as a fill under the text it carries.
   - It lowers chroma until the shade is in sRGB, so what renders is what was measured, never a browser's gamut mapping.
   - Hues differ in perceived lightness, which is why a fixed lightness failed AAA for greens and yellow-greens. `spec/models/workspace/accent_spec.rb` checks every hue, in both themes.
-  - It measures against the surfaces `_brand.css` paints (`Workspace::Accent::PAPER`, `DARK_PAGE`, `DARK_CARD`); a spec fails if the two drift apart. The focus ring is the accent itself, so it clears 3:1 wherever the text clears 7:1.
+  - It measures against the surfaces `_brand.css` paints (`Workspace::Accent::PAPER`, `DARK_PAGE`, `DARK_CARD`, `DARK_SUNKEN`); a spec fails if the two drift apart. The focus ring is the accent itself, so it clears 3:1 wherever the text clears 7:1.
 
 A setting screen for the hue comes with community settings.
 

@@ -6,13 +6,13 @@ class Workspace < ApplicationRecord
     LIGHT_CHROMA = 0.15
     DARK_CHROMA = 0.10
 
-    # The page and card surfaces, as _brand.css resolves them in each theme, and the dark on-interactive text.
+    # The page, card and sunken surfaces, as _brand.css resolves them in each theme, and the dark on-interactive text.
     PAPER = [ 0.977, 0.007, 80.7 ].freeze
     DARK_PAGE = [ 0.229, 0.007, 67.4 ].freeze
     DARK_CARD = [ 0.276, 0.009, 67.4 ].freeze
+    DARK_SUNKEN = [ 0.31, 0.010, 67.4 ].freeze
     STONE_900 = [ 0.216, 0.006, 56.043 ].freeze
     WHITE = [ 1.0, 0.0, 0.0 ].freeze
-    BLACK = [ 0.0, 0.0, 0.0 ].freeze
 
     def self.for(hue) = (@cache ||= {})[hue.to_i % 360] ||= new(hue.to_i % 360)
 
@@ -30,10 +30,13 @@ class Workspace < ApplicationRecord
       [ PAPER, WHITE, mix(color, WHITE, 0.10) ].map { |ground| self.class.contrast(color, ground) }
     end
 
-    # As text on the page and on a card, as the fill under stone-900 text, and on its own subtle tint.
+    # As text on the page, a card and a sunken part, as the fill under stone-900 text, and on its own subtle tint.
     def dark_contrasts(color)
-      [ DARK_PAGE, DARK_CARD, STONE_900, mix(color, BLACK, 0.15) ].map { |ground| self.class.contrast(color, ground) }
+      [ DARK_PAGE, DARK_CARD, DARK_SUNKEN, STONE_900, dark_tint(color) ].map { |ground| self.class.contrast(color, ground) }
     end
+
+    # Mixed from the page's lightness, not black, so what is selected stands out from the page and from a card.
+    def dark_tint(color) = mix(color, [ DARK_PAGE.first, 0.0, 0.0 ], 0.15)
 
     def self.contrast(one, other)
       lighter, darker = [ luminance(one), luminance(other) ].minmax.reverse
