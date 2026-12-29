@@ -39,8 +39,6 @@ RSpec.describe MemoryResource, "and its contributor's own photo", :photos, type:
     expect(ActiveStorage::Blob.count).to eq(2)
   end
 
-  def stored?(*blobs) = blobs.map { |blob| ActiveStorage::Blob.exists?(blob.id) && blob.service.exist?(blob.key) }
-
   it "stays theirs, image and original, when the photo comes off the memory" do
     part = photo_in_a_memory
 

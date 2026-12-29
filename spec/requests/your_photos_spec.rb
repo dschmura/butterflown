@@ -119,6 +119,63 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     expect(response.body).to eq(photo.image.download)
   end
 
+  it "deletes a photo for good, after naming the memories it comes off" do
+    community = lakeside
+    me = member_in(community)
+    photo = photo_in(community, by: me, title: "The regatta", alt_text: "Boats at the start")
+    sign_in(me)
+    get photos_path
+    dialog = card(photo).at_css("[role='alertdialog']")
+    expect(dialog.text.squish).to include("Boats at the start", "“The regatta” in Lakeside School")
+
+    delete dialog.at_css("form")["action"]
+
+    expect(response).to redirect_to(photos_path)
+    expect(flash[:notice]).to eq(I18n.t("photos.destroy.deleted"))
+    expect(Photo.exists?(photo.id)).to be(false)
+    expect(get(photo_path(photo)).then { response.status }).to eq(404)
+  end
+
+  it "names no memory they can't open now before deleting, and says there is one" do
+    community = lakeside
+    me = member_in(community)
+    memory = community_memory(community, member_in(community), title: "The regatta")
+    photo = photo_on(memory, by: me).owned_photo
+    memory.update!(visibility: "only_me")
+    sign_in(me)
+
+    get photos_path
+
+    dialog = card(photo).at_css("[role='alertdialog']").text.squish
+    expect(dialog).to include(I18n.t("photos.delete.out_of_sight"))
+    expect(dialog).not_to include("The regatta", "Lakeside School")
+  end
+
+  it "keeps a photo that can't be deleted now, and says so without saying why" do
+    community = lakeside
+    me = member_in(community)
+    photo = photo_in(community, by: me)
+    flag_on(photo.parts.sole, by: member_in(community)).hide_now!(by: member_in(community, :admin))
+    sign_in(me)
+
+    delete photo_path(photo)
+
+    expect(response).to redirect_to(photos_path)
+    expect(flash[:alert]).to eq(I18n.t("activerecord.errors.models.photo.attributes.base.in_a_memory_that_cannot_change"))
+    expect(Photo.exists?(photo.id)).to be(true)
+  end
+
+  it "answers a delete of someone else's photo as one that doesn't exist" do
+    community = lakeside
+    theirs = photo_in(community, by: member_in(community))
+    sign_in(member_in(community))
+    get photos_path
+    answers = [ theirs.id, 0 ].map { |id| delete(photo_path(id)).then { [ response.status, response.location, flash.to_h ] } }
+
+    expect(answers.uniq.size).to eq(1)
+    expect(Photo.exists?(theirs.id)).to be(true)
+  end
+
   it "is linked from their home" do
     sign_in(create(:user))
 

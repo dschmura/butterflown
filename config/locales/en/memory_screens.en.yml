@@ -340,9 +340,21 @@ en:
       your_photos: "Your photos"
 
   photos:
+    delete:
+      button: "Delete photo"
+      confirm: "Delete for good"
+      message: "%{photo} and its original will be gone for good. You can’t undo this."
+      message_in_use: "%{photo} and its original will be gone for good, and it will come off %{places}. You can’t undo this."
+      named: "“%{photo}”"
+      out_of_sight: "a memory you can’t open now"
+      place: "“%{memory}” in %{community}"
+      title: "Delete this photo?"
+      unnamed: "This photo"
+    destroy:
+      deleted: "Photo deleted."
     index:
       heading: "Your photos"
-      lede: "Every photo you’ve added, in any of your communities. A photo stays here when you take it off a memory or delete the memory. Only you see this page. Other people see a photo only in a memory they can open."
+      lede: "Every photo you’ve added, in any of your communities. A photo stays here until you delete it, even if you take it off a memory or delete the memory. Only you see this page. Other people see a photo only in a memory they can open."
       none: "No photos yet. Any photo you add to a memory shows here too."
       out_of_sight: "In a memory you can’t open now."
       unused: "Not in a memory."

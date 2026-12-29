@@ -1,0 +1,17 @@
+# Words for Your photos. See /docs/developer/memories.
+module PhotosHelper
+  # A memory's title, or the day it was shared when it has none its viewer may read.
+  def photo_memory_name(memory, places)
+    places.title_of(memory) || t("photos.index.untitled", date: l(viewer_day(memory.created_at), format: :long))
+  end
+
+  # What a delete takes, and every memory it comes off; one they can't open now is said, never named.
+  def photo_delete_message(photo, places)
+    named = photo.description.present? ? t("photos.delete.named", photo: photo.description.truncate(80)) : t("photos.delete.unnamed")
+    used_in = places.of(photo).map { |memory| t("photos.delete.place", memory: photo_memory_name(memory, places), community: memory.workspace.name) }
+    used_in << t("photos.delete.out_of_sight") if places.out_of_sight?(photo)
+    return t("photos.delete.message", photo: named) if used_in.empty?
+
+    t("photos.delete.message_in_use", photo: named, places: used_in.to_sentence)
+  end
+end

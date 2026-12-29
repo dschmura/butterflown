@@ -13,6 +13,9 @@ module PhotoHelpers
 
   def embedded_location?(bytes) = Vips::Image.new_from_buffer(bytes, "").get_fields.any? { |field| field.include?("GPS") }
 
+  # Whether each still has its row and its file.
+  def stored?(*blobs) = blobs.map { |blob| ActiveStorage::Blob.exists?(blob.id) && blob.service.exist?(blob.key) }
+
   def photo_described(memory, description) = memory.resources.reload.find { |part| part.alt_text == description }
 
   # A memory of the community's with a photo for each description, in that order.

@@ -10,12 +10,13 @@
     <% if details.any? %><p class="text-sm wrap-anywhere text-text-body"><%= details.join(" · ") %></p><% end %>
     <% places.of(photo).each do |memory| %>
       <p class="text-sm wrap-anywhere text-text-body">
-        <%= link_to places.title_of(memory) || t("photos.index.untitled", date: l(viewer_day(memory.created_at), format: :long)),
+        <%= link_to photo_memory_name(memory, places),
               workspace_memory_path(memory.workspace, memory), class: quiet_link_classes(flush: true) %>
         <span class="block"><%= memory.workspace.name %></span>
       </p>
     <% end %>
     <% if places.unused?(photo) %><p class="text-sm text-text-body"><%= t("photos.index.unused") %></p><% end %>
     <% if places.out_of_sight?(photo) %><p class="text-sm text-text-body"><%= t("photos.index.out_of_sight") %></p><% end %>
+    <%= render "photos/delete", photo: photo, places: places, described: described %>
   </div>
 </li>

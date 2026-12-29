@@ -32,4 +32,22 @@ RSpec.describe "Your photos", :photos, type: :system, community_members: true, t
       expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to be(true)
     end
   end
+
+  it "deletes a photo once asked, by keyboard, and keeps it when the answer is no" do
+    signed_in_with_photos(2)
+    visit photos_path
+    opener = find_button("#{I18n.t("photos.delete.button")} Boat 1")
+
+    opener.send_keys(:enter)
+    within("[role='alertdialog']") { click_button I18n.t("modals.cancel") }
+    expect(page).to have_no_css("[role='alertdialog']")
+    expect(page).to have_css("[data-photo]", count: 2)
+
+    opener.send_keys(:enter)
+    within("[role='alertdialog']") { click_button I18n.t("photos.delete.confirm") }
+
+    expect(page).to have_text(I18n.t("photos.destroy.deleted"))
+    expect(page).to have_css("[data-photo]", count: 1)
+    expect(page).to have_no_css("img[alt='Boat 1']")
+  end
 end
