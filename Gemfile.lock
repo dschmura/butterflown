@@ -205,15 +205,15 @@ GEM
       concurrent-ruby (>= 1.3.7)
     childprocess (5.1.0)
       logger (~> 1.5)
-    commonmarker (3.0.1)
+    commonmarker (3.1.0)
       rb_sys (~> 0.9)
-    commonmarker (3.0.1-aarch64-linux)
-    commonmarker (3.0.1-aarch64-linux-musl)
-    commonmarker (3.0.1-arm-linux-gnu)
-    commonmarker (3.0.1-arm-linux-musl)
-    commonmarker (3.0.1-arm64-darwin)
-    commonmarker (3.0.1-x86_64-linux)
-    commonmarker (3.0.1-x86_64-linux-musl)
+    commonmarker (3.1.0-aarch64-linux)
+    commonmarker (3.1.0-aarch64-linux-musl)
+    commonmarker (3.1.0-arm-linux-gnu)
+    commonmarker (3.1.0-arm-linux-musl)
+    commonmarker (3.1.0-arm64-darwin)
+    commonmarker (3.1.0-x86_64-linux)
+    commonmarker (3.1.0-x86_64-linux-musl)
     concurrent-ruby (1.3.8)
     connection_pool (3.0.3)
     cose (1.4.0)
@@ -231,8 +231,8 @@ GEM
       capybara (~> 3.0)
       ferrum (~> 1.0)
     date (3.7.1)
-    debug (1.12.0)
-      irb (~> 1.10)
+    debug (1.13.3)
+      irb (~> 1.17)
       reline (>= 0.3.8)
     diff-lcs (1.6.2)
     dotenv (3.2.0)
@@ -284,17 +284,17 @@ GEM
       raabro (~> 1.4)
     globalid (1.5.0)
       activesupport (>= 6.1)
-    hashdiff (2.0.0)
+    hashdiff (2.0.1)
     hashie (6.1.0)
       logger
-    herb (0.11.3)
-    herb (0.11.3-aarch64-linux-gnu)
-    herb (0.11.3-aarch64-linux-musl)
-    herb (0.11.3-arm-linux-gnu)
-    herb (0.11.3-arm-linux-musl)
-    herb (0.11.3-arm64-darwin)
-    herb (0.11.3-x86_64-linux-gnu)
-    herb (0.11.3-x86_64-linux-musl)
+    herb (0.12.0)
+    herb (0.12.0-aarch64-linux-gnu)
+    herb (0.12.0-aarch64-linux-musl)
+    herb (0.12.0-arm-linux-gnu)
+    herb (0.12.0-arm-linux-musl)
+    herb (0.12.0-arm64-darwin)
+    herb (0.12.0-x86_64-linux-gnu)
+    herb (0.12.0-x86_64-linux-musl)
     highline (3.1.2)
       reline
     hotcell-client (1.2.0)
@@ -444,22 +444,22 @@ GEM
       logger
       openssl (>= 3.2.0)
     nio4r (2.8.1)
-    nokogiri (1.19.8)
+    nokogiri (1.20.0)
       mini_portile2 (~> 2.8.2)
       racc (~> 1.4)
-    nokogiri (1.19.8-aarch64-linux-gnu)
+    nokogiri (1.20.0-aarch64-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.8-aarch64-linux-musl)
+    nokogiri (1.20.0-aarch64-linux-musl)
       racc (~> 1.4)
-    nokogiri (1.19.8-arm-linux-gnu)
+    nokogiri (1.20.0-arm-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.8-arm-linux-musl)
+    nokogiri (1.20.0-arm-linux-musl)
       racc (~> 1.4)
-    nokogiri (1.19.8-arm64-darwin)
+    nokogiri (1.20.0-arm64-darwin)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-linux-gnu)
+    nokogiri (1.20.0-x86_64-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.8-x86_64-linux-musl)
+    nokogiri (1.20.0-x86_64-linux-musl)
       racc (~> 1.4)
     noticed (3.3.0)
       rails (>= 7.1.0)
@@ -496,7 +496,7 @@ GEM
     openssl-signature_algorithm (1.3.0)
       openssl (> 2.0)
     ostruct (0.6.3)
-    pagy (43.8.10)
+    pagy (43.8.13)
       json
       uri
       yaml
@@ -563,7 +563,7 @@ GEM
       ffi (~> 1.0)
     rb_sys (0.9.130)
       rake-compiler-dock (= 1.12.0)
-    rbs (4.4.0)
+    rbs (4.4.1)
       logger
       prism (>= 1.6.0)
       tsort
@@ -678,7 +678,7 @@ GEM
     stringio (3.2.3)
     tailwind_merge (1.5.6)
       sin_lru_redux (~> 2.5)
-    tailwindcss-rails (4.7.0)
+    tailwindcss-rails (4.7.1)
       railties (>= 7.0.0)
       tailwindcss-ruby (~> 4.0)
     tailwindcss-ruby (4.3.5)
@@ -742,7 +742,7 @@ GEM
       nokogiri (~> 1.8)
     yaml (0.4.0)
     yard (0.9.47)
-    zeitwerk (2.8.3)
+    zeitwerk (2.8.4)
 
 PLATFORMS
   aarch64-linux
@@ -772,7 +772,7 @@ DEPENDENCIES
   bullet
   bundler-audit
   capybara
-  commonmarker (~> 3.0)
+  commonmarker (~> 3.1)
   cuprite
   debug
   erb_lint
@@ -873,14 +873,14 @@ CHECKSUMS
   cbor (0.6.2.2) sha256=e8b09d8d8e983956b7aac991aa53a4d8ce721ce0cc3d8f5c8b2b2d8ffb5b98cd
   chef-utils (19.4.46) sha256=5c1fbc3036a5982b1aa366f63ae987839320a53d27cf2641efcd351d98d8707c
   childprocess (5.1.0) sha256=9a8d484be2fd4096a0e90a0cd3e449a05bc3aa33f8ac9e4d6dcef6ac1455b6ec
-  commonmarker (3.0.1) sha256=43136d4f655f4d9cb8b6b46cb9aabd307881d16e7bf77d364f0b2e88b169e431
-  commonmarker (3.0.1-aarch64-linux) sha256=7237753187043c1fef87052f91b4c8135e4f080620c7e6f4941074f250de6211
-  commonmarker (3.0.1-aarch64-linux-musl) sha256=335e8e4726f40fe216e2c448a55ff9642c86082d2f134ac1fce6fd6eee15bcef
-  commonmarker (3.0.1-arm-linux-gnu) sha256=fe5971fa95f733efbf19c440cc4c51aa1a8753575f223ffd54b191ca9cbd7e1b
-  commonmarker (3.0.1-arm-linux-musl) sha256=3f83bf93979a05867456ebe8f761bc3cf2beafb406b8a0958e5329d4e25cd1f2
-  commonmarker (3.0.1-arm64-darwin) sha256=a10959ae7430d07c3e3fd548397a0e32c6444bd5d2d972d6615a588059b26811
-  commonmarker (3.0.1-x86_64-linux) sha256=cc9a68c70085ae03ec9faab8225650f7488ce520d3d88c05589380902c047809
-  commonmarker (3.0.1-x86_64-linux-musl) sha256=f6c17576bcbefb93e3c8e0489c1f8d10b622051782fb5a7a3c12315defee6ade
+  commonmarker (3.1.0) sha256=6e76a6fc3b7a35a1a86dba906cea41eacd9a3b9e556072e4bf72eb1e369f1a96
+  commonmarker (3.1.0-aarch64-linux) sha256=12baef985ed0a6f0c2c8e2e0bd407c505b689f060c57920d5fcdbd67098a5169
+  commonmarker (3.1.0-aarch64-linux-musl) sha256=1caf281a9ade2d70938abb67d8e533b254cd11edd0dddd0e9f8fb7a6291adf0a
+  commonmarker (3.1.0-arm-linux-gnu) sha256=d3e3a61807d791798e500ad223f09163ae383a24fd19256220c88cfe07ab2665
+  commonmarker (3.1.0-arm-linux-musl) sha256=0ca240e39b96e88021e64b846179c48a542e8222b893786ea786aa125581a83c
+  commonmarker (3.1.0-arm64-darwin) sha256=7205f179dc50217fe95c9d5f4968b55931987a00143d87b16ef9ef2e24ee79c6
+  commonmarker (3.1.0-x86_64-linux) sha256=98fc054a6276fa70988e292cc371cebf06fb2e8ccf860ca208e7889d04ed5774
+  commonmarker (3.1.0-x86_64-linux-musl) sha256=a8d1244c88a8067cba197bf663c8196cb1e20b1a47e63ccbdff79a3b0faeef5b
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
   connection_pool (3.0.3) sha256=e0f8ee3ee0039396753e06e8a2dde0ef028e40f7df29e97f57da7577c489cb5e
   cose (1.4.0) sha256=2c8d66c31ab5a2d194b04edb91b38b281ad6a2e501f7850b9e5aaecc2cb82f42
@@ -889,7 +889,7 @@ CHECKSUMS
   css_parser (3.7.0) sha256=cad325c57df602cd97b9973abd5a16fe99dda087c46e44aabc9a551d2de3df3f
   cuprite (1.0) sha256=f885cd18364a120374766da4a5fa19b33aaddd520728c1b907e9c8d4f0e7224d
   date (3.7.1) sha256=43ee12d968755d823e88b146f226e4d82895988d213aeb3bba7b2583b5e9ded7
-  debug (1.12.0) sha256=5d59f4a5469958b112acf597219fad6ea9cf9283ed478723bd481369c8ee90ca
+  debug (1.13.3) sha256=21dacdbe35bcfca030f47f3c6c1888f20524e5afbf4195911f295e6e4eb218dd
   diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
   dotenv (3.2.0) sha256=e375b83121ea7ca4ce20f214740076129ab8514cd81378161f11c03853fe619d
   drb (2.3.2) sha256=14c535ddc25c0a3eebace5b61d30697bd55762d6accf53fa95bca18109e318ef
@@ -916,16 +916,16 @@ CHECKSUMS
   ffi-compiler (1.4.3) sha256=51dc46db54d87753c6facdcde695e6850c5d7cf986ae9dd33246cb486478f343
   fugit (1.14.0) sha256=e311a9cc85a54bb67649df45060e721282a1e2c8ebad40e41874a3a7d576f37e
   globalid (1.5.0) sha256=2b38ddb12f0765feba4a38b71032d8917ee341aaec0931f5d362eb5b192de4a3
-  hashdiff (2.0.0) sha256=2cb12ed1740f3c4a8047ded55aa01772532d6d5d09724f2797fbd50ad568596d
+  hashdiff (2.0.1) sha256=3c87c4ab7991b7481de66616081821f4785246c49bc3e40e7aed014e041cf55d
   hashie (6.1.0) sha256=21977b474571c697bbefae8053f8346013bcbf4e777b33d8a725a7dd6732b86d
-  herb (0.11.3) sha256=9a7e18732354a44fb40e009522243fb24b882346f184c9df411a56cc44e91cd1
-  herb (0.11.3-aarch64-linux-gnu) sha256=cf0ff5ea95df4709c4afe6f5f0c574c5943a7c3eff1b4eee745af77359d2d8b0
-  herb (0.11.3-aarch64-linux-musl) sha256=f0b2cdb5be9f444a55978ac5cf5769da18b6c3ff093c4d43e02d9b0286dc0ea7
-  herb (0.11.3-arm-linux-gnu) sha256=fcbd9c6d38d733d8f57f691c807358fa9bafe9d0d46bdac644ad5502f6ff408a
-  herb (0.11.3-arm-linux-musl) sha256=db0fe7ec45d88c2f3e865b1216ba248edce6a107c5d400252d14d73ddf1190e9
-  herb (0.11.3-arm64-darwin) sha256=2455cb33c85056aee29b72759ac272c63daa77f95c40d15c134b27cb462dfbb6
-  herb (0.11.3-x86_64-linux-gnu) sha256=a1f5d4b26cb097ce1d6785c7dd24f4551c43cf3d5713d1aa1898f440b86d2799
-  herb (0.11.3-x86_64-linux-musl) sha256=af5634e0402d8e552bd5d0b332016852d34967d5d48aa9c432572608fe3070fe
+  herb (0.12.0) sha256=d342f7c26d4cb09c1a498236f44b480de7549e0b33820a66ce9095360c821bc6
+  herb (0.12.0-aarch64-linux-gnu) sha256=098aa7d0ca1880a9333efde375ac885c448fb7f0776af239d9389bb6c24ec69f
+  herb (0.12.0-aarch64-linux-musl) sha256=9272e06b18b9f2897811ee720d2825bb9a7b8813d8fc157179fa78785bac607a
+  herb (0.12.0-arm-linux-gnu) sha256=abdafcd32c86d14624c2c0acace7e429c94551bc812f8c54ce60de3aecfbd91a
+  herb (0.12.0-arm-linux-musl) sha256=9dad5096d0236c7b0339921c37fe90a7c9ceff92273a28e0dbb03aa17e5341b0
+  herb (0.12.0-arm64-darwin) sha256=a706fa78ebd162c54b5597ea11487427951b6f95f1a470d59210c80eb0e22ef0
+  herb (0.12.0-x86_64-linux-gnu) sha256=c036c80cce9bfcb38917cc23ce774ac52fbdb5e97426d10d5c11407b51318b2a
+  herb (0.12.0-x86_64-linux-musl) sha256=e8afecb7b45b54e41b480d66fc9ddf2ede2791d80e5ac6ae16ae93f62fc90c1f
   highline (3.1.2) sha256=67cbd34d19f6ef11a7ee1d82ffab5d36dfd5b3be861f450fc1716c7125f4bb4a
   hotcell-client (1.2.0) sha256=f32f56892ee0eef5e96613f67038558df55f6bf0b6198d53483ccd72a1c75bda
   hotcell-core (1.2.0) sha256=7a1653522bcb0ae0a5583c3111709f0008188cc34f79505b057331de1b2d68ac
@@ -979,14 +979,14 @@ CHECKSUMS
   net-smtp (0.5.2) sha256=35103cc04d6b2d94632f9928ede07483c24b70b9c0db1f231fea43909b678f3c
   net-ssh (8.3.0) sha256=f7cad4db2219cac8c45a5125193b00a9ecc01202b434b646079661f30a438617
   nio4r (2.8.1) sha256=7ca970108771a5e390395774201714678765f8f7d887dfdc460c517cad465709
-  nokogiri (1.19.8) sha256=b0ad8493e2cadfa57aa0491661e163290e1620666d696b3ef046e1cf8e9c3f00
-  nokogiri (1.19.8-aarch64-linux-gnu) sha256=c301c4dc485e4d58d4218dc96aa56f2188f991e93664075a4e00d9746f4a20f1
-  nokogiri (1.19.8-aarch64-linux-musl) sha256=b3adee0e42c494872e50f0ad77182a6b158c6ca40c426d7921e997319f54a51c
-  nokogiri (1.19.8-arm-linux-gnu) sha256=0c63d2b4b7d5586750b5a9ab988af09a73dc26cf2eb53e491feaca6dc2487897
-  nokogiri (1.19.8-arm-linux-musl) sha256=dc4e8205addb5daf58f2ab778e21d8c4c8e059634bb4daf1de7844851e467aa3
-  nokogiri (1.19.8-arm64-darwin) sha256=c21780a2d25384f315bac49b5991a980b8e4cd048dd69d2b70b5a88320f2bda7
-  nokogiri (1.19.8-x86_64-linux-gnu) sha256=de01c1f90c5e195ef496cd1095a01cc509dd2a4c98ad59cbb444b51d05b73e2d
-  nokogiri (1.19.8-x86_64-linux-musl) sha256=c46f10ec7a7d5d2a525623dbb71a3a0c4a6e3701e4e829bfa3aa8afa985a663a
+  nokogiri (1.20.0) sha256=7bf9df9f77579df2bb055b9dbf047ab1cdf3a5bc5e4d344f88c0b525959aea9e
+  nokogiri (1.20.0-aarch64-linux-gnu) sha256=373f9d2e4cae6369758d952cde1b148152d1f154870a8e0ca9e7d642c02dab26
+  nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
+  nokogiri (1.20.0-arm-linux-gnu) sha256=a0e279c9489d0cbc034765fd6ca4ec13828c31fca915c64e3b31e8d02edc3e40
+  nokogiri (1.20.0-arm-linux-musl) sha256=cad69eb9d9004451534323e6178b2d843df0649df2cc87e08a125194671d2f8b
+  nokogiri (1.20.0-arm64-darwin) sha256=754e5efe015fe36479de7199f6d52d9c4a8fe948307bdb132079bdae74c7a56a
+  nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
+  nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
   noticed (3.3.0) sha256=fbe150b5f0ca85e863be4c6bd646d8732af2ab374ae2ae7552306bfd6d07f963
   oauth2 (2.1.0) sha256=69925a45030c231cdca3ef4a54a8e848e5319f12c3fdbbfa5065dfbeb4efe835
   omniauth (2.4.3) sha256=c71ae97f1efaa14aca180d2a5c4bc062ec2ead1c062b4d6f01f381c084d8ce1d
@@ -997,7 +997,7 @@ CHECKSUMS
   openssl (4.1.0) sha256=b5e2d34361ff57a5d8d66ca998da106c07810af57c95b840a470edd65bf2f207
   openssl-signature_algorithm (1.3.0) sha256=a3b40b5e8276162d4a6e50c7c97cdaf1446f9b2c3946a6fa2c14628e0c957e80
   ostruct (0.6.3) sha256=95a2ed4a4bd1d190784e666b47b2d3f078e4a9efda2fccf18f84ddc6538ed912
-  pagy (43.8.10) sha256=5c7882a657e3e3296d52c4834f8ec85ad82d0091f412e10b3b6b526ec81c3b0b
+  pagy (43.8.13) sha256=cb1fcd471639b093de960af42da66c712c0d6707028db92f650225bf8791182f
   parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
   parallel_tests (5.9.0) sha256=593169873cfeefe54f233103238cb3b078320e6eac0155d0f1107b39233f98f8
   parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
@@ -1036,7 +1036,7 @@ CHECKSUMS
   rb-fsevent (0.11.2) sha256=43900b972e7301d6570f64b850a5aa67833ee7d87b458ee92805d56b7318aefe
   rb-inotify (0.11.1) sha256=a0a700441239b0ff18eb65e3866236cd78613d6b9f78fea1f9ac47a85e47be6e
   rb_sys (0.9.130) sha256=7d486d99c1da02635515deaf9860fc5aea90bb4ab2589b2deec7fdc7d3548615
-  rbs (4.4.0) sha256=4e33e5fb6735a0a0bae8acc726c34f0cc404c47dd0895ec27c0b317f59b5463a
+  rbs (4.4.1) sha256=8a2a1d5c601d2e20561d3a9925a9eb8cdca6480fde5b6ed022e4c325cf3c539a
   rdoc (8.2.0) sha256=c5dd59a5bec8d5eb2fda9e1de9fa9613576039ee42eaf73d209e2fb6cc67d70c
   redcarpet (3.6.1) sha256=d444910e6aa55480c6bcdc0cdb057626e8a32c054c29e793fa642ba2f155f445
   regexp_parser (2.13.4) sha256=1d0547814f57e6f00946957bd0ca201bc42f42cfb08eee89df60998aedcd8a3b
@@ -1079,7 +1079,7 @@ CHECKSUMS
   stimulus-rails (1.3.4) sha256=765676ffa1f33af64ce026d26b48e8ffb2e0b94e0f50e9119e11d6107d67cb06
   stringio (3.2.3) sha256=a1efa290dd9230be713d21ea2108c34683e18b9a3e1a35c0dda62d9cda760be3
   tailwind_merge (1.5.6) sha256=bf9b492446af3caafb4a4976465153eb800f6b4df2538974dee0e4acc5457530
-  tailwindcss-rails (4.7.0) sha256=9b09bd677d7cd226fc8ff3f7d2d91c6dc6c3da75dd74dc4cab5f94711f69ba41
+  tailwindcss-rails (4.7.1) sha256=20c29eddd8bdd3b82c768a95b2bad6b096457b53a540248f6ae618a6f767417f
   tailwindcss-ruby (4.3.5) sha256=e5f6fb317ea5db194671a56aee49ee13316b24a3f9da067ec4decaf9c40518cd
   tailwindcss-ruby (4.3.5-aarch64-linux-gnu) sha256=aae5e9440d0502ece1ddef1624dfe279e9493acf1f3ce1cc7d87542df3c982e8
   tailwindcss-ruby (4.3.5-aarch64-linux-musl) sha256=1d6956512d849e710ad94330fcba61078a8e85aab4e6504aa3e211b4d74da0ae
@@ -1113,7 +1113,7 @@ CHECKSUMS
   xpath (3.2.0) sha256=6dfda79d91bb3b949b947ecc5919f042ef2f399b904013eb3ef6d20dd3a4082e
   yaml (0.4.0) sha256=240e69d1e6ce3584d6085978719a0faa6218ae426e034d8f9b02fb54d3471942
   yard (0.9.47) sha256=5da92c42b3846ba34185dc70c78d3be5396d2d62f59521b59674e65a1c33af1f
-  zeitwerk (2.8.3) sha256=2c85125a8467ce069e20123d1e709a08955c9d29c118c25b46b7b7fafdbb92e5
+  zeitwerk (2.8.4) sha256=f400b6ff8361e23f594b17853d8a122a18a48666c8e7f68213db426b3b2681d2
 
 RUBY VERSION
   ruby 4.0.10
