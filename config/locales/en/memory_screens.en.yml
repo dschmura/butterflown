@@ -291,6 +291,7 @@ en:
         audience_community: "Everyone in %{community}, and anyone its author named."
         audience_community_yours: "Everyone in %{community}, and anyone you named."
         audience_guests: "Everyone in %{community}, and its guests."
+        audience_hidden: "Only you. The admins have hidden it from everyone else."
         audience_only_me: "Only you, until you share it."
         audience_theirs: "Only the people its author chose or named."
         audience_yours: "Only the people you chose or named."
