@@ -87,7 +87,7 @@ en:
         alt_hint_on_reflection: "For someone who can’t see it. Needed with the photo."
         alt_label: "Describe the photo"
         alt_missing: "Describe this photo before you share it."
-        anonymous_hint: "Your name shows as “A community member”."
+        anonymous_hint: "Your name shows as “A community member”. A photo you’ve also shared under your name can still tell people it’s you."
         anonymous_how: "How this works"
         anonymous_promise: "Anonymous posts follow every rule in the code of conduct. An admin can find out who posted something anonymously only when it has been flagged, or someone has asked the admins to remove it, and only while that is still open. They must record a reason for the decision. Each time it happens, it’s logged and the other admins can see it."
         anonymous_label: "Post anonymously"
