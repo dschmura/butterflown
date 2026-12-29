@@ -110,16 +110,15 @@ RSpec.describe Memory, ".purge_deleted", type: :model, community_members: true d
     end
   end
 
-  it "purges its photos' files from storage too" do
-    cast => { author:, memory: }
-    photo = photo_on(memory, by: author)
-    blob = photo.photo.blob
+  it "leaves its photos to whoever added them, in no memory" do
+    cast => { author:, writer:, memory: }
+    [ author, writer ].each { |person| photo_on(memory, by: person) }
     deleted_long_ago(memory)
 
     perform_enqueued_jobs { Memory.purge_deleted }
 
-    expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
-    expect(blob.service.exist?(blob.key)).to be(false)
+    expect(MemoryResource.kind_photo.count).to eq(0)
+    expect([ author, writer ].map { |person| person.photos.sole.image.download.present? }).to eq([ true, true ])
   end
 
   it "leaves a memory a writer kept from one of its reflections, with its own photo" do

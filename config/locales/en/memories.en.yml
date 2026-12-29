@@ -1,4 +1,12 @@
 en:
+  activemodel:
+    errors:
+      models:
+        reflection:
+          attributes:
+            base:
+              photo_twice: "The same photo was chosen twice. A photo can be in a memory once."
+              too_many_photos: "Add up to %{count} photos at a time; save, then add the rest."
   activity:
     kinds:
       removal_request: "Removal requests"
@@ -75,6 +83,7 @@ en:
             base:
               community_read_only: "This community is read-only, so new memories can't be added"
               needs_a_resource: "A memory needs some words or a photo"
+              photo_twice: "The same photo was chosen twice. A photo can be in a memory once."
               too_many_photos: "Add up to %{count} photos at a time; save, then add the rest."
             person_ids:
               blank: "needs at least one person: choose who to share it with"
@@ -130,6 +139,8 @@ en:
               your_own: "is yours; you can't hide your own memory from yourself"
         memory_resource:
           attributes:
+            alt_text:
+              needed_elsewhere: "can’t be taken away: this photo is also in a memory other people can see"
             memory:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
             cover:
@@ -139,12 +150,30 @@ en:
               format: "%{message}"
               content_type_invalid: "The photo isn’t a kind of picture that can be kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
               file_size_not_less_than: "The photo is over 20 MB, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
+              already_here: "That photo is already in this memory."
+              not_in_your_photos: "That photo isn’t in Your photos any more. Choose another."
               only_on_a_photo: "A photo belongs on a photo part, not on written words."
               not_cleaned: "The photo couldn’t be cleaned of its hidden details, so it wasn’t kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
               too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
             photo_original:
               not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
               must_be_uploaded: "must be uploaded with the memory"
+        photo:
+          attributes:
+            base:
+              all_there_is_in_a_memory: "That photo is all you have in one of its memories, so it wasn’t deleted. Add something else to the memory, or delete the memory first."
+              no_room: "There isn’t room for it. Photos that aren’t in a memory can take up to %{total}, so delete some first."
+              in_a_memory_that_cannot_change: "That photo is in a memory that can’t be changed right now, so it wasn’t deleted. It’s still in all its memories."
+            image:
+              # A photo's refusal names the photo itself, as it does on a memory.
+              format: "%{message}"
+              content_type_invalid: "The photo isn’t a kind of picture that can be kept. Try a JPEG, PNG, WebP or HEIC copy."
+              file_size_not_less_than: "The photo is over 20 MB, so it wasn’t kept. Choose a smaller copy."
+              must_be_uploaded: "The photo has to be uploaded here to be kept."
+              not_cleaned: "The photo couldn’t be cleaned of its hidden details, so it wasn’t kept. Try a JPEG, PNG, WebP or HEIC copy."
+              too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy."
+            image_original:
+              not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
         removal_request:
           attributes:
             memory_resource:

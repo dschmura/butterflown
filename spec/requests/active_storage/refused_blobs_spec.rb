@@ -224,4 +224,19 @@ RSpec.describe "Active Storage's stock routes", type: :request do
       expect(response).to have_http_status(:ok)
     end
   end
+
+  it "refuses a person's photo and its original, even to its owner", :photos do
+    owner = create(:user)
+    photo = Photo.new(owner: owner)
+    photo.image.attach(io: StringIO.new(jpeg_with_location), filename: "stage.jpg", content_type: "image/jpeg")
+    photo.save!
+    sign_in(owner)
+
+    answers = [ photo.image.blob, photo.image_original.blob ].map do |blob|
+      get rails_storage_proxy_path(blob)
+      response.status
+    end
+
+    expect(answers).to eq([ 404, 404 ])
+  end
 end

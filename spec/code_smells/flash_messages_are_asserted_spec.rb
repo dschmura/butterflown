@@ -103,6 +103,7 @@ RSpec.describe "Flash messages are asserted, not just redirects" do
       "app/controllers/settings/connected_account_verifications_controller.rb" =>
         [ 'problems.map { |problem| t(CLAIM_PROBLEM_MESSAGES.fetch(problem)) }.join(" ")' ],
       "app/controllers/concerns/checks_uploads.rb" => [ "message" ],
+      "app/controllers/photos_controller.rb" => [ "refusal" ],
       "app/controllers/stored_files/details_controller.rb" => [ '(t(".#{change}") if change)' ],
       "app/controllers/workspaces/invitations/resends_controller.rb" => [ "t(notice_key)" ],
       "app/controllers/workspaces/invitations_controller.rb" => [ "notice" ],

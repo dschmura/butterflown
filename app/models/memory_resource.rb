@@ -7,6 +7,8 @@ class MemoryResource < ApplicationRecord
   include Taggable
   include Reflection
   include Photo
+  include OwnedPhoto
+  include ChosenPhoto
   include Keeping
   include Words
   include SeenThrough
@@ -16,6 +18,8 @@ class MemoryResource < ApplicationRecord
   belongs_to :contributor, class_name: "User"
 
   has_one_attached :photo
+  # Once the line above has saved the photo's files, so there is something for both to hold.
+  after_save :match_owned_photo, if: :kind_photo?
 
   encrypts :body
 
@@ -50,7 +54,7 @@ class MemoryResource < ApplicationRecord
 
   def photo_attached_to_a_photo
     if kind_photo?
-      errors.add(:photo, :blank) unless photo.attached?
+      errors.add(:photo, :blank) unless photo.attached? || photo_id
     elsif photo.attached?
       errors.add(:photo, :only_on_a_photo)
     end

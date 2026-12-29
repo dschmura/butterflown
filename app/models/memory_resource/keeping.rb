@@ -79,24 +79,16 @@ class MemoryResource < ApplicationRecord
       end
     end
 
-    # Their own photos on the original, out of moderation's reach, re-uploaded so each is cleaned like any new one.
+    # Their own photos on the original, out of moderation's reach: the same photos, used once more.
     def photo_parts
-      memory.resources.where(contributor_id: contributor_id, kind: "photo", hidden_at: nil).filter_map do |photo|
-        next unless photo.photo.attached?
-
-        { kind: "photo", alt_text: photo.alt_text, taken_on: photo.taken_on, place: photo.place, share_details: photo.share_details,
-          photo: upload_of_photo(photo) }
-      end
+      memory.resources.where(contributor_id: contributor_id, kind: "photo", hidden_at: nil).includes(owned_photo: :image_attachment)
+        .select(&:ready_to_serve?).map { |photo| { kind: "photo", photo_id: record_of(photo).id, share_details: photo.share_details } }
     end
 
-    # From its original when it has one, so the copy is cleaned from it and keeps it, newly encrypted.
-    def upload_of_photo(photo)
-      if photo.photo_original.attached?
-        { io: StringIO.new(photo.original_bytes), filename: "#{photo.photo.filename.base}.#{Photo::Original::EXTENSIONS.fetch(photo.original_content_type, 'bin')}",
-          content_type: photo.original_content_type }
-      else
-        { io: StringIO.new(photo.photo.download), filename: photo.photo.filename.to_s, content_type: photo.photo.content_type }
-      end
+    # One added while the app was being updated has none yet; saving it makes one.
+    def record_of(photo)
+      photo.save!(validate: false) if photo.photo_id.nil?
+      photo.owned_photo
     end
   end
 end

@@ -46,7 +46,7 @@ RSpec.describe "The health check at /up, for photo originals", type: :request do
     expect(response).to have_http_status(:ok)
 
     HealthController.forget_unreadable_originals!
-    photo.update_columns(original_key_fingerprint: "0000000000000000")
+    photo.owned_photo.update_columns(original_key_fingerprint: "0000000000000000")
     get "/up"
 
     expect(response).to have_http_status(:service_unavailable)
@@ -62,11 +62,12 @@ RSpec.describe "The health check at /up, for photo originals", type: :request do
     expect(Rails.logger).to have_received(:error).once
   end
 
+  # Stored files, people's photos, and photos on a memory with no record of their contributor's yet.
   it "runs one query for each kind of original on the first check, and none after" do
     first = queries_while { get "/up" }
     later = queries_while { get "/up" }
 
-    expect([ first, later ]).to eq([ 2, 0 ])
+    expect([ first, later ]).to eq([ 3, 0 ])
   end
 
   it "fails, as for any database problem, when the database can't be read, and asks again next time" do

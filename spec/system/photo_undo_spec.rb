@@ -116,6 +116,8 @@ RSpec.describe "Keeping what was chosen for a memory's photos", :photos, type: :
     expect(page).to have_no_button(step_text("use_cover"))
     click_button step_text("remove_one")
     expect(page).to have_css("[data-photo-face]", count: 1)
+    expect(page).to have_text(step_text("removed_one"))
+    expect(page).to have_no_text(step_text("removed_stay"))
     click_button undo_removing
 
     expect(page).to have_css("[data-photo-face]", count: 2)

@@ -22,6 +22,7 @@ RSpec.describe "Code smell: personal hides are set aside only where allowed" do
     "app/models/memory_resource/keeping.rb" => "a hide of their own never counts as the original going out of sight",
     "app/models/my_butterflown.rb" => "lists what they hid for themselves, for them to bring back",
     "app/policies/mention_policy.rb" => "asks about someone else's sight, which must not tell that they hid it",
+    "app/models/photo/uses.rb" => "a hide of their own never leaves their photo's older words standing in a memory",
     "app/models/memory/people.rb" => "asks whom a viewer may mention, about someone else's sight, which must not tell that they hid it"
   }
 

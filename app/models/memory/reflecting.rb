@@ -27,7 +27,7 @@ class Memory
     # For the form, which shows each saved photo.
     def own_parts
       photos = own_resources.select { |part| part.kind_photo? && part.persisted? }
-      ActiveRecord::Associations::Preloader.new(records: photos, associations: { photo_attachment: :blob }).call if photos.any?
+      ActiveRecord::Associations::Preloader.new(records: photos, associations: Photo::ON_A_MEMORY).call if photos.any?
       own_resources
     end
 
@@ -45,7 +45,7 @@ class Memory
           part = own_resources.find { |resource| resource.id.to_s == attrs["id"].to_s }
           next unless part
 
-          ActiveModel::Type::Boolean.new.cast(attrs["_destroy"]) ? part.mark_for_destruction : part.assign_attributes(attrs.except("id", "_destroy", "kind"))
+          ActiveModel::Type::Boolean.new.cast(attrs["_destroy"]) ? part.mark_for_destruction : part.assign_attributes(attrs.except("id", "_destroy", *Composing::CHOSEN_ONCE))
         elsif attrs["kind"] == "written_reflection"
           words.assign_attributes(attrs.slice("body", "words"))
         elsif attrs["kind"] == "photo" && !Composing::UNTOUCHED.call(attrs)
@@ -61,8 +61,9 @@ class Memory
       saved = kept.select(&:persisted?)
       ActiveRecord::Associations::Preloader.new(records: saved, associations: %i[photo_attachment photo_original_attachment]).call if saved.any?
       checked = kept.map(&:valid?).all?
-      added = own_resources.count { |part| part.new_record? && part.kind_photo? }
+      added = own_resources.count { |part| part.new_record? && part.kind_photo? && !part.chosen_photo? }
       errors.add(:base, :too_many_photos, count: Composing::PHOTOS_AT_A_TIME) if added > Composing::PHOTOS_AT_A_TIME
+      errors.add(:base, :photo_twice) if MemoryResource.photo_twice?(kept)
       checked && errors.empty?
     end
 
@@ -71,7 +72,10 @@ class Memory
 
       MemoryResource.transaction do
         let_go(own_resources.select(&:marked_for_destruction?))
-        own_resources.reject(&:marked_for_destruction?).each(&:save!)
+        kept = own_resources.reject(&:marked_for_destruction?)
+        # Looked up again, since one could have been deleted while the others were cleaned.
+        kept.select(&:chosen_photo?).each { |part| part.association(:owned_photo).reset }
+        kept.each(&:save!)
       end
       @own_resources = nil
       true
@@ -87,7 +91,7 @@ class Memory
 
     private
 
-    # One at a time, each read on its own, so a photo's original goes with it without loading every part's.
+    # One at a time, each read on its own, so what goes with one doesn't load every part's.
     def let_go(parts) = parts.each { |part| MemoryResource.find(part.id).destroy! }
   end
 end

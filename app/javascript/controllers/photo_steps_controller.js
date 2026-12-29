@@ -193,7 +193,7 @@ export default class extends Controller {
     // After a refused save a saved photo stays in view, with its box ticked.
     const next = photo.hidden ? this.undoTarget : this.field(photo, "_destroy")
     next.focus()
-    this.say(this.counted("removed", this.blocks.filter((other) => this.leaving(other)).length))
+    this.say(this.removedWords(this.blocks.filter((other) => this.leaving(other))))
   }
 
   // The last one first.
@@ -206,6 +206,18 @@ export default class extends Controller {
     const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
     back.focus()
     this.say(this.wordsValue.put_back)
+  }
+
+  // Chosen again from Your photos, one taken out comes back as it was.
+  bringBack({ detail: { photo } }) {
+    this.setRemoved(photo, false)
+    this.say(this.wordsValue.put_back)
+  }
+
+  // One never saved isn't kept anywhere, so only the others are said to stay.
+  removedWords(photos) {
+    const count = this.counted("removed", photos.length)
+    return photos.some((photo) => this.field(photo, "_destroy")) ? `${count} ${this.wordsValue.removed_stay}` : count
   }
 
   setRemoved(photo, removed) {
@@ -221,7 +233,7 @@ export default class extends Controller {
     this.blocks.forEach((photo) => { photo.hidden = this.leaving(photo) && (photo.disabled || !refused) })
     const removed = this.blocks.filter((photo) => photo.hidden)
     this.removedTarget.hidden = removed.length === 0
-    this.removedCountTarget.textContent = this.counted("removed", removed.length)
+    this.removedCountTarget.textContent = this.removedWords(removed)
   }
 
   // Script fills the fields silently, and a page that refreshes itself keeps only a form it knows was changed.
@@ -338,7 +350,7 @@ export default class extends Controller {
 
   // The empty place offered without script isn't one.
   get photos() {
-    return this.blocks.filter((block) => !this.leaving(block)).filter((block) => "memoryPhoto" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
+    return this.blocks.filter((block) => !this.leaving(block)).filter((block) => "memoryPhoto" in block.dataset || "photoId" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
   }
 
   // The server sent one back: every block shows, so the summary's links lead to what each needs.

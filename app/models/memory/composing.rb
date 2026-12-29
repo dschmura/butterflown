@@ -8,7 +8,10 @@ class Memory
     PHOTOS_AT_A_TIME = 10
 
     # An empty slot the form always offers, sent back untouched.
-    UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "words", "photo", "alt_text", "taken_on", "place").values.all?(&:blank?) }
+    UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "words", "photo", "photo_id", "alt_text", "taken_on", "place").values.all?(&:blank?) }
+
+    # A part's kind and its photo are chosen when it is added; the photo may be in other memories too.
+    CHOSEN_ONCE = %w[kind photo photo_id].freeze
 
     included do
       has_many :own_resources, ->(memory) { where(contributor_id: memory.author_id).order(:id) }, class_name: "MemoryResource", inverse_of: :memory
@@ -17,7 +20,7 @@ class Memory
       # Only when the form names people: a memory shared with nobody yet is still its author's alone.
       validate :someone_named, if: -> { @naming_people && visibility == "specific_people" }
       validate :keeps_its_own_resource, on: :update
-      validate :photos_at_a_time
+      validate :photos_at_a_time, :each_photo_once
       validate :photos_described, on: :update, if: :will_save_change_to_visibility?
       before_validation :load_files_of_changed_photos, :load_what_goes_with_removed_photos, on: :update
       before_validation :label_own_parts, if: -> { defined?(@content_warning) }
@@ -58,7 +61,7 @@ class Memory
     # Everything their form shows of what is saved, read at once however many photos there are.
     def load_own_parts
       written, photos = own_parts.partition(&:kind_written_reflection?)
-      { rich_text_words: written, photo_attachment: photos }.each do |association, records|
+      { rich_text_words: written, Photo::ON_A_MEMORY => photos }.each do |association, records|
         ActiveRecord::Associations::Preloader.new(records: records, associations: association).call if records.any?
       end
     end
@@ -80,8 +83,12 @@ class Memory
 
     def photos_at_a_time
       parts = new_record? ? own_parts : own_resources.target
-      added = parts.count { |part| part.new_record? && part.kind_photo? && !part.marked_for_destruction? }
+      added = parts.count { |part| part.new_record? && part.kind_photo? && !part.chosen_photo? && !part.marked_for_destruction? }
       errors.add(:base, :too_many_photos, count: PHOTOS_AT_A_TIME) if added > PHOTOS_AT_A_TIME
+    end
+
+    def each_photo_once
+      errors.add(:base, :photo_twice) if MemoryResource.photo_twice?(new_record? ? own_parts : own_resources.target)
     end
 
     # Sharing checks the photos the form didn't send, too: they may have waited for a description.

@@ -28,6 +28,13 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/comment.rb" => "reads its own memory to credit and place it; its visible_to reads through Memory.visible_to",
     "app/models/memory_resource/reflection.rb" => "reflections_for reads through MemoryResource.visible_to and adds only filters",
     "app/models/memory_resource/photo.rb" => "only opens the MemoryResource namespace; cleans a photo's upload",
+    "app/models/concerns/cleans_photo_upload.rb" => "only names the cleaning and sealing kept in the MemoryResource namespace; reads no memory",
+    "app/models/photo/places.rb" => "counts the parts a person's own photos are on, reads them through MemoryResource.visible_to, and memories' titles through describe_for",
+    "app/views/photos/_add.html.erb" => "only names the size limit and file types kept in the MemoryResource namespace; reads no memory",
+    "app/models/photo/uses.rb" => "gives the uses of its owner's photo the words they changed, where they could change them; never shows one",
+    "app/models/memory_resource/chosen_photo.rb" => "asks only whether a memory being written has the photo already; never shows one",
+    "app/models/photo/deletion.rb" => "takes its owner's photo off the memories it is on, for their delete; never shows one",
+    "app/models/photo.rb" => "only names the size limit and sealing kept in the MemoryResource namespace; reads no memory",
     "app/models/memory_resource/photo/cleaning.rb" => "only opens the MemoryResource namespace; cleans upload bytes",
     "app/models/memory/credit.rb" => "only opens the Memory namespace",
     "app/views/workspaces/memories/_photos.html.erb" => "the photos on the author's or the writer's own form, after its policy",
@@ -128,7 +135,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       links_the_author_may_remove: "only the memory's own author's link ids, to take off; the memories show through visible_to"
     },
     "app/models/memory_resource/keeping.rb" => {
-      photo_parts: "copies the writer's own photos off an original they can no longer see; never shows it",
+      photo_parts: "names the writer's own photos, to use again, on an original they can no longer see; never shows it",
       held_by_moderation?: "asks whether moderation hid the author's own words on the original; never shows them",
       follow_the_original: "links the kept memory to its original; each end still shows only through visible_to"
     }

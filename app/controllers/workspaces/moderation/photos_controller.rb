@@ -31,7 +31,7 @@ module Workspaces
         response.headers["Content-Disposition"] = ActionDispatch::Http::ContentDisposition.format(disposition: "inline", filename: "photo.jpg")
         response.content_type = "image/jpeg"
         response.charset = false
-        bytes = resource.photo.download
+        bytes = resource.image.download
         self.response_body = Enumerator.new { |out| out << bytes }
       end
     end

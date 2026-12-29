@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_28_240000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -413,11 +413,14 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
     t.string "original_key_fingerprint"
     t.boolean "cover", default: false, null: false
     t.integer "position"
+    t.integer "photo_id"
     t.index ["contributor_id"], name: "index_memory_resources_on_contributor_id"
     t.index ["kept_as_memory_id"], name: "index_memory_resources_on_kept_as_memory_id"
+    t.index ["memory_id", "photo_id"], name: "index_memory_resources_on_memory_id_and_photo_id", unique: true
     t.index ["memory_id"], name: "index_memory_resources_on_memory_id"
     t.index ["memory_id"], name: "index_memory_resources_on_one_cover", unique: true, where: "cover"
     t.index ["original_key_fingerprint"], name: "index_memory_resources_on_original_key_fingerprint"
+    t.index ["photo_id"], name: "index_memory_resources_on_photo_id"
     t.check_constraint "kind IN ('written_reflection','photo')", name: "memory_resources_kind_valid"
   end
 
@@ -510,6 +513,20 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
     t.index ["user_id", "memory_resource_id"], name: "index_personal_hides_on_user_id_and_memory_resource_id", unique: true
     t.index ["user_id"], name: "index_personal_hides_on_user_id"
     t.check_constraint "(memory_id IS NULL) <> (memory_resource_id IS NULL)", name: "personal_hides_one_target"
+  end
+
+  create_table "photos", force: :cascade do |t|
+    t.integer "owner_id", null: false
+    t.text "description"
+    t.string "taken_on"
+    t.string "place"
+    t.datetime "cleaned_at"
+    t.string "original_content_type"
+    t.string "original_key_fingerprint"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["original_key_fingerprint"], name: "index_photos_on_original_key_fingerprint"
+    t.index ["owner_id"], name: "index_photos_on_owner_id"
   end
 
   create_table "project_memberships", force: :cascade do |t|
@@ -862,6 +879,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
   add_foreign_key "memory_links", "workspaces"
   add_foreign_key "memory_resources", "memories"
   add_foreign_key "memory_resources", "memories", column: "kept_as_memory_id", on_delete: :nullify
+  add_foreign_key "memory_resources", "photos"
   add_foreign_key "memory_resources", "users", column: "contributor_id", on_delete: :restrict
   add_foreign_key "mentions", "memory_resources", on_delete: :cascade
   add_foreign_key "mentions", "users", column: "mentioned_by_id", on_delete: :cascade
@@ -876,6 +894,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
   add_foreign_key "personal_hides", "memories", on_delete: :cascade
   add_foreign_key "personal_hides", "memory_resources", on_delete: :cascade
   add_foreign_key "personal_hides", "users", on_delete: :cascade
+  add_foreign_key "photos", "users", column: "owner_id"
   add_foreign_key "project_memberships", "projects"
   add_foreign_key "project_memberships", "users"
   add_foreign_key "projects", "users", column: "created_by_id"

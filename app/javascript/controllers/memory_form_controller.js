@@ -5,7 +5,7 @@ const stem = (name) => name.replace(/\.[^.]+$/, "")
 // The memory form's small helps: warning preview, several photos picked at once, and their descriptions asked for
 // while the browser still has the files. Without script one photo is added each save. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "photosItem", "addPhotos", "picker", "picked", "description"]
+  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "photosItem", "addPhotos", "picker", "chooseOwn", "picked", "description"]
   static values = { limit: Number, maxBytes: Number, words: Object }
 
   connect() {
@@ -16,7 +16,9 @@ export default class extends Controller {
   // controller connected, and puts back what the server drew.
   setUp() {
     this.addPhotosTarget.hidden = false
+    this.chooseOwnTargets.forEach((button) => { button.hidden = false })
     this.newPhotos().forEach((block) => {
+      if (this.holdsAnothers(block)) this.fileInput(block).value = ""
       if (this.fileOf(block)) this.showPhoto(block)
       else if (this.untouched(block)) block.remove()
       else this.removeButton(block).hidden = false
@@ -140,15 +142,24 @@ export default class extends Controller {
     return !this.fileOf(block) && block.dataset.photoLost && stem(block.dataset.photoLost) === stem(file.name)
   }
 
+  // Turbo keeps a file field's file while the photo the server draws around it changes.
+  holdsAnothers(block) {
+    const file = this.fileOf(block)
+    return file && (this.isOwn(block) || (block.dataset.photoLost && stem(block.dataset.photoLost) !== stem(file.name)))
+  }
+
   get full() {
-    return this.newPhotos().length >= this.limitValue
+    return this.newPhotos().filter((block) => !this.isOwn(block)).length >= this.limitValue
   }
 
   addPlace() {
     if (this.full) return null
 
     this.dropAnUndo()
+    return this.addBlock()
+  }
 
+  addBlock() {
     this.placesAdded = (this.placesAdded ?? 0) + 1
     const index = `${Date.now()}${String(this.placesAdded).padStart(4, "0")}`
     const number = this.element.querySelectorAll("[data-memory-photo], [data-memory-new-photo]").length + 1
@@ -159,8 +170,8 @@ export default class extends Controller {
 
   // Bringing a removed photo back must never pass the limit, so the oldest gives way to the one being added.
   dropAnUndo() {
-    const added = this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]")
-    if (added.length >= this.limitValue) this.photoSectionTarget.querySelector("[data-memory-new-photo][data-removed]")?.remove()
+    const added = this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]:not([data-photo-id])")
+    if (added.length >= this.limitValue) this.photoSectionTarget.querySelector("[data-memory-new-photo][data-removed]:not([data-photo-id])")?.remove()
   }
 
   showPhoto(block) {
@@ -182,7 +193,7 @@ export default class extends Controller {
 
   untouched(block) {
     const written = [...block.querySelectorAll("input[type=text]")].some((field) => field.value.trim() !== "")
-    return !written && !("photoLost" in block.dataset) && !block.querySelector("[aria-invalid=true]")
+    return !written && !this.isOwn(block) && !("photoLost" in block.dataset) && !block.querySelector("[aria-invalid=true]")
   }
 
   // Anywhere in the section: one moved among the saved photos leaves the place it was added in.
@@ -200,6 +211,56 @@ export default class extends Controller {
 
   removeButton(block) {
     return block.querySelector("[data-photo-remove]")
+  }
+
+  // ---------- from Your photos ----------
+
+  // The dialog is told which it needn't offer: those the memory will have once saved.
+  chooseOwn() {
+    const here = this.ownBlocks().filter((block) => !this.leaving(block)).map((block) => block.dataset.photoId)
+    this.dispatch("choosing", { detail: { here } })
+  }
+
+  // Not uploaded or cleaned again, so any number can come at once.
+  takeOwn({ detail: { photos } }) {
+    const removed = (photo) => this.ownBlocks().find((block) => block.dataset.photoId === photo.id)
+    const added = photos.filter((photo) => !removed(photo))
+    photos.filter(removed).forEach((photo) => this.dispatch("returned", { detail: { photo: removed(photo) } }))
+    added.forEach((photo) => this.placeOwn(photo))
+    this.photoSectionTarget.dispatchEvent(new Event("change", { bubbles: true }))
+    this.say([added.length > 0 && this.counted("added", added.length)])
+    this.refresh()
+  }
+
+  // As the server draws one after a refused save.
+  placeOwn(photo) {
+    const block = this.addBlock()
+    block.dataset.photoId = photo.id
+    block.querySelector("[data-photo-own]").value = photo.id
+    const note = block.querySelector("[data-photo-shared]")
+    ;["alt_text", "taken_on", "place"].forEach((name) => {
+      const field = block.querySelector(`input[name$='[${name}]']`)
+      field.value = photo[name]
+      field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), note.id].filter(Boolean).join(" "))
+    })
+    block.querySelector("[data-photo-preview] img").src = photo.src
+    block.querySelector("[data-photo-preview]").hidden = false
+    block.querySelector("[data-photo-undrawn]").hidden = true
+    block.querySelector("[data-photo-file]").hidden = true
+    note.hidden = false
+    this.fileInput(block).disabled = true
+  }
+
+  ownBlocks() {
+    return [...this.photoSectionTarget.querySelectorAll("[data-photo-id]")]
+  }
+
+  isOwn(block) {
+    return "photoId" in block.dataset
+  }
+
+  leaving(block) {
+    return block.disabled || Boolean(block.querySelector("input[type=checkbox][name$='[_destroy]']")?.checked)
   }
 
   // ---------- descriptions ----------
@@ -243,7 +304,7 @@ export default class extends Controller {
 
   needsDescribing(description) {
     const block = description.closest("[data-memory-new-photo]")
-    if (block) return !block.disabled && Boolean(this.fileOf(block))
+    if (block) return !block.disabled && (this.isOwn(block) || Boolean(this.fileOf(block)))
 
     return !description.closest("[data-memory-photo]").querySelector("input[type=checkbox][name$='[_destroy]']").checked
   }

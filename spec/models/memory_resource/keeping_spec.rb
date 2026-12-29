@@ -67,7 +67,7 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(Memory.visible_to(viewer).map(&:author)).to eq([ writer ])
     end
 
-    it "brings along the photos they added, cleaned again, with their own details, and nobody else's" do
+    it "uses the photos they added again, with their own details, and nobody else's" do
       community = create(:workspace, max_members: 30)
       author = member_in(community)
       writer = member_in(community)
@@ -84,9 +84,9 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
 
       expect(photos.map { |photo| [ photo.alt_text, photo.taken_on, photo.place, photo.share_details, photo.contributor ] })
         .to eq([ [ "The pit from the stage", "May 1998", "The old gym", true, writer ] ])
-      expect(photos.sole).to have_attributes(photo_cleaned_at: be_present)
-      expect(photos.sole.photo.blob).not_to eq(theirs.photo.blob)
-      expect(embedded_location?(photos.sole.photo.download)).to be(false)
+      expect(photos.sole.owned_photo).to eq(theirs.owned_photo)
+      expect(photos.sole.photo.blob).to eq(theirs.photo.blob)
+      expect(writer.photos.count).to eq(1)
     end
 
     it "leaves behind the original's text, mentions, tags and comments" do
@@ -198,6 +198,23 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
         expect(error.record.errors).to be_added(:visibility, :inclusion, value: "everyone")
       } }.not_to change(Memory, :count)
       expect(reflection.reload.kept_as_memory_id).to be_nil
+    end
+
+    it "gives a photo without a record of its own one, and uses that" do
+      community = create(:workspace, max_members: 30)
+      author, writer = Array.new(2) { member_in(community) }
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      reflection = memory.add_reflection(by: writer, body: "I was in the pit band that night")
+      theirs = photo_on(memory, by: writer, alt_text: "The pit from the stage")
+      theirs.update_columns(photo_id: nil)
+      ActiveStorage::Attachment.where(record_type: "Photo").delete_all
+      Photo.delete_all
+      memory.discard!
+
+      kept = keep(reflection:).resources.find(&:kind_photo?)
+
+      expect([ kept.photo_id, theirs.reload.photo_id ]).to eq([ writer.photos.sole.id ] * 2)
+      expect(writer.photos.sole.description).to eq("The pit from the stage")
     end
 
     it "leaves out a photo of theirs that moderation hid" do

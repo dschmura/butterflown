@@ -273,7 +273,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
   end
 
   describe "letting it go" do
-    it "goes with the photo" do
+    it "stays its owner's when the photo comes off the memory" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -283,10 +283,10 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { photo.destroy! }
 
-      expect(gone?(original)).to be(true)
+      expect(gone?(original)).to be(false)
     end
 
-    it "goes with the 90-day purge of a deleted memory, row and file" do
+    it "stays its owner's after the 90-day purge of a deleted memory, row and file" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -296,10 +296,10 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { Memory.purge_deleted }
 
-      expect(gone?(original)).to be(true)
+      expect(gone?(original)).to be(false)
     end
 
-    it "stays whole, row and file, when the purge rolls back" do
+    it "stays on the memory's photo when the purge rolls back" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -315,11 +315,10 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { Memory.purge_deleted }
 
-      expect([ ActiveStorage::Blob.exists?(original.blob.id), original.blob.service.exist?(original.blob.key) ]).to eq([ true, true ])
       expect(MemoryResource.find(original.record_id).photo_original).to be_attached
     end
 
-    it "goes with the purge of a private memory its author left behind, row and file" do
+    it "stays its owner's after the purge of a private memory they left behind, row and file" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
 
@@ -329,7 +328,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       perform_enqueued_jobs { Memory.purge_left_behind(now: 91.days.from_now) }
 
-      expect(gone?(original)).to be(true)
+      expect(gone?(original)).to be(false)
     end
 
     it "goes when its contributor's account is deleted, row and file, while the cleaned photo stays, credited" do
@@ -371,7 +370,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
   end
 
   describe "keeping a reflection as one's own memory" do
-    it "copies the writer's original as a new ciphertext: the same bytes inside, different bytes stored" do
+    it "uses the writer's original again, storing nothing new" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -383,7 +382,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       copy = reflection.keep_as_memory!.resources.find(&:kind_photo?)
 
-      expect(stored_bytes(copy.photo_original)).not_to eq(stored_bytes(theirs.photo_original))
+      expect(copy.photo_original.blob).to eq(theirs.photo_original.blob)
       expect(copy.original_bytes).to eq(theirs.original_bytes)
       expect(copy.original_bytes).to eq(heic_with_location)
       expect(copy.original_content_type).to eq("image/heic")

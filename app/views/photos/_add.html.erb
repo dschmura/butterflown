@@ -1,0 +1,30 @@
+<%# locals: (batch: nil) -%>
+<%# Photos straight into one's own, in no memory yet. What wasn't added is named above the field, one line each. The
+    script sends any number, one after another; without it the form takes a few together. -%>
+<% size = number_to_human_size(MemoryResource::Photo::MAX_BYTES) %>
+<%= tag.section class: "mt-8 rounded-lg border border-border bg-surface-raised p-4 sm:p-6", "aria-labelledby": "add-photos-heading",
+      data: { add_photos: "", controller: "many-photos", many_photos_frame_value: "your-photos", many_photos_max_bytes_value: MemoryResource::Photo::MAX_BYTES,
+              many_photos_words_value: t("photos.add.script").merge(hint: t("photos.add.hint_any", size: size), not_added: t("photos.add.not_added")) } do %>
+  <h2 id="add-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("photos.add.heading") %></h2>
+  <%= tag.div class: "mt-4 rounded-lg border border-danger-border bg-danger-surface p-4 text-base text-danger focus-ring", role: "alert", tabindex: "-1",
+        hidden: batch.nil?, autofocus: batch.present?, data: { photos_refused: "", many_photos_target: "refused" } do %>
+    <p class="empty:hidden" data-many-photos-target="added"><%= t("photos.create.added", count: batch.added.size) if batch&.added&.any? %></p>
+    <p class="font-medium" data-many-photos-target="notAdded"><%= t("photos.add.not_added") if batch %></p>
+    <ul role="list" class="mt-2 space-y-1" data-many-photos-target="reasons">
+      <% batch&.refusals&.each do |refusal| %>
+        <li class="wrap-anywhere"><%= t("photos.add.refused", name: refusal.name, reason: refusal.reason) %></li>
+      <% end %>
+      <% if batch&.left_out&.positive? %><li><%= t("photos.add.left_out", count: batch.left_out, limit: Photo::Batch::AT_A_TIME) %></li><% end %>
+    </ul>
+  <% end %>
+  <%= form_with url: photos_path, multipart: true, class: "mt-4 space-y-4 [&_[data-slot=description]]:text-base", data: { many_photos_target: "form", action: "many-photos#send" } do |f| %>
+    <%= f.file_field :photos, multiple: true, include_hidden: false, accept: MemoryResource::Photo::PICKER_ACCEPTS,
+          label: t("photos.add.label"), help: t("photos.add.hint", limit: Photo::Batch::AT_A_TIME, size: size) %>
+    <%= f.submit t("photos.add.button"), class: "btn-secondary btn-touch-target", data: { turbo_submits_with: t("photos.add.adding") } %>
+  <% end %>
+  <div class="mt-4 space-y-2" data-many-photos-target="bar" hidden>
+    <p class="text-base text-text-body" aria-hidden="true"></p>
+    <progress class="h-3 w-full appearance-none overflow-hidden rounded-full border border-border-strong bg-surface-raised [&::-moz-progress-bar]:bg-interactive [&::-webkit-progress-bar]:bg-surface-raised [&::-webkit-progress-value]:bg-interactive" aria-label="<%= t("photos.add.adding") %>"></progress>
+  </div>
+  <p class="mt-4 text-base text-text-body empty:mt-0" role="status" data-many-photos-target="status"></p>
+<% end %>
