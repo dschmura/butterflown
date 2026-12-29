@@ -4,10 +4,15 @@ class Photo < ApplicationRecord
   module Uses
     extend ActiveSupport::Concern
 
-    # Those its owner could still change themselves.
-    def changeable_uses(except:) = parts.where.not(id: except.id).includes(memory: :workspace).select { |part| changeable_by_owner?(part) }
+    # Those its owner could still change themselves. Changing asks more than deleting does: they must see the memory too,
+    # which someone who has left, or whose author blocked them, doesn't.
+    def changeable_uses(except:)
+      others = parts.where.not(id: except.id).includes(memory: :workspace)
+      in_sight = Memory.visible_to(owner, counting_hidden_for_me: true).where(id: others.map(&:memory_id)).ids
+      others.select { |part| in_sight.include?(part.memory_id) && free_to_change?(part) }
+    end
 
-    # A use they can't change now, held by moderation or left behind, keeps the words it had.
+    # A use they can't change now, held by moderation or out of their sight, keeps the words it had.
     def reword_other_uses(except:)
       others = changeable_uses(except: except)
       MemoryResource.where(id: others.map(&:id)).update_all(alt_text: description, taken_on: taken_on, place: place) if others.any?
@@ -15,9 +20,13 @@ class Photo < ApplicationRecord
 
     private
 
-    def changeable_by_owner?(part)
+    def deletable_by_owner?(part) = free_to_change?(part) && may_delete_in?(part.memory.workspace)
+
+    # As the forms ask: a hold on the memory, or on any of their parts there, holds all of theirs.
+    def free_to_change?(part)
       memory = part.memory
-      memory.workspace.accepts_new_memories? && part.hidden_at.nil? && !Flag.holding(memory).exists? && may_delete_in?(memory.workspace)
+      memory.workspace.accepts_new_memories? && !Flag.holding(memory).exists? &&
+        MemoryResource.where(memory: memory, contributor_id: owner_id).where.not(hidden_at: nil).none?
     end
 
     # A member may; someone gone may for as long as their exit page is open, unless removed for cause.

@@ -70,6 +70,16 @@ RSpec.describe Photo, "deleted for good", :photos, type: :model, community_membe
     expect([ flagged, on_flagged ].map { |part| refused(Photo.find(part.reload.photo_id)) }).to all(eq(:in_a_memory_that_cannot_change))
   end
 
+  it "stays while moderation hides anything else of its owner's on the memory" do
+    community = lakeside
+    me = member_in(community)
+    memory = community_memory(community, me)
+    photo = photo_on(memory, by: me).owned_photo
+    flag_on(memory.resources.reload.find(&:kind_written_reflection?), by: member_in(community)).hide_now!(by: member_in(community, :admin))
+
+    expect(refused(Photo.find(photo.id))).to eq(:in_a_memory_that_cannot_change)
+  end
+
   it "stays in a community that is closed to changes" do
     community = lakeside
     me = member_in(community)

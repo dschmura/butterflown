@@ -103,6 +103,22 @@ RSpec.describe MemoryResource, "using one of its contributor's own photos", :pho
       .to raise_error(ActiveRecord::RecordNotUnique)
   end
 
+  it "leaves the words as they are where its owner is no longer let in, or their words are hidden" do
+    me = create(:user)
+    left, blocking, hiding, home = Array.new(4) { create(:workspace, max_members: 20).tap { |community| member_in(community, user: me) } }
+    author = member_in(blocking)
+    memories = [ community_memory(left, me), community_memory(blocking, author), community_memory(hiding, me) ]
+    photo = photo_in_a_memory(home, me, alt_text: "Boats at the start").owned_photo
+    uses = memories.map { |memory| use(photo, on: memory, by: me) }
+    membership_of(me, left).update_columns(departure: "left", discarded_at: 1.day.ago)
+    Block.create!(workspace: blocking, blocker: author, blocked: me)
+    flag_on(memories.last.resources.reload.find(&:kind_written_reflection?), by: member_in(hiding)).hide_now!(by: member_in(hiding, :admin))
+
+    described_class.find(photo.parts.order(:id).first.id).update!(alt_text: "New words")
+
+    expect(uses.map { |part| part.reload.alt_text }).to all(eq("Boats at the start"))
+  end
+
   it "refuses the same photo chosen twice in one save" do
     community = lakeside
     me = member_in(community)
