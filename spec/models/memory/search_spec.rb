@@ -147,6 +147,25 @@ RSpec.describe Memory::Search, :photos, type: :model, community_members: true, t
       expect(found("regatta", viewer: viewer, community: community)).to eq([ kept ])
     end
 
+    it "a photo or its tag, once the reflection it came with is hidden by an admin or by them, beside one still there" do
+      community = lakeside
+      author = member_in(community)
+      viewer = member_in(community)
+      kept, by_an_admin, by_them, tagged = Array.new(4) do
+        by = member_in(community)
+        memory = community_memory(community, author, body: "Dinner.")
+        reflection = reflection_on(memory, by: by, body: "We were there.")
+        photo_on(memory, by: by, alt_text: "The regatta")
+        [ memory, reflection, by ]
+      end
+      tagged.first.resources.find_by!(kind: "photo").tag_with("Regatta", by: tagged.last)
+      by_an_admin[1].hide!
+      by_them[1].hide_for!(viewer)
+      tagged[1].hide!
+
+      expect(found("regatta", viewer: viewer, community: community)).to eq([ kept.first ])
+    end
+
     it "the words of a reflection by someone they blocked, which the page folds away, beside one by someone else" do
       community = lakeside
       author = member_in(community)
