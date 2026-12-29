@@ -66,6 +66,7 @@ class Memory
       memories = batch.index_by(&:id)
       parts = MemoryResource.visible_to(@viewer).where(memory_id: memories.keys).to_a.reject { |part| folded?(part, memories.fetch(part.memory_id)) }
       written = parts.select(&:kind_written_reflection?)
+      parts = with_their_words(parts, written, memories)
       ActiveRecord::Associations::Preloader.new(records: written, associations: :rich_text_words).call if written.any?
       texts = parts.group_by(&:memory_id).transform_values { |found| found.flat_map { |part| [ part.body, part.alt_text ] }.compact }
       by_part = parts.to_h { |part| [ part.id, part.memory_id ] }
@@ -74,6 +75,12 @@ class Memory
         .each { |tagging| (texts[tagging.taggable_type == "Memory" ? tagging.taggable_id : by_part[tagging.taggable_id]] ||= []) << tagging.tag.name }
       Memory.describe_for(@viewer, batch).each { |id, description| (texts[id] ||= []).concat(description.to_h.values.compact) }
       texts
+    end
+
+    # A reflection's photos are shown with its words, so once those are hidden they are too.
+    def with_their_words(parts, written, memories)
+      told = written.to_set { |words| [ words.memory_id, words.contributor_id ] }
+      parts.select { |part| part.contributor_id == memories.fetch(part.memory_id).author_id || told.include?([ part.memory_id, part.contributor_id ]) }
     end
 
     # Never an anonymous author's own part, whose leaving out would say who wrote it.
