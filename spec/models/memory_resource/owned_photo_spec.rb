@@ -39,15 +39,40 @@ RSpec.describe MemoryResource, "and its contributor's own photo", :photos, type:
     expect(ActiveStorage::Blob.count).to eq(2)
   end
 
-  it "goes for good, files and all, when the photo goes from the memory" do
+  def stored?(*blobs) = blobs.map { |blob| ActiveStorage::Blob.exists?(blob.id) && blob.service.exist?(blob.key) }
+
+  it "stays theirs, image and original, when the photo comes off the memory" do
+    part = photo_in_a_memory
+
+    perform_enqueued_jobs { MemoryResource.find(part.id).destroy! }
+
+    photo = part.contributor.photos.sole
+    expect(photo.parts).to be_empty
+    expect(photo).to be_ready_to_serve
+    expect(photo.image.download).to be_present
+    expect(photo.original_bytes).to eq(jpeg_with_location)
+  end
+
+  it "stays theirs even when it had no record of its own yet" do
+    part = photo_in_a_memory
+    own = part.photo_id
+    part.update_columns(photo_id: nil)
+    Photo.find(own).destroy!
+
+    perform_enqueued_jobs { MemoryResource.find(part.id).destroy! }
+
+    expect(part.contributor.photos.sole.original_bytes).to eq(jpeg_with_location)
+  end
+
+  it "goes for good, files and all, once its contributor's account is deleted and no memory has it" do
     part = photo_in_a_memory
     files = [ part.photo.blob, part.photo_original.blob ]
+    part.contributor.update_columns(deleted_at: Time.current)
 
     perform_enqueued_jobs { MemoryResource.find(part.id).destroy! }
 
     expect(Photo.count).to eq(0)
-    expect(ActiveStorage::Blob.count).to eq(0)
-    expect(files.map { |blob| blob.service.exist?(blob.key) }).to eq([ false, false ])
+    expect(stored?(*files)).to eq([ false, false ])
   end
 
   it "loses its original with the memory's, when the contributor's account goes" do

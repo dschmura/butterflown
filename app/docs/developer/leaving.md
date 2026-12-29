@@ -91,7 +91,7 @@ Signing in during the hold doesn't cancel it. `AsksAboutPendingDeletion`, on eve
 `AccountDeletionSweepJob` runs daily over `User.deletion_due`, the accounts whose 30 days are up. Each one is re-checked under its row lock, so a cancel that lands first wins. In one transaction:
 
 1. **Leave again** any community an admin brought them back to during the hold. With the name choice, communities they had already left lose their name too.
-2. **Delete their private memories** in every community, with their resources and photos.
+2. **Delete their private memories** in every community, with their resources, and every photo of theirs that no memory has.
 3. **Remove the originals** of every photo and [stored file](stored-files) they uploaded. The cleaned copies stay with what they shared.
 4. **Scrub the account.**
    - Sessions, OAuth links, passkeys, challenges, notifications, preferences and the picture go.

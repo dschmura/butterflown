@@ -79,8 +79,8 @@ en:
       item_dated: "your memory from %{date}"
       delete: "Delete"
       delete_title: "Delete it for good?"
-      delete_question: "This deletes %{item} for good, with any photos in it. It can’t be undone."
-      delete_reflection_question: "This deletes your reflection %{item} for good, with any photos you added beside it. It can’t be undone."
+      delete_question: "This deletes %{item} for good. It can’t be undone. Any photos you added to it stay in Your photos, where only you see them."
+      delete_reflection_question: "This deletes your reflection %{item} for good. It can’t be undone. Any photos you added beside it stay in Your photos, where only you see them."
       delete_confirm: "Delete it"
     memories:
       destroy:

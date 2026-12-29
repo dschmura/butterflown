@@ -9,7 +9,10 @@ class MemoryResource < ApplicationRecord
                "original_content_type" => "original_content_type", "original_key_fingerprint" => "original_key_fingerprint" }.freeze
 
     included do
-      belongs_to :owned_photo, class_name: "::Photo", foreign_key: :photo_id, optional: true, dependent: :destroy
+      belongs_to :owned_photo, class_name: "::Photo", foreign_key: :photo_id, optional: true, inverse_of: :parts
+      # It stays theirs once off the memory, so one without a record yet gets it first.
+      before_destroy :match_owned_photo, if: -> { kind_photo? && photo_id.nil? }
+      after_destroy :let_go_of_a_deleted_accounts_photo, if: :photo_id
     end
 
     # The photo as its contributor keeps it. The part's own files answer only until it has a record of theirs.
@@ -27,6 +30,12 @@ class MemoryResource < ApplicationRecord
     end
 
     private
+
+    # Nobody is left to keep it for.
+    def let_go_of_a_deleted_accounts_photo
+      photo = ::Photo.find_by(id: photo_id)
+      photo.destroy! if photo&.owner&.deleted? && photo.parts.none?
+    end
 
     def match_owned_photo
       return unless photo_id.nil? || COPIED.keys.any? { |name| saved_change_to_attribute?(name) }

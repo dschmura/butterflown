@@ -12,6 +12,8 @@ class Photo < ApplicationRecord
 
     def out_of_sight?(photo) = uses.fetch(photo.id, 0) > of(photo).size
 
+    def unused?(photo) = uses.fetch(photo.id, 0).zero?
+
     # Its author's title for it, when there is one the viewer may read.
     def title_of(memory) = descriptions[memory.id]&.title
 

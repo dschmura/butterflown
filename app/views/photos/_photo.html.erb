@@ -15,6 +15,7 @@
         <span class="block"><%= memory.workspace.name %></span>
       </p>
     <% end %>
+    <% if places.unused?(photo) %><p class="text-sm text-text-body"><%= t("photos.index.unused") %></p><% end %>
     <% if places.out_of_sight?(photo) %><p class="text-sm text-text-body"><%= t("photos.index.out_of_sight") %></p><% end %>
   </div>
 </li>
