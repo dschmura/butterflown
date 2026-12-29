@@ -47,4 +47,13 @@ RSpec.describe CopyMemoryPhotos, :photos, community_members: true do
     expect(Photo.count).to eq(0)
     expect(MemoryResource.find(part.id)).to have_attributes(photo_id: nil, ready_to_serve?: true, original_bytes: jpeg_with_location)
   end
+
+  it "won't go back while a photo is in no memory, since that would delete it" do
+    part = memory_photo
+    kept = part.owned_photo
+    part.destroy!
+
+    expect { migrate(:down) }.to raise_error(ActiveRecord::IrreversibleMigration, /1 photos are in no memory/)
+    expect(Photo.sole).to eq(kept)
+  end
 end
