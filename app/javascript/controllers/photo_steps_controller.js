@@ -196,6 +196,11 @@ export default class extends Controller {
     this.say(this.wordsValue.put_back)
   }
 
+  // Chosen again from Your photos, one taken out comes back as it was.
+  bringBack({ detail: { photo } }) {
+    this.setRemoved(photo, false)
+  }
+
   // One never saved isn't kept anywhere, so only the others are said to stay.
   removedWords(photos) {
     const count = this.counted("removed", photos.length)
@@ -332,7 +337,7 @@ export default class extends Controller {
 
   // The empty place offered without script isn't one.
   get photos() {
-    return this.blocks.filter((block) => !this.leaving(block)).filter((block) => "memoryPhoto" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
+    return this.blocks.filter((block) => !this.leaving(block)).filter((block) => "memoryPhoto" in block.dataset || "photoId" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
   }
 
   // The server sent one back: every block shows, so the summary's links lead to what each needs.

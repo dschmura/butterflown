@@ -10,6 +10,7 @@ module MemoryAddsHelper
     [
       Offer.new(t("workspaces.memories.form.add.photos"), t("workspaces.memories.form.add.photos_hint", count: Memory::Composing::PHOTOS_AT_A_TIME),
                 { action: "memory-form#choosePhotos", memory_form_target: "photosItem" }),
+      (Offer.new(t("workspaces.memories.form.add.own"), t("workspaces.memories.form.add.own_hint"), { action: "memory-form#chooseOwn" }) if photos_to_choose_from?),
       (into_the_words("video/*", t("workspaces.memories.form.add.video"),
                       t("workspaces.memories.form.add.recording_hint", minutes: minutes[:video], size: size[:video])) if limits[:video].positive?),
       (into_the_words("audio/*", t("workspaces.memories.form.add.audio"),

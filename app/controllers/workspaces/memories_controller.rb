@@ -104,10 +104,9 @@ module Workspaces
     # The people picked go too, so none of them (a blocked one, say) can refuse the draft.
     def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 
-    # A part's kind is chosen once, when it is added; an existing part keeps its own.
     def resource_params
-      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details cover position _destroy])[:own_resources_attributes] || {}).to_h)
-        .transform_values { |attrs| attrs["id"].present? ? attrs.except("kind") : attrs }
+      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words photo photo_id alt_text taken_on place share_details cover position _destroy])[:own_resources_attributes] || {}).to_h)
+        .transform_values { |attrs| attrs["id"].present? ? attrs.except(*Memory::Composing::CHOSEN_ONCE) : attrs }
     end
 
     def adding_parts? = resource_params.values.any? { |attrs| attrs["id"].blank? && !Memory::Composing::UNTOUCHED.call(attrs) }

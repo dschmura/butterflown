@@ -74,6 +74,8 @@ en:
           link_label: "Web address"
           pdf: "Letter or PDF"
           pdf_hint: "A scan saved as a PDF, up to %{size}"
+          own: "Choose from Your photos"
+          own_hint: "Any you’ve added before, in any community"
           photos: "Photos"
           photos_hint: "One, or up to %{count} together"
           recording_hint: "Up to %{minutes} minutes and %{size}"
@@ -121,6 +123,7 @@ en:
         photo_error: "Photo %{number}: %{message}"
         photo_hint: "Under 20 MB. Its location is removed before it’s kept."
         photo_number: "Photo %{number}"
+        photo_shared: "This photo’s description, date and place are the same everywhere you use it. Change them here and they change there too."
         photo_files: "Which photos work"
         photo_files_answer: "JPEG, PNG, GIF, WebP or HEIC, each under 20 MB. Where a photo was taken and the camera’s details are removed from the file before it’s kept."
         photo_steps:
@@ -363,6 +366,21 @@ en:
         progress: "Photo %{number} of %{total}"
         refused: "“%{name}”: %{reason}"
         too_big: "It’s 20 MB or more, so it wasn’t added. Choose a smaller copy."
+    choices:
+      cancel: "Cancel"
+      here: "Already here"
+      lede: "Tick the ones to use here. Only you see this list."
+      loading: "Getting your photos…"
+      place: "“%{memory}”, %{community}"
+      script:
+        add_none: "Add photos"
+        add_one: "Add 1 photo"
+        add_other: "Add %{count} photos"
+        chosen_one: "1 photo chosen"
+        chosen_other: "%{count} photos chosen"
+      title: "Your photos"
+      undescribed: "No description yet. Added %{date}."
+      used_in: "Used in %{places}"
     create:
       added:
         one: "1 photo added."

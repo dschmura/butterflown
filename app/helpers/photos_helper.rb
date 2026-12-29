@@ -1,5 +1,12 @@
 # Words for Your photos. See /docs/developer/memories.
 module PhotosHelper
+  # Nothing to choose from until they have added one.
+  def photos_to_choose_from?
+    return @photos_to_choose_from if defined?(@photos_to_choose_from)
+
+    @photos_to_choose_from = Current.user.photos.exists?
+  end
+
   # A memory's title, or the day it was shared when it has none its viewer may read.
   def photo_memory_name(memory, places)
     places.title_of(memory) || t("photos.index.untitled", date: l(viewer_day(memory.created_at), format: :long))

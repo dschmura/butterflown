@@ -45,7 +45,7 @@ class Memory
           part = own_resources.find { |resource| resource.id.to_s == attrs["id"].to_s }
           next unless part
 
-          ActiveModel::Type::Boolean.new.cast(attrs["_destroy"]) ? part.mark_for_destruction : part.assign_attributes(attrs.except("id", "_destroy", "kind"))
+          ActiveModel::Type::Boolean.new.cast(attrs["_destroy"]) ? part.mark_for_destruction : part.assign_attributes(attrs.except("id", "_destroy", *Composing::CHOSEN_ONCE))
         elsif attrs["kind"] == "written_reflection"
           words.assign_attributes(attrs.slice("body", "words"))
         elsif attrs["kind"] == "photo" && !Composing::UNTOUCHED.call(attrs)
