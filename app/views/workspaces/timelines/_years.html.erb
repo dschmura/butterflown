@@ -1,0 +1,14 @@
+<%# locals: (workspace:, timeline:, year:) -%>
+<nav class="mt-8" aria-label="<%= t("workspaces.timelines.show.years_label") %>" data-timeline-years>
+  <ul role="list" class="flex flex-wrap gap-2">
+    <% [ *timeline.years, ([ nil, timeline.undated_count ] if timeline.undated_count.positive?) ].compact.each do |place, count| %>
+      <li>
+        <%= link_to timeline_path_to(workspace, place), "aria-current": ("page" if place == year),
+              class: "#{tag_pill_classes} gap-2 aria-[current=page]:border-interactive aria-[current=page]:bg-interactive-subtle" do %>
+          <span class="font-medium text-text-heading"><%= timeline_place(place) %></span><span class="sr-only">, </span>
+          <span><%= count %><span class="sr-only"> <%= t("workspaces.timelines.show.memories", count: count) %></span></span>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</nav>

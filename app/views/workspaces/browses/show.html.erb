@@ -38,6 +38,12 @@
     <% end %>
   </section>
 
+  <section class="mt-12" aria-labelledby="browse-timeline-heading">
+    <h2 id="browse-timeline-heading" class="font-serif text-2xl text-text-heading"><%= t(".timeline_heading") %></h2>
+    <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".timeline_lede") %></p>
+    <%= link_to t(".timeline_link"), workspace_timeline_path(@workspace), class: quiet_link_classes(flush: true, class: "mt-2") %>
+  </section>
+
   <section class="mt-12" aria-labelledby="browse-gallery-heading">
     <h2 id="browse-gallery-heading" class="font-serif text-2xl text-text-heading"><%= t(".gallery_heading") %></h2>
     <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".gallery_lede") %></p>

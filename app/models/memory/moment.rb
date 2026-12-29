@@ -8,6 +8,8 @@ class Memory
     PRECISIONS = %w[day month season year].freeze
     # The format's own numbers for seasons, which follow the twelve months.
     SEASONS = { "spring" => "21", "summer" => "22", "autumn" => "23", "winter" => "24" }.freeze
+    # The month each season is put in order by; the format counts winter last.
+    SEASON_MONTHS = { "spring" => 3, "summer" => 6, "autumn" => 9, "winter" => 12 }.freeze
     KEPT_AS = /\A(?<year>\d{4})(-(?<part>\d{2})(-(?<day>\d{2}))?)?(?<around>~)?\z/
 
     attribute :precision, :string, default: "year"
@@ -63,6 +65,13 @@ class Memory
       return day if by_day?
 
       "#{[ year, part ].compact.join('-')}#{'~' if around}"
+    end
+
+    # Its month and day, for putting a year's dates in order: what isn't known comes before what is.
+    def place_in_year
+      return Date.iso8601(day).then { |date| [ date.month, date.day ] } if by_day?
+
+      [ (precision == "season" ? SEASON_MONTHS[season] : month.to_i) || 0, 0 ]
     end
 
     def to_s

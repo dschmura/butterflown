@@ -12,6 +12,9 @@ en:
         gallery_heading: "Gallery"
         gallery_lede: "Everyone’s photos, videos, sound and PDFs together, each with the memory it’s in."
         gallery_link: "Open the gallery"
+        timeline_heading: "Timeline"
+        timeline_lede: "Memories in the order they happened, a year at a time."
+        timeline_link: "Open the timeline"
         people_heading: "People"
         people_lede: "Everyone here, and the memories each of them shared or is named in."
         people_link: "See everyone"
@@ -71,6 +74,24 @@ en:
         all_items:
           one: "See it"
           other: "See all %{count}"
+    timelines:
+      show:
+        title: "Timeline – %{community}"
+        title_at: "Timeline, %{place} – %{community}"
+        heading: "Timeline"
+        lede: "The memories you can see, in the order they happened. Choose a year."
+        empty: "Nothing to show yet. When someone shares a memory, it will appear here."
+        years_label: "Years"
+        undated: "No date"
+        undated_lede: "Memories shared without a date, or whose date you can’t see, newest first."
+        none_in_year: "No memories you can see happened in this year."
+        none_undated: "Every memory you can see has a date."
+        neighbours_label: "Earlier and later years"
+        earlier: "Earlier: %{year}"
+        later: "Later: %{year}"
+        memories:
+          one: "memory"
+          other: "memories"
     follow_choices:
       label: "Find a memory"
       hint: "Type words from it, its caption or a tag."
