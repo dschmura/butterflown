@@ -19,6 +19,7 @@ RSpec.describe "A community's timeline", type: :system, community_members: true,
     click_link "Later: 1995"
     expect(page).to have_css("h3", text: "The spring regatta")
     expect(page).to have_no_css("h3", text: "Winter Carnival")
+    expect(page).to have_css("#timeline-year-heading:focus", text: "1995")
 
     within("[data-timeline-years]") { click_link "No date" }
     expect(page).to have_css("h3", text: "Dinner on the hill")

@@ -4,6 +4,8 @@ require "rails_helper"
 RSpec.describe "A community's timeline", type: :request, community_members: true, taking_part: true do
   def happened(community, author, date, **) = community_memory(community, author, **).tap { it.update!(happened: date) }
 
+  def address(community, year) = workspace_timeline_path(community, year: year, anchor: "timeline-year-heading")
+
   # The memories on the page, in order.
   def shown(community, **params)
     get workspace_timeline_path(community, **params)
@@ -23,7 +25,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(shown(community)).to eq([ year, day, may, summer, winter ].map(&:id))
     expect(parsed_page.at_css("title").text).to include("Timeline, 1987 – Lakeside School")
     expect(years_offered).to eq("1987" => "5", "1995" => "1")
-    expect(parsed_page.at_css("[data-timeline-years] a[aria-current='page']")["href"]).to eq(workspace_timeline_path(community, year: 1987))
+    expect(parsed_page.at_css("[data-timeline-years] a[aria-current='page']")["href"]).to eq(address(community, 1987))
     expect(shown(community, year: "1995")).to eq([ later.id ])
   end
 
@@ -91,7 +93,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     shown(community, year: "1987")
 
     bars = parsed_page.css("[data-timeline-overview] a")
-    expect(bars.map { it["href"] }).to eq([ 1984, 1987, 1993 ].map { |year| workspace_timeline_path(community, year: year) })
+    expect(bars.map { it["href"] }).to eq([ 1984, 1987, 1993 ].map { |year| address(community, year) })
     expect(bars.map { |bar| bar.css("rect").last.then { [ it["x"], it["height"] ] } }).to eq([ %w[1 50], %w[31 100], %w[91 50] ])
     expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
   end
@@ -109,6 +111,25 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(rows.map { it.at_css("h3 a > span").children.first.text.strip }).to eq([ "Winter Carnival", "We rowed before breakfast." ])
     expect(rows.first.text.squish).to include("Winter 1987", "The pond froze early.", "Ana Ruiz")
     expect(rows.map { it.at_css("h3 a")["href"] }).to eq([ titled, untitled ].map { workspace_memory_path(community, it) })
+  end
+
+  it "tells a screen reader when each happened and who shared it, once, or when it was shared if it has no date" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    happened(community, author, "1987-02-14", title: "First night")
+    happened(community, author, "1987-03").resources.where(kind: "written_reflection").destroy_all
+    happened(community, author, "1987-04").resources.first.update!(content_warning: "An accident")
+    community_memory(community, author, title: "Dinner")
+    today = I18n.l(Date.current, format: :long)
+    sign_in(member_in(community))
+    names = ->(year) { shown(community, year: year); parsed_page.css("h3 a").map { it.text.squish } }
+
+    expect(names.call("1987")).to eq([
+      "First night, February 14, 1987, shared by Ana Ruiz",
+      "A memory from Ana Ruiz, March 1987",
+      "Content warning: An accident, shared by Ana Ruiz, #{today}"
+    ])
+    expect(names.call("undated")).to eq([ "Dinner, shared by Ana Ruiz, #{today}" ])
   end
 
   it "keeps what a content warning covers off the row, its date and title too" do
