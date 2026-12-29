@@ -1,4 +1,11 @@
 en:
+  activemodel:
+    errors:
+      models:
+        reflection:
+          attributes:
+            base:
+              too_many_photos: "Add up to %{count} photos at a time; save, then add the rest."
   activity:
     kinds:
       removal_request: "Removal requests"
