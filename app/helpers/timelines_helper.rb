@@ -2,7 +2,19 @@
 module TimelinesHelper
   def timeline_place(year) = year ? year.to_s : t("workspaces.timelines.show.undated")
 
-  def timeline_path_to(workspace, year) = workspace_timeline_path(workspace, year: year || Workspaces::TimelinesController::UNDATED)
+  # To the year's own heading, past however many years are listed above it.
+  def timeline_path_to(workspace, year)
+    workspace_timeline_path(workspace, year: year || Workspaces::TimelinesController::UNDATED, anchor: "timeline-year-heading")
+  end
+
+  # What a row's link adds for a screen reader: when it happened, else when it was shared, and by whom unless its name says so.
+  def timeline_entry_context(entry, name_says_who:)
+    happened = entry.description&.happened unless entry.warning.present?
+    shared_by = t("workspaces.timelines.show.shared_by", credit: credit_label(entry.memory.credit)) unless name_says_who
+    shared_on = l(viewer_day(entry.memory.created_at), format: :long) unless happened
+
+    [ happened, shared_by, shared_on ].compact.map { ", #{it}" }.join
+  end
 
   # Two years or fewer have no shape to show.
   def timeline_overview?(timeline) = timeline.years.size > 2

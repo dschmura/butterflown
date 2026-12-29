@@ -17,7 +17,7 @@
     <% end %>
     <%= render "workspaces/timelines/years", workspace: @workspace, timeline: @timeline, year: @year %>
     <section class="mt-10" aria-labelledby="timeline-year-heading" data-timeline-year="<%= @year || "undated" %>">
-      <h2 id="timeline-year-heading" class="font-serif text-2xl text-text-heading"><%= place %></h2>
+      <h2 id="timeline-year-heading" tabindex="-1" class="scroll-mt-24 rounded-md font-serif text-2xl text-text-heading focus-ring"><%= place %></h2>
       <% if @feed.empty? %>
         <p class="mt-4 text-base text-text-body"><%= @year ? t(".none_in_year") : t(".none_undated") %></p>
       <% else %>
