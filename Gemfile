@@ -51,7 +51,7 @@ gem "addressable", "~> 2.10"
 
 # `ui :markdown` and the colors of `ui :code_block`. markdowndocs brings them too,
 # but a fork may drop it, and both components fall back to plain text without a word.
-gem "commonmarker", "~> 3.0"
+gem "commonmarker", "~> 3.1"
 gem "rouge", "~> 4.0"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
