@@ -1,6 +1,6 @@
-<%# locals: (workspace:, tags:, people:, chosen_tags:, person:) -%>
+<%# locals: (workspace:, tags:, people:, chosen_tags:, person:, years:, years_offered:) -%>
 <%# A GET form, so a filtered gallery is an address that can be kept. What is chosen stands above it, each with its way off. %>
-<% chosen = gallery_filters(workspace, tags: chosen_tags, person: person) %>
+<% chosen = gallery_filters(workspace, tags: chosen_tags, person: person, years: years) %>
 <% if chosen.any? %>
   <section class="mt-8" aria-labelledby="gallery-chosen-heading" data-gallery-chosen>
     <h2 id="gallery-chosen-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.galleries.filters.chosen") %></h2>
@@ -39,6 +39,15 @@
       <% end %>
     <% end %>
     </div>
+    <% if years_offered.any? %>
+      <%= ui :fieldset, legend: t("workspaces.galleries.filters.when"), hint: t("workspaces.galleries.filters.when_hint"), legend_size: :label do %>
+        <div class="grid grid-cols-2 gap-4 sm:max-w-sm">
+          <% { from: years&.begin, to: years&.end }.each do |name, chosen_year| %>
+            <%= f.select name, options_for_select(years_offered, chosen_year), include_blank: t("workspaces.galleries.filters.any_year"), label: t("workspaces.galleries.filters.#{name}") %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
     <%= ui :button, t("workspaces.galleries.filters.submit"), type: "submit" %>
   <% end %>
 </details>

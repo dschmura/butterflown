@@ -50,6 +50,7 @@ RSpec.describe Memory::Moment do
     expect(moment(precision: "year", year: "87")).to have_attributes(valid?: false)
     expect(moment(precision: "year", year: "87").tap(&:valid?).errors).to be_added(:year, :not_a_year)
     expect(moment(precision: "day", day: "1987-02-31").tap(&:valid?).errors).to be_added(:day, :not_a_day)
+    expect(moment(precision: "day", day: "0019-05-02").tap(&:valid?).errors).to be_added(:day, :not_a_day)
   end
 
   it "refuses what hasn't happened yet, but not today" do
