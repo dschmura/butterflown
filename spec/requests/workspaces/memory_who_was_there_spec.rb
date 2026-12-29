@@ -40,6 +40,20 @@ RSpec.describe "Who was there, on a memory's page", type: :request, community_me
     expect(people).to eq([ wrote("Ana Ruiz") ])
   end
 
+  it "lists only the others when the author wasn't there, and marks none of them as the writer" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    memory = community_memory(community, author)
+    memory.update!(author_was_there: false)
+    memory.resources.sole.mention(by: author, person: author).approve!
+    name_on(memory.resources.sole, "Old Mr Hale", by: author)
+    sign_in(member_in(community))
+
+    get workspace_memory_path(community, memory)
+
+    expect(people).to eq([ "Old Mr Hale" ])
+  end
+
   it "isn't there when nobody is named, or a name waits for its person" do
     community = lakeside
     author = member_in(community)

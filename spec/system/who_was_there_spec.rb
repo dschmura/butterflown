@@ -76,6 +76,49 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect(who).to have_field(form_text("who.others_label"), with: "Old Mr Hale")
   end
 
+  it "opens for a recovered draft only when it says something new, such as that the author wasn't there" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    fill_in form_text("title_label"), with: "The regatta"
+    wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
+    visit new_workspace_memory_path(community)
+    click_button I18n.t("form_draft.recover")
+
+    expect(page).to have_field(form_text("title_label"), with: "The regatta")
+    expect(who[:open]).to be_falsey
+
+    open_who
+    within(who) { uncheck form_text("who.author_was_there") }
+    fill_in form_text("title_label"), with: "The regatta, as told to me"
+    wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
+    visit new_workspace_memory_path(community)
+    click_button I18n.t("form_draft.recover")
+
+    expect(who).to have_unchecked_field(form_text("who.author_was_there"))
+  end
+
+  it "names the others alone when the author heard about it, and counts nobody for the box itself" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    community.memberships.find_by(user: ana).update!(mention_setting: "okay")
+    author = member_in(community)
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "The regatta, as told to me."
+    choose_audience "community"
+    open_who
+
+    within(who) { check ana.full_name }
+    expect(who).to have_checked_field(form_text("who.author_was_there"))
+    expect(audience_line).to have_text(form_text("audience_line.community"), exact: true)
+    within(who) { uncheck form_text("who.author_was_there") }
+    click_button form_text("audience_line.save_community")
+
+    expect(page).to have_css("[data-memory-who]", text: "Ana Ruiz")
+    expect(page).to have_no_css("[data-memory-who]", text: author.full_name)
+  end
+
   it "fits a phone" do
     community = lakeside
     person_in(community, "Ana", "Ruiz")

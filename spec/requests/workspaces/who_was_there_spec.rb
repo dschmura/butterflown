@@ -23,13 +23,56 @@ RSpec.describe "Who was there, on a memory's form", type: :request, community_me
     ana = person_in(community, "Ana", "Ruiz")
     sign_in(author)
 
-    memory = post_memory_naming(community, people: [ ana, author ], others: "Old Mr Hale,  Bea , old mr hale")
+    memory = post_memory_naming(community, people: [ ana ], others: "Old Mr Hale,  Bea , old mr hale")
 
-    expect(mentions_on(memory).filter_map(&:mentioned_user)).to contain_exactly(ana, author)
+    expect(mentions_on(memory).filter_map(&:mentioned_user)).to contain_exactly(ana)
     expect(mentions_on(memory).filter_map(&:typed_name)).to contain_exactly("Old Mr Hale", "Bea")
     expect(mentions_on(memory).map(&:mentioned_by).uniq).to eq([ author ])
     expect(mentions_on(memory).map(&:memory_resource).uniq).to eq([ memory.resources.first ])
     expect(mentions_on(memory).find_by(mentioned_user: ana)).to be_pending
+  end
+
+  it "takes it that the author was there until they say not, and offers them in no list" do
+    community = lakeside
+    author = member_in(community)
+    ana = person_in(community, "Ana", "Ruiz")
+    sign_in(author)
+
+    get new_workspace_memory_path(community)
+    ticked = parsed_page.at_css("input[type=checkbox][name='memory[author_was_there]']").key?("checked")
+    offered = parsed_page.css("input[name='memory[who_ids][]'][type=checkbox]").map { |box| box["value"].to_i }
+    told, there = [ "0", "1" ].map { |answer| post_memory_naming(community, people: [ ana ], author_was_there: answer) }
+
+    expect(ticked).to be(true)
+    expect(offered).to eq([ ana.id ])
+    expect([ told, there ].map(&:author_was_there)).to eq([ false, true ])
+    expect(mentions_on(there).map(&:mentioned_user)).to eq([ ana ])
+  end
+
+  it "takes the author's mentions of themselves off with it, and leaves them on while it is ticked" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    memory.resources.first.mention(by: author, person: author)
+    sign_in(author)
+
+    left = [ "1", "0" ].map do |answer|
+      save_naming(memory, author_was_there: answer)
+      mentions_on(memory).count
+    end
+
+    expect(left).to eq([ 1, 0 ])
+  end
+
+  it "takes a form opened before the box was there, with the author ticked in the list" do
+    community = lakeside
+    author = member_in(community)
+    sign_in(author)
+
+    memory = post_memory_naming(community, people: [ author ])
+
+    expect(memory).to be_author_was_there
+    expect(mentions_on(memory)).to be_empty
   end
 
   it "lets someone named see a memory shared with others, and nobody while it is a draft" do
@@ -158,11 +201,12 @@ RSpec.describe "Who was there, on a memory's form", type: :request, community_me
     sign_in(author)
 
     get edit_workspace_memory_path(community, memory)
-    fields = parsed_page.css("[name^='memory[who_']")
-    save_naming(memory, people: [ ana ])
+    fields = parsed_page.css("[name='memory[author_was_there]'], [name^='memory[who_']")
+    save_naming(memory, people: [ ana ], author_was_there: "0")
 
     expect(response).to redirect_to(workspace_memory_path(community, memory))
     expect(fields).to be_empty
+    expect(memory.reload).to be_author_was_there
     expect(mentions_on(memory)).to be_empty
   end
 end

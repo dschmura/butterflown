@@ -59,15 +59,15 @@ class Memory
       named_mentions.fetch(resource.id, []).map { |mention| credit_of(mention) }
     end
 
-    # Everyone named on the author's own parts, once each and the author first; no one when nobody is named.
+    # Everyone named on the author's own parts, once each, after the author if they were there; no one when nobody is named.
     # A part behind its own content warning keeps its names there.
     def who_was_there
       named = author_parts.reject { |part| part.content_warning.present? }.flat_map { |part| named_mentions.fetch(part.id, []) }
       return [] if named.empty?
 
       once = named.uniq { |mention| mention.mentioned_user_id || mention.typed_name.downcase }
-      author, others = once.partition { |mention| mention.mentioned_user_id == memory.author_id }
-      [ author.any? ? credit_of(author.first) : memory.credit, *others.map { |mention| credit_of(mention) } ]
+      others = once.reject { |mention| mention.mentioned_user_id == memory.author_id }.map { |mention| credit_of(mention) }
+      memory.author_was_there ? [ memory.credit, *others ] : others
     end
 
     # The tags on the memory, one of its reflections or one of its photos, by name, read once for the page.
@@ -97,6 +97,7 @@ class Memory
 
     def credit_of(mention)
       return Credit.new(name: mention.typed_name, former_member: false) if mention.mentioned_user_id.nil?
+      return memory.credit if mention.mentioned_user_id == memory.author_id
 
       Credit.of(mention.mentioned_user, community: memory.workspace)
     end
@@ -129,7 +130,7 @@ class Memory
 
     def named_mentions
       @named_mentions ||= Mention.visible_to(@viewer).approved.where(memory_resource_id: resources.map(&:id)).order(:id)
-        .includes(memory_resource: :memory).to_a.select(&:name_shown?).tap { |found| preload(found.select(&:mentioned_user_id), :mentioned_user) }
+        .includes(memory_resource: :memory).to_a.select(&:name_shown?).tap { |found| preload(found.reject { |mention| [ nil, memory.author_id ].include?(mention.mentioned_user_id) }, :mentioned_user) }
         .group_by(&:memory_resource_id)
     end
 
