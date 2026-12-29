@@ -31,6 +31,8 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     end
     expect(page).to have_text(I18n.t("workspaces.memories.comments.create.posted"))
     expect(page).to have_text("I remember the splash.")
+    # Where the page was left, a link stands half under the header and is measured as small.
+    page.scroll_to(:top)
     expect_aaa_in_both_themes
   end
 
