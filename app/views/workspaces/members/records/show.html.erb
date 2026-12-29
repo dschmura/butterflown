@@ -11,7 +11,7 @@
   </div>
   <header class="mt-6">
     <%# After a change, focus lands here, where the page says what changed. %>
-    <%= tag.h1 person.full_name, class: "font-serif text-3xl sm:text-4xl text-text-heading focus:outline-none",
+    <%= tag.h1 person.full_name, class: "font-serif text-3xl sm:text-4xl text-text-heading rounded-md focus-ring",
           tabindex: ("-1" if flash[:notice]), autofocus: (true if flash[:notice]), data: { record_heading: true } %>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-place>
       <% if @membership.kept? %>
