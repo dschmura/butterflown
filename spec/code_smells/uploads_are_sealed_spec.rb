@@ -8,7 +8,8 @@ RSpec.describe "Code smell: uploads are sealed" do
     "app/models/stored_file/processing.rb#made_blobs" => "the cleaned file",
     "app/models/stored_file/processing.rb#sealed_from" => "an original, already sealed",
     "app/controllers/direct_uploads_controller.rb#accepted_upload_json" => "a fork's own direct upload, outside StoredFile; the base allows it no type",
-    "app/models/photo.rb#hold!" => "a memory photo's own files, cleaned and sealed already"
+    "app/models/photo.rb#hold!" => "a memory photo's own files, cleaned and sealed already",
+    "app/models/memory_resource/owned_photo.rb#hold_the_files_of" => "the same files, held by a memory that uses the photo too"
   }
 
   names = %w[upload upload_blob upload_attachment]

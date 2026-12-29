@@ -17,7 +17,7 @@ class Memory
       # Only when the form names people: a memory shared with nobody yet is still its author's alone.
       validate :someone_named, if: -> { @naming_people && visibility == "specific_people" }
       validate :keeps_its_own_resource, on: :update
-      validate :photos_at_a_time
+      validate :photos_at_a_time, :each_photo_once
       validate :photos_described, on: :update, if: :will_save_change_to_visibility?
       before_validation :load_files_of_changed_photos, :load_what_goes_with_removed_photos, on: :update
       before_validation :label_own_parts, if: -> { defined?(@content_warning) }
@@ -80,8 +80,12 @@ class Memory
 
     def photos_at_a_time
       parts = new_record? ? own_parts : own_resources.target
-      added = parts.count { |part| part.new_record? && part.kind_photo? && !part.marked_for_destruction? }
+      added = parts.count { |part| part.new_record? && part.kind_photo? && !part.chosen_photo? && !part.marked_for_destruction? }
       errors.add(:base, :too_many_photos, count: PHOTOS_AT_A_TIME) if added > PHOTOS_AT_A_TIME
+    end
+
+    def each_photo_once
+      errors.add(:base, :photo_twice) if MemoryResource.photo_twice?(new_record? ? own_parts : own_resources.target)
     end
 
     # Sharing checks the photos the form didn't send, too: they may have waited for a description.

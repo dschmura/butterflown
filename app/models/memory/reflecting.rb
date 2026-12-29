@@ -61,8 +61,9 @@ class Memory
       saved = kept.select(&:persisted?)
       ActiveRecord::Associations::Preloader.new(records: saved, associations: %i[photo_attachment photo_original_attachment]).call if saved.any?
       checked = kept.map(&:valid?).all?
-      added = own_resources.count { |part| part.new_record? && part.kind_photo? }
+      added = own_resources.count { |part| part.new_record? && part.kind_photo? && !part.chosen_photo? }
       errors.add(:base, :too_many_photos, count: Composing::PHOTOS_AT_A_TIME) if added > Composing::PHOTOS_AT_A_TIME
+      errors.add(:base, :photo_twice) if MemoryResource.photo_twice?(kept)
       checked && errors.empty?
     end
 

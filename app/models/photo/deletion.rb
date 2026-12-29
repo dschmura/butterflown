@@ -28,19 +28,6 @@ class Photo < ApplicationRecord
       :all_there_is_in_a_memory if used.any? { |part| all_its_author_has?(part) }
     end
 
-    def changeable_by_owner?(part)
-      memory = part.memory
-      memory.workspace.accepts_new_memories? && part.hidden_at.nil? && !Flag.holding(memory).exists? && may_delete_in?(memory.workspace)
-    end
-
-    # A member may; someone gone may for as long as their exit page is open, unless removed for cause.
-    def may_delete_in?(community)
-      membership = community.memberships.find_by(user_id: owner_id)
-      return false if membership.nil? || membership.departure_removed_for_cause?
-
-      membership.discarded_at.nil? || membership.discarded_at > Memory::LeftBehind::HELD_FOR.ago
-    end
-
     # A memory keeps something of its author's until they delete it, as its form asks.
     def all_its_author_has?(part)
       memory = part.memory
