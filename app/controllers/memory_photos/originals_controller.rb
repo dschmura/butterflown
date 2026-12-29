@@ -7,7 +7,7 @@ module MemoryPhotos
 
     def show
       photo = MemoryResource.where(contributor: Current.user, kind: "photo").find_by(id: params[:memory_photo_id])
-      return head :not_found unless photo&.photo_original&.attached? && !photo.hidden?
+      return head :not_found unless photo&.image_original&.attached? && !photo.hidden?
 
       bytes = photo.original_bytes
       response.headers["Cache-Control"] = "private, no-store"

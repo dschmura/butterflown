@@ -2,6 +2,9 @@
 class Photo < ApplicationRecord
   include CleansPhotoUpload
 
+  # What to read before showing several of a memory's, so each isn't asked for on its own.
+  ON_A_MEMORY = { owned_photo: :image_attachment }.freeze
+
   belongs_to :owner, class_name: "User", inverse_of: :photos
 
   has_one_attached :image

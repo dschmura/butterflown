@@ -34,7 +34,7 @@ RSpec.describe Memory::Reading, community_members: true do
     reading = described_class.new(memory, viewer: viewer)
 
     expect(reading.reflections.sole.photos).to eq([ kept ])
-    expect(reading.reflections.sole.photos.map { |photo| photo.photo.attached? }).to eq([ true ])
+    expect(reading.reflections.sole.photos.map { |photo| photo.image.attached? }).to eq([ true ])
     expect(reading.reflections.sole.resource.credit.name).to eq(writer.full_name)
     expect(reading.author_parts.map(&:body)).to eq([ "The author's words." ])
   end

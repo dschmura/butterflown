@@ -58,7 +58,7 @@ class Memory
     # Everything their form shows of what is saved, read at once however many photos there are.
     def load_own_parts
       written, photos = own_parts.partition(&:kind_written_reflection?)
-      { rich_text_words: written, photo_attachment: photos }.each do |association, records|
+      { rich_text_words: written, Photo::ON_A_MEMORY => photos }.each do |association, records|
         ActiveRecord::Associations::Preloader.new(records: records, associations: association).call if records.any?
       end
     end

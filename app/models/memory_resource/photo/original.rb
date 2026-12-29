@@ -33,7 +33,9 @@ class MemoryResource < ApplicationRecord
 
       # An app with no usable key holds none, so every original counts; encrypting still raises.
       def unreadable_count
-        MemoryResource.where.not(original_key_fingerprint: nil).where.not(original_key_fingerprint: held_fingerprints).count
+        [ ::Photo, MemoryResource.where(photo_id: nil) ].sum do |held|
+          held.where.not(original_key_fingerprint: nil).where.not(original_key_fingerprint: held_fingerprints).count
+        end
       end
 
       def held_fingerprints
