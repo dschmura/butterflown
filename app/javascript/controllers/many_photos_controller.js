@@ -12,23 +12,29 @@ export default class extends Controller {
   }
 
   async send(event) {
-    const files = [...this.input.files]
-    if (files.length === 0) return
+    const chosen = [...this.input.files]
+    if (chosen.length === 0 && !this.files) return
 
     event.preventDefault()
-    if (this.sending) return
+    this.formTarget.reset()
+    // More chosen while some are being sent join the end of the line.
+    if (this.files) {
+      if (chosen.length === 0) return
+      this.files.push(...chosen)
+      return this.announce()
+    }
 
-    this.sending = true
+    this.files = chosen
+    this.announce()
     this.refusedTarget.hidden = true
     this.barTarget.hidden = false
-    const result = await this.sendAll(files)
-    this.sending = false
+    const result = await this.sendAll(this.files)
+    this.files = null
     if (!this.element.isConnected) return
 
     this.barTarget.hidden = true
-    this.formTarget.reset()
     this.show(result)
-    this.redrawPhotos()
+    if (result.added > 0) this.redrawPhotos()
   }
 
   async sendAll(files) {
@@ -70,9 +76,12 @@ export default class extends Controller {
 
   // ---------- showing ----------
 
-  // Announced once, when it starts; the bar tells the rest to whoever asks.
+  // Only how many there are; the bar tells the rest to whoever asks.
+  announce() {
+    this.statusTarget.textContent = this.counted("adding", this.files.length)
+  }
+
   progress(index, total) {
-    if (index === 0) this.statusTarget.textContent = this.counted("adding", total)
     const bar = this.barTarget.querySelector("progress")
     bar.max = total
     bar.value = index
