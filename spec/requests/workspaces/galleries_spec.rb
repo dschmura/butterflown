@@ -329,7 +329,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
       sign_in(member_in(community))
 
       expect(photos_shown(community, from: "1987", to: "1987").keys).to eq([ eighties.id ])
-      expect(parsed_page.at_css("title").text).to include("memories from 1987 –")
+      expect(parsed_page.at_css("title").text).to include("memories in 1987 –")
       expect(photos_shown(community, from: "1995", to: "1987").keys).to eq([ nineties.id, eighties.id ])
       expect(parsed_page.at_css("[data-gallery-chosen] li").text).to include("from 1987 to 1995")
       expect(parsed_page.at_css("[data-gallery-chosen] a")["href"]).to eq(workspace_gallery_path(community))
@@ -337,6 +337,26 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
       expect(photos_shown(community, to: "1988", from: "").keys).to eq([ eighties.id ])
       expect(photos_shown(community, from: "1980s", to: [ "1987" ]).keys).to eq([ undated.id, nineties.id, eighties.id ])
       expect(parsed_page.css("select[name='from'] option").map { it["value"] }).to eq([ "", "1987", "1995" ])
+    end
+
+    it "keeps the other filters when one is taken off, and a year chosen that no memory has" do
+      community = lakeside
+      ana = person_in(community, "Ana", "Ruiz")
+      memory = memory_with("Skaters", community: community, author: ana)
+      memory.update!(happened: "1987")
+      memory.tag_with("Regatta", by: ana)
+      tag, person = tag_named(community, "Regatta").id, membership_of(ana, community).id
+      sign_in(member_in(community))
+
+      expect(photos_shown(community, tag: [ tag ], person: person, to: "1990").keys).to eq([ memory.id ])
+
+      ways_off = parsed_page.css("[data-gallery-chosen] li").to_h { [ it.at_css("a").children.first.text.strip, it.at_css("a")["href"] ] }
+      expect(ways_off).to include(
+        "tagged Regatta" => workspace_gallery_path(community, tag: [], person: person, to: 1990),
+        "by or naming Ana Ruiz" => workspace_gallery_path(community, tag: [ tag ], to: 1990),
+        "up to 1990" => workspace_gallery_path(community, tag: [ tag ], person: person))
+      expect(parsed_page.css("select[name='to'] option").map { it["value"] }).to eq([ "", "1987", "1990" ])
+      expect(parsed_page.at_css("select[name='to'] option[selected]")["value"]).to eq("1990")
     end
 
     it "neither finds a memory by a date kept from the viewer nor offers its year" do

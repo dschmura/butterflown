@@ -52,7 +52,7 @@ en:
         from: "From"
         to: "To"
         any_year: "Any year"
-        in_year: "from %{year}"
+        in_year: "in %{year}"
         since: "from %{year} on"
         until: "up to %{year}"
         between: "from %{from} to %{to}"
