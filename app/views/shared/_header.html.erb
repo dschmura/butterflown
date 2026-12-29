@@ -4,14 +4,15 @@
         data-mobile-menu-close-label-value="<%= t("navigation.mobile_menu.close") %>"
         data-action="keydown@window->mobile-menu#close click@window->mobile-menu#closeOnOutsideClick">
   <nav aria-label="<%= t("navigation.aria_label") %>"
-       class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-    <div class="flex items-center justify-between h-16">
+       class="<%= community_bar? ? "px-6" : "max-w-6xl mx-auto px-4 sm:px-6 lg:px-8" %>">
+    <div class="flex items-center justify-between gap-4 h-16">
       <%= link_to main_app.root_path,
-            class: "flex items-center gap-2 min-h-input text-on-chrome-strong [&>svg]:h-6 [&>svg]:text-chrome-mark
+            class: "flex shrink-0 items-center gap-2 min-h-input text-on-chrome-strong [&>svg]:h-6 [&>svg]:text-chrome-mark
                     hover:opacity-80 transition-opacity
                     focus-ring-chrome rounded" do %>
-        <%= render "shared/site_logo", name_class: "text-xl font-bold" %>
+        <%= render "shared/site_logo", name_class: token_list("text-xl font-bold", "lg:max-2xl:sr-only": community_bar?) %>
       <% end %>
+      <%= render "shared/community_nav", workspace: Current.workspace if community_bar? %>
 
       <%# Right cluster. v2 (2026-05-23): the standalone notifications bell
           is removed; the avatar and hamburger button each carry a severity-
@@ -21,7 +22,20 @@
           v3: the hamburger panel holds only global chrome — each layout's
           section sub-nav now renders as an in-page section-nav strip
           instead of hoisting into the panel via content_for. %>
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-2 lg:ms-auto">
+        <% if community_bar? %>
+          <%= link_to workspace_browse_path(Current.workspace), class: "btn-touch-target hidden rounded text-on-chrome hover:text-on-chrome-hover focus-ring-chrome lg:inline-flex",
+                aria: { current: ("page" if current_page?(workspace_browse_path(Current.workspace))) } do %>
+            <%= icon :search, size: :md %><span class="sr-only"><%= t("workspaces.memories.index.browse") %></span>
+          <% end %>
+          <% if may_share_a_memory? %>
+            <%= tag.div class: "hidden lg:block", **community_accent_attributes do %>
+              <%= link_to new_workspace_memory_path(Current.workspace), class: "btn-primary btn-touch-target whitespace-nowrap max-xl:px-0" do %>
+                <%= icon :plus, size: :md, class: "xl:hidden" %><span class="max-xl:sr-only"><%= t("workspaces.memories.prompt.share") %></span>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
         <% unless authenticated? %>
           <% if signups_open? %>
             <%= link_to t("navigation.sign_up"), main_app.new_session_path,

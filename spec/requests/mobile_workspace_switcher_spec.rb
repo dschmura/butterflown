@@ -58,7 +58,7 @@ RSpec.describe "Mobile workspace switcher", type: :request do
       expect(items.map { |a| a["href"] }).to include(workspaces_path)
     end
 
-    it "does not cap the desktop sidebar copy" do
+    it "does not cap the wide header's copy, which has Settings too" do
       second_workspace = create(:workspace)
       user = sign_in_as_owner_of(second_workspace)
       5.times { create(:membership, :owner, user: user, workspace: create(:workspace)) }
@@ -69,7 +69,7 @@ RSpec.describe "Mobile workspace switcher", type: :request do
       desktop_items = Nokogiri::HTML(response.body)
         .css("#workspace-switcher-menu a[role=menuitem]")
         .reject { |a| a["href"] == workspaces_path }
-      expect(desktop_items.size).to eq(7)
+      expect(desktop_items.size).to eq(8)
     end
   end
 

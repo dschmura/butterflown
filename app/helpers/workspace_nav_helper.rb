@@ -24,6 +24,39 @@ module WorkspaceNavHelper
     nil
   end
 
+  # A community's own pages carry its top bar; its settings keep the sidebar. /docs/developer/screens
+  def community_bar? = Current.workspace.present? && current_workspace_section != :settings
+
+  # The pages of a community this viewer can open, and the controllers that belong to each.
+  def community_nav_items
+    workspace = Current.workspace
+    [
+      { label: t("workspaces.sidebar.memories"), href: workspace_path(workspace), within: %w[workspaces/memories workspaces/memory_resources] },
+      { label: t("workspaces.memories.index.timeline"), href: workspace_timeline_path(workspace), within: %w[workspaces/timelines] },
+      { label: t("workspaces.memories.index.gallery"), href: workspace_gallery_path(workspace), within: %w[workspaces/galleries] },
+      ({ label: t("workspaces.memories.index.people"), href: workspace_people_path(workspace), within: %w[workspaces/people] } if policy(:person).index?),
+      ({ label: t("workspaces.memories.index.moderation"), href: workspace_moderation_path(workspace), within: %w[workspaces/moderation workspaces/moderations] } if policy(:moderation).show?)
+    ].compact
+  end
+
+  # "page" on the page itself, "true" on one inside it, such as a single memory.
+  def community_nav_current(item)
+    return "page" if current_page?(item[:href])
+
+    "true" if item[:within].any? { |path| controller.controller_path == path || controller.controller_path.start_with?("#{path}/") }
+  end
+
+  def may_share_a_memory? = policy(Current.workspace.draft_memory(by: Current.user)).create?
+
+  # The community's own colour, for what is drawn in it: a desaturated one for a personal community, none without a hue.
+  def community_accent_attributes
+    return {} unless (workspace = Current.workspace)
+    return { data: { workspace_kind: "personal" } } if workspace.personal?
+
+    hue = workspace.identity.custom_hue
+    hue ? { data: { workspace_branded: "" }, style: Workspace::Accent.for(hue).style } : {}
+  end
+
   # Workspace-shell nav items (Overview, Projects, and Settings for org
   # workspaces). Settings is active whenever the current page is a
   # workspace-settings-section page (see #current_workspace_section), so the
