@@ -93,7 +93,7 @@ Files nothing is attached to, such as a direct upload never attached or one a lo
 
 ### A photo of a person's own
 
-`Photo` is a photo that belongs to a person (`owner`), whatever community they are in and whether or not a memory uses it. It holds the cleaned image (`image`), the original sealed for its owner (`image_original`), and an encrypted description, date and place. The description can wait: only a memory that shows the photo to someone needs one. Nothing reads or writes this table yet. A memory's photo is still the resource above.
+`Photo` is a photo that belongs to a person (`owner`), whatever community they are in and whether or not a memory uses it. It holds the cleaned image (`image`), the original sealed for its owner (`image_original`), and an encrypted description, date and place. The description can wait: only a memory that shows the photo to someone needs one. Nothing reads this table yet. A memory's photo is still the resource above, and each one has a record here too (`MemoryResource::OwnedPhoto`, `owned_photo`), kept the same whenever the photo is saved: the same description, date and place, and the same stored files. Rails deletes a stored file only once nothing holds it, so removing the photo from the memory deletes both records and then the files, and an original let go is let go from both. `db/migrate/20261228230100_copy_memory_photos.rb` made the records for photos already here; undoing it leaves the memories' own photos and files as they were.
 
 Both kinds go through the same cleaning and sealing, `CleansPhotoUpload`, which each model tells which attachment to clean, which keeps the original and whose it is (`cleans_photo`). The stock blob routes refuse both. A person with photos can't be destroyed, as with stored files.
 
