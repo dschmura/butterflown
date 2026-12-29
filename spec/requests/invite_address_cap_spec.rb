@@ -48,11 +48,10 @@ RSpec.describe "Invite address cap at the surfaces", type: :request do
 
   describe "onboarding team step" do
     # The step guard derives the current step from data, so the user has to
-    # genuinely be AT the team step: a workspace they own, with a project.
+    # genuinely be AT the team step: a workspace they own.
     def sign_in_at_team_step
       onboarding_user = create(:user, :with_zero_workspaces)
       onboarding_workspace = create(:workspace)
-      create(:project, workspace: onboarding_workspace)
       allow(TenancyConfig).to receive(:onboarding).and_return(:none)
       onboarding_workspace.memberships.create!(
         user: onboarding_user, role: Role.system_default!("owner")

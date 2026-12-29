@@ -289,6 +289,12 @@ PR](#hold-back-a-pr)). That's cheap only when it comes out cleanly:
 3. Its backfills and one-off jobs are safe to run twice. A backfill can run on
    staging, come out with its PR, and run again when the PR comes back.
 
+A migration that adds or removes a column says `disable_ddl_transaction!`. SQLite drops a column by copying the
+table and dropping the old one. Rails turns foreign keys off for that, but SQLite ignores the switch inside a
+transaction, and the drop then deletes every row in other tables that points there with `ON DELETE CASCADE`. Rolling
+back one column on `memories` would take every comment with it. Going forward was never affected.
+`spec/code_smells/migrations_roll_back_safely_spec.rb` holds new migrations to it.
+
 None of this needs tooling of its own, and the template ships none. A fork
 that wants it enforced can add strong_migrations (it refuses destructive
 migrations), maintenance_tasks (resumable backfills) or a feature flag gem such

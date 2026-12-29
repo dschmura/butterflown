@@ -21,8 +21,8 @@ RSpec.describe "Onboarding journey", type: :system do
     create(:user, :with_zero_workspaces).tap { |user| sign_in_via_cookie(user) }
   end
 
-  describe "happy path: workspace → project → invite → project home" do
-    it "walks all three wizard steps and lands on the project home" do
+  describe "happy path: workspace → invite → workspace home" do
+    it "walks both wizard steps and lands on the workspace home" do
       user = sign_in_newcomer
       axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
 
@@ -38,15 +38,7 @@ RSpec.describe "Onboarding journey", type: :system do
       fill_in I18n.t("onboarding.workspaces.new.name_label"), with: "Acme Co"
       click_button I18n.t("onboarding.workspaces.new.submit")
 
-      # --- Step 2: Create your first project ---
-      expect(page).to have_current_path(new_onboarding_project_path)
-      expect(page).to have_text(I18n.t("onboarding.projects.new.title"))
-      expect_aaa_in_both_themes(axe_options)
-
-      fill_in I18n.t("onboarding.projects.new.name_label"), with: "Acme Website"
-      click_button I18n.t("onboarding.projects.new.submit")
-
-      # --- Step 3: Invite your team ---
+      # --- Step 2: Invite your team ---
       expect(page).to have_current_path(new_onboarding_team_path)
       expect(page).to have_text(I18n.t("onboarding.teams.new.title"))
       expect_aaa_in_both_themes(axe_options)
@@ -54,18 +46,16 @@ RSpec.describe "Onboarding journey", type: :system do
       fill_in I18n.t("onboarding.teams.new.emails_label"), with: "sam@example.com"
       click_button I18n.t("onboarding.teams.new.submit")
 
-      # --- Landing: project home ---
-      # Reload after have_current_path so the navigation (and the server-side
-      # onboarded_at write) is guaranteed complete before we check DB state.
+      # --- Landing: workspace home ---
       workspace = user.reload.workspaces.kept.first
-      project   = workspace.projects.kept.first
-      expect(page).to have_current_path(workspace_project_path(workspace, project))
+      expect(page).to have_current_path(workspace_path(workspace))
+      expect(page).to have_link(href: new_workspace_memory_path(workspace))
       expect(user.reload.onboarded?).to be(true)
     end
   end
 
-  describe "skip path: workspace → project → skip invite → project home" do
-    it "lands on project home without sending invitations" do
+  describe "skip path: workspace → skip invite → workspace home" do
+    it "lands on the workspace home without sending invitations" do
       user = sign_in_newcomer
 
       visit onboarding_path
@@ -73,16 +63,12 @@ RSpec.describe "Onboarding journey", type: :system do
       fill_in I18n.t("onboarding.workspaces.new.name_label"), with: "Skip Co"
       click_button I18n.t("onboarding.workspaces.new.submit")
 
-      fill_in I18n.t("onboarding.projects.new.name_label"), with: "Skip Project"
-      click_button I18n.t("onboarding.projects.new.submit")
-
       # Skip the invite step entirely via the "Skip for now" button.
       expect(page).to have_current_path(new_onboarding_team_path)
       click_button I18n.t("onboarding.teams.new.skip")
 
       workspace = user.reload.workspaces.kept.first
-      project   = workspace.projects.kept.first
-      expect(page).to have_current_path(workspace_project_path(workspace, project))
+      expect(page).to have_current_path(workspace_path(workspace))
       expect(user.reload.onboarded?).to be(true)
     end
   end

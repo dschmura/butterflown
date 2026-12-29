@@ -2,35 +2,19 @@ en:
   onboarding:
     steps:
       workspace: "%{Workspace}"
-      project: "%{Project}"
-      tools: "Tools"
       team: "Invite"
     workspaces:
       new:
         title: "Name your %{workspace}"
-        subtitle: "This is the %{workspace} your team will join."
+        subtitle: "The people you invite will join you here."
         name_label: "%{Workspace} name"
         submit: "Continue"
       create:
-        success: "Account created."
-    projects:
-      new:
-        title: "Create your first %{project}"
-        subtitle: "%{Projects} hold the work — you can add more later."
-        name_label: "%{Project} name"
-        description_label: "What's it about? (optional)"
-        submit: "Continue"
-      create:
-        success: "%{Project} created."
-    tools:
-      new:
-        title: "Pick your tools"
-        subtitle: "Turn on the tools this %{project} needs — you can change these later."
-        submit: "Save tools"
+        success: "%{Workspace} created."
     teams:
       new:
         title: "Invite people"
-        subtitle: "Add teammates by email — or skip and invite them later."
+        subtitle: "Invite people by email, or skip this and do it later."
         emails_label: "Email addresses"
         emails_help: "One email per line, or comma-separated."
         role_label: "Role"

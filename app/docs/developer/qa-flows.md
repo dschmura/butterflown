@@ -328,33 +328,19 @@ The `:none` preset means new users are not automatically placed in a workspace a
 1. `OnboardingsController#show` checks `Current.user.onboarding_step` and redirects to `/onboarding/workspaces/new`.
    **Expect:** A form asking for a workspace name.
 2. Fill in a name and submit (`POST /onboarding/workspaces`).
-   **Expect:** The workspace is created and you are redirected to `/onboarding/projects/new`.
+   **Expect:** The workspace is created and you are redirected to `/onboarding/team/new`.
 
-### Wizard step 2 — Create your first project
-
-1. **Expect:** A form asking for a project name (and optional description).
-2. Fill in a name and submit (`POST /onboarding/projects`).
-   **Expect:** The project is created. `Onboarding::ProjectsController#create` checks `ProjectTools::Registry.toggleable.size`. If only one tool is registered (the default — just `:docs`), you skip the tools step and are redirected directly to `/onboarding/teams/new`. If more than one toggleable tool exists you are redirected to `/onboarding/tools/new` first.
-
-### Wizard step 3 (conditional) — Choose tools
-
-This step only appears when the registry has more than one toggleable tool.
-
-1. **Expect:** A list of toggleable project tools with checkboxes.
-2. Select the tools you want and submit (`POST /onboarding/tools`).
-   **Expect:** The project's `enabled_tools` are updated and you are redirected to `/onboarding/teams/new`.
-
-### Wizard step 4 — Invite people (or skip)
+### Wizard step 2 — Invite people (or skip)
 
 1. **Expect:** A form to invite teammates by email. A "Skip for now" link (`PATCH /onboarding`) is present.
 2. Either enter one or more email addresses (comma- or newline-separated), choose a role, and submit (`POST /onboarding/teams`) — **or** click **Skip for now**.
-   - **Invites sent:** `Invitation.bulk_invite!` dispatches invitation emails. Check `/letter_opener`. `Current.user.onboarded_at` is set and you are redirected to `workspace_project_path` for the new project.
-   - **Skipped:** `OnboardingsController#update` sets `onboarded_at` and redirects to `workspace_project_path` (or `workspace_path` if no project exists, or `root_path` as a final fallback).
-   **Expect:** You land on the project home page. The onboarding gate no longer fires — `Current.user.onboarded?` is now `true`.
+   - **Invites sent:** `Invitation.bulk_invite!` dispatches invitation emails. Check `/letter_opener`. `Current.user.onboarded_at` is set and you are redirected to `workspace_path`.
+   - **Skipped:** `OnboardingsController#update` sets `onboarded_at` and redirects to `workspace_path` (or `root_path` as a final fallback).
+   **Expect:** You land on the workspace's memories, with the prompt to share one. The onboarding gate no longer fires — `Current.user.onboarded?` is now `true`.
 
 ### Edge cases — Onboarding
 
-- **Resuming mid-wizard.** If a user navigates away mid-wizard and returns later, `OnboardingsController#show` dispatches them to their derived `onboarding_step` (`:workspace`, `:project`, or `:team`) based on what already exists.
+- **Resuming mid-wizard.** If a user navigates away mid-wizard and returns later, `OnboardingsController#show` dispatches them to their derived `onboarding_step` (`:workspace` or `:team`) based on what already exists.
 - **Client users bypass the wizard.** `Clientside::BaseController` calls `skip_onboarding_requirement`, so a client user with no workspace lands directly in the client area — not the onboarding wizard.
 - **Non-HTML requests pass through.** The `RequiresOnboarding` guard only redirects `request.format.html?` requests. Background XHR/JSON requests (e.g. the timezone beacon) are not interrupted.
 

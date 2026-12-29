@@ -2,7 +2,7 @@ module Onboarding
   # Singular `resource :team` maps to a PLURAL controller name.
   class TeamsController < BaseController
     include InvitationSending
-    before_action :require_workspace_with_project
+    before_action :require_workspace
 
     def new
       authorize Invitation
@@ -39,17 +39,13 @@ module Onboarding
       Invitation.bulk_invite!(workspace: Current.workspace, emails: emails, role: role, invited_by: Current.user)
 
       Current.user.update!(onboarded_at: Time.current) unless Current.user.onboarded?
-      redirect_to project_home_path, notice: t(".sent")
+      redirect_to workspace_path(Current.workspace), notice: t(".sent")
     end
 
     private
 
-    def require_workspace_with_project
-      redirect_to onboarding_path if Current.workspace.nil? || Current.workspace.projects.kept.none?
-    end
-
-    def project_home_path
-      workspace_project_path(Current.workspace, Current.workspace.projects.kept.first)
+    def require_workspace
+      redirect_to onboarding_path if Current.workspace.nil?
     end
 
     def invitation_params
