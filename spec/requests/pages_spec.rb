@@ -184,6 +184,15 @@ RSpec.describe "Pages", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(I18n.t("pages.about.hero.title"))
     end
+
+    it "says what the app is for and holds to, not how it is built", :aggregate_failures do
+      get page_path(:about)
+
+      main = Capybara.string(response.body).find("main")
+      expect(main.all("h3").map(&:text)).to eq(%w[private versions name everyone].map { |card| I18n.t("pages.about.philosophy.#{card}.title") })
+      expect(main.text).to match(/memor/i)
+      expect(main.text).not_to match(/saas|starter|boilerplate|tenan|workspace|project|polymorphic|turbo|pundit|i18n|rails|fork/i)
+    end
   end
 
   describe "GET /privacy" do
