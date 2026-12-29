@@ -371,7 +371,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
   end
 
   describe "keeping a reflection as one's own memory" do
-    it "copies the writer's original as a new ciphertext: the same bytes inside, different bytes stored" do
+    it "uses the writer's original again, storing nothing new" do
       community = create(:workspace, max_members: 20)
       author = member_in(community)
       memory = create(:memory, workspace: community, author: author, visibility: "community")
@@ -383,7 +383,7 @@ RSpec.describe MemoryResource::Photo::Original, :photos, type: :model, community
 
       copy = reflection.keep_as_memory!.resources.find(&:kind_photo?)
 
-      expect(stored_bytes(copy.photo_original)).not_to eq(stored_bytes(theirs.photo_original))
+      expect(copy.photo_original.blob).to eq(theirs.photo_original.blob)
       expect(copy.original_bytes).to eq(theirs.original_bytes)
       expect(copy.original_bytes).to eq(heic_with_location)
       expect(copy.original_content_type).to eq("image/heic")
