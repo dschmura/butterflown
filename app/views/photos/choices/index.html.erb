@@ -1,0 +1,9 @@
+<%= turbo_frame_tag "photo-choices" do %>
+  <%# A page's worth at a time; the script keeps what was ticked on the others. %>
+  <ul role="list" tabindex="-1" class="grid grid-cols-2 gap-3 rounded-lg p-1 focus:outline-none sm:grid-cols-3 lg:grid-cols-4" data-photo-chooser-target="list">
+    <% @photos.each do |photo| %>
+      <%= render "photos/choices/choice", photo: photo, places: @places %>
+    <% end %>
+  </ul>
+  <div class="mt-6"><%= render "shared/pager", pagy: @pagy %></div>
+<% end %>

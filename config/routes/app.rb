@@ -16,6 +16,10 @@ resource :code_of_conduct, only: :show, path: "code-of-conduct"
 resource :home, only: :show
 
 # Your photos: every photo of your own, and each image, for you alone. /docs/developer/memories
+# The forms' dialog of them, before the photos so its name isn't read as one's id.
+namespace :photos, as: :photo do
+  resources :choices, only: :index
+end
 resources :photos, only: %i[index show create destroy]
 
 # My mentions: every mention of you, to approve, take your name off or put it back. /docs/developer/mentions

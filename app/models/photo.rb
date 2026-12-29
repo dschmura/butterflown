@@ -12,6 +12,8 @@ class Photo < ApplicationRecord
   has_many :parts, class_name: "MemoryResource", inverse_of: :owned_photo, dependent: :restrict_with_exception
 
   scope :in_no_memory, -> { where.missing(:parts) }
+  scope :in_several_memories, -> { joins(:parts).group(:id).having("COUNT(*) > 1") }
+  scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
   has_one_attached :image
   # Ciphertext only, attached by cleaning alone.

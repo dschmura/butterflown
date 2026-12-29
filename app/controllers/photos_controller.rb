@@ -72,7 +72,7 @@ class PhotosController < ApplicationController
   end
 
   def load_the_page
-    @pagy, @photos = pagy(mine.order(created_at: :desc, id: :desc), limit: 24)
+    @pagy, @photos = pagy(mine.newest_first, limit: 24)
     @places = Photo::Places.new(@photos.to_a, viewer: Current.user)
     @allowance = Photo::Allowance.new(Current.user)
   end

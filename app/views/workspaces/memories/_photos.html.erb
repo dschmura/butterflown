@@ -2,7 +2,7 @@
 <%# A draft keeps words, never photos: nothing in here goes into one. %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
-         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
+         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
   <div class="space-y-1">
     <div class="flex min-h-input flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
@@ -31,9 +31,10 @@
              "group-data-[mode=one]/photos:[&:not([data-current])]:hidden " \
              "[--photo-shape:1] group-data-[mode=grid]/photos:data-cover:col-span-full group-data-[mode=grid]/photos:data-cover:[--photo-shape:3/2] " \
              "data-dragged:opacity-50 data-drop-here:ring-4 data-drop-here:ring-interactive" %>
+  <% elsewhere = photos.any? ? Photo.in_several_memories.where(id: photos.map(&:photo_id)).ids : [] %>
   <% photos.each_with_index do |photo, n| %>
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>
-      <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, cover: ("" if photo.cover?), photo_refused: ("" if photo.errors.any?) } do %>
+      <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, photo_id: photo.photo_id, cover: ("" if photo.cover?), photo_refused: ("" if photo.errors.any?) } do %>
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
         <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
         <% if photo.ready_to_serve? %>
@@ -43,6 +44,7 @@
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 space-y-4 group-data-[mode=grid]/photos:hidden">
         <%= render "workspaces/memories/photo_tools", arranged: arranged %>
+        <%= render "workspaces/memories/photo_shared", shown: elsewhere.include?(photo.photo_id) %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint %>
         <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any? %>
         <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %></div>
@@ -63,6 +65,10 @@
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="addPhotos"
             data-action="memory-form#choosePhotos" hidden><%= t("workspaces.memories.form.add_photos") %></button>
+    <% if photos_to_choose_from? %>
+      <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="chooseOwn"
+              data-action="memory-form#chooseOwn" hidden><%= t("workspaces.memories.form.add.own") %></button>
+    <% end %>
     <input type="file" multiple hidden accept="<%= MemoryResource::Photo::PICKER_ACCEPTS %>"
            aria-label="<%= t("workspaces.memories.form.add_photos") %>"
            data-memory-form-target="picker" data-action="memory-form#photosPicked">
