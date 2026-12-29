@@ -9,6 +9,9 @@ en:
         tags_heading: "Tags"
         tags_lede: "Years, places, events and topics people have tagged memories with. Choose one to see its memories."
         no_tags: "No tags on anything you can see yet."
+        gallery_heading: "Gallery"
+        gallery_lede: "Everyone’s photos together, each with the memory it’s in."
+        gallery_link: "See the photos"
         people_heading: "People"
         people_lede: "Everyone here, and the memories each of them shared or is named in."
         people_link: "See everyone"
@@ -18,6 +21,17 @@ en:
         shown_one: "1 tag shown"
         shown_other: "__COUNT__ tags shown"
         empty: "No tag like that. Clear the search to see them all, or search the memories’ words above."
+    galleries:
+      show:
+        title: "Gallery – %{community}"
+        heading: "Gallery"
+        lede: "The photos in the memories you can see, newest memory first. Choose one to read its memory. Photos with a content warning are only on their memory’s page."
+        empty: "No photos to show yet. When someone shares a memory with a photo, it will appear here."
+        open: "Open this memory"
+        open_context: ": %{memory}, shared %{date}"
+        all_photos:
+          one: "See the photo"
+          other: "See all %{count} photos"
     follow_choices:
       label: "Find a memory"
       hint: "Type words from it, its caption or a tag."

@@ -14,7 +14,15 @@ Every way of finding memories starts from `Memory.visible_to(viewer)` and only n
 
 - **Search**, a GET form to the search page below.
 - **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200), shown by name), each a link to the feed filtered by it. A word only on what they can't see isn't listed ([Tags](tags)). A word only on memories by someone they blocked is listed, since they can still open those memories, and its feed shows none of them, as the feed never does. A "Find a tag" box narrows them.
+- **Gallery**, a link to the page below.
 - **People**, a link to [People](people), for members only.
+
+## The gallery
+
+`/workspaces/:slug/gallery` (`Workspaces::GalleriesController`, `Memory::Gallery`), for anyone who may read the feed, guests too: the photos on the memories the viewer can see, each memory's together, the newest memory first. A memory's own photos come in their author's order, cover first, then those on its reflections. It shows up to six of each (`MemoriesHelper::PHOTOS_SHOWN`), as [smaller copies](memories#photos), and each leads to its memory.
+
+- **What is left out:** memories by someone the viewer blocked, as in the feed, and a blocked person's photos on someone else's memory, which that memory's page folds away. An anonymous memory stays, since leaving it out would say who wrote it.
+- **Content warnings:** a photo with one isn't shown, nor one beside anything warned of by the same person or by the memory's author. The page says those are on their memory's page.
 
 ## The feed, filtered by tags
 
