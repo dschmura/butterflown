@@ -14,7 +14,7 @@ Every way of finding memories starts from `Memory.visible_to(viewer)` and only n
 
 - **Search**, a GET form to the search page below.
 - **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200), shown by name), each a link to the feed filtered by it. A word only on what they can't see isn't listed ([Tags](tags)). A word only on memories by someone they blocked is listed, since they can still open those memories, and its feed shows none of them, as the feed never does. A "Find a tag" box narrows them.
-- **Gallery**, a link to the page below.
+- **Timeline** and **Gallery**, links to the pages below.
 - **People**, a link to [People](people), for members only.
 
 ## The gallery
@@ -24,6 +24,15 @@ Every way of finding memories starts from `Memory.visible_to(viewer)` and only n
 - **Filters:** `?tag=ID` (or `tag[]=` for several, all needed), with the same answers as [the feed's](#the-feed-filtered-by-tags) (`FiltersByTag`), and `?person=ID`, a membership's, for the memories on [that person's page](people#a-persons-page): members only, and someone who isn't here is not found. Across a block either way it finds nothing, so it never tells that a block is there. `?from=1985&to=1990` keeps the memories that happened in those years, either end left open, the wrong way round put right, and anything that isn't a year ignored. It goes by the year alone, so an undated memory isn't found, nor one whose date is kept from the viewer ([Title, when and where](memories#title-when-and-where)); the years offered follow the same rule. The form offers the words the viewer knows and, to members, the community's people, with no counts. What is chosen stands above the photos, each with its own way off.
 - **What is left out:** memories by someone the viewer blocked, as in the feed, and a blocked person's photos and files on someone else's memory, which that memory's page folds away. A reflection hidden by moderation or by the viewer takes its photos with it. An anonymous memory stays, since leaving it out would say who wrote it.
 - **Content warnings:** a photo or file with one isn't shown, nor one beside anything warned of by the same person or by the memory's author. A warning on something the viewer can't see counts too, so nothing beside it is shown by mistake. The page says those are on their memory's page.
+
+## The timeline
+
+`/workspaces/:slug/timeline` (`Workspaces::TimelinesController`, `Memory::Timeline`), for anyone who may read the feed, guests too: the memories the viewer can see, a year at a time (`?year=1987`), in the order they happened, each a compact row that leads with when it happened, not when it was shared, and says who can see it when that isn't the whole community, as for the viewer's own drafts. With no year in the address it opens at the first.
+
+- **The years** with something in them stand above, each with how many memories the viewer can see there, and links go to the nearest earlier and later ones. All of them go to the year's own heading (`timeline_path_to`), past however many years are listed above it, and focus goes with them. With more than two, a small chart above them (`timelines/_overview`) shows how the memories spread, a bar a year with the gaps kept, each a link to its year. It is hidden from screen readers and the keyboard, since the years below it say and do the same at full size.
+- **Order within a year:** the date is encrypted, so it is read and sorted by `Memory::Moment#place_in_year`: a year alone first, then by month and day, a season by its month (spring March, summer June, autumn September, winter December, as the date format counts them).
+- **No date** (`?year=undated`) holds the memories without one, the newest first, and those whose date is kept from the viewer (`Memory.undated_for`), so the timeline never tells it. Its count is of both.
+- **A content warning** covers the row's words, photo, title and date as in the feed, though the memory is still in its year.
 
 ## The feed, filtered by tags
 
