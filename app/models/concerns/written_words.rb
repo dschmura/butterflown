@@ -92,6 +92,11 @@ module WrittenWords
     word_file_nodes.map { |node| node["content-type"] == "application/pdf" ? "pdf" : node["content-type"].to_s[/\A(audio|image|video)\//, 1] }.compact
   end
 
+  # What the words say of each stored file in them, by its id, read from the words alone.
+  def word_file_descriptions
+    word_file_nodes.to_h { |node| [ stored_file_id(node["sgid"]), { alt: node["alt"].presence, caption: node["caption"].presence } ] }.except(nil)
+  end
+
   private
 
   # Found by id: several parts are read together, and only the one with files asks for its writer.

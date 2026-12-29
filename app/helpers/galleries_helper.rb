@@ -10,6 +10,15 @@ module GalleriesHelper
     [ *by_tag, *by_person ]
   end
 
+  # A picture's description, or its caption, or words that say it has neither.
+  def gallery_picture_alt(file) = file.alt || file.stored_file.description.presence || file.caption || t("workspaces.galleries.file.picture")
+
+  # What a file is, with a recording's length once it is known.
+  def gallery_file_kind(stored_file)
+    kind, length = stored_file.kind, stored_file.recording_length
+    length ? t("workspaces.galleries.file.#{kind}_long", length: length) : t("workspaces.galleries.file.#{kind}")
+  end
+
   # The people to choose from, after anyone at all.
   def gallery_people(people) = [ [ "", t("workspaces.galleries.filters.anyone") ], *people.map { |membership| [ membership.id, membership.user.full_name ] } ]
 end
