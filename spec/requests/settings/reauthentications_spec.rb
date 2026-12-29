@@ -100,6 +100,7 @@ RSpec.describe "Settings::Reauthentications", type: :request do
       expect(html).to have_css("#reauth-choose-heading")
       expect(html).to have_css("[role='group'][aria-labelledby='reauth-choose-heading']")
       expect(html).to have_css(".page-container .border-t")
+      expect(html).to have_button(I18n.t("settings.reauthentications.new.email_button"), class: "btn-secondary")
     end
 
     it "shows neither heading nor divider to a user whose only factor is the emailed code" do
@@ -111,7 +112,7 @@ RSpec.describe "Settings::Reauthentications", type: :request do
       expect(html).to have_no_css("#reauth-choose-heading")
       expect(html).to have_no_css("[role='group'][aria-labelledby='reauth-choose-heading']")
       expect(html).to have_no_css(".page-container .border-t")
-      expect(html).to have_button(I18n.t("settings.reauthentications.new.email_button"))
+      expect(html).to have_button(I18n.t("settings.reauthentications.new.email_button"), class: "btn-primary")
     end
   end
 

@@ -18,20 +18,23 @@ module UI
     TABLIST_VERTICAL = "inline-flex flex-col items-stretch rounded-lg bg-surface-sunken " \
                        "p-1 text-text-muted"
 
-    # label:       accessible name for the tablist (aria-label; required; i18n at the call site).
-    # selected:    index of the initially-active tab (default 0).
-    # id:          base id (auto-generated; → tab/panel ids).
+    # label:    accessible name for the tablist (aria-label; required; i18n at the call site).
+    # selected: index of the initially-active tab (default 0).
+    # id:       base id (auto-generated; → tab/panel ids).
+    # tablist_class: extra classes merged onto the tablist bar (placement/styling —
+    #           e.g. a tablist floated over a media stage).
     # orientation: :horizontal (←/→) | :vertical (↑/↓) — also sets aria-orientation.
     # activation:  :automatic (focus reveals the panel, APG default) | :manual (arrows move
-    #              focus only; Enter/Space reveals). Manual suits panels that are expensive
-    #              to reveal, where activating on every arrow press would thrash.
-    def initialize(label:, selected: 0, id: nil, orientation: :horizontal, activation: :automatic,
-      **html_attrs)
+    #           focus only; Enter/Space reveals). Manual suits panels that are expensive to
+    #           reveal, where activating on every arrow press would thrash.
+    def initialize(label:, selected: 0, id: nil, tablist_class: nil, orientation: :horizontal,
+      activation: :automatic, **html_attrs)
       @label = label
-      @selected = selected.to_i
-      @id = id || "tabs-#{SecureRandom.hex(4)}"
+      @tablist_class = tablist_class
       @orientation = coerce(:orientation, orientation, ORIENTATIONS)
       @activation = coerce(:activation, activation, ACTIVATIONS)
+      @selected = selected.to_i
+      @id = id || "tabs-#{SecureRandom.hex(4)}"
       @extra_class = html_attrs.delete(:class)
       @html_attrs = html_attrs
     end
@@ -51,19 +54,19 @@ module UI
 
     private
 
-    def tablist
-      content_tag(:div, safe_join(tabs.each_with_index.map { |tab, i| trigger(tab, i) }),
-        role: "tablist",
-        "aria-label": @label,
-        "aria-orientation": @orientation,
-        class: (@orientation == :vertical ? TABLIST_VERTICAL : TABLIST))
-    end
-
     def coerce(name, value, allowed)
       key = value.to_sym
       return key if allowed.include?(key)
 
       raise ArgumentError, "UI::Tabs unknown #{name}: #{value.inspect} (allowed: #{allowed.join(", ")})"
+    end
+
+    def tablist
+      content_tag(:div, safe_join(tabs.each_with_index.map { |tab, i| trigger(tab, i) }),
+        role: "tablist",
+        "aria-label": @label,
+        "aria-orientation": @orientation,
+        class: cn((@orientation == :vertical ? TABLIST_VERTICAL : TABLIST), @tablist_class))
     end
 
     def trigger(tab, index)

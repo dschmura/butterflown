@@ -58,13 +58,16 @@ module UI
           # rule and its neighbor-spacing check too. It resolves through
           # --form-input-height, so a fork retuning that knob moves this with
           # every other control rather than leaving it behind.
-          content_tag(:a, item[:message], href: item[:href],
+          content_tag(:a, item[:message], href: item[:href], data: turbo_data(item[:href]),
             class: "inline-flex min-h-input items-center underline focus-ring")
         else
           item[:message]
         end
       end
     end
+
+    # Turbo loads the page again for a link to a place on it, and what people typed is lost.
+    def turbo_data(href) = ({ turbo: "false" } if href.to_s.start_with?("#"))
 
     # Self-contained: arbitrary hosts have no `icon` helper.
     def icon

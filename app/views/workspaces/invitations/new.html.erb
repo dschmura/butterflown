@@ -20,12 +20,14 @@
             label: t("workspaces.invitations.new.name_label"),
             help: t("workspaces.invitations.new.name_hint"),
             maxlength: 100,
-            autocomplete: "off" %>
+            autocomplete: "off",
+            data: { form_draft_content: "" } %>
 
       <%= form.text_area :emails,
             label: t("workspaces.invitations.new.emails_label"),
             help: t("workspaces.invitations.new.emails_hint"),
-            rows: 4 %>
+            rows: 4,
+            data: { form_draft_content: "" } %>
 
       <%= form.select :role_id,
             @roles.map { |r| [r.name, r.id] },
@@ -36,7 +38,8 @@
             label: t("workspaces.invitations.new.note_label"),
             help: t("workspaces.invitations.new.note_hint"),
             maxlength: 1000,
-            rows: 4 %>
+            rows: 4,
+            data: { form_draft_content: "" } %>
 
       <% if @send_again %>
         <div data-slot="already-invited" role="group" tabindex="-1" autofocus aria-labelledby="already-invited-heading">

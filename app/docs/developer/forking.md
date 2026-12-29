@@ -28,10 +28,11 @@ plan to pull template improvements, skip the machinery: clone, delete the
 guide earns its keep when you want upstream fixes and features flowing into
 your app for years.
 
-Two pieces of shared machinery already update the easy way — the design system
-(`modelrails_ui`) and the docs engine (`markdowndocs`) are gems, so improvements
-to them arrive via `bundle update`, no merge involved. The merge workflow covers
-everything else: the application code around the gems.
+The merge also brings improvements to the UI components. Their gem,
+`modelrails_ui`, copies them into `app/components/ui/`, so `bundle update` never
+changes them. The template takes each new version, and `bin/sync` brings it to
+you. To use other components instead, see
+[Using another component library](#using-another-component-library).
 
 ## Start a new app
 
@@ -645,6 +646,7 @@ idle limit; nothing is lost.
 | Identity values (`config/deploy.yml` service/image/volumes, `SMTP_*`, `MAIL_FROM`, `RAILS_HOST`; `config/application.rb` module) | Keep your values; take any structural changes around them. Taking theirs on `SMTP_ADDRESS` puts the old host beside your new login, and the boot check can't see that |
 | `Gemfile` | Keep **both** sides' gems, then regenerate the lockfile |
 | `Gemfile.lock` | Never hand-merge: `git checkout --theirs Gemfile.lock`, then `bundle install`, commit the regenerated result |
+| A file you deleted and upstream changed (`modify/delete`) | To keep it deleted, `git rm <path>`. It conflicts again the next time upstream changes it |
 | Behavior (app code, specs, config) | Take theirs — unless you deliberately diverged, in which case consider sending your version upstream instead |
 | Two migrations, same timestamp | Keep both; rename yours to a later timestamp with `git mv`, then re-run `bin/rails db:migrate` |
 | `db/schema.rb` | Never hand-merge: `git checkout --theirs db/schema.rb`, then `bin/rails db:schema:regenerate`, which rebuilds it from both sides' migrations |
@@ -730,8 +732,10 @@ Three guardrails before you open the PR:
   (`"~> 1.0"`); pinning exact versions or git branches conflicts with upstream's
   dependency bumps every sync.
 - **Treat `UI::*` primitives as upstream-owned** — extend by composing new
-  components rather than editing the primitives; the planned design-system
-  update engine will regenerate them.
+  components rather than editing the primitives. Upstream changes them often,
+  and an edit of yours can conflict each time. Let `bin/sync` update them too:
+  running `modelrails_ui:add` on one yourself changes the same file on both
+  sides.
 - **Layouts and shared partials are template-owned but not frozen.** Adding a
   nav link to the header partial is fine — insert lines, don't restructure, so a
   future conflict has one obvious resolution.
@@ -755,3 +759,26 @@ Three guardrails before you open the PR:
 - **Fetching a URL a user typed?** Read the outbound-request (SSRF) posture
   in [Security](security) first — the template deliberately ships no
   fetch-by-URL feature, and the first fork that adds one owns the pinning.
+
+### Using another component library
+
+You can build your product's pages with any component library, or none, and
+still take the template's updates. Add the new one; don't remove ours.
+
+- **Leave `app/components/ui/` where it is.** The template's own pages, such as
+  sign-in, settings and members, are built with it.
+- **Put the new library's components in a folder of their own.** New files don't
+  conflict.
+- **Keep the color tokens and the `.btn-*` classes.** The template's pages need
+  them. Point the new library's colors at the same tokens and the two will match.
+- **Check your own pages for accessibility.** The system specs audit each page
+  they finish on, whichever library drew it, so write one for every page you add.
+
+To replace a single component, say the date picker, do the same: build yours
+under a new name and use it on your pages.
+
+Deleting `app/components/ui/` is much more work. You would have to rebuild every
+template page that uses it. After that, each upstream change to a file you
+deleted stops `bin/sync` with a conflict, `merge=ours` doesn't prevent it, and
+new components and their specs keep arriving. If you want none of our components,
+stop syncing instead: delete the `upstream` remote and own everything.

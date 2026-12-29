@@ -346,6 +346,31 @@ controller needs the same care as any other: sign-in, records found through
 
 After a form in the part saves, redirect to the part's own address, not to the page around it.
 
+## Text and Code People Read
+
+`ui :markdown` shows text that someone typed in a plain field, such as a comment:
+
+```erb
+<h2><%= t(".comment_by", name: @comment.author.name) %></h2>
+<%= ui :markdown, text: @comment.body, level: 3 %>
+```
+
+It is safe for text from people you don't know: HTML shows as text, images don't load, and a
+link can't run a script. `level:` is the heading level that fits below your own heading. Limit
+the length when you save, because a very long text makes a very large page:
+
+```ruby
+validates :body, length: { maximum: 20_000 }
+```
+
+Text from the rich text editor is HTML, not Markdown. Show that with Action Text.
+
+`ui :code_block` shows code with a Copy button:
+
+```erb
+<%= ui :code_block, code: @example.source, language: "ruby", title: "config/routes.rb" %>
+```
+
 ## Accessibility Standards
 
 ModelRails targets **WCAG 2.2 Level AAA**:

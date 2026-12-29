@@ -22,7 +22,7 @@
         <div class="flex flex-wrap items-center justify-between gap-x-4">
           <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
           <%= tag.button t("workspaces.memories.form.remove_new_photo", number: number), type: "button", hidden: !removable,
-                class: "btn-text btn-touch-target text-sm focus-ring group-data-[mode=one]/photos:hidden", data: { action: "memory-form#removePhoto", photo_remove: "" } %>
+                class: "btn-text btn-text-interactive btn-touch-target text-sm focus-ring group-data-[mode=one]/photos:hidden", data: { action: "memory-form#removePhoto", photo_remove: "" } %>
         </div>
         <%= tag.div class: "space-y-2", data: { photo_file: "" }, hidden: own.present? do %>
           <% if lost %>

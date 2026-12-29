@@ -9,7 +9,8 @@ RSpec.describe ParallelRspecRunner do
   def with_runner
     Dir.mktmpdir do |dir|
       workdir = Pathname.new(dir)
-      runner = described_class.new(counts_dir: workdir.join("counts"), dry_run_json: workdir.join("dry_run.json"))
+      runner = described_class.new(counts_dir: workdir.join("counts"), dry_run_json: workdir.join("dry_run.json"),
+                                   stylesheet: workdir.join("tailwind.css"))
       allow(runner).to receive(:puts)
       yield runner, workdir
     end
@@ -25,6 +26,14 @@ RSpec.describe ParallelRspecRunner do
     dry_run_json = workdir.join("dry_run.json")
     FileUtils.mkdir_p(dry_run_json.dirname)
     dry_run_json.write({ summary: { example_count: example_count } }.to_json)
+  end
+
+  def with_github_actions(value)
+    original = ENV["GITHUB_ACTIONS"]
+    ENV["GITHUB_ACTIONS"] = value
+    yield
+  ensure
+    ENV["GITHUB_ACTIONS"] = original
   end
 
   describe ".shard_files (#495 CI sharding)" do
@@ -101,6 +110,42 @@ RSpec.describe ParallelRspecRunner do
         expect { runner.build_assets! }.to raise_error(SystemExit) do |error|
           expect(error.status).not_to eq(0)
         end
+      end
+    end
+
+    it "uses the stylesheet the GitHub Actions job has already compiled" do
+      with_runner do |runner, workdir|
+        workdir.join("tailwind.css").write("body{}")
+        allow(runner).to receive(:system).and_return(true)
+
+        with_github_actions("true") { runner.build_assets! }
+
+        expect(runner).not_to have_received(:system)
+      end
+    end
+
+    it "builds on GitHub Actions when the stylesheet is missing or empty" do
+      with_runner do |runner, workdir|
+        allow(runner).to receive(:system).and_return(true)
+
+        with_github_actions("true") do
+          runner.build_assets!
+          workdir.join("tailwind.css").write("")
+          runner.build_assets!
+        end
+
+        expect(runner).to have_received(:system).with("bundle", "exec", "rails", "tailwindcss:build").twice
+      end
+    end
+
+    it "rebuilds an existing stylesheet everywhere else, since it may be stale" do
+      with_runner do |runner, workdir|
+        workdir.join("tailwind.css").write("body{}")
+        allow(runner).to receive(:system).and_return(true)
+
+        with_github_actions(nil) { runner.build_assets! }
+
+        expect(runner).to have_received(:system).with("bundle", "exec", "rails", "tailwindcss:build")
       end
     end
   end

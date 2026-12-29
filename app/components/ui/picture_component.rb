@@ -1,20 +1,20 @@
 # frozen_string_literal: true
 
 module UI
+  # A `<picture>` element with art-direction / format-fallback `<source>`s and a required base `<img>`.
+  # Usage, options and the accessibility contract: docs/components/picture.md in the
+  # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class PictureComponent < ApplicationComponent
-    # A <picture> element with art-direction / format-fallback <source>s and a required base <img>.
-    # Usage, options and the accessibility contract: docs/components/picture.md in the
-    # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
+    BASE = "max-w-full"
+
+    LOADING_MODES = %i[lazy eager auto].freeze
+
     renders_many :sources, "UI::PictureComponent::SourceComponent"
 
-    # src:     fallback <img> URL (required)
-    # alt:     alternative text on the fallback <img> (required)
-    # loading: :lazy (default) | :eager
-    # width / height: applied to the fallback <img>
     def initialize(src:, alt:, loading: :lazy, width: nil, height: nil, **html_attrs)
       @src     = src
       @alt     = alt
-      @loading = loading.to_sym
+      @loading = LOADING_MODES.include?(loading.to_sym) ? loading.to_sym : :lazy
       @width   = width
       @height  = height
       @extra_class = html_attrs.delete(:class)
@@ -56,7 +56,7 @@ module UI
     private
 
     def fallback_img
-      attrs = { src: @src, alt: @alt, loading: @loading, class: cn("max-w-full", @extra_class) }
+      attrs = { src: @src, alt: @alt, loading: @loading, class: cn(BASE, @extra_class) }
       attrs[:width]  = @width  if @width
       attrs[:height] = @height if @height
       tag.img(**attrs)

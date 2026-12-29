@@ -1,5 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
+// Holds the typed nickname while the person goes off to confirm it's them.
+const NICKNAME_KEY = "webauthn-nickname"
+
 // Drives passkey sign-in (authenticate) and registration (register).
 // CSP-safe: no inline handlers. Endpoints are injected via Stimulus values.
 // Full ceremony proven end-to-end in Task 11 (virtual authenticator).
@@ -18,6 +21,7 @@ export default class extends Controller {
       if (this.hasButtonTarget) this.buttonTarget.hidden = true
       return
     }
+    this.#resumeRegistration()
     // Kick off conditional-UI (autofill) only on pages that supply auth URLs.
     // Register-only pages (settings, enrollment banner) omit authOptionsUrlValue
     // so they never create a spurious WebauthnChallenge row on page load.
@@ -76,6 +80,26 @@ export default class extends Controller {
     }
   }
 
+  #keepNickname() {
+    if (!this.hasNicknameTarget) return
+    try { sessionStorage.setItem(NICKNAME_KEY, this.nicknameTarget.value) } catch { /* storage is off */ }
+  }
+
+  // Back from confirming: the nickname as typed, and focus on the button. It doesn't start by itself,
+  // because a browser can refuse a passkey prompt that no press asked for.
+  #resumeRegistration() {
+    if (!this.hasNicknameTarget) return
+    let nickname = null
+    try {
+      nickname = sessionStorage.getItem(NICKNAME_KEY)
+      sessionStorage.removeItem(NICKNAME_KEY)
+    } catch { /* storage is off */ }
+    if (nickname === null) return
+
+    this.nicknameTarget.value = nickname
+    if (this.hasButtonTarget) this.buttonTarget.focus()
+  }
+
   get #supported() {
     return window.isSecureContext && !!window.PublicKeyCredential
   }
@@ -95,6 +119,7 @@ export default class extends Controller {
       // A gated factor endpoint asks us to re-authenticate first — navigate to
       // the interstitial rather than surfacing an error.
       if (res.status === 403 && data.reauth_required) {
+        this.#keepNickname()
         window.location = data.redirect_to
         return new Promise(() => {})
       }

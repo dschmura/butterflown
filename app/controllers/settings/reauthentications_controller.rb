@@ -53,6 +53,7 @@ module Settings
 
     def succeed
       Current.session.confirm_reauthentication!
+      ask_for_the_press_again
       redirect_to reauthentication_return_to
     end
   end

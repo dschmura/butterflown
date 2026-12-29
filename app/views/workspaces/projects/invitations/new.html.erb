@@ -15,7 +15,8 @@
 
     <%= form.email_field :email,
           label: t("workspaces.projects.invitations.new.email_label"),
-          required: true %>
+          required: true,
+          data: { form_draft_content: "" } %>
 
     <%= form.select :project_role,
           [[ t("project_roles.editor"), "editor" ], [ t("project_roles.viewer"), "viewer" ]],

@@ -17,6 +17,7 @@ module Passkeys
           raise Passkeys::VerificationFailed
         end
         Current.session.confirm_reauthentication!
+        ask_for_the_press_again
         render json: { redirect_to: reauthentication_return_to }
       rescue Passkeys::Error => e
         render json: { error: t(e.i18n_key) }, status: :unprocessable_content

@@ -32,6 +32,15 @@ module PageHelpers
     end
   end
 
+  def answer_clipboard_with(answer)
+    page.execute_script(<<~JS)
+      window.copied = []
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: (text) => { window.copied.push(text); return Promise.#{answer} }
+      } })
+    JS
+  end
+
   def dismiss_cookie_banner
     page.execute_script(<<~JS)
       document.querySelectorAll('[data-controller="biscuit"]').forEach(el => el.remove());

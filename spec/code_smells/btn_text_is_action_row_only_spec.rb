@@ -77,4 +77,51 @@ RSpec.describe "btn-text is action-row-only" do
       "beside a primary button. Dropped into a paragraph it is indistinguishable " \
       "from body text until hovered. Use a plain link in prose; .prose a styles it."
   end
+
+  describe "a .btn-text with no color of its own" do
+    # Each sits beside a primary or secondary button. Look at the page before adding one here.
+    def beside_a_real_button
+      %w[
+        code_of_conducts/show
+        email_verifications/show
+        invitation_blocks/show
+        magic_link_callbacks/confirm
+        onboarding/teams/new
+        settings/connected_account_verifications/show
+        shared/_pending_join_banner
+        workspaces/memories/_add_menu
+      ]
+    end
+
+    def plain_text_button?(source)
+      source.gsub(/<%#.*?%>/m, "").scan(/"[^"]*"|'[^']*'/).any? do |string|
+        string.match?(/\bbtn-text(?!-)/) && !string.match?(/\bbtn-text-(interactive|danger|success)\b/)
+      end
+    end
+
+    def views = Dir[Rails.root.join("app/views/**/*.erb")].index_by { |path| path[%r{app/views/(.+?)\.}, 1] }
+
+    it "is told from one with a color, and from a comment" do
+      expect(plain_text_button?('class: "btn-text text-sm"')).to be(true)
+      expect(plain_text_button?('class: "btn-text btn-text-danger text-sm"')).to be(false)
+      expect(plain_text_button?('class: "btn-text-icon px-2"')).to be(false)
+      expect(plain_text_button?('<%# once "btn-text" %>')).to be(false)
+    end
+
+    it "only appears where a primary or secondary button is beside it" do
+      found = views.select { |_, path| plain_text_button?(File.read(path)) }.keys
+
+      expect(found).to match_array(beside_a_real_button),
+        "Not on the list: #{(found - beside_a_real_button).join(", ").presence || "none"}. " \
+        "On the list but gone: #{(beside_a_real_button - found).join(", ").presence || "none"}.\n" \
+        "Alone, a plain `btn-text` looks like a heading and nobody presses it. Use `btn-primary` or " \
+        "`btn-secondary`, or add `btn-text-interactive`. List it only if it sits beside a real button."
+    end
+
+    it "has that button in every view on the list" do
+      without = beside_a_real_button.reject { |view| File.read(views.fetch(view)).match?(/\bbtn-(primary|secondary)\b/) }
+
+      expect(without).to be_empty
+    end
+  end
 end
