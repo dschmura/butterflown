@@ -11,7 +11,7 @@
                     description: photo.description, taken_on: photo.taken_on, place: photo.place } %>
     </span>
     <span class="block space-y-1 p-3 text-sm text-text-body">
-      <span class="line-clamp-3 text-base wrap-anywhere text-text-heading"><%= photo.description.presence || t("photos.choices.undescribed", date: l(viewer_day(photo.created_at), format: :long)) %></span>
+      <span class="line-clamp-3 text-base wrap-anywhere text-text-heading"><%= own_photo_name(photo) %></span>
       <% if details.any? %><span class="block wrap-anywhere"><%= details.join(" · ") %></span><% end %>
       <% if used_in.any? %><span class="block wrap-anywhere"><%= t("photos.choices.used_in", places: used_in.to_sentence) %></span><% end %>
       <span class="block font-medium text-text-heading" data-photo-here hidden><%= t("photos.choices.here") %></span>

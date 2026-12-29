@@ -9,7 +9,7 @@ require "rails_helper"
 RSpec.describe "Code smell: every locale interpolation token is supplied" do
   caller_supplied = %w[
     accepter action added_user_name address alt answered app_name arrived asked cap caption choice community completes
-    contact count credit current date days decliner_email description device due duration email emails file_type
+    contact count credit current date days decliner_email description device due duration email emails file file_type
     first_name from hours_remaining initials invitee_email inviter item kind label left length limit line link max member memory message more open
     metric minutes mode name names new_email new_role nickname note number opening os outcome percent period photo
     phrase place placeholders places preset project_name provider query reason relative reported reporter requested role

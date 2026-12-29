@@ -31,6 +31,12 @@ class Photo < ApplicationRecord
   validates :taken_on, length: { maximum: 40 }
   validates :place, length: { maximum: 200 }
 
+  # What names those not described yet, read at once.
+  def self.load_file_names_of(photos)
+    undescribed = photos.reject { |photo| photo.description.present? }
+    ActiveRecord::Associations::Preloader.new(records: undescribed, associations: { image_attachment: :blob }).call if undescribed.any?
+  end
+
   # What it takes up, known before it is stored.
   def bytes_kept = [ image, image_original ].select(&:attached?).sum { |file| file.blob.byte_size }
 

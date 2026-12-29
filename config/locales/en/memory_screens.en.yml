@@ -381,7 +381,6 @@ en:
         chosen_one: "1 photo chosen"
         chosen_other: "%{count} photos chosen"
       title: "Your photos"
-      undescribed: "No description yet. Added %{date}."
       used_in: "Used in %{places}"
     create:
       added:
@@ -392,13 +391,13 @@ en:
     delete:
       button: "Delete photo"
       confirm: "Delete for good"
-      message: "%{photo} and its original will be gone for good. You can’t undo this."
-      message_in_use: "%{photo} and its original will be gone for good, and it will come off %{places}. You can’t undo this."
+      message: "%{photo} and the full-size copy we keep will be gone for good. You can’t undo this."
+      message_in_use: "%{photo} and the full-size copy we keep will be gone for good, and it will come off %{places}. You can’t undo this."
       named: "“%{photo}”"
       out_of_sight: "a memory you can’t open now"
       place: "“%{memory}” in %{community}"
       title: "Delete this photo?"
-      unnamed: "This photo"
+      unnamed: "This photo (%{file}, added %{date})"
     destroy:
       deleted: "Photo deleted."
     index:
@@ -409,4 +408,5 @@ en:
       none: "No photos yet. Any photo you add here or to a memory shows on this page."
       out_of_sight: "In a memory you can’t open now."
       unused: "Not in a memory."
+      undescribed: "Not described yet: %{file}, added %{date}"
       untitled: "A memory from %{date}"
