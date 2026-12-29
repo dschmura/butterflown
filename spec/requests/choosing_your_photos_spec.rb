@@ -128,11 +128,16 @@ RSpec.describe "Choosing from Your photos", :photos, type: :request, community_m
     me = member_in(community)
     photo = own_photo(community, by: me)
     memory = photo.parts.sole.memory
-    note = -> { get(edit_workspace_memory_path(community, memory)).then { parsed_page.at_css("[data-memory-photo] [data-photo-shared]")["hidden"] } }
+    note = lambda do
+      get(edit_workspace_memory_path(community, memory))
+      shared = parsed_page.at_css("[data-memory-photo] [data-photo-shared]")
+      described = parsed_page.css("[data-memory-photo] input[type=text]").count { |field| field["aria-describedby"].to_s.split.include?(shared["id"]) }
+      [ shared["hidden"].nil?, described ]
+    end
     sign_in(me)
 
-    expect(note.call).to be_present
+    expect(note.call).to eq([ false, 0 ])
     MemoryResource.create!(memory: community_memory(community, me), contributor: me, kind: "photo", photo_id: photo.id)
-    expect(note.call).to be_nil
+    expect(note.call).to eq([ true, 3 ])
   end
 end

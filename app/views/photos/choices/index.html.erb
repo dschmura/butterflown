@@ -1,9 +1,11 @@
 <%= turbo_frame_tag "photo-choices" do %>
   <%# A page's worth at a time; the script keeps what was ticked on the others. %>
-  <ul role="list" tabindex="-1" class="grid grid-cols-2 gap-3 rounded-lg p-1 focus:outline-none sm:grid-cols-3 lg:grid-cols-4" data-photo-chooser-target="list">
+  <%= tag.ul role: "list", tabindex: "-1", "aria-label": t("photos.choices.page", number: @pagy.page, total: @pagy.pages),
+        class: "grid grid-cols-2 gap-3 rounded-lg p-1 focus-ring sm:grid-cols-3 lg:grid-cols-4",
+        data: { photo_chooser_target: "list", offered: t("photos.choices.offered", count: @pagy.count) } do %>
     <% @photos.each do |photo| %>
       <%= render "photos/choices/choice", photo: photo, places: @places %>
     <% end %>
-  </ul>
+  <% end %>
   <div class="mt-6"><%= render "shared/pager", pagy: @pagy %></div>
 <% end %>

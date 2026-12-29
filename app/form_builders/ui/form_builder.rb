@@ -331,12 +331,15 @@ module UI
     def input_field(method, type, options)
       wrapped_field(method, options) do |field, opts|
         name = opts.key?(:name) ? opts.delete(:name) : field_name(method)
+        # A caller's own description joins the hint and the error, as a checkbox's does.
+        kwargs = control_kwargs(field)
+        kwargs[:describedby] = merge_classes(kwargs[:describedby], opts.delete(:"aria-describedby")).presence
         @template.render(UI::InputComponent.new(
           type: type,
           name: name,
           value: field_value(method, opts),
           class: opts.delete(:class),
-          **control_kwargs(field),
+          **kwargs,
           **opts
         ))
       end

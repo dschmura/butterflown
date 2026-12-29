@@ -37,6 +37,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
 
     click_button step_text("change", number: 1, description: "Boats at the start")
     expect(page).to have_text(form_text("photo_shared"))
+    expect(find_field(form_text("alt_label"))["aria-describedby"].split.map { |id| find("##{id}", visible: :all).text(:all) }).to include(form_text("photo_shared"))
     fill_in form_text("alt_label"), with: "Eight boats"
     click_button step_text("done")
     choose_audience("community")
@@ -83,7 +84,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     check "Boat 24", allow_label_click: true
     within("#photo-chooser") { click_link "2" }
     expect(page).to have_field("Boat 0", type: "checkbox")
-    expect(page.evaluate_script("document.activeElement.matches('[data-photo-chooser-target=list]')")).to be(true)
+    expect(page.evaluate_script("document.activeElement.getAttribute('aria-label')")).to eq(I18n.t("photos.choices.page", number: 2, total: 2))
     check "Boat 0", allow_label_click: true
     within("#photo-chooser") { click_link "1" }
     expect(page).to have_field("Boat 24", type: "checkbox", checked: true)
@@ -91,6 +92,42 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
 
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
     expect(page.evaluate_script("document.activeElement.textContent")).to include(form_text("add.button"))
+  end
+
+  it "stays as it is while the page behind redraws itself" do
+    community = lakeside
+    me = member_in(community)
+    own_photo(community, by: me, alt_text: "Boats at the start")
+    sign_in_via_form(me)
+    visit new_workspace_memory_path(community)
+    choose_from_yours
+    check "Boats at the start", allow_label_click: true
+
+    page.execute_script("document.addEventListener('turbo:render', () => { document.body.dataset.refreshed = 'yes' }, { once: true }); Turbo.session.refresh(location.href)")
+    expect(page).to have_css("body[data-refreshed='yes']")
+    click_button chooser_text("add_one", count: 1)
+
+    expect(page).to have_css("[data-memory-new-photo]", count: 1)
+  end
+
+  it "says when the photos can't be fetched, and fetches them when asked again" do
+    community = lakeside
+    me = member_in(community)
+    own_photo(community, by: me, alt_text: "Boats at the start")
+    sign_in_via_form(me)
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script("const send = window.fetch; window.fetch = (...sent) => { window.fetch = send; return Promise.reject(new TypeError('offline')) }")
+
+    click_button form_text("add.button")
+    find("[role='menuitem']", text: form_text("add.own")).click
+    expect(page).to have_css("#photo-chooser [role='alert']", text: I18n.t("photos.choices.lost"))
+    expect(page).to have_no_text(I18n.t("photos.choices.loading"))
+    click_button I18n.t("photos.choices.ask_again")
+
+    expect(page).to have_field("Boats at the start", type: "checkbox")
+    expect(page).to have_no_text(I18n.t("photos.choices.lost"))
+    expect(page).to have_css("#photo-chooser [role='status']", text: I18n.t("photos.choices.offered", count: 1))
   end
 
   it "fits a phone" do

@@ -32,9 +32,9 @@
                 accept: MemoryResource::Photo::PICKER_ACCEPTS, disabled: own.present?, data: { action: "change->memory-form#photoChosen" } %>
         <% end %>
         <%= render "workspaces/memories/photo_tools", arranged: arranged %>
-        <%= render "workspaces/memories/photo_shared", shown: own.present? %>
-        <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint %>
-        <%= render "workspaces/memories/photo_details", p: p,
+        <%= render "workspaces/memories/photo_shared", p: p, shown: own.present? %>
+        <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: own.present? %>
+        <%= render "workspaces/memories/photo_details", p: p, shared: own.present?,
               open: [ photo.body, photo.taken_on, photo.place ].any?(&:present?) || photo.share_details || (photo.errors.attribute_names & %i[body taken_on place]).any? %>
       </div>
     </div>

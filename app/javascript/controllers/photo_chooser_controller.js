@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // "Choose from Your photos" on a memory's or a reflection's form: a dialog of the person's own photos, a page at a time.
 // The form says which it has already, and is given those ticked once the dialog has closed. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["frame", "list", "choice", "count", "add"]
+  static targets = ["frame", "lost", "list", "choice", "count", "add"]
   static values = { url: String, words: Object }
 
   initialize() {
@@ -19,9 +19,35 @@ export default class extends Controller {
     this.turning = false
     this.choiceTargets.forEach((choice) => this.choiceTargetConnected(choice))
     this.count()
+    this.ask()
+    setTimeout(() => this.modal.open())
+  }
+
+  ask() {
+    this.found(true)
     this.frameTarget.removeAttribute("src")
     this.frameTarget.src = this.urlValue
-    setTimeout(() => this.application.getControllerForElementAndIdentifier(this.element, "modal").open())
+  }
+
+  askAgain() {
+    this.turning = true
+    this.ask()
+  }
+
+  // No connection, or a sign-in that ended: the form behind still has everything written.
+  lost(event) {
+    event.preventDefault()
+    this.found(false)
+  }
+
+  found(found) {
+    this.frameTarget.hidden = !found
+    this.lostTarget.hidden = found
+  }
+
+  // The page redraws itself when someone joins, and would draw this empty again.
+  stay(event) {
+    if (this.modal.dialogTarget.open) event.preventDefault()
   }
 
   // One ticked on another page is still ticked when its page comes back.
@@ -36,6 +62,7 @@ export default class extends Controller {
   drawn() {
     if (this.turning) this.listTarget.focus()
     this.turning = true
+    this.count()
   }
 
   tick({ target }) {
@@ -46,7 +73,7 @@ export default class extends Controller {
 
   add() {
     this.adding = true
-    this.application.getControllerForElementAndIdentifier(this.element, "modal").close()
+    this.modal.close()
   }
 
   // The rest of the page can't be reached, or read out, until then.
@@ -58,8 +85,17 @@ export default class extends Controller {
   count() {
     const count = this.ticked.size
     const words = (key) => this.wordsValue[`${key}_${count === 1 ? "one" : "other"}`].replace("%{count}", count)
-    this.countTarget.textContent = count === 0 ? "" : words("chosen")
+    this.countTarget.textContent = count === 0 ? this.offered : words("chosen")
     this.addTarget.textContent = count === 0 ? this.wordsValue.add_none : words("add")
     this.addTarget.disabled = count === 0
+  }
+
+  // Says that they have come, to someone who can't see it.
+  get offered() {
+    return this.hasListTarget ? this.listTarget.dataset.offered : ""
+  }
+
+  get modal() {
+    return this.application.getControllerForElementAndIdentifier(this.element, "modal")
   }
 }

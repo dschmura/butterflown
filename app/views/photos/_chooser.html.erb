@@ -1,10 +1,16 @@
 <%# Beside a memory's or a reflection's form, never in it: a dialog of the person's own photos to use there. %>
 <%= tag.div data: { controller: "photo-chooser modal", photo_chooser_url_value: photo_choices_path, photo_chooser_words_value: t("photos.choices.script"),
-      action: "memory-form:choosing@window->photo-chooser#open close->photo-chooser#closed:capture" } do %>
+      action: "memory-form:choosing@window->photo-chooser#open close->photo-chooser#closed:capture turbo:before-morph-element->photo-chooser#stay" } do %>
   <%= ui :dialog, title: t("photos.choices.title"), description: t("photos.choices.lede"), id: "photo-chooser", size: :full, wrapper: false do |dialog| %>
-    <%= turbo_frame_tag "photo-choices", data: { photo_chooser_target: "frame", action: "turbo:frame-load->photo-chooser#drawn" } do %>
+    <%= turbo_frame_tag "photo-choices", data: { photo_chooser_target: "frame", action: "turbo:frame-load->photo-chooser#drawn turbo:frame-missing->photo-chooser#lost turbo:fetch-request-error->photo-chooser#lost" } do %>
       <p class="text-base text-text-body"><%= t("photos.choices.loading") %></p>
     <% end %>
+    <div role="alert">
+      <div class="space-y-3" data-photo-chooser-target="lost" hidden>
+        <p class="text-base text-text-body"><%= t("photos.choices.lost") %></p>
+        <button type="button" class="btn-secondary btn-touch-target" data-action="photo-chooser#askAgain"><%= t("photos.choices.ask_again") %></button>
+      </div>
+    </div>
     <% dialog.with_footer do %>
       <div class="flex w-full flex-wrap items-center justify-between gap-2">
         <p role="status" class="text-base text-text-body" data-photo-chooser-target="count"></p>
