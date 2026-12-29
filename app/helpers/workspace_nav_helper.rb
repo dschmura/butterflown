@@ -54,6 +54,9 @@ module WorkspaceNavHelper
     "true" if item[:within].any? { |path| controller.controller_path == path || controller.controller_path.start_with?("#{path}/") }
   end
 
+  # The bar's search box, but not beside a page's own.
+  def community_search_box? = %w[workspaces/browses workspaces/searches].exclude?(controller.controller_path)
+
   def may_share_a_memory? = policy(Current.workspace.draft_memory(by: Current.user)).create?
 
   # The community's own colour, for what is drawn in it: a desaturated one for a personal community, none without a hue.

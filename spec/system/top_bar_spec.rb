@@ -68,4 +68,30 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     cdp_resize(320, 256)
     expect(page.evaluate_script("getComputedStyle(document.querySelector('[data-community-tabs]')).position")).to eq("static")
   end
+
+  it "searches from the header where there is room for a box, and leaves the search page its own" do
+    community = lakeside
+    member = member_in(community, :admin)
+    carnival(community, member, body: "The pond froze early.")
+    sign_in_via_form(member)
+    cdp_resize(1440, 800)
+    visit workspace_path(community)
+
+    ends = "document.querySelector('[data-community-nav] ul').getBoundingClientRect().right"
+    expect(page.evaluate_script("#{ends} <= document.querySelector('[data-community-search]').getBoundingClientRect().left")).to be(true)
+    expect_aaa_in_both_themes
+    within("[data-community-search]") do
+      fill_in "Search memories", with: "pond"
+      click_button "Search"
+    end
+
+    expect(page).to have_css("#search-results-heading", text: "pond")
+    expect(page).to have_field("Search memories", with: "pond", count: 1)
+
+    cdp_resize(1439, 800)
+    visit workspace_path(community)
+    expect(page).to have_no_css("[data-community-search]")
+    expect(page).to have_css("header a", text: "Browse and search")
+    expect(page).to have_no_css("main a", text: "Browse and search")
+  end
 end
