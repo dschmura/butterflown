@@ -1,0 +1,44 @@
+<% place = timeline_place(@year) %>
+<% content_for(:title) { @timeline.empty? ? t(".title", community: @workspace.name) : t(".title_at", place: place, community: @workspace.name) } %>
+<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+  <div class="mt-4">
+    <%= ui :breadcrumb, items: [ { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) }, { label: t(".heading") } ] %>
+  </div>
+  <header class="mt-6">
+    <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
+    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
+  </header>
+
+  <% if @timeline.empty? %>
+    <div class="mt-10"><%= render "shared/empty_state", message: t(".empty") %></div>
+  <% else %>
+    <% if timeline_overview?(@timeline) %>
+      <%= render "workspaces/timelines/overview", workspace: @workspace, timeline: @timeline, year: @year %>
+    <% end %>
+    <%= render "workspaces/timelines/years", workspace: @workspace, timeline: @timeline, year: @year %>
+    <section class="mt-10" aria-labelledby="timeline-year-heading" data-timeline-year="<%= @year || "undated" %>">
+      <h2 id="timeline-year-heading" tabindex="-1" class="scroll-mt-24 rounded-md font-serif text-2xl text-text-heading focus-ring"><%= place %></h2>
+      <% if @feed.empty? && @pagy.count.positive? %>
+        <p class="mt-4 text-base text-text-body"><%= t(".none_on_page") %></p>
+        <%= link_to t(".first_page"), timeline_path_to(@workspace, @year), class: quiet_link_classes(flush: true, class: "mt-2") %>
+      <% elsif @feed.empty? %>
+        <p class="mt-4 text-base text-text-body"><%= @year ? t(".none_in_year") : t(".none_undated") %></p>
+      <% else %>
+        <% unless @year %><p class="mt-2 max-w-prose text-base text-text-body"><%= t(".undated_lede") %></p><% end %>
+        <ol role="list" class="mt-6 space-y-4">
+          <% @feed.entries.each do |entry| %>
+            <li><%= render "workspaces/timelines/entry", entry: entry, workspace: @workspace %></li>
+          <% end %>
+        </ol>
+        <div class="mt-10"><%= render "shared/pagination", pagy: @pagy %></div>
+      <% end %>
+      <% earlier, later = timeline_neighbours(@timeline, @year) %>
+      <% if earlier || later %>
+        <nav class="mt-10 flex flex-wrap justify-between gap-4" aria-label="<%= t(".neighbours_label") %>">
+          <% if earlier %><%= link_to t(".earlier", year: earlier), timeline_path_to(@workspace, earlier), class: "btn-secondary btn-touch-target" %><% end %>
+          <% if later %><%= link_to t(".later", year: later), timeline_path_to(@workspace, later), class: "btn-secondary btn-touch-target ms-auto" %><% end %>
+        </nav>
+      <% end %>
+    </section>
+  <% end %>
+</div>
