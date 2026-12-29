@@ -1,0 +1,24 @@
+# A person's photo, theirs across every community, whether or not a memory uses it. See /docs/developer/memories.
+class Photo < ApplicationRecord
+  include CleansPhotoUpload
+
+  belongs_to :owner, class_name: "User", inverse_of: :photos
+
+  has_one_attached :image
+  # Ciphertext only, attached by cleaning alone.
+  has_one_attached :image_original
+
+  encrypts :description, :taken_on, :place
+
+  cleans_photo :image, original: :image_original, owner_id: :owner_id, cleaned_at: :cleaned_at
+
+  validates :image, presence: true, content_type: IMAGE_CONTENT_TYPES, size: { less_than: MemoryResource::Photo::MAX_BYTES }
+  # Ciphertext: an upload under MAX_BYTES, with its nonce and tag.
+  validates :image_original, content_type: MemoryResource::Photo::Original::STORED_AS[:content_type],
+                             size: { less_than: MemoryResource::Photo::MAX_BYTES + 1.kilobyte }
+  validates :description, length: { maximum: 1000 }
+  validates :taken_on, length: { maximum: 40 }
+  validates :place, length: { maximum: 200 }
+
+  def ready_to_serve? = image.attached? && cleaned_at.present?
+end

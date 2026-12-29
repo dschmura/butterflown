@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_28_220000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -512,6 +512,20 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
     t.check_constraint "(memory_id IS NULL) <> (memory_resource_id IS NULL)", name: "personal_hides_one_target"
   end
 
+  create_table "photos", force: :cascade do |t|
+    t.integer "owner_id", null: false
+    t.text "description"
+    t.string "taken_on"
+    t.string "place"
+    t.datetime "cleaned_at"
+    t.string "original_content_type"
+    t.string "original_key_fingerprint"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["original_key_fingerprint"], name: "index_photos_on_original_key_fingerprint"
+    t.index ["owner_id"], name: "index_photos_on_owner_id"
+  end
+
   create_table "project_memberships", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "user_id", null: false
@@ -876,6 +890,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
   add_foreign_key "personal_hides", "memories", on_delete: :cascade
   add_foreign_key "personal_hides", "memory_resources", on_delete: :cascade
   add_foreign_key "personal_hides", "users", on_delete: :cascade
+  add_foreign_key "photos", "users", column: "owner_id"
   add_foreign_key "project_memberships", "projects"
   add_foreign_key "project_memberships", "users"
   add_foreign_key "projects", "users", column: "created_by_id"
