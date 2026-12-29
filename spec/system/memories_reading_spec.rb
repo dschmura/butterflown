@@ -63,6 +63,26 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
 
   it "reads on a phone, with nothing wider than the screen" do
     community = lakeside
+  it "sets a story, lists and all, in the size it is written in, a little smaller on a phone" do
+    community = lakeside
+    author = member_in(community)
+    memory = create(:memory, workspace: community, author: author, visibility: "community",
+      resources: [ written(author, nil, words: "<p>We rowed at dawn.</p><ul><li>Two canoes</li></ul><p>Then breakfast.</p>") ])
+    sign_in_via_form(author)
+    size_of = ->(selector) { page.evaluate_script("(({ fontSize, lineHeight }) => [ fontSize, (parseFloat(lineHeight) / parseFloat(fontSize)).toFixed(1) ])(getComputedStyle(document.querySelector(#{selector.to_json})))") }
+
+    visit workspace_memory_path(community, memory)
+    expect(page).to have_css("[data-memory-words] p", text: "Then breakfast.")
+    expect(size_of.("[data-memory-words] p")).to eq([ "19px", "1.7" ])
+    expect(size_of.("[data-memory-words] li")).to eq([ "19px", "1.7" ])
+    with_viewport(390, 844) { expect(size_of.("[data-memory-words] p")).to eq([ "18px", "1.7" ]) }
+
+    visit edit_workspace_memory_path(community, memory)
+    expect(page).to have_css("[contenteditable] p", text: "Then breakfast.")
+    expect(size_of.("[contenteditable] p")).to eq([ "19px", "1.7" ])
+    expect(size_of.("[contenteditable] li")).to eq([ "19px", "1.7" ])
+  end
+
     author = member_in(community)
     memory = create(:memory, workspace: community, author: author, visibility: "community",
       resources: [ written(author, "A long memory. " * 40) ])
