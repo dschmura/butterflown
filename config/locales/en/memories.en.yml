@@ -83,6 +83,7 @@ en:
               not_mentionable: "Someone you named can’t be mentioned here. Choose someone else."
             who_others:
               format: "%{message}"
+              is_the_author: "%{name} is you. Use “I was there” for yourself, and take your name out."
               is_a_member: "%{name} is a member here. Choose them from the list instead of typing their name, so they can say yes."
               not_mentionable: "%{name} can’t be mentioned here. Take their name out."
               too_long: "A name can be up to %{count} characters. Put a comma between names."

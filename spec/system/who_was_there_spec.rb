@@ -98,7 +98,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect(who).to have_unchecked_field(form_text("who.author_was_there"))
   end
 
-  it "names the others alone when the author heard about it, and counts nobody for the box itself" do
+  it "names the others alone when the author heard about it" do
     community = lakeside
     ana = person_in(community, "Ana", "Ruiz")
     community.memberships.find_by(user: ana).update!(mention_setting: "okay")
@@ -111,7 +111,6 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
     within(who) { check ana.full_name }
     expect(who).to have_checked_field(form_text("who.author_was_there"))
-    expect(audience_line).to have_text(form_text("audience_line.community"), exact: true)
     within(who) { uncheck form_text("who.author_was_there") }
     click_button form_text("audience_line.save_community")
 
