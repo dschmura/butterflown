@@ -141,6 +141,7 @@ en:
           next: "Next"
           more: "More for photo %{number}"
           move_earlier: "Move earlier"
+          move_first: "Move to first"
           move_later: "Move later"
           moved: "Now photo %{number} of %{total}."
           no_cover: "Don’t use as the cover"

@@ -98,6 +98,17 @@ export default class extends Controller {
     this.move(currentTarget, 1)
   }
 
+  // First after the cover. Those before it go round it, as one neighbour does.
+  moveFirst({ currentTarget }) {
+    if (currentTarget.getAttribute("aria-disabled") === "true") return
+
+    const photo = currentTarget.closest("fieldset")
+    const before = this.photos.slice(0, this.photos.indexOf(photo)).filter((other) => !this.isCover(other))
+    photo.after(...before)
+    this.moved(photo)
+    photo.scrollIntoView({ block: "nearest" })
+  }
+
   // The neighbour goes round it, so the photo and the focus in its menu stay put.
   move(item, by) {
     const photo = item.closest("fieldset")
@@ -152,7 +163,8 @@ export default class extends Controller {
     photo.toggleAttribute("data-cover", cover)
     photo.querySelector("[data-photo-cover-mark]").hidden = !cover
     ;[item("cover"), photo.querySelector("[data-photo-cover-button]")].forEach((choice) => { choice.textContent = this.wordsValue[cover ? "no_cover" : "use_cover"] })
-    item("earlier").setAttribute("aria-disabled", String(cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))))
+    const first = cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))
+    ;[item("first"), item("earlier")].forEach((choice) => choice.setAttribute("aria-disabled", String(first)))
     item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
   }
 
