@@ -330,7 +330,15 @@ it can't be replayed into a sign-in). That code lasts 10 minutes
 (`ReauthenticationChallenge::EXPIRY`); the interstitial derives its code-entry
 state from whether a live challenge exists, so once one expires the page offers
 to email a fresh one, and "Send a new code" supersedes the previous code at any
-time. All of it is tunable in
+time.
+
+When email is the user's only factor, the press that hit the gate sends the code
+itself, unless an earlier code still works, so the page opens on the code field.
+A GET never sends one: the operations area is gated on GET, and Turbo loads a
+link when the pointer rests on it, so a hover would send mail. Someone who
+arrives by GET presses the button on the page.
+
+All of it is tunable in
 `config/initializers/sessions.rb`; `reauth_enabled = false` makes the gate a
 no-op — except passkey enrollment and the operations area, which stay gated
 regardless: enrollment mints a durable, phishing-resistant credential and

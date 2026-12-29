@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # A video's way from upload to ready, through the real ffmpeg the video fixtures are made with.
-RSpec.describe StoredFile, "processing a video", media_tools: %w[ffmpeg ffprobe exiftool perl] do
+RSpec.describe StoredFile, "processing a video", :replay_media_tools, media_tools: %w[ffmpeg ffprobe exiftool perl] do
   include StoredFileFixtures
   include ActiveJob::TestHelper
 

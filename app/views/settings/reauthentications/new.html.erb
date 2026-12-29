@@ -30,7 +30,8 @@
       </div>
     <% else %>
       <%= form_with url: settings_reauthentication_code_path, method: :post do |form| %>
-        <%= form.submit t("settings.reauthentications.new.email_button"), class: "btn-text" %>
+        <%= form.submit t("settings.reauthentications.new.email_button"),
+              class: other_factors ? "btn-secondary btn-touch-target" : "btn-primary" %>
       <% end %>
     <% end %>
   <% end %>

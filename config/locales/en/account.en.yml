@@ -152,6 +152,7 @@ en:
         code_submit: "Confirm"
         resend_button: "Send a new code"
       create:
+        confirmed: "Thanks, that's confirmed. Now make your change again."
         no_factor: "Choose a way to confirm your identity."
         wrong_password: "That password is incorrect."
         wrong_code: "That code is incorrect or has expired."

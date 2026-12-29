@@ -48,16 +48,18 @@ export function serializeForm(form) {
   return data
 }
 
-// Fields marked data-form-draft-content are what makes a draft worth offering.
-// With all of them blank there is nothing to recover, whatever else was picked.
+// Whether every field marked data-form-draft-content is blank, so a draft would recover nothing.
 export function nothingWritten(form, data) {
-  const names = Array.from(form.querySelectorAll("[name][data-form-draft-content]"), (el) => el.name)
-  return names.length > 0 && names.every((name) => [data[name] ?? ""].flat().every(blank))
+  const fields = Array.from(form.querySelectorAll("[name][data-form-draft-content]"))
+  return fields.length > 0 &&
+    fields.every((field) => [data[field.name] ?? ""].flat().every((value) => blank(field, value)))
 }
 
-// An editor's empty paragraph is blank; a picture or a file in it is not.
-function blank(value) {
-  const body = new DOMParser().parseFromString(value, "text/html").body
+// Only an editor holds HTML: its empty paragraph is blank, and a picture or a file in it is not.
+function blank(field, value) {
+  if (field.matches("input, textarea")) return value.trim() === ""
+
+  const { body } = new DOMParser().parseFromString(value, "text/html")
   return body.textContent.trim() === "" && !body.querySelector("action-text-attachment, img, hr")
 }
 
@@ -164,7 +166,7 @@ export default class extends Controller {
 
     if (!this.enabled) return
     this.housekeep()
-    this.evaluateReveal()
+    this.revealing = this.evaluateReveal()
   }
 
   disconnect() {
@@ -210,8 +212,14 @@ export default class extends Controller {
   async recover(event) {
     event.preventDefault()
     const draft = await this.readDraft()
-    if (!draft) { this.hideNotice(); this.focusFirstField(); return }
+    if (!draft) {
+      this.hideNotice()
+      if (this.heldBack) this.save()
+      this.focusFirstField()
+      return
+    }
 
+    this.heldBack = false
     let touched = 0
     for (const [name, value] of Object.entries(draft.data)) {
       const values = Array.isArray(value) ? value : [value]
@@ -264,9 +272,11 @@ export default class extends Controller {
 
   discard(event) {
     event.preventDefault()
+    const typedMeanwhile = this.heldBack || this.pendingSave
     this.dropDraft()
     this.announce(this.statusText("discarded"))
     this.hideNotice()
+    if (typedMeanwhile) this.save()
     this.focusFirstField()
   }
 
@@ -277,7 +287,7 @@ export default class extends Controller {
       // The form may stay on the page, and what is typed next needs a draft again.
       this.disarmed = false
       this.hideNotice()
-    } else {
+    } else if (!this.offering) {
       // 422 re-render already shows the submitted values — suppress the
       // redundant reveal exactly once on the reconnect after the DOM swap.
       this.safely(() => sessionStorage.setItem(this.suppressKey, "1"))
@@ -309,7 +319,7 @@ export default class extends Controller {
 
   // A form kept through the refresh still shows what its draft holds.
   onMorph() {
-    if (!hasUnsavedChanges(this.element)) this.evaluateReveal()
+    if (!hasUnsavedChanges(this.element)) this.revealing = this.evaluateReveal()
   }
 
   onBeforeCache() {
@@ -324,18 +334,25 @@ export default class extends Controller {
   dropDraft() {
     this.cancelPendingSave()
     this.draftsDropped += 1
+    this.heldBack = false
     this.safely(() => this.store.removeItem(this.storageKey))
   }
 
   async persist() {
     this.pendingSave = null
     const dropped = this.draftsDropped
+    const offered = this.offering // leaving the page hides the notice before the lines below run
     const key = await resolveKey(this.keyPrefix, this.scopeDigest)
+    await this.revealing
     if (!key || this.disarmed) return
+    // A draft on offer stays until Recover or Discard, and what is typed meanwhile waits.
+    if (offered || this.offering) {
+      this.heldBack = true
+      return
+    }
     const data = serializeForm(this.element)
     if (nothingWritten(this.element, data)) {
-      // A draft still on offer was written before this page, so it stays.
-      if (!this.offering) this.safely(() => this.store.removeItem(this.storageKey))
+      this.safely(() => this.store.removeItem(this.storageKey))
       return
     }
     const payload = JSON.stringify({ savedAt: Date.now(), data })

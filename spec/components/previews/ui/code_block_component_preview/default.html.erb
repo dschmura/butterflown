@@ -1,0 +1,9 @@
+<%
+  source = <<~RUBY
+    # Everyone who hasn't answered yet
+    def waiting(limit: 20)
+      invitations.where(answered_at: nil).limit(limit)
+    end
+  RUBY
+%>
+<%= ui :code_block, code: source, language: "ruby" %>

@@ -38,4 +38,21 @@ RSpec.describe "Copy component accessibility", type: :system do
     expect(page).to have_css("[data-controller='copy'][data-state='failed']")
     expect_aaa_in_both_themes(include: scope)
   end
+
+  it "copies with a keyboard, and the focus stays on the button" do
+    visit "/rails/view_components/ui/copy_component/default"
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: (text) => { window.copied = text; return Promise.resolve() } }, configurable: true
+      })
+    JS
+
+    find_field("Invitation link").click
+    cdp_press("Tab")
+    cdp_press("Enter")
+
+    expect(page).to have_css("[data-controller='copy'][data-state='copied']")
+    expect(page.evaluate_script("window.copied")).to eq("https://example.test/invitations/abc123/accept")
+    expect(page).to have_css("button[data-action='copy#copy']:focus")
+  end
 end

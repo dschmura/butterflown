@@ -1,16 +1,16 @@
 require "rails_helper"
 
 RSpec.describe "Memory photos", :photos, type: :request, community_members: true do
-  def fetch(photo:) = get(memory_photo_path(photo)).then { response.status }
+  def status_for(photo:) = get(memory_photo_path(photo)).then { response.status }
 
   # The same URL answers 200 first, so each 404 below is the filter's doing.
   def refused_after(viewer:, photo:, &change)
     sign_in(viewer)
-    expect(fetch(photo:)).to eq(200)
+    expect(status_for(photo:)).to eq(200)
 
     change.call
 
-    expect(fetch(photo:)).to eq(404)
+    expect(status_for(photo:)).to eq(404)
   end
 
   it "serves a cleaned photo to someone who can see it, as a JPEG, sniffing off, cached by nobody" do

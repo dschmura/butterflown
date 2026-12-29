@@ -58,6 +58,8 @@ Some account changes ask you to confirm it's really you before they go through, 
 
 You confirm with whatever you have — your password, a passkey, or a one-time code emailed to you and entered on the page. The confirmation lasts about 15 minutes, so a burst of changes only prompts you once.
 
+If the emailed code is your only way to confirm, it's sent as soon as you try to make the change. Once you've confirmed, make the change again: the first try was stopped, not saved. A passkey's nickname, or a new name and email address on your profile, are still filled in. A password has to be typed again.
+
 ## Avatar / Profile Photo
 
 **Routes:**

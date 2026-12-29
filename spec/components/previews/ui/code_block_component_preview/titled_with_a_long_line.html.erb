@@ -1,0 +1,10 @@
+<%
+  source = <<~RUBY
+    Rails.application.routes.draw do
+      resources :projects, only: %i[index show new create edit update destroy], path_names: { new: "start", edit: "change" }, constraints: { id: /\d+/ } do
+        resources :comments, only: :create
+      end
+    end
+  RUBY
+%>
+<%= ui :code_block, code: source, language: "ruby", title: "config/routes.rb" %>

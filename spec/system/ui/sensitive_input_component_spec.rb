@@ -12,15 +12,6 @@ RSpec.describe "Sensitive input component", type: :system do
 
   def focused_name = cdp_evaluate("document.activeElement.ariaLabel ?? document.activeElement.name")
 
-  def answer_clipboard_with(answer)
-    page.execute_script(<<~JS)
-      window.copied = []
-      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
-        writeText: (text) => { window.copied.push(text); return Promise.#{answer} }
-      } })
-    JS
-  end
-
   { "default" => "Password", "copyable" => "API key", "in_a_form_field" => "API key" }.each do |scenario, label|
     it "#{scenario} passes AAA in both themes, masked and shown" do
       visit "/rails/view_components/ui/sensitive_input_component/#{scenario}"

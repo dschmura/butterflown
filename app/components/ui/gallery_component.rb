@@ -20,10 +20,16 @@ module UI
                   "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
 
     DIALOG_CLS  = "m-auto bg-transparent backdrop:bg-black/80 p-4"
-    PANEL_CLS   = "relative opacity-0"
+    # min-h-32 guarantees the close button (top-right) and the vertically-
+    # centered prev/next nav ring never overlap, regardless of the framed
+    # image's rendered height: a very short/wide image, or the instant right
+    # after `modal#open` before the swapped `src` has decoded (naturalHeight
+    # briefly 0), would otherwise collapse the panel below the ~116px the two
+    # 44px button rows need to clear each other. Defensive, not test-enforced:
+    # axe's target-size rule grades each control's own footprint, not overlap
+    # between siblings, so this isn't caught by an axe pass either way.
+    PANEL_CLS   = "relative min-h-32 opacity-0"
     LIGHTBOX_IMG_CLS = "max-h-[90dvh] max-w-[90vw] rounded-md object-contain"
-    CLOSE_CLS   = "absolute -top-2 -right-2 inline-flex size-11 items-center justify-center " \
-                  "rounded-full bg-surface-overlay border border-border shadow-sm focus-ring"
 
     renders_many :images, "UI::GalleryComponent::ImageComponent"
 
@@ -46,8 +52,8 @@ module UI
       grid_attrs.merge!(@html_attrs)
 
       content_tag(:div, **grid_attrs) do
-        body = safe_join(images.each_with_index.map { |img, index| cell(img, index) })
-        @lightbox ? safe_join([ body, lightbox_dialog ]) : body
+        body = safe_join(images.each_with_index.map { |img, i| cell(img, i) })
+        @lightbox ? safe_join([ body, render(LightboxComponent.new(count: images.size, caption: images.any? { |img| img.caption.present? })) ]) : body
       end
     end
 
@@ -63,14 +69,17 @@ module UI
       end
     end
 
-    def cell(img, index)
+    def cell(img, idx)
       return plain_cell(img) unless @lightbox
 
       content_tag(:button, type: "button",
         class: cn(TRIGGER_CLS, @aspect),
         "aria-label": t("ui.gallery.enlarge", alt: described(img), default: "Enlarge %{alt}"),
-        data: { action: "gallery#open modal#open", gallery_index_param: index,
-                gallery_src_param: img.src, gallery_alt_param: img.alt }) do
+        data: { action: "gallery#open modal#open",
+                gallery_index_param: idx,
+                gallery_src_param: img.full_src || img.src,
+                gallery_alt_param: img.alt,
+                gallery_caption_param: img.caption }) do
         caption_wrap(img)
       end
     end
@@ -96,36 +105,88 @@ module UI
     # Without a lightbox nothing takes focus or a tap, so there is no moment to reveal it.
     def caption_cls = @lightbox ? CAP_CLS : cn(CAP_CLS, "opacity-100")
 
-    def lightbox_dialog
-      content_tag(:dialog, class: DIALOG_CLS, data: { modal_target: "dialog" }) do
-        content_tag(:div, class: PANEL_CLS, data: { modal_target: "panel" }) do
-          safe_join([
-            tag.img(class: LIGHTBOX_IMG_CLS, alt: "", data: { gallery_target: "image" }),
-            close_button
-          ])
+    # Standalone-renderable lightbox: the gallery grid renders it automatically,
+    # and bespoke consumers (e.g. a media stage) can render it directly next to
+    # their own triggers. Requires `gallery modal` controllers on a shared
+    # ancestor. Nav renders only when count > 1.
+    class LightboxComponent < ApplicationComponent
+      NAV_CLS = "absolute top-1/2 -translate-y-1/2 inline-flex size-11 items-center justify-center " \
+                "rounded-full bg-surface-overlay text-text-body border border-border shadow-sm focus-ring"
+      BAR_CLS = "mt-1 flex items-center justify-between gap-4 rounded-b-md bg-surface-overlay px-3 py-2"
+      CLOSE_CLS = "absolute -top-2 -right-2 inline-flex size-11 items-center justify-center " \
+                  "rounded-full bg-surface-overlay text-text-body border border-border shadow-sm focus-ring"
+
+      # caption: true gives a single image a caption bar; several always have one.
+      def initialize(count:, label: nil, caption: false)
+        @count = count
+        @label = label
+        @caption = caption
+      end
+
+      def call
+        content_tag(:dialog, class: GalleryComponent::DIALOG_CLS,
+          "aria-label": @label.presence || t("ui.gallery.lightbox", default: "Enlarged image"),
+          data: { modal_target: "dialog",
+                  action: "keydown.left->gallery#prev keydown.right->gallery#next" }) do
+          content_tag(:div, class: GalleryComponent::PANEL_CLS, data: { modal_target: "panel" }) do
+            safe_join([
+              tag.img(class: GalleryComponent::LIGHTBOX_IMG_CLS, alt: "", data: { gallery_target: "image" }),
+              (nav_button(:prev) if @count > 1),
+              (nav_button(:next) if @count > 1),
+              close_button,
+              (counter_bar if @count > 1 || @caption)
+            ].compact)
+          end
         end
+      end
+
+      private
+
+      def nav_button(dir)
+        side = dir == :prev ? "-left-3" : "-right-3"
+        content_tag(:button, arrow_icon(dir), type: "button",
+          "aria-label": t("ui.gallery.#{dir}", default: dir == :prev ? "Previous image" : "Next image"),
+          class: cn(NAV_CLS, side), data: { action: "click->gallery##{dir}" })
+      end
+
+      def counter_bar
+        content_tag(:div, class: BAR_CLS) do
+          safe_join([
+            content_tag(:span, "", class: "text-sm text-text-body min-w-0", data: { gallery_target: "caption" }),
+            (content_tag(:span, "", class: "text-xs text-text-body tabular-nums shrink-0",
+              aria: { hidden: true }, data: { gallery_target: "count" }) if @count > 1)
+          ].compact)
+        end
+      end
+
+      def close_button
+        content_tag(:button, close_icon, type: "button",
+          "aria-label": t("ui.gallery.close", default: "Close"),
+          class: CLOSE_CLS, data: { action: "click->modal#close" })
+      end
+
+      def arrow_icon(dir)
+        path = dir == :prev ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"
+        raw(%(<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="#{path}"/></svg>))
+      end
+
+      def close_icon
+        raw('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" ' \
+            'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' \
+            '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>')
       end
     end
 
-    def close_button
-      content_tag(:button, close_icon, type: "button",
-        "aria-label": t("ui.gallery.close", default: "Close"),
-        class: CLOSE_CLS, data: { action: "click->modal#close" })
-    end
-
-    def close_icon
-      raw('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" ' \
-          'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' \
-          '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>')
-    end
-
     class ImageComponent < ApplicationComponent
-      attr_reader :src, :alt, :caption
+      attr_reader :src, :alt, :caption, :full_src
 
-      def initialize(src:, alt: "", caption: nil, **html_attrs)
-        @src     = src
-        @alt     = alt
-        @caption = caption
+      # full_src: optional larger rendition for the lightbox swap — the cell
+      # <img> keeps `src`, so a small grid thumb is never upscaled full-screen.
+      def initialize(src:, alt: "", caption: nil, full_src: nil, **html_attrs)
+        @src      = src
+        @alt      = alt
+        @caption  = caption
+        @full_src = full_src
         @html_attrs = html_attrs
       end
 

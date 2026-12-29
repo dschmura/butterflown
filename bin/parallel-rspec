@@ -46,6 +46,7 @@ class ParallelRspecRunner
   RUNTIME_LOG = "tmp/parallel_runtime_rspec.log"
   SHARD_FILES_LIST = "tmp/shard_files.txt"
   BROWSER_RECOVERY_DIR = "tmp/browser_recovery"
+  STYLESHEET = "app/assets/builds/tailwind.css"
 
   # Deterministic greedy bin-pack: heaviest file first into the lightest
   # shard. Weight = recorded runtime when present, file size otherwise (the
@@ -79,9 +80,10 @@ class ParallelRspecRunner
     nil
   end
 
-  def initialize(counts_dir: COUNTS_DIR, dry_run_json: DRY_RUN_JSON)
+  def initialize(counts_dir: COUNTS_DIR, dry_run_json: DRY_RUN_JSON, stylesheet: STYLESHEET)
     @counts_dir = Pathname.new(counts_dir)
     @dry_run_json = Pathname.new(dry_run_json)
+    @stylesheet = Pathname.new(stylesheet)
   end
 
   def run
@@ -153,13 +155,11 @@ class ParallelRspecRunner
     MSG
   end
 
-  # Built once here, serially, before any worker forks. tailwindcss-rails
-  # enhances `assets:clobber` with `tailwindcss:clobber`, so bin/setup leaves
-  # no stylesheet behind, and the gem's rebuild hook fires on `test:prepare` —
-  # the Minitest path RSpec never takes. Without this, a post-setup run fails
-  # every axe-contrast and layout-dependent system spec at once, naming
-  # neither Tailwind nor assets.
+  # RSpec never reaches the gem's own rebuild hook, so the stylesheet is built here, once, before
+  # any worker forks. See /docs/developer/testing.
   def build_assets!
+    return puts("==> Using the Tailwind CSS this job has already compiled") if stylesheet_compiled_by_this_job?
+
     puts "==> Building Tailwind CSS (system specs render unstyled without it)"
     system("bundle", "exec", "rails", "tailwindcss:build") ||
       abort("parallel-rspec: tailwindcss:build failed (see output above)")
@@ -174,6 +174,11 @@ class ParallelRspecRunner
   end
 
   private
+
+  # A runner starts from a clean checkout; anywhere else, CI=true included, the file may be stale.
+  def stylesheet_compiled_by_this_job?
+    ENV["GITHUB_ACTIONS"] == "true" && @stylesheet.size?
+  end
 
   def reset_artifacts
     FileUtils.rm_rf(@counts_dir)
