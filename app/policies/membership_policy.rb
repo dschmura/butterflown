@@ -1,6 +1,7 @@
 class MembershipPolicy < ApplicationPolicy
+  # Closed to guests, as the People page is.
   def index?
-    membership.present?
+    membership.present? && !membership.guest?
   end
 
   def update?
