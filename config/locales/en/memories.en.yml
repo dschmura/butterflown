@@ -145,6 +145,18 @@ en:
             photo_original:
               not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
               must_be_uploaded: "must be uploaded with the memory"
+        photo:
+          attributes:
+            image:
+              # A photo's refusal names the photo itself, as it does on a memory.
+              format: "%{message}"
+              content_type_invalid: "The photo isn’t a kind of picture that can be kept. Try a JPEG, PNG, WebP or HEIC copy."
+              file_size_not_less_than: "The photo is over 20 MB, so it wasn’t kept. Choose a smaller copy."
+              must_be_uploaded: "The photo has to be uploaded here to be kept."
+              not_cleaned: "The photo couldn’t be cleaned of its hidden details, so it wasn’t kept. Try a JPEG, PNG, WebP or HEIC copy."
+              too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy."
+            image_original:
+              not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
         removal_request:
           attributes:
             memory_resource:

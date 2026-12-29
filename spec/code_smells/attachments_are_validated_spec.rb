@@ -73,6 +73,7 @@ RSpec.describe "Code smell: attachments are validated" do
       app/models/stored_file.rb#upload app/models/user/avatar.rb#avatar app/models/user/avatar.rb#avatar_original
       app/models/workspace/branding.rb#logo app/models/workspace/branding.rb#logo_original
       app/models/memory_resource.rb#photo app/models/memory_resource/photo.rb#photo_original
+      app/models/photo.rb#image app/models/photo.rb#image_original
     ])
   end
 

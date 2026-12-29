@@ -21,6 +21,7 @@ class User < ApplicationRecord
   has_many :created_workspace_join_links, class_name: "WorkspaceJoinLink", foreign_key: :created_by_id,
                                           dependent: :restrict_with_error
   has_many :uploaded_stored_files, class_name: "StoredFile", foreign_key: :uploader_id, dependent: :restrict_with_error
+  has_many :photos, foreign_key: :owner_id, inverse_of: :owner, dependent: :restrict_with_error
   has_many :reauthentication_challenges, dependent: :delete_all
   has_many :webauthn_challenges, dependent: :delete_all
   has_many :sessions, dependent: :destroy
