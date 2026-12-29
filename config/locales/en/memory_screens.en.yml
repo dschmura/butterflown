@@ -336,3 +336,12 @@ en:
         lede: "Memories you’ve shared with a community, or with people you chose."
       title: "My %{app_name}"
       untitled: "A memory"
+      your_photos: "Your photos"
+
+  photos:
+    index:
+      heading: "Your photos"
+      lede: "Every photo you’ve added, in any of your communities. Only you see this page. Other people see a photo only in a memory they can open."
+      none: "No photos yet. Any photo you add to a memory shows here too."
+      out_of_sight: "In a memory you can’t open now."
+      untitled: "A memory from %{date}"

@@ -6,6 +6,8 @@ class Photo < ApplicationRecord
   ON_A_MEMORY = { owned_photo: :image_attachment }.freeze
 
   belongs_to :owner, class_name: "User", inverse_of: :photos
+  # The memories it is on, through their parts. One still on a memory isn't deleted from under it.
+  has_many :parts, class_name: "MemoryResource", inverse_of: :owned_photo, dependent: :restrict_with_exception
 
   has_one_attached :image
   # Ciphertext only, attached by cleaning alone.

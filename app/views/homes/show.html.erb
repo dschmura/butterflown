@@ -4,6 +4,7 @@
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading", app_name: t("application.name")) %></h1>
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
+    <p class="mt-2"><%= link_to t(".your_photos"), photos_path, class: quiet_link_classes(flush: true) %></p>
   </header>
 
   <% if @exit_pages.any? %>
