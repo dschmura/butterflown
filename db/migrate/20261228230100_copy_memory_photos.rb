@@ -29,8 +29,11 @@ class CopyMemoryPhotos < ActiveRecord::Migration[8.2]
     end
   end
 
-  # The memory's photos keep their files: only the copies' hold on them goes.
+  # The memory's photos keep their files: only the copies' hold on them goes. One in no memory has nothing else.
   def down
+    alone = Copy.where.not(id: Part.where.not(photo_id: nil).select(:photo_id)).count
+    raise ActiveRecord::IrreversibleMigration, "#{alone} photos are in no memory, and undoing this would delete them" if alone.positive?
+
     Attached.where(record_type: "Photo").delete_all
     Part.where.not(photo_id: nil).update_all(photo_id: nil)
     Copy.delete_all
