@@ -127,6 +127,7 @@ en:
         photo_files: "Which photos work"
         photo_files_answer: "JPEG, PNG, GIF, WebP or HEIC, each under 20 MB. Where a photo was taken and the camera’s details are removed from the file before it’s kept."
         photo_steps:
+          all: "All photos"
           applied_one: "Added to 1 photo."
           applied_other: "Added to %{count} photos."
           apply_one: "Add to 1 photo"
@@ -139,7 +140,8 @@ en:
           describe_other: "Describe %{count} photos"
           describe_photo: "Describe photo %{number}"
           describe_short: "Describe"
-          done: "All photos"
+          done: "Done"
+          done_hint: "What you write here is kept when you save or share."
           drag: "Drag to change the order."
           next: "Next"
           more: "More for photo %{number}"
@@ -282,8 +284,8 @@ en:
         mine: "Your drafts and memories"
         browse: "Browse and search"
         gallery: "Gallery"
+        timeline: "Timeline"
         people: "People"
-        finding_label: "Finding memories"
         filtered:
           heading: "Memories tagged %{tags}"
           title: "Memories tagged %{tags} – %{community}"

@@ -32,8 +32,9 @@ en:
         could_not_join: "You couldn't be added to %{workspace_name} right now."
     sidebar:
       aria_label: "%{Workspace} navigation"
+      pages: "%{name} pages"
+      skip_to_pages: "Skip to the community’s pages"
       section_label: "%{Workspace}"
-      strip_heading: "%{Workspace}"
       memories: "Memories"
       projects: "%{Projects}"
       settings: "Settings"

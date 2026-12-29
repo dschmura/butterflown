@@ -31,6 +31,98 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_button(step_text("describe_photo", number: 2), focused: true)
   end
 
+  it "ends an open photo under its own fields, and keeps the memory's buttons away until then" do
+    new_form_with(2)
+    choose_audience "community"
+    share = form_text("audience_line.save_community")
+    expect(page).to have_button(share)
+
+    click_button step_text("describe_photo", number: 1)
+
+    expect(page).to have_no_button(share)
+    expect(page).to have_no_link(form_text("cancel"))
+    expect(page).to have_no_button(form_text("add_photos"))
+    expect(page).to have_text(step_text("done_hint"))
+    description.send_keys("Skates", :tab)
+    expect(page.evaluate_script(<<~JS)).to be(true)
+      document.querySelector("[data-photo-steps-target='finish']").getBoundingClientRect().top >=
+        document.querySelector("[data-current]").getBoundingClientRect().bottom
+    JS
+    click_button step_text("done")
+    expect(page).to have_button(share)
+    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(step_text("change", number: 1, description: "Skates"), focused: true)
+    expect(Memory.count).to eq(0)
+  end
+
+  def beside_its_fields?
+    page.evaluate_script(<<~JS)
+      (() => {
+        const photo = document.querySelector("[data-current]")
+        const box = (selector) => photo.querySelector(selector).getBoundingClientRect()
+        const [picture, field] = [box("[data-photo-side]"), box("input[name$='[alt_text]']")]
+        return field.left >= picture.right && field.top < picture.bottom
+      })()
+    JS
+  end
+
+  it "sets an open photo beside its fields where there is room, and above them on a phone" do
+    community = lakeside
+    author = member_in(community)
+    upload = { kind: "photo", photo: Rack::Test::UploadedFile.new(several_photos(1).first, "image/jpeg") }
+    memory = community.post_memory(author: author, resources: [ upload ]).tap(&:save!)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    pick_photos(*several_photos(1))
+
+    [ 1, 2 ].each do |number|
+      click_button step_text("describe_photo", number: number)
+      expect(beside_its_fields?).to be(true)
+      with_viewport(390, 844) do
+        expect(beside_its_fields?).to be(false)
+        expect(page.evaluate_script("document.querySelector('[data-current]').getBoundingClientRect().right <= innerWidth")).to be(true)
+      end
+      expect_aaa_in_both_themes
+      click_button step_text("done")
+    end
+  end
+
+  it "asks whether to show when and where only once there is one to show" do
+    new_form_with(2)
+    click_button step_text("describe_photo", number: 1)
+    expect(page).to have_field(form_text("caption_label"))
+    expect(page).to have_no_field(form_text("share_details_label"))
+
+    fill_in form_text("taken_on_label"), with: "Winter 1987"
+    check form_text("share_details_label")
+    fill_in form_text("taken_on_label"), with: ""
+
+    expect(page).to have_checked_field(form_text("share_details_label"))
+    uncheck form_text("share_details_label")
+    expect(page).to have_no_field(form_text("share_details_label"))
+  end
+
+  it "never sends the memory when Enter is pressed in an open photo's other boxes" do
+    new_form_with(2)
+    choose_audience "only_me"
+    click_button step_text("describe_photo", number: 1)
+
+    %w[caption_label taken_on_label place_label].each { |label| find("[data-current]").find_field(form_text(label)).send_keys("1987", :enter) }
+
+    expect(page).to have_text(step_text("position", number: 1, total: 2))
+    expect(page).to have_field(form_text("place_label"), with: "1987", focused: true)
+    expect(Memory.count).to eq(0)
+  end
+
+  it "goes back to all the photos from above the open one too" do
+    new_form_with(2)
+    click_button step_text("describe_photo", number: 2)
+
+    click_button step_text("all")
+
+    expect(page).to have_button(step_text("describe_photo", number: 2), focused: true)
+  end
+
   it "has no neighbours to step to when a photo is alone" do
     new_form_with(1)
 
@@ -38,6 +130,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
     expect(page).to have_field(form_text("alt_label"), focused: true)
     expect(page).to have_no_button(step_text("next"))
+    expect(page).to have_no_button(step_text("all"))
     expect(page).to have_button(step_text("done"))
   end
 
@@ -182,5 +275,8 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_text(step_text("position", number: 1, total: 4))
     expect(page).to have_field(form_text("alt_label"), focused: true)
     expect(page).to have_text(form_text("alt_missing"))
+    expect(page).to have_no_button(I18n.t("workspaces.memories.reflections.form.save"))
+    click_button step_text("done")
+    expect(page).to have_button(I18n.t("workspaces.memories.reflections.form.save"))
   end
 end

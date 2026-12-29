@@ -5,71 +5,69 @@ en:
         title: "Butterflown… a collaborative space to share memories."
         subtitle: "Butterflown is collaborative memory sharing for connected communities. It's a private, invite-only space where groups with a shared history, like alumni, families and organizations, build and reflect on their memories together."
         cta_primary: "Get started"
-        cta_signed_in: "Go to your workspaces"
+        cta_signed_in: "Go to your communities"
         cta_secondary: "View documentation"
       features:
-        title: "Everything you need"
-        subtitle: "Stop rebuilding the same infrastructure. Start with a solid foundation."
-        auth:
-          title: "Authentication"
-          description: "Magic links, passkeys, Google and GitHub OAuth, email verification, and optional passwords — all built in."
-        workspaces:
-          title: "Workspaces"
-          description: "Multi-tenant workspaces with roles, permissions, invitations, and branding. Your workspace on sign-up."
-        projects:
-          title: "Projects"
-          description: "Lightweight collaboration spaces with creator/editor/viewer roles, pinning, and project-level invitations."
-        resources:
-          title: "Resources"
-          description: "Polymorphic resource registry with Document support via Action Text. Add your own content types."
-        realtime:
-          title: "Real-time"
-          description: "Turbo Stream broadcasts on workspace and project changes. Your app feels native without writing JavaScript."
-        security:
-          title: "Security"
-          description: "Pundit authorization, rate limiting, security headers, Pwned password checks, and sensitive data filtering."
+        title: "What you can do here"
+        subtitle: "Everyone remembers a different piece. Put them together."
+        share:
+          title: "Share a memory"
+          description: "Tell the story in your own words, or start with a photo or a video. A few lines are plenty."
+        reflect:
+          title: "Remember it together"
+          description: "People who were there can add what they remember, even when they remember it differently."
+        look_back:
+          title: "Look back"
+          description: "Browse everyone’s photos in one gallery, or follow your community’s memories year by year."
+        audience:
+          title: "Choose who sees it"
+          description: "A new memory is yours alone. Share it with the whole community, or only with people you pick."
+        name:
+          title: "Your name is your call"
+          description: "When someone mentions you in a memory, you decide whether your name shows."
+        invitation:
+          title: "Join by invitation"
+          description: "Each community is private. Only the people invited to it can see what’s shared there."
       cta:
-        title: "Ready to build?"
-        subtitle: "Get started in minutes with a foundation that scales."
+        title: "What do you remember?"
+        subtitle: "Bring it to the people who were there."
         button: "Create your account"
         signed_in:
           title: "Welcome back"
-          subtitle: "Pick up where you left off — your workspaces and projects are waiting."
-          button: "Go to your workspaces"
+          subtitle: "Your communities and their memories are here."
+          button: "Go to your communities"
     about:
       hero:
         title: "About Butterflown"
-        subtitle: "A multi-tenant SaaS starter kit that lets you focus on what makes your app unique."
+        subtitle: "A private place for people with a shared history to put their memories together."
       mission:
-        title: "Our mission"
-        description: "Butterflown eliminates the months of boilerplate work that every SaaS application requires. Authentication, multi-tenancy, authorization, invitations, real-time updates — it's all here, tested, and ready to customize."
+        title: "What it’s for"
+        description: "Some things only the people who were there remember. Butterflown gives a school, a family or any group with a past a place to write them down, add the photos and fill in each other’s gaps, at their own pace."
       features:
-        title: "What's included"
+        title: "What you’ll find in a community"
         items:
-          - "Passwordless, passkey, and OAuth sign-in"
-          - "Workspace-based multi-tenancy with roles"
-          - "Project collaboration spaces"
-          - "Polymorphic resource system"
-          - "Real-time updates via Turbo Streams"
-          - "Pundit-based authorization"
-          - "Activity tracking and audit logging"
-          - "WCAG 2.2 AAA accessibility"
-          - "Full I18n internationalization"
-          - "Comprehensive test suite"
+          - "Memories in your own words, with photos, video, sound recordings and files"
+          - "Reflections and comments from others in the community"
+          - "A gallery of everyone’s photos, and a timeline of the years"
+          - "A page for each person, with the memories that name them"
+          - "Search across every memory you can see"
+          - "Content warnings on memories that may be hard to read"
+          - "A way to ask for a memory or a photo to be taken down"
+          - "Your own memories to download if you leave"
       philosophy:
-        title: "Built on principles"
-        conventions:
-          title: "Conventions first"
-          description: "Rails generators, built-in auth, standard patterns. We deviate only after documented evaluation."
-        accessibility:
-          title: "Accessibility is not optional"
-          description: "WCAG 2.2 AAA compliance. 7:1 contrast ratios, 44px touch targets, semantic HTML, keyboard navigation."
-        testing:
-          title: "Test-driven"
-          description: "Every feature built with strict TDD. Red-Green-Refactor. Tests verify behavior, not implementation."
-        extensible:
-          title: "Forker-friendly"
-          description: "Clear seams for extension. Add your resource types, custom roles, and domain logic on a solid foundation."
+        title: "What we hold to"
+        private:
+          title: "Private from the start"
+          description: "Only you can see a new memory until you share it. Not even the community’s admins can."
+        versions:
+          title: "Room for every version"
+          description: "People remember the same day differently, and nobody has to settle on one story."
+        name:
+          title: "A say over your own name"
+          description: "You choose whether your name shows when someone mentions you, and you can change your mind."
+        everyone:
+          title: "Made for everyone"
+          description: "It’s built to work with a keyboard or a screen reader, on a phone or a computer, in light or dark."
     privacy:
       title: "Privacy Policy"
       intro: "This privacy policy describes how Butterflown handles your information. We are committed to protecting your privacy and being transparent about our practices."

@@ -1,19 +1,7 @@
 require "rails_helper"
 
-# Renders the workspace-context settings sub-nav through the real request stack
-# and asserts each role sees the correct nav links. The members index is
-# reachable by every role (MembershipPolicy#index? is just
-# membership.present?), so the sub-nav renders here even for lower roles —
-# unlike edit_workspace_path, which redirects them before any sub-nav shows.
-#
-# Members moved off the settings layout into the workspace shell (nav IA
-# refactor Task 3); "org_sidebar" here is the shell's secondary sub-nav
-# (_workspace_settings_subnav), not the old settings-hub <aside>.
-#
-# This is the fast, no-browser complement to
-# spec/system/settings/org_context_spec.rb (which covers the Owner render, AAA,
-# and the Viewer security redirect). It locks in the role matrix — in particular
-# the Member "Profile + Limits & Plan hidden" path the system specs never reach. #151
+# Which settings links each role sees on the members page, the one settings page every role but a guest can
+# open. The browser side is spec/system/settings/org_context_spec.rb (#151).
 RSpec.describe "Settings sidebar visibility (workspace context)", type: :request do
   include_context "settings sidebar items"
 

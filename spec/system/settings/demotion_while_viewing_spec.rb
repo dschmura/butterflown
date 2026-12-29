@@ -8,21 +8,14 @@ RSpec.describe "Settings hub — demotion while viewing", type: :system do
     "nav[aria-label='#{I18n.t("settings.sidebar.strip_heading.workspace")}']"
   end
 
-  # The workspace shell layout subscribes to the workspace stream
-  # (turbo_stream_from Current.workspace) and Membership broadcasts via
-  # Broadcastable on update. When an admin in another tab demotes this user,
-  # the broadcast fires a refresh that Turbo morphs into the open tab —
-  # re-evaluating SettingsNavigationHelper#workspace_settings_nav_items's
-  # Pundit gating against the new role. The Limits & Plan link is the cleanest
-  # assertion target: it gates on Workspaces::SettingsPolicy#update?
-  # (manage_settings), which Admin has and Viewer does not. Members link gates
-  # on membership.present?, which doesn't flip across the demotion.
+  # Demoted to member, not guest: a member keeps this page, so the refresh stays on it and loses only the
+  # link that needs manage_settings.
   it "re-renders the sidebar via Turbo morph when the user's role is changed in another tab" do
     workspace = create(:workspace, name: "Acme Corp")
     create(:membership, :owner, user: create(:user), workspace: workspace)
     member = create(:user)
     member_membership = create(:membership, :admin, user: member, workspace: workspace)
-    viewer_role = Role.find_or_create_by!(slug: "viewer", workspace_id: nil) { |r| r.name = "Viewer" }
+    member_role = Role.system_default!("member")
     sign_in_via_cookie(member)
     visit workspace_members_path(workspace)
 
@@ -37,7 +30,7 @@ RSpec.describe "Settings hub — demotion while viewing", type: :system do
     # Simulate the "other tab" admin demoting this user. The after_update_commit
     # broadcast on Membership fires broadcast_refresh_to workspace, which the
     # current tab's turbo_stream_from picks up and morphs in.
-    member_membership.update!(role: viewer_role)
+    member_membership.update!(role: member_role)
 
     # Wait for the broadcast to LAND, not for a duration: the morph re-renders
     # this member's own role cell, so the new role name appearing there is the
@@ -46,7 +39,7 @@ RSpec.describe "Settings hub — demotion while viewing", type: :system do
     # the 18-worker pre-push suite (#841) — an absence assertion alone cannot
     # distinguish "morph pending" from "gating broken".
     within("##{ActionView::RecordIdentifier.dom_id(member_membership, :role)}") do
-      expect(page).to have_text(viewer_role.name, wait: 15)
+      expect(page).to have_text(member_role.name, wait: 15)
     end
 
     # Morph landed; the demoted link's absence needs no budget of its own.

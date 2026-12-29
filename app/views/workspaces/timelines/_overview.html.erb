@@ -1,0 +1,17 @@
+<%# locals: (workspace:, timeline:, year:) -%>
+<%# A bar for each year, gaps and all. Hidden from screen readers and the keyboard: the years below say and do the same. %>
+<% span = timeline.years.keys.first..timeline.years.keys.last %>
+<% most = timeline.years.values.max %>
+<div class="mt-8 rounded-lg border border-border bg-surface-raised p-4" aria-hidden="true" dir="ltr" data-timeline-overview>
+  <svg viewBox="0 0 <%= span.size * 10 %> 100" preserveAspectRatio="none" class="h-20 w-full forced-color-adjust-none">
+    <% timeline.years.each do |at, count| %>
+      <% height = [ (count * 100.0 / most).round, 4 ].max %>
+      <%= link_to timeline_path_to(workspace, at), tabindex: "-1", class: at == year ? "fill-interactive forced-colors:fill-[Highlight]" : "fill-text-muted/60 hover:fill-interactive forced-colors:fill-[CanvasText]" do %>
+        <title><%= at %>: <%= count %> <%= t("workspaces.timelines.show.memories", count: count) %></title>
+        <rect x="<%= (at - span.first) * 10 %>" y="0" width="10" height="100" fill="transparent"></rect>
+        <rect x="<%= (at - span.first) * 10 + 1 %>" y="<%= 100 - height %>" width="8" height="<%= height %>"></rect>
+      <% end %>
+    <% end %>
+  </svg>
+  <p class="mt-2 flex justify-between text-sm text-text-body"><span><%= span.first %></span><span><%= span.last %></span></p>
+</div>
