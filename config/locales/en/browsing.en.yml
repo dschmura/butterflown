@@ -22,7 +22,21 @@ en:
         shown_other: "__COUNT__ tags shown"
         empty: "No tag like that. Clear the search to see them all, or search the memories’ words above."
     galleries:
+      filters:
+        open: "Filter the photos"
+        chosen: "Showing only photos from memories"
+        tagged: "tagged %{tag}"
+        featuring: "by or naming %{name}"
+        take_off: " (remove this filter)"
+        clear: "Show every photo"
+        tags: "Tags"
+        tags_hint: "Choose more than one to see only memories with all of them."
+        person: "Person"
+        person_hint: "Memories they shared, and ones that name them."
+        anyone: "Anyone"
+        submit: "Show photos"
       show:
+        none_match: "No photos match. Remove a filter to see more."
         title: "Gallery – %{community}"
         heading: "Gallery"
         lede: "The photos in the memories you can see, newest memory first. Choose one to read its memory. Photos with a content warning are only on their memory’s page."

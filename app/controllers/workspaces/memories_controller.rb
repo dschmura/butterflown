@@ -3,6 +3,7 @@ module Workspaces
   # Every read goes through Memory.visible_to. See /docs/developer/screens.
   class MemoriesController < ApplicationController
     include WorkspaceScoped
+    include FiltersByTag
 
     before_action :set_memory, only: %i[show edit update destroy]
 
@@ -67,18 +68,6 @@ module Workspaces
     end
 
     private
-
-    # Only words the viewer knows here. One they don't, or too many at once, is not found, the same as one that
-    # never was, so a filter never says a word exists or what it is.
-    def tags_asked_for
-      ids = [ *params[:tag] ].grep(String).compact_blank.uniq
-      return [] if ids.empty?
-
-      found = (Tag.known_to(Current.user, community: @workspace).where(id: ids).to_a if ids.size <= Tagging::PER_ITEM)
-      raise ActiveRecord::RecordNotFound unless found&.size == ids.size
-
-      found.sort_by(&:normalized_name)
-    end
 
     def set_memory
       found = Memory.visible_to(Current.user).where(workspace: @workspace)

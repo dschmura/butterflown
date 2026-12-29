@@ -17,6 +17,13 @@ RSpec.describe "A community's gallery", :photos, type: :system, community_member
     expect(page).to have_no_link("Boat 7")
     expect_aaa_in_both_themes
 
+    find("summary", text: I18n.t("workspaces.galleries.filters.open")).click
+    choose "Ana Ruiz", allow_label_click: true
+    expect_aaa_in_both_themes
+    click_button I18n.t("workspaces.galleries.filters.submit")
+
+    expect(page).to have_css("[data-gallery-chosen]", text: "Ana Ruiz")
+    expect_aaa_in_both_themes
     click_link "Skaters on the pond"
 
     expect(page).to have_css("h1", text: "Winter Carnival")

@@ -1,0 +1,44 @@
+<%# locals: (workspace:, tags:, people:, chosen_tags:, person:) -%>
+<%# A GET form, so a filtered gallery is an address that can be kept. What is chosen stands above it, each with its way off. %>
+<% chosen = gallery_filters(workspace, tags: chosen_tags, person: person) %>
+<% if chosen.any? %>
+  <section class="mt-8" aria-labelledby="gallery-chosen-heading" data-gallery-chosen>
+    <h2 id="gallery-chosen-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.galleries.filters.chosen") %></h2>
+    <ul role="list" class="mt-2 flex flex-wrap items-center gap-2">
+      <% chosen.each do |words, without| %>
+        <li>
+          <%= link_to without, class: "#{tag_pill_classes} gap-2" do %>
+            <%= words %><span class="sr-only"><%= t("workspaces.galleries.filters.take_off") %></span><%= icon(:x_mark, size: :sm) %>
+          <% end %>
+        </li>
+      <% end %>
+      <li><%= link_to t("workspaces.galleries.filters.clear"), workspace_gallery_path(workspace), class: quiet_link_classes %></li>
+    </ul>
+  </section>
+<% end %>
+<details class="mt-6 rounded-lg border border-border bg-surface-raised" data-gallery-filters>
+  <summary class="flex min-h-input cursor-pointer items-center px-4 text-base font-medium text-text-heading focus-ring rounded-lg"><%= t("workspaces.galleries.filters.open") %></summary>
+  <%= form_with url: workspace_gallery_path(workspace), method: :get, class: "space-y-6 px-4 pt-2 pb-4" do |f| %>
+    <%# A long list scrolls in place, so the button stays near. %>
+    <% list = "max-h-72 overflow-y-auto rounded-md border border-border p-4" %>
+    <div class="grid gap-8 lg:grid-cols-2">
+    <% if tags.any? %>
+      <%= render layout: "workspaces/memories/people_filter", locals: { id: "gallery-find-a-tag", words: "workspaces.browses.tag_filter" } do %>
+        <div class="<%= list %>">
+        <%= f.collection_checkboxes :tag, tags, :id, :name, { include_hidden: false, label: t("workspaces.galleries.filters.tags"),
+              help: t("workspaces.galleries.filters.tags_hint"), checked: chosen_tags.map(&:id) } %>
+        </div>
+      <% end %>
+    <% end %>
+    <% if people.any? %>
+      <%= render layout: "workspaces/memories/people_filter", locals: { id: "gallery-find-a-person" } do %>
+        <div class="<%= list %>">
+        <%= f.collection_radio_buttons :person, gallery_people(people), :first, :last,
+              { label: t("workspaces.galleries.filters.person"), help: t("workspaces.galleries.filters.person_hint"), checked: person&.id || "" } %>
+        </div>
+      <% end %>
+    <% end %>
+    </div>
+    <%= ui :button, t("workspaces.galleries.filters.submit"), type: "submit" %>
+  <% end %>
+</details>

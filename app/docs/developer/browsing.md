@@ -21,6 +21,7 @@ Every way of finding memories starts from `Memory.visible_to(viewer)` and only n
 
 `/workspaces/:slug/gallery` (`Workspaces::GalleriesController`, `Memory::Gallery`), for anyone who may read the feed, guests too: the photos on the memories the viewer can see, each memory's together, the newest memory first. A memory's own photos come in their author's order, cover first, then those on its reflections. It shows up to six of each (`MemoriesHelper::PHOTOS_SHOWN`), as [smaller copies](memories#photos), and each leads to its memory.
 
+- **Filters:** `?tag=ID` (or `tag[]=` for several, all needed), with the same answers as [the feed's](#the-feed-filtered-by-tags) (`FiltersByTag`), and `?person=ID`, a membership's, for the memories on [that person's page](people#a-persons-page): members only, and someone who isn't here is not found. Across a block either way it finds nothing, so it never tells that a block is there. The form offers the words the viewer knows and, to members, the community's people, with no counts. What is chosen stands above the photos, each with its own way off.
 - **What is left out:** memories by someone the viewer blocked, as in the feed, and a blocked person's photos on someone else's memory, which that memory's page folds away. An anonymous memory stays, since leaving it out would say who wrote it.
 - **Content warnings:** a photo with one isn't shown, nor one beside anything warned of by the same person or by the memory's author. The page says those are on their memory's page.
 
