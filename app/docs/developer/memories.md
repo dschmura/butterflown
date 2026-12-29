@@ -39,8 +39,9 @@ The audience values avoid `private`, which would collide with Ruby's `Module#pri
 
 An author may give the whole memory a title, when it happened and where (`Memory::Described`). All three are optional and encrypted. They are apart from a photo's own when and where, which show only if its author ticks them.
 
-- **When is as exact as the author knows:** a day, a month, a season or a year, perhaps only around then. `Memory::Moment` keeps it in the `happened` column as one short text in the Extended Date/Time Format: `1987-02-14`, `1987-02`, `1987-24` (winter), `1987`, with `~` for "around". So it can be put in order later, though not by the database, since the column is encrypted. A month or season with no year is refused; a year with the month left open keeps the year.
+- **When is as exact as the author knows:** a day, a month, a season or a year, perhaps only around then. `Memory::Moment` keeps it in the `happened` column as one short text in the Extended Date/Time Format: `1987-02-14`, `1987-02`, `1987-24` (winter), `1987`, with `~` for "around". The column is encrypted, so the database can't order or find by it; the year alone is kept beside it, not encrypted, in `happened_year`, whenever the date is saved. A month or season with no year is refused; a year with the month left open keeps the year.
 - **Who sees them.** They belong to no part, so hiding a part wouldn't hide them. `Memory.describe_for(viewer, memories)` gives them only to someone who sees every part the author made: once moderation hides the author's words, or the viewer hides them for themselves, the title goes too. Every page and the search read them through it, except a former member's own page and the admins' view of a flagged memory.
+- **Finding by year** goes through `Memory.happening_in(years, viewer:)`, one year or a range, which asks the same: a memory whose date is kept from someone isn't found by it.
 - **A content warning covers them**, on the card and on the page, as it covers the words.
 - **Keeping a reflection** as your own memory never brings the original's.
 
