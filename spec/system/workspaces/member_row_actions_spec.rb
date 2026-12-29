@@ -31,6 +31,18 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     within("dialog[open]") { click_button action }
   end
 
+  def expect_the_open_dialog_to_hold_its_words
+    past_the_edge = page.evaluate_script(<<~JS)
+      (() => {
+        const dialog = document.querySelector("dialog[open]")
+        const words = document.createRange()
+        words.selectNodeContents(document.getElementById(dialog.getAttribute("aria-describedby")))
+        return words.getBoundingClientRect().right - dialog.getBoundingClientRect().right
+      })()
+    JS
+    expect(past_the_edge).to be < 0
+  end
+
   it "says what Deactivate removes, and Cancel leaves the member active" do
     owner_membership, member_membership = add_owner_and_member
     sign_in_and_visit_members(owner_membership)
@@ -40,6 +52,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     expect(page).to have_css("dialog[open]", text: I18n.t("workspaces.members.deactivate_dialog.message",
                                                            name: member_membership.user.full_name,
                                                            workspace_name: member_membership.workspace.name))
+    expect_the_open_dialog_to_hold_its_words
     expect_aaa_in_both_themes(axe_options)
 
     within("dialog[open]") { click_button I18n.t("modals.cancel") }
