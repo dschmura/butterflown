@@ -10,6 +10,8 @@ class Photo < ApplicationRecord
   # The memories it is on, through their parts. One still on a memory isn't deleted from under it.
   has_many :parts, class_name: "MemoryResource", inverse_of: :owned_photo, dependent: :restrict_with_exception
 
+  scope :in_no_memory, -> { where.missing(:parts) }
+
   has_one_attached :image
   # Ciphertext only, attached by cleaning alone.
   has_one_attached :image_original

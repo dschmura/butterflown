@@ -353,6 +353,8 @@ en:
     destroy:
       deleted: "Photo deleted."
     index:
+      allowance: "You can keep up to %{total} of photos that aren’t in a memory."
+      allowance_used: "Photos that aren’t in a memory take up %{used} of your %{total}."
       heading: "Your photos"
       lede: "Every photo you’ve added, in any of your communities. A photo stays here until you delete it, even if you take it off a memory or delete the memory. Only you see this page. Other people see a photo only in a memory they can open."
       none: "No photos yet. Any photo you add to a memory shows here too."
