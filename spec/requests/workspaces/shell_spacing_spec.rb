@@ -12,7 +12,7 @@ RSpec.describe "Workspace shell spacing hooks", type: :request do
   # identity now), so the sidebar is what the content column matches.
   it "opens the sidebar and the content column at the same top gap" do
     workspace = signed_in_owner_workspace
-    get workspace_path(workspace)
+    get edit_workspace_path(workspace)
     sidebar = Nokogiri::HTML(response.body).at_css("aside[aria-label]")
 
     expect(sidebar["class"]).to include("pt-4")

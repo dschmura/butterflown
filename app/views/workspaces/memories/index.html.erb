@@ -9,18 +9,11 @@
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= @workspace.name %></h1>
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
-    <nav class="mt-2 flex flex-wrap gap-x-2" aria-label="<%= t(".finding_label") %>">
+    <div class="mt-2 flex flex-wrap gap-x-2">
       <%= link_to t(".mine"), home_path, class: quiet_link_classes(flush: true) %>
-      <%= link_to t(".timeline"), workspace_timeline_path(@workspace), class: quiet_link_classes %>
-      <%= link_to t(".gallery"), workspace_gallery_path(@workspace), class: quiet_link_classes %>
-      <%= link_to t(".browse"), workspace_browse_path(@workspace), class: quiet_link_classes %>
-      <% if policy(:person).index? %>
-        <%= link_to t(".people"), workspace_people_path(@workspace), class: quiet_link_classes %>
-      <% end %>
-      <% if policy(:moderation).show? %>
-        <%= link_to t(".moderation"), workspace_moderation_path(@workspace), class: quiet_link_classes, data: { moderation_link: true } %>
-      <% end %>
-    </nav>
+      <%# Where the header has a search box, not a link to this page. %>
+      <div class="hidden min-[90rem]:block"><%= link_to t(".browse"), workspace_browse_path(@workspace), class: quiet_link_classes %></div>
+    </div>
   </header>
 
   <% if @filter_tags.any? %>

@@ -115,8 +115,15 @@ RSpec.describe WorkspaceNavHelper, type: :helper do
           "a Member's only route into settings was a link to a page they are refused"
       end
 
-      # A Viewer keeps Settings: MembershipPolicy#index? admits any member. Dropped only
-      # when the sub-nav is empty, for a fork that tightens that policy.
+      it "leaves Settings out for a guest, who can open none of it" do
+        workspace = create(:workspace, personal: false)
+        guest = create(:user)
+        workspace.memberships.create!(user: guest, role: Role.system_default!("viewer"))
+        view_as(guest, in_workspace: workspace)
+
+        expect(settings_item).to be_nil
+      end
+
       it "still offers a permission-less role the members list" do
         workspace, item = settings_item_for({})
 

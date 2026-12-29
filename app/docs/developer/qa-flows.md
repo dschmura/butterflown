@@ -290,10 +290,10 @@ Navigate into the settings hub. The sidebar shows these items in personal contex
 
 ### Workspace switcher
 
-The switcher (`shared/_workspace_switcher.html.erb`; trigger in `shared/_workspace_switcher_trigger.html.erb`) renders on **every workspace page**, solo users included — it is what names the workspace. Desktop (≥`md`): it heads the sidebar. Phone (below `md`): the sidebar is `display:none`, not absent, so a second copy renders in the content column above the Overview / Projects / Settings strip with every id suffixed `-mobile`; the hamburger holds global chrome only. Only the *list* of workspaces in the menu is gated on `workspaces.size > 1`.
+The switcher (`shared/_workspace_switcher.html.erb`; trigger in `shared/_workspace_switcher_trigger.html.erb`) renders on **every workspace page**, solo users included — it is what names the workspace. Wide screens (≥`lg`): it leads the header's row of community pages, and in the workspace's settings (≥`md`) it heads the sidebar. Narrower: that copy is `display:none`, not absent, so a second one renders in the content column above the page with every id suffixed `-mobile`; the hamburger holds global chrome only. Only the *list* of workspaces in the menu is gated on `workspaces.size > 1`.
 
 1. Sign in as a user with exactly one workspace and open any workspace page.
-   **Expect:** one control — the workspace's logo, its name and your role — at the top of the sidebar (desktop) or above the section tabs (phone). Opening it shows a menu whose only row is "All workspaces".
+   **Expect:** one control — the workspace's logo, its name and your role — in the header's row (wide screens), at the top of the sidebar (settings) or above the page (phone). Opening it shows a menu whose only rows are "Settings" (not on a settings page) and "All workspaces".
 2. Join or create a second workspace (requires `TENANCY_WORKSPACE_CREATION=enabled` or an invitation), then reload.
    **Expect:** the menu lists your workspaces, the current one marked with a left border (`border-l-4 border-interactive`), a sunken background, semibold weight and `aria-current`; "All workspaces" is the last row, aligned with the names. On a phone the list pins the current workspace first and shows at most five, most recently accessed first — "All workspaces" is the overflow.
 3. Click another workspace.
