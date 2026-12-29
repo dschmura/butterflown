@@ -31,6 +31,38 @@ RSpec.describe Memory, "described by its author", :photos, type: :model, communi
     expect(memory.reload).to have_attributes(title: nil, happened: nil, place: nil)
   end
 
+  it "keeps the year beside the date, whichever way the date is given, and lets it go with the date" do
+    community = lakeside
+    memory = carnival(community, member_in(community))
+    expect(memory.reload.happened_year).to eq(1987)
+
+    memory.update!(moment_attributes: { precision: "day", day: "1997-05-02" })
+    expect(memory.reload.happened_year).to eq(1997)
+
+    memory.update!(moment_attributes: { precision: "year", year: "1995", around: "1" })
+    expect(memory.reload.happened_year).to eq(1995)
+
+    memory.update!(moment_attributes: { precision: "year", year: "" })
+    expect(memory.reload.happened_year).to be_nil
+  end
+
+  it "is found by its year only by someone who may see its date" do
+    community = lakeside
+    author, viewer = member_in(community), member_in(community)
+    memory = carnival(community, author)
+    other = carnival(community, author)
+    other.update!(happened: "1997")
+    found = -> { Memory.visible_to(viewer).happening_in(1987, viewer: viewer) }
+    expect(found.call).to eq([ memory ])
+
+    memory.resources.first.hide_for!(viewer)
+    expect(found.call).to be_empty
+    memory.resources.first.show_again_to!(viewer)
+    memory.resources.first.hide!
+    expect(found.call).to be_empty
+    expect(Memory.visible_to(author).happening_in(1987, viewer: author)).to eq([ memory ])
+  end
+
   it "keeps a title and a place to a length" do
     memory = lakeside.draft_memory(by: create(:user))
     memory.assign_attributes(title: "a" * 121, place: "a" * 201)

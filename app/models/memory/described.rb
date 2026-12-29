@@ -14,6 +14,9 @@ class Memory
       validates :title, length: { maximum: 120 }
       validates :place, length: { maximum: 200 }
       validate :moment_from_the_form, if: -> { @moment_from_the_form }
+
+      # The year alone, not encrypted, so the database can find and order by it.
+      before_save -> { self.happened_year = Moment.year_in(happened) }, if: :will_save_change_to_happened?
     end
 
     class_methods do
@@ -23,10 +26,20 @@ class Memory
         described = memories.select(&:described?)
         return {} if described.empty?
 
-        kept_from_viewer = MemoryResource.joins(:memory).where(memory_id: described.map(&:id))
-          .where("memory_resources.contributor_id = memories.author_id")
-          .where.not(id: MemoryResource.visible_to(viewer).select(:id)).distinct.pluck(:memory_id)
+        kept_from_viewer = authors_parts_kept_from(viewer).where(memory_id: described.map(&:id)).distinct.pluck(:memory_id)
         described.reject { |memory| kept_from_viewer.include?(memory.id) }.to_h { |memory| [ memory.id, memory.description ] }
+      end
+
+      # Only where they may see the date, or finding it by its year would tell them.
+      def happening_in(years, viewer:)
+        where(happened_year: years).where.not(id: authors_parts_kept_from(viewer).select(:memory_id))
+      end
+
+      private
+
+      def authors_parts_kept_from(viewer)
+        MemoryResource.joins(:memory).where("memory_resources.contributor_id = memories.author_id")
+          .where.not(id: MemoryResource.visible_to(viewer).select(:id))
       end
     end
 

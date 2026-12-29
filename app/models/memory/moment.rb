@@ -31,6 +31,9 @@ class Memory
         year: kept[:year], around: kept[:around].present?)
     end
 
+    # The year of a kept date, however exact it is.
+    def self.year_in(text) = KEPT_AS.match(text.to_s)&.[](:year)&.to_i
+
     def self.month_name(number) = I18n.l(Date.new(2000, number, 1), format: "%B")
 
     def precision=(value)
