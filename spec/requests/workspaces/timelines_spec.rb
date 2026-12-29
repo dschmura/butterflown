@@ -96,6 +96,36 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
   end
 
+  it "leads each with when it happened, and goes by its title, its words or who shared it" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    titled = carnival(community, author, body: "The pond froze early.")
+    untitled = happened(community, author, "1987-05", body: "We rowed before breakfast.")
+    sign_in(member_in(community))
+
+    shown(community)
+
+    rows = [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']") }
+    expect(rows.map { it.at_css("h3 a > span").children.first.text.strip }).to eq([ "Winter Carnival", "We rowed before breakfast." ])
+    expect(rows.first.text.squish).to include("Winter 1987", "The pond froze early.", "Ana Ruiz")
+    expect(rows.map { it.at_css("h3 a")["href"] }).to eq([ titled, untitled ].map { workspace_memory_path(community, it) })
+  end
+
+  it "keeps what a content warning covers off the row, its date and title too" do
+    community = lakeside
+    memory = carnival(community, member_in(community), body: "The pond froze early.")
+    memory.resources.first.update!(content_warning: "An accident")
+    sign_in(member_in(community))
+
+    shown(community)
+
+    row = parsed_page.at_css("[data-memory-card='#{memory.id}']").text
+    expect(row).to include("An accident")
+    expect(row).not_to include("Winter Carnival")
+    expect(row).not_to include("Winter 1987")
+    expect(row).not_to include("froze")
+  end
+
   it "says when there is nothing, and opens at the first year when asked for what isn't one" do
     community = lakeside
     sign_in(member_in(community))
