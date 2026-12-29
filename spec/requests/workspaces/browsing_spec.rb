@@ -3,8 +3,6 @@ require "rails_helper"
 # Browsing a community by its tags, a memory's tags as links into the feed, and searching memories' words, always
 # inside what the viewer can see. /docs/developer/browsing
 RSpec.describe "Browsing and searching a community", type: :request, community_members: true, taking_part: true do
-  def tag_named(community, name) = Tag.find_by!(workspace: community, normalized_name: Tag.normalized(name))
-
   describe "the feed, filtered by a tag" do
     it "shows only the memories carrying it, says so, and links back to every memory" do
       community = lakeside

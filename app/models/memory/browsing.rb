@@ -12,19 +12,20 @@ class Memory
     SQL
 
     # An approved mention of them on a resource the viewer sees, that reads with their name: no block between
-    # them and whoever mentioned them, or the memory's author.
+    # them and whoever mentioned them, or the memory's author. Asked once, not once a memory.
     NAMED_MENTION = <<~SQL.squish
-      EXISTS (SELECT 1 FROM mentions
-              JOIN memory_resources ON memory_resources.id = mentions.memory_resource_id
-              WHERE memory_resources.memory_id = memories.id
-                AND memory_resources.id IN (:visible_resources)
-                AND mentions.mentioned_user_id = :person
-                AND mentions.state = 'approved'
-                AND NOT EXISTS (SELECT 1 FROM blocks
-                                WHERE blocks.blocker_id IN (mentions.mentioned_by_id, memories.author_id, :person)
-                                  AND blocks.blocked_id IN (mentions.mentioned_by_id, memories.author_id, :person)
-                                  AND (blocks.blocker_id = :person OR blocks.blocked_id = :person)
-                                  AND (blocks.workspace_id = memories.workspace_id OR blocks.everywhere)))
+      memories.id IN (
+        SELECT memory_resources.memory_id FROM mentions
+        JOIN memory_resources ON memory_resources.id = mentions.memory_resource_id
+        JOIN memories AS named_on ON named_on.id = memory_resources.memory_id
+        WHERE memory_resources.id IN (:visible_resources)
+          AND mentions.mentioned_user_id = :person
+          AND mentions.state = 'approved'
+          AND NOT EXISTS (SELECT 1 FROM blocks
+                          WHERE blocks.blocker_id IN (mentions.mentioned_by_id, named_on.author_id, :person)
+                            AND blocks.blocked_id IN (mentions.mentioned_by_id, named_on.author_id, :person)
+                            AND (blocks.blocker_id = :person OR blocks.blocked_id = :person)
+                            AND (blocks.workspace_id = named_on.workspace_id OR blocks.everywhere)))
     SQL
 
     TAGGED = <<~SQL.squish

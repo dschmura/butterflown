@@ -39,7 +39,7 @@
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
         <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
         <% if photo.ready_to_serve? %>
-          <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), draggable: "false", loading: "lazy",
+          <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), draggable: "false", loading: "lazy",
                 class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-(--photo-shape) group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-[28rem]" %>
         <% end %>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>

@@ -11,6 +11,7 @@
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
     <nav class="mt-2 flex flex-wrap gap-x-2" aria-label="<%= t(".finding_label") %>">
       <%= link_to t(".mine"), home_path, class: quiet_link_classes(flush: true) %>
+      <%= link_to t(".gallery"), workspace_gallery_path(@workspace), class: quiet_link_classes %>
       <%= link_to t(".browse"), workspace_browse_path(@workspace), class: quiet_link_classes %>
       <% if policy(:person).index? %>
         <%= link_to t(".people"), workspace_people_path(@workspace), class: quiet_link_classes %>

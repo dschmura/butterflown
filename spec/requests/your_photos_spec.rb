@@ -35,7 +35,7 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     expect(card(theirs)).to be_nil
     expect(card(regatta).text.squish).to include("Boats at the start", "May 1998 · The pond", "The regatta", "Lakeside School")
     expect(card(regatta).at_css("a[href='#{workspace_memory_path(school, regatta.parts.sole.memory)}']")).to be_present
-    expect(card(regatta).at_css("img").to_h).to include("alt" => "Boats at the start", "src" => photo_path(regatta))
+    expect(card(regatta).at_css("img").to_h).to include("alt" => "Boats at the start", "src" => photo_path(regatta, size: "small"))
     expect(card(draft).text.squish).to include(I18n.t("photos.index.undescribed", file: "stage.jpg", date: I18n.l(Date.current, format: :long)), "Harbor Rowing")
     expect(card(draft).at_css("[role='alertdialog']").text).to include(I18n.t("photos.delete.unnamed", file: "stage.jpg", date: I18n.l(Date.current, format: :long)))
   end
