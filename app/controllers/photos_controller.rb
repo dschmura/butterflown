@@ -6,7 +6,7 @@ class PhotosController < ApplicationController
 
   UPLOADS_AN_HOUR = 300
   rate_limit to: UPLOADS_AN_HOUR, within: 1.hour, only: :create, name: "own_photos", by: -> { Current.user.id },
-    with: -> { redirect_to photos_path, alert: t("photos.create.rate_limited"), status: :see_other }
+    with: -> { too_many_an_hour }
 
   def index
     load_the_page
@@ -18,11 +18,15 @@ class PhotosController < ApplicationController
     return redirect_to(photos_path, alert: t(".none_chosen"), status: :see_other) if uploads.empty?
 
     @batch = Photo::Batch.new(owner: Current.user, uploads: uploads)
-    if @batch.save
-      redirect_to photos_path, notice: t(".added", count: @batch.added.size), status: :see_other
-    else
-      load_the_page
-      render :index, status: :unprocessable_content
+    added_all = @batch.save
+    respond_to do |format|
+      format.html { added_all ? redirect_to(photos_path, notice: t(".added", count: @batch.added.size), status: :see_other) : show_what_was_refused }
+      # The page's script sends them one at a time.
+      format.json do
+        next head(:created) if added_all
+
+        render json: { refusal: @batch.refusals.first&.reason, full: @batch.out_of_room? }, status: :unprocessable_content
+      end
     end
   end
 
@@ -54,6 +58,18 @@ class PhotosController < ApplicationController
   private
 
   def mine = Current.user.photos
+
+  def show_what_was_refused
+    load_the_page
+    render :index, status: :unprocessable_content
+  end
+
+  def too_many_an_hour
+    respond_to do |format|
+      format.html { redirect_to photos_path, alert: t("photos.create.rate_limited"), status: :see_other }
+      format.json { render json: { error: t("photos.create.rate_limited") }, status: :too_many_requests }
+    end
+  end
 
   def load_the_page
     @pagy, @photos = pagy(mine.order(created_at: :desc, id: :desc), limit: 24)

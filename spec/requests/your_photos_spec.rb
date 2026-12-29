@@ -104,7 +104,7 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
 
     expect(response).to have_http_status(:unprocessable_content)
     said = parsed_page.at_css("[data-photos-refused]").text.squish
-    expect(said).to include(I18n.t("photos.create.added", count: 1), I18n.t("photos.add.not_added", count: 1), "“notes.jpg”: The photo")
+    expect(said).to include(I18n.t("photos.create.added", count: 1), I18n.t("photos.add.not_added"), "“notes.jpg”: The photo")
     expect(me.photos.count).to eq(1)
   end
 
@@ -121,6 +121,21 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     expect(Photo.count).to eq(0)
   end
 
+  it "answers the page's script for one photo: added, refused with the reason, or out of room" do
+    me = create(:user)
+    sign_in(me)
+    send_one = lambda do |photo|
+      post photos_path, params: { photos: [ photo ] }, headers: { "Accept" => "application/json" }
+      [ response.status, (response.parsed_body["full"] if response.body.present?) ]
+    end
+
+    expect(send_one.call(picture("boat.jpg"))).to eq([ 201, nil ])
+    expect(send_one.call(picture("notes.jpg", "not a picture"))).to eq([ 422, false ])
+    expect(response.parsed_body["refusal"]).to start_with("The photo")
+    allow(Photo::Allowance).to receive(:bytes).and_return(1)
+    expect(send_one.call(picture("dock.jpg"))).to eq([ 422, true ])
+  end
+
   it "keeps adding to a sensible number an hour" do
     sign_in(create(:user))
     with_real_rate_limits
@@ -130,6 +145,8 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
 
     expect(response).to redirect_to(photos_path)
     expect(flash[:alert]).to eq(I18n.t("photos.create.rate_limited"))
+    post photos_path, params: { photos: [ picture("boat.jpg") ] }, headers: { "Accept" => "application/json" }
+    expect([ response.status, response.parsed_body["error"] ]).to eq([ 429, I18n.t("photos.create.rate_limited") ])
     expect(Photo.count).to eq(0)
   end
 
