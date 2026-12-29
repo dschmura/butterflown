@@ -7,6 +7,7 @@ class PhotosController < ApplicationController
   def index
     @pagy, @photos = pagy(mine.order(created_at: :desc, id: :desc), limit: 24)
     @places = Photo::Places.new(@photos.to_a, viewer: Current.user)
+    @allowance = Photo::Allowance.new(Current.user)
   end
 
   def show

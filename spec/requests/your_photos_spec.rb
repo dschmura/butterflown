@@ -82,6 +82,19 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     expect(card(photo).text).not_to include("The regatta")
   end
 
+  it "says how much of the allowance photos in no memory take up" do
+    community = lakeside
+    me = member_in(community)
+    part = photo_on(community_memory(community, me), by: me)
+    sign_in(me)
+    line = -> { get(photos_path).then { parsed_page.at_css("[data-photo-allowance]").text } }
+
+    expect(line.call).to eq(I18n.t("photos.index.allowance", total: "500 MB"))
+
+    part.destroy!
+    expect(line.call).to match(/\APhotos that aren’t in a memory take up \d+(\.\d+)? (Bytes|KB) of your 500 MB\.\z/)
+  end
+
   it "says so when there are none yet" do
     sign_in(create(:user))
 

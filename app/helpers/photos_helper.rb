@@ -5,6 +5,15 @@ module PhotosHelper
     places.title_of(memory) || t("photos.index.untitled", date: l(viewer_day(memory.created_at), format: :long))
   end
 
+  # The room there is for photos in no memory, and how much is taken once some is.
+  def photo_allowance_line(allowance)
+    total = number_to_human_size(allowance.total)
+    used = allowance.used
+    return t("photos.index.allowance", total: total) if used.zero?
+
+    t("photos.index.allowance_used", used: number_to_human_size(used, precision: 2), total: total)
+  end
+
   # What a delete takes, and every memory it comes off; one they can't open now is said, never named.
   def photo_delete_message(photo, places)
     named = photo.description.present? ? t("photos.delete.named", photo: photo.description.truncate(80)) : t("photos.delete.unnamed")
