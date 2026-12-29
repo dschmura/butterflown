@@ -1,9 +1,7 @@
 <% content_for(:title) { t("pages.home.hero.title") } %>
 
-<%# The marketing root doubles as the signed-in landing (authenticated_home_path),
-    so both CTAs branch on authentication: signed-in visitors get a working
-    "go to your workspaces" link instead of a sign-up CTA that sessions#new's
-    require_unauthenticated_access would bounce straight back here. %>
+<%# Signed-in people land here too, so both buttons lead them to their communities: the sign-up page would
+    only send them back. %>
 <% hero_cta, hero_cta_path =
      if authenticated?
        [ t("pages.home.hero.cta_signed_in"), workspaces_path ]
@@ -23,7 +21,7 @@
       subtitle: t("pages.home.features.subtitle"),
       bg: "bg-surface" do %>
   <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-    <% %w[auth workspaces projects resources realtime security].each do |feature| %>
+    <% %w[share reflect look_back audience name invitation].each do |feature| %>
       <%= render "shared/feature_card",
             title: t("pages.home.features.#{feature}.title"),
             description: t("pages.home.features.#{feature}.description") %>
