@@ -4,10 +4,26 @@ class PhotosController < ApplicationController
   # It sets no-store for HTML only; an image sets its own headers.
   skip_after_action :prevent_authenticated_html_caching, only: :show
 
+  UPLOADS_AN_HOUR = 300
+  rate_limit to: UPLOADS_AN_HOUR, within: 1.hour, only: :create, name: "own_photos", by: -> { Current.user.id },
+    with: -> { redirect_to photos_path, alert: t("photos.create.rate_limited"), status: :see_other }
+
   def index
-    @pagy, @photos = pagy(mine.order(created_at: :desc, id: :desc), limit: 24)
-    @places = Photo::Places.new(@photos.to_a, viewer: Current.user)
-    @allowance = Photo::Allowance.new(Current.user)
+    load_the_page
+  end
+
+  # Whole photos only: an id of a file already stored is no upload, and is left out.
+  def create
+    uploads = Array(params[:photos]).grep(ActionDispatch::Http::UploadedFile)
+    return redirect_to(photos_path, alert: t(".none_chosen"), status: :see_other) if uploads.empty?
+
+    @batch = Photo::Batch.new(owner: Current.user, uploads: uploads)
+    if @batch.save
+      redirect_to photos_path, notice: t(".added", count: @batch.added.size), status: :see_other
+    else
+      load_the_page
+      render :index, status: :unprocessable_content
+    end
   end
 
   def show
@@ -38,4 +54,10 @@ class PhotosController < ApplicationController
   private
 
   def mine = Current.user.photos
+
+  def load_the_page
+    @pagy, @photos = pagy(mine.order(created_at: :desc, id: :desc), limit: 24)
+    @places = Photo::Places.new(@photos.to_a, viewer: Current.user)
+    @allowance = Photo::Allowance.new(Current.user)
+  end
 end

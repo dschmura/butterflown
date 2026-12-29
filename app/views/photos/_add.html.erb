@@ -1,0 +1,22 @@
+<%# locals: (batch: nil) -%>
+<%# Photos straight into one's own, in no memory yet. What wasn't added is named above the field, one line each. -%>
+<section class="mt-8 rounded-lg border border-border bg-surface-raised p-4 sm:p-6" aria-labelledby="add-photos-heading" data-add-photos>
+  <h2 id="add-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("photos.add.heading") %></h2>
+  <% if batch %>
+    <div class="mt-4 rounded-lg border border-danger-border bg-danger-surface p-4 text-base text-danger focus-ring" role="alert" tabindex="-1" autofocus data-photos-refused>
+      <% if batch.added.any? %><p><%= t("photos.create.added", count: batch.added.size) %></p><% end %>
+      <p class="font-medium"><%= t("photos.add.not_added", count: batch.refusals.size + batch.left_out) %></p>
+      <ul role="list" class="mt-2 space-y-1">
+        <% batch.refusals.each do |refusal| %>
+          <li class="wrap-anywhere"><%= t("photos.add.refused", name: refusal.name, reason: refusal.reason) %></li>
+        <% end %>
+        <% if batch.left_out.positive? %><li><%= t("photos.add.left_out", count: batch.left_out, limit: Photo::Batch::AT_A_TIME) %></li><% end %>
+      </ul>
+    </div>
+  <% end %>
+  <%= form_with url: photos_path, multipart: true, class: "mt-4 space-y-4 [&_[data-slot=description]]:text-base" do |f| %>
+    <%= f.file_field :photos, multiple: true, include_hidden: false, accept: MemoryResource::Photo::PICKER_ACCEPTS,
+          label: t("photos.add.label"), help: t("photos.add.hint", limit: Photo::Batch::AT_A_TIME, size: number_to_human_size(MemoryResource::Photo::MAX_BYTES)) %>
+    <%= f.submit t("photos.add.button"), class: "btn-secondary btn-touch-target", data: { turbo_submits_with: t("photos.add.adding") } %>
+  <% end %>
+</section>

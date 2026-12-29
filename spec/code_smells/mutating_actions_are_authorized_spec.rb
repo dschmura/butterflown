@@ -76,6 +76,8 @@ RSpec.describe "Mutating controller actions authorize or are allow-listed" do
     "workspaces/moderation/removal_requests/reveals#create",
     # The person's own photos only, found through Current.user.photos; Photo#delete_for_good asks each memory's rules.
     "photos#destroy",
+    # Adds to the person's own photos only (owner: Current.user).
+    "photos#create",
     "direct_uploads#create",
     "email_verification_resends#create",
     # The signed verification token is the authorization: it acts only on the

@@ -8,6 +8,7 @@
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body"><%= t(".lede") %></p>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-photo-allowance><%= photo_allowance_line(@allowance) %></p>
   </header>
+  <%= render "photos/add", batch: @batch %>
 
   <% if @photos.empty? %>
     <div class="mt-8"><%= render "shared/empty_state", message: t(".none") %></div>

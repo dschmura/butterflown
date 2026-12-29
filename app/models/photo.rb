@@ -28,6 +28,9 @@ class Photo < ApplicationRecord
   validates :taken_on, length: { maximum: 40 }
   validates :place, length: { maximum: 200 }
 
+  # What it takes up, known before it is stored.
+  def bytes_kept = [ image, image_original ].select(&:attached?).sum { |file| file.blob.byte_size }
+
   def ready_to_serve? = image.attached? && cleaned_at.present?
 
   # Files a memory's photo has already cleaned and sealed, held by both; each goes once neither holds it. Written
