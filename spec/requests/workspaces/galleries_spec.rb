@@ -74,6 +74,25 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     expect(photos_shown(community)[memory.id]).to eq([ "The dock" ])
   end
 
+  it "takes a reflection's photos and files away with it, hidden by an admin or by the viewer" do
+    community = lakeside
+    author, writer, viewer = Array.new(3) { member_in(community) }
+    memory = memory_with("The dock", community: community, author: author)
+    reflection = memory.add_reflection(by: writer, body: "I remember.")
+    photo_on(memory, by: writer, alt_text: "The boathouse")
+    sign_in(viewer)
+    expect(photos_shown(community)[memory.id]).to eq([ "The dock", "The boathouse" ])
+
+    reflection.hide_for!(viewer)
+    expect(photos_shown(community)[memory.id]).to eq([ "The dock" ])
+
+    reflection.show_again_to!(viewer)
+    expect(photos_shown(community)[memory.id]).to eq([ "The dock", "The boathouse" ])
+
+    reflection.hide!
+    expect(photos_shown(community)[memory.id]).to eq([ "The dock" ])
+  end
+
   it "leaves out what the viewer can't see, hid, or whose author they blocked" do
     community = lakeside
     author, blocked, viewer = Array.new(3) { member_in(community) }
