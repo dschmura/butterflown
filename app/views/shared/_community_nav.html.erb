@@ -1,7 +1,7 @@
 <%# locals: (workspace:) -%>
 <%# The wide header's community part: its switcher, then its pages. Narrower screens have both in the content column. %>
 <div class="hidden min-w-0 lg:flex lg:items-center lg:gap-4" data-community-nav>
-  <%= render "shared/workspace_switcher", workspace: workspace, class: "w-44 xl:w-56", settings: workspace_settings_nav_items.first&.fetch(:href) %>
+  <%= render "shared/workspace_switcher", workspace: workspace, class: "w-44 xl:w-56", links: community_menu_links %>
   <ul role="list" class="flex items-center gap-1" aria-label="<%= workspace.name %>">
     <% community_nav_items.each do |item| %>
       <li>

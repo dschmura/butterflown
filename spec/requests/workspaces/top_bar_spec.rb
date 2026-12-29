@@ -28,6 +28,7 @@ RSpec.describe "A community's top bar", type: :request, community_members: true,
     sign_in(member_in(community, :viewer))
     get workspace_path(community)
     expect(pages_in_bar).to eq(%w[Memories Timeline Gallery])
+    expect(parsed_page.css("[data-community-tabs] li").map { it.text.strip }).to eq(%w[Memories Timeline Gallery])
   end
 
   it "marks the page someone is on, and the one a memory belongs to" do

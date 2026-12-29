@@ -15,7 +15,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_css("aside a[aria-current='page']", text: "Settings")
   end
 
-  it "fits everything an admin has at the narrowest width it is shown, and gives way to the strip below that" do
+  it "fits everything an admin has at the narrowest width it is shown, and gives way to the tabs below that" do
     community = lakeside
     sign_in_via_form(member_in(community, :admin))
     cdp_resize(1024, 700)
@@ -29,6 +29,43 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
 
     cdp_resize(1000, 700)
     expect(page).to have_no_css("[data-community-nav]")
-    expect(page).to have_css("nav[aria-labelledby='section-nav-strip-heading'] a", text: "Settings")
+    expect(page).to have_css("[data-community-tabs]")
+  end
+
+  it "is tabs at the foot of a phone's screen, with sharing in the middle and the rest in the community's menu" do
+    community = lakeside
+    sign_in_via_form(member_in(community, :admin))
+    cdp_resize(320, 640)
+    visit workspace_path(community)
+    dismiss_cookie_banner
+
+    tabs = all("[data-community-tabs] a").map { |link| link.text.strip }
+    expect(tabs).to eq([ "Memories", "Timeline", "Share a memory", "Gallery", "People" ])
+    expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    expect(page.evaluate_script("Math.round(document.querySelector('[data-community-tabs]').getBoundingClientRect().bottom) === innerHeight")).to be(true)
+    expect_aaa_in_both_themes(include: "[data-community-tabs]")
+
+    within("[data-community-tabs]") { click_link "Gallery" }
+    dismiss_cookie_banner
+    expect(page).to have_css("[data-community-tabs] a[aria-current='page']", text: "Gallery")
+
+    click_button "Lakeside School"
+    within("#workspace-switcher-menu-mobile") { expect(page).to have_link("Settings") }
+    click_link "Moderation"
+    expect(page).to have_current_path(workspace_moderation_path(community))
+  end
+
+  it "gives way to the save bar while someone writes on a phone, and leaves a very short screen to the page" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    cdp_resize(390, 780)
+    visit new_workspace_memory_path(community)
+    expect(page).to have_css("[data-save-bar]")
+    expect(page).to have_no_css("[data-community-tabs]")
+
+    visit workspace_path(community)
+    expect(page).to have_css("[data-community-tabs]")
+    cdp_resize(320, 256)
+    expect(page.evaluate_script("getComputedStyle(document.querySelector('[data-community-tabs]')).position")).to eq("static")
   end
 end

@@ -42,7 +42,7 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
 
   # #1077: the sidebar identity is display:none below md, so the switcher renders
   # again above the tabs, with a suffixed id so no id is duplicated.
-  it "names the workspace and the viewer's role above the section tabs, hamburger closed" do
+  it "names the workspace and the viewer's role above the page, hamburger closed" do
     workspace = signed_in_owned_workspace
     visit workspace_path(workspace)
 
@@ -53,7 +53,7 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
     identity_then_tabs = page.evaluate_script(<<~JS)
       (() => {
         const identity = document.querySelector("#workspace-switcher-button-mobile");
-        const tabs = document.querySelector("#section-nav-strip-heading");
+        const tabs = document.querySelector("main h1");
         if (!identity || !tabs) return "missing";
         return identity.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING ? "identity-first" : "tabs-first";
       })()

@@ -33,7 +33,6 @@ en:
     sidebar:
       aria_label: "%{Workspace} navigation"
       section_label: "%{Workspace}"
-      strip_heading: "%{Workspace}"
       memories: "Memories"
       projects: "%{Projects}"
       settings: "Settings"

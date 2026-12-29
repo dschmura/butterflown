@@ -27,16 +27,24 @@ module WorkspaceNavHelper
   # A community's own pages carry its top bar; its settings keep the sidebar. /docs/developer/screens
   def community_bar? = Current.workspace.present? && current_workspace_section != :settings
 
-  # The pages of a community this viewer can open, and the controllers that belong to each.
+  # The pages of a community this viewer can open, and the controllers that belong to each. One marked `menu` is
+  # in the menu under the community's name on narrow screens, not among the tabs.
   def community_nav_items
     workspace = Current.workspace
     [
-      { label: t("workspaces.sidebar.memories"), href: workspace_path(workspace), within: %w[workspaces/memories workspaces/memory_resources] },
-      { label: t("workspaces.memories.index.timeline"), href: workspace_timeline_path(workspace), within: %w[workspaces/timelines] },
-      { label: t("workspaces.memories.index.gallery"), href: workspace_gallery_path(workspace), within: %w[workspaces/galleries] },
-      ({ label: t("workspaces.memories.index.people"), href: workspace_people_path(workspace), within: %w[workspaces/people] } if policy(:person).index?),
-      ({ label: t("workspaces.memories.index.moderation"), href: workspace_moderation_path(workspace), within: %w[workspaces/moderation workspaces/moderations] } if policy(:moderation).show?)
+      { label: t("workspaces.sidebar.memories"), href: workspace_path(workspace), icon: :home, within: %w[workspaces/memories workspaces/memory_resources] },
+      { label: t("workspaces.memories.index.timeline"), href: workspace_timeline_path(workspace), icon: :calendar, within: %w[workspaces/timelines] },
+      { label: t("workspaces.memories.index.gallery"), href: workspace_gallery_path(workspace), icon: :photo, within: %w[workspaces/galleries] },
+      ({ label: t("workspaces.memories.index.people"), href: workspace_people_path(workspace), icon: :user_group, within: %w[workspaces/people] } if policy(:person).index?),
+      ({ label: t("workspaces.memories.index.moderation"), href: workspace_moderation_path(workspace), menu: true, within: %w[workspaces/moderation workspaces/moderations] } if policy(:moderation).show?)
     ].compact
+  end
+
+  # What the menu under the community's name leads to, besides other communities.
+  def community_menu_links(narrow: false)
+    settings = workspace_settings_nav_items.first
+    links = narrow ? community_nav_items.select { |item| item[:menu] }.map { |item| item.slice(:label, :href) } : []
+    settings ? [ *links, { label: t("workspaces.sidebar.settings"), href: settings[:href] } ] : links
   end
 
   # "page" on the page itself, "true" on one inside it, such as a single memory.
