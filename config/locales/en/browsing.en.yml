@@ -86,6 +86,7 @@ en:
         undated_lede: "Memories shared without a date, or whose date you can’t see, newest first."
         none_in_year: "No memories you can see happened in this year."
         none_undated: "Every memory you can see has a date."
+        shared: ", shared by %{credit}, %{date}"
         neighbours_label: "Earlier and later years"
         earlier: "Earlier: %{year}"
         later: "Later: %{year}"
