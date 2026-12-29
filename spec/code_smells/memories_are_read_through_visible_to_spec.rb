@@ -47,6 +47,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/models/memory/described.rb" => "defines describe_for: which descriptions to withhold, asking MemoryResource.visible_to",
     "app/models/memory/left_behind.rb" => "defines on_exit_page_of and the purge of private memories left behind",
     "app/models/memory/purging.rb" => "defines the purge of memories their author deleted; never shows",
+    "app/jobs/memory/match_years_job.rb" => "puts every memory's year right, and shows no one anything",
     "app/jobs/deleted_memories_sweep_job.rb" => "calls the purge of memories their author deleted; never shows",
     "app/models/user/account_deletion.rb" => "deletes the departing author's own private memories; never shows",
     "app/jobs/left_behind_memories_sweep_job.rb" => "calls the purge of private memories left behind; never shows",

@@ -34,12 +34,13 @@ class Memory
                    AND reflections.id IN (:written))
     SQL
 
-    # With every one of the tags, and shared by the person or naming them, as on their own page.
-    def initialize(community, viewer:, tags: [], person: nil)
+    # With every one of the tags, shared by the person or naming them, as on their own page, and from those years.
+    def initialize(community, viewer:, tags: [], person: nil, years: nil)
       @community = community
       @viewer = viewer
       @tags = tags
       @person = person
+      @years = years
     end
 
     # The memories with something to show, the newest first.
@@ -47,6 +48,7 @@ class Memory
       found = Memory.browse_for(@viewer, tags: @tags).hiding_authors_blocked_by(@viewer).where(workspace: @community)
         .merge(Memory.where(id: photos.select(:memory_id)).or(Memory.where(id: words_with_files.select(:memory_id))))
       found = found.where(id: Memory.featuring(@person, viewer: @viewer).select(:id)) if @person
+      found = found.happening_in(@years, viewer: @viewer) if @years
       found.order(created_at: :desc, id: :desc)
     end
 
@@ -66,6 +68,9 @@ class Memory
         Group.new(memory: memory, description: descriptions[memory.id], photos: ordered, files: held)
       end
     end
+
+    # The years to choose from, whatever is chosen.
+    def years_offered = Memory.visible_to(@viewer).hiding_authors_blocked_by(@viewer).where(workspace: @community).years_shown_to(@viewer)
 
     private
 

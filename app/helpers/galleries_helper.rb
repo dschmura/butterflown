@@ -1,13 +1,23 @@
 # Words and addresses for a community's gallery. See /docs/developer/browsing.
 module GalleriesHelper
   # Each filter in force, in words, with the gallery's address without it.
-  def gallery_filters(workspace, tags:, person:)
-    asked = { tag: tags.map(&:id), person: person&.id }
+  def gallery_filters(workspace, tags:, person:, years:)
+    asked = { tag: tags.map(&:id), person: person&.id, from: years&.begin, to: years&.end }
     by_tag = tags.map do |tag|
       [ t("workspaces.galleries.filters.tagged", tag: tag.name), workspace_gallery_path(workspace, **asked, tag: asked[:tag] - [ tag.id ]) ]
     end
     by_person = [ [ t("workspaces.galleries.filters.featuring", name: person.user.full_name), workspace_gallery_path(workspace, **asked, person: nil) ] ] if person
-    [ *by_tag, *by_person ]
+    by_year = [ [ gallery_years(years), workspace_gallery_path(workspace, **asked, from: nil, to: nil) ] ] if years
+    [ *by_tag, *by_person, *by_year ]
+  end
+
+  def gallery_years(years)
+    from, to = years.begin, years.end
+    return t("workspaces.galleries.filters.in_year", year: from) if from == to
+    return t("workspaces.galleries.filters.since", year: from) if to.nil?
+    return t("workspaces.galleries.filters.until", year: to) if from.nil?
+
+    t("workspaces.galleries.filters.between", from: from, to: to)
   end
 
   # A picture's description, or its caption, or words that say it has neither.

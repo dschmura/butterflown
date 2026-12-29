@@ -31,6 +31,8 @@ class Memory
         year: kept[:year], around: kept[:around].present?)
     end
 
+    def self.year_in(text) = KEPT_AS.match(text.to_s)&.[](:year)&.to_i
+
     def self.month_name(number) = I18n.l(Date.new(2000, number, 1), format: "%B")
 
     def precision=(value)
@@ -90,7 +92,7 @@ class Memory
     end
 
     def day_on_the_calendar
-      errors.add(:day, :not_a_day) unless day.match?(/\A\d{4}-\d{2}-\d{2}\z/) && Date.valid_date?(*day.split("-").map(&:to_i))
+      errors.add(:day, :not_a_day) unless day.match?(/\A[1-9]\d{3}-\d{2}-\d{2}\z/) && Date.valid_date?(*day.split("-").map(&:to_i))
     end
 
     def year_in_four_digits
