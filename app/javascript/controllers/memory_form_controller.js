@@ -18,6 +18,7 @@ export default class extends Controller {
     this.addPhotosTarget.hidden = false
     this.chooseOwnTargets.forEach((button) => { button.hidden = false })
     this.newPhotos().forEach((block) => {
+      if (this.holdsAnothers(block)) this.fileInput(block).value = ""
       if (this.fileOf(block)) this.showPhoto(block)
       else if (this.untouched(block)) block.remove()
       else this.removeButton(block).hidden = false
@@ -141,6 +142,12 @@ export default class extends Controller {
     return !this.fileOf(block) && block.dataset.photoLost && stem(block.dataset.photoLost) === stem(file.name)
   }
 
+  // Turbo keeps a file field's file while the photo the server draws around it changes.
+  holdsAnothers(block) {
+    const file = this.fileOf(block)
+    return file && (this.isOwn(block) || (block.dataset.photoLost && stem(block.dataset.photoLost) !== stem(file.name)))
+  }
+
   get full() {
     return this.newPhotos().filter((block) => !this.isOwn(block)).length >= this.limitValue
   }
@@ -216,12 +223,12 @@ export default class extends Controller {
 
   // Not uploaded or cleaned again, so any number can come at once.
   takeOwn({ detail: { photos } }) {
-    photos.forEach((photo) => {
-      const removed = this.ownBlocks().find((block) => block.dataset.photoId === photo.id)
-      removed ? this.dispatch("returned", { detail: { photo: removed } }) : this.placeOwn(photo)
-    })
+    const removed = (photo) => this.ownBlocks().find((block) => block.dataset.photoId === photo.id)
+    const added = photos.filter((photo) => !removed(photo))
+    photos.filter(removed).forEach((photo) => this.dispatch("returned", { detail: { photo: removed(photo) } }))
+    added.forEach((photo) => this.placeOwn(photo))
     this.photoSectionTarget.dispatchEvent(new Event("change", { bubbles: true }))
-    this.say([this.counted("added", photos.length)])
+    this.say([added.length > 0 && this.counted("added", added.length)])
     this.refresh()
   }
 
@@ -230,12 +237,17 @@ export default class extends Controller {
     const block = this.addBlock()
     block.dataset.photoId = photo.id
     block.querySelector("[data-photo-own]").value = photo.id
-    ;["alt_text", "taken_on", "place"].forEach((name) => { block.querySelector(`input[name$='[${name}]']`).value = photo[name] })
+    const note = block.querySelector("[data-photo-shared]")
+    ;["alt_text", "taken_on", "place"].forEach((name) => {
+      const field = block.querySelector(`input[name$='[${name}]']`)
+      field.value = photo[name]
+      field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), note.id].filter(Boolean).join(" "))
+    })
     block.querySelector("[data-photo-preview] img").src = photo.src
     block.querySelector("[data-photo-preview]").hidden = false
     block.querySelector("[data-photo-undrawn]").hidden = true
     block.querySelector("[data-photo-file]").hidden = true
-    block.querySelector("[data-photo-shared]").hidden = false
+    note.hidden = false
     this.fileInput(block).disabled = true
   }
 

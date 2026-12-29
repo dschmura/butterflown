@@ -369,10 +369,16 @@ en:
         refused: "“%{name}”: %{reason}"
         too_big: "It’s 20 MB or more, so it wasn’t added. Choose a smaller copy."
     choices:
+      ask_again: "Try again"
       cancel: "Cancel"
       here: "Already here"
       lede: "Tick the ones to use here. Only you see this list."
       loading: "Getting your photos…"
+      lost: "Your photos couldn’t be fetched. What you’ve written is still here. If trying again doesn’t help, you may have been signed out."
+      offered:
+        one: "1 photo to choose from"
+        other: "%{count} photos to choose from"
+      page: "Your photos, page %{number} of %{total}"
       place: "“%{memory}”, %{community}"
       script:
         add_none: "Add photos"

@@ -33,6 +33,7 @@
              "data-dragged:opacity-50 data-drop-here:ring-4 data-drop-here:ring-interactive" %>
   <% elsewhere = photos.any? ? Photo.in_several_memories.where(id: photos.map(&:photo_id)).ids : [] %>
   <% photos.each_with_index do |photo, n| %>
+    <% shared = elsewhere.include?(photo.photo_id) %>
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>
       <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, photo_id: photo.photo_id, cover: ("" if photo.cover?), photo_refused: ("" if photo.errors.any?) } do %>
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
@@ -44,9 +45,9 @@
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 space-y-4 group-data-[mode=grid]/photos:hidden">
         <%= render "workspaces/memories/photo_tools", arranged: arranged %>
-        <%= render "workspaces/memories/photo_shared", shown: elsewhere.include?(photo.photo_id) %>
-        <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint %>
-        <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any? %>
+        <%= render "workspaces/memories/photo_shared", p: p, shown: shared %>
+        <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: shared %>
+        <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any?, shared: shared %>
         <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %></div>
         </div>
       <% end %>

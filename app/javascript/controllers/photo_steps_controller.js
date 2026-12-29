@@ -211,6 +211,7 @@ export default class extends Controller {
   // Chosen again from Your photos, one taken out comes back as it was.
   bringBack({ detail: { photo } }) {
     this.setRemoved(photo, false)
+    this.say(this.wordsValue.put_back)
   }
 
   // One never saved isn't kept anywhere, so only the others are said to stay.

@@ -12,6 +12,8 @@ module PhotosHelper
     photo.description.presence || t("photos.index.undescribed", file: photo.image.filename, date: photo_added_on(photo))
   end
 
+  def photo_shared_id(form) = form.field_id(:photo_id, "shared")
+
   # A memory's title, or the day it was shared when it has none its viewer may read.
   def photo_memory_name(memory, places)
     places.title_of(memory) || t("photos.index.untitled", date: l(viewer_day(memory.created_at), format: :long))
