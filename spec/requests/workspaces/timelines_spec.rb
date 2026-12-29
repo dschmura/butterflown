@@ -1,0 +1,118 @@
+require "rails_helper"
+
+# A community's memories in the order they happened, inside what the viewer can see. /docs/developer/browsing
+RSpec.describe "A community's timeline", type: :request, community_members: true, taking_part: true do
+  def happened(community, author, date, **) = community_memory(community, author, **).tap { it.update!(happened: date) }
+
+  # The memories on the page, in order.
+  def shown(community, **params)
+    get workspace_timeline_path(community, **params)
+    parsed_page.css("[data-memory-card]").map { it["data-memory-card"].to_i }
+  end
+
+  # Each year offered, with its count.
+  def years_offered = parsed_page.css("[data-timeline-years] a").to_h { |link| link.css("> span:not(.sr-only)").map { it.children.first.text.strip } }
+
+  it "shows a year's memories in the order they happened, the vaguest first, opening at the first year" do
+    community = lakeside
+    author = member_in(community)
+    winter, may, year, day, summer = %w[1987-24 1987-05 1987~ 1987-02-14 1987-22].map { happened(community, author, it) }
+    later = happened(community, author, "1995-01")
+    sign_in(member_in(community))
+
+    expect(shown(community)).to eq([ year, day, may, summer, winter ].map(&:id))
+    expect(parsed_page.at_css("title").text).to include("Timeline, 1987 – Lakeside School")
+    expect(years_offered).to eq("1987" => "5", "1995" => "1")
+    expect(parsed_page.at_css("[data-timeline-years] a[aria-current='page']")["href"]).to eq(workspace_timeline_path(community, year: 1987))
+    expect(shown(community, year: "1995")).to eq([ later.id ])
+  end
+
+  it "keeps the memories with no date together, the newest first" do
+    community = lakeside
+    author = member_in(community)
+    first, second = Array.new(2) { community_memory(community, author) }
+    dated = happened(community, author, "1987")
+    sign_in(member_in(community))
+
+    expect(shown(community, year: "undated")).to eq([ second.id, first.id ])
+    expect(years_offered).to eq("1987" => "1", "No date" => "2")
+    expect(shown(community)).to eq([ dated.id ])
+  end
+
+  it "puts a memory whose date is kept from the viewer among those with none, and never says its year" do
+    community = lakeside
+    author = member_in(community)
+    viewer = member_in(community)
+    memory = happened(community, author, "1987")
+    memory.resources.first.hide_for!(viewer)
+    sign_in(viewer)
+
+    expect(shown(community, year: "undated")).to eq([ memory.id ])
+    expect(years_offered.keys).to eq([ "No date" ])
+    expect(shown(community, year: "1987")).to be_empty
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year"))
+  end
+
+  it "leaves out what the viewer can't see and authors they blocked, from the counts too" do
+    community = lakeside
+    author, blocked, viewer = Array.new(3) { member_in(community) }
+    seen = happened(community, author, "1987")
+    private_memory(community, author).update!(happened: "1987")
+    happened(community, blocked, "1987")
+    Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+    sign_in(viewer)
+
+    expect(shown(community)).to eq([ seen.id ])
+    expect(years_offered).to eq("1987" => "1")
+  end
+
+  it "goes to the nearest years with memories, either side" do
+    community = lakeside
+    author = member_in(community)
+    %w[1984 1987 1995].each { happened(community, author, it) }
+    community_memory(community, author)
+    sign_in(member_in(community))
+    neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a").map { it.text.strip } }
+
+    expect(neighbours.call("1984")).to eq([ "Later: 1987" ])
+    expect(neighbours.call("1990")).to eq([ "Earlier: 1987", "Later: 1995" ])
+    expect(neighbours.call("undated")).to eq([ "Earlier: 1995" ])
+  end
+
+  it "says when there is nothing, and opens at the first year when asked for what isn't one" do
+    community = lakeside
+    sign_in(member_in(community))
+    expect(shown(community)).to be_empty
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.empty"))
+
+    memory = happened(community, member_in(community), "1987")
+
+    expect(shown(community, year: "1980s")).to eq([ memory.id ])
+    expect(shown(community, year: [ "1995" ])).to eq([ memory.id ])
+  end
+
+  it "is found from the feed and from Browse, and closed to anyone outside the community" do
+    community = lakeside
+    sign_in(member_in(community))
+    [ workspace_path(community), workspace_browse_path(community) ].each do |page|
+      get page
+      expect(parsed_page.css("a[href='#{workspace_timeline_path(community)}']")).to be_present
+    end
+
+    sign_in(create(:user))
+    get workspace_timeline_path(community)
+    expect(response).not_to have_http_status(:ok)
+  end
+
+  it "asks the database the same number of questions for many memories as for one" do
+    community = lakeside
+    author = member_in(community)
+    happened(community, author, "1987")
+    sign_in(member_in(community))
+    selects_for(workspace_timeline_path(community))
+    one = selects_for(workspace_timeline_path(community))
+    8.times { happened(community, author, "1987-0#{it + 1}") }
+
+    expect(selects_for(workspace_timeline_path(community))).to eq(one)
+  end
+end

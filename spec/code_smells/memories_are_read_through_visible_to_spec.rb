@@ -76,6 +76,8 @@ RSpec.describe "Code smell: memories are read through visible_to" do
     "app/controllers/workspaces/memories/tags_controller.rb" => "reads the memory and its reflection through visible_to, and taggings through Tagging.visible_to",
     "app/models/memory/gallery.rb" => "reads photos through MemoryResource.visible_to and their memories through browse_for",
     "app/controllers/workspaces/galleries_controller.rb" => "pages the memories Memory::Gallery found for the viewer",
+    "app/models/memory/timeline.rb" => "reads every memory from one visible_to relation, for its years, its order and its page",
+    "app/controllers/workspaces/timelines_controller.rb" => "pages the memories Memory::Timeline found for the viewer",
     "app/models/memory/search.rb" => "reads memories through visible_to and their parts through MemoryResource.visible_to",
     "app/controllers/workspaces/moderation/photos_controller.rb" => "serves a photo only to an admin whose queue shows a flag or request about it; moderation reads through the item",
     "app/views/workspaces/moderation/_subject.html.erb" => "shows what a flag or request is about to the admins its policy lets review it; moderation reads through the item",

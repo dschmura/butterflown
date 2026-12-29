@@ -259,6 +259,7 @@ Rails.application.routes.draw do
       resources :block_prompts, only: :create
       resource :browse, only: :show
       resource :gallery, only: :show
+      resource :timeline, only: :show
       resource :search, only: :show
       # The memories "This follows from…" offers, narrowed by what the author types. /docs/developer/memories
       resources :follow_choices, only: :index
