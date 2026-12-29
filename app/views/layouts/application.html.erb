@@ -9,6 +9,10 @@
 
   <body class="min-h-dvh flex flex-col bg-surface text-text-heading">
     <%= render "shared/skip_link" %>
+    <%# A community's tabs come after everything on the page, so they have a skip link of their own. %>
+    <% if community_bar? %>
+      <a href="#community-tabs" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface-raised focus:p-4 focus:text-interactive focus:underline lg:hidden"><%= t("workspaces.sidebar.skip_to_pages") %></a>
+    <% end %>
 
     <%= render "shared/header" %>
     <%= render "shared/email_verification_banner" %>

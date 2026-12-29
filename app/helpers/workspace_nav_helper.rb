@@ -43,7 +43,7 @@ module WorkspaceNavHelper
   # What the menu under the community's name leads to, besides other communities.
   def community_menu_links(narrow: false)
     settings = workspace_settings_nav_items.first
-    links = narrow ? community_nav_items.select { |item| item[:menu] }.map { |item| item.slice(:label, :href) } : []
+    links = narrow ? community_nav_items.select { |item| item[:menu] }.map { |item| { **item.slice(:label, :href), current: community_nav_current(item) } } : []
     settings ? [ *links, { label: t("workspaces.sidebar.settings"), href: settings[:href] } ] : links
   end
 
