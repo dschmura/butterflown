@@ -200,6 +200,23 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(reflection.reload.kept_as_memory_id).to be_nil
     end
 
+    it "gives a photo without a record of its own one, and uses that" do
+      community = create(:workspace, max_members: 30)
+      author, writer = Array.new(2) { member_in(community) }
+      memory = create(:memory, workspace: community, author: author, visibility: "community")
+      reflection = memory.add_reflection(by: writer, body: "I was in the pit band that night")
+      theirs = photo_on(memory, by: writer, alt_text: "The pit from the stage")
+      theirs.update_columns(photo_id: nil)
+      ActiveStorage::Attachment.where(record_type: "Photo").delete_all
+      Photo.delete_all
+      memory.discard!
+
+      kept = keep(reflection:).resources.find(&:kind_photo?)
+
+      expect([ kept.photo_id, theirs.reload.photo_id ]).to eq([ writer.photos.sole.id ] * 2)
+      expect(writer.photos.sole.description).to eq("The pit from the stage")
+    end
+
     it "leaves out a photo of theirs that moderation hid" do
       community = create(:workspace, max_members: 30)
       author = member_in(community)
