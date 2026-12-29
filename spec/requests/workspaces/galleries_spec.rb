@@ -203,6 +203,21 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
       expect(tiles(community)).to eq([ "The dock", "The old gate", "Video, 3:12", "Sound, 1:05 The bus singalong", "PDF" ])
     end
 
+    it "draws what a file is where it has no picture" do
+      community = lakeside
+      author = member_in(community)
+      video = file_of(community, author, "video")
+      words_holding(community, author, video, file_of(community, author, "audio"), file_of(community, author, "pdf"))
+      sign_in(member_in(community))
+      get workspace_gallery_path(community)
+      expect(parsed_page.css("[data-gallery-memory] li svg[aria-hidden='true']").size).to eq(3)
+
+      create(:stored_file, parent: video.reload, kind: "image", slot: "poster", state: "ready", uploader: author)
+      get workspace_gallery_path(community)
+
+      expect(parsed_page.css("[data-gallery-memory] li svg[aria-hidden='true']").size).to eq(2)
+    end
+
     it "shows a video's still, and no still as a picture of its own" do
       community = lakeside
       author = member_in(community)
