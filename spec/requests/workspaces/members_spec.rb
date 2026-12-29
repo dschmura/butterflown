@@ -445,6 +445,21 @@ RSpec.describe "Workspace Members", type: :request do
     end
   end
 
+  describe "GET .../members — guest" do
+    it "sends a guest to the community's front page with a message, naming nobody, and offers no Settings there" do
+      owner = create(:membership, :owner, user: create(:user, first_name: "Wilhelmina", last_name: "Abernathy"))
+      sign_in_as(create(:membership, workspace: owner.workspace, role: Role.system_default!("viewer")))
+
+      get workspace_members_path(owner.workspace)
+
+      expect(response).to redirect_to(workspace_path(owner.workspace))
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      expect(response.body).not_to include("Abernathy")
+      follow_redirect!
+      expect(Capybara.string(response.body)).to have_no_link(href: workspace_members_path(owner.workspace))
+    end
+  end
+
   describe "PATCH .../members/:id — viewer actor" do
     it "denies a viewer changing anyone's role and leaves it unchanged" do
       workspace = create(:membership, :owner).workspace

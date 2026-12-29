@@ -71,7 +71,7 @@ them to projects again yourself. To take someone off one project only, see
 ## Member Management
 
 **Routes:** `/workspaces/:slug/members`  
-**Permission:** any member can view the list; changing roles, deactivating and reactivating need `manage_members` (Owner, Admin)
+**Permission:** any member can view the list, but a guest (the Viewer role) can't; changing roles, deactivating and reactivating need `manage_members` (Owner, Admin)
 
 ### Viewing Members
 
