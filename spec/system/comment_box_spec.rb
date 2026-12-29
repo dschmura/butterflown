@@ -54,4 +54,22 @@ RSpec.describe "The box a comment is written in", type: :system, community_membe
     expect(page).to have_css("#comment-on-memory-body", text: "Half a thought")
     expect(memory.comments).to be_empty
   end
+
+  it "leaves the keyboard on a comment just posted or changed, and near where one was taken down" do
+    memory = reading_a_memory
+    box.click
+    expect(page).to have_css("#comment-on-memory-body:focus-within")
+    page.driver.browser.keyboard.type("I was there too.")
+    click_button I18n.t("workspaces.memories.comments.form.post")
+    expect(page).to have_css("li[data-comment]:focus", text: "I was there too.")
+    expect_aaa_in_both_themes
+
+    edit = edit_workspace_memory_comment_path(memory.workspace, memory, memory.comments.sole)
+    visit edit
+    click_button I18n.t("workspaces.memories.comments.edit.save")
+    expect(page).to have_css("li[data-comment]:focus", text: "I was there too.")
+    visit edit
+    click_button I18n.t("workspaces.memories.comments.edit.delete")
+    expect(page).to have_css("#comments-heading:focus")
+  end
 end

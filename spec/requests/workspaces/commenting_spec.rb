@@ -15,7 +15,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     sign_in(commenter)
 
     post workspace_memory_comments_path(community, memory), params: { comment: { words: "Cool memory." } }
-    expect(response).to redirect_to(workspace_memory_path(community, memory, anchor: "comments-heading"))
+    expect(response).to redirect_to(workspace_memory_path(community, memory, anchor: "comment-#{Comment.sole.id}"))
     expect(flash[:notice]).to eq(I18n.t("workspaces.memories.comments.create.posted"))
     post workspace_memory_comments_path(community, memory), params: { comment: { words: "Who was cox?", reflection_id: reflection.id } }
 
