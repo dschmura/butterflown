@@ -23,6 +23,9 @@ class Photo < ApplicationRecord
       refusals.empty? && left_out.zero?
     end
 
+    # One was refused for want of room, so sending more is little use.
+    def out_of_room? = @out_of_room == true
+
     private
 
     def add(upload)
@@ -38,6 +41,7 @@ class Photo < ApplicationRecord
         allowance = Allowance.new(@owner)
         next photo.save if photo.bytes_kept <= allowance.left
 
+        @out_of_room = true
         photo.errors.add(:base, :no_room, total: ActiveSupport::NumberHelper.number_to_human_size(allowance.total))
         false
       end

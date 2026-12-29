@@ -51,21 +51,52 @@ RSpec.describe "Your photos", :photos, type: :system, community_members: true, t
     expect(page).to have_no_css("img[alt='Boat 1']")
   end
 
-  it "adds photos, and puts the keyboard on what was refused" do
+  def files(names_to_bytes)
     folder = Dir.mktmpdir
-    good, bad = { "boat.jpg" => jpeg_with_location, "notes.jpg" => "not a picture" }.map { |name, bytes| File.join(folder, name).tap { |path| File.binwrite(path, bytes) } }
+    names_to_bytes.map { |name, bytes| File.join(folder, name).tap { |path| File.binwrite(path, bytes) } }
+  end
+
+  def add_photos_from(*paths)
+    attach_file I18n.t("photos.add.label"), paths
+    click_button I18n.t("photos.add.button")
+  end
+
+  it "adds more photos at once than the form alone takes, and shows them" do
     signed_in_with_photos(1)
     visit photos_path
 
-    attach_file I18n.t("photos.add.label"), [ good ]
-    click_button I18n.t("photos.add.button")
-    expect(page).to have_text(I18n.t("photos.create.added", count: 1))
+    add_photos_from(*files(Array.new(12) { |number| [ "boat-#{number}.jpg", jpeg_with_location ] }))
+
+    expect(page).to have_css("[role=status]", text: I18n.t("photos.create.added", count: 12), wait: 20)
+    expect(page).to have_css("[data-photo]", count: 13)
+    expect(page).to have_no_css("[data-photos-refused]")
+    expect_aaa_in_both_themes
+    click_button "#{I18n.t("photos.delete.button")} Boat 1"
+    within("[role='alertdialog']") { click_button I18n.t("photos.delete.confirm") }
+    expect(page).to have_text(I18n.t("photos.destroy.deleted"))
+  end
+
+  it "adds the good ones and puts the keyboard on what was refused" do
+    signed_in_with_photos(1)
+    visit photos_path
+
+    add_photos_from(*files("notes.jpg" => "not a picture", "boat.jpg" => jpeg_with_location))
+
+    expect(page).to have_css("[data-photos-refused]:focus", text: "notes.jpg")
+    expect(page).to have_css("[data-photos-refused]", text: I18n.t("photos.create.added", count: 1))
     expect(page).to have_css("[data-photo]", count: 2)
     expect_aaa_in_both_themes
+  end
 
-    attach_file I18n.t("photos.add.label"), [ bad ]
-    click_button I18n.t("photos.add.button")
-    expect(page).to have_css("[data-photos-refused]:focus", text: "notes.jpg")
-    expect_aaa_in_both_themes
+  it "stops when there is no room left, and says how many weren't sent" do
+    signed_in_with_photos(1)
+    visit photos_path
+    allow(Photo::Allowance).to receive(:bytes).and_return(1)
+
+    add_photos_from(*files(Array.new(3) { |number| [ "boat-#{number}.jpg", jpeg_with_location ] }))
+
+    expect(page).to have_css("[data-photos-refused]", text: "boat-0.jpg")
+    expect(page).to have_css("[data-photos-refused]", text: I18n.t("photos.add.script.left_other", count: 2))
+    expect(page).to have_css("[data-photo]", count: 1)
   end
 end

@@ -345,14 +345,24 @@ en:
       button: "Add photos"
       heading: "Add photos"
       hint: "Up to %{limit} at a time, each under %{size}. Only you see them until you use them in a memory."
+      hint_any: "As many as you like, each under %{size}. Only you see them until you use them in a memory."
       label: "Choose photos"
       left_out:
         one: "1 more than the %{limit} that can be added at a time. Choose it again to add it."
         other: "%{count} more than the %{limit} that can be added at a time. Choose them again to add them."
-      not_added:
-        one: "1 photo wasn’t added:"
-        other: "%{count} photos weren’t added:"
+      not_added: "Not everything was added:"
       refused: "“%{name}”: %{reason}"
+      script:
+        added_one: "1 photo added."
+        added_other: "%{count} photos added."
+        adding_one: "Adding 1 photo. Stay on this page until it’s done."
+        adding_other: "Adding %{count} photos. Stay on this page until they’re done."
+        dropped: "The connection dropped, so adding stopped."
+        left_one: "1 photo wasn’t sent. Choose it again to add it."
+        left_other: "%{count} photos weren’t sent. Choose them again to add them."
+        progress: "Photo %{number} of %{total}"
+        refused: "“%{name}”: %{reason}"
+        too_big: "It’s 20 MB or more, so it wasn’t added. Choose a smaller copy."
     create:
       added:
         one: "1 photo added."
