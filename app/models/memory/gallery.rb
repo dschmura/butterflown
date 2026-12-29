@@ -25,6 +25,15 @@ class Memory
     # The memory's own author is settled by hiding_authors_blocked_by, which keeps an anonymous one from being told apart.
     BY_SOMEONE_BLOCKED = "memory_resources.contributor_id <> memories.author_id AND memory_resources.contributor_id IN (?)".freeze
 
+    # A reflection's photos leave with its words, as on the memory's page: only the words are hidden, by whoever hides it.
+    WITH_ITS_REFLECTION = <<~SQL.squish
+      memory_resources.contributor_id = memories.author_id
+      OR EXISTS (SELECT 1 FROM memory_resources AS reflections
+                 WHERE reflections.memory_id = memory_resources.memory_id
+                   AND reflections.contributor_id = memory_resources.contributor_id
+                   AND reflections.id IN (:written))
+    SQL
+
     # With every one of the tags, and shared by the person or naming them, as on their own page.
     def initialize(community, viewer:, tags: [], person: nil)
       @community = community
@@ -83,6 +92,7 @@ class Memory
       # As a query, not a list: SQL reads "not in an empty list" as nothing at all.
       blocked = Block.where(blocker: @viewer).covering(@community).select(:blocked_id)
       MemoryResource.visible_to(@viewer).joins(:memory).where(memories: { workspace_id: @community.id })
+        .where(WITH_ITS_REFLECTION, written: MemoryResource.visible_to(@viewer).kind_written_reflection.select(:id))
         .where.not(BEHIND_A_WARNING).where.not(BY_SOMEONE_BLOCKED, blocked)
     end
   end
