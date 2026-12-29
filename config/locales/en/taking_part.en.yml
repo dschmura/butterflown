@@ -55,6 +55,7 @@ en:
           deleted: "Your reflection is deleted."
       comments:
         form:
+          close: "Close"
           label: "Add a comment"
           label_on_reflection: "Comment on %{credit}’s reflection"
           hint: "A short note. Up to 2,000 characters."

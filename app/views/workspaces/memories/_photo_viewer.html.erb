@@ -14,7 +14,10 @@
     <% dialog.with_footer do %>
       <div class="flex w-full items-center justify-between gap-2">
         <button type="button" class="btn-secondary btn-touch-target" data-action="photo-viewer#previous"><%= t("workspaces.memories.photo_viewer.previous") %></button>
-        <p role="status" class="text-base text-text-body" data-photo-viewer-target="position"></p>
+        <p role="status" class="text-base text-text-body">
+          <span data-photo-viewer-target="position"></span>
+          <span class="sr-only" data-photo-viewer-target="description"></span>
+        </p>
         <button type="button" class="btn-secondary btn-touch-target" data-action="photo-viewer#next"><%= t("workspaces.memories.photo_viewer.next") %></button>
       </div>
     <% end %>

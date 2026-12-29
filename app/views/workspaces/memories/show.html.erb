@@ -141,7 +141,8 @@
   </section>
 
   <section class="mt-12" aria-labelledby="comments-heading" data-memory-comments>
-    <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
+    <%= tag.h2 t(".comments"), id: "comments-heading", class: "scroll-mt-24 font-serif text-2xl text-text-heading",
+          tabindex: ("-1" if flash[:focus] == "comments-heading"), autofocus: flash[:focus] == "comments-heading" %>
     <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments") %>
     <% if may_comment_on?(memory) %>
       <%= render "workspaces/memories/comment_form", memory: memory, comment: (@comment if @comment&.commentable == memory) %>
