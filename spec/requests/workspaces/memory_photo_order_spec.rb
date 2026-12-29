@@ -19,7 +19,7 @@ RSpec.describe "The order of a memory's photos", :photos, type: :request, commun
 
     get edit_workspace_memory_path(community, memory)
 
-    expect(parsed_page.css("[data-memory-photo] > img").map { |image| image["alt"] }).to eq([ "The dock", "The lake", "The pier" ])
+    expect(parsed_page.css("[data-memory-photo] img").map { |image| image["alt"] }).to eq([ "The dock", "The lake", "The pier" ])
   end
 
   it "puts one added since after the rest" do

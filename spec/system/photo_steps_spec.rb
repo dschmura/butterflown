@@ -55,11 +55,57 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(Memory.count).to eq(0)
   end
 
+  def beside_its_fields?
+    page.evaluate_script(<<~JS)
+      (() => {
+        const photo = document.querySelector("[data-current]")
+        const box = (selector) => photo.querySelector(selector).getBoundingClientRect()
+        const [picture, field] = [box("[data-photo-side]"), box("input[name$='[alt_text]']")]
+        return field.left >= picture.right && field.top < picture.bottom
+      })()
+    JS
+  end
+
+  it "sets an open photo beside its fields where there is room, and above them on a phone" do
+    community = lakeside
+    author = member_in(community)
+    upload = { kind: "photo", photo: Rack::Test::UploadedFile.new(several_photos(1).first, "image/jpeg") }
+    memory = community.post_memory(author: author, resources: [ upload ]).tap(&:save!)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    pick_photos(*several_photos(1))
+
+    [ 1, 2 ].each do |number|
+      click_button step_text("describe_photo", number: number)
+      expect(beside_its_fields?).to be(true)
+      with_viewport(390, 844) do
+        expect(beside_its_fields?).to be(false)
+        expect(page.evaluate_script("document.querySelector('[data-current]').getBoundingClientRect().right <= innerWidth")).to be(true)
+      end
+      expect_aaa_in_both_themes
+      click_button step_text("done")
+    end
+  end
+
+  it "asks whether to show when and where only once there is one to show" do
+    new_form_with(2)
+    click_button step_text("describe_photo", number: 1)
+    expect(page).to have_field(form_text("caption_label"))
+    expect(page).to have_no_field(form_text("share_details_label"))
+
+    fill_in form_text("taken_on_label"), with: "Winter 1987"
+    check form_text("share_details_label")
+    fill_in form_text("taken_on_label"), with: ""
+
+    expect(page).to have_checked_field(form_text("share_details_label"))
+    uncheck form_text("share_details_label")
+    expect(page).to have_no_field(form_text("share_details_label"))
+  end
+
   it "never sends the memory when Enter is pressed in an open photo's other boxes" do
     new_form_with(2)
     choose_audience "only_me"
     click_button step_text("describe_photo", number: 1)
-    find("summary", text: form_text("about_photo"), exact_text: true).click
 
     %w[caption_label taken_on_label place_label].each { |label| find("[data-current]").find_field(form_text(label)).send_keys("1987", :enter) }
 
