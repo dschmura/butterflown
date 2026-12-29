@@ -76,6 +76,47 @@ RSpec.describe "Your photos", :photos, type: :system, community_members: true, t
     expect(page).to have_text(I18n.t("photos.destroy.deleted"))
   end
 
+  # Its answer waits until it is let go.
+  def hold_the_next_photo
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = (...sent) => sent[1]?.body instanceof FormData ?
+        new Promise((answer) => { window.letGo = () => { window.fetch = send; answer(send(...sent)) } }) : send(...sent)
+    JS
+  end
+
+  it "takes more while some are still being sent" do
+    signed_in_with_photos(1)
+    visit photos_path
+    hold_the_next_photo
+    add_photos_from(*files(%w[boat.jpg dock.jpg].index_with(jpeg_with_location)))
+    expect(page).to have_css("[role=status]", text: I18n.t("photos.add.script.adding_other").sub("%{count}", "2"))
+
+    add_photos_from(*files("trophy.jpg" => jpeg_with_location))
+    expect(page).to have_css("[role=status]", text: I18n.t("photos.add.script.adding_other").sub("%{count}", "3"))
+    page.execute_script("window.letGo()")
+
+    expect(page).to have_css("[role=status]", text: I18n.t("photos.create.added", count: 3), wait: 20)
+    expect(page).to have_css("[data-photo]", count: 4)
+  end
+
+  it "shows what is there, not an adding that stopped, to someone who left and came back" do
+    signed_in_with_photos(1)
+    visit home_path
+    click_link I18n.t("photos.index.heading"), match: :first
+    expect(page).to have_css("[data-photo]", count: 1)
+    hold_the_next_photo
+    add_photos_from(*files("boat.jpg" => jpeg_with_location))
+    expect(page).to have_css("progress")
+    find("a[href='#{home_path}']", match: :first).click
+    expect(page).to have_no_css("[data-photo]")
+
+    page.go_back
+
+    expect(page).to have_css("[data-photo]", count: 1)
+    expect(page).to have_no_css("progress")
+  end
+
   it "adds the good ones and puts the keyboard on what was refused" do
     signed_in_with_photos(1)
     visit photos_path

@@ -1,4 +1,6 @@
 <% content_for(:title) { t(".heading") } %>
+<%# Coming back to it asks for it again: a kept copy would show an adding that stopped, and miss photos already in. %>
+<% content_for(:head) { tag.meta(name: "turbo-cache-control", content: "no-cache") } %>
 <div class="mx-auto max-w-5xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [ { label: t("exits.show.home", app_name: t("application.name")), href: home_path }, { label: t(".heading") } ] %>
