@@ -25,6 +25,8 @@
           <% else %>
             <%= render "workspaces/galleries/file", file: item %>
           <% end %>
+          <%# With nothing said of it, only its memory tells it from the next one. %>
+          <% unless gallery_item_described?(item) %><span class="sr-only"><%= t("workspaces.galleries.show.in_memory", memory: title || t("workspaces.memories.show.heading", credit: credit), date: l(viewer_day(memory.created_at), format: :long)) %></span><% end %>
         <% end %>
       </li>
     <% end %>

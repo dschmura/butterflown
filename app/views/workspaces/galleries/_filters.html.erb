@@ -20,10 +20,10 @@
   <summary class="flex min-h-input cursor-pointer items-center px-4 text-base font-medium text-text-heading focus-ring rounded-lg"><%= t("workspaces.galleries.filters.open") %></summary>
   <%= form_with url: workspace_gallery_path(workspace), method: :get, class: "space-y-6 px-4 pt-2 pb-4" do |f| %>
     <%# A long list scrolls in place, so the button stays near. %>
-    <% list = "max-h-72 overflow-y-auto rounded-md border border-border p-4" %>
+    <% list = "max-h-[min(18rem,60dvh)] overflow-y-auto rounded-md border border-border p-4" %>
     <div class="grid gap-8 lg:grid-cols-2">
     <% if tags.any? %>
-      <%= render layout: "workspaces/memories/people_filter", locals: { id: "gallery-find-a-tag", words: "workspaces.browses.tag_filter" } do %>
+      <%= render layout: "workspaces/memories/people_filter", locals: { id: "gallery-find-a-tag", words: "workspaces.galleries.tag_filter" } do %>
         <div class="<%= list %>">
         <%= f.collection_checkboxes :tag, tags, :id, :name, { include_hidden: false, label: t("workspaces.galleries.filters.tags"),
               help: t("workspaces.galleries.filters.tags_hint"), checked: chosen_tags.map(&:id) } %>

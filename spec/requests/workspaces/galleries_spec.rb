@@ -165,9 +165,11 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
     def file_of(community, author, kind, **attrs) = create(:stored_file, uploader: author, workspace: community, kind: kind, **attrs)
 
+    # As they are seen, without the words only a screen reader gets.
     def tiles(community)
       get workspace_gallery_path(community)
-      parsed_page.css("[data-gallery-memory] li").map { it.text.squish.presence || it.at_css("img")["alt"] }
+      shown = parsed_page.tap { |page| page.css(".sr-only").each(&:remove) }
+      shown.css("[data-gallery-memory] li").map { it.text.squish.presence || it.at_css("img")["alt"] }
     end
 
     it "shows a picture, a video, sound and a PDF, in that order after the photos, by what they are and say" do
@@ -195,6 +197,18 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
       expect(tiles(community)).to eq([ "Video" ])
       drawn = parsed_page.css("[data-gallery-memory] li img").sole["src"]
       expect(StoredFile.find_signed(drawn[%r{files/([^/?]+)}, 1], purpose: :stored_file)).to eq(still)
+    end
+
+    it "says which memory one is in when nothing else tells it from the next" do
+      community = lakeside
+      author = person_in(community, "Ana", "Ruiz")
+      words_holding(community, author, file_of(community, author, "pdf"), file_of(community, author, "pdf", description: "The Kestrel"))
+      sign_in(member_in(community))
+      get workspace_gallery_path(community)
+
+      names = parsed_page.css("[data-gallery-memory] li a").map { it.text.squish }
+      expect(names.first).to start_with("PDF").and include("A memory from Ana Ruiz")
+      expect(names.last).to eq("PDF The Kestrel")
     end
 
     it "leaves out one still being prepared, one behind a warning, and a blocked person's" do
@@ -241,6 +255,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
       expect(photos_shown(community, tag: [ year ]).keys).to eq([ one.id, both.id ])
       expect(photos_shown(community, tag: [ year, regatta ]).keys).to eq([ both.id ])
+      expect(parsed_page.at_css("title").text).to include("tagged 1998 and tagged Regatta", "Lakeside School")
       ways_off = parsed_page.css("[data-gallery-chosen] a").map { it["href"] }
       expect(ways_off).to eq([ workspace_gallery_path(community, tag: [ regatta ]), workspace_gallery_path(community, tag: [ year ]), workspace_gallery_path(community) ])
       expect(parsed_page.css("[data-gallery-filters] input[type='checkbox'][checked]").map { it["value"].to_i }).to contain_exactly(year, regatta)
@@ -267,6 +282,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
       expect(photos_shown(community, person: membership_of(ana, community).id)).to eq({})
       expect(parsed_page.text).to include(I18n.t("workspaces.galleries.show.none_match"))
+      expect(parsed_page.at_css("title").text).to start_with("Nothing matches")
     end
 
     it "answers a tag they don't know and a person who isn't here as not found" do

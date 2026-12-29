@@ -1,4 +1,8 @@
-<% content_for(:title) { t(".title", community: @workspace.name) } %>
+<% filtered = @chosen_tags.any? || @person %>
+<% in_force = gallery_filters(@workspace, tags: @chosen_tags, person: @person).map(&:first).to_sentence %>
+<% content_for(:title) do %><%= if !filtered then t(".title", community: @workspace.name)
+     elsif @groups.any? then t(".filtered_title", filters: in_force, community: @workspace.name)
+     else t(".none_match_title", filters: in_force, community: @workspace.name) end %><% end %>
 <div class="mx-auto max-w-6xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [ { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) }, { label: t(".heading") } ] %>
@@ -8,7 +12,6 @@
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
   </header>
 
-  <% filtered = @chosen_tags.any? || @person %>
   <% if filtered || @groups.any? %>
     <%= render "workspaces/galleries/filters", workspace: @workspace, tags: @tags, people: @people, chosen_tags: @chosen_tags, person: @person %>
   <% end %>

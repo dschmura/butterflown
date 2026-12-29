@@ -22,6 +22,12 @@ en:
         shown_other: "__COUNT__ tags shown"
         empty: "No tag like that. Clear the search to see them all, or search the memories’ words above."
     galleries:
+      tag_filter:
+        label: "Find a tag"
+        hint: "Type part of the word. The list shows only the tags that match."
+        shown_one: "1 tag shown"
+        shown_other: "__COUNT__ tags shown"
+        empty: "No tag like that. Clear the search to see them all."
       file:
         audio: "Sound"
         audio_long: "Sound, %{length}"
@@ -31,7 +37,7 @@ en:
         video_long: "Video, %{length}"
       filters:
         open: "Filter the gallery"
-        chosen: "Showing only what’s in memories"
+        chosen: "Filters in use"
         tagged: "tagged %{tag}"
         featuring: "by or naming %{name}"
         take_off: " (remove this filter)"
@@ -45,6 +51,9 @@ en:
       show:
         none_match: "Nothing matches. Remove a filter to see more."
         title: "Gallery – %{community}"
+        filtered_title: "Gallery, memories %{filters} – %{community}"
+        none_match_title: "Nothing matches in the gallery, memories %{filters} – %{community}"
+        in_memory: ", in %{memory}, shared %{date}"
         heading: "Gallery"
         lede: "The photos, videos, sound and PDFs in the memories you can see, newest memory first. Choose one to open its memory. Anything with a content warning is only on its memory’s page."
         empty: "Nothing to show yet. When someone shares a memory with a photo, a video, sound or a PDF, it will appear here."

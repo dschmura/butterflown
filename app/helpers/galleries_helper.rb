@@ -13,6 +13,13 @@ module GalleriesHelper
   # A picture's description, or its caption, or words that say it has neither.
   def gallery_picture_alt(file) = file.alt || file.stored_file.description.presence || file.caption || t("workspaces.galleries.file.picture")
 
+  # Whether anything was said of a photo or a file, so its link is told apart from another's.
+  def gallery_item_described?(item)
+    return item.alt_text.present? if item.respond_to?(:alt_text)
+
+    [ item.alt, item.caption, item.stored_file.description ].any?(&:present?)
+  end
+
   # What a file is, with a recording's length once it is known.
   def gallery_file_kind(stored_file)
     kind, length = stored_file.kind, stored_file.recording_length
