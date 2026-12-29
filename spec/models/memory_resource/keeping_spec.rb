@@ -67,7 +67,7 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(Memory.visible_to(viewer).map(&:author)).to eq([ writer ])
     end
 
-    it "brings along the photos they added, cleaned again, with their own details, and nobody else's" do
+    it "uses the photos they added again, with their own details, and nobody else's" do
       community = create(:workspace, max_members: 30)
       author = member_in(community)
       writer = member_in(community)
@@ -84,9 +84,9 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
 
       expect(photos.map { |photo| [ photo.alt_text, photo.taken_on, photo.place, photo.share_details, photo.contributor ] })
         .to eq([ [ "The pit from the stage", "May 1998", "The old gym", true, writer ] ])
-      expect(photos.sole).to have_attributes(photo_cleaned_at: be_present)
-      expect(photos.sole.photo.blob).not_to eq(theirs.photo.blob)
-      expect(embedded_location?(photos.sole.photo.download)).to be(false)
+      expect(photos.sole.owned_photo).to eq(theirs.owned_photo)
+      expect(photos.sole.photo.blob).to eq(theirs.photo.blob)
+      expect(writer.photos.count).to eq(1)
     end
 
     it "leaves behind the original's text, mentions, tags and comments" do
