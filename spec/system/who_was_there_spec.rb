@@ -119,6 +119,27 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect(page).to have_no_css("[data-memory-who]", text: author.full_name)
   end
 
+  it "keeps what a keyboard is on clear of the save button a phone holds in view" do
+    sign_in_via_form(member_in(lakeside))
+    covered = <<~JS
+      (() => {
+        const on = document.activeElement, bar = document.querySelector("#memory-draft-form .sticky")
+        if (!on.closest("#memory-draft-form") || bar.contains(on)) return null
+        const box = on.getBoundingClientRect(), foot = bar.getBoundingClientRect()
+        return box.bottom > foot.top + 1 && box.top < foot.bottom ? on.outerHTML.slice(0, 120) : null
+      })()
+    JS
+
+    with_viewport(390, 700) do
+      visit new_workspace_memory_path(Workspace.find_by!(name: "Lakeside School"))
+      click_button I18n.t("cookie_consent.reject_non_essential")
+      hidden = Array.new(45) { page.send_keys(:tab) && page.evaluate_script(covered) }.compact
+
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('#memory-draft-form .sticky')).position")).to be_in(%w[sticky static])
+      expect(hidden).to be_empty
+    end
+  end
+
   it "fits a phone" do
     community = lakeside
     person_in(community, "Ana", "Ruiz")
