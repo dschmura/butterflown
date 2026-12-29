@@ -1,0 +1,115 @@
+require "rails_helper"
+
+# Your photos: every photo the signed-in person has added, in any community, and where each is. /docs/developer/memories
+RSpec.describe "Your photos", :photos, type: :request, community_members: true, taking_part: true do
+  include PhotoHelpers
+
+  def photo_in(community, by:, visibility: "community", title: nil, **)
+    photo_on(community_memory(community, by, visibility: visibility, title: title), by: by, **).owned_photo
+  end
+
+  def card(photo) = parsed_page.at_css("[data-photo='#{photo.id}']")
+
+  it "asks someone signed out to sign in, for the page and for a photo" do
+    community = lakeside
+    photo = photo_in(community, by: member_in(community))
+
+    answers = [ photos_path, photo_path(photo) ].map { |path| get(path).then { response.location } }
+
+    expect(answers).to eq([ new_session_url, new_session_url ])
+  end
+
+  it "shows the person's photos from every community, newest first, each with the memory it is in and nobody else's" do
+    me = create(:user)
+    school = lakeside
+    club = create(:workspace, name: "Harbor Rowing", max_members: 20)
+    [ school, club ].each { |community| member_in(community, user: me) }
+    regatta = photo_in(school, by: me, title: "The regatta", alt_text: "Boats at the start", taken_on: "May 1998", place: "The pond")
+    draft = photo_in(club, by: me, visibility: "only_me", alt_text: nil)
+    theirs = photo_in(school, by: member_in(school), alt_text: "Somebody else's")
+    sign_in(me)
+
+    get photos_path
+
+    expect(parsed_page.css("[data-photo]").map { |found| found["data-photo"].to_i }).to eq([ draft.id, regatta.id ])
+    expect(card(theirs)).to be_nil
+    expect(card(regatta).text.squish).to include("Boats at the start", "May 1998 · The pond", "The regatta", "Lakeside School")
+    expect(card(regatta).at_css("a[href='#{workspace_memory_path(school, regatta.parts.sole.memory)}']")).to be_present
+    expect(card(regatta).at_css("img").to_h).to include("alt" => "Boats at the start", "src" => photo_path(regatta))
+    expect(card(draft).text.squish).to include(I18n.t("memories.photo_undescribed"), "Harbor Rowing")
+  end
+
+  it "says a photo is in a memory they can't open now, naming neither the memory nor the reason" do
+    community = lakeside
+    author = member_in(community)
+    me = member_in(community)
+    memory = community_memory(community, author, title: "The regatta")
+    photo = photo_on(memory, by: me).owned_photo
+    memory.update!(visibility: "only_me")
+    sign_in(me)
+
+    get photos_path
+
+    expect(card(photo).text).to include(I18n.t("photos.index.out_of_sight"))
+    expect(card(photo).text).not_to include("The regatta", "Lakeside School")
+    expect(card(photo).css("a")).to be_empty
+  end
+
+  it "opens nothing in a community they came back to until they finish its joining steps" do
+    community = lakeside
+    me = member_in(community)
+    photo = photo_on(community_memory(community, member_in(community), title: "The regatta"), by: me).owned_photo
+    community.memberships.find_by!(user: me).update!(joining_step: "guidelines")
+    sign_in(me)
+
+    get photos_path
+
+    expect(card(photo).text).to include(I18n.t("photos.index.out_of_sight"))
+    expect(card(photo).text).not_to include("The regatta")
+  end
+
+  it "says so when there are none yet" do
+    sign_in(create(:user))
+
+    get photos_path
+
+    expect(response.body).to include(I18n.t("photos.index.none"))
+  end
+
+  it "asks the database the same number of questions for two photos as for eight" do
+    community = lakeside
+    me = member_in(community)
+    2.times { photo_in(community, by: me, title: "A day") }
+    sign_in(me)
+    get photos_path
+    few = selects_for(photos_path)
+    6.times { photo_in(community, by: me, title: "A day") }
+
+    expect(selects_for(photos_path)).to eq(few)
+  end
+
+  it "gives a photo to its owner alone, as a JPEG cached by nobody" do
+    community = lakeside
+    me = member_in(community)
+    photo = photo_in(community, by: me)
+    asked_by = lambda do |user|
+      sign_in(user)
+      get photo_path(photo)
+      response.status
+    end
+
+    expect(asked_by.call(member_in(community))).to eq(404)
+    expect(asked_by.call(me)).to eq(200)
+    expect(response.media_type).to eq("image/jpeg")
+    expect(response.headers.to_h).to include("cache-control" => "private, no-store", "x-content-type-options" => "nosniff")
+    expect(response.body).to eq(photo.image.download)
+  end
+
+  it "is linked from their home" do
+    sign_in(create(:user))
+
+    get home_path
+
+    expect(parsed_page.at_css("a[href='#{photos_path}']").text).to eq(I18n.t("homes.show.your_photos"))
+  end
+end

@@ -1,0 +1,20 @@
+<%# locals: (photo:, places:) -%>
+<%# One of the person's own photos, whole, never cropped, with what they said of it and where it is. %>
+<% described = photo.description.presence || t("memories.photo_undescribed") %>
+<li class="flex flex-col overflow-hidden rounded-lg border border-border bg-surface-raised" data-photo="<%= photo.id %>">
+  <%= image_tag photo_path(photo), alt: described, loading: "lazy", class: "aspect-[4/3] w-full bg-surface-sunken object-contain" %>
+  <div class="space-y-1 p-4">
+    <%# The picture's own words already say it to a screen reader. %>
+    <p class="text-base wrap-anywhere text-text-heading" aria-hidden="true"><%= described %></p>
+    <% details = [ photo.taken_on, photo.place ].compact_blank %>
+    <% if details.any? %><p class="text-sm wrap-anywhere text-text-body"><%= details.join(" · ") %></p><% end %>
+    <% places.of(photo).each do |memory| %>
+      <p class="text-sm wrap-anywhere text-text-body">
+        <%= link_to places.title_of(memory) || t("photos.index.untitled", date: l(viewer_day(memory.created_at), format: :long)),
+              workspace_memory_path(memory.workspace, memory), class: quiet_link_classes(flush: true) %>
+        <span class="block"><%= memory.workspace.name %></span>
+      </p>
+    <% end %>
+    <% if places.out_of_sight?(photo) %><p class="text-sm text-text-body"><%= t("photos.index.out_of_sight") %></p><% end %>
+  </div>
+</li>

@@ -1,0 +1,35 @@
+require "rails_helper"
+
+RSpec.describe "Your photos", :photos, type: :system, community_members: true, taking_part: true do
+  include PhotoHelpers
+
+  def signed_in_with_photos(count)
+    community = lakeside
+    me = member_in(community)
+    memory = community_memory(community, me, title: "The regatta")
+    count.times { |number| photo_on(memory, by: me, alt_text: "Boat #{number + 1}") }
+    sign_in_via_form(me)
+  end
+
+  it "goes from home to the photos, and from a photo to its memory" do
+    signed_in_with_photos(2)
+    visit home_path
+    click_link I18n.t("homes.show.your_photos")
+
+    expect(page).to have_css("h1", text: I18n.t("photos.index.heading"))
+    expect(page).to have_css("img[alt='Boat 1']")
+    within("[data-photo]", match: :first) { click_link "The regatta" }
+
+    expect(page).to have_css("h1", text: "The regatta")
+  end
+
+  it "fits a phone" do
+    signed_in_with_photos(3)
+
+    with_viewport(390, 844) do
+      visit photos_path
+      expect(page).to have_css("[data-photo]", count: 3)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= window.innerWidth")).to be(true)
+    end
+  end
+end
