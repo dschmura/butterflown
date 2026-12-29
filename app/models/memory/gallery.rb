@@ -45,7 +45,7 @@ class Memory
     # The memories with something to show, the newest first.
     def memories
       found = Memory.browse_for(@viewer, tags: @tags).hiding_authors_blocked_by(@viewer).where(workspace: @community)
-        .merge(Memory.where(id: photos.select(:memory_id)).or(Memory.where(id: words.where(id: files.select(:holder_id)).select(:memory_id))))
+        .merge(Memory.where(id: photos.select(:memory_id)).or(Memory.where(id: words_with_files.select(:memory_id))))
       found = found.where(id: Memory.featuring(@person, viewer: @viewer).select(:id)) if @person
       found.order(created_at: :desc, id: :desc)
     end
@@ -75,6 +75,8 @@ class Memory
 
     # Ready ones the words hold themselves: a video's still and a recording's cover belong to the recording.
     def files = StoredFile.where(state: "ready", kind: KINDS, parent_id: nil, holder_type: MemoryResource.polymorphic_name)
+
+    def words_with_files = words.where(files.where("stored_files.holder_id = memory_resources.id").arel.exists)
 
     def files_on(page)
       held = files.where(holder_id: words.where(memory_id: page.map(&:id)).select(:id)).order(:id).to_a
