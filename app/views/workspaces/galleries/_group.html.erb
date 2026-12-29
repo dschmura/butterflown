@@ -4,7 +4,7 @@
 <% credit = credit_label(memory.credit) %>
 <% title = group.description&.title %>
 <% shown = group.photos.first(MemoriesHelper::PHOTOS_SHOWN) %>
-<section aria-labelledby="gallery-memory-<%= memory.id %>" data-gallery-memory="<%= memory.id %>">
+<article aria-labelledby="gallery-memory-<%= memory.id %>" data-gallery-memory="<%= memory.id %>">
   <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
     <h2 id="gallery-memory-<%= memory.id %>" class="font-serif text-2xl text-text-heading">
       <%= title || t("workspaces.memories.show.heading", credit: credit) %>
@@ -28,4 +28,4 @@
   <%= link_to workspace_memory_path(workspace, memory), class: quiet_link_classes(flush: true, class: "mt-1") do %>
     <%= group.photos.size > shown.size ? t("workspaces.galleries.show.all_photos", count: group.photos.size) : t("workspaces.galleries.show.open") %><span class="sr-only"><%= t("workspaces.galleries.show.open_context", memory: title || t("workspaces.memories.show.heading", credit: credit), date: l(viewer_day(memory.created_at), format: :long)) %></span>
   <% end %>
-</section>
+</article>
