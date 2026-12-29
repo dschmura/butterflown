@@ -12,7 +12,11 @@
 <% @reading.preparing_files.each do |record| %>
   <%= turbo_stream_from record %>
 <% end %>
-<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16" data-controller="keeps-place"
+<%# Behind a block's fold there is no side column: what it would say waits in the fold. -%>
+<% folded = @reading.folded?(memory) %>
+<% tags_here = !folded && (@reading.tags_on(memory).any? || may_tag?(memory)) %>
+<% who = folded ? [] : @reading.who_was_there %>
+<div class="<%= token_list("mx-auto px-6 pt-4 pb-10 lg:pb-16", folded ? "max-w-3xl" : "max-w-6xl") %>" data-controller="keeps-place"
      data-action="turbo:submit-end@document->keeps-place#submitted turbo:render@document->keeps-place#rendered turbo:before-morph-element->keeps-place#keepEditor turbo:before-morph-element->keeps-place#keepTagBox turbo:before-morph-attribute->keeps-place#keepOpen">
   <div class="mt-4">
     <%= ui :breadcrumb, items: [
@@ -21,21 +25,29 @@
         ] %>
   </div>
 
-  <article aria-labelledby="memory-heading">
+  <%= tag.div class: ("lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-x-12" unless folded) do %>
+  <article class="min-w-0" aria-labelledby="memory-heading">
     <header class="mt-6">
       <% related = @reading.related %>
       <% focus_heading = flash[:focus] == "related" && related.empty? %>
-      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl sm:text-4xl text-text-heading",
+      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl leading-tight wrap-anywhere text-text-heading sm:text-4xl lg:text-5xl",
             tabindex: ("-1" if focus_heading), autofocus: focus_heading %>
-      <%= render "workspaces/memories/when_where", description: description, class: "mt-2 text-lg" unless covered %>
-      <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-body">
-        <%= tag.span t(".heading", credit: credit), class: "font-medium text-text-heading" if titled %>
-        <%= posted_on(memory) %>
-        <%= render "workspaces/memories/audience", memory: memory %>
+      <%# On a narrow screen the side column comes after the story, too late to say when and where. -%>
+      <%= render "workspaces/memories/when_where", description: description, class: "mt-2 text-lg lg:hidden" unless covered %>
+      <div class="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div class="flex items-center gap-3">
+          <%= credit_initials(memory.credit, class: "shrink-0") %>
+          <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-text-body">
+            <%= tag.span t(".heading", credit: credit), class: "font-medium text-text-heading" if titled %>
+            <span><%= t(".added") %> <%= posted_on(memory) %></span>
+            <%# The side column says it on a wide screen; on a narrow one that comes too late. -%>
+            <span class="<%= "lg:hidden" unless folded %>"><%= render "workspaces/memories/audience", memory: memory %></span>
+          </p>
+        </div>
         <% if policy(memory).update? %>
-          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory), class: quiet_link_classes %>
+          <%= link_to t(".change"), edit_workspace_memory_path(@workspace, memory), class: "btn-secondary" %>
         <% end %>
-      </p>
+      </div>
       <% if (upstream = @reading.follows) %>
         <p class="mt-2" data-follows-from>
           <%= link_to workspace_memory_path(@workspace, upstream), class: quiet_link_classes(flush: true) do %>
@@ -45,15 +57,14 @@
         </p>
       <% end %>
     </header>
-    <%= render "workspaces/memories/saved_alone", memory: memory if may_share_with_others?(memory) %>
 
-    <div class="mt-8" data-memory-body>
-      <%= render layout: "workspaces/memories/fold", locals: { folded: @reading.folded?(memory) } do %>
+    <div class="mt-6" data-memory-body>
+      <%= render layout: "workspaces/memories/fold", locals: { folded: folded } do %>
         <% body = capture do %>
-          <div class="space-y-10">
+          <div class="space-y-8">
             <%= render "workspaces/memories/description", description: description, title_tag: :h2 if covered %>
             <%= render "workspaces/memories/parts", parts: parts, reading: @reading, viewer: Current.user,
-                  warned_above: shared_warning.present? %>
+                  warned_above: shared_warning.present?, named_beside: who.any? %>
           </div>
         <% end %>
         <% if shared_warning.present? %>
@@ -66,7 +77,9 @@
         <% else %>
           <%= body %>
         <% end %>
-        <%= render "workspaces/memories/tags_in_place", target: memory, tags: @reading.tags_on(memory), workspace: @workspace, label: t("workspaces.memories.tag_list.on_memory") %>
+        <% if folded %>
+          <%= render "workspaces/memories/tags_in_place", target: memory, tags: @reading.tags_on(memory), workspace: @workspace, label: t("workspaces.memories.tag_list.on_memory") %>
+        <% end %>
       <% end %>
     </div>
     <% @reading.author_parts.each do |part| %>
@@ -74,12 +87,20 @@
     <% end %>
     <% reflecting = Memory::Reflecting.new(memory: memory, writer: Current.user) %>
     <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", item: item_name(memory),
-          **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts, folded: @reading.folded?(memory)) %>
+          **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts, folded: folded) %>
   </article>
+
+  <% unless folded %>
+    <div class="mt-10 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-6">
+      <%= render "workspaces/memories/side", memory: memory, reading: @reading, description: (description unless covered), who: who, tags_here: tags_here %>
+    </div>
+  <% end %>
+
+  <div class="min-w-0">
 
   <% if related.any? %>
     <% removable = policy(memory).update? ? @reading.links_the_author_may_remove : {} %>
-    <section class="mt-16 scroll-mt-24" aria-labelledby="related-heading" data-related-memories>
+    <section class="mt-12 scroll-mt-24" aria-labelledby="related-heading" data-related-memories>
       <%= tag.h2 t(".related"), id: "related-heading", class: "font-serif text-2xl text-text-heading",
             tabindex: ("-1" if flash[:focus] == "related"), autofocus: flash[:focus] == "related" %>
       <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".related_lede") %></p>
@@ -99,27 +120,33 @@
     </section>
   <% end %>
 
-  <section class="mt-16" aria-labelledby="reflections-heading">
+  <section class="mt-12" aria-labelledby="reflections-heading">
     <h2 id="reflections-heading" class="font-serif text-2xl text-text-heading"><%= t(".reflections") %></h2>
-    <p class="mt-2 max-w-prose text-sm text-text-body"><%= t(".reflections_lede") %></p>
     <% reflections = @reading.reflections %>
     <% if reflections.any? %>
+      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".reflections_lede") %></p>
       <ol role="list" class="mt-6 space-y-8">
         <% reflections.each do |reflection| %>
           <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user, comment: @comment %></li>
         <% end %>
       </ol>
     <% else %>
-      <%= ui :empty_state, variant: :outlined, class: "mt-6", title: t(".no_reflections") %>
+      <div class="mt-2 flex flex-wrap items-center gap-x-2 text-base text-text-body" data-no-reflections>
+        <p><%= t(".no_reflections") %></p>
+        <% if may_reflect?(reflecting) %>
+          <%= link_to t(".add_reflection"), new_workspace_memory_reflection_path(@workspace, memory), class: quiet_link_classes %>
+        <% end %>
+      </div>
     <% end %>
   </section>
 
-  <section class="mt-16" aria-labelledby="comments-heading" data-memory-comments>
+  <section class="mt-12" aria-labelledby="comments-heading" data-memory-comments>
     <h2 id="comments-heading" class="font-serif text-2xl text-text-heading"><%= t(".comments") %></h2>
-    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments"),
-          page_level: true %>
+    <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments") %>
     <% if may_comment_on?(memory) %>
       <%= render "workspaces/memories/comment_form", memory: memory, comment: (@comment if @comment&.commentable == memory) %>
     <% end %>
   </section>
+  </div>
+  <% end %>
 </div>

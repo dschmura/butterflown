@@ -1,0 +1,185 @@
+require "rails_helper"
+
+RSpec.describe "The menu on each photo of a memory's form", :photos, type: :system, community_members: true, taking_part: true do
+  def files(*names)
+    folder = Dir.mktmpdir
+    names.map { |name| File.join(folder, name).tap { |path| File.binwrite(path, jpeg_with_location) } }
+  end
+
+  def order_on_the_page = all("[data-photo-grid] button img").map { |image| image["alt"] }
+
+  it "chooses a cover and an order, which the memory's page then shows" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(3, "move_earlier")
+    expect(page).to have_css("[role=status]", text: step_text("moved", number: 2, total: 3), visible: :all)
+    from_the_menu_of(1, "move_later")
+    expect(photos_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
+    from_the_menu_of(3, "use_cover")
+    expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
+    expect(order_on_the_page).to eq([ "The dock", "The lake", "The pier" ])
+  end
+
+  it "shows the cover at once as the page will, and puts it back in its place when it stops being one" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    wide = -> { page.evaluate_script("[...document.querySelectorAll('[data-memory-photo]')].map((photo) => photo.offsetWidth > photo.parentElement.offsetWidth / 2)") }
+
+    from_the_menu_of(3, "use_cover")
+
+    expect(photos_on_the_form).to eq([ "The lake", "The pier", "The dock" ])
+    expect(wide.call).to eq([ true, false, false ])
+    expect(page).to have_css("[role=status]", text: step_text("cover_chosen"), visible: :all)
+    expect(memory.resources.reload.select(&:cover?)).to be_empty
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
+    expect_aaa_in_both_themes
+    from_the_menu_of(2, "use_cover")
+    expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
+    expect(wide.call).to eq([ true, false, false ])
+    from_the_menu_of(3, "use_cover")
+    from_the_menu_of(1, "no_cover")
+
+    expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
+    expect(wide.call).to eq([ false, false, false ])
+  end
+
+  it "chooses the cover from the photo opened larger, and stays there" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    all("[data-photo-face]").last.click
+
+    click_button step_text("use_cover")
+
+    expect(page).to have_button(step_text("no_cover"), focused: true)
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_changes")
+    expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
+  end
+
+  it "removes photos in one press, brings the last back first, and lets the rest go when saved" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    pick_photos(*files("shore.jpg"))
+    describe_photo(4, "The shore")
+
+    from_the_menu_of(1, "remove_one")
+    expect(page).to have_text(step_text("removed_one"))
+    expect(page).to have_button(undo_removing, focused: true)
+    expect_aaa_in_both_themes
+    all("[data-photo-face]").last.click
+    click_button step_text("remove_one")
+    all("[data-photo-face]").last.click
+    click_button step_text("remove_one")
+    expect(page).to have_text(step_text("removed_other", count: 3))
+    expect(memory.resources.reload.count(&:kind_photo?)).to eq(3)
+    click_button undo_removing
+    expect(page).to have_css("[data-photo-face]", count: 2)
+    expect(page).to have_button(step_text("change", number: 2, description: "The lake"), focused: true)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("#memory-heading")
+    expect(order_on_the_page).to eq([ "The dock", "The lake" ])
+    expect(memory.resources.reload.select(&:kind_photo?).map(&:alt_text)).to eq([ "The dock", "The lake" ])
+  end
+
+  it "leaves a removed photo where it was when the form is left without saving" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    from_the_menu_of(1, "remove_one")
+    expect(page).to have_text(step_text("removed_one"))
+
+    visit workspace_memory_path(community, memory)
+
+    expect(order_on_the_page).to eq([ "The pier", "The dock" ])
+  end
+
+  it "changes the cover, and takes it off again" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    photo_described(memory, "The pier").update!(cover: true)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(2, "use_cover")
+    expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
+    from_the_menu_of(1, "no_cover")
+    expect(page).to have_no_css("[data-photo-cover-mark]")
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("#memory-heading")
+    expect(page).to have_no_css("[data-memory-cover]")
+    expect(order_on_the_page).to eq([ "The pier", "The dock" ])
+  end
+
+  it "keeps the focus on the photo that moved, and offers no move past the ends" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(2, "move_earlier")
+
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
+    click_button step_text("more", number: 1)
+    expect(find("[role='menuitem']", text: step_text("move_earlier"))["aria-disabled"]).to eq("true")
+    expect(find("[role='menuitem']", text: step_text("move_later"))["aria-disabled"]).to eq("false")
+  end
+
+  it "takes a photo being added among the saved ones, its cover included" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    pick_photos(*files("lake.jpg"))
+    describe_photo(2, "The lake")
+
+    from_the_menu_of(2, "use_cover")
+    pick_photos(*files("shore.jpg"))
+    expect(page).to have_css("[data-memory-new-photo]", count: 2)
+    describe_photo(3, "The shore")
+    expect(photos_on_the_form).to eq([ "The lake", "The pier", "The shore" ])
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-memory-cover] img[alt='The lake']")
+    expect(order_on_the_page).to eq([ "The lake", "The pier", "The shore" ])
+  end
+
+  it "stands on each photo of the grid, on a phone too" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", "The shore", community: community, author: author)
+    sign_in_via_form(author)
+
+    with_viewport(390, 844) do
+      visit edit_workspace_memory_path(community, memory)
+      from_the_menu_of(4, "use_cover")
+
+      expect(page).to have_css("[data-photo-cover-mark]", text: step_text("cover"), count: 1)
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+      expect_aaa_in_both_themes
+    end
+  end
+end

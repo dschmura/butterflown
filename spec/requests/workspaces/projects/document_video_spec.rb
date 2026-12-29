@@ -17,6 +17,27 @@ RSpec.describe "A video in a document", type: :request do
     [ video, resource ]
   end
 
+  it "is a card: the player, its caption, then a line with what it is and its details" do
+    _, resource = video_in_a_document(caption: "The spring concert")
+
+    get workspace_project_resource_path(resource.project.workspace, resource.project, resource)
+
+    card = Nokogiri::HTML(response.body).at_css("figure.attachment--card")
+    expect(card.element_children.map { |part| part["class"].to_s[/attachment__\w+/] || part.name }).to eq(%w[video attachment__caption attachment__facts])
+    expect(card.at_css("figcaption").text).to eq("The spring concert")
+    expect(card.at_css(".attachment__facts").text.squish).to start_with("Video, 0:02").and include(I18n.t("stored_files.stored_file.details_link"))
+  end
+
+  it "is no card while it is being prepared" do
+    _, resource = video_in_a_document(state: "processing")
+
+    get workspace_project_resource_path(resource.project.workspace, resource.project, resource)
+
+    figure = Nokogiri::HTML(response.body).at_css("figure.attachment--file")
+    expect(figure["class"]).not_to include("attachment--card")
+    expect(figure.text).to include(I18n.t("stored_files.stored_file.preparing_video"))
+  end
+
   def sanitized(html) = Nokogiri::HTML5.fragment(ApplicationController.helpers.sanitize_action_text_content(ActionText::Content.new(html)))
 
   it "keeps a player's poster, playsinline and preload none through the readers' sanitizer" do
@@ -113,14 +134,15 @@ RSpec.describe "A video in a document", type: :request do
     expect(figure.at_css("video")["title"]).to eq(figure.at_css("p.attachment__label").text)
   end
 
-  it "adds the writer's caption to both the label's announced text and the title" do
+  it "names the player with the writer's caption, and leaves the label under the caption without it" do
     _, resource = video_in_a_document(caption: "Site visit")
 
     figure = page_of(resource).at_css("figure.attachment")
 
     announced = "#{I18n.t('stored_files.stored_file.video', duration: '0:02')}#{I18n.t('stored_files.stored_file.video_caption', caption: 'Site visit')}"
-    expect(figure.at_css("p.attachment__label").text).to eq(announced)
     expect(figure.at_css("video")["title"]).to eq(announced)
+    expect(figure.at_css("figcaption").text).to eq("Site visit")
+    expect(figure.at_css("p.attachment__label").text).to eq(I18n.t("stored_files.stored_file.video", duration: "0:02"))
   end
 
   it "leaves the length out of the label and title when none was read" do

@@ -1,16 +1,33 @@
-<%# locals: (parts:, reading:, viewer:, warned_above: false) -%>
-<%# A memory's or a reflection's own parts in order, two photos or more in a row as a grid. %>
-<% parts_in_groups(parts, warned_above: warned_above).each do |group| %>
-  <% if group.many? %>
-    <%= render "workspaces/memories/photo_grid", photos: group, reading: reading, viewer: viewer %>
-  <% else %>
-    <% group.each do |part| %>
-      <div>
-        <%= render "workspaces/memories/resource", resource: part, named: reading.named_on(part), viewer: viewer, warned_above: warned_above %>
-        <% if part.kind_photo? %>
-          <%= render "workspaces/memories/photo_tags", photo: part, reading: reading, workspace: reading.memory.workspace %>
-        <% end %>
+<%# locals: (parts:, reading:, viewer:, warned_above: false, named_beside: false) -%>
+<%# A memory's or a reflection's own parts: the cover its author chose, the words, the other photos together, then any
+    photo behind a warning of its own. %>
+<% photos, others = parts.partition { |part| photo_in_the_open?(part, warned_above: warned_above) } %>
+<% covered, words = others.partition(&:kind_photo?) %>
+<% cover, rest = photos.sort_by(&:place_in_order).partition(&:cover?).then { |chosen, unchosen| [ chosen.first, unchosen ] } %>
+<% written = capture do %>
+  <% words.each do |part| %>
+    <%# The side column names who the story names. -%>
+    <% named = named_beside && part.content_warning.blank? ? [] : reading.named_on(part) %>
+    <%= render "workspaces/memories/resource", resource: part, named: named, viewer: viewer, warned_above: warned_above %>
+  <% end %>
+<% end %>
+<% if photos.any? %>
+  <%= render layout: "workspaces/memories/photo_viewer", locals: { photos: [ cover, *rest ].compact, reading: reading, viewer: viewer } do %>
+    <% if cover %>
+      <div data-memory-cover>
+        <%= render "workspaces/memories/photo_button", photo: cover, number: 1, total: photos.size, wide: true %>
+        <%= render "workspaces/memories/photo_caption", photo: cover %>
       </div>
     <% end %>
+    <%= written %>
+    <%= render "workspaces/memories/photo_grid", photos: rest, after: (cover ? 1 : 0) if rest.any? %>
   <% end %>
+<% else %>
+  <%= written %>
+<% end %>
+<% covered.each do |photo| %>
+  <div>
+    <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer, warned_above: warned_above %>
+    <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: reading.memory.workspace %>
+  </div>
 <% end %>

@@ -1,0 +1,55 @@
+<%# locals: (memory:, reading:, description:, who:, tags_here:) -%>
+<%# The facts about a memory, beside its story: under it on a narrow screen. -%>
+<aside class="divide-y divide-border rounded-lg border border-border bg-surface-raised px-4 sm:px-6" aria-label="<%= t("workspaces.memories.side.label") %>" data-memory-side>
+  <% if description&.happened || description&.place %>
+    <section class="py-4 hidden lg:block" aria-labelledby="memory-when-where-heading" data-memory-when-where>
+      <h2 id="memory-when-where-heading" class="text-base font-medium text-text-heading">
+        <%= if description.happened && description.place then t("workspaces.memories.side.when_and_where")
+            elsif description.happened then t("workspaces.memories.side.when")
+            else t("workspaces.memories.side.where") end %>
+      </h2>
+      <% if description.happened %><p class="mt-2 text-base text-text-body"><%= description.happened %></p><% end %>
+      <% if description.place %><p class="<%= description.happened ? "mt-1" : "mt-2" %> text-base wrap-anywhere text-text-body"><%= description.place %></p><% end %>
+    </section>
+  <% end %>
+  <% if who.any? %>
+    <section class="py-4" aria-labelledby="memory-who-heading" data-memory-who>
+      <h2 id="memory-who-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.who") %></h2>
+      <ul role="list" class="mt-2 space-y-2 text-base text-text-body">
+        <% who.each_with_index do |credit, n| %>
+          <li class="flex min-h-8 items-center gap-3">
+            <%= credit_initials(credit, class: "shrink-0") %>
+            <span class="min-w-0 grow wrap-anywhere"><%= credit_label(credit) %></span>
+            <% if n.zero? && memory.author_was_there %><span class="shrink-0 text-sm"><%= t("workspaces.memories.side.wrote_this") %></span><% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+  <% if tags_here %>
+    <%# The column is the box's frame here, so the box draws none of its own. -%>
+    <section class="py-4 [&_[data-memory-tags]]:mt-3 [&_[data-tag-box-target=box]]:mt-3 [&_[data-tag-box-target=box]]:border-0 [&_[data-tag-box-target=box]]:p-0" aria-labelledby="memory-tags-heading">
+      <h2 id="memory-tags-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.tags") %></h2>
+      <% tags = reading.tags_on(memory) %>
+      <%# In the frame with the tags, so what it says is redrawn with them. -%>
+      <% change = capture do %>
+        <% if tags.none? %><p class="mt-2 text-base text-text-body"><%= t("workspaces.memories.side.no_tags") %></p><% end %>
+        <% if may_tag?(memory) %>
+          <%= link_to tags.none? ? t("workspaces.memories.side.add_tag") : t("workspaces.memories.side.change_tags"),
+                workspace_memory_tags_path(memory.workspace, memory), class: quiet_link_classes(flush: true, class: "mt-2"),
+                data: { turbo_frame: tags_frame_id(memory) } %>
+        <% end %>
+      <% end %>
+      <%= render "workspaces/memories/tags_in_place", target: memory, tags: tags, workspace: memory.workspace,
+            label: t("workspaces.memories.tag_list.on_memory"), after: change %>
+    </section>
+  <% end %>
+  <section class="py-4" aria-labelledby="memory-audience-heading" data-memory-audience>
+    <h2 id="memory-audience-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.side.audience") %></h2>
+    <p class="mt-2 text-base text-text-body"><%= memory_audience_line(memory) %></p>
+    <% if may_share_with_others?(memory) %>
+      <%= link_to t("workspaces.memories.side.share"), edit_workspace_memory_path(memory.workspace, memory, share: true),
+            class: quiet_link_classes(flush: true, class: "mt-2") %>
+    <% end %>
+  </section>
+</aside>

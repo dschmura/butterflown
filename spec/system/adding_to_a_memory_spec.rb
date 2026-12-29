@@ -58,9 +58,11 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     expect(page).to have_no_css("lexxy-toolbar button[name='image'], lexxy-toolbar button[name='file']")
     pick_photos jpeg_tempfile
     expect(page).to have_css("#memory-photos-heading")
-    click_button form_text("remove_new_photo", number: 1)
-    expect(page).to have_no_css("#memory-photos-heading")
-    expect(focused_text).to eq(form_text("add.button"))
+    click_button step_text("describe_photo", number: 1)
+    click_button step_text("remove_one")
+    expect(page).to have_no_css("[data-photo-face]")
+    expect(page).to have_text(step_text("removed_one"))
+    expect(focused_text).to eq(undo_removing)
   end
 
   it "puts a video in the words, though nothing is written, and plays it once it is ready" do

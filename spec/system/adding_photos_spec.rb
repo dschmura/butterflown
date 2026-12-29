@@ -46,7 +46,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     drop_on("h1", %w[pier.jpg image/jpeg], %w[notes.txt text/plain], [ "dock.HEIC", "" ])
 
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
-    expect(new_photos.map { |block| block.find("[data-photo-name]").text }).to eq(%w[pier.jpg dock.HEIC])
+    expect(new_photos.map { |block| block.first("[data-photo-name]", visible: :all).text(:all) }).to eq(%w[pier.jpg dock.HEIC])
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt")
   end
@@ -76,10 +76,11 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
 
     expect(page).to have_css("[role=status]", text: form_text("photos_picked.added_other", count: 3))
     expect(page).to have_css("[data-memory-new-photo]", count: 3)
-    expect(new_photos.map { |block| block.find("[data-photo-name]").text }).to eq(%w[pier.jpg dock.jpg lake.jpg])
+    expect(new_photos.map { |block| block.first("[data-photo-name]", visible: :all).text(:all) }).to eq(%w[pier.jpg dock.jpg lake.jpg])
     expect(new_photos.map { |block| block.find("img")["naturalWidth"].to_i }).to all(be_positive)
     expect_aaa_in_both_themes
-    new_photos[1].click_button form_text("remove_new_photo", number: 2)
+    click_button step_text("describe_photo", number: 2)
+    click_button step_text("remove_one")
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
@@ -93,7 +94,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     pick_photos(*photos_named("pier.jpg", "dock.jpg"))
-    new_photos.first.fill_in form_text("alt_label"), with: "The pier"
+    describe_photo(1, "The pier")
     choose_audience "community"
 
     click_button form_text("audience_line.save_community")
@@ -102,7 +103,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page.evaluate_script("document.activeElement === document.querySelectorAll('[data-memory-new-photo] input[type=text][name$=\"[alt_text]\"]')[1]")).to be(true)
     expect(Memory.count).to eq(0)
     expect_aaa_in_both_themes
-    new_photos.last.fill_in form_text("alt_label"), with: "The dock"
+    fill_in form_text("alt_label"), with: "The dock"
     expect(page).to have_no_text(form_text("alt_missing"))
     click_button form_text("audience_line.save_community")
 
@@ -131,12 +132,16 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     visit edit_workspace_memory_path(community, memory)
 
     choose_audience "community"
-    pier, dock, lake = all("[data-memory-photo]").to_a
-    lake.check form_text("remove_photo")
+    describe_photo(1, "The pier")
+    click_button step_text("describe_photo", number: 3)
+    click_button step_text("remove_one")
     click_button form_text("audience_line.save_community")
-    expect(page).to have_text(form_text("alt_missing"), count: 2)
-    lake.uncheck form_text("remove_photo")
-    { pier => "The pier", dock => "The dock", lake => "The lake" }.each { |photo, words| photo.fill_in form_text("alt_label"), with: words }
+    expect(page).to have_text(step_text("position", number: 2, total: 2))
+    expect(page).to have_text(form_text("alt_missing"))
+    fill_in form_text("alt_label"), with: "The dock"
+    click_button undo_removing
+    click_button step_text("done")
+    describe_photo(3, "The lake")
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_css("[data-photo-grid] img[alt='The pier']")
@@ -168,7 +173,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     visit new_workspace_memory_path(community)
     pier = photos_named("pier.jpg")
     pick_photos(*pier, *photos_named("huge.png", bytes: png_declaring(10_000, 10_001)))
-    new_photos.first.fill_in form_text("alt_label"), with: "The pier"
+    describe_photo(1, "The pier")
 
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_css("[data-slot='error-summary']:focus")

@@ -8,7 +8,7 @@ module TakingPartHelper
     direct = []
     if reflecting.persisted?
       direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on } if part_policy(reflecting.words, ReflectionPolicy).update?
-    elsif part_policy(reflecting.words, ReflectionPolicy).create?
+    elsif may_reflect?(reflecting)
       direct << { label: t("workspaces.memories.actions.reflect"), href: new_workspace_memory_reflection_path(workspace, memory), about: :on }
     end
     direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory-body", about: :on, field: true } if may_comment_on?(memory)
@@ -18,9 +18,9 @@ module TakingPartHelper
     if parts.any? && may_mention_in?(memory, parts.first)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
     end
-    if may_tag?(memory)
-      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on,
-                  frame: (tags_frame_id(memory) unless folded) }
+    # Its own panel opens the tags, but a memory folded behind a block has none.
+    if folded && may_tag?(memory)
+      direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on }
     end
 
     more = []
@@ -86,6 +86,9 @@ module TakingPartHelper
     @may_mention ||= {}
     @may_mention.fetch(memory.id) { @may_mention[memory.id] = part_policy(Mention.new(memory_resource: part, mentioned_by: Current.user)).create? }
   end
+
+  # Not for someone who has: theirs is changed, not added to.
+  def may_reflect?(reflecting) = !reflecting.persisted? && part_policy(reflecting.words, ReflectionPolicy).create?
 
   def may_tag?(taggable) = part_policy(Tagging.new(taggable: taggable, added_by: Current.user)).create?
 

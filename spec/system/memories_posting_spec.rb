@@ -16,10 +16,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words form_text("words_label"), with: "We rowed to the island before breakfast."
     pick_photos photo_file, photo_file(name: "dock.jpg")
-    expect(page).to have_css("legend", text: form_text("photo_number", number: 2))
-    all("[data-memory-new-photo]").zip([ "Two canoes on a pebble beach", "The dock at dawn" ]).each do |block, description|
-      block.fill_in form_text("alt_label"), with: description
-    end
+    [ "Two canoes on a pebble beach", "The dock at dawn" ].each.with_index(1) { |description, number| describe_photo(number, description) }
 
     choose_audience "community"
     find("summary", text: form_text("warning_summary")).click
@@ -57,7 +54,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
 
     write_words form_text("words_label"), with: "The night the boathouse roof leaked."
     pick_photos photo_file(png_declaring(10_000, 10_001), name: "huge.png")
-    fill_in form_text("alt_label"), with: "Rain on the boathouse floor"
+    describe_photo(1, "Rain on the boathouse floor")
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_css("[data-slot='error-summary']:focus")

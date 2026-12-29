@@ -83,6 +83,7 @@ en:
               not_mentionable: "Someone you named can’t be mentioned here. Choose someone else."
             who_others:
               format: "%{message}"
+              is_the_author: "%{name} is you. Use “I was there” for yourself, and take your name out."
               is_a_member: "%{name} is a member here. Choose them from the list instead of typing their name, so they can say yes."
               not_mentionable: "%{name} can’t be mentioned here. Take their name out."
               too_long: "A name can be up to %{count} characters. Put a comma between names."
@@ -131,6 +132,8 @@ en:
           attributes:
             memory:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added to it"
+            cover:
+              photos_only: "can only be a photo of the memory's own author"
             photo:
               # A photo's refusal names the photo itself, on the field and in the summary alike.
               format: "%{message}"

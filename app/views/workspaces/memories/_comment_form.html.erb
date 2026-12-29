@@ -1,14 +1,20 @@
 <%# locals: (memory:, reflection: nil, comment: nil) -%>
 <% anchor = reflection ? "comment-on-reflection-#{reflection.id}" : "comment-on-memory" %>
 <% comment ||= Comment.new %>
-<%= form_with model: comment, url: workspace_memory_comments_path(memory.workspace, memory), scope: :comment, method: :post,
-      id: anchor, class: "mt-6 space-y-3 scroll-mt-24 [&_[data-slot=description]]:text-base" do |f| %>
-  <% if comment.errors.any? %>
-    <%= render UI::ErrorSummaryComponent.new(items: comment.errors.map { |error| { message: error.full_message, href: "##{anchor}-body" } }) %>
+<% label = reflection ? t("workspaces.memories.comments.form.label_on_reflection", credit: credit_label(reflection.credit)) : t("workspaces.memories.comments.form.label") %>
+<%# One line until it is wanted, and open at once on what a refused save gives back. %>
+<%= tag.details open: comment.errors.any?, class: "group/comment mt-4", data: { controller: "comment-box" } do %>
+  <summary data-action="click->comment-box#pressed"
+           class="flex min-h-12 cursor-pointer list-none items-center rounded-md border border-border-strong bg-surface-raised px-4 text-base text-text-body hover:bg-surface-sunken focus-ring group-open/comment:hidden [&::-webkit-details-marker]:hidden"><%= label %></summary>
+  <%= form_with model: comment, url: workspace_memory_comments_path(memory.workspace, memory), scope: :comment, method: :post,
+        id: anchor, class: "space-y-3 scroll-mt-24 [&_[data-slot=description]]:text-base" do |f| %>
+    <% if comment.errors.any? %>
+      <%= render UI::ErrorSummaryComponent.new(items: comment.errors.map { |error| { message: error.full_message, href: "##{anchor}-body" } }) %>
+    <% end %>
+    <%= f.hidden_field :reflection_id, value: reflection.id, id: nil if reflection %>
+    <%= render "workspaces/memories/words_editor", form: f, part: comment, id: "#{anchor}-body",
+          label: label,
+          hint: t("workspaces.memories.comments.form.hint") %>
+    <%= f.submit t("workspaces.memories.comments.form.post"), class: "btn-secondary btn-touch-target" %>
   <% end %>
-  <%= f.hidden_field :reflection_id, value: reflection.id, id: nil if reflection %>
-  <%= render "workspaces/memories/words_editor", form: f, part: comment, id: "#{anchor}-body",
-        label: reflection ? t("workspaces.memories.comments.form.label_on_reflection") : t("workspaces.memories.comments.form.label"),
-        hint: t("workspaces.memories.comments.form.hint") %>
-  <%= f.submit t("workspaces.memories.comments.form.post"), class: "btn-secondary btn-touch-target" %>
 <% end %>

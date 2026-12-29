@@ -9,22 +9,17 @@
   <header class="mt-6 mb-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
   </header>
-  <%= render "workspaces/memories/form", memory: @memory, workspace: @workspace, sharing: params[:share].present?,
-        people: @workspace.people_to_name(by: @memory.author).sort_by(&:full_name) %>
-
-  <section class="mt-16 border-t border-border pt-8" aria-labelledby="memory-delete-heading">
-    <h2 id="memory-delete-heading" class="font-serif text-2xl text-text-heading"><%= t(".delete_heading") %></h2>
-    <p class="mt-2 max-w-prose text-text-body"><%= t(".delete_lede") %></p>
-    <div class="mt-4" data-controller="modal">
-      <button type="button" class="btn-outline-danger btn-touch-target" data-action="click->modal#open"><%= t(".delete") %></button>
-      <%= render "shared/confirm_dialog",
-            id: dom_id(@memory, :delete),
-            title: t(".delete_title"),
-            message: t(".delete_warning"),
-            confirm_text: t(".delete"),
-            confirm_url: workspace_memory_path(@workspace, @memory),
-            confirm_method: :delete,
-            variant: :danger %>
-    </div>
-  </section>
+  <%# The dialog's button is in the form, but its own form can't be. %>
+  <div data-controller="modal">
+    <%= render "workspaces/memories/form", memory: @memory, workspace: @workspace, sharing: params[:share].present?,
+          people: @workspace.people_to_name(by: @memory.author).sort_by(&:full_name) %>
+    <%= render "shared/confirm_dialog",
+          id: dom_id(@memory, :delete),
+          title: t(".delete_title"),
+          message: t(".delete_warning"),
+          confirm_text: t(".delete"),
+          confirm_url: workspace_memory_path(@workspace, @memory),
+          confirm_method: :delete,
+          variant: :danger %>
+  </div>
 </div>

@@ -1,11 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 
-const GRID_FROM = 4
+// Fewer are as quickly dated one by one.
+const TICKS_FROM = 4
 
-// Four photos or more on a memory's form: a grid of them, a date and place given to those ticked, and descriptions
-// written one at a time. Each photo's own fields stay the only ones sent. See /docs/developer/screens.
+// The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
+// those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "bar", "count", "progress", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status"]
+  static targets = ["list", "describe", "count", "stepping", "position", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
   static values = { words: Object }
 
   connect() {
@@ -14,14 +15,16 @@ export default class extends Controller {
 
   // Whenever photos come, go or change, and after a refused save puts back what the server drew.
   arrange() {
+    this.showRemoved()
+    this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
-    this.show(this.photos.length < GRID_FROM || this.refused ? "list" : this.current ? "one" : "grid")
+    this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
 
   // ---------- one at a time ----------
 
   describeAll() {
-    this.goTo(this.photos.find((photo) => this.undescribed(photo)) ?? this.photos[0])
+    this.goTo(this.photos.find((photo) => this.undescribed(photo)))
   }
 
   open({ target }) {
@@ -70,6 +73,150 @@ export default class extends Controller {
     this.arrange()
   }
 
+  // ---------- the cover and the order ----------
+
+  // One at most, shown at once as the page will show it: large, before the others, which keep their places.
+  chooseCover({ currentTarget }) {
+    const photo = currentTarget.closest("fieldset")
+    const chosen = !this.isCover(photo)
+    if (this.photos.some((other) => !this.placeOf(other).value)) this.keepPlaces()
+    this.blocks.forEach((other) => { this.coverOf(other).value = chosen && other === photo ? "1" : "0" })
+    this.arrange()
+    // It has moved to the front, which takes the focus off whatever was pressed.
+    const pressed = this.mode === "grid" ? photo.querySelector("[aria-haspopup]") : currentTarget
+    pressed.focus({ preventScroll: true })
+    photo.scrollIntoView({ block: "nearest" })
+    this.changed()
+    this.say(this.wordsValue[chosen ? "cover_chosen" : "cover_off"])
+  }
+
+  moveEarlier({ currentTarget }) {
+    this.move(currentTarget, -1)
+  }
+
+  moveLater({ currentTarget }) {
+    this.move(currentTarget, 1)
+  }
+
+  // The neighbour goes round it, so the photo and the focus in its menu stay put.
+  move(item, by) {
+    const photo = item.closest("fieldset")
+    const neighbour = this.photos[this.photos.indexOf(photo) + by]
+    if (!neighbour || this.isCover(neighbour) || item.getAttribute("aria-disabled") === "true") return
+
+    by < 0 ? photo.after(neighbour) : photo.before(neighbour)
+    this.moved(photo)
+  }
+
+  // It takes the place of the one it is let go on, which makes room on the side it came from.
+  dropped({ detail: { photo, onto } }) {
+    const photos = this.photos
+    if (!photos.includes(photo) || !photos.includes(onto)) return
+
+    photos.indexOf(photo) < photos.indexOf(onto) ? onto.after(photo) : onto.before(photo)
+    this.moved(photo)
+  }
+
+  moved(photo) {
+    this.keepPlaces()
+    this.arrange()
+    this.changed()
+    this.say(this.fill("moved", { number: this.photos.indexOf(photo) + 1, total: this.photos.length }))
+  }
+
+  // Removed ones keep a place too, to come back to.
+  keepPlaces() {
+    this.blocks.forEach((photo, index) => { this.placeOf(photo).value = index + 1 })
+  }
+
+  // The cover, then the places given: after a refused save the server draws the photos it has before those being added.
+  putInOrder() {
+    const photos = this.photos
+    const place = (photo) => (this.isCover(photo) ? 0 : Number(this.placeOf(photo)?.value) || Infinity)
+    const sorted = [...photos].sort((one, other) => (place(one) === place(other) ? 0 : place(one) - place(other)))
+    if (sorted.every((photo, index) => photo === photos[index])) return
+
+    photos[0].before(sorted[0])
+    sorted.reduce((before, photo) => (before.after(photo), photo))
+  }
+
+  // Only a memory's own photos have the menu, not a reflection's.
+  offerMenu(photo, number) {
+    const menu = photo.querySelector("[data-photo-menu]")
+    if (!menu) return
+
+    const item = (name) => menu.querySelector(`[data-photo-do='${name}']`)
+    menu.hidden = false
+    menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
+    const cover = this.isCover(photo)
+    photo.toggleAttribute("data-cover", cover)
+    photo.querySelector("[data-photo-cover-mark]").hidden = !cover
+    ;[item("cover"), photo.querySelector("[data-photo-cover-button]")].forEach((choice) => { choice.textContent = this.wordsValue[cover ? "no_cover" : "use_cover"] })
+    item("earlier").setAttribute("aria-disabled", String(cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))))
+    item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
+  }
+
+  isCover(photo) {
+    return this.coverOf(photo)?.value === "1"
+  }
+
+  coverOf(photo) {
+    return photo.querySelector("[data-photo-cover]")
+  }
+
+  placeOf(photo) {
+    return photo.querySelector("[data-photo-place]")
+  }
+
+  // ---------- removing ----------
+
+  // Out of sight at once and out of the memory when the form is saved. One still being added is only left unsent.
+  remove({ currentTarget }) {
+    const photo = currentTarget.closest("fieldset")
+    this.takenOut = [...(this.takenOut ?? []).filter((other) => other !== photo), photo]
+    this.setRemoved(photo, true)
+    this.setCurrent(null)
+    this.dispatch("removed")
+    this.changed()
+    // After a refused save a saved photo stays in view, with its box ticked.
+    const next = photo.hidden ? this.undoTarget : this.field(photo, "_destroy")
+    next.focus()
+    this.say(this.counted("removed", this.blocks.filter((other) => this.leaving(other)).length))
+  }
+
+  // The last one first.
+  putBack() {
+    const removed = this.blocks.filter((photo) => photo.hidden)
+    const photo = this.takenOut?.findLast((other) => removed.includes(other)) ?? removed.at(-1)
+    this.setRemoved(photo, false)
+    this.dispatch("removed")
+    this.changed()
+    const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
+    back.focus()
+    this.say(this.wordsValue.put_back)
+  }
+
+  setRemoved(photo, removed) {
+    const saved = this.field(photo, "_destroy")
+    if (saved) saved.checked = removed
+    else photo.disabled = removed
+    photo.toggleAttribute("data-removed", removed)
+  }
+
+  // From the fields themselves, so it is right after a refused save or a page brought back by the browser too.
+  showRemoved() {
+    const refused = this.refused
+    this.blocks.forEach((photo) => { photo.hidden = this.leaving(photo) && (photo.disabled || !refused) })
+    const removed = this.blocks.filter((photo) => photo.hidden)
+    this.removedTarget.hidden = removed.length === 0
+    this.removedCountTarget.textContent = this.counted("removed", removed.length)
+  }
+
+  // Script fills the fields silently, and a page that refreshes itself keeps only a form it knows was changed.
+  changed() {
+    this.element.dispatchEvent(new Event("change", { bubbles: true }))
+  }
+
   // ---------- a date and place for several ----------
 
   ticked() {
@@ -109,16 +256,30 @@ export default class extends Controller {
 
   show(mode) {
     this.listTarget.dataset.mode = mode
-    this.barTarget.hidden = mode !== "grid"
     this.steppingTarget.hidden = mode !== "one"
-    this.datingTarget.hidden = mode !== "grid"
+    this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
+    this.offerTicks(mode)
+    this.offerDescribing(mode)
+    if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
     if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.photos.indexOf(this.current) + 1, total: this.photos.length })
     if (mode !== "grid") return
 
-    const left = this.photos.filter((photo) => this.undescribed(photo)).length
-    this.progressTarget.textContent = left === 0 ? this.wordsValue.all_described : this.counted("undescribed", left)
     this.photos.forEach((photo, index) => this.caption(photo, index + 1))
     this.offerDating()
+  }
+
+  // One alone is as quickly opened by its own line.
+  offerDescribing(mode) {
+    const left = this.photos.filter((photo) => this.undescribed(photo)).length
+    this.describeTarget.hidden = mode !== "grid" || left === 0 || this.photos.length < 2
+    this.describeTarget.textContent = this.counted("describe", left)
+  }
+
+  offerTicks(mode) {
+    const enough = this.photos.length >= TICKS_FROM
+    this.listTarget.toggleAttribute("data-ticks", enough)
+    this.datingTarget.hidden = mode !== "grid" || !enough
+    if (!enough) this.chosen.forEach((photo) => { this.tickOf(photo).checked = false })
   }
 
   offerDating() {
@@ -138,10 +299,10 @@ export default class extends Controller {
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
     const details = ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean)
-    photo.querySelector("[data-photo-meta]").textContent = this.leaving(photo) ? this.wordsValue.removing : details.join(" · ") || this.wordsValue.undated
+    photo.querySelector("[data-photo-meta]").textContent = details.join(" · ") || (this.listTarget.hasAttribute("data-ticks") ? this.wordsValue.undated : "")
     photo.querySelector("[data-photo-caption]").textContent = description || this.wordsValue.describe_short
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
-      description ? this.fill("change", { number, description }) : this.fill("describe_one", { number }))
+      description ? this.fill("change", { number, description }) : this.fill("describe_photo", { number }))
   }
 
   // One taken out leaves no gap: the errors a save brings back count from the first.
@@ -150,6 +311,7 @@ export default class extends Controller {
     this.tickOf(photo).setAttribute("aria-label", this.fill("select", { number }))
     const remove = photo.querySelector("[data-photo-remove]")
     if (remove) remove.textContent = this.fill("remove", { number })
+    this.offerMenu(photo, number)
   }
 
   say(sentence) {
@@ -164,7 +326,7 @@ export default class extends Controller {
 
   // The empty place offered without script isn't one.
   get photos() {
-    return this.blocks.filter((block) => "memoryPhoto" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
+    return this.blocks.filter((block) => !this.leaving(block)).filter((block) => "memoryPhoto" in block.dataset || "photoLost" in block.dataset || block.querySelector("input[type=file]").files.length > 0)
   }
 
   // The server sent one back: every block shows, so the summary's links lead to what each needs.
@@ -193,11 +355,11 @@ export default class extends Controller {
   }
 
   leaving(photo) {
-    return Boolean(this.field(photo, "_destroy")?.checked)
+    return photo.disabled || Boolean(this.field(photo, "_destroy")?.checked)
   }
 
   undescribed(photo) {
-    return !this.leaving(photo) && this.field(photo, "alt_text").value.trim() === ""
+    return this.field(photo, "alt_text").value.trim() === ""
   }
 
   // ---------- words ----------

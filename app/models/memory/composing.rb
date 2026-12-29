@@ -19,10 +19,11 @@ class Memory
       validate :keeps_its_own_resource, on: :update
       validate :photos_at_a_time
       validate :photos_described, on: :update, if: :will_save_change_to_visibility?
-      before_validation :load_files_of_changed_photos, on: :update
+      before_validation :load_files_of_changed_photos, :load_what_goes_with_removed_photos, on: :update
       before_validation :label_own_parts, if: -> { defined?(@content_warning) }
       # Shared with anyone but named people, the names go, so an old grant never comes back on its own.
       before_save :let_named_people_go, unless: -> { visibility == "specific_people" }
+      before_save :one_cover
       after_save { @naming_people = false }
     end
 
@@ -66,8 +67,15 @@ class Memory
 
     # Checking a changed photo reads its files; several are read at once.
     def load_files_of_changed_photos
-      changed = own_resources.target.select { |part| part.kind_photo? && part.persisted? && part.changed? }
+      changed = own_resources.target.select { |part| part.kind_photo? && part.persisted? && part.changed? && !part.marked_for_destruction? }
       ActiveRecord::Associations::Preloader.new(records: changed, associations: %i[photo_attachment photo_original_attachment]).call if changed.any?
+    end
+
+    # What is destroyed with each is read at once, however many go.
+    def load_what_goes_with_removed_photos
+      removed = own_resources.target.select { |part| part.kind_photo? && part.marked_for_destruction? }
+      dependents = MemoryResource.reflect_on_all_associations(:has_many).select { |found| found.options[:dependent] == :destroy }.map(&:name)
+      ActiveRecord::Associations::Preloader.new(records: removed, associations: dependents).call if removed.any?
     end
 
     def photos_at_a_time
@@ -83,6 +91,16 @@ class Memory
 
       missing.each { |part| part.errors.add(:alt_text, :blank) unless part.errors.added?(:alt_text, :blank) }
       errors.add(:"own_resources.alt_text", :blank) unless errors.include?(:"own_resources.alt_text")
+    end
+
+    # Before the parts are saved, so the one chosen never meets the one it replaces (the index allows one).
+    def one_cover
+      parts = new_record? ? own_parts : own_resources.target
+      *replaced, chosen = parts.select { |part| part.cover? && part.cover_changed? }
+      return unless chosen
+
+      replaced.each { |part| part.cover = false }
+      MemoryResource.where(memory_id: id, cover: true).where.not(id: chosen.id).update_all(cover: false) if persisted?
     end
 
     def let_named_people_go

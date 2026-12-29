@@ -8,7 +8,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
   def audience_line = find("[data-memory-audience-target='line']")
 
-  it "names members and others, says at the top that they'll see it, and shows them on the memory" do
+  it "names members and others, says beside the writing that they'll see it, and shows them on the memory" do
     community = lakeside
     author = member_in(community)
     ana = person_in(community, "Ana", "Ruiz")
@@ -27,11 +27,13 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
       fill_in form_text("who.others_label"), with: "Old Mr Hale"
     end
     expect(audience_line).to have_text(form_text("audience_line.and_named", line: "You and Ben Okafor will see this", names: "Ana Ruiz"))
+    # From the top: a box half under the header is measured against the header's own buttons.
+    page.scroll_to(:top)
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_people", names: "Ben Okafor and Ana Ruiz")
 
-    expect(page).to have_css("[data-memory-body]", text: "Ana Ruiz")
-    expect(page).to have_css("[data-memory-body]", text: "Old Mr Hale")
+    expect(page).to have_css("[data-memory-who]", text: "Ana Ruiz")
+    expect(page).to have_css("[data-memory-who]", text: "Old Mr Hale")
     expect(Memory.visible_to(ana).count).to eq(1)
   end
 
@@ -72,6 +74,69 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
     expect(who).to have_checked_field(ana.full_name)
     expect(who).to have_field(form_text("who.others_label"), with: "Old Mr Hale")
+  end
+
+  it "opens for a recovered draft only when it says something new, such as that the author wasn't there" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    fill_in form_text("title_label"), with: "The regatta"
+    wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
+    visit new_workspace_memory_path(community)
+    click_button I18n.t("form_draft.recover")
+
+    expect(page).to have_field(form_text("title_label"), with: "The regatta")
+    expect(who[:open]).to be_falsey
+
+    open_who
+    within(who) { uncheck form_text("who.author_was_there") }
+    fill_in form_text("title_label"), with: "The regatta, as told to me"
+    wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
+    visit new_workspace_memory_path(community)
+    click_button I18n.t("form_draft.recover")
+
+    expect(who).to have_unchecked_field(form_text("who.author_was_there"))
+  end
+
+  it "names the others alone when the author heard about it" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    community.memberships.find_by(user: ana).update!(mention_setting: "okay")
+    author = member_in(community)
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "The regatta, as told to me."
+    choose_audience "community"
+    open_who
+
+    within(who) { check ana.full_name }
+    expect(who).to have_checked_field(form_text("who.author_was_there"))
+    within(who) { uncheck form_text("who.author_was_there") }
+    click_button form_text("audience_line.save_community")
+
+    expect(page).to have_css("[data-memory-who]", text: "Ana Ruiz")
+    expect(page).to have_no_css("[data-memory-who]", text: author.full_name)
+  end
+
+  it "keeps what a keyboard is on clear of the save button a phone holds in view" do
+    sign_in_via_form(member_in(lakeside))
+    covered = <<~JS
+      (() => {
+        const on = document.activeElement, bar = document.querySelector("#memory-draft-form .sticky")
+        if (!on.closest("#memory-draft-form") || bar.contains(on)) return null
+        const box = on.getBoundingClientRect(), foot = bar.getBoundingClientRect()
+        return box.bottom > foot.top + 1 && box.top < foot.bottom ? on.outerHTML.slice(0, 120) : null
+      })()
+    JS
+
+    with_viewport(390, 700) do
+      visit new_workspace_memory_path(Workspace.find_by!(name: "Lakeside School"))
+      click_button I18n.t("cookie_consent.reject_non_essential")
+      hidden = Array.new(45) { page.send_keys(:tab) && page.evaluate_script(covered) }.compact
+
+      expect(page.evaluate_script("getComputedStyle(document.querySelector('#memory-draft-form .sticky')).position")).to be_in(%w[sticky static])
+      expect(hidden).to be_empty
+    end
   end
 
   it "fits a phone" do

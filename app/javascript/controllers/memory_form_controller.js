@@ -43,7 +43,7 @@ export default class extends Controller {
   // Nobody types into a closed row: a recovered draft just did, so it opens to show what came back.
   showFilledIn({ target }) {
     const row = target.closest("details:not([open])")
-    const filledIn = target.type === "checkbox" ? target.checked : "formDraftContent" in target.dataset && target.value
+    const filledIn = target.type === "checkbox" ? target.checked !== target.defaultChecked : "formDraftContent" in target.dataset && target.value
     if (row && filledIn) row.open = true
   }
 
@@ -147,12 +147,20 @@ export default class extends Controller {
   addPlace() {
     if (this.full) return null
 
+    this.dropAnUndo()
+
     this.placesAdded = (this.placesAdded ?? 0) + 1
     const index = `${Date.now()}${String(this.placesAdded).padStart(4, "0")}`
     const number = this.element.querySelectorAll("[data-memory-photo], [data-memory-new-photo]").length + 1
     const html = this.photoTemplateTarget.innerHTML.replaceAll("NEW_PHOTO", index).replaceAll("NEW_NUMBER", number)
     this.photosTarget.insertAdjacentHTML("beforeend", html)
     return this.newPhotos().at(-1)
+  }
+
+  // Bringing a removed photo back must never pass the limit, so the oldest gives way to the one being added.
+  dropAnUndo() {
+    const added = this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]")
+    if (added.length >= this.limitValue) this.photoSectionTarget.querySelector("[data-memory-new-photo][data-removed]")?.remove()
   }
 
   showPhoto(block) {
@@ -177,8 +185,9 @@ export default class extends Controller {
     return !written && !("photoLost" in block.dataset) && !block.querySelector("[aria-invalid=true]")
   }
 
+  // Anywhere in the section: one moved among the saved photos leaves the place it was added in.
   newPhotos() {
-    return Array.from(this.photosTarget.querySelectorAll("[data-memory-new-photo]"))
+    return Array.from(this.photoSectionTarget.querySelectorAll("[data-memory-new-photo]:not([data-removed])"))
   }
 
   fileInput(block) {
@@ -234,7 +243,7 @@ export default class extends Controller {
 
   needsDescribing(description) {
     const block = description.closest("[data-memory-new-photo]")
-    if (block) return Boolean(this.fileOf(block))
+    if (block) return !block.disabled && Boolean(this.fileOf(block))
 
     return !description.closest("[data-memory-photo]").querySelector("input[type=checkbox][name$='[_destroy]']").checked
   }

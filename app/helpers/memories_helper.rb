@@ -1,10 +1,18 @@
 module MemoriesHelper
+  # How many of a memory's photos its page shows; the viewer goes through them all.
+  PHOTOS_SHOWN = 6
+
   # The words a credit reads as: a name, a former member with or without one, or a community member.
   def credit_label(credit)
     return t("memories.credit.anonymous") if credit.anonymous?
     return t("memories.credit.former_member") if credit.name.nil?
 
     credit.former_member? ? t("memories.credit.former_member_named", name: credit.name) : credit.name
+  end
+
+  # Initials, never the person's picture: a Gravatar's address holds a hash of their email. See /docs/developer/screens.
+  def credit_initials(credit, class: nil)
+    ui :avatar, fallback: credit.initials, size: :sm, class: binding.local_variable_get(:class), data: { initials: "" } if credit.initials
   end
 
   # A photo's description, or words that say it has none yet: only its author sees one like that.
@@ -27,16 +35,29 @@ module MemoriesHelper
     ids.index(photo.id).to_i + 1
   end
 
-  # A memory's parts as its page lays them out: photos in a row stand together, and a warning of a photo's own
-  # keeps it apart, folded.
-  def parts_in_groups(parts, warned_above:)
-    together = ->(part) { part.kind_photo? && part.ready_to_serve? && (warned_above || part.content_warning.blank?) }
-    parts.slice_when { |one, following| !(together.(one) && together.(following)) }.to_a
+  # One that stands with the memory's other photos: a warning of its own keeps a photo apart, folded.
+  def photo_in_the_open?(part, warned_above:)
+    part.kind_photo? && part.ready_to_serve? && (warned_above || part.content_warning.blank?)
   end
 
   # On its author's own page, while nobody else can see it.
   def may_share_with_others?(memory)
     memory.visibility == "only_me" && policy(memory).update? && !memory.held_by_moderation?
+  end
+
+  # Who sees it, for whoever is reading. A name in it lets that person see it too, once it is shared.
+  def memory_audience_line(memory)
+    yours = memory.author_id == Current.user&.id
+    case memory.visibility
+    when "only_me" then t("workspaces.memories.side.audience_only_me")
+    when "specific_people" then yours ? t("workspaces.memories.side.audience_yours") : t("workspaces.memories.side.audience_theirs")
+    else
+      name = memory.workspace.name
+      # Always with those named, who may be guests: said only when one is, it would tell that someone was.
+      return t("workspaces.memories.side.audience_guests", community: name) if memory.visible_to_guests?
+
+      yours ? t("workspaces.memories.side.audience_community_yours", community: name) : t("workspaces.memories.side.audience_community", community: name)
+    end
   end
 
   def posted_on(record)
@@ -69,7 +90,7 @@ module MemoriesHelper
     named = memory.named_by_author.sort_by(&:full_name).map { |person| { id: person.id, name: person.full_name, guest: guests.include?(person.id) } }
 
     { memory_audience_words_value: t("workspaces.memories.form.audience_line"), memory_audience_named_value: named,
-      memory_audience_guests_value: guests, memory_audience_author_value: memory.author_id, memory_audience_saved_value: (memory.visibility_in_database if memory.persisted?).to_s }
+      memory_audience_guests_value: guests, memory_audience_saved_value: (memory.visibility_in_database if memory.persisted?).to_s }
   end
 
   private

@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "The form for sharing a memory, without script", type: :request, community_members: true, taking_part: true do
-  it "asks who can see it before anything else, and names its buttons for what they do whatever is chosen" do
+  it "asks who can see it ahead of the details, and names its buttons for what they do whatever is chosen" do
     community = lakeside
     sign_in(member_in(community))
 
@@ -9,7 +9,8 @@ RSpec.describe "The form for sharing a memory, without script", type: :request, 
 
     form = parsed_page.at_css("#memory-draft-form")
     fields = form.css("input:not([type=hidden]), select, textarea, lexxy-editor").map { |field| field["name"] }.compact
-    expect(fields.first).to eq("memory[visibility]")
+    expect(fields.first).to eq("memory[title]")
+    expect(fields.index("memory[visibility]")).to be < fields.index("memory[place]")
     expect(form.at_css("#memory-audience > summary").text).to include(form_text("audience_heading"))
     expect(form.css("input[type=submit], button[type=submit]").map { |button| button["value"].presence || button.text.strip })
       .to include(form_text("save"), form_text("save_draft"))

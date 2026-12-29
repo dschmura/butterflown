@@ -93,9 +93,9 @@ module Workspaces
     # Never the author, the community, or anything moderation or deletion sets; anonymous only where allowed.
     def memory_attributes
       permitted = memory_params.permit(:title, :place, :visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule,
-        :follows_memory_id, :who_others, who_ids: [], person_ids: [], moment_attributes: %i[precision day month season year around])
+        :follows_memory_id, :author_was_there, :who_others, who_ids: [], person_ids: [], moment_attributes: %i[precision day month season year around])
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
-      permitted = permitted.except(:who_ids, :who_others) unless policy(@memory || @workspace.draft_memory(by: Current.user)).name_people?
+      permitted = permitted.except(:author_was_there, :who_ids, :who_others) unless policy(@memory || @workspace.draft_memory(by: Current.user)).name_people?
       permitted.to_h.symbolize_keys
     end
 
@@ -105,7 +105,7 @@ module Workspaces
 
     # A part's kind is chosen once, when it is added; an existing part keeps its own.
     def resource_params
-      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details _destroy])[:own_resources_attributes] || {}).to_h)
+      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words photo alt_text taken_on place share_details cover position _destroy])[:own_resources_attributes] || {}).to_h)
         .transform_values { |attrs| attrs["id"].present? ? attrs.except("kind") : attrs }
     end
 

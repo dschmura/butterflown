@@ -77,15 +77,15 @@ RSpec.describe "A recording in a document", type: :request, media_tools: %w[ffmp
     expect(figure.at_css("p.attachment__label")["class"]).not_to include("text-text-muted")
   end
 
-  it "adds the writer's caption to both the label's announced text and the title" do
+  it "names the player with the writer's caption, and leaves the label under the caption without it" do
     _, resource = recording_in_a_document(caption: "Standup")
 
     figure = page_of(resource).at_css("figure.attachment")
 
     announced = "#{I18n.t('stored_files.stored_file.audio', duration: '0:03')}#{I18n.t('stored_files.stored_file.audio_caption', caption: 'Standup')}"
-    expect(figure.at_css("p.attachment__label").text).to eq(announced)
     expect(figure.at_css("audio")["title"]).to eq(announced)
-    expect(figure.at_css("p.attachment__label .sr-only").text).to eq(I18n.t("stored_files.stored_file.audio_caption", caption: "Standup"))
+    expect(figure.at_css("figcaption").text).to eq("Standup")
+    expect(figure.at_css("p.attachment__label").text).to eq(I18n.t("stored_files.stored_file.audio", duration: "0:03"))
   end
 
   it "leaves the length out of the label and title when none was read" do

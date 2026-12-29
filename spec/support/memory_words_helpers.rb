@@ -4,6 +4,8 @@
 module MemoryWordsHelpers
   def form_text(key, **) = I18n.t("workspaces.memories.form.#{key}", **)
 
+  def step_text(key, **) = form_text("photo_steps.#{key}", **)
+
   def words_editor(label)
     find("lexxy-editor##{find('label', text: label, exact_text: true)[:for]}")
   end
@@ -11,6 +13,33 @@ module MemoryWordsHelpers
   def write_words(label, with:)
     words_editor(label).find("[contenteditable='true']").click
     page.driver.browser.keyboard.type(with)
+  end
+
+  # A comment's editor waits in a one-line box until it is pressed.
+  def write_comment(label, with:)
+    find("summary", text: label, exact_text: true).click
+    write_words(label, with: with)
+  end
+
+  # From its thumbnail on a memory's or a reflection's form, and back to them all.
+  def describe_photo(number, words)
+    click_button step_text("describe_photo", number: number)
+    fill_in form_text("alt_label"), with: words
+    click_button step_text("done")
+  end
+
+  # On a photo's thumbnail on a memory's form.
+  def from_the_menu_of(number, choice)
+    click_button step_text("more", number: number)
+    find("[role='menuitem']", text: step_text(choice), exact_text: true).click
+  end
+
+  # Its whole name: the writing's toolbar can show an Undo of its own.
+  def undo_removing = "#{step_text('undo')} #{step_text('undo_what')}"
+
+  # Every photo's description as the form holds it, shown or not.
+  def photos_on_the_form
+    page.evaluate_script("[...document.querySelectorAll('[data-memory-photo], [data-memory-new-photo]')].map((photo) => photo.querySelector('input[name$=\"[alt_text]\"]').value)")
   end
 
   # Through the chooser "Photos" opens, which the page keeps out of sight.

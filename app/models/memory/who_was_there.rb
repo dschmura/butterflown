@@ -13,10 +13,10 @@ class Memory
       after_save :name_who_was_there, if: :naming_who?
     end
 
-    # The author first, then the members they may name.
-    def who_offered = @who_offered ||= people_here.choices
+    # The members they may name. The author answers for themselves with "I was there" (author_was_there).
+    def who_offered = @who_offered ||= people_here.choices - [ author ]
 
-    def who_ids = @who_ids || (authors_mentions.filter_map(&:mentioned_user_id) & who_offered.map(&:id))
+    def who_ids = @who_ids&.without(author_id) || (authors_mentions.filter_map(&:mentioned_user_id) & who_offered.map(&:id))
 
     def who_ids=(ids)
       @who_ids = Array(ids).compact_blank.map(&:to_i).uniq
@@ -56,7 +56,13 @@ class Memory
 
       # Named as a member instead, so the mention asks their consent.
       member = new_names.filter_map { |name| people_here.member_named(name) }.first if other_names.size <= NAMES_AT_A_TIME
-      errors.add(:who_others, who_offered.include?(member) ? :is_a_member : :not_mentionable, name: member.full_name) if member
+      errors.add(:who_others, refusal_of(member), name: member.full_name) if member
+    end
+
+    def refusal_of(member)
+      return :is_the_author if member == author
+
+      who_offered.include?(member) ? :is_a_member : :not_mentionable
     end
 
     def new_people = who_ids - authors_mentions.map(&:mentioned_user_id)
@@ -68,6 +74,7 @@ class Memory
 
     # Taking a photo off takes its mentions with it, yet the people were there all the same.
     def hold_names_on_parts_going
+      @author_unticked = author_was_there_changed?(to: false)
       going = own_parts.select(&:marked_for_destruction?).map(&:id)
       leaving, staying = authors_mentions.partition { |mention| going.include?(mention.memory_resource_id) }
       @names_held = leaving.select { |mention| still_named?(mention) && staying.none? { |other| same_person?(other, mention) } }
@@ -88,6 +95,7 @@ class Memory
 
     # Someone the form can't offer, gone or blocked since, isn't the form's to take off.
     def still_named?(mention)
+      return !@author_unticked if mention.mentioned_user_id == author_id
       return other_names.any? { |name| plain(name) == plain(mention.typed_name) } || editable_names.exclude?(mention) if mention.typed_name.present?
 
       who_ids.include?(mention.mentioned_user_id) || who_offered.map(&:id).exclude?(mention.mentioned_user_id)

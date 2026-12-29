@@ -1,15 +1,16 @@
-<%# locals: (f:, alt_hint:, photo:, index:, number:, removable:, block:) -%>
+<%# locals: (f:, alt_hint:, photo:, index:, number:, removable:, block:, arranged: false) -%>
 <%# A refused save gives the photo back without its file, which no browser refills: its name says which to choose again. %>
 <% lost = photo.photo.filename.to_s if photo.photo.attached? %>
 <%= f.fields_for :own_resources, photo, child_index: index do |p| %>
   <%= tag.fieldset class: [ "p-4 pt-2 group-data-[mode=one]/photos:pt-4", block ], data: { memory_new_photo: "", photo_lost: lost, photo_refused: ("" if photo.errors.any?) } do %>
     <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: number) %></legend>
     <%= p.hidden_field :kind %>
+    <%= render "workspaces/memories/photo_menu", p: p, index: index, number: number if arranged %>
     <div class="flex flex-col gap-4 group-data-[mode=grid]/photos:block sm:flex-row group-data-[mode=one]/photos:flex-col">
       <div data-photo-preview hidden>
-        <img alt="" class="aspect-square w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-80 group-data-[mode=one]/photos:w-auto">
+        <img alt="" draggable="false" class="aspect-(--photo-shape) w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-[28rem] group-data-[mode=one]/photos:w-auto">
       </div>
-      <div class="hidden aspect-square items-end p-3 group-data-[mode=grid]/photos:flex" data-photo-undrawn>
+      <div class="hidden aspect-(--photo-shape) items-end p-3 group-data-[mode=grid]/photos:flex" data-photo-undrawn>
         <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
       </div>
       <%= render "workspaces/memories/photo_tile", number: number %>
@@ -17,7 +18,7 @@
         <div class="flex flex-wrap items-center justify-between gap-x-4">
           <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
           <%= tag.button t("workspaces.memories.form.remove_new_photo", number: number), type: "button", hidden: !removable,
-                class: "btn-text btn-touch-target text-sm focus-ring", data: { action: "memory-form#removePhoto", photo_remove: "" } %>
+                class: "btn-text btn-touch-target text-sm focus-ring group-data-[mode=one]/photos:hidden", data: { action: "memory-form#removePhoto", photo_remove: "" } %>
         </div>
         <div class="space-y-2" data-photo-file>
           <% if lost %>
@@ -26,6 +27,7 @@
           <%= p.file_field :photo, label: t("workspaces.memories.form.add_photo"), help: t("workspaces.memories.form.photo_hint"),
                 accept: MemoryResource::Photo::PICKER_ACCEPTS, data: { action: "change->memory-form#photoChosen" } %>
         </div>
+        <%= render "workspaces/memories/photo_tools", arranged: arranged %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint %>
         <%= render "workspaces/memories/photo_details", p: p,
               open: [ photo.body, photo.taken_on, photo.place ].any?(&:present?) || photo.share_details || (photo.errors.attribute_names & %i[body taken_on place]).any? %>

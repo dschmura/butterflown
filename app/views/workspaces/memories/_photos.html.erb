@@ -1,59 +1,72 @@
-<%# locals: (f:, owner:, photos:, numbered:, alt_hint:) -%>
+<%# locals: (f:, owner:, photos:, numbered:, alt_hint:, arranged: false) -%>
 <%# A draft keeps words, never photos: nothing in here goes into one. %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
-         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
-  <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
-  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" data-photo-steps-target="bar" hidden>
-    <p class="text-base text-text-body" data-photo-steps-target="progress"></p>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#describeAll"><%= t("workspaces.memories.form.photo_steps.describe") %></button>
+         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
+  <div class="space-y-1">
+    <div class="flex min-h-input flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
+      <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="describe" data-action="photo-steps#describeAll" hidden></button>
+    </div>
+    <% if arranged %>
+      <p class="text-base text-text-body pointer-coarse:hidden" data-photo-steps-target="hint" hidden><%= t("workspaces.memories.form.photo_steps.drag") %></p>
+    <% end %>
   </div>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="stepping" hidden>
     <p class="basis-full text-base font-medium text-text-heading sm:me-auto sm:basis-auto" data-photo-steps-target="position"></p>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
-    <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#next"><%= t("workspaces.memories.form.photo_steps.next") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#next"><%= t("workspaces.memories.form.photo_steps.next") %></button>
     <button type="button" class="btn-secondary btn-touch-target" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
-  <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-2 data-[mode=grid]:gap-3 sm:data-[mode=grid]:grid-cols-3"
-       data-photo-steps-target="list" data-action="keydown.enter->photo-steps#nextOnEnter">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-surface-raised px-4 py-2" data-photo-steps-target="removed" hidden>
+    <p class="text-base text-text-heading" data-photo-steps-target="removedCount"></p>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="undo" data-action="photo-steps#putBack"><%= t("workspaces.memories.form.photo_steps.undo") %><span class="sr-only"> <%= t("workspaces.memories.form.photo_steps.undo_what") %></span></button>
+  </div>
+  <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-2 data-[mode=grid]:gap-3 sm:data-[mode=grid]:grid-cols-4"
+       data-photo-steps-target="list" data-controller="photo-drag"
+       data-action="keydown.enter->photo-steps#nextOnEnter photo-drag:dropped->photo-steps#dropped pointerdown->photo-drag#press pointerup->photo-drag#release dragstart->photo-drag#start dragover->photo-drag#over drop->photo-drag#drop dragend->photo-drag#end">
   <% block = "relative min-w-0 rounded-lg border border-border bg-surface-raised group-data-[mode=grid]/photos:p-0 " \
              "group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-4 group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-interactive " \
-             "group-data-[mode=one]/photos:[&:not([data-current])]:hidden" %>
+             "group-data-[mode=one]/photos:[&:not([data-current])]:hidden " \
+             "[--photo-shape:1] group-data-[mode=grid]/photos:data-cover:col-span-full group-data-[mode=grid]/photos:data-cover:[--photo-shape:3/2] " \
+             "data-dragged:opacity-50 data-drop-here:ring-4 data-drop-here:ring-interactive" %>
   <% photos.each_with_index do |photo, n| %>
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>
-      <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, photo_refused: ("" if photo.errors.any?) } do %>
+      <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, cover: ("" if photo.cover?), photo_refused: ("" if photo.errors.any?) } do %>
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
+        <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
         <% if photo.ready_to_serve? %>
-          <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), 
-                class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-80" %>
+          <%= image_tag memory_photo_path(photo), alt: photo_alt(photo), draggable: "false", loading: "lazy",
+                class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-(--photo-shape) group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:max-h-[28rem]" %>
         <% end %>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 space-y-4 group-data-[mode=grid]/photos:hidden">
+        <%= render "workspaces/memories/photo_tools", arranged: arranged %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint %>
         <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any? %>
-        <%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %>
+        <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %></div>
         </div>
       <% end %>
     <% end %>
   <% end %>
   <div class="contents" data-memory-form-target="photos">
     <% numbered.each do |photo, index, number| %>
-      <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block %>
+      <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block, arranged: arranged %>
     <% end %>
   </div>
   </div>
   <%= render "workspaces/memories/photo_dating" %>
   <template data-memory-form-target="photoTemplate">
-    <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: owner.new_part("photo"), index: "NEW_PHOTO", number: "NEW_NUMBER", removable: true, block: block %>
+    <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: owner.new_part("photo"), index: "NEW_PHOTO", number: "NEW_NUMBER", removable: true, block: block, arranged: arranged %>
   </template>
-  <div class="space-y-2">
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="addPhotos"
             data-action="memory-form#choosePhotos" hidden><%= t("workspaces.memories.form.add_photos") %></button>
     <input type="file" multiple hidden accept="<%= MemoryResource::Photo::PICKER_ACCEPTS %>"
            aria-label="<%= t("workspaces.memories.form.add_photos") %>"
            data-memory-form-target="picker" data-action="memory-form#photosPicked">
-    <details>
+    <details class="open:basis-full">
       <summary class="inline-flex min-h-input cursor-pointer items-center text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded"><%= t("workspaces.memories.form.photo_files") %></summary>
       <p class="mt-1 max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.photo_files_answer") %></p>
     </details>

@@ -8,6 +8,8 @@ export default class extends Controller {
     if (!field) return
 
     event.preventDefault()
+    // Unseen in a closed box, a field takes no focus.
+    field.closest("details:not([open])")?.setAttribute("open", "")
     field.scrollIntoView({ block: "center" })
     field.focus({ preventScroll: true })
   }

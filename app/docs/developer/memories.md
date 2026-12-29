@@ -31,6 +31,7 @@ An anonymous memory still records its author, because admins can reveal one.
 | `comment_rule`, `reflect_rule`, `tag_rule` | `viewers` | `viewers`, `author` |
 | `visible_to_guests` | false | |
 | `anonymous` | false | |
+| `author_was_there` | true | |
 
 The audience values avoid `private`, which would collide with Ruby's `Module#private` as an enum scope. Each choice is checked in the model and by a database constraint.
 

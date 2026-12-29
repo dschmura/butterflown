@@ -4,7 +4,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
   def line(key, **) = form_text("audience_line.#{key}", **)
   def opening_line = find("#memory-audience > summary")
 
-  it "says who will see it in the line at the top and on the save button, as the choice changes" do
+  it "says who will see it in the line beside the writing and on the save button, as the choice changes" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -178,6 +178,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     with_viewport(1440, 900) do
       visit new_workspace_memory_path(community)
       expect(left_edge.call("memory-details-heading")).to be > left_edge.call("memory-photos-heading") + 300
+      expect(left_edge.call("memory-audience")).to be > left_edge.call("memory-photos-heading") + 300
     end
     with_viewport(390, 844) do
       visit new_workspace_memory_path(community)

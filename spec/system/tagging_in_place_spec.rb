@@ -4,7 +4,9 @@ require "rails_helper"
 RSpec.describe "Tagging without leaving the memory", :photos, type: :system, community_members: true, taking_part: true do
   def box_text(key, **) = I18n.t("workspaces.memories.tags.box.#{key}", **)
 
-  def open_tags = click_link(I18n.t("workspaces.memories.actions.tag"))
+  def open_tags = click_link(I18n.t("workspaces.memories.side.#{page.has_css?("[data-memory-side] [data-memory-tags]", wait: 0) ? "change_tags" : "add_tag"}"))
+
+  def open_part_tags = click_link(I18n.t("workspaces.memories.actions.tag"))
 
   def tag_field = find_field(box_text("label"))
 
@@ -36,7 +38,7 @@ RSpec.describe "Tagging without leaving the memory", :photos, type: :system, com
     click_link box_text("done")
 
     expect(page).to have_css("[data-memory-tags] a", count: 2)
-    expect(page).to have_link(I18n.t("workspaces.memories.actions.tag"), focused: true)
+    expect(page).to have_link(I18n.t("workspaces.memories.side.change_tags"), focused: true)
     expect(page).to have_current_path(workspace_memory_path(community, memory))
     expect(memory.tags.reload.map(&:name)).to contain_exactly("Boathouse", "Spring Musical")
   end
@@ -105,7 +107,7 @@ RSpec.describe "Tagging without leaving the memory", :photos, type: :system, com
     click_button I18n.t("workspaces.memories.photo_viewer.open", number: 2, total: 2, description: "The dock"), exact: true
 
     within("dialog[open]") do
-      open_tags
+      open_part_tags
       tag_field.send_keys("Jones", :left, :right, " Hall", :enter)
       expect(page).to have_css("[data-tag-name]", text: "Jones Hall")
       expect(page).to have_css("img[alt='The dock']")
@@ -126,7 +128,7 @@ RSpec.describe "Tagging without leaving the memory", :photos, type: :system, com
     visit workspace_memory_path(community, memory)
 
     within("[data-reflection='#{reflection.id}']") do
-      open_tags
+      open_part_tags
       tag_field.send_keys("Boathouse", :enter)
       expect(page).to have_css("[data-tag-name]", text: "Boathouse")
     end
@@ -141,7 +143,7 @@ RSpec.describe "Tagging without leaving the memory", :photos, type: :system, com
     memory = community_memory(community, author)
     sign_in_via_form(author)
     visit workspace_memory_path(community, memory)
-    write_words(I18n.t("workspaces.memories.comments.form.label"), with: "I remember")
+    write_comment(I18n.t("workspaces.memories.comments.form.label"), with: "I remember")
 
     open_tags
     tag_field.send_keys("Boathouse", :enter)

@@ -22,7 +22,7 @@ class MemoryResource < ApplicationRecord
       validates :alt_text, length: { maximum: 1000 }, if: :kind_photo?
       validates :taken_on, length: { maximum: 40 }
       validates :place, length: { maximum: 200 }
-      validate :details_only_on_a_photo, :photo_cleaned, :original_kept_by_cleaning
+      validate :details_only_on_a_photo, :cover_is_the_authors_photo, :photo_cleaned, :original_kept_by_cleaning
 
       # Before validation, so the raw upload is replaced before its blob is ever uploaded or saved.
       before_validation :clean_the_upload, if: :kind_photo?
@@ -33,8 +33,13 @@ class MemoryResource < ApplicationRecord
     # For those it is shown to: on a memory only its author sees, it can wait until the memory is shared.
     def description_needed? = kind_photo? && (memory.nil? || memory.visibility != "only_me" || perspective?)
 
-    # Every photo its contributor has on the memory, in the order they were added.
-    def ids_among_its_photos = MemoryResource.kind_photo.where(memory_id: memory_id, contributor_id: contributor_id).order(:id).ids
+    # The cover, then the places its author gave, then those without one as they were added.
+    def place_in_order = [ cover? ? 0 : 1, position || Float::INFINITY, id || Float::INFINITY ]
+
+    # Every photo its contributor has on the memory, in order.
+    def ids_among_its_photos
+      MemoryResource.kind_photo.where(memory_id: memory_id, contributor_id: contributor_id).select(:id, :position, :cover).sort_by(&:place_in_order).map(&:id)
+    end
 
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?
 
@@ -94,6 +99,10 @@ class MemoryResource < ApplicationRecord
     def original_kept_by_cleaning
       change = attachment_changes["photo_original"]
       errors.add(:photo_original, :not_allowed) if change && !change.attachable.equal?(@kept_original)
+    end
+
+    def cover_is_the_authors_photo
+      errors.add(:cover, :photos_only) if cover? && (!kind_photo? || perspective?)
     end
 
     def details_only_on_a_photo

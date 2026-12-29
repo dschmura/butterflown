@@ -1,32 +1,15 @@
-<%# locals: (photos:, reading:, viewer:) -%>
-<%# Several photos as squares; pressing one opens it large, with its caption, who is in it and its tags. %>
-<%= tag.div data: { photo_grid: "", controller: "photo-viewer modal", photo_viewer_position_value: t("workspaces.memories.photo_viewer.position"),
-      action: "keydown.left->photo-viewer#previous keydown.right->photo-viewer#next turbo:morph-element->photo-viewer#redraw turbo:before-cache@document->photo-viewer#shut" } do %>
-  <ul role="list" class="<%= class_names("grid grid-cols-2 gap-2", "sm:grid-cols-3": photos.size > 2) %>">
-    <% photos.each.with_index(1) do |photo, number| %>
+<%# locals: (photos:, after: 0) -%>
+<%# A memory's photos together, inside a viewer; `after` counts those the viewer shows before them. The last square
+    counts those there is no room for. %>
+<% shown = photos.first(MemoriesHelper::PHOTOS_SHOWN) %>
+<div>
+  <ul role="list" class="<%= class_names("grid gap-2", "grid-cols-2": shown.many?, "sm:grid-cols-3": shown.size > 2) %>">
+    <% shown.each.with_index(after + 1) do |photo, number| %>
       <li>
-        <%= button_tag type: "button", class: "block aspect-square w-full cursor-zoom-in overflow-hidden rounded-md bg-surface-sunken focus-ring",
-              "aria-label": t("workspaces.memories.photo_viewer.open", number: number, total: photos.size, description: photo_name(photo)),
-              data: { action: "photo-viewer#open modal#open", photo_viewer_index_param: number - 1 } do %>
-          <%= image_tag memory_photo_path(photo), alt: photo_name(photo), loading: "lazy", class: "size-full object-cover" %>
-        <% end %>
+        <%= render "workspaces/memories/photo_button", photo: photo, number: number, total: after + photos.size, wide: photos.one?,
+              unshown: (photo == shown.last ? photos.size - shown.size : 0) %>
       </li>
     <% end %>
   </ul>
-  <%= ui :dialog, title: t("workspaces.memories.photo_viewer.title"), id: "photos-from-#{photos.first.id}", size: :full, wrapper: false do |dialog| %>
-    <% photos.each do |photo| %>
-      <div data-photo-viewer-target="slide" hidden>
-        <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer, warned_above: true,
-              image_class: "mx-auto max-h-[65dvh]" %>
-        <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: reading.memory.workspace %>
-      </div>
-    <% end %>
-    <% dialog.with_footer do %>
-      <div class="flex w-full items-center justify-between gap-2">
-        <button type="button" class="btn-secondary btn-touch-target" data-action="photo-viewer#previous"><%= t("workspaces.memories.photo_viewer.previous") %></button>
-        <p role="status" class="text-base text-text-body" data-photo-viewer-target="position"></p>
-        <button type="button" class="btn-secondary btn-touch-target" data-action="photo-viewer#next"><%= t("workspaces.memories.photo_viewer.next") %></button>
-      </div>
-    <% end %>
-  <% end %>
-<% end %>
+  <%= render "workspaces/memories/photo_caption", photo: photos.first if photos.one? %>
+</div>

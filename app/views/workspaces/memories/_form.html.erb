@@ -1,7 +1,7 @@
 <%# locals: (memory:, workspace:, people:, sharing: false) -%>
 <% parts = memory.own_parts %>
 <% words = parts.find(&:kind_written_reflection?) || memory.new_part("written_reflection") %>
-<% photos = parts.select { |part| part.kind_photo? && part.persisted? } %>
+<% photos = parts.select { |part| part.kind_photo? && part.persisted? }.sort_by(&:place_in_order) %>
 <% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ memory.new_part("photo") ] %>
 <% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
 <% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>
@@ -28,63 +28,6 @@
   <%= render "shared/form_draft_notice" %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(memory, indexed_parts, people)) %>
 
-  <div data-action="change->memory-audience#changed">
-    <%= tag.details id: "memory-audience", open: audience_open, data: { memory_audience_target: "panel" },
-          class: "group/audience rounded-lg border border-border bg-surface-raised data-[shared=true]:border-warning-border data-[shared=true]:bg-warning-surface" do %>
-      <summary class="flex min-h-input cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-2 text-text-heading focus-ring sm:px-6">
-        <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/audience:hidden" %>
-        <%= icon :eye, class: "hidden shrink-0 group-data-[shared=true]/audience:block" %>
-        <span class="font-medium" data-memory-audience-target="line"><%= t("workspaces.memories.form.audience_heading") %></span>
-        <span class="underline underline-offset-4 group-open/audience:hidden"><%= t("workspaces.memories.form.audience_change") %></span>
-        <%= icon :chevron_down, size: :sm, class: "ms-auto shrink-0 motion-safe:transition-transform group-open/audience:rotate-180" %>
-      </summary>
-      <div class="space-y-4 rounded-b-lg border-t border-border bg-surface-raised px-4 py-4 sm:px-6">
-        <fieldset class="space-y-3">
-          <legend class="sr-only"><%= t("workspaces.memories.form.visibility.legend") %></legend>
-          <% %w[only_me specific_people community].each do |audience| %>
-            <% unavailable = audience == "specific_people" && !someone_to_pick %>
-            <div>
-              <label class="<%= row %><%= " cursor-not-allowed" if unavailable %>">
-                <%= f.radio_button :visibility, audience, class: control, disabled: unavailable, autofocus: sharing && memory.visibility == audience, "aria-describedby": "memory_visibility_#{audience}_hint",
-                      data: { memory_audience_target: "choice" } %>
-                <span><%= t("workspaces.memories.form.visibility.#{audience}") %></span>
-              </label>
-              <p id="memory_visibility_<%= audience %>_hint" class="<%= hint %>"><%= people.none? && audience == "specific_people" ? t("workspaces.memories.form.no_people") : t("workspaces.memories.form.visibility.#{audience}_hint") %></p>
-              <% if audience == "specific_people" && people.none? && policy(Invitation).create? %>
-                <p class="ps-8">
-                  <%= ui :link, t("workspaces.memories.form.invite_someone"), href: new_workspace_invitation_path(workspace), external: true, class: "inline-flex min-h-input items-center" %>
-                </p>
-              <% elsif audience == "specific_people" && people.any? %>
-                <div class="ms-2.5 mt-3 border-l-2 border-border ps-6" data-memory-audience-target="people">
-                  <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
-                  <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter" } do %>
-                    <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
-                          label: t("workspaces.memories.form.people_legend") %>
-                  <% end %>
-                </div>
-              <% end %>
-            </div>
-          <% end %>
-        </fieldset>
-        <div data-memory-audience-target="guests">
-          <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label") %>
-        </div>
-        <% if workspace.anonymous_posting? %>
-          <%= tag.div class: "space-y-2", data: { memory_audience_target: "sharing", filled_in: ("" if memory.anonymous?) } do %>
-            <%= f.checkbox :anonymous, label: t("workspaces.memories.form.anonymous_label"), help: t("workspaces.memories.form.anonymous_hint") %>
-            <details class="ps-8">
-              <summary class="inline-flex min-h-input cursor-pointer items-center text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
-                <%= t("workspaces.memories.form.anonymous_how") %>
-              </summary>
-              <p class="mt-1 max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.anonymous_promise") %></p>
-            </details>
-          <% end %>
-        <% end %>
-      </div>
-    <% end %>
-    <p class="sr-only" role="status" data-memory-audience-target="status"></p>
-  </div>
-
   <div class="@container">
     <div class="grid gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:items-start">
       <div class="min-w-0 space-y-10">
@@ -99,10 +42,66 @@
         </div>
 
         <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered,
-              alt_hint: t("workspaces.memories.form.alt_hint") %>
+              arranged: true, alt_hint: t("workspaces.memories.form.alt_hint") %>
       </div>
 
       <div class="min-w-0 space-y-6">
+        <div data-action="change->memory-audience#changed">
+          <%= tag.details id: "memory-audience", open: audience_open, data: { memory_audience_target: "panel" },
+                class: "group/audience rounded-lg border border-border bg-surface-raised data-[shared=true]:border-warning-border data-[shared=true]:bg-warning-surface" do %>
+            <summary class="flex min-h-input cursor-pointer items-center gap-3 rounded-lg px-4 py-2 text-text-heading focus-ring">
+              <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/audience:hidden" %>
+              <%= icon :eye, class: "hidden shrink-0 group-data-[shared=true]/audience:block" %>
+              <span class="min-w-0 flex-1 break-words font-medium" data-memory-audience-target="line"><%= t("workspaces.memories.form.audience_heading") %></span>
+              <%= icon :chevron_down, size: :sm, class: "shrink-0 text-text-muted motion-safe:transition-transform group-open/audience:rotate-180" %>
+            </summary>
+            <div class="space-y-4 rounded-b-lg border-t border-border bg-surface-raised px-4 py-4">
+              <fieldset class="space-y-3">
+                <legend class="sr-only"><%= t("workspaces.memories.form.visibility.legend") %></legend>
+                <% %w[only_me specific_people community].each do |audience| %>
+                  <% unavailable = audience == "specific_people" && !someone_to_pick %>
+                  <div>
+                    <label class="<%= row %><%= " cursor-not-allowed" if unavailable %>">
+                      <%= f.radio_button :visibility, audience, class: control, disabled: unavailable, autofocus: sharing && memory.visibility == audience, "aria-describedby": "memory_visibility_#{audience}_hint",
+                            data: { memory_audience_target: "choice" } %>
+                      <span><%= t("workspaces.memories.form.visibility.#{audience}") %></span>
+                    </label>
+                    <p id="memory_visibility_<%= audience %>_hint" class="<%= hint %>"><%= people.none? && audience == "specific_people" ? t("workspaces.memories.form.no_people") : t("workspaces.memories.form.visibility.#{audience}_hint") %></p>
+                    <% if audience == "specific_people" && people.none? && policy(Invitation).create? %>
+                      <p class="ps-8">
+                        <%= ui :link, t("workspaces.memories.form.invite_someone"), href: new_workspace_invitation_path(workspace), external: true, class: "inline-flex min-h-input items-center" %>
+                      </p>
+                    <% elsif audience == "specific_people" && people.any? %>
+                      <div class="ms-2.5 mt-3 border-l-2 border-border ps-6" data-memory-audience-target="people">
+                        <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
+                        <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter" } do %>
+                          <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
+                                label: t("workspaces.memories.form.people_legend") %>
+                        <% end %>
+                      </div>
+                    <% end %>
+                  </div>
+                <% end %>
+              </fieldset>
+              <div data-memory-audience-target="guests">
+                <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label") %>
+              </div>
+              <% if workspace.anonymous_posting? %>
+                <%= tag.div class: "space-y-2", data: { memory_audience_target: "sharing", filled_in: ("" if memory.anonymous?) } do %>
+                  <%= f.checkbox :anonymous, label: t("workspaces.memories.form.anonymous_label"), help: t("workspaces.memories.form.anonymous_hint") %>
+                  <details class="ps-8">
+                    <summary class="inline-flex min-h-input cursor-pointer items-center text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
+                      <%= t("workspaces.memories.form.anonymous_how") %>
+                    </summary>
+                    <p class="mt-1 max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.anonymous_promise") %></p>
+                  </details>
+                <% end %>
+              <% end %>
+            </div>
+          <% end %>
+          <p class="sr-only" role="status" data-memory-audience-target="status"></p>
+        </div>
+
         <section aria-labelledby="memory-details-heading" class="<%= card %>" data-memory-follows>
           <h2 id="memory-details-heading" class="<%= card_heading %>"><%= t("workspaces.memories.form.details_heading") %></h2>
           <%= tag.details open: memory.moment.present? || memory.moment.errors.any?, class: "group/row", data: { memory_row: "when" } do %>
@@ -172,17 +171,23 @@
     </div>
   </div>
 
-  <div class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:not([type=submit]):focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
-              sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
-    <%= f.submit t("workspaces.memories.form.save"), data: { memory_audience_target: "save" } %>
-    <% unless memory.persisted? %>
-      <%= f.submit t("workspaces.memories.form.save_draft"), name: "draft", class: "btn-outline-primary", data: { memory_audience_target: "draft" },
-            "aria-describedby": "memory-save-draft-hint" %>
-    <% end %>
-    <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
-          class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
-    <% unless memory.persisted? %>
-      <p id="memory-save-draft-hint" data-memory-audience-target="draft" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.save_draft_hint") %></p>
+  <%# No box of its own on a phone, where the bar sticks to the foot of the form and Delete stays under it. %>
+  <div class="contents sm:flex sm:items-start sm:justify-between sm:gap-4 sm:border-t sm:border-border sm:pt-6">
+    <div data-save-bar class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:not([type=submit]):focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 mt-8 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
+                sm:static sm:mx-0 sm:mt-0 sm:flex-1 sm:border-0 sm:bg-transparent sm:p-0">
+      <%= f.submit t("workspaces.memories.form.save"), data: { memory_audience_target: "save" } %>
+      <% unless memory.persisted? %>
+        <%= f.submit t("workspaces.memories.form.save_draft"), name: "draft", class: "btn-outline-primary", data: { memory_audience_target: "draft" },
+              "aria-describedby": "memory-save-draft-hint" %>
+      <% end %>
+      <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
+            class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
+      <% unless memory.persisted? %>
+        <p id="memory-save-draft-hint" data-memory-audience-target="draft" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.save_draft_hint") %></p>
+      <% end %>
+    </div>
+    <% if memory.persisted? %>
+      <button type="button" class="btn-text btn-text-danger btn-touch-target max-sm:mt-4" aria-label="<%= t("workspaces.memories.edit.delete") %>" data-action="click->modal#open"><%= t("workspaces.memories.edit.delete_short") %></button>
     <% end %>
   </div>
 <% end %>
