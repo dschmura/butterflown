@@ -1,5 +1,6 @@
 ### Added
 
+- "Close" on a comment you've started, which keeps what you wrote.
 - "Move to first" in the menu on each photo.
 
 ### Fixed

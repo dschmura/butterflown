@@ -39,4 +39,19 @@ RSpec.describe "The box a comment is written in", type: :system, community_membe
 
     expect(page).to have_css("#comment-on-memory-body:focus-within")
   end
+
+  it "closes again without posting, and keeps what was written" do
+    memory = reading_a_memory
+    box.click
+    expect(page).to have_css("#comment-on-memory-body:focus-within")
+    page.driver.browser.keyboard.type("Half a thought")
+
+    click_button I18n.t("workspaces.memories.comments.form.close")
+
+    expect(page).to have_no_css("[data-memory-comments] lexxy-editor")
+    expect(page.evaluate_script("document.activeElement.localName")).to eq("summary")
+    box.click
+    expect(page).to have_css("#comment-on-memory-body", text: "Half a thought")
+    expect(memory.comments).to be_empty
+  end
 end
