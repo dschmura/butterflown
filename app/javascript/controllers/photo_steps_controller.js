@@ -6,7 +6,7 @@ const TICKS_FROM = 4
 // The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
 // those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "removed", "removedCount", "undo"]
+  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo"]
   static values = { words: Object }
 
   connect() {
@@ -286,6 +286,7 @@ export default class extends Controller {
     this.listTarget.dataset.mode = mode
     this.steppingTarget.hidden = this.finishTarget.hidden = mode !== "one"
     this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
+    this.leadOn()
     this.offerTicks(mode)
     this.offerDescribing(mode)
     if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
@@ -294,6 +295,19 @@ export default class extends Controller {
 
     this.photos.forEach((photo, index) => this.caption(photo, index + 1))
     this.offerDating()
+  }
+
+  // The main button goes to the next photo until there is none. At either end a step goes grey, not away, so that
+  // pressing Next twice never lands on Previous; Done stands apart from both.
+  leadOn() {
+    const last = this.current === this.photos.at(-1)
+    for (const [button, main] of [[this.nextTarget, !last], [this.doneTarget, last]]) {
+      button.classList.toggle("btn-primary", main)
+      button.classList.toggle("btn-secondary", !main)
+    }
+    this.previousTarget.disabled = this.current === this.photos[0]
+    this.nextTarget.disabled = last
+    this.doneTarget.classList.toggle("ms-auto", this.photos.length > 1)
   }
 
   // One alone is as quickly opened by its own line.
