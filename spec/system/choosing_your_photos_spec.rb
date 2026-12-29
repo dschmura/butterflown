@@ -84,7 +84,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     check "Boat 24", allow_label_click: true
     within("#photo-chooser") { click_link "2" }
     expect(page).to have_field("Boat 0", type: "checkbox")
-    expect(page.evaluate_script("document.activeElement.getAttribute('aria-label')")).to eq(I18n.t("photos.choices.page", number: 2, total: 2))
+    expect(page).to have_css("ul[aria-label='#{I18n.t("photos.choices.page", number: 2, total: 2)}']:focus")
     check "Boat 0", allow_label_click: true
     within("#photo-chooser") { click_link "1" }
     expect(page).to have_field("Boat 24", type: "checkbox", checked: true)
