@@ -147,6 +147,34 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(row).not_to include("froze")
   end
 
+  it "says which are the viewer's own drafts, and never that they are shared" do
+    community = lakeside
+    author = member_in(community)
+    private_memory(community, author).update!(happened: "1987")
+    happened(community, author, "1988")
+    sign_in(author)
+
+    shown(community)
+    expect(parsed_page.at_css("[data-memory-card]").text).to include(I18n.t("workspaces.memories.audience.only_me"))
+    expect(parsed_page.at_css("[data-memory-card]").text).not_to include("shared by")
+
+    shown(community, year: "1988")
+    expect(parsed_page.at_css("[data-memory-card]").text).not_to include(I18n.t("workspaces.memories.audience.only_me"))
+  end
+
+  it "pages a year's memories in order, and offers the first page when there is nothing on one" do
+    community = lakeside
+    author = member_in(community)
+    all = Array.new(21) { happened(community, author, "1987") }
+    sign_in(member_in(community))
+
+    expect(shown(community, year: "1987")).to eq(all.first(20).map(&:id))
+    expect(shown(community, year: "1987", page: 2)).to eq([ all.last.id ])
+    expect(shown(community, year: "1987", page: 3)).to be_empty
+    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.none_in_year"))
+    expect(parsed_page.css("a[href='#{address(community, 1987)}']").map { it.text.strip }).to include(I18n.t("workspaces.timelines.show.first_page"))
+  end
+
   it "says when there is nothing, and opens at the first year when asked for what isn't one" do
     community = lakeside
     sign_in(member_in(community))

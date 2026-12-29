@@ -18,6 +18,9 @@
       <% end %>
     </h3>
     <% if title && words %><p class="mt-1 text-base wrap-anywhere text-text-body"><%= words %></p><% end %>
-    <p class="mt-1 text-sm text-text-body"><%= credit %></p>
+    <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <p class="text-sm text-text-body"><%= credit %></p>
+      <%= render "workspaces/memories/audience", memory: memory %>
+    </div>
   </div>
 </article>
