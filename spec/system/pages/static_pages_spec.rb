@@ -25,9 +25,9 @@ RSpec.describe "Static pages", type: :system do
     it "displays feature cards" do
       visit root_path
 
-      expect(page).to have_text(I18n.t("pages.home.features.auth.title"))
-      expect(page).to have_text(I18n.t("pages.home.features.workspaces.title"))
-      expect(page).to have_text(I18n.t("pages.home.features.projects.title"))
+      expect(page).to have_text(I18n.t("pages.home.features.share.title"))
+      expect(page).to have_text(I18n.t("pages.home.features.audience.title"))
+      expect(page).to have_text(I18n.t("pages.home.features.invitation.title"))
     end
   end
 

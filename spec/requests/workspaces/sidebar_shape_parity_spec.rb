@@ -18,8 +18,8 @@ RSpec.describe "Workspace sidebar shape parity", type: :request do
   it "offers Settings on a personal workspace, pointing at the same route as an org's" do
     org = create(:workspace, name: "Acme")
     personal = sign_in_as_owner_of(org).personal_workspace
-    personal_settings = sidebar_items(workspace_path(personal)).find { |label, _| label == "Settings" }
-    org_settings = sidebar_items(workspace_path(org)).find { |label, _| label == "Settings" }
+    personal_settings = sidebar_items(edit_workspace_path(personal)).find { |label, _| label == "Settings" }
+    org_settings = sidebar_items(edit_workspace_path(org)).find { |label, _| label == "Settings" }
 
     expect(personal_settings).not_to be_nil, "personal workspace sidebar has no Settings item"
     expect(personal_settings.last).to eq(edit_workspace_path(personal))
@@ -30,8 +30,8 @@ RSpec.describe "Workspace sidebar shape parity", type: :request do
     org = create(:workspace, name: "Acme")
     personal = sign_in_as_owner_of(org).personal_workspace
 
-    expect(sidebar_items(workspace_path(personal)).map(&:first))
-      .to eq(sidebar_items(workspace_path(org)).map(&:first))
+    expect(sidebar_items(edit_workspace_path(personal)).map(&:first))
+      .to eq(sidebar_items(edit_workspace_path(org)).map(&:first))
   end
 
   it "no longer renders a Customize modal on a personal workspace" do

@@ -5,37 +5,37 @@ en:
         title: "Butterflown… a collaborative space to share memories."
         subtitle: "Butterflown is collaborative memory sharing for connected communities. It's a private, invite-only space where groups with a shared history, like alumni, families and organizations, build and reflect on their memories together."
         cta_primary: "Get started"
-        cta_signed_in: "Go to your workspaces"
+        cta_signed_in: "Go to your communities"
         cta_secondary: "View documentation"
       features:
-        title: "Everything you need"
-        subtitle: "Stop rebuilding the same infrastructure. Start with a solid foundation."
-        auth:
-          title: "Authentication"
-          description: "Magic links, passkeys, Google and GitHub OAuth, email verification, and optional passwords — all built in."
-        workspaces:
-          title: "Workspaces"
-          description: "Multi-tenant workspaces with roles, permissions, invitations, and branding. Your workspace on sign-up."
-        projects:
-          title: "Projects"
-          description: "Lightweight collaboration spaces with creator/editor/viewer roles, pinning, and project-level invitations."
-        resources:
-          title: "Resources"
-          description: "Polymorphic resource registry with Document support via Action Text. Add your own content types."
-        realtime:
-          title: "Real-time"
-          description: "Turbo Stream broadcasts on workspace and project changes. Your app feels native without writing JavaScript."
-        security:
-          title: "Security"
-          description: "Pundit authorization, rate limiting, security headers, Pwned password checks, and sensitive data filtering."
+        title: "What you can do here"
+        subtitle: "Everyone remembers a different piece. Put them together."
+        share:
+          title: "Share a memory"
+          description: "Tell the story in your own words, or start with a photo or a video. A few lines are plenty."
+        reflect:
+          title: "Remember it together"
+          description: "People who were there can add what they remember, even when they remember it differently."
+        look_back:
+          title: "Look back"
+          description: "Browse everyone’s photos in one gallery, or follow your community’s memories year by year."
+        audience:
+          title: "Choose who sees it"
+          description: "A new memory is yours alone. Share it with the whole community, or only with people you pick."
+        name:
+          title: "Your name is your call"
+          description: "When someone mentions you in a memory, you decide whether your name shows."
+        invitation:
+          title: "Join by invitation"
+          description: "Each community is private. Only the people invited to it can see what’s shared there."
       cta:
-        title: "Ready to build?"
-        subtitle: "Get started in minutes with a foundation that scales."
+        title: "What do you remember?"
+        subtitle: "Bring it to the people who were there."
         button: "Create your account"
         signed_in:
           title: "Welcome back"
-          subtitle: "Pick up where you left off — your workspaces and projects are waiting."
-          button: "Go to your workspaces"
+          subtitle: "Your communities and their memories are here."
+          button: "Go to your communities"
     about:
       hero:
         title: "About Butterflown"

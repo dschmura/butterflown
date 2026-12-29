@@ -12,7 +12,7 @@ A workspace is the top-level organizational boundary — users, projects, invita
 
 ## Switching Workspaces
 
-On a desktop-width screen the current workspace — its logo, its name and your role in it — sits at the top of the sidebar on every workspace page. It is one control: open it to see the other workspaces you belong to and switch, or choose **All workspaces**. On a phone the same control sits above the Overview / Projects / Settings tabs and lists your five most recently used workspaces; **All workspaces** covers the rest.
+On a wide screen the current workspace — its logo, its name and your role in it — sits at the top of every workspace page, beside links to its pages. It is one control: open it to see the other workspaces you belong to and switch, to reach this one's **Settings**, or to choose **All workspaces**. In Settings it sits at the top of the sidebar. On a phone the same control sits above the page, the links to its pages are at the foot of the screen, and it lists your five most recently used workspaces; **All workspaces** covers the rest.
 
 **All workspaces** (also in the account menu) opens *Your workspaces*: every workspace you belong to with a **Switch** button, a **Leave** button on the rows below the current one that you're allowed to leave (not your personal workspace, nor one where you're the last owner), and archived ones you can restore. On a phone the control stays at the top of that page too, so you can move on without going back.
 
@@ -71,7 +71,7 @@ them to projects again yourself. To take someone off one project only, see
 ## Member Management
 
 **Routes:** `/workspaces/:slug/members`  
-**Permission:** any member can view the list; changing roles, deactivating and reactivating need `manage_members` (Owner, Admin)
+**Permission:** any member can view the list, but a guest (the Viewer role) can't; changing roles, deactivating and reactivating need `manage_members` (Owner, Admin)
 
 ### Viewing Members
 

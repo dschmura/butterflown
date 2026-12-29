@@ -1,0 +1,13 @@
+<%# locals: (workspace:) -%>
+<%# The wide header's community part: its switcher, then its pages. Narrower screens have both in the content column. %>
+<div class="hidden min-w-0 lg:flex lg:items-center lg:gap-4" data-community-nav>
+  <%= render "shared/workspace_switcher", workspace: workspace, class: "w-54 xl:w-56", links: community_menu_links %>
+  <ul role="list" class="flex items-center gap-1" aria-label="<%= t("workspaces.sidebar.pages", name: workspace.name) %>">
+    <% community_nav_items.each do |item| %>
+      <li>
+        <%= link_to item[:label], item[:href], aria: { current: community_nav_current(item) }, data: { turbo_prefetch: "true" },
+              class: "inline-flex min-h-input items-center rounded-md px-3 text-sm font-medium text-on-chrome hover:bg-surface-sunken hover:text-text-heading focus-ring-chrome aria-[current]:bg-surface-sunken aria-[current]:font-semibold aria-[current]:text-text-heading forced-colors:aria-[current]:underline" %>
+      </li>
+    <% end %>
+  </ul>
+</div>

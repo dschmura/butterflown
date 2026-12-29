@@ -42,7 +42,7 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
 
   # #1077: the sidebar identity is display:none below md, so the switcher renders
   # again above the tabs, with a suffixed id so no id is duplicated.
-  it "names the workspace and the viewer's role above the section tabs, hamburger closed" do
+  it "names the workspace and the viewer's role above the page, hamburger closed" do
     workspace = signed_in_owned_workspace
     visit workspace_path(workspace)
 
@@ -50,15 +50,15 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
     expect(page).to have_text(workspace.name)
     expect(page).to have_text("Owner")
 
-    identity_then_tabs = page.evaluate_script(<<~JS)
+    identity_then_heading = page.evaluate_script(<<~JS)
       (() => {
         const identity = document.querySelector("#workspace-switcher-button-mobile");
-        const tabs = document.querySelector("#section-nav-strip-heading");
-        if (!identity || !tabs) return "missing";
-        return identity.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING ? "identity-first" : "tabs-first";
+        const heading = document.querySelector("main h1");
+        if (!identity || !heading) return "missing";
+        return identity.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING ? "identity-first" : "heading-first";
       })()
     JS
-    expect(identity_then_tabs).to eq("identity-first")
+    expect(identity_then_heading).to eq("identity-first")
 
     dupes = page.evaluate_script(<<~JS)
       (() => { const ids = [...document.querySelectorAll("[id]")].map(e => e.id);

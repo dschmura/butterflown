@@ -15,7 +15,7 @@ A community's **People** page lists everyone in it today, and each name opens th
 ## Who is listed
 
 - **Current memberships only**, members and guests alike, by name. A guest is marked "Guest", since members may see who the community's guests are. Someone who has left isn't listed, and their page is not found.
-- **Blocks don't change the list.** People who blocked the viewer and people the viewer blocked are both listed, as on the member list and the people picker ([Screens](screens#sharing-a-memory)), so the list never tells who blocked whom.
+- **Blocks don't change the list.** People who blocked the viewer and people the viewer blocked are both listed, as on the member list (`MembershipPolicy#index?`, closed to guests too) and the people picker ([Screens](screens#sharing-a-memory)), so the list never tells who blocked whom.
 - **Years** are the arrival and leaving years from joining, "around 1986" when approximate, and nothing when they gave none (`PeopleHelper#membership_years`).
 - **Find a person** sits above the list at any size (`workspaces/memories/_people_filter`, rows marked `data-filter-row`), matching only each name (`data-filter-text`), never the years or "Guest". Without script the whole list stands alone.
 - The page asks the database the same number of questions for many people as for a few (`spec/requests/workspaces/people_spec.rb`).
