@@ -15,6 +15,21 @@ RSpec.describe "Pages", type: :request do
       expect(response.body).to include(I18n.t("pages.home.hero.title"))
     end
 
+    it "says what someone can do with memories, in the order they'd meet it" do
+      get root_path
+
+      headings = Capybara.string(response.body).all("main h3").map(&:text)
+      expect(headings).to eq(%w[share reflect look_back audience name invitation].map { |card| I18n.t("pages.home.features.#{card}.title") })
+    end
+
+    it "speaks of communities and memories, not of how the app is built", :aggregate_failures do
+      get root_path
+
+      words = Capybara.string(response.body).find("main").text
+      expect(words).to match(/memor/i)
+      expect(words).not_to match(/workspace|project|infrastructure|foundation|multi-tenant|polymorphic|pundit|turbo/i)
+    end
+
     it "includes the footer" do
       get root_path
 
@@ -98,7 +113,7 @@ RSpec.describe "Pages", type: :request do
   end
 
   describe "landing page for a signed-in user" do
-    it "swaps the hero CTA for a workspaces link" do
+    it "swaps the hero CTA for a link to their communities" do
       configure_landing_signup(mode: :open)
       sign_in(create(:user))
 
@@ -109,7 +124,7 @@ RSpec.describe "Pages", type: :request do
       )
     end
 
-    it "softens the bottom CTA section and links to workspaces" do
+    it "softens the bottom CTA section and links to their communities" do
       configure_landing_signup(mode: :open)
       sign_in(create(:user))
 
@@ -133,7 +148,7 @@ RSpec.describe "Pages", type: :request do
       )
     end
 
-    it "shows the workspaces CTA even when signups are closed" do
+    it "shows the communities CTA even when signups are closed" do
       configure_landing_signup(mode: :invite_only)
       sign_in(create(:user))
 

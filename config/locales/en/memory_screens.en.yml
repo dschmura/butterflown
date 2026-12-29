@@ -286,7 +286,6 @@ en:
         gallery: "Gallery"
         timeline: "Timeline"
         people: "People"
-        finding_label: "Finding memories"
         filtered:
           heading: "Memories tagged %{tags}"
           title: "Memories tagged %{tags} – %{community}"

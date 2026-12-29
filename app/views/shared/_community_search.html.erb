@@ -1,0 +1,10 @@
+<%# locals: (workspace:) -%>
+<%# The header's search box, where there is room beside an admin's links. Narrower screens have a link in its place. %>
+<%= form_with url: workspace_search_path(workspace), method: :get, class: "relative hidden w-56 min-[90rem]:block", role: "search",
+      aria: { label: t("workspaces.searches.form.label") }, data: { community_search: true } do %>
+  <input type="search" name="q" autocomplete="off" spellcheck="false" class="form-input w-full pe-11"
+         aria-label="<%= t("workspaces.searches.form.label") %>" placeholder="<%= t("workspaces.searches.form.label") %>">
+  <button type="submit" class="btn-touch-target absolute inset-y-0 end-0 rounded text-on-chrome hover:text-on-chrome-hover focus-ring">
+    <%= icon :search, size: :md %><span class="sr-only"><%= t("workspaces.searches.form.submit") %></span>
+  </button>
+<% end %>

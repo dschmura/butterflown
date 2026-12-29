@@ -53,6 +53,17 @@ RSpec.describe MembershipPolicy do
     end
   end
 
+  describe "for guest" do
+    it "denies index" do
+      workspace = current_workspace
+      user = create(:user)
+      create(:membership, user: user, workspace: workspace, role: Role.system_default!("viewer"))
+      other_membership = create(:membership, workspace: workspace)
+
+      expect(described_class.new(user, other_membership).index?).to be false
+    end
+  end
+
   describe "for member" do
     it "allows index" do
       workspace = current_workspace
