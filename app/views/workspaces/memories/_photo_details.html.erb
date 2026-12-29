@@ -1,14 +1,16 @@
 <%# locals: (p:, open: false, shared: false) -%>
-<%= tag.details class: "rounded-md border border-border", open: open do %>
-  <summary class="flex min-h-input cursor-pointer items-center px-4 text-base font-medium text-text-heading focus-ring">
+<%# In a photo opened larger the script opens this for good, under a plain line instead of a box to press. %>
+<%= tag.details class: "rounded-md border border-border group-data-[mode=one]/photos:border-0", open: open, data: { photo_details: "" } do %>
+  <summary class="group-data-[mode=one]/photos:hidden flex min-h-input cursor-pointer items-center px-4 text-base font-medium text-text-heading focus-ring">
     <%= t("workspaces.memories.form.about_photo") %>
   </summary>
-  <div class="space-y-4 px-4 pt-2 pb-4">
+  <div class="space-y-4 px-4 pt-2 pb-4 group-data-[mode=one]/photos:p-0">
+    <p class="hidden pt-2 text-base font-medium text-text-heading group-data-[mode=one]/photos:block"><%= t("workspaces.memories.form.about_photo") %></p>
     <%= p.text_field :body, label: t("workspaces.memories.form.caption_label"), help: t("workspaces.memories.form.caption_hint") %>
     <div class="grid gap-4 sm:grid-cols-2">
       <%= p.text_field :taken_on, label: t("workspaces.memories.form.taken_on_label"), help: t("workspaces.memories.form.taken_on_hint"), "aria-describedby": (photo_shared_id(p) if shared) %>
       <%= p.text_field :place, label: t("workspaces.memories.form.place_label"), help: t("workspaces.memories.form.place_hint"), "aria-describedby": (photo_shared_id(p) if shared) %>
     </div>
-    <%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %>
+    <div data-photo-share><%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %></div>
   </div>
 <% end %>

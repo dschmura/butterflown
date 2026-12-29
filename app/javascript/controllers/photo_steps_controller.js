@@ -18,6 +18,7 @@ export default class extends Controller {
     this.showRemoved()
     this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
+    this.photos.forEach((photo) => this.offerSharing(photo))
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
 
@@ -72,6 +73,7 @@ export default class extends Controller {
 
   setCurrent(photo) {
     this.blocks.forEach((block) => block.toggleAttribute("data-current", block === photo))
+    if (photo) photo.querySelector("[data-photo-details]").open = true
     this.arrange()
   }
 
@@ -342,6 +344,16 @@ export default class extends Controller {
 
   say(sentence) {
     this.statusTarget.textContent = sentence
+  }
+
+  // Nothing to show until there is a date or a place. One already ticked stays, to be unticked.
+  offerSharing(photo) {
+    const filled = ["taken_on", "place"].some((name) => this.field(photo, name).value.trim())
+    photo.querySelector("[data-photo-share]").hidden = !filled && !this.field(photo, "share_details").checked
+  }
+
+  written({ target }) {
+    this.offerSharing(target.closest("fieldset"))
   }
 
   // ---------- the photos ----------
