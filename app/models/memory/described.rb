@@ -35,6 +35,9 @@ class Memory
         where(happened_year: years).where.not(id: authors_parts_kept_from(viewer).select(:memory_id))
       end
 
+      # Every year they could find something by, earliest first.
+      def years_shown_to(viewer) = happening_in(1.., viewer: viewer).distinct.order(:happened_year).pluck(:happened_year)
+
       private
 
       def authors_parts_kept_from(viewer)

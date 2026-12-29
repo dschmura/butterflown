@@ -23,10 +23,12 @@ RSpec.describe "A community's gallery", :photos, type: :system, word_files: true
 
     find("summary", text: I18n.t("workspaces.galleries.filters.open")).click
     choose "Ana Ruiz", allow_label_click: true
+    select "1987", from: I18n.t("workspaces.galleries.filters.from")
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.galleries.filters.submit")
 
     expect(page).to have_css("[data-gallery-chosen]", text: "Ana Ruiz")
+    expect(page).to have_css("[data-gallery-chosen]", text: "from 1987 on")
     expect_aaa_in_both_themes
     click_link "Skaters on the pond"
 

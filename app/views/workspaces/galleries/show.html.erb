@@ -1,5 +1,5 @@
-<% filtered = @chosen_tags.any? || @person %>
-<% in_force = gallery_filters(@workspace, tags: @chosen_tags, person: @person).map(&:first).to_sentence %>
+<% filtered = @chosen_tags.any? || @person || @years %>
+<% in_force = gallery_filters(@workspace, tags: @chosen_tags, person: @person, years: @years).map(&:first).to_sentence %>
 <% content_for(:title) do %><%= if !filtered then t(".title", community: @workspace.name)
      elsif @groups.any? then t(".filtered_title", filters: in_force, community: @workspace.name)
      else t(".none_match_title", filters: in_force, community: @workspace.name) end %><% end %>
@@ -13,7 +13,8 @@
   </header>
 
   <% if filtered || @groups.any? %>
-    <%= render "workspaces/galleries/filters", workspace: @workspace, tags: @tags, people: @people, chosen_tags: @chosen_tags, person: @person %>
+    <%= render "workspaces/galleries/filters", workspace: @workspace, tags: @tags, people: @people, chosen_tags: @chosen_tags, person: @person,
+          years: @years, years_offered: @years_offered.sort %>
   <% end %>
 
   <% if @groups.empty? %>
