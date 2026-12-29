@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # A ready or failed file cleaned again from its own sealed original, through the real ffmpeg the video fixtures are made with.
-RSpec.describe StoredFile, "reprocessing", media_tools: %w[ffmpeg ffprobe exiftool perl] do
+RSpec.describe StoredFile, "reprocessing", :replay_media_tools, media_tools: %w[ffmpeg ffprobe exiftool perl] do
   include StoredFileFixtures
   include ActiveJob::TestHelper
 

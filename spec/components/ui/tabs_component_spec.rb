@@ -54,4 +54,10 @@ RSpec.describe UI::TabsComponent, type: :component do
       expect { tabs(activation: :telepathic) }.to raise_error(ArgumentError, /activation/)
     end
   end
+
+  it "adds the classes you give to the row of tabs" do
+    tabs(tablist_class: "absolute bottom-0")
+
+    expect(page).to have_css("[role=tablist].absolute.bottom-0", visible: :all)
+  end
 end

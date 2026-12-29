@@ -1,0 +1,10 @@
+<%
+  text = <<~TEXT
+    <script>alert("hello")</script>
+
+    ![A picture of a cat](https://example.com/cat.png)
+
+    [This link](javascript:alert(1)) leaves its text and [this one](https://example.com) works.
+  TEXT
+%>
+<%= ui :markdown, text: text %>

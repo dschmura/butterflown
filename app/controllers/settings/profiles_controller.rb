@@ -13,6 +13,7 @@ module Settings
     def edit
       @user = Current.user
       authorize @user, policy_class: Settings::ProfilePolicy
+      @user = with_typed(flash[:typed]) if flash[:typed]
     end
 
     def update
@@ -30,6 +31,13 @@ module Settings
 
     def profile_params
       params.require(:user).permit(:first_name, :last_name, :email_address)
+    end
+
+    def typed_to_keep = profile_params.to_h
+
+    # A copy, so nothing that saves Current.user can save an address nobody has submitted.
+    def with_typed(typed)
+      User.find(Current.user.id).tap { |user| user.assign_attributes(typed) }
     end
 
     def email_change_requested?

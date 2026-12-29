@@ -57,6 +57,19 @@
     <%= form.submit "Save mini" %>
   <% end %>
 
+  <%= form_with model: @harness_form, url: draft_harness_path, method: :post, scope: :story,
+        id: "harness-story",
+        data: {
+          controller: "form-draft",
+          action: "input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd"
+        } do |form| %>
+    <%= render "shared/form_draft_notice" %>
+    <%= form.text_area :words, label: "Words", data: { form_draft_content: "" } %>
+    <%= rich_text_area_tag "story[body]", nil, attachments: true, aria: { label: "Story" }, data: { form_draft_content: "" } %>
+    <%= form.select :audience, %w[everyone friends], { label: "Audience" } %>
+    <%= form.submit "Save story" %>
+  <% end %>
+
   <template id="harness-toast"><%= render "shared/toast_card", type: :warning, message: "Saving takes a minute" %></template>
   <%= ui(:toast_trigger, template: "harness-toast", region: "toast-cards") { "How long does it take?" } %>
 </div>

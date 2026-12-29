@@ -1,0 +1,28 @@
+<%
+  text = <<~TEXT
+    # Print order
+
+    Send it **before Friday**. The shop's page is https://example.com/print and *Dana* has the old size, ~~A4~~.
+
+    ## What is left
+
+    - [x] Choose the photos
+    - [ ] Write the captions
+      1. The harbor
+      2. The bridge
+
+    > The third one is a little dark.
+
+    | Size | Copies | Price |
+    |:-----|-------:|------:|
+    | A3   |     20 | 48.00 |
+    | A5   |    100 | 35.50 |
+
+    Resize them with `convert`:
+
+    ```sh
+    convert harbor.png -resize 50% harbor-small.png
+    ```
+  TEXT
+%>
+<%= ui :markdown, text: text, level: 2 %>

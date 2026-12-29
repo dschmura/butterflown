@@ -25,7 +25,7 @@ Opt-in, client-side draft recovery for long forms. As the user types, an encrypt
 - **Form must have an `id`** — `form_with` does not auto-id the form element; the default draft key falls back to `action:method`. Assign an explicit `id:` so drafts are keyed consistently.
 - Repeated identical forms on one page must set `data-form-draft-key-value` (e.g., `dom_id(record, :draft)`) to avoid collisions.
 - Exclude any field with `data-form-draft-ignore`, or every field inside an element carrying it. Passwords are always excluded, regardless.
-- Mark the fields that hold what someone writes with `data-form-draft-content`, and a draft is kept only while one of them has something in it. Without the mark, any change to the form keeps a draft. While an earlier draft is still on offer, a form with nothing written leaves it alone.
+- On a form that starts empty and has choices to make, such as a role, mark every field that holds what someone writes with `data-form-draft-content`. A draft is then kept only while one of them has something in it. Mark all of them: words in a field without the mark don't count, and are not kept on their own. Without any mark, every change to the form keeps a draft.
 - Keep a draft to the tab with `data-form-draft-storage-value="session"`. It goes into `sessionStorage` instead of `localStorage`, under a key derived from the current sign-in (`FormDraftKey.for_session`: the session id and the server's secret, delivered as `form-draft-session-key` and `form-draft-session-scope`).
   - Tab-only, and unreadable after you sign out, but not protected from code running on the page: the key ships in it.
   - It ends when the tab closes.
@@ -34,6 +34,14 @@ Opt-in, client-side draft recovery for long forms. As the user types, an encrypt
   - Drafts in `localStorage` keep the per-user key.
 - **Signing out clears every draft on the device**, in `localStorage` and `sessionStorage` alike, when the sign-out form is submitted (`app/javascript/form_draft_sign_out.js`). A session that merely expires leaves device drafts for the next sign-in, under the same per-user key.
 - Override expiry per form: `data-form-draft-expires-in-hours-value="24"` (hours, default 48).
+
+## While a draft is on offer
+
+An earlier draft stays as it is until the person picks **Recover** or **Discard**, even if they start typing first. Until they pick, what they type is not backed up.
+
+- **Recover** puts the draft back in the form, over anything typed in the same fields.
+- **Discard** deletes the draft and starts backing up what they typed meanwhile.
+- **Sending the form** deletes the draft. If the server refuses the form, the draft stays on offer.
 
 ## What NOT to attach it to
 

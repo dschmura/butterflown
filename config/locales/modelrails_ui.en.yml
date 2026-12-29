@@ -32,6 +32,12 @@ en:
     chat_bubble:
       sent: "You said"
       received: "They said"
+    code_block:
+      # The spoken name of a block that has no title and no language.
+      label: "Code"
+      # In "Copy code" and "Copied code to the clipboard", when there is no title.
+      noun: "code"
+      copy_failed: "Couldn't copy %{label}. Select it, then use your browser or device copy command."
     combobox:
       label: "Search and select an option"
       placeholder: "Select…"
@@ -83,6 +89,12 @@ en:
       digit: "Digit %{index} of %{total}"
     link:
       new_tab: "(opens in a new tab)"
+    markdown:
+      # The spoken name of a table that people typed, on the region that scrolls it.
+      table: "Table"
+      # The spoken names of the box in front of a task.
+      done: "Done"
+      not_done: "Not done"
     navigation_menu:
       nav_label: "Main"
     meter:
