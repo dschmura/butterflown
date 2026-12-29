@@ -13,7 +13,7 @@ class MemoryResource < ApplicationRecord
     included do
       include CleansPhotoUpload
 
-      # Ciphertext only, attached by cleaning alone. Purged with the photo.
+      # Ciphertext only, attached by cleaning or shared with the contributor's own photo, which keeps it.
       has_one_attached :photo_original
 
       encrypts :alt_text, :taken_on, :place

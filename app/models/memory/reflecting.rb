@@ -72,7 +72,10 @@ class Memory
 
       MemoryResource.transaction do
         let_go(own_resources.select(&:marked_for_destruction?))
-        own_resources.reject(&:marked_for_destruction?).each(&:save!)
+        kept = own_resources.reject(&:marked_for_destruction?)
+        # Looked up again, since one could have been deleted while the others were cleaned.
+        kept.select(&:chosen_photo?).each { |part| part.association(:owned_photo).reset }
+        kept.each(&:save!)
       end
       @own_resources = nil
       true
@@ -88,7 +91,7 @@ class Memory
 
     private
 
-    # One at a time, each read on its own, so a photo's original goes with it without loading every part's.
+    # One at a time, each read on its own, so what goes with one doesn't load every part's.
     def let_go(parts) = parts.each { |part| MemoryResource.find(part.id).destroy! }
   end
 end
