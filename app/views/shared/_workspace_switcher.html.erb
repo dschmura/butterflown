@@ -20,7 +20,7 @@
   <div data-menu-target="menu" data-action="keydown->menu#navigate"
        id="workspace-switcher-menu<%= id_suffix %>" role="menu" tabindex="-1" hidden
        aria-labelledby="workspace-switcher-button<%= id_suffix %>"
-       class="absolute left-0 min-w-56 w-full mt-1 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg bg-surface-raised border border-border shadow-lg z-50 py-1">
+       class="absolute start-0 min-w-56 w-full mt-1 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-lg bg-surface-raised border border-border shadow-lg z-50 py-1">
     <% if workspaces.size > 1 %>
       <%# Only inside this 2+ branch, or Bullet flags an unused eager load (#1091). %>
       <% shown = switcher_menu_workspaces(workspaces, current: workspace, capped: capped) %>
@@ -43,13 +43,19 @@
         <% end %>
       <% end %>
     <% end %>
-    <% links.each_with_index do |link, index| %>
-      <%= link_to link[:href],
-            role: "menuitem", tabindex: "-1", data: { menu_target: "item", action: "click->menu#activate" },
-            class: "flex min-h-[44px] items-center gap-3 #{"border-t border-border" if index.zero?} px-3 py-2 text-sm text-text-body hover:bg-surface-sunken" do %>
-        <span class="h-8 w-8 shrink-0" aria-hidden="true"></span>
-        <span class="block truncate"><%= link[:label] %></span>
-      <% end %>
+    <% if links.any? %>
+      <div role="group" aria-label="<%= workspace.name %>" class="border-y border-border">
+        <% links.each do |link| %>
+          <%= link_to link[:href], aria: { current: link[:current] },
+                role: "menuitem", tabindex: "-1", data: { menu_target: "item", action: "click->menu#activate" },
+                class: [ "flex min-h-[44px] items-center gap-3 py-2 text-sm",
+                         (link[:current] ? "pl-2 pr-3 border-l-4 border-interactive bg-surface-sunken font-semibold text-text-heading"
+                                         : "px-3 text-text-body hover:bg-surface-sunken") ] do %>
+            <span class="h-8 w-8 shrink-0" aria-hidden="true"></span>
+            <span class="block truncate"><%= link[:label] %></span>
+          <% end %>
+        <% end %>
+      </div>
     <% end %>
     <%# On the workspaces index no workspace is current, so this row is —
         marked and styled the same way a current workspace row is (#1090). The

@@ -50,15 +50,15 @@ RSpec.describe "Workspace pages — mobile accordion", type: :system, js: true d
     expect(page).to have_text(workspace.name)
     expect(page).to have_text("Owner")
 
-    identity_then_tabs = page.evaluate_script(<<~JS)
+    identity_then_heading = page.evaluate_script(<<~JS)
       (() => {
         const identity = document.querySelector("#workspace-switcher-button-mobile");
-        const tabs = document.querySelector("main h1");
-        if (!identity || !tabs) return "missing";
-        return identity.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING ? "identity-first" : "tabs-first";
+        const heading = document.querySelector("main h1");
+        if (!identity || !heading) return "missing";
+        return identity.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING ? "identity-first" : "heading-first";
       })()
     JS
-    expect(identity_then_tabs).to eq("identity-first")
+    expect(identity_then_heading).to eq("identity-first")
 
     dupes = page.evaluate_script(<<~JS)
       (() => { const ids = [...document.querySelectorAll("[id]")].map(e => e.id);

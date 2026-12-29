@@ -10,7 +10,8 @@ RSpec.describe "Workspace settings section-nav strip (mobile)", type: :system do
 
     visit workspace_members_path(workspace)
 
-    expect(page).to have_css("nav[aria-labelledby='section-nav-strip-heading'] a[aria-current='page']", count: 1)
+    expect(page).to have_css("nav[aria-labelledby='section-nav-strip-heading'] a[aria-current='page']",
+                             text: I18n.t("settings.sidebar.items.members"))
     expect(page).to have_no_css("[data-community-tabs]")
   end
 end

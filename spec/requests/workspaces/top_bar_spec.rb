@@ -59,4 +59,32 @@ RSpec.describe "A community's top bar", type: :request, community_members: true,
     expect(bar).to be_nil
     expect(parsed_page.css("aside[aria-label='#{I18n.t("workspaces.sidebar.aria_label")}']")).to be_present
   end
+
+  it "keeps the sidebar on a member's own record too, and marks Moderation on the audit log" do
+    community = lakeside
+    member = membership_of(member_in(community), community)
+    sign_in(member_in(community, :admin))
+
+    get workspace_member_record_path(community, member)
+    expect(response).to have_http_status(:ok)
+    expect(bar).to be_nil
+    expect(parsed_page.at_css("aside a[aria-current='page']").text.strip).to eq("Settings")
+
+    get workspace_audit_log_path(community)
+    expect(current_in_bar).to eq([ %w[Moderation true] ])
+  end
+
+  it "offers no way round the joining steps to someone still taking them" do
+    community = lakeside
+    member = member_in(community)
+    membership_of(member, community).update!(joining_step: "welcome")
+    sign_in(member)
+
+    get workspace_joining_path(community)
+    follow_redirect! while response.redirect?
+
+    expect(response).to have_http_status(:ok)
+    expect(bar).to be_nil
+    expect(parsed_page.css("[data-community-tabs], aside[aria-label='#{I18n.t("workspaces.sidebar.aria_label")}']")).to be_empty
+  end
 end

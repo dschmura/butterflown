@@ -9,6 +9,10 @@
 
   <body class="min-h-dvh flex flex-col bg-surface text-text-heading">
     <%= render "shared/skip_link" %>
+    <%# A community's tabs come after everything on the page, so they have a skip link of their own. %>
+    <% if community_bar? %>
+      <a href="#community-tabs" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface-raised focus:p-4 focus:text-interactive focus:underline lg:hidden"><%= t("workspaces.sidebar.skip_to_pages") %></a>
+    <% end %>
 
     <%= render "shared/header" %>
     <%= render "shared/email_verification_banner" %>
@@ -19,7 +23,7 @@
     <% if Current.workspace %>
       <div class="flex-1 flex flex-col md:flex-row">
         <%# The settings' sidebar; from md up. A community's other pages have the header's bar instead, from lg up. %>
-        <% unless community_bar? %>
+        <% unless community_bar? || still_joining? %>
           <div class="hidden md:flex shrink-0">
             <%= render "shared/workspace_sidebar",
                   current_workspace: Current.workspace %>
