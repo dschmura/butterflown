@@ -40,6 +40,15 @@ RSpec.describe Photo::SmallCopy, :photos, type: :model do
     expect(described_class.new(photo.image).download).to eq(photo.image.download)
   end
 
+  it "gives the whole photo when the copy's file is missing" do
+    photo = photo_sized(3000, 1500)
+    described_class.new(photo.image).download
+    copy = photo.image.blob.variant_records.sole.image.blob
+    copy.service.delete(copy.key)
+
+    expect(described_class.new(Photo.find(photo.id).image).download).to eq(photo.image.download)
+  end
+
   it "goes when its photo is deleted" do
     photo = photo_sized(3000, 1500)
     described_class.new(photo.image).download
