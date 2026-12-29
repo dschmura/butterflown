@@ -12,7 +12,8 @@ module Workspaces
         @comment = Comment.new(commentable: commentable, author: Current.user, words: comment_params[:words])
         authorize @comment
         if @comment.save
-          redirect_to after_path(@comment), notice: t(".posted")
+          lead_to(@comment)
+          redirect_to comment_path(@comment), notice: t(".posted")
         else
           @reading = Memory::Reading.new(@memory, viewer: Current.user)
           render "workspaces/memories/show", status: :unprocessable_content
@@ -26,7 +27,8 @@ module Workspaces
       def update
         authorize @comment
         if @comment.update(words: comment_params[:words])
-          redirect_to workspace_memory_path(@workspace, @memory, anchor: "comment-#{@comment.id}"), notice: t(".saved")
+          lead_to(@comment)
+          redirect_to comment_path(@comment), notice: t(".saved")
         else
           render :edit, status: :unprocessable_content
         end
@@ -35,7 +37,9 @@ module Workspaces
       def destroy
         authorize @comment
         @comment.destroy!
-        redirect_to after_path(@comment), notice: t(".taken_down")
+        place = @comment.on_reflection? ? "reflection-#{@comment.commentable_id}" : "comments-heading"
+        flash[:focus] = place
+        redirect_to workspace_memory_path(@workspace, @memory, anchor: place), notice: t(".taken_down")
       end
 
       private
@@ -57,10 +61,12 @@ module Workspaces
         MemoryResource.visible_to(Current.user).where(memory: @memory).find(comment_params[:reflection_id])
       end
 
-      def after_path(comment)
-        anchor = comment.on_reflection? ? "reflection-#{comment.commentable_id}" : "comments-heading"
-        workspace_memory_path(@workspace, @memory, anchor: anchor)
+      # Turbo follows a redirect without its anchor, so the page is told where the keyboard goes.
+      def lead_to(comment)
+        flash[:focus] = "comment-#{comment.id}"
       end
+
+      def comment_path(comment) = workspace_memory_path(@workspace, @memory, anchor: "comment-#{comment.id}")
     end
   end
 end

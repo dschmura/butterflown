@@ -4,7 +4,9 @@
 <article id="reflection-<%= resource.id %>" class="scroll-mt-24 rounded-lg border border-border bg-surface-raised p-4 sm:p-6"
          data-reflection="<%= resource.id %>" aria-labelledby="reflection-<%= resource.id %>-credit">
   <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-text-body">
-    <h3 id="reflection-<%= resource.id %>-credit" class="text-base font-medium text-text-heading"><%= credit_label(resource.credit) %></h3>
+    <% focused = flash[:focus] == "reflection-#{resource.id}" %>
+    <%= tag.h3 credit_label(resource.credit), id: "reflection-#{resource.id}-credit", class: "scroll-mt-24 text-base font-medium text-text-heading",
+          tabindex: ("-1" if focused), autofocus: focused %>
     <%= posted_on(resource) %>
   </div>
   <div class="mt-4">
