@@ -210,6 +210,7 @@ en:
           label: "Where it happened"
         who:
           anonymous: "You’re posting anonymously, so nobody can be named. A name could give you away."
+          author_was_there: "I was there"
           heading: "Who was there"
           hint: "Members you name can see this memory once it’s shared. Each one decides whether their name shows."
           others_hint: "Put a comma between names."

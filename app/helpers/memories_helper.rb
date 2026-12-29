@@ -90,7 +90,7 @@ module MemoriesHelper
     named = memory.named_by_author.sort_by(&:full_name).map { |person| { id: person.id, name: person.full_name, guest: guests.include?(person.id) } }
 
     { memory_audience_words_value: t("workspaces.memories.form.audience_line"), memory_audience_named_value: named,
-      memory_audience_guests_value: guests, memory_audience_author_value: memory.author_id, memory_audience_saved_value: (memory.visibility_in_database if memory.persisted?).to_s }
+      memory_audience_guests_value: guests, memory_audience_saved_value: (memory.visibility_in_database if memory.persisted?).to_s }
   end
 
   private

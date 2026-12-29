@@ -7,7 +7,7 @@ const NAMED_ON_THE_BUTTON = 2
 // needs. Without script the choices stand alone and the buttons keep plain words. See /docs/developer/screens.
 export default class extends Controller {
   static targets = ["panel", "line", "status", "choice", "people", "guests", "sharing", "private", "save", "draft", "who", "unnamed"]
-  static values = { words: Object, named: Array, guests: Array, author: Number, saved: String }
+  static values = { words: Object, named: Array, guests: Array, saved: String }
 
   connect() {
     this.setUp()
@@ -86,7 +86,7 @@ export default class extends Controller {
   get #named() {
     if (!this.hasWhoTarget) return this.namedValue
 
-    return this.#ticked(this.whoTargets).filter((person) => person.id !== this.authorValue)
+    return this.#ticked(this.whoTargets)
       .map((person) => ({ ...person, guest: this.guestsValue.includes(person.id) }))
   }
 
@@ -111,7 +111,7 @@ export default class extends Controller {
   }
 
   #ticked(targets) {
-    return targets.flatMap((target) => [...target.querySelectorAll("input[type=checkbox]:checked:enabled")])
+    return targets.flatMap((target) => [...target.querySelectorAll("input[type=checkbox][name$='[]']:checked:enabled")])
       .map((box) => ({ id: Number(box.value), name: box.closest("label").textContent.trim() }))
   }
 

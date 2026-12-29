@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_28_200000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_28_210000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -361,6 +361,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_28_200000) do
     t.string "title"
     t.string "happened"
     t.string "place"
+    t.boolean "author_was_there", default: true, null: false
     t.index ["author_id"], name: "index_memories_on_author_id"
     t.index ["discarded_at"], name: "index_memories_on_discarded_at"
     t.index ["workspace_id", "visibility"], name: "index_memories_on_workspace_id_and_visibility"
