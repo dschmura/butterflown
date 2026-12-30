@@ -34,7 +34,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
-    wide = -> { page.evaluate_script("[...document.querySelectorAll('[data-memory-photo]')].map((photo) => photo.offsetWidth > photo.parentElement.offsetWidth / 2)") }
+    wide = -> { page.evaluate_script("[...document.querySelectorAll('[data-memory-photo]')].map((photo) => photo.offsetWidth > photo.parentElement.offsetWidth / 3)") }
 
     from_the_menu_of(3, "use_cover")
 

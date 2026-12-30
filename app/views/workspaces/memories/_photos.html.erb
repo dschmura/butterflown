@@ -4,10 +4,7 @@
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
          data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
   <div class="space-y-1">
-    <div class="flex min-h-input flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
-      <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="describe" data-action="photo-steps#describeAll" hidden></button>
-    </div>
+    <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
     <% if arranged %>
       <p class="text-base text-text-body pointer-coarse:hidden" data-photo-steps-target="hint" hidden><%= t("workspaces.memories.form.photo_steps.drag") %></p>
     <% end %>
@@ -22,13 +19,13 @@
     <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="undo" data-action="photo-steps#putBack"><%= t("workspaces.memories.form.photo_steps.undo") %><span class="sr-only"> <%= t("workspaces.memories.form.photo_steps.undo_what") %></span></button>
   </div>
   <div class="@container/photos">
-  <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-2 data-[mode=grid]:gap-3 sm:data-[mode=grid]:grid-cols-4"
+  <div class="group/photos flex flex-col gap-6 data-[mode=grid]:grid data-[mode=grid]:grid-cols-3 data-[mode=grid]:gap-2 sm:data-[mode=grid]:grid-cols-5"
        data-photo-steps-target="list" data-controller="photo-drag"
        data-action="input->photo-steps#written keydown.enter->photo-steps#nextOnEnter photo-drag:dropped->photo-steps#dropped pointerdown->photo-drag#press pointerup->photo-drag#release dragstart->photo-drag#start dragover->photo-drag#over drop->photo-drag#drop dragend->photo-drag#end">
   <% block = "relative min-w-0 rounded-lg border border-border bg-surface-raised group-data-[mode=grid]/photos:p-0 " \
              "group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-4 group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-interactive " \
              "group-data-[mode=one]/photos:[&:not([data-current])]:hidden " \
-             "[--photo-shape:1] group-data-[mode=grid]/photos:data-cover:col-span-full group-data-[mode=grid]/photos:data-cover:[--photo-shape:3/2] " \
+             "group-data-[mode=grid]/photos:data-cover:col-span-2 group-data-[mode=grid]/photos:data-cover:row-span-2 " \
              "data-dragged:opacity-50 data-drop-here:ring-4 data-drop-here:ring-interactive" %>
   <% elsewhere = photos.any? ? Photo.in_several_memories.where(id: photos.map(&:photo_id)).ids : [] %>
   <% photos.each_with_index do |photo, n| %>
@@ -41,7 +38,7 @@
         <div data-photo-side>
         <% if photo.ready_to_serve? %>
           <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), draggable: "false", loading: "lazy",
-                class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-(--photo-shape) group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:@xl/photos:max-h-[28rem]" %>
+                class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:@xl/photos:max-h-[28rem]" %>
         <% end %>
         <%= render "workspaces/memories/photo_tools", arranged: arranged %>
         </div>
@@ -61,8 +58,11 @@
       <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block, arranged: arranged %>
     <% end %>
   </div>
+  <button type="button" class="hidden aspect-square cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-border-strong text-interactive hover:text-interactive-hover focus-ring disabled:cursor-not-allowed disabled:opacity-50 group-data-[mode=grid]/photos:flex"
+          data-memory-form-target="addPhotos" data-action="memory-form#choosePhotos" hidden><%= icon :plus %><span class="sr-only"><%= t("workspaces.memories.form.add_photos") %></span></button>
   </div>
   </div>
+  <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="describe" data-action="photo-steps#describeAll" hidden></button>
   <%# Where the open photo's fields end. The form's own buttons stay away until it is done: they send the whole memory. %>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="finish" hidden>
     <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several previous" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
@@ -75,7 +75,7 @@
     <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: owner.new_part("photo"), index: "NEW_PHOTO", number: "NEW_NUMBER", removable: true, block: block, arranged: arranged %>
   </template>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 group-has-[[data-mode=one]]/form:hidden!">
-    <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="addPhotos"
+    <button type="button" class="btn-secondary btn-touch-target group-has-[[data-mode=grid]]/form:hidden!" data-memory-form-target="addPhotos"
             data-action="memory-form#choosePhotos" hidden><%= t("workspaces.memories.form.add_photos") %></button>
     <% if photos_to_choose_from? %>
       <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="chooseOwn"

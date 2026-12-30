@@ -15,7 +15,7 @@ export default class extends Controller {
   // Also after a refused save: it renders at the same address, so Turbo morphs the page, keeps this
   // controller connected, and puts back what the server drew.
   setUp() {
-    this.addPhotosTarget.hidden = false
+    this.addPhotosTargets.forEach((button) => { button.hidden = false })
     this.chooseOwnTargets.forEach((button) => { button.hidden = false })
     this.newPhotos().forEach((block) => {
       if (this.holdsAnothers(block)) this.fileInput(block).value = ""
@@ -114,7 +114,7 @@ export default class extends Controller {
     event.target.closest("[data-memory-new-photo]").remove()
     this.say([])
     this.refresh()
-    const next = this.photoSectionTarget.hidden ? this.dropPlaceTarget.querySelector("button") : this.addPhotosTarget
+    const next = this.photoSectionTarget.hidden ? this.dropPlaceTarget.querySelector("button") : this.addPhotosTargets.find((button) => button.checkVisibility())
     next.focus()
   }
 
@@ -331,7 +331,7 @@ export default class extends Controller {
   }
 
   refresh() {
-    this.addPhotosTarget.disabled = this.full
+    this.addPhotosTargets.forEach((button) => { button.disabled = this.full })
     this.photosItemTarget.setAttribute("aria-disabled", String(this.full))
     this.photoSectionTarget.hidden = !this.element.querySelector("[data-memory-photo], [data-memory-new-photo]")
     this.descriptionTargets.forEach((description) => {

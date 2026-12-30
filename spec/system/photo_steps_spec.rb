@@ -31,6 +31,28 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_button(step_text("describe_photo", number: 2), focused: true)
   end
 
+  def tops = page.evaluate_script("[...document.querySelectorAll('[data-photo-face]')].map((face) => Math.round(face.getBoundingClientRect().top))")
+
+  it "keeps the photos small, marks those described, and adds more from the end of the row" do
+    new_form_with(4)
+    expect(tops.uniq.size).to eq(1)
+    expect(page).to have_no_css("[data-photo-described]")
+
+    click_button step_text("describe_photo", number: 1)
+    description.send_keys("Skates")
+    click_button step_text("done")
+
+    expect(page).to have_css("[data-photo-described]", count: 1)
+    expect(page).to have_button(step_text("describe_more_other", count: 3))
+    expect(page).to have_css("[data-photo-steps-target='list'] button", text: form_text("add_photos"), count: 1)
+    expect(page).to have_button(form_text("add_photos"), count: 1)
+    with_viewport(390, 844) do
+      expect(tops.uniq.size).to eq(2)
+      expect_aaa_in_both_themes
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    end
+  end
+
   it "ends an open photo under its own fields, and keeps the memory's buttons away until then" do
     new_form_with(2)
     choose_audience "community"
@@ -105,8 +127,6 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
       end
       expect_aaa_in_both_themes
       click_button step_text("done")
-      # A link half under the header is measured against the header's own buttons.
-      page.scroll_to(:top)
     end
   end
 
