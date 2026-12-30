@@ -18,7 +18,10 @@ class Memory
       @community = community
     end
 
-    def self.plain(text) = text.to_s.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase.squish
+    def self.plain(text) = fold(text.to_s).squish
+
+    # Without accents or case, and with a phone's curly apostrophe as the one on a keyboard.
+    def self.fold(text) = text.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").tr("‘’", "'").downcase
 
     def searchable? = @wanted.length >= SHORTEST
 

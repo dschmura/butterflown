@@ -25,6 +25,17 @@ RSpec.describe Memory::Search, :photos, type: :model, community_members: true, t
       expect(found("regatta", viewer: viewer, community: community)).to eq([ newer, older ])
     end
 
+    it "takes a straight or a curly apostrophe for the other, and marks it as written" do
+      community = lakeside
+      viewer = member_in(community)
+      curly = community_memory(community, member_in(community), body: "It didn’t rain.")
+      straight = community_memory(community, member_in(community), body: "We didn't mind.")
+
+      expect(found("didn't", viewer: viewer, community: community)).to contain_exactly(curly, straight)
+      expect(found("didn’t", viewer: viewer, community: community)).to contain_exactly(curly, straight)
+      expect(search("didn't", viewer: viewer, community: community).line_for(curly).around("didn't").match).to eq("didn’t")
+    end
+
     it "orders memories posted at the same moment newest id first" do
       community = lakeside
       author = member_in(community)
