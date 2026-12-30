@@ -12,7 +12,7 @@
     <% if pdf %>
       <%# The caption joins the link's name, hidden since the figcaption shows it (WCAG 2.4.9); the readers' sanitizer drops aria-label. %>
       <%# Hand-rolled: the outline button fits a link in prose only with underline, wrap and width overrides, so it is not this link's primitive. %>
-      <%= link_to stored_file_path(signed_id), class: "attachment__label inline-flex min-h-input max-w-full items-center rounded-md border border-border bg-surface-raised px-4 text-text-heading underline wrap-anywhere focus-ring" do %>
+      <%= link_to stored_file_path(signed_id), class: "attachment__label inline-flex min-h-input max-w-full items-center rounded-md border border-border-strong bg-surface-raised px-4 text-text-heading underline wrap-anywhere focus-ring" do %>
         <%= stored_file.description.present? ? t(".download_named", name: stored_file.description) : t(".download_pdf") %><% if stored_file.caption.present? %><span class="sr-only"><%= t(".download_pdf_caption", caption: stored_file.caption) %></span><% end %>
       <% end %>
     <% elsif audio %>
@@ -44,7 +44,7 @@
       <% if stored_file.animated? %>
         <%# A link, since the readers' sanitizer drops a button's wiring; animation_controller.js plays it in place, and it never plays by itself. %>
         <%# Hand-rolled like the PDF's link; important, since Lexxy's styles sit outside every layer and stretch a figure's link. %>
-        <%= link_to stored_file_path(signed_id, animation: true), class: "animation__play mt-2! inline-flex! min-h-input w-fit! max-w-full items-center rounded-md border border-border bg-surface-raised px-4 text-sm text-text-heading! underline focus-ring" do %>
+        <%= link_to stored_file_path(signed_id, animation: true), class: "animation__play mt-2! inline-flex! min-h-input w-fit! max-w-full items-center rounded-md border border-border-strong bg-surface-raised px-4 text-sm text-text-heading! underline focus-ring" do %>
           <span class="animation__action"><%= t(".play_animation") %></span><% if (named = stored_file.caption.presence || stored_file.description.presence) %><span class="sr-only"><%= t(".play_animation_name", name: named) %></span><% end %>
         <% end %>
       <% end %>
