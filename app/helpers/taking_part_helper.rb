@@ -2,7 +2,6 @@
 # allows. Labels and hints are plain words from the code of conduct. See /docs/developer/screens.
 module TakingPartHelper
   # `parts` are the author's resources as the viewer sees them (Memory::Reading#author_parts).
-  # Folded, its tags are out of sight, so Tags leads to their own page.
   def memory_actions(memory, reflecting:, parts:, folded: false)
     workspace = memory.workspace
     direct = []
@@ -13,10 +12,10 @@ module TakingPartHelper
     if part_policy(workspace.draft_memory(by: Current.user)).create?
       direct << { label: t("workspaces.memories.actions.follow"), href: new_workspace_memory_path(workspace, follows: memory.id) }
     end
-    if parts.any? && may_mention_in?(memory, parts.first)
+    # The side column asks for a name and opens the tags, but a memory folded behind a block has none.
+    if folded && parts.any? && may_mention_in?(memory, parts.first)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
     end
-    # Its own panel opens the tags, but a memory folded behind a block has none.
     if folded && may_tag?(memory)
       direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on }
     end

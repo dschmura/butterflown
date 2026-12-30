@@ -191,4 +191,19 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
       expect(parsed_page.at_css("[data-item-subject]").text).to include("Winter Carnival").and include("The pond")
     end
   end
+
+  it "leads from its date to that year on the timeline, for whoever may see the date" do
+    community = lakeside
+    memory = carnival(community, member_in(community))
+    viewer = member_in(community)
+    year = "a[href^='#{workspace_timeline_path(community, year: 1987)}']"
+    sign_in(viewer)
+    get workspace_memory_path(community, memory)
+    expect(parsed_page.at_css("[data-memory-side] #{year}").text).to eq(I18n.t("workspaces.memories.side.on_timeline", year: 1987))
+
+    memory.resources.first.hide_for!(viewer)
+    photo_on(memory, by: memory.author)
+    get workspace_memory_path(community, memory)
+    expect(parsed_page.at_css(year)).to be_nil
+  end
 end

@@ -54,7 +54,42 @@ RSpec.describe "Who was there, on a memory's page", type: :request, community_me
     expect(people).to eq([ "Old Mr Hale" ])
   end
 
-  it "isn't there when nobody is named, or a name waits for its person" do
+  it "leads a member to each person's page, and nowhere for a typed name, someone who left, or a guest" do
+    community = lakeside
+    author, ben, gone = person_in(community, "Ana", "Ruiz"), person_in(community, "Ben", "Okafor"), person_in(community, "Cleo", "Park")
+    memory = community_memory(community, author, visible_to_guests: true)
+    words = memory.resources.sole
+    [ ben, gone ].each { words.mention(by: author, person: it).approve! }
+    name_on(words, "Old Mr Hale", by: author)
+    membership_of(gone, community).leave!
+    links = -> { panel.css("li a").to_h { [ it.text.squish, it["href"] ] } }
+
+    sign_in(member_in(community))
+    get workspace_memory_path(community, memory)
+    expect(links.call).to eq([ author, ben ].to_h { [ it.full_name, workspace_person_path(community, membership_of(it, community)) ] })
+
+    sign_in(member_in(community, :viewer))
+    get workspace_memory_path(community, memory)
+    expect(people).to include("Ben Okafor")
+    expect(links.call).to be_empty
+  end
+
+  it "asks for a name there, once, of whoever may give one" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    names = "a[href='#{workspace_memory_mentions_path(community, memory)}']"
+
+    sign_in(member_in(community))
+    get workspace_memory_path(community, memory)
+    expect(panel.css(names).size).to eq(1)
+    expect(parsed_page.css(names).size).to eq(1)
+
+    sign_in(member_in(community, preset: "reader"))
+    get workspace_memory_path(community, memory)
+    expect(panel).to be_nil
+  end
+
+  it "names nobody when nobody is named, or a name waits for its person" do
     community = lakeside
     author = member_in(community)
     memory = community_memory(community, author)
@@ -63,7 +98,7 @@ RSpec.describe "Who was there, on a memory's page", type: :request, community_me
 
     get workspace_memory_path(community, memory)
 
-    expect(panel).to be_nil
+    expect(people).to be_empty
   end
 
   it "leaves a name behind the content warning it is under" do
@@ -76,7 +111,7 @@ RSpec.describe "Who was there, on a memory's page", type: :request, community_me
 
     get workspace_memory_path(community, memory)
 
-    expect(panel).to be_nil
+    expect(people).to be_empty
     expect(parsed_page.at_css("details[data-content-warning]").text).to include("Old Mr Hale")
   end
 
