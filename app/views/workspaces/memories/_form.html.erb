@@ -56,7 +56,7 @@
         <%= render layout: "workspaces/memories/form_row", locals: { name: "more", heading: nil, add: t("workspaces.memories.form.more"), title: t("workspaces.memories.form.more"),
               faults: memory.errors.full_messages_for(:follows_memory_id) + memory.errors.full_messages_for(:content_warning) } do %>
           <div class="space-y-6">
-            <%= tag.div data: { controller: "follow-search",
+            <%= tag.div data: { controller: "follow-search", action: "turbo:morph@document->follow-search#show",
                                 follow_search_url_value: workspace_follow_choices_path(workspace, memory_id: (memory.id if memory.persisted?)) } do %>
               <div class="mb-4 max-w-sm" data-follow-search-target="search" hidden>
                 <label for="follow-search" class="block text-base font-medium text-text-heading"><%= t("workspaces.follow_choices.label") %></label>

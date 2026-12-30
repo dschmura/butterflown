@@ -8,6 +8,11 @@ export default class extends Controller {
 
   // The box comes with the script that makes it work.
   connect() {
+    this.show()
+  }
+
+  // Also after a refused save, when Turbo morphs back what the server drew.
+  show() {
     this.searchTarget.hidden = false
   }
 

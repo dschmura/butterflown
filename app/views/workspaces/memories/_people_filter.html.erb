@@ -1,7 +1,7 @@
 <%# locals: (id:, words: "workspaces.memories.people_filter") -%>
 <%# A list of people, or of a community's tags, to choose from or to open, narrowed by what is typed above it. Every
     row stays on the page, ticked or not; only those that don't match step out of view. -%>
-<%= tag.div data: { controller: "people-filter", people_filter_one_value: t("#{words}.shown_one"),
+<%= tag.div data: { controller: "people-filter", action: "turbo:morph@document->people-filter#show", people_filter_one_value: t("#{words}.shown_one"),
                     people_filter_other_value: t("#{words}.shown_other") } do %>
   <div class="mb-4 max-w-sm" data-people-filter-target="search" hidden>
     <label for="<%= id %>" class="block text-base font-medium text-text-heading"><%= t("#{words}.label") %></label>
