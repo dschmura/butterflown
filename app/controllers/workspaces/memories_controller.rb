@@ -31,6 +31,9 @@ module Workspaces
       authorize @memory
       # Started from a memory's "Write a memory that follows from this"; the picker shows it only if they can see it.
       @memory.follows_memory_id = params[:follows] if params[:follows].present?
+      # Started from a year on the timeline.
+      asked = Memory::Moment.new(year: params[:year])
+      @memory.happened = asked.to_edtf if asked.valid?
     end
 
     def create

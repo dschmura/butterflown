@@ -203,6 +203,20 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
     end
   end
 
+  it "starts with the year it was asked for from, unless that isn't one or is still to come" do
+    community = lakeside
+    sign_in(member_in(community))
+    started_with = lambda do |year|
+      get new_workspace_memory_path(community, year: year)
+      expect(response).to have_http_status(:ok)
+      expect(parsed_page.css("#memory-when-error")).to be_empty
+      parsed_page.at_css("input[name='memory[moment_attributes][year]']")["value"].presence
+    end
+
+    expect(started_with.call("1994")).to eq("1994")
+    [ "94", "1990s", (Date.current.year + 2).to_s, [ "1994" ], "" ].each { |year| expect(started_with.call(year)).to be_nil }
+  end
+
   it "leads from its date to that year on the timeline, for whoever may see the date" do
     community = lakeside
     memory = carnival(community, member_in(community))
