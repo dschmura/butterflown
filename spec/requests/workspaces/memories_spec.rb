@@ -45,15 +45,42 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(cards).to eq([ pictured.id, newest.id, warned.id, older.id ])
     end
 
-    it "shows the author their own drafts" do
+    it "leaves out what the author hasn't shared yet, and counts it beside the way to it" do
       community = lakeside
       author = member_in(community)
       memory_by(author, community: community, body: "Only I can read this yet.", visibility: "only_me")
+      memory_by(author, community: lakeside(slug: "another-lake"), body: "Kept in another community.", visibility: "only_me")
       sign_in(author)
 
       get workspace_path(community)
 
-      expect(response.body).to include("Only I can read this yet.")
+      expect(response.body).not_to include("Only I can read this yet.")
+      expect(Nokogiri::HTML(response.body).at_css("main a[href='#{home_path}']").text.squish)
+        .to eq(I18n.t("workspaces.memories.index.mine_unshared", count: 1))
+    end
+
+    it "keeps the way to their own memories when everything of theirs is shared" do
+      community = lakeside
+      author = member_in(community)
+      memory_by(author, community: community, body: "Shared with everyone.")
+      memory_by(member_in(community), community: community, body: "Someone else's draft.", visibility: "only_me")
+      sign_in(author)
+
+      get workspace_path(community)
+
+      expect(Nokogiri::HTML(response.body).at_css("main a[href='#{home_path}']").text.squish).to eq(I18n.t("workspaces.memories.index.mine"))
+    end
+
+    it "finds the author's own unshared memory by its tag" do
+      community = lakeside
+      author = member_in(community)
+      draft = memory_by(author, community: community, body: "Only I can read this yet.", visibility: "only_me")
+      tagging = draft.tag_with("crew", by: author)
+      sign_in(author)
+
+      get workspace_path(community, tag: tagging.tag_id)
+
+      expect(cards).to eq([ draft.id ])
     end
 
     it "leaves out what the viewer hid for themselves" do

@@ -285,6 +285,9 @@ en:
         heading: "Memories"
         lede: "What people have added lately."
         mine: "Your memories"
+        mine_unshared:
+          one: "Your memories (1 not shared yet)"
+          other: "Your memories (%{count} not shared yet)"
         browse: "Browse and search"
         gallery: "Gallery"
         timeline: "Timeline"
