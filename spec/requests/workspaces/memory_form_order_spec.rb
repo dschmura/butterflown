@@ -15,6 +15,21 @@ RSpec.describe "The form for sharing a memory, without script", type: :request, 
       .to include(form_text("save"), form_text("save_draft"))
   end
 
+  it "leads with its fields, its name left to the breadcrumb and to screen readers" do
+    community = lakeside
+    author = member_in(community)
+    memory = community_memory(community, author)
+    sign_in(author)
+
+    { new_workspace_memory_path(community) => "new", edit_workspace_memory_path(community, memory) => "edit" }.each do |path, page|
+      get path
+
+      heading = I18n.t("workspaces.memories.#{page}.heading")
+      expect(parsed_page.css("h1").map { |h1| [ h1.text, h1["class"] ] }).to eq([ [ heading, "sr-only" ] ])
+      expect(parsed_page.at_css("main nav [aria-current=page]").text.strip).to eq(heading)
+    end
+  end
+
   it "hides nothing, so every section can be opened" do
     community = lakeside
     sign_in(member_in(community))
