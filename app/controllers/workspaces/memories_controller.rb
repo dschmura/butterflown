@@ -12,8 +12,10 @@ module Workspaces
       @filter_tags = tags_asked_for
       feed = Memory.browse_for(Current.user, tags: @filter_tags).hiding_authors_blocked_by(Current.user).where(workspace: @workspace)
         .includes(:author, workspace: :memberships).order(created_at: :desc, id: :desc)
+      feed = feed.where.not(visibility: "only_me") if @filter_tags.empty?
       @pagy, page = pagy(feed, limit: 20)
       @feed = Memory::Feed.new(page, viewer: Current.user)
+      @unshared = Memory.visible_to(Current.user).where(workspace: @workspace, author: Current.user, visibility: "only_me").count
       @may_share = policy(@workspace.draft_memory(by: Current.user)).create?
       @block_prompts = policy(:person).index? ? BlockPrompt.due_for(Current.user, @workspace).to_a : []
       @blocked_in = BlockPrompt.blocked_in(Current.user, @block_prompts.map(&:user), except: @workspace) if @block_prompts.any?
@@ -83,13 +85,17 @@ module Workspaces
     # Never the author, the community, or anything moderation or deletion sets; anonymous only where allowed.
     def memory_attributes
       permitted = memory_params.permit(:title, :place, :visibility, :visible_to_guests, :anonymous, :content_warning, :comment_rule, :reflect_rule,
-        :follows_memory_id, :author_was_there, :who_others, who_ids: [], person_ids: [], moment_attributes: %i[precision day month season year around])
+        :follows_memory_id, :author_was_there, :who_others, :tag_others, tag_marks: {}, who_ids: [], person_ids: [], moment_attributes: %i[year part day around])
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
-      permitted = permitted.except(:author_was_there, :who_ids, :who_others) unless policy(@memory || @workspace.draft_memory(by: Current.user)).name_people?
+      # A form from before a month and a season were one choice says its date in words this one doesn't know.
+      permitted.delete(:moment_attributes) unless permitted[:moment_attributes]&.key?(:part)
+      asked = policy(@memory || @workspace.draft_memory(by: Current.user))
+      permitted = permitted.except(:author_was_there, :who_ids, :who_others) unless asked.name_people?
+      permitted = permitted.except(:tag_marks, :tag_others) unless asked.tag?
       permitted.to_h.symbolize_keys
     end
 
-    # "Keep as a draft" keeps a new memory to its author, whatever audience the form had picked.
+    # "Keep as a private draft" keeps a new memory to its author, whatever audience the form had picked.
     # The people picked go too, so none of them (a blocked one, say) can refuse the draft.
     def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 

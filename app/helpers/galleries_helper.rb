@@ -20,6 +20,15 @@ module GalleriesHelper
     t("workspaces.galleries.filters.between", from: from, to: to)
   end
 
+  # How a memory with so many pictures lies in the gallery's three columns, and its pictures in it. One or two are larger.
+  def gallery_layout(shown)
+    case shown.size
+    when 1 then { columns: 1, class: "", grid: "grid-cols-1", tile: "aspect-[3/2]" }
+    when 2 then { columns: 2, class: "sm:col-span-2", grid: "grid-cols-2", tile: "aspect-square sm:aspect-[3/2]" }
+    else { columns: 3, class: "sm:col-span-full", grid: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6", tile: "aspect-square" }
+    end
+  end
+
   # A picture's description, or its caption, or words that say it has neither.
   def gallery_picture_alt(file) = file.alt || file.stored_file.description.presence || file.caption || t("workspaces.galleries.file.picture")
 

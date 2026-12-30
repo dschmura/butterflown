@@ -18,7 +18,7 @@ RSpec.describe UI::NumberInputComponent, type: :component do
   it "renders with AAA semantic tokens" do
     render_inline(described_class.new(name: "qty"))
 
-    expect(page).to have_css("input.border-border-strong")
+    expect(page).to have_css("input.border-border-control")
     expect(page).to have_css("input.focus-ring")
   end
 

@@ -5,7 +5,7 @@ module ChangeLanes
   LOCALE_SPECS = %w[
     spec/i18n_spec.rb
     spec/locales/**/*_spec.rb
-    spec/code_smells/{dynamic_i18n_keys_have_values,locale_interpolation_tokens_are_supplied,locale_values_use_vocabulary_tokens,project_tools_have_locale_keys}_spec.rb
+    spec/code_smells/{dynamic_i18n_keys_have_values,locale_interpolation_tokens_are_supplied,locale_values_use_vocabulary_tokens,project_tools_have_locale_keys,retired_names}_spec.rb
     spec/config/{i18n_locale_universe,locales_placeholder_normalization,vocabulary_fork,vocabulary_interpolation}_spec.rb
     spec/code_smells/{flash_messages_are_asserted,reading_type,template_invariants}_spec.rb
     spec/bin/fork_spec.rb

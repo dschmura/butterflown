@@ -310,11 +310,11 @@ export default class extends Controller {
     this.doneTarget.classList.toggle("ms-auto", this.photos.length > 1)
   }
 
-  // One alone is as quickly opened by its own line.
+  // One alone is as quickly opened by pressing it.
   offerDescribing(mode) {
     const left = this.photos.filter((photo) => this.undescribed(photo)).length
     this.describeTarget.hidden = mode !== "grid" || left === 0 || this.photos.length < 2
-    this.describeTarget.textContent = this.counted("describe", left)
+    this.describeTarget.textContent = this.counted(left < this.photos.length ? "describe_more" : "describe", left)
   }
 
   offerTicks(mode) {
@@ -341,8 +341,8 @@ export default class extends Controller {
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
     const details = ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean)
-    photo.querySelector("[data-photo-meta]").textContent = details.join(" · ") || (this.listTarget.hasAttribute("data-ticks") ? this.wordsValue.undated : "")
-    photo.querySelector("[data-photo-caption]").textContent = description || this.wordsValue.describe_short
+    photo.querySelector("[data-photo-meta]").textContent = details.join(" · ")
+    photo.querySelector("[data-photo-described]").hidden = !description
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
       description ? this.fill("change", { number, description }) : this.fill("describe_photo", { number }))
   }

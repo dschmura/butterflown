@@ -11,18 +11,20 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     sign_in_via_form(author)
     visit workspace_path(community)
 
-    within("main") { click_link I18n.t("workspaces.memories.prompt.share") }
-    expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.only_me"))
-    expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
-    write_words form_text("words_label"), with: "We rowed to the island before breakfast."
+    question = find("#memory-prompt-question").text
+    within("main") { click_link I18n.t("workspaces.memories.prompt.write") }
+    expect(find("[data-save-bar]")).to have_text(form_text("audience_line.only_me"))
+    in_the_audience { |dialog| expect(dialog).to have_no_text(form_text("people_legend")) }
+    write_words question, with: "We rowed to the island before breakfast."
     pick_photos photo_file, photo_file(name: "dock.jpg")
     [ "Two canoes on a pebble beach", "The dock at dawn" ].each.with_index(1) { |description, number| describe_photo(number, description) }
 
     choose_audience "community"
-    find("summary", text: form_text("warning_summary")).click
-    fill_in form_text("warning_label"), with: "Grief"
-    expect(page).to have_text(I18n.t("workspaces.memories.content_warning", label: "Grief"))
-    expect_aaa_in_both_themes
+    in_form_row("more") do |dialog|
+      dialog.fill_in form_text("warning_label"), with: "Grief"
+      expect(dialog).to have_text(I18n.t("workspaces.memories.content_warning", label: "Grief"))
+      expect_aaa_in_both_themes
+    end
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved"))
@@ -40,11 +42,9 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     visit new_workspace_memory_path(community)
 
     expect(page).to have_no_field("Odalys Brightwater")
-    choose_audience "specific_people"
-    check "Odalys Brightwater"
-    choose_audience "only_me"
+    choose_audience("specific_people") { |dialog| dialog.check "Odalys Brightwater" }
 
-    expect(page).to have_no_field("Odalys Brightwater")
+    choose_audience("only_me") { |dialog| expect(dialog).to have_no_field("Odalys Brightwater") }
   end
 
   it "keeps everything typed when a photo is refused, and leads to it from the summary" do
@@ -61,7 +61,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "The night the boathouse roof leaked.")
     expect(page).to have_field(form_text("alt_label"), with: "Rain on the boathouse floor")
     expect(page).to have_button(form_text("add.button"))
-    expect(page).to have_no_field(form_text("guests_label"), visible: :visible)
+    in_the_audience { |dialog| expect(dialog).to have_no_field(form_text("guests_label")) }
     expect_aaa_in_both_themes
   end
 
@@ -93,14 +93,14 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(page).to have_no_text("Soon gone.")
   end
 
-  it "keeps the author's drafts on My Butterflown" do
+  it "keeps the author's drafts on Your memories" do
     community = lakeside
     author = member_in(community)
     community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "Not ready yet." } ]).tap(&:save!)
     sign_in_via_form(author)
     visit workspace_path(community)
 
-    click_link I18n.t("workspaces.memories.index.mine")
+    click_link I18n.t("workspaces.memories.index.mine_unshared", count: 1)
 
     within("[data-home-section='drafts']") { expect(page).to have_text("Not ready yet.") }
   end

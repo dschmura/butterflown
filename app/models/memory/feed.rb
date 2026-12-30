@@ -1,8 +1,8 @@
 class Memory
-  # One page of a community's feed as one viewer sees it: each memory with the author's own words and photo
+  # One page of a community's feed as one viewer sees it: each memory with the author's own words and cover
   # that viewer may see, and how many reflections and comments it has. See /docs/developer/screens.
   class Feed
-    Entry = Data.define(:memory, :description, :words, :photo, :warning, :reflection_count, :comment_count)
+    Entry = Data.define(:memory, :description, :words, :photo, :photo_count, :warning, :reflection_count, :comment_count)
 
     def initialize(page, viewer:)
       @page = page
@@ -15,12 +15,16 @@ class Memory
 
     def empty? = entries.empty?
 
+    # The newest with a picture to show, which a community's page puts first.
+    def lead = entries.find { |entry| entry.photo && !entry.warning }
+
     private
 
     def entry_for(memory)
       own = author_parts.fetch(memory.id, [])
-      shown = [ own.find(&:kind_written_reflection?), own.find(&:ready_to_serve?) ]
-      Entry.new(memory: memory, description: descriptions[memory.id], words: shown.first, photo: shown.last,
+      photos = own.select(&:ready_to_serve?).sort_by(&:place_in_order)
+      shown = [ own.find(&:kind_written_reflection?), photos.first ]
+      Entry.new(memory: memory, description: descriptions[memory.id], words: shown.first, photo: shown.last, photo_count: photos.size,
         warning: shown.compact.filter_map(&:content_warning).first,
         reflection_count: reflection_counts.fetch(memory.id, 0), comment_count: comment_counts.fetch(memory.id, 0))
     end

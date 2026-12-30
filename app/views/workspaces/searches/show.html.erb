@@ -1,38 +1,76 @@
 <% query = @search.query %>
 <% content_for(:title) { query.present? ? t(".title_with_query", query: query, community: @workspace.name) : t(".title", community: @workspace.name) } %>
-<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+<div class="mx-auto max-w-6xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4 max-lg:hidden">
     <%= ui :breadcrumb, items: [
           { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) },
-          { label: t("workspaces.browses.show.heading"), href: workspace_browse_path(@workspace) },
           { label: t(".heading") }
         ] %>
   </div>
   <header class="mt-2 lg:mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
-    <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
+    <% if query.blank? %><p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %> <%= policy(:person).index? ? t(".names") : t(".names_not_searched") %></p><% end %>
   </header>
 
-  <div class="mt-8">
+  <div class="mt-6">
     <%= render "workspaces/searches/form", workspace: @workspace, query: query %>
   </div>
 
+  <% if @tags.any? %>
+    <section class="mt-4" aria-labelledby="search-tags-heading" data-search-tags>
+      <h2 id="search-tags-heading" class="sr-only"><%= t(".tags") %></h2>
+      <%= render "workspaces/searches/tags", workspace: @workspace, tags: @tags, label: t(".tags") %>
+      <% if @more_tags.any? %>
+        <details class="mt-2">
+          <summary class="<%= quiet_link_classes(flush: true, class: "cursor-pointer") %>"><%= t(".more_tags", count: @more_tags.size) %> <%= fold_chevron %></summary>
+          <div class="mt-3">
+            <%= render layout: "workspaces/memories/people_filter", locals: { id: "find-a-tag", words: "workspaces.searches.tag_filter" } do %>
+              <%= render "workspaces/searches/tags", workspace: @workspace, tags: @more_tags, label: t("workspaces.searches.show.more_tags", count: @more_tags.size) %>
+            <% end %>
+          </div>
+        </details>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if @people.any? %>
+    <section class="mt-8" aria-labelledby="found-people-heading" data-found-people>
+      <%= tag.h2 id: "found-people-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true do %>
+        <%= t(".people") %><span class="sr-only"> <%= t(".people_with", count: @people.size, query: query) %></span>
+      <% end %>
+      <ul role="list" class="mt-2">
+        <% @people.first(Workspaces::SearchesController::PEOPLE_SHOWN).each do |membership| %>
+          <li class="flex flex-wrap items-center gap-x-2.5" data-found-person>
+            <%= link_to workspace_person_path(@workspace, membership), class: quiet_link_classes(flush: true, class: "gap-2.5") do %>
+              <%= ui :avatar, fallback: membership.user.initials, size: :sm, data: { initials: "" } %><span><%= membership.user.full_name %></span>
+            <% end %>
+            <span class="text-sm text-text-body"><%= safe_join([ membership_years(membership), (t("workspaces.people.person.guest") if membership.guest?) ].compact, " · ") %></span>
+          </li>
+        <% end %>
+      </ul>
+      <% if @people.size > Workspaces::SearchesController::PEOPLE_SHOWN %>
+        <%= link_to t(".everyone"), workspace_people_path(@workspace), class: quiet_link_classes(flush: true) %>
+      <% end %>
+    </section>
+  <% end %>
+
   <% if query.present? %>
-    <section class="mt-10" aria-labelledby="search-results-heading" data-search-results>
+    <section class="mt-8" aria-labelledby="search-results-heading" data-search-results>
       <% if !@search.searchable? %>
         <h2 id="search-results-heading" class="sr-only"><%= t(".results") %></h2>
         <p class="mt-4 text-base text-text-body" role="status" data-search-note><%= t(".too_short", count: Memory::Search::SHORTEST) %></p>
       <% elsif @feed.empty? %>
-        <%= tag.h2 t(".none", query: query), id: "search-results-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true %>
+        <%= tag.h2 t(".none", query: query), id: "search-results-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: @people.none? %>
       <% else %>
-        <%= tag.h2 t(".found", count: @feed.entries.size, query: query), id: "search-results-heading",
-              class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true %>
+        <%= tag.h2 id: "search-results-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: @people.none? do %>
+          <%= t(".found", count: @feed.entries.size) %><span class="sr-only"> <%= t(".with_query", query: query) %></span>
+        <% end %>
         <% if @search.stopped_early? %>
           <p class="mt-2 max-w-prose text-base text-text-body" data-search-note><%= t(".stopped_early") %></p>
         <% end %>
-        <ol role="list" class="mt-6 space-y-6">
+        <ol role="list" class="mt-3 grid gap-2.5">
           <% @feed.entries.each do |entry| %>
-            <li><%= render "workspaces/memories/card", entry: entry, workspace: @workspace %></li>
+            <li><%= render "workspaces/searches/memory", entry: entry, workspace: @workspace, query: query, line: @search.line_for(entry.memory) %></li>
           <% end %>
         </ol>
       <% end %>

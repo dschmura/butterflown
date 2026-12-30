@@ -1,0 +1,30 @@
+<%# locals: (name:, heading:, add:, title: heading, faults: [], person: false, opener: {}) -%>
+<%# What has been chosen, and a button for the dialog to choose in. memory_rows_controller.js writes the choices; without
+    script the dialog's fields stand here instead. -%>
+<%= tag.div class: form_dialog_place_classes("group/row flex flex-wrap items-center gap-2"),
+      data: { controller: "modal", memory_row: name, memory_rows_target: "row", modal_leave_transform_value: "translateY(1rem)" } do %>
+  <% if heading %>
+    <h3 class="me-1 text-base font-medium text-text-heading group-data-answered/row:basis-full"><%= heading %></h3>
+  <% end %>
+  <ul role="list" class="<%= heading ? "contents" : "order-last basis-full space-y-1" %>" data-memory-rows-target="answer"></ul>
+  <template data-memory-rows-target="chip">
+    <li class="<%= heading ? "inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-interactive-subtle px-3 text-base text-text-heading" : "text-base text-text-body" %>">
+      <% if person %><%= ui :avatar, fallback: "", size: :xs, class: "-ms-2", data: { initials: "" } %><% end %>
+      <span class="min-w-0 wrap-anywhere" data-words></span>
+    </li>
+  </template>
+  <%= tag.div data: opener do %>
+    <button type="button" class="<%= quiet_link_classes(flush: heading.nil?, class: "text-base noscript:hidden") %>" aria-haspopup="dialog" data-action="modal#open">
+      <% if heading %>
+        <span class="group-data-answered/row:hidden"><%= add %></span>
+        <span class="hidden group-data-answered/row:inline"><%= t("workspaces.memories.form.change") %><span class="sr-only"> <%= heading %></span></span>
+      <% else %>
+        <%= add %>
+      <% end %>
+    </button>
+  <% end %>
+  <% if faults.any? %>
+    <p class="basis-full <%= UI::FormFieldComponent::ERROR_CLASSES %>" data-faults><%= faults.to_sentence %></p>
+  <% end %>
+  <%= render(layout: "workspaces/memories/form_dialog", locals: { id: "memory-#{name}-dialog", title: title }) { yield } %>
+<% end %>

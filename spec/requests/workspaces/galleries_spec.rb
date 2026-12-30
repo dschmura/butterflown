@@ -21,7 +21,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     first = parsed_page.at_css("[data-gallery-memory='#{dawn.id}']")
     expect(first.css("li a").map { it["href"] }.uniq).to eq([ workspace_memory_path(community, dawn) ])
     expect(first.at_css("li img")["src"]).to eq(memory_photo_path(photo_described(dawn, "Two canoes at dawn"), size: "small"))
-    expect(first.at_css("h2").text.squish).to eq(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
+    expect(first.at_css("h2").text.squish).to start_with(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
   end
 
   it "names a memory by its title, with when and where" do
@@ -35,7 +35,20 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
     group = parsed_page.at_css("[data-gallery-memory='#{memory.id}']")
     expect(group.at_css("h2").text.squish).to eq("Winter Carnival")
+    expect(group.at_css("h2 a")["href"]).to eq(workspace_memory_path(community, memory))
     expect(group.text).to include("1987", "The pond")
+    expect(group.text).not_to include(I18n.l(Date.current, format: :long))
+  end
+
+  it "tells a memory with no title from its author's others, in its link, by the day it was added" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    memory_with("The dock", community: community, author: author)
+    sign_in(member_in(community))
+
+    photos_shown(community)
+
+    expect(parsed_page.at_css("[data-gallery-memory] h2 a").text.squish).to eq("A memory from Ana Ruiz, #{I18n.l(Date.current, format: :long)}")
   end
 
   it "puts the cover first, then the order its author gave" do
@@ -58,6 +71,18 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
     expect(photos_shown(community)[memory.id]).to eq((1..6).map { "Photo #{it}" })
     expect(parsed_page.at_css("[data-gallery-memory='#{memory.id}']").text).to include(I18n.t("workspaces.galleries.show.all_items", count: 8))
+  end
+
+  it "gives one or two pictures part of a row, in columns as wide, and more than two a row of their own" do
+    community = lakeside
+    author = member_in(community)
+    one, two, three = (1..3).map { |count| memory_with(*(1..count).map { "Photo #{it}" }, community: community, author: author) }
+    sign_in(member_in(community))
+
+    photos_shown(community)
+
+    spans = [ one, two, three ].map { parsed_page.at_css("[data-gallery-memory='#{it.id}']")["data-gallery-columns"] }
+    expect(spans).to eq(%w[1 2 3])
   end
 
   it "includes photos on a reflection, except from someone the viewer blocked" do
@@ -142,14 +167,12 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     expect(parsed_page.text).to include(I18n.t("workspaces.galleries.show.empty"))
   end
 
-  it "is found from the bar, the tabs and Browse, by guests too" do
+  it "is found from the bar and the tabs, by guests too" do
     community = lakeside
     sign_in(member_in(community, :viewer))
 
     get workspace_path(community)
     expect(parsed_page.css("[data-community-nav] a, [data-community-tabs] a").count { it["href"] == workspace_gallery_path(community) }).to eq(2)
-    get workspace_browse_path(community)
-    expect(parsed_page.css("main a[href='#{workspace_gallery_path(community)}']").size).to eq(1)
     expect(get(workspace_gallery_path(community)).then { response.status }).to eq(200)
   end
 

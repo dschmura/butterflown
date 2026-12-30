@@ -43,6 +43,7 @@
   /* --- Borders --- */
   --color-border:        var(--neutral-200);
   --color-border-strong: var(--neutral-300);
+  --color-border-control: var(--neutral-500);  /* a field's edge: 3:1 on every ground (field_edges_spec) */
   --color-border-focus:  var(--primary-800);
 
   /* --- Toast (inverted overlay pill) --- */
@@ -123,6 +124,7 @@
   /* --- Borders --- */
   --color-border:        var(--neutral-700);
   --color-border-strong: var(--neutral-600);
+  --color-border-control: var(--neutral-500);
   --color-border-focus:  var(--primary-400);
 
   /* --- Toast --- */

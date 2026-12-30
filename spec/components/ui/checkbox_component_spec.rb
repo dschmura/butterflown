@@ -12,7 +12,7 @@ RSpec.describe UI::CheckboxComponent, type: :component do
   it "renders with AAA semantic tokens" do
     render_inline(described_class.new(label: "Accept terms", name: "terms"))
 
-    expect(page).to have_css("input.border-border-strong")
+    expect(page).to have_css("input.border-border-control")
     expect(page).to have_css("input.focus-ring")
     expect(page).to have_css('input.checked\\:bg-interactive')
   end

@@ -1,0 +1,68 @@
+<%# locals: (f:, memory:, workspace:, people:, sharing: false) -%>
+<%# Who will see the memory, beside its save button, and the dialog to change it in. memory_audience_controller.js writes
+    the line; without script the choices stand here instead. -%>
+<% someone_to_pick = people.any? || memory.visibility == "specific_people" %>
+<% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
+<% control = UI::FormBuilder::CHECKBOX_CLASSES %>
+<% hint = "ps-8 text-base leading-relaxed text-text-muted" %>
+<% labels = person_labels(people, workspace) %>
+<% faults = %i[visibility person_ids anonymous].flat_map { |attribute| memory.errors.full_messages_for(attribute) } + picked_people_errors(memory) %>
+<%= tag.div class: form_dialog_place_classes("min-w-0 basis-full lg:flex-1 lg:basis-0 noscript:basis-full"),
+      data: { controller: "modal", modal_open_value: sharing, modal_leave_transform_value: "translateY(1rem)" } do %>
+  <div class="flex items-center gap-3" data-memory-audience-target="seen" hidden>
+    <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/form:hidden" %>
+    <%= icon :eye, class: "hidden shrink-0 group-data-[shared=true]/form:block" %>
+    <p class="min-w-0 break-words text-base text-text-heading" data-memory-audience-target="line"></p>
+    <button type="button" class="<%= quiet_link_classes(class: "shrink-0") %>" aria-haspopup="dialog" data-action="modal#open memory-audience#opened"><%= t("workspaces.memories.form.change") %><span class="sr-only"> <%= t("workspaces.memories.form.change_audience_what") %></span></button>
+  </div>
+  <% if faults.any? %>
+    <p class="<%= UI::FormFieldComponent::ERROR_CLASSES %>" data-faults><%= faults.to_sentence %></p>
+  <% end %>
+  <%= render layout: "workspaces/memories/form_dialog", locals: { id: "memory-audience", title: t("workspaces.memories.form.audience_heading") } do %>
+    <div class="space-y-4" data-action="change->memory-audience#changed">
+      <fieldset class="space-y-3">
+        <legend class="sr-only"><%= t("workspaces.memories.form.visibility.legend") %></legend>
+        <% %w[only_me specific_people community].each do |audience| %>
+          <% unavailable = audience == "specific_people" && !someone_to_pick %>
+          <div>
+            <label class="<%= row %><%= " cursor-not-allowed" if unavailable %>">
+              <%= f.radio_button :visibility, audience, class: control, disabled: unavailable, autofocus: sharing && memory.visibility == audience, "aria-describedby": "memory_visibility_#{audience}_hint",
+                    data: { memory_audience_target: "choice" } %>
+              <span><%= t("workspaces.memories.form.visibility.#{audience}") %></span>
+            </label>
+            <p id="memory_visibility_<%= audience %>_hint" class="<%= hint %>"><%= people.none? && audience == "specific_people" ? t("workspaces.memories.form.no_people") : t("workspaces.memories.form.visibility.#{audience}_hint") %></p>
+            <% if audience == "specific_people" && people.none? && policy(Invitation).create? %>
+              <p class="ps-8">
+                <%= ui :link, t("workspaces.memories.form.invite_someone"), href: new_workspace_invitation_path(workspace), external: true, class: "inline-flex min-h-input items-center" %>
+              </p>
+            <% elsif audience == "specific_people" && people.any? %>
+              <div class="ms-2.5 mt-3 border-l-2 border-border ps-6" data-memory-audience-target="people">
+                <%= f.hidden_field :person_ids, multiple: true, value: "", id: nil %>
+                <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-people-filter" } do %>
+                  <%= f.collection_checkboxes :person_ids, people, :id, ->(person) { labels[person.id] }, include_hidden: false,
+                        label: t("workspaces.memories.form.people_legend") %>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </fieldset>
+      <div data-memory-audience-target="guests">
+        <%= f.checkbox :visible_to_guests, label: t("workspaces.memories.form.guests_label") %>
+      </div>
+      <% if workspace.anonymous_posting? %>
+        <%= tag.div class: "space-y-2", data: { memory_audience_target: "sharing", filled_in: ("" if memory.anonymous?) } do %>
+          <%= f.checkbox :anonymous, label: t("workspaces.memories.form.anonymous_label"), help: t("workspaces.memories.form.anonymous_hint") %>
+          <details class="ps-8">
+            <summary class="inline-flex min-h-input cursor-pointer items-center gap-2 text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded">
+              <%= t("workspaces.memories.form.anonymous_how") %>
+              <%= fold_chevron %>
+            </summary>
+            <p class="mt-1 max-w-prose text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.anonymous_promise") %></p>
+          </details>
+        <% end %>
+      <% end %>
+      <p class="sr-only" role="status" data-memory-audience-target="status"></p>
+    </div>
+  <% end %>
+<% end %>

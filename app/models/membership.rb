@@ -49,6 +49,13 @@ class Membership < ApplicationRecord
       .filter_by_status(status)
   }
 
+  # Those with a name, or a part of one, that starts with these words, by name. Names are encrypted, so they are read.
+  def self.named(query)
+    wanted = /(?<!\p{L})#{Regexp.escape(Memory::Search.plain(query))}/
+    includes(:user, :role).select { |membership| Memory::Search.plain(membership.user.full_name).match?(wanted) }
+      .sort_by { |membership| [ membership.user.full_name.downcase, membership.id ] }
+  end
+
   def change_role!(new_role)
     demoting_owner = owner? && !new_role.owner?
     transaction do

@@ -32,6 +32,8 @@ class MemoryPolicy < ApplicationPolicy
     (record.new_record? ? create? : update?) && membership.may_tag?
   end
 
+  def tag? = name_people?
+
   def destroy?
     (authored_by_current_member? && record.workspace.accepts_new_memories?) || deletable_from_exit_page? || clearing_a_removal_for_cause?
   end

@@ -19,7 +19,7 @@ RSpec.describe "Community reads are joining-gated" do
     "workspaces/joins_controller.rb" => "joins through a link; the community's pages gate what follows",
     "operations/workspaces_controller.rb" => "the operator's area, never a member's view",
     "onboarding/workspaces_controller.rb" => "creates the founder's own community, which has no joining steps",
-    "homes_controller.rb" => "My Butterflown: the member's own drafts and memories, and what needs them",
+    "homes_controller.rb" => "Your memories: the member's own drafts and memories, and what needs them",
     "mentions_controller.rb" => "gated: only communities whose joining steps are finished",
     "settings/mention_settings_controller.rb" => "the member's own mention setting and each community's name",
     "memory_photos/originals_controller.rb" => "a contributor's own originals only",

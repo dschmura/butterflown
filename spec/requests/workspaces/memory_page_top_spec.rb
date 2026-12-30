@@ -57,4 +57,16 @@ RSpec.describe "The top of a memory's page", type: :request, community_members: 
 
     expect(initials_in(parsed_page.at_css("[data-memory-who]"))).to eq(%w[AR OH])
   end
+
+  it "puts initials beside each comment, but not beside an anonymous author's own" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    memory = community_memory(community, author, anonymous: true)
+    [ author, person_in(community, "Ben", "Okafor") ].each { Comment.create!(commentable: memory, author: it, body: "I was there.") }
+    sign_in(member_in(community))
+
+    get workspace_memory_path(community, memory)
+
+    expect(initials_in(parsed_page.at_css("[data-memory-comments]"))).to eq(%w[BO])
+  end
 end

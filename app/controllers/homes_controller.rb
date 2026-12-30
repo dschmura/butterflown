@@ -1,4 +1,4 @@
-# My Butterflown: the signed-in home outside any community, with the person's own drafts and memories in
+# Your memories: the signed-in home outside any community, with the person's own drafts and memories in
 # every community they belong to, read through Memory.visible_to. See /docs/developer/screens.
 class HomesController < ApplicationController
   def show

@@ -11,7 +11,7 @@ RSpec.describe "Authenticated landing seam", type: :request do
   end
 
   describe "default destination after sign-in" do
-    it "lands on the fork's home, My Butterflown, when there is no saved return_to" do
+    it "lands on the fork's home, Your memories, when there is no saved return_to" do
       user = create(:user)
 
       sign_in_with_password(user)

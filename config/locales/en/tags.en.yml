@@ -13,7 +13,7 @@ en:
             tag_id:
               format: "%{message}"
               taken: "It already has that tag. Choose another."
-              too_many: "It has %{count} tags, as many as one memory or reflection holds. Take one off to add another."
+              too_many: "It has %{count} tags, as many as it can hold. Take one off to add another."
 
   workspaces:
     memories:
@@ -21,7 +21,7 @@ en:
         tag: "Tags"
       tag_list:
         on_memory: "Tags on this memory"
-        on_reflection: "Tags on %{credit}’s reflection"
+        on_reflection: "Tags on what %{credit} remembers"
         on_photo: "Tags on the photo “%{description}”"
         leads_to: "(memories with this tag)"
       tag_filter:
@@ -34,7 +34,7 @@ en:
         target:
           memory: "The memory"
           this_memory: "this memory"
-          reflection: "%{credit}’s reflection"
+          reflection: "What %{credit} remembers"
           photo: "The photo “%{description}”"
         index:
           title: "Tags on %{credit}’s memory, %{community}"

@@ -26,7 +26,7 @@ en:
         over_lede: "To add another, pick it in your memory and ask again."
         ready: "You can add your longer video"
         ready_lede: "One video, up to %{length} and %{size}, until %{date}."
-        share: "Share a memory"
+        share: "Add a memory"
         title: "Your longer video – %{community}"
         waiting: "You’ve asked the site admins"
         waiting_lede: "We’ll tell you when they answer. Until then you can save your memory without the video and add it later."

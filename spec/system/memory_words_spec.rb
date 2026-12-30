@@ -194,6 +194,8 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
 
     editor = words_editor(label)
+    expect(page).to have_no_text(editor_text("keys_hint"))
+    editor.find("[contenteditable]").click
     hint = find("##{editor[:id]}-keys")
     expect(hint).to have_text(editor_text("keys_hint"))
     expect(editor["aria-describedby"].split).to include(hint[:id])
@@ -205,6 +207,26 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     toolbar_button("bold").click
     expect(page).to have_css("lexxy-toolbar button[name='bold'][aria-pressed='true']")
     expect(toolbar_button("bold").style("background-color")["background-color"]).not_to eq(unpressed_fill)
+  end
+
+  it "closes a toolbar menu when anywhere else is pressed, and not when the menu is" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    menu = "lexxy-toolbar [role=menu][aria-label='Color highlight']"
+
+    [ "#memory_title", "[data-memory-row='who'] h3", "[data-memory-row='tags'] h3" ].each do |elsewhere|
+      toolbar_button("highlight").click
+      expect(page).to have_css(menu)
+      find(elsewhere).click
+      expect(page).to have_no_css(menu)
+    end
+
+    toolbar_button("highlight").click
+    page.execute_script("document.querySelector(#{menu.to_json}).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+    expect(page).to have_css(menu)
+    page.execute_script("document.querySelector('lexxy-editor [contenteditable]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+    expect(page).to have_no_css(menu)
   end
 
   it "presses and lets go of every format, and opens and closes the link dialog" do

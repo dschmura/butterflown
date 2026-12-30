@@ -43,6 +43,22 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     expect(comment_saying("Wrong place.")).to be_nil
   end
 
+  it "leaves comments out of what someone remembers until there is one, with one way to reply" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    reflection = memory.add_reflection(by: person_in(community, "Dev", "Mehta"), body: "I steered.")
+    theirs = -> { parsed_page.at_css("[data-reflection='#{reflection.id}']") }
+    sign_in(member_in(community))
+
+    get workspace_memory_path(community, memory)
+    expect(theirs.call.css("h4")).to be_empty
+    expect(theirs.call.css("summary").map { it.text.strip }.grep(/Reply/)).to eq([ "Reply to Dev Mehta" ])
+
+    Comment.create!(commentable: reflection, author: memory.author, body: "Yes.")
+    get workspace_memory_path(community, memory)
+    expect(theirs.call.at_css("h4").text).to eq(I18n.t("workspaces.memories.reflection_comments"))
+  end
+
   it "names every repeated action after its item, the visible words first" do
     community = lakeside
     author = member_in(community)
@@ -60,7 +76,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     names = parsed_page.css("[data-actions] summary, [data-actions] a, [data-actions] button").map { |node| node.text.squish }
     expect(names.select { |name| name.start_with?(I18n.t("workspaces.memories.actions.more")) }.uniq.size)
       .to eq(parsed_page.css("[data-actions] summary").size)
-    expect(names).to include("#{I18n.t('workspaces.memories.actions.comment')} on Dev Mehta’s reflection from #{date}")
+    expect(names).to include("#{I18n.t('workspaces.memories.actions.mention')} in what Dev Mehta remembers, from #{date}")
     expect(names.group_by(&:itself).values.map(&:size)).to all(eq(1))
   end
 
@@ -98,7 +114,6 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     sign_in(reader)
     get workspace_memory_path(community, memory)
     expect(parsed_page.at_css("form[action='#{workspace_memory_comments_path(community, memory)}']")).to be_nil
-    expect(parsed_page.at_css("a[href='#comment-on-memory']")).to be_nil
     expect(comment_saying("Sneaking in.")).to be_nil
   end
 

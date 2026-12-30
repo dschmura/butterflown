@@ -13,7 +13,7 @@
 <%# The applied filter, named. On this path nothing else can show it: there is
     no option list for a selected option to sit highlighted in. %>
 <% if @workspace %>
-  <div class="flex items-center justify-between gap-2 rounded-md border border-border-strong bg-transparent px-3 min-h-input">
+  <div class="flex items-center justify-between gap-2 rounded-md border border-border-control bg-transparent px-3 min-h-input">
     <span class="truncate text-sm text-text-body"><%= t("operations.activity_logs.index.filters.workspace_applied", name: @workspace.name) %></span>
     <%# _top like every other band control: clearing has to re-render this band,
         which a frame-local swap cannot do. %>

@@ -30,6 +30,18 @@ RSpec.describe "Lexxy editor chrome", type: :system do
     expect_aaa_in_both_themes
   end
 
+  it "sets the toolbar back from the words, on a strip of its own with softer icons" do
+    _user, workspace, project = sign_in_with_project
+
+    visit new_workspace_project_resource_path(workspace, project)
+    toolbar = find("lexxy-toolbar").style("background-color", "color")
+    editor = find("lexxy-editor").style("background-color", "color")
+
+    expect(toolbar["background-color"]).not_to eq(editor["background-color"])
+    expect(toolbar["color"]).not_to eq(editor["color"])
+    expect(find("lexxy-toolbar button[name=bold]").style("background-color", "color")).to eq("background-color" => "rgba(0, 0, 0, 0)", "color" => toolbar["color"])
+  end
+
   it "rings the whole editor, not the text inside it, when the text has focus" do
     _user, workspace, project = sign_in_with_project
 

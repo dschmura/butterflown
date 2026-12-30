@@ -12,7 +12,7 @@ RSpec.describe "Client landing via email verification", type: :request do
     expect(response).to redirect_to(clientside_projects_path)
   end
 
-  it "lands a member on My Butterflown" do
+  it "lands a member on Your memories" do
     user = create(:user, :unverified_email)
     sign_in(user)
     auth = user.authentications.email.first

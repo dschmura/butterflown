@@ -21,6 +21,24 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     memory
   end
 
+  it "asks in the page's strongest words, and labels the title as plainly as the rows beside it" do
+    writing
+    look = ->(element) { element.style("color", "font-size").values }
+    label = ->(key) { find("label", text: form_text(key), exact_text: true) }
+
+    expect(look.call(label.call("words_label")).first).to eq(look.call(find("h1")).first)
+    expect(look.call(label.call("title_label"))).to eq(look.call(find("[data-memory-row=who] h3")))
+  end
+
+  it "offers them right under the writing, before anything else to add" do
+    writing
+    top = ->(element) { element.rect["y"] }
+
+    places = [ words_editor(form_text("words_label")), find("[aria-labelledby=memory-stuck]"), find_button(form_text("add.button")) ].map(&top)
+
+    expect(places).to eq(places.sort)
+  end
+
   it "asks another question when one is pressed, and puts the cursor in the writing" do
     writing
     expect(offered).to eq(questions.first(3))
@@ -31,6 +49,20 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     expect(words_editor(questions.second)).to have_css("[contenteditable]:focus")
     expect(page.evaluate_script("document.activeElement.getAttribute('aria-label')")).to eq(questions.second)
     expect(offered).to eq([ form_text("words_label"), questions.first, questions.third ])
+  end
+
+  it "opens with the question Memories asked, offers the usual one, and asks the same after a refused save" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    asked = I18n.t("workspaces.memories.prompt.questions").second
+
+    visit new_workspace_memory_path(community, question: 1)
+    expect(words_editor(asked)).to be_visible
+    expect(offered).to eq([ form_text("words_label"), *questions.first(2) ])
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[role=alert]")
+    expect(words_editor(asked)).to be_visible
   end
 
   it "steps aside once something is written, and comes back when it is all taken out" do
@@ -124,6 +156,8 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     expect(page).to have_css("#memory_visibility_only_me:focus")
     expect_aaa_in_both_themes
     choose form_text("visibility.community")
+    click_button form_text("done")
+    expect(page).to have_css("[data-save-bar] button[aria-haspopup=dialog]:focus")
     click_button form_text("audience_line.save_community")
     expect(page).to have_text(I18n.t("workspaces.memories.update.saved"))
     expect(page).to have_no_link(I18n.t("workspaces.memories.side.share"))

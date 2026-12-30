@@ -130,7 +130,7 @@ RSpec.describe Memory::Reading, community_members: true do
 
     names = described_class.new(memory, viewer: author).named_on(resource)
 
-    expect(names).to contain_exactly(Memory::Credit.new(name: stayed.full_name, former_member: false),
+    expect(names).to contain_exactly(Memory::Credit.new(name: stayed.full_name, former_member: false, membership_id: membership_of(stayed, community).id),
       Memory::Credit.new(name: nil, former_member: true))
   end
 end

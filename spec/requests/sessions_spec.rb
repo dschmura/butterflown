@@ -42,7 +42,7 @@ RSpec.describe "Sessions", type: :request do
     end
 
     context "when the visitor is already signed in" do
-      it "redirects to My Butterflown with an already-signed-in notice" do
+      it "redirects to Your memories with an already-signed-in notice" do
         sign_in(create(:user))
 
         get new_session_path

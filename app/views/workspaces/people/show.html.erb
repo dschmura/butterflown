@@ -28,7 +28,7 @@
         <%= render "shared/empty_state", message: t(".empty", name: name) %>
       </div>
     <% else %>
-      <ol role="list" class="mt-6 space-y-6">
+      <ol role="list" class="mt-6 grid gap-6 sm:grid-cols-2">
         <% @feed.entries.each do |entry| %>
           <li><%= render "workspaces/memories/card", entry: entry, workspace: @workspace %></li>
         <% end %>

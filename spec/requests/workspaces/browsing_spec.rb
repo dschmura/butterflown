@@ -80,7 +80,7 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
     end
   end
 
-  describe "the Browse page" do
+  describe "the search page's tags" do
     it "lists the community's tags the viewer knows, by name, each leading to its memories, and none they don't" do
       community = lakeside
       author = member_in(community)
@@ -90,10 +90,10 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       tagged_memory(community, author, "Ana's move", visibility: "only_me")
       sign_in(viewer)
 
-      get workspace_browse_path(community)
+      get workspace_search_path(community)
 
       expect(response).to have_http_status(:ok)
-      expect(parsed_page.css("[data-browse-tag] [data-tag-name]").map(&:text)).to eq([ "Boathouse", "Winter Fair" ])
+      expect(parsed_page.css("[data-search-tag] [data-tag-name]").map(&:text)).to eq([ "Boathouse", "Winter Fair" ])
       expect(parsed_page.text).not_to include("Ana's move")
     end
 
@@ -105,12 +105,12 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       tagged_memory(community, author, "Boathouse")
       sign_in(viewer)
 
-      get workspace_browse_path(community)
+      get workspace_search_path(community)
 
-      expect(parsed_page.css("[data-browse-tag] [data-tag-name]").map(&:text)).to eq([ "Boathouse" ])
+      expect(parsed_page.css("[data-search-tag] [data-tag-name]").map(&:text)).to eq([ "Boathouse" ])
     end
 
-    it "offers a guest the tags on what was opened to them, and no people" do
+    it "offers a guest the tags on what was opened to them, and none of the rest" do
       community = lakeside
       author = member_in(community)
       guest = member_in(community, :viewer)
@@ -118,10 +118,35 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       tagged_memory(community, author, "Boathouse")
       sign_in(guest)
 
-      get workspace_browse_path(community)
+      get workspace_search_path(community)
 
-      expect(parsed_page.css("[data-browse-tag] [data-tag-name]").map(&:text)).to eq([ "Harbor Day" ])
-      expect(parsed_page.at_css("a[href='#{workspace_people_path(community)}']")).to be_nil
+      expect(parsed_page.css("[data-search-tag] [data-tag-name]").map(&:text)).to eq([ "Harbor Day" ])
+    end
+
+    it "keeps the most used in sight and folds the others away, each by name" do
+      stub_const("Workspaces::SearchesController::TAGS_IN_SIGHT", 2)
+      community = lakeside
+      author = member_in(community)
+      { "Winter Fair" => 2, "Boathouse" => 2, "Prom" => 1, "Harbor Day" => 1 }.each { |name, times| times.times { tagged_memory(community, author, name) } }
+      sign_in(author)
+
+      get workspace_search_path(community)
+
+      folded = parsed_page.css("[data-search-tags] details [data-tag-name]").map(&:text)
+      expect(folded).to eq([ "Harbor Day", "Prom" ])
+      expect(parsed_page.css("[data-search-tag] [data-tag-name]").map(&:text) - folded).to eq([ "Boathouse", "Winter Fair" ])
+      expect(parsed_page.at_css("[data-search-tags] summary").text.squish).to eq(I18n.t("workspaces.searches.show.more_tags", count: 2))
+    end
+
+    it "stays above what a search found" do
+      community = lakeside
+      author = member_in(community)
+      tagged_memory(community, author, "Boathouse")
+      sign_in(author)
+
+      get workspace_search_path(community, q: "boathouse")
+
+      expect(parsed_page.css("[data-search-tag], #search-results-heading").map(&:name)).to eq(%w[li h2])
     end
 
     it "asks the database the same number of questions for many tags as for one" do
@@ -129,10 +154,10 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       author = member_in(community)
       tagged_memory(community, author, "Boathouse")
       sign_in(author)
-      one = selects_for(workspace_browse_path(community))
+      one = selects_for(workspace_search_path(community))
       %w[Prom 1998 Harbor\ Day].each { |name| tagged_memory(community, author, name) }
 
-      expect(selects_for(workspace_browse_path(community))).to eq(one)
+      expect(selects_for(workspace_search_path(community))).to eq(one)
     end
   end
 
@@ -151,8 +176,53 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       expect(response).to have_http_status(:ok)
       expect(memories_listed).to eq([ found.id ])
       heading = parsed_page.at_css("#search-results-heading")
-      expect([ heading.text.squish, heading["tabindex"], heading.key?("autofocus") ])
-        .to eq([ I18n.t("workspaces.searches.show.found", count: 1, query: "regatta"), "-1", true ])
+      expect([ heading.text.squish, heading["tabindex"], heading.key?("autofocus") ]).to eq([ "1 memory with “regatta”", "-1", true ])
+    end
+
+    it "shows each with when and where, its title, its picture and the words that matched, marked", :photos do
+      community = lakeside
+      memory = carnival(community, person_in(community, "Ana", "Ruiz"), body: "The snow lion had a <b>real</b> scarf.")
+      photo = photo_on(memory, by: memory.author, alt_text: "The lion")
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "SNOW")
+
+      row = parsed_page.at_css("[data-memory-card='#{memory.id}']")
+      expect(row.at_css("h3").text.squish).to eq("Winter Carnival from Ana Ruiz")
+      expect(row.at_css("[data-memory-when-where]").text.squish).to include("Winter 1987", "The pond")
+      expect(%w[src alt].map { |name| row.at_css("img")[name] }).to eq([ memory_photo_path(photo, size: "small"), "The lion" ])
+      expect(row.at_css("[data-search-line]").text.squish).to eq("The snow lion had a <b>real</b> scarf.")
+      expect(row.css("mark").map(&:text)).to eq([ "snow" ])
+    end
+
+    it "says when the words are someone else's or a photo's, and shows the opening ones when the title matched" do
+      community = lakeside
+      author = member_in(community)
+      memory = carnival(community, author, body: "It froze early.")
+      memory.add_reflection(by: member_in(community), body: "We lost a skate.")
+      sign_in(member_in(community))
+      line = ->(query) { get(workspace_search_path(community, q: query)) && parsed_page.at_css("[data-search-line]").text.squish }
+
+      expect(line.call("skate")).to eq("How others remember it: We lost a skate.")
+      expect(line.call("carnival")).to eq("It froze early.")
+    end
+
+    it "keeps what a content warning covers off the page, though it matched" do
+      community = lakeside
+      author = member_in(community)
+      warned = carnival(community, author, body: "The ice gave way.")
+      warned.resources.first.update!(content_warning: "An accident")
+      beside = community_memory(community, author, body: "Dinner.")
+      beside.add_reflection(by: member_in(community), body: "The ice again.").update!(content_warning: "An accident")
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "ice")
+
+      expect(memories_listed).to eq([ beside.id, warned.id ])
+      rows = parsed_page.css("[data-memory-card]").map(&:text)
+      expect(rows.join).not_to match(/gave way|again|Winter Carnival|1987/)
+      expect(rows.first).to include("Dinner.")
+      expect(rows.last).to include(I18n.t("workspaces.memories.content_warning", label: "An accident"))
     end
 
     it "finds an anonymous memory by its words without its author's name, and never by that name" do
@@ -168,6 +238,64 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
 
       expect(by_words).to eq([ [ anonymous.id ], false ])
       expect(memories_listed).to be_empty
+    end
+
+    it "leads a member to the page of someone whose name matches, and never to what they shared without it" do
+      community = lakeside
+      cleo = person_in(community, "Cléo", "Marsh", arrived_year: 1985, left_year: 1989)
+      person_in(community, "Tomas", "Cleaver")
+      community_memory(community, cleo, body: "The regatta.", anonymous: true)
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "cleo")
+
+      people = parsed_page.css("[data-found-person]")
+      expect(people.css("span:not([data-initials])").map(&:text)).to eq([ "Cléo Marsh", "Here 1985 to 1989" ])
+      expect(people.at_css("a")["href"]).to eq(workspace_person_path(community, membership_of(cleo, community)))
+      expect(memories_listed).to be_empty
+      expect(parsed_page.css("[autofocus]").map { it.text.squish }).to eq([ "People (1 with “cleo” in their name)" ])
+    end
+
+    it "matches a name from the start of a part of it, and shows a few with the way to everyone" do
+      stub_const("Workspaces::SearchesController::PEOPLE_SHOWN", 2)
+      community = lakeside
+      [ %w[Ana Snowden], %w[Snow Lee], %w[Ben Snow], %w[Dee Winsnow] ].each { |name| person_in(community, *name) }
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "snow")
+
+      expect(parsed_page.css("[data-found-person] a > span:not([data-initials])").map(&:text)).to eq([ "Ana Snowden", "Ben Snow" ])
+      expect(parsed_page.at_css("[data-found-people]").css("a").last["href"]).to eq(workspace_people_path(community))
+    end
+
+    it "starts a part of a name after a space, a hyphen or an apostrophe, and nowhere else" do
+      community = lakeside
+      [ %w[Anne-Marie Holt], [ "Cleo", "O’Neil" ], %w[Rosemarie Winsnow], %w[Oneida Snow] ].each { |name| person_in(community, *name) }
+      sign_in(member_in(community))
+      people = lambda do |query|
+        get workspace_search_path(community, q: query)
+        parsed_page.css("[data-found-person] a > span:not([data-initials])").map(&:text)
+      end
+
+      expect(people.call("marie")).to eq([ "Anne-Marie Holt" ])
+      expect(people.call("o'neil")).to eq([ "Cleo O’Neil" ])
+      expect(people.call("neil")).to eq([ "Cleo O’Neil" ])
+      expect(people.call("snow")).to eq([ "Oneida Snow" ])
+    end
+
+    it "finds no one for a guest, nor anyone who left or is in another community" do
+      community = lakeside
+      person_in(community, "Cleo", "Marsh").then { membership_of(it, community).update_columns(discarded_at: Time.current) }
+      person_in(lakeside(name: "Harbor Camp"), "Cleo", "Park")
+      shown = lambda do |user|
+        sign_in(user)
+        get workspace_search_path(community, q: "cleo")
+        parsed_page.css("[data-found-people]").size
+      end
+
+      expect(shown.call(member_in(community))).to eq(0)
+      person_in(community, "Cleo", "Lind")
+      expect([ shown.call(member_in(community)), shown.call(member_in(community, :viewer)) ]).to eq([ 1, 0 ])
     end
 
     it "asks for a longer search than one letter, as a status, and says when nothing matched" do
@@ -195,8 +323,9 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       get workspace_search_path(community, q: "regatta")
 
       expect(answered.uniq).to eq([ 200 ])
-      expect(response).to redirect_to(workspace_browse_path(community))
+      expect(response).to redirect_to(workspace_search_path(community))
       expect(flash[:alert]).to eq(I18n.t("workspaces.searches.show.rate_limited"))
+      expect(get(workspace_search_path(community))).to eq(200)
     end
 
     it "asks the database the same number of questions for many matches as for one, reflections by others among them" do
@@ -211,15 +340,26 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
         memory.resources.create!(kind: "written_reflection", contributor: member_in(community), body: "The regatta, again.")
       end
 
+      person_in(community, "Regatta", "Jones")
+
       expect(selects_for(workspace_search_path(community, q: "regatta"))).to eq(one)
     end
   end
 
   describe "who is answered how" do
+    it "sends the address Browse had to the search page" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      get "/workspaces/#{community.slug}/browse"
+
+      expect(response).to redirect_to(workspace_search_path(community))
+    end
+
     it "answers someone not in the community as for a community that isn't there, and asks someone signed out to sign in" do
       community = lakeside
       outsider = member_in(lakeside(name: "Harbor Camp"))
-      paths = [ workspace_browse_path(community), workspace_search_path(community, q: "regatta"), workspace_path(community, tag: 1) ]
+      paths = [ workspace_search_path(community), workspace_search_path(community, q: "regatta"), workspace_path(community, tag: 1) ]
       signed_out = paths.map { |path| get(path) && response.location }
       sign_in(outsider)
 
@@ -245,7 +385,7 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       community.archive!
       sign_in(author)
 
-      statuses = [ workspace_browse_path(community), workspace_search_path(community, q: "regatta"),
+      statuses = [ workspace_search_path(community), workspace_search_path(community, q: "regatta"),
                    workspace_path(community, tag: tag_named(community, "Boathouse").id) ].map { |path| get(path) && response.status }
 
       expect(statuses).to eq([ 200, 200, 200 ])

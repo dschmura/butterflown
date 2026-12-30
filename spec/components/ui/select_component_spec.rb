@@ -14,7 +14,7 @@ RSpec.describe UI::SelectComponent, type: :component do
   it "renders with AAA semantic tokens" do
     render_inline(described_class.new(options: %w[A B]))
 
-    expect(page).to have_css("select.border-border-strong")
+    expect(page).to have_css("select.border-border-control")
     expect(page).to have_css("select.focus-ring")
   end
 

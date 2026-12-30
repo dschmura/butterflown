@@ -61,7 +61,7 @@ en:
         lede: "When someone in %{community} mentions you in a memory, you choose what happens. This choice is for this community only."
         legend: "When someone mentions you"
         approve: "Approve my mentions"
-        approve_hint: "Your name stays hidden until you approve it. Mentions waiting for you show on My %{app_name}, and you can say no."
+        approve_hint: "Your name stays hidden until you approve it. Mentions waiting for you show on Your memories, and you can say no."
         okay: "Okay appearing"
         okay_hint: "Your name shows as soon as you’re mentioned. You can still take it off later."
         notes:

@@ -62,9 +62,9 @@ RSpec.describe "Sharing after a private save", type: :request, community_members
 
     open = [ { share: true }, {} ].map do |params|
       get edit_workspace_memory_path(community, memory, **params)
-      parsed_page.at_css("#memory-audience").key?("open")
+      parsed_page.at_css("[data-controller=modal]:has(> #memory-audience)")["data-modal-open-value"]
     end
 
-    expect(open).to eq([ true, false ])
+    expect(open).to eq(%w[true false])
   end
 end

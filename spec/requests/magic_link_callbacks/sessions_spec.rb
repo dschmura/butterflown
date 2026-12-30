@@ -153,7 +153,7 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
 
         post magic_link_callback_session_path(token)
 
-        expect(response).to redirect_to(home_path) # authenticated_home_path for a member: My Butterflown
+        expect(response).to redirect_to(home_path) # authenticated_home_path for a member: Your memories
         expect(flash[:alert]).to be_blank
         expect(flash[:notice]).to eq(I18n.t("authentication.already_signed_in"))
       end
@@ -167,7 +167,7 @@ RSpec.describe "Magic Link Callback Sessions", type: :request do
 
         post magic_link_callback_session_path(token)
 
-        expect(response).to redirect_to(home_path) # authenticated_home_path for a member: My Butterflown
+        expect(response).to redirect_to(home_path) # authenticated_home_path for a member: Your memories
       end
 
       # A superseded link was never redeemed, so it is not a replay: the signed-in owner

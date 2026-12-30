@@ -2,23 +2,19 @@
 # allows. Labels and hints are plain words from the code of conduct. See /docs/developer/screens.
 module TakingPartHelper
   # `parts` are the author's resources as the viewer sees them (Memory::Reading#author_parts).
-  # Folded, its tags are out of sight, so Tags leads to their own page.
   def memory_actions(memory, reflecting:, parts:, folded: false)
     workspace = memory.workspace
     direct = []
-    if reflecting.persisted?
-      direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on } if part_policy(reflecting.words, ReflectionPolicy).update?
-    elsif may_reflect?(reflecting)
-      direct << { label: t("workspaces.memories.actions.reflect"), href: new_workspace_memory_reflection_path(workspace, memory), about: :on }
+    if reflecting.persisted? && part_policy(reflecting.words, ReflectionPolicy).update?
+      direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on }
     end
-    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory-body", about: :on, field: true } if may_comment_on?(memory)
     if part_policy(workspace.draft_memory(by: Current.user)).create?
       direct << { label: t("workspaces.memories.actions.follow"), href: new_workspace_memory_path(workspace, follows: memory.id) }
     end
-    if parts.any? && may_mention_in?(memory, parts.first)
+    # The side column asks for a name and opens the tags, but a memory folded behind a block has none.
+    if folded && parts.any? && may_mention_in?(memory, parts.first)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory), about: :in }
     end
-    # Its own panel opens the tags, but a memory folded behind a block has none.
     if folded && may_tag?(memory)
       direct << { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, memory), about: :on }
     end
@@ -35,7 +31,6 @@ module TakingPartHelper
   def reflection_actions(reflection, memory)
     workspace = memory.workspace
     direct = []
-    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-reflection-#{reflection.id}-body", about: :on, field: true } if may_comment_on?(reflection)
     if may_mention_in?(memory, reflection)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory, part: reflection.id), about: :in }
     end
@@ -72,13 +67,7 @@ module TakingPartHelper
     t("workspaces.memories.actions.item.#{kind}", credit: credit_label(record.credit), date: l(viewer_day(record.created_at), format: :long))
   end
 
-  # Asked by the action row and by the composer; answered once per item on the page.
-  def may_comment_on?(commentable)
-    @may_comment ||= {}
-    @may_comment.fetch([ commentable.class.name, commentable.id ]) do
-      @may_comment[[ commentable.class.name, commentable.id ]] = part_policy(Comment.new(commentable: commentable, author: Current.user)).create?
-    end
-  end
+  def may_comment_on?(commentable) = part_policy(Comment.new(commentable: commentable, author: Current.user)).create?
 
   # Policies as Pundit builds them, sharing the viewer's membership, found once for the page.
   # Whether they may mention people in this memory; the same for each part they can see, so asked once a page.

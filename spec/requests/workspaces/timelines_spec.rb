@@ -15,7 +15,34 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
   # Each year offered, with its count.
   def years_offered = parsed_page.css("[data-timeline-years] a").to_h { |link| link.css("> span:not(.sr-only)").map { it.children.first.text.strip } }
 
-  it "shows a year's memories in the order they happened, the vaguest first, opening at the first year" do
+  it "opens at the year with the most the viewer can see, the earliest of those that tie" do
+    community = lakeside
+    author = member_in(community)
+    %w[1984 1987 1987 1995 1995].each { happened(community, author, it) }
+    3.times { private_memory(community, author).update!(happened: "2001") }
+    sign_in(member_in(community))
+
+    shown(community)
+
+    expect(parsed_page.at_css("[data-timeline-year]")["data-timeline-year"]).to eq("1987")
+  end
+
+  it "tells apart the memories of one person that have no title or words, by when they happened or were added", :photos do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    bare = ->(happened) do
+      community.post_memory(author: ana, visibility: "community", happened: happened, resources: [ { kind: "photo", photo: jpeg_upload, alt_text: "The dock" } ]).tap(&:save!)
+    end
+    [ "1987-02", "1987-06-14" ].each { bare.call(it) }
+    travel_to(Time.zone.local(2026, 6, 15, 12)) { bare.call(nil) }
+    sign_in(member_in(community))
+    names = ->(year) { get(workspace_timeline_path(community, year: year)).then { parsed_page.css("[data-memory-card] h3 a").map { it.text.squish } } }
+
+    expect(names.call(1987)).to eq([ "Ana Ruiz, February 1987", "Ana Ruiz, June 14, 1987" ])
+    expect(names.call(Workspaces::TimelinesController::UNDATED)).to eq([ "Ana Ruiz, June 15, 2026" ])
+  end
+
+  it "shows a year's memories in the order they happened, the vaguest first" do
     community = lakeside
     author = member_in(community)
     winter, may, year, day, summer = %w[1987-24 1987-05 1987~ 1987-02-14 1987-22].map { happened(community, author, it) }
@@ -74,9 +101,10 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     %w[1984 1987 1995].each { happened(community, author, it) }
     community_memory(community, author)
     sign_in(member_in(community))
-    neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a").map { it.text.strip } }
+    neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a > span:not([aria-hidden])").map { it.text.strip } }
 
     expect(neighbours.call("1984")).to eq([ "Later: 1987" ])
+    expect(parsed_page.at_css("h2#timeline-year-heading + nav")).to be_present
     expect(neighbours.call("1990")).to eq([ "Earlier: 1987", "Later: 1995" ])
     expect(neighbours.call("undated")).to eq([ "Earlier: 1995" ])
   end
@@ -98,41 +126,25 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
   end
 
-  it "leads each with when it happened, and goes by its title, its words or who shared it" do
+  it "shows each on the feed's card, with when it happened and who shared it, but not the day it was added" do
     community = lakeside
     author = person_in(community, "Ana", "Ruiz")
     titled = carnival(community, author, body: "The pond froze early.")
     untitled = happened(community, author, "1987-05", body: "We rowed before breakfast.")
     sign_in(member_in(community))
+    cards = -> { [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']").text.squish } }
+    today = I18n.l(Date.current, format: :long)
+    get workspace_path(community)
+    expect(cards.call).to all(include(today))
 
     shown(community)
 
-    rows = [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']") }
-    expect(rows.map { it.at_css("h3 a > span").children.first.text.strip }).to eq([ "Winter Carnival", "We rowed before breakfast." ])
-    expect(rows.first.text.squish).to include("Winter 1987", "The pond froze early.", "Ana Ruiz")
-    expect(rows.map { it.at_css("h3 a")["href"] }).to eq([ titled, untitled ].map { workspace_memory_path(community, it) })
+    expect(cards.call.first).to include("Winter 1987", "Winter Carnival from Ana Ruiz", "The pond froze early.")
+    expect(cards.call.last).to include("May 1987", "Ana Ruiz, “We rowed before breakfast.”")
+    expect(cards.call.join).not_to include(today)
   end
 
-  it "tells a screen reader when each happened and who shared it, once, or when it was shared if it has no date" do
-    community = lakeside
-    author = person_in(community, "Ana", "Ruiz")
-    happened(community, author, "1987-02-14", title: "First night")
-    happened(community, author, "1987-03").resources.where(kind: "written_reflection").destroy_all
-    happened(community, author, "1987-04").resources.first.update!(content_warning: "An accident")
-    community_memory(community, author, title: "Dinner")
-    today = I18n.l(Date.current, format: :long)
-    sign_in(member_in(community))
-    names = ->(year) { shown(community, year: year); parsed_page.css("h3 a").map { it.text.squish } }
-
-    expect(names.call("1987")).to eq([
-      "First night, February 14, 1987, shared by Ana Ruiz",
-      "A memory from Ana Ruiz, March 1987",
-      "Content warning: An accident, shared by Ana Ruiz, #{today}"
-    ])
-    expect(names.call("undated")).to eq([ "Dinner, shared by Ana Ruiz, #{today}" ])
-  end
-
-  it "keeps what a content warning covers off the row, its date and title too" do
+  it "keeps what a content warning covers off the card, its date and title too" do
     community = lakeside
     memory = carnival(community, member_in(community), body: "The pond froze early.")
     memory.resources.first.update!(content_warning: "An accident")
@@ -140,14 +152,14 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     shown(community)
 
-    row = parsed_page.at_css("[data-memory-card='#{memory.id}']").text
-    expect(row).to include("An accident")
-    expect(row).not_to include("Winter Carnival")
-    expect(row).not_to include("Winter 1987")
-    expect(row).not_to include("froze")
+    card = parsed_page.at_css("[data-memory-card='#{memory.id}']").text
+    expect(card).to include("An accident")
+    expect(card).not_to include("Winter Carnival")
+    expect(card).not_to include("Winter 1987")
+    expect(card).not_to include("froze")
   end
 
-  it "says which are the viewer's own drafts, and never that they are shared" do
+  it "says which are the viewer's own drafts" do
     community = lakeside
     author = member_in(community)
     private_memory(community, author).update!(happened: "1987")
@@ -156,7 +168,6 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     shown(community)
     expect(parsed_page.at_css("[data-memory-card]").text).to include(I18n.t("workspaces.memories.audience.only_me"))
-    expect(parsed_page.at_css("[data-memory-card]").text).not_to include("shared by")
 
     shown(community, year: "1988")
     expect(parsed_page.at_css("[data-memory-card]").text).not_to include(I18n.t("workspaces.memories.audience.only_me"))
@@ -175,7 +186,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(parsed_page.css("a[href='#{address(community, 1987)}']").map { it.text.strip }).to include(I18n.t("workspaces.timelines.show.first_page"))
   end
 
-  it "says when there is nothing, and opens at the first year when asked for what isn't one" do
+  it "says when there is nothing, and opens as if no year were asked for when it isn't one" do
     community = lakeside
     sign_in(member_in(community))
     expect(shown(community)).to be_empty
@@ -187,13 +198,11 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(shown(community, year: [ "1995" ])).to eq([ memory.id ])
   end
 
-  it "is found from the feed and from Browse, and closed to anyone outside the community" do
+  it "is found from the feed, and closed to anyone outside the community" do
     community = lakeside
     sign_in(member_in(community))
-    [ workspace_path(community), workspace_browse_path(community) ].each do |page|
-      get page
-      expect(parsed_page.css("a[href='#{workspace_timeline_path(community)}']")).to be_present
-    end
+    get workspace_path(community)
+    expect(parsed_page.css("a[href='#{workspace_timeline_path(community)}']")).to be_present
 
     sign_in(create(:user))
     get workspace_timeline_path(community)

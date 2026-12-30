@@ -12,16 +12,16 @@ module UI
            "has-[[data-slot=input-group-control]_:focus-visible]:outline-offset-2 " \
            "has-[[data-slot=input-group-control]_:focus-visible]:outline-interactive-focus"
 
-    NORMAL = "border-border-strong bg-surface-raised text-text-heading"
+    NORMAL = "border-border-control bg-surface-raised text-text-heading"
     ERROR = "border-2 border-danger bg-danger-surface text-danger"
     # The border and fill fade as input's do. The added text keeps its contrast; the control fades itself.
-    DISABLED = "cursor-not-allowed border-border-strong/50 bg-surface-raised/50 forced-colors:border-[GrayText]"
+    DISABLED = "cursor-not-allowed border-border-control/50 bg-surface-raised/50 forced-colors:border-[GrayText]"
 
     # The control's own state, for one marked invalid by hand or disabled by a fieldset.
     CONTROL_ERROR = "has-[[aria-invalid=true]]:border-2 has-[[aria-invalid=true]]:border-danger " \
                     "has-[[aria-invalid=true]]:bg-danger-surface has-[[aria-invalid=true]]:text-danger"
     CONTROL_DISABLED = "has-[[data-slot=input-group-control]>:disabled]:cursor-not-allowed " \
-                       "has-[[data-slot=input-group-control]>:disabled]:border-border-strong/50 " \
+                       "has-[[data-slot=input-group-control]>:disabled]:border-border-control/50 " \
                        "has-[[data-slot=input-group-control]>:disabled]:bg-surface-raised/50 " \
                        "forced-colors:has-[[data-slot=input-group-control]>:disabled]:border-[GrayText]"
 

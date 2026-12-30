@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Where signing in lands", type: :request, community_members: true do
-  it "lands a member on My Butterflown" do
+  it "lands a member on Your memories" do
     member = member_in(lakeside)
 
     post session_path, params: { email_address: member.email_address, password: "SecureP@ssw0rd123!" }

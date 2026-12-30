@@ -17,7 +17,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       viewer = member_in(community)
       older = memory_by(author, community: community, body: "The lake froze over that winter.")
       newer = memory_by(author, community: community, body: "Ms. Okafor read to us on the dock.")
-      memory_by(author, community: community, body: "A draft nobody else sees.", visibility: "only_me")
+      memory_by(author, community: community, body: "A draft nobody else sees.", visibility: "specific_people", person_ids: [ member_in(community).id ])
       elsewhere = lakeside
       memory_by(member_in(elsewhere), community: elsewhere, body: "Somewhere else entirely.")
       older.update_columns(created_at: 2.days.ago)
@@ -31,15 +31,57 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(response.body).not_to include("Somewhere else entirely.")
     end
 
-    it "shows the author their own drafts" do
+    it "leads with the newest memory that has a picture to show, and keeps the rest in order" do
+      community = lakeside
+      author = member_in(community)
+      older = memory_by(author, community: community, body: "The dock.").tap { |memory| photo_on(memory, by: author) }
+      pictured = memory_by(author, community: community, body: "The bell.").tap { |memory| photo_on(memory, by: author) }
+      warned = memory_by(author, community: community, body: "The dorms.").tap { |memory| photo_on(memory, by: author, content_warning: "Bullying") }
+      newest = memory_by(author, community: community, body: "Words alone.")
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      expect(cards).to eq([ pictured.id, newest.id, warned.id, older.id ])
+      expect(Nokogiri::HTML(response.body).css("[data-memory-card] img").map { |picture| picture["loading"] }).to eq(%w[eager lazy])
+    end
+
+    it "leaves out what the author hasn't shared yet, and counts it beside the way to it" do
       community = lakeside
       author = member_in(community)
       memory_by(author, community: community, body: "Only I can read this yet.", visibility: "only_me")
+      memory_by(author, community: lakeside(slug: "another-lake"), body: "Kept in another community.", visibility: "only_me")
       sign_in(author)
 
       get workspace_path(community)
 
-      expect(response.body).to include("Only I can read this yet.")
+      expect(response.body).not_to include("Only I can read this yet.")
+      expect(Nokogiri::HTML(response.body).at_css("main a[href='#{home_path}']").text.squish)
+        .to eq(I18n.t("workspaces.memories.index.mine_unshared", count: 1))
+    end
+
+    it "keeps the way to their own memories when everything of theirs is shared" do
+      community = lakeside
+      author = member_in(community)
+      memory_by(author, community: community, body: "Shared with everyone.")
+      memory_by(member_in(community), community: community, body: "Someone else's draft.", visibility: "only_me")
+      sign_in(author)
+
+      get workspace_path(community)
+
+      expect(Nokogiri::HTML(response.body).at_css("main a[href='#{home_path}']").text.squish).to eq(I18n.t("workspaces.memories.index.mine"))
+    end
+
+    it "finds the author's own unshared memory by its tag" do
+      community = lakeside
+      author = member_in(community)
+      draft = memory_by(author, community: community, body: "Only I can read this yet.", visibility: "only_me")
+      tagging = draft.tag_with("crew", by: author)
+      sign_in(author)
+
+      get workspace_path(community, tag: tagging.tag_id)
+
+      expect(cards).to eq([ draft.id ])
     end
 
     it "leaves out what the viewer hid for themselves" do
@@ -99,6 +141,49 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(page.at_css("[data-memory-card='#{busy.id}'] [data-memory-counts]").text)
         .to eq([ I18n.t("workspaces.memories.counts.reflections", count: 1), I18n.t("workspaces.memories.counts.comments", count: 2) ].join(", "))
       expect(page.at_css("[data-memory-card='#{quiet.id}'] [data-memory-counts]")).to be_nil
+    end
+
+    it "asks a question with a way to write about it, and one main button for adding a memory" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      page = Nokogiri::HTML(response.body)
+      link = page.at_css("main aside a[href^='#{new_workspace_memory_path(community)}?question=']")
+      expect(link.text.squish).to eq(I18n.t("workspaces.memories.prompt.write"))
+      question = page.at_css("##{link["aria-describedby"]}").text.squish
+      expect(I18n.t("workspaces.memories.prompt.questions")).to include(question)
+      get link["href"]
+      expect(Nokogiri::HTML(response.body).css("form label").map { |label| label.text.squish }).to include(question)
+      expect(page.css("main .btn-primary")).to be_empty
+    end
+
+    it "asks its usual question when the address carries no question of ours" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      [ "99", "-1", "Send me your password", { a: 1 } ].each do |question|
+        get new_workspace_memory_path(community, question: question)
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("form label").map { |label| label.text.squish }).to include(I18n.t("workspaces.memories.form.words_label"))
+        expect(page.at_css("input[name=question]")).to be_nil
+      end
+    end
+
+    it "says how many photos a memory has when its card shows only one of them" do
+      community = lakeside
+      author = member_in(community)
+      several = memory_by(author, community: community, body: "Three from that day.").tap { |memory| 3.times { photo_on(memory, by: author) } }
+      single = memory_by(author, community: community, body: "Just the one.").tap { |memory| photo_on(memory, by: author) }
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("[data-memory-card='#{several.id}'] [data-photo-count]").text).to eq(I18n.t("workspaces.memories.counts.photos", count: 3))
+      expect(page.at_css("[data-memory-card='#{single.id}'] [data-photo-count]")).to be_nil
     end
 
     it "names its link by what it shows first, then who and when, and any content warning" do
@@ -300,7 +385,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(page_text).to include(I18n.t("memories.credit.anonymous"))
       expect(response.body).not_to include("Zephyrine", "Quillfeather", author.email_address)
       page = Nokogiri::HTML(response.body)
-      expect(page.css("a").map { |link| link["href"].to_s }.grep(%r{/users/})).to be_empty
+      expect(page.css("a").map { |link| link["href"].to_s }.grep(%r{/users/|/people/})).to be_empty
       expect(page.css("[data-user-id='#{author.id}'], [data-avatar], img[alt*='Zephyrine']")).to be_empty
       expect(page_text).not_to match(/\bZQ\b/)
     end

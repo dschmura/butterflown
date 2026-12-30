@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "My Butterflown", type: :request, community_members: true do
+RSpec.describe "Your memories", type: :request, community_members: true do
   def posted(community, author, body, visibility: "only_me", **attrs)
     community.post_memory(author: author, resources: [ { kind: "written_reflection", body: body } ], visibility: visibility, **attrs).tap(&:save!)
   end

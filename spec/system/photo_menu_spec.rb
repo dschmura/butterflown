@@ -34,7 +34,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
-    wide = -> { page.evaluate_script("[...document.querySelectorAll('[data-memory-photo]')].map((photo) => photo.offsetWidth > photo.parentElement.offsetWidth / 2)") }
+    wide = -> { page.evaluate_script("[...document.querySelectorAll('[data-memory-photo]')].map((photo) => photo.offsetWidth > photo.parentElement.offsetWidth / 3)") }
 
     from_the_menu_of(3, "use_cover")
 
@@ -83,8 +83,6 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     from_the_menu_of(1, "remove_one")
     expect(page).to have_text("#{step_text("removed_one")} #{step_text("removed_stay")}")
     expect(page).to have_button(undo_removing, focused: true)
-    # Where the page was left, a link stands half under the header and is measured as small.
-    page.scroll_to(:top)
     expect_aaa_in_both_themes
     all("[data-photo-face]").last.click
     click_button step_text("remove_one")

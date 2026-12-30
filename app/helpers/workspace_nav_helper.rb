@@ -65,7 +65,7 @@ module WorkspaceNavHelper
   end
 
   # The bar's search box, but not beside a page's own.
-  def community_search_box? = %w[workspaces/browses workspaces/searches].exclude?(controller.controller_path)
+  def community_search_box? = controller.controller_path != "workspaces/searches"
 
   def may_share_a_memory?
     return @may_share_a_memory if defined?(@may_share_a_memory)

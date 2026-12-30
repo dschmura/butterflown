@@ -6,7 +6,7 @@ module UI
   # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class ComboboxComponent < ApplicationComponent
     # `focus-ring` is the AAA offset outline (never a clipped box-shadow ring).
-    INPUT = "flex w-full rounded-md border border-border-strong bg-transparent px-3 py-2 text-sm shadow-xs " \
+    INPUT = "flex w-full rounded-md border border-border-control bg-transparent px-3 py-2 text-sm shadow-xs " \
             "text-text-body placeholder:text-text-muted focus-ring"
     # Placement is CSS anchor positioning: `position: fixed` (containing block = the
     # viewport) tethered to the field via `anchor-name`/`position-anchor`, which is what

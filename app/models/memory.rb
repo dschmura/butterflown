@@ -14,6 +14,7 @@ class Memory < ApplicationRecord
   include SeenThrough
   include Linking
   include WhoWasThere
+  include TaggedByItsAuthor
 
   # Every comment under the memory or under a reflection on it; the reflections' own go first, with them.
   has_many :comments, dependent: :destroy

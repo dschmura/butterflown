@@ -48,11 +48,39 @@ module MemoryWordsHelpers
     find("[data-memory-form-target='picker']", visible: :all).set(paths)
   end
 
-  # Who sees a memory sits behind the line at the top of its form.
+  def form_row(name) = find("[data-memory-row='#{name}']")
+
+  # Once it has finished opening, so what is measured in it holds still.
+  def opened_form_dialog(id)
+    dialog = find("##{id}[open]")
+    panel = dialog.find("[data-modal-target='panel'][style*='transform: scale(1)']")
+    panel.evaluate_async_script("Promise.all(this.getAnimations().map((animation) => animation.finished)).then(arguments[0], arguments[0])")
+    dialog
+  end
+
+  # What someone chooses in a dialog, given back to the form with "Done".
+  def in_form_row(name)
+    form_row(name).find("button[aria-haspopup=dialog]").click
+    dialog = opened_form_dialog("memory-#{name}-dialog")
+    yield dialog
+    dialog.click_button form_text("done")
+    expect(page).to have_no_css("#memory-#{name}-dialog[open]")
+  end
+
+  # Behind "Change" beside the save button; anything more to say about that audience is said in the block.
   def choose_audience(audience)
-    panel = find("#memory-audience")
-    panel.find("summary", match: :first).click unless panel[:open]
-    choose I18n.t("workspaces.memories.form.visibility.#{audience}")
+    in_the_audience do |dialog|
+      dialog.choose form_text("visibility.#{audience}")
+      yield dialog if block_given?
+    end
+  end
+
+  def in_the_audience
+    click_button "#{form_text('change')} #{form_text('change_audience_what')}"
+    dialog = opened_form_dialog("memory-audience")
+    yield dialog
+    dialog.click_button form_text("done")
+    expect(page).to have_no_css("#memory-audience[open]")
   end
 end
 

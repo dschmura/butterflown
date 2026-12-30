@@ -1,0 +1,21 @@
+<%# locals: (f:, memory:) -%>
+<%# Words to tick and one line for any other. Each word goes with a "0" when unticked, so only what was shown is taken off. -%>
+<%= render layout: "workspaces/memories/form_row", locals: { name: "tags", heading: t("workspaces.memories.form.tags.heading"), add: t("workspaces.memories.form.tags.add"),
+      faults: memory.errors.full_messages_for(:tag_others) } do %>
+  <div class="space-y-6">
+    <% if memory.tags_offered.any? %>
+      <fieldset>
+        <legend class="text-base font-medium text-text-heading"><%= t("workspaces.memories.form.tags.legend") %></legend>
+        <% memory.tags_offered.each do |tag| %>
+          <label class="<%= UI::FormBuilder::CHECKBOX_ROW_CLASSES %>">
+            <%= hidden_field_tag "memory[tag_marks][#{tag.id}]", "0", id: nil, autocomplete: "off" %>
+            <%= check_box_tag "memory[tag_marks][#{tag.id}]", memory.tag_mark(tag), memory.tag_marked?(tag), id: "memory_tag_marks_#{tag.id}", class: UI::FormBuilder::CHECKBOX_CLASSES %>
+            <span class="min-w-0 wrap-anywhere"><%= tag.name %></span>
+          </label>
+        <% end %>
+      </fieldset>
+    <% end %>
+    <%= f.text_field :tag_others, label: memory.tags_offered.any? ? t("workspaces.memories.form.tags.others_label") : t("workspaces.memories.form.tags.label"),
+          help: t("workspaces.memories.form.tags.hint"), autocomplete: "off", data: { form_draft_content: "" } %>
+  </div>
+<% end %>

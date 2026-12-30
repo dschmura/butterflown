@@ -31,8 +31,6 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     end
     expect(page).to have_text(I18n.t("workspaces.memories.comments.create.posted"))
     expect(page).to have_text("I remember the splash.")
-    # Where the page was left, a link stands half under the header and is measured as small.
-    page.scroll_to(:top)
     expect_aaa_in_both_themes
   end
 
@@ -71,20 +69,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     expect(page).to have_text("Not for me.")
   end
 
-  it "moves focus into the composer from its Comment link" do
-    community = lakeside
-    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
-    memory = community_memory(community, author)
-
-    sign_in_via_form(member_in(community))
-    visit workspace_memory_path(community, memory)
-
-    within("[data-actions='memory-#{memory.id}']") { click_link actions("comment") }
-
-    expect(page).to have_css("#comment-on-memory-body:focus-within")
-  end
-
-  it "asks before hiding a whole memory, and brings it back from My Butterflown" do
+  it "asks before hiding a whole memory, and brings it back from Your memories" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     memory = community_memory(community, author)
@@ -108,7 +93,7 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     expect(page).to have_text("The regatta.")
   end
 
-  it "asks the author to remove something, and the author answers from My Butterflown without learning who asked" do
+  it "asks the author to remove something, and the author answers from Your memories without learning who asked" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     memory = community_memory(community, author)

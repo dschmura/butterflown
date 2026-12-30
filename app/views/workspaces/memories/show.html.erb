@@ -89,6 +89,12 @@
     <% reflecting = Memory::Reflecting.new(memory: memory, writer: Current.user) %>
     <%= render "workspaces/memories/actions", id: "memory-#{memory.id}", item: item_name(memory),
           **memory_actions(memory, reflecting: reflecting, parts: @reading.author_parts, folded: folded) %>
+    <% if may_reflect?(reflecting) %>
+      <div class="mt-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg bg-interactive-subtle p-5" data-remember-too>
+        <p class="font-serif text-xl text-text-heading"><%= t(".remember_too") %></p>
+        <%= link_to t("workspaces.memories.actions.reflect"), new_workspace_memory_reflection_path(@workspace, memory), class: "btn-primary" %>
+      </div>
+    <% end %>
   </article>
 
   <% unless folded %>
@@ -108,38 +114,30 @@
       <% if removable.any? %>
         <p class="mt-1 max-w-prose text-sm text-text-body"><%= t(".remove_link_hint") %></p>
       <% end %>
-      <ol role="list" class="mt-6 space-y-6 border-s border-border ps-4">
+      <ol role="list" class="mt-6 grid gap-6 sm:grid-cols-2">
         <% related.each do |entry| %>
           <% footer = if (link_id = removable[entry.memory.id])
                render "workspaces/memories/remove_link", memory: memory, link_id: link_id, entry: entry
              end %>
           <li data-related-memory="<%= entry.memory.id %>">
-            <%= render "workspaces/memories/card", entry: entry, workspace: @workspace, plain: true, footer: footer %>
+            <%= render "workspaces/memories/card", entry: entry, workspace: @workspace, footer: footer %>
           </li>
         <% end %>
       </ol>
     </section>
   <% end %>
 
+  <% reflections = @reading.reflections %>
+  <% if reflections.any? %>
   <section class="mt-12" aria-labelledby="reflections-heading">
     <h2 id="reflections-heading" class="font-serif text-2xl text-text-heading"><%= t(".reflections") %></h2>
-    <% reflections = @reading.reflections %>
-    <% if reflections.any? %>
-      <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".reflections_lede") %></p>
-      <ol role="list" class="mt-6 space-y-8">
-        <% reflections.each do |reflection| %>
-          <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user, comment: @comment %></li>
-        <% end %>
-      </ol>
-    <% else %>
-      <div class="mt-2 flex flex-wrap items-center gap-x-2 text-base text-text-body" data-no-reflections>
-        <p><%= t(".no_reflections") %></p>
-        <% if may_reflect?(reflecting) %>
-          <%= link_to t(".add_reflection"), new_workspace_memory_reflection_path(@workspace, memory), class: quiet_link_classes %>
-        <% end %>
-      </div>
-    <% end %>
+    <ol role="list" class="mt-6 space-y-8">
+      <% reflections.each do |reflection| %>
+        <li><%= render "workspaces/memories/reflection", reflection: reflection, reading: @reading, viewer: Current.user, comment: @comment %></li>
+      <% end %>
+    </ol>
   </section>
+  <% end %>
 
   <section class="mt-12" aria-labelledby="comments-heading" data-memory-comments>
     <%= tag.h2 t(".comments"), id: "comments-heading", class: "scroll-mt-24 font-serif text-2xl text-text-heading rounded-md focus-ring",

@@ -20,14 +20,14 @@ RSpec.describe Memory, "described by its author", :photos, type: :model, communi
     community = lakeside
     memory = carnival(community, member_in(community))
 
-    memory.update!(moment_attributes: { precision: "month", month: "5", year: "1997" })
+    memory.update!(moment_attributes: { part: "5", year: "1997" })
     expect(memory.reload.happened).to eq("1997-05")
 
-    expect(memory.update(moment_attributes: { precision: "year", year: "97" })).to be(false)
+    expect(memory.update(moment_attributes: { year: "97" })).to be(false)
     expect(memory.errors).to be_added("moment.year", :not_a_year)
     expect(memory.reload.moment.to_s).to eq("May 1997")
 
-    memory.update!(title: " ", place: "", moment_attributes: { precision: "year", year: "" })
+    memory.update!(title: " ", place: "", moment_attributes: { year: "" })
     expect(memory.reload).to have_attributes(title: nil, happened: nil, place: nil)
   end
 
@@ -36,13 +36,13 @@ RSpec.describe Memory, "described by its author", :photos, type: :model, communi
     memory = carnival(community, member_in(community))
     expect(memory.reload.happened_year).to eq(1987)
 
-    memory.update!(moment_attributes: { precision: "day", day: "1997-05-02" })
+    memory.update!(moment_attributes: { year: "1997", part: "5", day: "2" })
     expect(memory.reload.happened_year).to eq(1997)
 
-    memory.update!(moment_attributes: { precision: "year", year: "1995", around: "1" })
+    memory.update!(moment_attributes: { year: "1995", around: "1" })
     expect(memory.reload.happened_year).to eq(1995)
 
-    memory.update!(moment_attributes: { precision: "year", year: "" })
+    memory.update!(moment_attributes: { year: "" })
     expect(memory.reload.happened_year).to be_nil
   end
 

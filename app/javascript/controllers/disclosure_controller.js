@@ -23,6 +23,12 @@ export default class extends Controller {
     this.dismiss()
   }
 
+  // For one that lies over the page, where what is focused next could be under it. Pressing what can't be focused, as
+  // a label can't, gives the focus to what the disclosure is in.
+  left({ relatedTarget }) {
+    if (relatedTarget && !this.element.contains(relatedTarget) && !relatedTarget.contains(this.element)) this.element.open = false
+  }
+
   // A Cancel inside the disclosure: closes it and puts focus back on what opened it.
   dismiss() {
     this.element.open = false

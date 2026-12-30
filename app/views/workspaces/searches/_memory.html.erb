@@ -1,0 +1,27 @@
+<%# locals: (entry:, workspace:, query:, line: nil) -%>
+<%# The heading comes first in the markup and its date above it on the screen, so headings read in order. %>
+<% memory = entry.memory %>
+<% title = entry.description&.title unless entry.warning %>
+<% photo = entry.photo unless entry.warning %>
+<article class="relative flex gap-4 rounded-lg border border-border bg-surface-raised p-3 has-[h3_a:hover]:border-interactive"
+         data-memory-card="<%= memory.id %>" aria-labelledby="found-memory-<%= memory.id %>">
+  <div class="flex min-w-0 flex-1 flex-col justify-center wrap-anywhere">
+    <h3 class="order-2 font-serif text-xl leading-snug font-semibold text-text-heading">
+      <%= link_to workspace_memory_path(workspace, memory), class: "rounded-md focus-ring after:absolute after:inset-0" do %>
+        <span><span id="found-memory-<%= memory.id %>"><%= title || credit_label(memory.credit) %></span><span class="sr-only"><%= memory_card_context(entry, title: title, added: false) %></span></span>
+      <% end %>
+    </h3>
+    <% if entry.warning %>
+      <p class="order-3 text-base text-text-body" data-content-warning><%= t("workspaces.memories.content_warning", label: entry.warning) %></p>
+    <% else %>
+      <%= render "workspaces/memories/when_where", description: entry.description, class: "order-1 text-sm" %>
+      <% if line || entry.words %>
+        <p class="order-3 text-base text-text-body" data-search-line><%= line ? found_line(line, query) : words_excerpt(entry.words, length: 160) %></p>
+      <% end %>
+    <% end %>
+    <div class="order-4 text-sm empty:hidden"><%= render "workspaces/memories/audience", memory: memory %></div>
+  </div>
+  <% if photo %>
+    <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), loading: "lazy", class: "order-first size-21 shrink-0 rounded-md bg-surface-sunken object-cover" %>
+  <% end %>
+</article>

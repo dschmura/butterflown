@@ -1,29 +1,5 @@
 en:
   workspaces:
-    browses:
-      show:
-        title: "Browse %{community}"
-        heading: "Browse and search"
-        lede: "Find memories by their words, by a tag, or by the people in them. You only ever find what someone chose to share with you."
-        search_heading: "Search"
-        tags_heading: "Tags"
-        tags_lede: "Years, places, events and topics people have tagged memories with. Choose one to see its memories."
-        no_tags: "No tags on anything you can see yet."
-        gallery_heading: "Gallery"
-        gallery_lede: "Everyone’s photos, videos, sound and PDFs together, each with the memory it’s in."
-        gallery_link: "Open the gallery"
-        timeline_heading: "Timeline"
-        timeline_lede: "Memories in the order they happened, a year at a time."
-        timeline_link: "Open the timeline"
-        people_heading: "People"
-        people_lede: "Everyone here, and the memories each of them shared or is named in."
-        people_link: "See everyone"
-      tag_filter:
-        label: "Find a tag"
-        hint: "Type part of the word. The list shows only the tags that match."
-        shown_one: "1 tag shown"
-        shown_other: "__COUNT__ tags shown"
-        empty: "No tag like that. Clear the search to see them all, or search the memories’ words above."
     galleries:
       tag_filter:
         label: "Find a tag"
@@ -50,6 +26,7 @@ en:
         person: "Person"
         person_hint: "Memories they shared, and ones that name them."
         anyone: "Anyone"
+        years: "Years"
         when: "When it happened"
         when_hint: "Memories with no date aren’t shown when you choose a year."
         from: "From"
@@ -69,7 +46,6 @@ en:
         heading: "Gallery"
         lede: "The photos, videos, sound and PDFs in the memories you can see, newest memory first. Choose one to open its memory. Anything with a content warning is only on its memory’s page."
         empty: "Nothing to show yet. When someone shares a memory with a photo, a video, sound or a PDF, it will appear here."
-        open: "Open this memory"
         open_context: ": %{memory}, shared %{date}"
         all_items:
           one: "See it"
@@ -88,11 +64,9 @@ en:
         none_on_page: "There’s nothing on this page of the list."
         first_page: "Go to the first page"
         none_undated: "Every memory you can see has a date."
-        shared_by: "shared by %{credit}"
-        warned: "Content warning: %{label}"
         neighbours_label: "Earlier and later years"
-        earlier: "Earlier: %{year}"
-        later: "Later: %{year}"
+        earlier_html: "<span class=\"sr-only\">Earlier: </span>%{year}"
+        later_html: "<span class=\"sr-only\">Later: </span>%{year}"
         memories:
           one: "memory"
           other: "memories"
@@ -111,20 +85,42 @@ en:
     searches:
       form:
         label: "Search memories"
-        hint: "Words from a memory, a reflection, a photo’s caption or description, or a tag. Names aren’t searched."
         submit: "Search"
       show:
         title: "Search %{community}"
         title_with_query: "“%{query}”, search %{community}"
         heading: "Search"
-        lede: "Searching finds only memories you can see."
+        lede: "Type words from a memory, from what others remember of it or from a photo’s caption, or choose a tag. You only ever find what you can already see."
+        names: "A name finds that person’s page, never what they shared."
+        names_not_searched: "Names aren’t searched."
+        people: "People"
+        people_with:
+          one: "(1 with “%{query}” in their name)"
+          other: "(%{count} with “%{query}” in their name)"
+        everyone: "See everyone"
+        tags: "Tags"
+        more_tags:
+          one: "1 more tag"
+          other: "%{count} more tags"
         results: "Results"
         found:
-          one: "1 memory with “%{query}”"
-          other: "%{count} memories with “%{query}”"
+          one: "1 memory"
+          other: "%{count} memories"
+        with_query: "with “%{query}”"
         none: "No memories you can see have “%{query}” in them."
         too_short:
           one: "Type at least %{count} letter to search."
           other: "Type at least %{count} letters to search."
-        stopped_early: "These are the newest matches. Older memories may match too: add a word to narrow it, or choose a tag on Browse."
+        stopped_early: "These are the newest matches. Older memories may match too: add a word to narrow it, or choose a tag."
         rate_limited: "That’s a lot of searches at once. Wait a minute, then search again."
+      memory:
+        from:
+          reflection: "How others remember it:"
+          photo: "A photo:"
+          tag: "Tagged:"
+      tag_filter:
+        label: "Find a tag"
+        hint: "Type part of the word. The list shows only the tags that match."
+        shown_one: "1 tag shown"
+        shown_other: "__COUNT__ tags shown"
+        empty: "No tag like that among these. Clear the box to see them all."

@@ -15,7 +15,7 @@ RSpec.describe "A community's top bar", type: :request, community_members: true,
     get workspace_path(community)
 
     expect(pages_in_bar).to eq(%w[Memories Timeline Gallery People])
-    expect(parsed_page.css("header a").map { it["href"] }).to include(new_workspace_memory_path(community), workspace_browse_path(community))
+    expect(parsed_page.css("header a").map { it["href"] }).to include(new_workspace_memory_path(community), workspace_search_path(community))
     expect(parsed_page.css("aside[aria-label='#{I18n.t("workspaces.sidebar.aria_label")}']")).to be_empty
   end
 
@@ -43,7 +43,7 @@ RSpec.describe "A community's top bar", type: :request, community_members: true,
     get workspace_memory_path(community, memory)
     expect(current_in_bar).to eq([ %w[Memories true] ])
 
-    get workspace_browse_path(community)
+    get workspace_search_path(community)
     expect(current_in_bar).to be_empty
   end
 

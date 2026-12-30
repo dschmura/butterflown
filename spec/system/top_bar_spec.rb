@@ -22,9 +22,9 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     visit workspace_path(community)
 
     ends = "document.querySelector('[data-community-nav] ul').getBoundingClientRect().right"
-    starts = "document.querySelector('header a[href$=\"/browse\"]').getBoundingClientRect().left"
+    starts = "document.querySelector('header a[href$=\"/search\"]').getBoundingClientRect().left"
     expect(page.evaluate_script("#{ends} <= #{starts}")).to be(true)
-    expect(page).to have_link("Share a memory", href: new_workspace_memory_path(community), minimum: 2)
+    expect(page).to have_link("Add a memory", href: new_workspace_memory_path(community))
     expect_aaa_in_both_themes
 
     cdp_resize(1000, 700)
@@ -40,7 +40,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     dismiss_cookie_banner
 
     tabs = all("[data-community-tabs] a").map { |link| link.text.strip }
-    expect(tabs).to eq([ "Memories", "Timeline", "Share a memory\nShare", "Gallery", "People" ])
+    expect(tabs).to eq([ "Memories", "Timeline", "Add a memory\nAdd", "Gallery", "People" ])
     expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
     expect(page.evaluate_script("Math.round(document.querySelector('[data-community-tabs]').getBoundingClientRect().bottom) === innerHeight")).to be(true)
     expect_aaa_in_both_themes(include: "[data-community-tabs]")
@@ -65,7 +65,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
 
     cdp_resize(390, 844)
 
-    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_browse_path(community), workspace_search_path(community) ].each do |path|
+    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_search_path(community) ].each do |path|
       visit path
       expect(page).to have_css("[data-community-tabs]")
       expect(page).to have_css("main h1")
@@ -73,7 +73,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     end
   end
 
-  it "gives way to the save bar while someone writes on a phone, and leaves a very short screen to the page" do
+  it "gives way to the save bar while someone writes, and leaves a very short screen to the page" do
     community = lakeside
     sign_in_via_form(member_in(community))
     cdp_resize(390, 780)
@@ -81,7 +81,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_css("[data-save-bar]")
     expect(page).to have_no_css("[data-community-tabs]")
     cdp_resize(800, 780)
-    expect(page).to have_css("[data-community-tabs]")
+    expect(page).to have_no_css("[data-community-tabs]")
 
     cdp_resize(390, 780)
     visit workspace_path(community)
@@ -109,11 +109,13 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_css("#search-results-heading", text: "pond")
     expect(page).to have_field("Search memories", with: "pond", count: 1)
 
+    visit workspace_path(community)
+    expect(page).to have_css("main a", text: "Find by tag")
     cdp_resize(1439, 800)
     visit workspace_path(community)
     expect(page).to have_no_css("[data-community-search]")
-    expect(page).to have_css("header a", text: "Browse and search")
-    expect(page).to have_no_css("main a", text: "Browse and search")
+    expect(page).to have_css("header a", text: "Search")
+    expect(page).to have_no_css("main a", text: "Find by tag")
   end
 
   it "leads the keyboard straight to the tabs, and marks the current one without colour" do

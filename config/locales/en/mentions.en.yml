@@ -24,7 +24,7 @@ en:
         description: "A mention is a question: when someone mentions you in a memory, they’re asking you to be part of it. Choose how that works for you in each community."
         none: "You’re not in any communities yet."
         approve: "Approve my mentions"
-        approve_hint: "Your name stays hidden until you approve it. Mentions waiting for you show on My %{app_name}, and you can say no."
+        approve_hint: "Your name stays hidden until you approve it. Mentions waiting for you show on Your memories, and you can say no."
         okay: "Okay appearing"
         okay_hint: "Your name shows as soon as you’re mentioned. You can still take it off later."
         photo_note: "Either way, you can take your name off any mention later. A mention never hides a photo: to have one taken down, ask its author or the admins to remove it."
@@ -38,7 +38,7 @@ en:
     part:
       hidden: "Something you hid for yourself"
       photo: "Photo: %{alt}"
-      reflection: "%{credit}’s reflection: %{words}"
+      reflection: "What %{credit} remembers: %{words}"
     index:
       title: "Your mentions"
       heading: "Your mentions"
@@ -80,7 +80,7 @@ en:
   workspaces:
     memories:
       actions:
-        mention: "Mention someone"
+        mention: "Name someone who was there"
         about:
           in: " in %{item}"
       people_filter:
@@ -93,7 +93,7 @@ en:
         part:
           words: "The words"
           photo: "Photo: %{alt}"
-          reflection: "%{credit}’s reflection"
+          reflection: "What %{credit} remembers"
         index:
           title: "People in %{credit}’s memory, %{community}"
           heading: "People in this memory"
@@ -110,7 +110,7 @@ en:
           remove_who: "the mention of %{name} on %{item}"
           back: "Back to the memory"
           form:
-            heading: "Mention someone"
+            heading: "Name someone who was there"
             part_legend: "Which part are they in?"
             people_legend: "Who is it?"
             people_hint_author: "Anyone in the community. Someone who can’t see this memory yet will be able to once you mention them; you’ll be asked first."

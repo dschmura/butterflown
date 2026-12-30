@@ -7,7 +7,7 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     end
   end
 
-  it "mentions someone found by name, and the person approves it from My Butterflown" do
+  it "mentions someone found by name, and the person approves it from Your memories" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     memory = community_memory(community, author, body: "The spring regatta, in the rain.")
@@ -91,17 +91,18 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     more_members(8, community:)
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
-    choose_audience "specific_people"
-    check "Ben Lund"
+    choose_audience("specific_people") do
+      check "Ben Lund"
 
-    fill_in I18n.t("workspaces.memories.people_filter.label"), with: "park"
-    expect(page).to have_field("Cleo Park", type: "checkbox")
-    expect(page).to have_no_field("Ben Lund", type: "checkbox")
-    fill_in I18n.t("workspaces.memories.people_filter.label"), with: "nobody"
-    expect(page).to have_text(I18n.t("workspaces.memories.people_filter.empty"))
-    expect_aaa_in_both_themes
-    fill_in I18n.t("workspaces.memories.people_filter.label"), with: ""
+      fill_in I18n.t("workspaces.memories.people_filter.label"), with: "park"
+      expect(page).to have_field("Cleo Park", type: "checkbox")
+      expect(page).to have_no_field("Ben Lund", type: "checkbox")
+      fill_in I18n.t("workspaces.memories.people_filter.label"), with: "nobody"
+      expect(page).to have_text(I18n.t("workspaces.memories.people_filter.empty"))
+      expect_aaa_in_both_themes
+      fill_in I18n.t("workspaces.memories.people_filter.label"), with: ""
 
-    expect(page).to have_checked_field("Ben Lund")
+      expect(page).to have_checked_field("Ben Lund")
+    end
   end
 end

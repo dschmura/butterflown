@@ -8,7 +8,7 @@ module UI
     BASE   = "block w-full rounded-md border px-3 py-2 placeholder:text-text-muted " \
              "disabled:cursor-not-allowed disabled:opacity-50 " \
              "focus-ring min-h-input"
-    NORMAL = "border-border-strong bg-surface-raised text-text-heading"
+    NORMAL = "border-border-control bg-surface-raised text-text-heading"
     ERROR  = "border-2 border-danger bg-danger-surface text-danger"
 
     # First-class accessibility/form params so the component is usable standalone

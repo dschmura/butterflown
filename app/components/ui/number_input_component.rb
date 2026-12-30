@@ -8,7 +8,7 @@ module UI
     # `min-h-input` (44px) replaces the old fixed `h-9` (36px)
     # so the control meets the AAA 2.5.5 target-size floor and aligns with sibling
     # form fields. All colors are AAA semantic tokens — no raw Tailwind palette.
-    BASE = "block w-full min-w-0 rounded-md border border-border-strong bg-transparent px-3 py-1 text-base shadow-xs " \
+    BASE = "block w-full min-w-0 rounded-md border border-border-control bg-transparent px-3 py-1 text-base shadow-xs " \
            "min-h-input " \
            "transition-[color,box-shadow] outline-none " \
            "placeholder:text-text-muted " \

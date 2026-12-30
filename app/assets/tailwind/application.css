@@ -42,6 +42,7 @@
   /* Borders */
   --color-border: var(--color-border);
   --color-border-strong: var(--color-border-strong);
+  --color-border-control: var(--color-border-control);
   --color-border-focus: var(--color-border-focus);
 
   /* Chrome (header bar) */
@@ -389,6 +390,36 @@ figure.attachment:has([data-video-facts]) {
   }
 }
 
+/* A field like any other, so its edge is a field's. */
+lexxy-editor {
+  border-color: var(--color-border-control);
+}
+
+/* Lexxy's own fields: a link's address, a code block's language, a picture's description. */
+lexxy-toolbar input,
+lexxy-code-language-picker select,
+.lexxy-alternative-text-dialog textarea {
+  --lexxy-color-ink-lighter: var(--color-border-control);
+}
+
+/* The toolbar stands back from the words: a tinted strip with softer icons, so the space to write in is the brightest part. */
+lexxy-toolbar {
+  background-color: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  border-start-start-radius: calc(var(--lexxy-radius) + 1px);
+  border-start-end-radius: calc(var(--lexxy-radius) + 1px);
+}
+
+:where(lexxy-toolbar) .lexxy-editor__toolbar-button {
+  background-color: transparent;
+}
+
+@media (any-hover: hover) {
+  lexxy-toolbar .lexxy-editor__toolbar-button:not([data-dropdown-panel] *, [aria-disabled="true"], [aria-pressed="true"], [aria-expanded="true"]):hover {
+    background-color: var(--color-surface-raised);
+  }
+}
+
 /* Focus lands on the contenteditable inside the host; ring the whole field as focus-ring does. */
 lexxy-editor:has(.lexxy-editor__content:focus) {
   outline: 2px solid var(--color-interactive-focus);
@@ -425,14 +456,20 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     }
   }
 
-  /* On a phone a form's save bar is held there instead: more room for it, and no tabs. */
-  @media (width < 40rem) {
-    html:has([data-save-bar]) {
-      scroll-padding-block-end: 9rem;
-    }
+  /* A form's save bar is held there instead: more room for it, and no tabs. */
+  html:has([data-save-bar]) {
+    --toast-card-bottom: 6rem;
+    scroll-padding-block-end: 6rem;
+  }
 
-    html:has([data-save-bar]) [data-community-tabs] {
-      display: none;
+  html:has([data-save-bar]) [data-community-tabs] {
+    display: none;
+  }
+
+  @media (width < 64rem) {
+    html:has([data-save-bar]) {
+      --toast-card-bottom: 11rem;
+      scroll-padding-block-end: 11rem;
     }
   }
 
@@ -622,7 +659,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   /* .form-input: flat field for inline/chrome controls. */
   .form-input {
     @apply px-3 py-2 rounded-md cursor-pointer;
-    @apply bg-surface-raised text-text-body border border-border-strong;
+    @apply bg-surface-raised text-text-body border border-border-control;
     @apply focus-ring;
     min-height: var(--form-input-height);
   }

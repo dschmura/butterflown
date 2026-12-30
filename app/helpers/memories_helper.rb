@@ -10,6 +10,11 @@ module MemoriesHelper
     credit.former_member? ? t("memories.credit.former_member_named", name: credit.name) : credit.name
   end
 
+  # A question asked on Memories, by its place in the list. An address can carry any number, or none.
+  def prompt_question(number)
+    t("workspaces.memories.prompt.questions")[number.to_i] if number.to_s.match?(/\A\d{1,2}\z/)
+  end
+
   # Initials, never the person's picture: a Gravatar's address holds a hash of their email. See /docs/developer/screens.
   def credit_initials(credit, class: nil)
     ui :avatar, fallback: credit.initials, size: :sm, class: binding.local_variable_get(:class), data: { initials: "" } if credit.initials
@@ -35,10 +40,13 @@ module MemoriesHelper
     ids.index(photo.id).to_i + 1
   end
 
-  # After what a feed card's link shows: who and when, any content warning, or the opening words of one with no title.
-  def memory_card_context(entry, title:)
-    date = l(viewer_day(entry.memory.created_at), format: :long)
-    who_and_when = title ? t("workspaces.memories.read_context", credit: credit_label(entry.memory.credit), date: date) : ", #{date}"
+  # After what a card's link shows: who, any content warning, or the opening words of one with no title. The day it was
+  # added too if the card says so; a day of some kind when nothing else tells it from its author's others.
+  def memory_card_context(entry, title:, added:)
+    who = t("workspaces.memories.read_context", credit: credit_label(entry.memory.credit)) if title
+    happened = entry.description&.happened unless entry.warning
+    dated = added || (title.nil? && (entry.warning || entry.words.nil?))
+    who_and_when = "#{who}#{", #{(happened unless added) || l(viewer_day(entry.memory.created_at), format: :long)}" if dated}"
     return who_and_when + t("workspaces.memories.read_warning", label: entry.warning) if entry.warning
     return who_and_when if title || entry.words.nil?
 
@@ -82,11 +90,7 @@ module MemoriesHelper
     own = memory.errors.reject { |error| error.attribute.to_s.start_with?("resources.", "own_resources.", "accesses.") }.map do |error|
       { message: error.full_message, href: memory_error_anchor(error.attribute, people) }
     end
-    # A named person's error is a whole sentence of its own, about the person rather than a field.
-    accesses = memory.respond_to?(:accesses) ? memory.accesses : []
-    named = accesses.flat_map { |access| access.errors.map(&:message) }.uniq.map do |message|
-      { message: message, href: memory_error_anchor(:person_ids, people) }
-    end
+    named = picked_people_errors(memory).map { |message| { message: message, href: memory_error_anchor(:person_ids, people) } }
     parts = indexed_parts.flat_map do |part, index, number|
       part.errors.map do |error|
         message = number ? t("workspaces.memories.form.photo_error", number: number, message: error.full_message) : error.full_message
@@ -94,6 +98,40 @@ module MemoriesHelper
       end
     end
     own + named + parts
+  end
+
+  # A picked person's error is a whole sentence of its own, about the person rather than a field.
+  def picked_people_errors(memory)
+    accesses = memory.respond_to?(:accesses) ? memory.accesses : []
+    accesses.flat_map { |access| access.errors.map(&:message) }.uniq
+  end
+
+  # Held at the foot of the window from edge to edge: the border image paints outside the column without widening
+  # the page. Let go on a phone while something else in the form is typed in or tabbed to, on a very short window, and while one photo is open.
+  SAVE_BAR = "sticky noscript:static bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 bg-surface-raised py-3 " \
+    "[border-image:linear-gradient(to_bottom,var(--color-border)_1px,var(--color-surface-raised)_1px)_fill_0//0_100vw] " \
+    "[@media(height<30rem)]:static group-has-[[data-mode=one]]/form:hidden! " \
+    "max-sm:group-has-[:focus-visible:not([data-save-bar]_*)]/form:static".freeze
+
+  def save_bar_classes(...) = token_list(SAVE_BAR, ...)
+
+  # A season or a month to choose, each under its own heading; a day is only asked for beside a month.
+  def moment_parts
+    seasons = Memory::Moment::SEASONS.keys.map { |season| [ t("memories.moment.seasons").fetch(season.to_sym), season ] }
+    months = Memory::Moment::MONTHS.map { |number| [ Memory::Moment.month_name(number.to_i), number, { data: { month: "" } } ] }
+    { t("workspaces.memories.form.when.seasons") => seasons, t("workspaces.memories.form.when.months") => months }
+  end
+
+  # Around a dialog of the form's: it rises from the foot of a phone, and without script stands open in its place.
+  FORM_DIALOG_PLACE = "[&_dialog]:max-h-none [&_dialog]:text-text-body max-sm:[&_dialog]:mt-auto max-sm:[&_dialog]:mb-0 max-sm:[&_dialog]:p-0 max-sm:[&_[data-modal-target=panel]]:rounded-b-none " \
+    "noscript:[&_dialog]:static noscript:[&_dialog]:block noscript:[&_dialog]:p-0 noscript:[&_[data-modal-target=panel]]:max-h-none " \
+    "noscript:[&_[data-modal-target=panel]]:opacity-100 noscript:[&_[data-slot=close]]:hidden".freeze
+
+  def form_dialog_place_classes(...) = token_list(FORM_DIALOG_PLACE, ...)
+
+  # What the form's script needs to say what was chosen in each dialog.
+  def memory_row_words
+    t("workspaces.memories.form.row_answers").merge(you: t("workspaces.memories.form.audience_line.you"))
   end
 
   # What the form's script needs to say who will see the memory: its words, whom the author named, and who sees it now.

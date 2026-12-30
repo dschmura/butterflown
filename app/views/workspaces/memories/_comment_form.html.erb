@@ -2,10 +2,11 @@
 <% anchor = reflection ? "comment-on-reflection-#{reflection.id}" : "comment-on-memory" %>
 <% comment ||= Comment.new %>
 <% label = reflection ? t("workspaces.memories.comments.form.label_on_reflection", credit: credit_label(reflection.credit)) : t("workspaces.memories.comments.form.label") %>
-<%# One line until it is wanted, and open at once on what a refused save gives back. %>
-<%= tag.details open: comment.errors.any?, class: "group/comment mt-4", data: { controller: "comment-box" } do %>
+<% closed = reflection ? quiet_link_classes(flush: true) : "flex min-h-12 items-center rounded-md border border-border-control bg-surface-raised px-4 text-base text-text-body hover:bg-surface-sunken focus-ring" %>
+<%# One line until it is wanted, under what someone remembers a link's worth, and open at once on what a refused save gives back. %>
+<%= tag.details open: comment.errors.any?, class: "group/comment #{reflection ? "mt-1" : "mt-4"}", data: { controller: "comment-box" } do %>
   <summary data-action="click->comment-box#pressed"
-           class="flex min-h-12 cursor-pointer list-none items-center rounded-md border border-border-strong bg-surface-raised px-4 text-base text-text-body hover:bg-surface-sunken focus-ring group-open/comment:hidden [&::-webkit-details-marker]:hidden"><%= label %></summary>
+           class="<%= closed %> cursor-pointer list-none group-open/comment:hidden [&::-webkit-details-marker]:hidden"><%= label %></summary>
   <%= form_with model: comment, url: workspace_memory_comments_path(memory.workspace, memory), scope: :comment, method: :post,
         id: anchor, class: "space-y-3 scroll-mt-24 [&_[data-slot=description]]:text-base" do |f| %>
     <% if comment.errors.any? %>
