@@ -20,6 +20,7 @@
     <% end %>
     <%= f.text_field :who_others, label: t("workspaces.memories.form.who.others_label"), help: t("workspaces.memories.form.who.others_hint"),
           autocomplete: "off", data: { form_draft_content: "" } %>
+    <p class="sr-only" role="status" data-memory-audience-target="status"></p>
   </div>
 <% end %>
 <p class="text-base leading-relaxed text-text-body" data-memory-audience-target="unnamed" hidden><%= t("workspaces.memories.form.who.anonymous") %></p>

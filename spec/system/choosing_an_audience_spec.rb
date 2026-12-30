@@ -2,10 +2,9 @@ require "rails_helper"
 
 RSpec.describe "Choosing who sees a memory", type: :system, community_members: true, taking_part: true do
   def line(key, **) = form_text("audience_line.#{key}", **)
-  def answer = find("#memory-audience > summary")
   def bar = find("[data-save-bar]")
 
-  it "says who will see it beside the save button, on it and on the closed row, as the choice changes" do
+  it "says who will see it beside the save button and on it, as the choice changes" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -17,12 +16,14 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     choose_audience "community"
 
     expect(bar).to have_text(line("community"))
-    expect(page).to have_css("[role=status]", text: line("community"), visible: :all)
+    expect(page).to have_css("#memory-audience [role=status]", text: line("community"), visible: :all)
     expect(page).to have_button(line("save_community"))
     expect(page).to have_button(form_text("save_draft"))
-    check form_text("guests_label")
+    in_the_audience do |dialog|
+      dialog.check form_text("guests_label")
+      expect_aaa_in_both_themes
+    end
     expect(bar).to have_text(line("community_and_guests"))
-    expect(answer).to have_text(line("answer_community_and_guests"))
     expect_aaa_in_both_themes
   end
 
@@ -38,11 +39,12 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect(bar).to have_text(line("nobody_yet"))
     expect(page).to have_no_field(form_text("guests_label"))
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
-    check "Ben Lund"
-    check "Cleo Park"
+    in_the_audience do |dialog|
+      dialog.check "Ben Lund"
+      dialog.check "Cleo Park"
+    end
 
     expect(bar).to have_text("You, Ben Lund, and Cleo Park will see this")
-    expect(answer).to have_text("You, Ben Lund, Cleo Park")
     expect(page).to have_button("Share with Ben Lund and Cleo Park")
   end
 
@@ -51,14 +53,14 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(member_in(community, :admin))
     visit new_workspace_memory_path(community)
 
-    answer.click
-
-    expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
-    expect(page).to have_text(form_text("no_people"))
-    invite = find_link(form_text("invite_someone"))
-    expect(invite["href"]).to end_with(new_workspace_invitation_path(community))
-    expect(invite["target"]).to eq("_blank")
-    expect_aaa_in_both_themes
+    in_the_audience do |dialog|
+      expect(dialog).to have_field(form_text("visibility.specific_people"), disabled: true)
+      expect(dialog).to have_text(form_text("no_people"))
+      invite = dialog.find_link(form_text("invite_someone"))
+      expect(invite["href"]).to end_with(new_workspace_invitation_path(community))
+      expect(invite["target"]).to eq("_blank")
+      expect_aaa_in_both_themes
+    end
   end
 
   it "says why specific people can't be picked to someone who may not invite" do
@@ -66,11 +68,11 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
 
-    answer.click
-
-    expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
-    expect(page).to have_text(form_text("no_people"))
-    expect(page).to have_no_link(form_text("invite_someone"))
+    in_the_audience do |dialog|
+      expect(dialog).to have_field(form_text("visibility.specific_people"), disabled: true)
+      expect(dialog).to have_text(form_text("no_people"))
+      expect(dialog).to have_no_link(form_text("invite_someone"))
+    end
   end
 
   it "keeps the choice on a memory already shared with people who have all left" do
@@ -82,9 +84,8 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(author)
 
     visit edit_workspace_memory_path(community, memory)
-    answer.click
 
-    expect(page).to have_checked_field(form_text("visibility.specific_people"))
+    in_the_audience { |dialog| expect(dialog).to have_checked_field(form_text("visibility.specific_people")) }
   end
 
   it "counts the people once there are too many to name" do
@@ -94,8 +95,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
 
-    choose_audience "specific_people"
-    people.each { |person| check person.full_name }
+    choose_audience("specific_people") { |dialog| people.each { |person| dialog.check person.full_name } }
 
     expect(bar).to have_text(line("people_counted", number: 4))
     expect(page).to have_button(line("save_people_counted", number: 4))
@@ -148,7 +148,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect(page).to have_button(line("save_only_me"))
   end
 
-  it "opens the choices when sharing is refused for want of someone to share with" do
+  it "leads from the refusal to the choices when there is no one to share with" do
     community = lakeside
     author = member_in(community)
     person_in(community, "Ben", "Lund")
@@ -160,8 +160,10 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     click_button line("save_nobody_yet"), exact: true
 
     expect(page).to have_css("[data-slot='error-summary']:focus")
-    expect(page).to have_field("Ben Lund", type: "checkbox")
+    expect(bar).to have_css("[data-faults]")
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
+    find("[data-slot='error-summary'] a").click
+    expect(opened_form_dialog("memory-audience")).to have_field("Ben Lund", type: "checkbox")
   end
 
   it "keeps who will see it beside the save button wherever the page is scrolled to, with a way to change it" do
@@ -179,12 +181,15 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
         within("[data-save-bar]") do
           expect(page).to have_text(line("only_me"))
           expect(page).to have_button(line("save_only_me"))
-          click_link form_text("change_audience")
+          click_button form_text("change")
         end
 
         expect(page).to have_css("#memory-audience[open] #memory_visibility_only_me:focus")
+        expect(page.evaluate_script("innerHeight - document.querySelector('#memory-audience [data-modal-target=panel]').getBoundingClientRect().bottom < 1")).to be(true) if width == 390
         choose form_text("visibility.community")
         expect(find("[data-save-bar]")).to have_text(line("community"))
+        click_button form_text("done")
+        expect(page).to have_css("[data-save-bar] button[aria-haspopup=dialog]:focus")
       end
     end
     expect_aaa_in_both_themes
@@ -211,8 +216,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
 
     with_viewport(1440, 900) do
       visit new_workspace_memory_path(community)
-      expect(left_edge.call("memory-details-heading")).to be > left_edge.call("memory-photos-heading") + 300
-      expect(left_edge.call("memory-audience")).to be > left_edge.call("memory-photos-heading") + 300
+      expect(left_edge.call("memory-details-heading")).to be > left_edge.call("memory_title") + 300
     end
     with_viewport(390, 844) do
       visit new_workspace_memory_path(community)

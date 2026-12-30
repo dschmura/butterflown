@@ -13,7 +13,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
 
     question = find("#memory-prompt-question").text
     within("main") { click_link I18n.t("workspaces.memories.prompt.write") }
-    expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.answer_only_me"))
+    expect(find("[data-save-bar]")).to have_text(form_text("audience_line.only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words question, with: "We rowed to the island before breakfast."
     pick_photos photo_file, photo_file(name: "dock.jpg")
@@ -42,11 +42,9 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     visit new_workspace_memory_path(community)
 
     expect(page).to have_no_field("Odalys Brightwater")
-    choose_audience "specific_people"
-    check "Odalys Brightwater"
-    choose_audience "only_me"
+    choose_audience("specific_people") { |dialog| dialog.check "Odalys Brightwater" }
 
-    expect(page).to have_no_field("Odalys Brightwater")
+    choose_audience("only_me") { |dialog| expect(dialog).to have_no_field("Odalys Brightwater") }
   end
 
   it "keeps everything typed when a photo is refused, and leads to it from the summary" do
