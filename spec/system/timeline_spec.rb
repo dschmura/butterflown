@@ -25,4 +25,29 @@ RSpec.describe "A community's timeline", type: :system, community_members: true,
     expect(page).to have_css("h3", text: "Dinner on the hill")
     expect_aaa_in_both_themes
   end
+
+  it "keeps the years in one row on a phone, with the one shown in sight" do
+    community = lakeside
+    author = member_in(community)
+    (1980..1994).each { |year| community_memory(community, author).update!(happened: year.to_s) }
+    sign_in_via_form(member_in(community))
+    cdp_resize(390, 844)
+
+    visit workspace_timeline_path(community, year: "1993")
+
+    expect(page).to have_css("[data-timeline-years] a[aria-current='page']", text: "1993")
+    expect(page).to have_no_css("[data-timeline-overview]")
+    rows, left, right = page.evaluate_script(<<~JS)
+      (() => {
+        const links = [...document.querySelectorAll("[data-timeline-years] a")].map((link) => link.getBoundingClientRect())
+        const shown = document.querySelector("[data-timeline-years] a[aria-current='page']").getBoundingClientRect()
+        return [new Set(links.map((link) => link.top)).size, shown.left, shown.right]
+      })()
+    JS
+    expect(rows).to eq(1)
+    expect(left).to be >= 0
+    expect(right).to be <= 390
+    expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    expect_aaa_in_both_themes
+  end
 end
