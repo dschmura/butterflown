@@ -6,11 +6,16 @@
      (t("workspaces.memories.counts.reflections", count: entry.reflection_count) if entry.reflection_count.positive?),
      (t("workspaces.memories.counts.comments", count: entry.comment_count) if entry.comment_count.positive?)
    ].compact %>
-<article class="rounded-lg border border-border bg-surface-raised <%= "border-t-[3px] border-t-interactive" unless plain %>"
+<% name = capture do %>
+  <%= link_to workspace_memory_path(workspace, memory), class: "rounded-md focus-ring after:absolute after:inset-0" do %>
+    <span><%= title || credit %><span class="sr-only"><%= memory_card_context(entry, title: title) %></span></span>
+  <% end %>
+<% end %>
+<article class="relative rounded-lg border border-border bg-surface-raised has-[h3_a:hover]:border-interactive <%= "border-t-[3px] border-t-interactive" unless plain %>"
          data-memory-card="<%= memory.id %>" aria-labelledby="memory-card-<%= memory.id %>">
   <div class="p-6">
     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <%= content_tag(title ? :p : :h3, credit, id: ("memory-card-#{memory.id}" unless title), class: "text-base font-medium text-text-heading") %>
+      <%= content_tag(title ? :p : :h3, title ? credit : name, id: ("memory-card-#{memory.id}" unless title), class: "text-base font-medium text-text-heading") %>
       <span class="text-sm text-text-body"><%= posted_on(memory) %></span>
       <%= render "workspaces/memories/audience", memory: memory %>
     </div>
@@ -21,7 +26,7 @@
       </p>
     <% else %>
       <% if title %>
-        <h3 id="memory-card-<%= memory.id %>" class="mt-4 font-serif text-2xl text-text-heading"><%= title %></h3>
+        <h3 id="memory-card-<%= memory.id %>" class="mt-4 font-serif text-2xl text-text-heading"><%= name %></h3>
       <% end %>
       <%= render "workspaces/memories/when_where", description: entry.description, class: title ? "mt-1" : "mt-4" %>
       <% if entry.words %>
@@ -37,17 +42,11 @@
       <% end %>
     <% end %>
 
-    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm">
-      <% if counts.any? %>
-        <p class="text-text-body" data-memory-counts><%= counts.join(", ") %></p>
-      <% end %>
-      <%= link_to workspace_memory_path(workspace, memory),
-            class: "-mr-2 ml-auto inline-flex min-h-input items-center rounded-md px-2 font-medium text-interactive hover:text-interactive-hover focus-ring" do %>
-        <%= t("workspaces.memories.read") %><span class="sr-only"><%= t("workspaces.memories.read_context", credit: credit, date: l(viewer_day(memory.created_at), format: :long)) %><%= t("workspaces.memories.read_warning", label: entry.warning) if entry.warning %><%= t("workspaces.memories.read_words", words: title || words_excerpt(entry.words, length: 48)) if (title || entry.words) && !entry.warning %></span>
-      <% end %>
-    </div>
+    <% if counts.any? %>
+      <p class="mt-5 text-sm text-text-body" data-memory-counts><%= counts.join(", ") %></p>
+    <% end %>
     <% if footer %>
-      <div class="mt-4 border-t border-border pt-3"><%= footer %></div>
+      <div class="relative mt-4 border-t border-border pt-3"><%= footer %></div>
     <% end %>
   </div>
 </article>

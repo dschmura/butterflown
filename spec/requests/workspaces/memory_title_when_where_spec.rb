@@ -86,7 +86,7 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
 
       get workspace_path(community)
 
-      expect(card.at_css("h3").text.strip).to eq("Winter Carnival")
+      expect(card.at_css("h3").text.strip).to start_with("Winter Carnival")
       expect(card.text).to include("Ana Ruiz")
       expect(card.at_css("[data-memory-when-where]").text.squish).to include("Winter 1987").and include("The pond")
     end
@@ -103,7 +103,7 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
 
       get workspace_path(community)
 
-      expect(card.at_css("h3").text.strip).to eq("Ana Ruiz")
+      expect(card.at_css("h3").text.strip).to start_with("Ana Ruiz")
       expect(card.at_css("[data-memory-when-where]")).to be_nil
     end
 

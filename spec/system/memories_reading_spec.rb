@@ -25,7 +25,9 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     expect_aaa_in_both_themes
     expect(card).to have_css("img[alt='Two canoes pulled up on a pebble beach']")
 
-    card.click_link(I18n.t("workspaces.memories.read"))
+    photo = card.find("img[alt='Two canoes pulled up on a pebble beach']")
+    x, y, width, height = photo.rect.values_at("x", "y", "width", "height")
+    page.driver.browser.mouse.click(x: x + (width / 2), y: y + (height / 2))
 
     expect(page).to have_css("h1", text: I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
     expect(page).to have_css("[data-photo-grid] img[alt='Two canoes pulled up on a pebble beach']")

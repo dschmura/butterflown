@@ -270,7 +270,6 @@ en:
           - "Who taught you something you didn’t expect to learn?"
           - "What was a small tradition only your group kept?"
         share: "Share a memory"
-      read: "Read the memory"
       read_context: " from %{credit}, %{date}"
       read_warning: ", content warning: %{label}"
       reflection_comments: "Comments on this reflection"

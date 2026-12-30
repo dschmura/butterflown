@@ -112,9 +112,22 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
 
       link = Nokogiri::HTML(response.body).at_css("[data-memory-card='#{memory.id}'] a[href='#{workspace_memory_path(community, memory)}']")
       date = I18n.l(memory.created_at.to_date, format: :long)
-      expect(link.text.squish).to eq("#{I18n.t("workspaces.memories.read")} from Ana Ruiz, #{date}, content warning: Grief")
-      expect(link.text.squish).to start_with(link.children.find(&:text?).text.squish)
+      expect(link.text.squish).to eq("Ana Ruiz, #{date}, content warning: Grief")
+      expect(link.ancestors("h3")).to be_one
       expect(link["aria-label"]).to be_nil
+    end
+
+    it "names a titled memory's link by its title first" do
+      community = lakeside
+      author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
+      memory = community.post_memory(author: author, title: "The regatta", visibility: "community",
+        resources: [ { kind: "written_reflection", body: "Rain all day." } ]).tap(&:save!)
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      link = Nokogiri::HTML(response.body).at_css("[data-memory-card='#{memory.id}'] h3 a")
+      expect(link.text.squish).to eq("The regatta from Ana Ruiz, #{I18n.l(memory.created_at.to_date, format: :long)}")
     end
 
     it "shows twenty to a page, and the rest on the next" do
