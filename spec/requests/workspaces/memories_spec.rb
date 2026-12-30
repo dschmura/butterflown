@@ -128,6 +128,8 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
 
       link = Nokogiri::HTML(response.body).at_css("[data-memory-card='#{memory.id}'] h3 a")
       expect(link.text.squish).to eq("The regatta from Ana Ruiz, #{I18n.l(memory.created_at.to_date, format: :long)}")
+      card = link.ancestors("article").first
+      expect(card.at_css("##{card["aria-labelledby"]}").text.squish).to eq("The regatta")
     end
 
     it "shows twenty to a page, and the rest on the next" do
