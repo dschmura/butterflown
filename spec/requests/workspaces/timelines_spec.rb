@@ -27,6 +27,21 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(parsed_page.at_css("[data-timeline-year]")["data-timeline-year"]).to eq("1987")
   end
 
+  it "tells apart the memories of one person that have no title or words, by when they happened or were added", :photos do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    bare = ->(happened) do
+      community.post_memory(author: ana, visibility: "community", happened: happened, resources: [ { kind: "photo", photo: jpeg_upload, alt_text: "The dock" } ]).tap(&:save!)
+    end
+    [ "1987-02", "1987-06-14" ].each { bare.call(it) }
+    travel_to(Time.zone.local(2026, 6, 15, 12)) { bare.call(nil) }
+    sign_in(member_in(community))
+    names = ->(year) { get(workspace_timeline_path(community, year: year)).then { parsed_page.css("[data-memory-card] h3 a").map { it.text.squish } } }
+
+    expect(names.call(1987)).to eq([ "Ana Ruiz, February 1987", "Ana Ruiz, June 14, 1987" ])
+    expect(names.call(Workspaces::TimelinesController::UNDATED)).to eq([ "Ana Ruiz, June 15, 2026" ])
+  end
+
   it "shows a year's memories in the order they happened, the vaguest first" do
     community = lakeside
     author = member_in(community)
