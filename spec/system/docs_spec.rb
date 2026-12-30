@@ -6,6 +6,13 @@ require "rails_helper"
 # Tailwind utility with a `dark:` variant. This spec is the canonical contrast
 # judge — axe-core at WCAG 2.2 AAA in both color schemes.
 RSpec.describe "Docs (markdowndocs gem)", type: :system do
+  it "keeps a link in a quote AAA in both themes" do
+    visit "/docs/user/workspaces"
+
+    expect(page).to have_css("article blockquote a")
+    expect_aaa_in_both_themes
+  end
+
   describe "/docs/developer/local-development" do
     it "renders the document" do
       visit "/docs/developer/local-development"

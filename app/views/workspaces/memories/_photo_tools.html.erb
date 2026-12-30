@@ -1,6 +1,6 @@
 <%# locals: (arranged:) -%>
 <%# Under a photo opened larger: what can be done with the whole of it. Only the script opens one. %>
-<div class="mt-4 hidden flex-wrap items-center gap-2 group-data-[mode=one]/photos:flex">
+<div class="mt-4 hidden flex-wrap items-center justify-between gap-x-2 gap-y-4 group-data-[mode=one]/photos:flex">
   <% if arranged %>
     <button type="button" class="btn-secondary btn-touch-target" data-photo-cover-button data-action="photo-steps#chooseCover"><%= t("workspaces.memories.form.photo_steps.use_cover") %></button>
   <% end %>

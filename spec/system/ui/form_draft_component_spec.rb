@@ -23,6 +23,13 @@ RSpec.describe "Form draft notice", type: :system do
     expect_aaa_in_both_themes(include: [ "[data-form-draft-target='notice']" ])
   end
 
+  it "makes bringing the words back the main button, and throwing them away the quiet one" do
+    visit "/rails/view_components/ui/form_draft_component/default"
+
+    expect(page).to have_css(".btn-secondary", count: 1, text: I18n.t("form_draft.recover"))
+    expect(page).to have_css(".btn-text", count: 1, text: I18n.t("form_draft.discard"))
+  end
+
   it "brings the draft back with a keyboard" do
     come_back_to_a_draft
 

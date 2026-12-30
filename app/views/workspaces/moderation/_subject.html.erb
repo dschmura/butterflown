@@ -25,8 +25,9 @@
           <% description = render("workspaces/memories/description", description: about.description) %>
           <% if label %>
             <details class="rounded-md border border-border" data-content-warning>
-              <summary class="flex min-h-input cursor-pointer items-center px-4 text-sm font-medium text-text-heading focus-ring">
+              <summary class="flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-sm font-medium text-text-heading focus-ring">
                 <%= t("workspaces.memories.content_warning_open", label: label) %>
+                <%= fold_chevron %>
               </summary>
               <div class="px-4 pb-4"><%= description %></div>
             </details>
@@ -44,15 +45,16 @@
                 <% end %>
               </figure>
             <% else %>
-              <div class="prose max-w-prose font-serif text-lg text-text-heading" data-subject-words>
+              <div class="prose max-w-prose font-serif text-text-heading" data-subject-words data-memory-words>
                 <%= part.words %>
               </div>
             <% end %>
           <% end %>
           <% if part.content_warning.present? %>
             <details class="rounded-md border border-border" data-content-warning>
-              <summary class="flex min-h-input cursor-pointer items-center px-4 text-sm font-medium text-text-heading focus-ring">
+              <summary class="flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-sm font-medium text-text-heading focus-ring">
                 <%= t("workspaces.memories.content_warning_open", label: part.content_warning) %>
+                <%= fold_chevron %>
               </summary>
               <div class="px-4 pb-4"><%= content %></div>
             </details>

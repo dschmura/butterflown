@@ -21,7 +21,7 @@ RSpec.describe "Handling a moderation item", type: :request, community_members: 
       get workspace_moderation_removal_request_path(community, request)
 
       expect(response).to have_http_status(:ok)
-      expect(parsed_page.at_css("[data-subject-words]").text).to include("The regatta, the year it rained.")
+      expect(parsed_page.at_css("[data-subject-words][data-memory-words]").text).to include("The regatta, the year it rained.")
       expect(parsed_page.at_css("[data-reason]").text.squish).to eq("It names my brother.")
       expect(parsed_page.at_css("[data-raised-by]").text.squish).to eq(I18n.t("workspaces.moderation.removal_requests.show.asked_by", name: "Ben Okafor"))
       buttons = parsed_page.css("[data-outcome-form] button[name=outcome]")

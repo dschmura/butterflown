@@ -174,6 +174,33 @@ lexxy-editor[preset="memory"] .lexxy-editor__content {
   min-height: 12rem;
 }
 
+/* A story reads in the size it is written in. The extra selectors outrank .prose, which sets documentation. */
+.prose[data-memory-words],
+[data-memory-words] .lexxy-editor__content,
+[data-memory-words] p,
+[data-memory-words] :is(ul, ol) li {
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
+
+@media (width >= 40rem) {
+  .prose[data-memory-words],
+  [data-memory-words] .lexxy-editor__content,
+  [data-memory-words] p,
+  [data-memory-words] :is(ul, ol) li {
+    font-size: 1.1875rem;
+  }
+}
+
+[data-memory-words] .attachment__facts > p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.prose[data-memory-words] p:last-child {
+  margin-block-end: 0;
+}
+
 [data-memory-words] blockquote {
   background: transparent;
   border-inline-start: 3px solid var(--color-border);
@@ -386,6 +413,10 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     text-wrap: balance;
   }
 
+  :is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--color-interactive);
+  }
+
   /* Room for a community's tabs at the foot of the screen, so toasts and what the keyboard reaches stay clear. */
   @media (width < 64rem) {
     html:has([data-community-tabs]) {
@@ -521,6 +552,10 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     gap: var(--space-action-group-gap);
   }
 
+  .action-group dialog {
+    @apply whitespace-normal;
+  }
+
   /* Outer wrapper for settings/account/form-centric pages; --space-section-gap
      keeps header-to-content rhythm consistent so vertical padding lives in
      exactly one place instead of being hand-typed (and silently duplicated)
@@ -549,7 +584,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   .btn-secondary {
     @apply inline-flex items-center justify-center px-4 rounded-md font-medium cursor-pointer;
     @apply focus-ring transition-colors disabled:opacity-50 disabled:pointer-events-none;
-    @apply border border-border text-text-body hover:bg-surface-sunken;
+    @apply border border-border-strong bg-surface-raised text-text-body hover:bg-surface-sunken;
     min-height: var(--form-input-height);
     min-width: var(--form-input-height);
   }
@@ -587,7 +622,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   /* .form-input: flat field for inline/chrome controls. */
   .form-input {
     @apply px-3 py-2 rounded-md cursor-pointer;
-    @apply bg-surface text-text-body border border-border-strong;
+    @apply bg-surface-raised text-text-body border border-border-strong;
     @apply focus-ring;
     min-height: var(--form-input-height);
   }
@@ -816,7 +851,7 @@ dialog[open]::backdrop {
   --color-interactive: var(--ws-primary-dark);
   --color-interactive-hover: color-mix(in oklch, var(--ws-primary-dark) 85%, white);
   --color-interactive-focus: var(--ws-primary-dark);
-  --color-interactive-subtle: color-mix(in oklch, var(--ws-primary-dark) 15%, black);
+  --color-interactive-subtle: color-mix(in oklch, var(--ws-primary-dark) 15%, oklch(0.229 0 none));
 }
 
 /* Personal workspace: deliberate desaturated-slate treatment (AAA-verified), not the unstyled-org default. */

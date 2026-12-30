@@ -1,14 +1,16 @@
 module MentionsHelper
   QUIET_LINK = "inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring".freeze
 
-  TAG_PILL = "inline-flex min-h-input items-center rounded-full border border-border px-3 text-sm text-text-muted " \
-             "hover:border-border-strong hover:text-text-heading focus-ring".freeze
+  TAG_PILL = "inline-flex min-h-input items-center rounded-full border px-3 text-sm focus-ring " \
+             "hover:border-interactive hover:text-text-heading".freeze
 
   # A link set in the text; flush lines its words up with the text above, past its own padding.
   def quiet_link_classes(flush: false, class: nil) = token_list(("-ms-2" if flush), QUIET_LINK, binding.local_variable_get(:class))
 
   # A tag as a link, in a line of them; a full target height for touch (WCAG 2.5.5).
-  def tag_pill_classes = TAG_PILL
+  def tag_pill_classes(chosen: false)
+    "#{TAG_PILL} #{chosen ? "border-interactive bg-interactive-subtle text-text-heading" : "border-border-strong bg-surface-raised text-text-muted"}"
+  end
 
   NOTICE_CARD = "rounded-lg border border-border px-5 py-4".freeze
 

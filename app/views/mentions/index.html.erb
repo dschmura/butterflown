@@ -16,7 +16,7 @@
     <% next if mentions.empty? %>
     <% focused = flash[:focus] == "mentions-#{state}" %>
     <section class="mt-12" aria-labelledby="mentions-<%= state %>-heading" data-mentions-section="<%= state %>">
-      <%= tag.h2 t(".#{state}.heading"), id: "mentions-#{state}-heading", class: "font-serif text-2xl text-text-heading",
+      <%= tag.h2 t(".#{state}.heading"), id: "mentions-#{state}-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring",
             tabindex: ("-1" if focused), autofocus: focused %>
       <p class="mt-1 max-w-prose text-base text-text-body"><%= t(".#{state}.lede") %></p>
       <ol role="list" class="mt-4 space-y-3">

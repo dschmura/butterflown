@@ -9,7 +9,7 @@
     <% if taggings.any? %>
       <ul role="list" class="flex flex-wrap gap-2">
         <% taggings.each do |tagging| %>
-          <li class="inline-flex min-h-input max-w-full items-center rounded-full border border-border ps-4 text-sm text-text-heading <%= "pe-4" unless part_policy(tagging).destroy? %>" data-tagging="<%= tagging.id %>">
+          <li class="inline-flex min-h-input max-w-full items-center rounded-full border border-border-strong ps-4 text-sm text-text-heading <%= "pe-4" unless part_policy(tagging).destroy? %>" data-tagging="<%= tagging.id %>">
             <span class="min-w-0 break-words" data-tag-name><%= tagging.tag.name %></span>
             <% if part_policy(tagging).destroy? %>
               <%= button_to workspace_memory_tag_path(@workspace, @memory, tagging), method: :delete, "aria-label": t(".remove", name: tagging.tag.name, item: item),
@@ -41,7 +41,7 @@
         <p id="<%= field_id %>-hint" class="mt-2 text-sm text-text-body"><%= t(".hint") %></p>
       <% end %>
     <% end %>
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 -ms-2">
+    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 -mx-2">
       <%= link_to t(".done"), workspace_memory_path(@workspace, @memory), class: quiet_link_classes,
             data: { tag_box_target: "done", action: "tag-box#done" } %>
       <%= link_to t(".all"), workspace_memory_tags_path(@workspace, @memory, part: @tags.part&.id),

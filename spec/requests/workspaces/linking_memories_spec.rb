@@ -130,10 +130,10 @@ RSpec.describe "Linking memories", type: :request, community_members: true, taki
 
     get workspace_memory_path(community, upstream)
 
-    names = parsed_page.css("[data-related-memories] [data-memory-card] a").map { |link| link.text.squish }
+    names = parsed_page.css("[data-related-memories] [data-memory-card] h3 a").map { |link| link.text.squish }
     expect(names.size).to eq(2)
     expect(names.uniq.size).to eq(2)
-    expect(names).to all(start_with(I18n.t("workspaces.memories.read")))
+    expect(names).to all(start_with("Ben Okafor"))
   end
 
   it "keeps an anonymous end anonymous in both directions" do

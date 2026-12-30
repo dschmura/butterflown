@@ -31,6 +31,18 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     within("dialog[open]") { click_button action }
   end
 
+  def expect_the_open_dialog_to_hold_its_words
+    past_the_edge = page.evaluate_script(<<~JS)
+      (() => {
+        const dialog = document.querySelector("dialog[open]")
+        const words = document.createRange()
+        words.selectNodeContents(document.getElementById(dialog.getAttribute("aria-describedby")))
+        return words.getBoundingClientRect().right - dialog.getBoundingClientRect().right
+      })()
+    JS
+    expect(past_the_edge).to be < 0
+  end
+
   it "says what Deactivate removes, and Cancel leaves the member active" do
     owner_membership, member_membership = add_owner_and_member
     sign_in_and_visit_members(owner_membership)
@@ -40,6 +52,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     expect(page).to have_css("dialog[open]", text: I18n.t("workspaces.members.deactivate_dialog.message",
                                                            name: member_membership.user.full_name,
                                                            workspace_name: member_membership.workspace.name))
+    expect_the_open_dialog_to_hold_its_words
     expect_aaa_in_both_themes(axe_options)
 
     within("dialog[open]") { click_button I18n.t("modals.cancel") }
@@ -83,11 +96,44 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     owner_membership, member_membership = add_owner_and_member
     sign_in_and_visit_members(owner_membership)
 
-    click_row_action(member_membership, I18n.t("workspaces.members.index.transfer_ownership"))
+    within(row_for(member_membership)) { click_link I18n.t("workspaces.members.index.transfer_ownership") }
+    within("dialog[open]") { click_button I18n.t("workspaces.members.transfer_dialog.action") }
 
     expect(page).to have_text(
       I18n.t("workspaces.members.ownership_transfers.create.transferred")
     )
+    expect(member_membership.reload).to be_owner
+  end
+
+  it "says what Transfer ownership gives away, and Cancel keeps the owner" do
+    owner_membership, member_membership = add_owner_and_member
+    sign_in_and_visit_members(owner_membership)
+
+    within(row_for(member_membership)) { click_link I18n.t("workspaces.members.index.transfer_ownership") }
+
+    expect(page).to have_css("dialog[open]", text: I18n.t("workspaces.members.transfer_dialog.message",
+                                                           name: member_membership.user.full_name,
+                                                           workspace_name: member_membership.workspace.name))
+    expect_the_open_dialog_to_hold_its_words
+    expect_aaa_in_both_themes(axe_options)
+
+    within("dialog[open]") { click_button I18n.t("modals.cancel") }
+
+    expect(page).to have_no_css("dialog[open]")
+    expect(page).to have_link(I18n.t("workspaces.members.index.transfer_ownership"), focused: true)
+    expect(owner_membership.reload).to be_owner
+    expect(member_membership.reload).not_to be_owner
+  end
+
+  it "offers Transfer ownership only for another active member" do
+    owner_membership, member_membership = add_owner_and_member
+    former = create(:membership, user: create(:user), workspace: owner_membership.workspace, discarded_at: Time.current)
+    sign_in_and_visit_members(owner_membership)
+
+    transfer = I18n.t("workspaces.members.index.transfer_ownership")
+    expect(find(row_for(member_membership))).to have_link(transfer)
+    expect(find(row_for(owner_membership))).to have_no_link(transfer)
+    expect(find(row_for(former))).to have_no_link(transfer)
   end
 
   # The branch that forces `_top` rather than merely preferring it: leaving
