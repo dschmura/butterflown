@@ -386,6 +386,10 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     text-wrap: balance;
   }
 
+  :is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--color-interactive);
+  }
+
   /* Room for a community's tabs at the foot of the screen, so toasts and what the keyboard reaches stay clear. */
   @media (width < 64rem) {
     html:has([data-community-tabs]) {
@@ -549,7 +553,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   .btn-secondary {
     @apply inline-flex items-center justify-center px-4 rounded-md font-medium cursor-pointer;
     @apply focus-ring transition-colors disabled:opacity-50 disabled:pointer-events-none;
-    @apply border border-border text-text-body hover:bg-surface-sunken;
+    @apply border border-border-strong bg-surface-raised text-text-body hover:bg-surface-sunken;
     min-height: var(--form-input-height);
     min-width: var(--form-input-height);
   }
@@ -587,7 +591,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   /* .form-input: flat field for inline/chrome controls. */
   .form-input {
     @apply px-3 py-2 rounded-md cursor-pointer;
-    @apply bg-surface text-text-body border border-border-strong;
+    @apply bg-surface-raised text-text-body border border-border-strong;
     @apply focus-ring;
     min-height: var(--form-input-height);
   }

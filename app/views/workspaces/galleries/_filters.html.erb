@@ -7,7 +7,7 @@
     <ul role="list" class="mt-2 flex flex-wrap items-center gap-2">
       <% chosen.each do |words, without| %>
         <li>
-          <%= link_to without, class: "#{tag_pill_classes} gap-2" do %>
+          <%= link_to without, class: "#{tag_pill_classes(chosen: true)} gap-2" do %>
             <%= words %><span class="sr-only"><%= t("workspaces.galleries.filters.take_off") %></span><%= icon(:x_mark, size: :sm) %>
           <% end %>
         </li>
