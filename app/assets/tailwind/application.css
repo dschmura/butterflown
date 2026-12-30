@@ -42,6 +42,7 @@
   /* Borders */
   --color-border: var(--color-border);
   --color-border-strong: var(--color-border-strong);
+  --color-border-control: var(--color-border-control);
   --color-border-focus: var(--color-border-focus);
 
   /* Chrome (header bar) */
@@ -389,6 +390,18 @@ figure.attachment:has([data-video-facts]) {
   }
 }
 
+/* A field like any other, so its edge is a field's. */
+lexxy-editor {
+  border-color: var(--color-border-control);
+}
+
+/* Lexxy's own fields: a link's address, a code block's language, a picture's description. */
+lexxy-toolbar input,
+lexxy-code-language-picker select,
+.lexxy-alternative-text-dialog textarea {
+  --lexxy-color-ink-lighter: var(--color-border-control);
+}
+
 /* The toolbar stands back from the words: a tinted strip with softer icons, so the space to write in is the brightest part. */
 lexxy-toolbar {
   background-color: var(--color-surface-sunken);
@@ -646,7 +659,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
   /* .form-input: flat field for inline/chrome controls. */
   .form-input {
     @apply px-3 py-2 rounded-md cursor-pointer;
-    @apply bg-surface-raised text-text-body border border-border-strong;
+    @apply bg-surface-raised text-text-body border border-border-control;
     @apply focus-ring;
     min-height: var(--form-input-height);
   }

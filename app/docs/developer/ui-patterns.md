@@ -74,7 +74,7 @@ Role-based aliases that define **what colors are for**, not what they are. Dark 
 | Scrim | `scrim` (a dimming layer over an image or media, deeper in dark mode) | `group-hover:bg-scrim` |
 | Text | `text-heading`, `text-body`, `text-muted`, `text-on-interactive` | `text-text-muted` |
 | Interactive | `interactive`, `interactive-hover`, `interactive-focus` | `bg-interactive` |
-| Borders | `border`, `border-strong`, `border-focus` | `border-border` |
+| Borders | `border`, `border-strong`, `border-control` (the edge of anything to type in or choose, at 3:1), `border-focus` | `border-border` |
 
 ### 3. Signal Tokens (`_signals.css`)
 

@@ -22,7 +22,7 @@ module UI
   # Supported override surface: the public Rails-named field helpers below.
   # Private helpers may change without notice between gem versions.
   class FormBuilder < ActionView::Helpers::FormBuilder
-    CHECKBOX_CLASSES = "size-5 rounded border-border-strong text-interactive focus-ring"
+    CHECKBOX_CLASSES = "size-5 rounded border-border-control text-interactive focus-ring"
     # One row = ONE ≥44px target (WCAG 2.5.5): the label wraps input + caption.
     CHECKBOX_ROW_CLASSES = "flex min-h-input items-center gap-3 text-sm text-text-body"
     LEGEND_CLASSES = "text-sm font-medium text-text-body"

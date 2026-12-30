@@ -9,7 +9,7 @@ module UI
     ICON_WRAP = "pointer-events-none absolute inset-y-0 left-3 flex items-center text-text-muted"
     SEARCH_PATH = "m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z"
     # h-11 keeps the control at the AAA 44px target floor (WCAG 2.5.5).
-    INPUT_BASE = "h-11 w-full min-w-0 rounded-md border border-border-strong bg-surface-raised py-1 pl-9 pr-3 text-base text-text-heading shadow-xs " \
+    INPUT_BASE = "h-11 w-full min-w-0 rounded-md border border-border-control bg-surface-raised py-1 pl-9 pr-3 text-base text-text-heading shadow-xs " \
                  "transition-[color,box-shadow] outline-none " \
                  "placeholder:text-text-muted " \
                  "focus-visible:border-border-focus focus-ring " \

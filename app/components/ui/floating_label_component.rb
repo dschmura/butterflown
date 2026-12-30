@@ -9,7 +9,7 @@ module UI
 
     # The label floats via CSS peer — it sits inside the input border initially,
     # then rises above when the input is focused or has a value (:not(:placeholder-shown)).
-    INPUT_BASE = "peer h-12 w-full min-w-0 rounded-md border border-border-strong bg-transparent px-3 pb-1.5 pt-4 " \
+    INPUT_BASE = "peer h-12 w-full min-w-0 rounded-md border border-border-control bg-transparent px-3 pb-1.5 pt-4 " \
                  "text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-transparent " \
                  "focus-ring " \
                  "aria-invalid:border-2 aria-invalid:border-danger " \
