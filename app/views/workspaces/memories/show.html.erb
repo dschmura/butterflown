@@ -108,13 +108,13 @@
       <% if removable.any? %>
         <p class="mt-1 max-w-prose text-sm text-text-body"><%= t(".remove_link_hint") %></p>
       <% end %>
-      <ol role="list" class="mt-6 space-y-6 border-s border-border ps-4">
+      <ol role="list" class="mt-6 grid gap-6 sm:grid-cols-2">
         <% related.each do |entry| %>
           <% footer = if (link_id = removable[entry.memory.id])
                render "workspaces/memories/remove_link", memory: memory, link_id: link_id, entry: entry
              end %>
           <li data-related-memory="<%= entry.memory.id %>">
-            <%= render "workspaces/memories/card", entry: entry, workspace: @workspace, plain: true, footer: footer %>
+            <%= render "workspaces/memories/card", entry: entry, workspace: @workspace, footer: footer %>
           </li>
         <% end %>
       </ol>

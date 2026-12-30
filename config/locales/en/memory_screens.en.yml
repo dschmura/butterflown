@@ -46,6 +46,9 @@ en:
         comments:
           one: "1 comment"
           other: "%{count} comments"
+        photos:
+          one: "1 photo"
+          other: "%{count} photos"
         reflections:
           one: "1 other memory of it"
           other: "%{count} other memories of it"

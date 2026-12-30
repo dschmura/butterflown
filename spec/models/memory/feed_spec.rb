@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe Memory::Feed, :photos, community_members: true do
+RSpec.describe Memory::Feed, :photos, community_members: true, taking_part: true do
   def shared_memory(author, community, *resources)
     create(:memory, workspace: community, author: author, visibility: "community",
       resources: resources.presence || [ MemoryResource.new(kind: "written_reflection", body: "Words.", contributor: author) ])
@@ -20,6 +20,18 @@ RSpec.describe Memory::Feed, :photos, community_members: true do
 
     expect(entry.words.body).to eq("Words.")
     expect(entry.photo).to eq(photo)
+  end
+
+  it "shows the photo its author chose as the cover, and says how many there are" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The dock", "The boathouse", "The bell", community: community, author: author)
+    photo_described(memory, "The bell").update!(cover: true)
+
+    entry = entry_for(memory, member_in(community))
+
+    expect(entry.photo.alt_text).to eq("The bell")
+    expect(entry.photo_count).to eq(3)
   end
 
   it "shows no words when the author wrote none, even under someone else's reflection" do
