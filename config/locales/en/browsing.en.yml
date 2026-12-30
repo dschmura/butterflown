@@ -89,8 +89,8 @@ en:
         first_page: "Go to the first page"
         none_undated: "Every memory you can see has a date."
         neighbours_label: "Earlier and later years"
-        earlier: "Earlier: %{year}"
-        later: "Later: %{year}"
+        earlier_html: "<span class=\"sr-only\">Earlier: </span>%{year}"
+        later_html: "<span class=\"sr-only\">Later: </span>%{year}"
         memories:
           one: "memory"
           other: "memories"

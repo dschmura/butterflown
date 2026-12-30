@@ -86,9 +86,10 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     %w[1984 1987 1995].each { happened(community, author, it) }
     community_memory(community, author)
     sign_in(member_in(community))
-    neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a").map { it.text.strip } }
+    neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a > span:not([aria-hidden])").map { it.text.strip } }
 
     expect(neighbours.call("1984")).to eq([ "Later: 1987" ])
+    expect(parsed_page.at_css("h2#timeline-year-heading + nav")).to be_present
     expect(neighbours.call("1990")).to eq([ "Earlier: 1987", "Later: 1995" ])
     expect(neighbours.call("undated")).to eq([ "Earlier: 1995" ])
   end
