@@ -61,6 +61,17 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
       expect(parsed_page.css("a[href='#memory_moment_attributes_year']").map(&:text)).to eq([ "Year needs four digits, like 1987" ])
     end
 
+    it "leaves the date alone when a form from before the month and season were one choice is sent" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author, happened: "1987-02-14")
+      sign_in(author)
+
+      patch workspace_memory_path(community, memory), params: form(title: "The pond", moment_attributes: { precision: "day", day: "1987-02-14", year: "" })
+
+      expect(memory.reload).to have_attributes(title: "The pond", happened: "1987-02-14")
+    end
+
     it "keeps what is typed out of the log" do
       filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
       sent = { "memory" => { "title" => "Winter Carnival", "place" => "The pond", "moment_attributes" => { "year" => "1987" }, "tag_others" => "crew" },
