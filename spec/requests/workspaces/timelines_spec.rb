@@ -110,41 +110,23 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
   end
 
-  it "leads each with when it happened, and goes by its title, its words or who shared it" do
+  it "shows each on the card the feed gives it, with when it happened and who shared it" do
     community = lakeside
     author = person_in(community, "Ana", "Ruiz")
     titled = carnival(community, author, body: "The pond froze early.")
     untitled = happened(community, author, "1987-05", body: "We rowed before breakfast.")
     sign_in(member_in(community))
+    cards = -> { [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']").to_html } }
+    get workspace_path(community)
+    in_the_feed = cards.call
 
     shown(community)
 
-    rows = [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']") }
-    expect(rows.map { it.at_css("h3 a > span").children.first.text.strip }).to eq([ "Winter Carnival", "We rowed before breakfast." ])
-    expect(rows.first.text.squish).to include("Winter 1987", "The pond froze early.", "Ana Ruiz")
-    expect(rows.map { it.at_css("h3 a")["href"] }).to eq([ titled, untitled ].map { workspace_memory_path(community, it) })
+    expect(cards.call).to eq(in_the_feed)
+    expect(parsed_page.at_css("[data-memory-card='#{titled.id}']").text.squish).to include("Winter 1987", "The pond froze early.", "Ana Ruiz")
   end
 
-  it "tells a screen reader when each happened and who shared it, once, or when it was shared if it has no date" do
-    community = lakeside
-    author = person_in(community, "Ana", "Ruiz")
-    happened(community, author, "1987-02-14", title: "First night")
-    happened(community, author, "1987-03").resources.where(kind: "written_reflection").destroy_all
-    happened(community, author, "1987-04").resources.first.update!(content_warning: "An accident")
-    community_memory(community, author, title: "Dinner")
-    today = I18n.l(Date.current, format: :long)
-    sign_in(member_in(community))
-    names = ->(year) { shown(community, year: year); parsed_page.css("h3 a").map { it.text.squish } }
-
-    expect(names.call("1987")).to eq([
-      "First night, February 14, 1987, shared by Ana Ruiz",
-      "A memory from Ana Ruiz, March 1987",
-      "Content warning: An accident, shared by Ana Ruiz, #{today}"
-    ])
-    expect(names.call("undated")).to eq([ "Dinner, shared by Ana Ruiz, #{today}" ])
-  end
-
-  it "keeps what a content warning covers off the row, its date and title too" do
+  it "keeps what a content warning covers off the card, its date and title too" do
     community = lakeside
     memory = carnival(community, member_in(community), body: "The pond froze early.")
     memory.resources.first.update!(content_warning: "An accident")
@@ -152,14 +134,14 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     shown(community)
 
-    row = parsed_page.at_css("[data-memory-card='#{memory.id}']").text
-    expect(row).to include("An accident")
-    expect(row).not_to include("Winter Carnival")
-    expect(row).not_to include("Winter 1987")
-    expect(row).not_to include("froze")
+    card = parsed_page.at_css("[data-memory-card='#{memory.id}']").text
+    expect(card).to include("An accident")
+    expect(card).not_to include("Winter Carnival")
+    expect(card).not_to include("Winter 1987")
+    expect(card).not_to include("froze")
   end
 
-  it "says which are the viewer's own drafts, and never that they are shared" do
+  it "says which are the viewer's own drafts" do
     community = lakeside
     author = member_in(community)
     private_memory(community, author).update!(happened: "1987")
@@ -168,7 +150,6 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     shown(community)
     expect(parsed_page.at_css("[data-memory-card]").text).to include(I18n.t("workspaces.memories.audience.only_me"))
-    expect(parsed_page.at_css("[data-memory-card]").text).not_to include("shared by")
 
     shown(community, year: "1988")
     expect(parsed_page.at_css("[data-memory-card]").text).not_to include(I18n.t("workspaces.memories.audience.only_me"))

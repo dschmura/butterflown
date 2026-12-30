@@ -88,8 +88,6 @@ en:
         none_on_page: "There’s nothing on this page of the list."
         first_page: "Go to the first page"
         none_undated: "Every memory you can see has a date."
-        shared_by: "shared by %{credit}"
-        warned: "Content warning: %{label}"
         neighbours_label: "Earlier and later years"
         earlier: "Earlier: %{year}"
         later: "Later: %{year}"
