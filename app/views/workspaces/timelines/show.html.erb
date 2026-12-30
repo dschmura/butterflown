@@ -1,6 +1,6 @@
 <% place = timeline_place(@year) %>
 <% content_for(:title) { @timeline.empty? ? t(".title", community: @workspace.name) : t(".title_at", place: place, community: @workspace.name) } %>
-<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+<div class="mx-auto max-w-6xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4 max-lg:hidden">
     <%= ui :breadcrumb, items: [ { label: t("workspaces.memories.show.back"), href: workspace_path(@workspace) }, { label: t(".heading") } ] %>
   </div>
@@ -25,9 +25,9 @@
         <p class="mt-4 text-base text-text-body"><%= @year ? t(".none_in_year") : t(".none_undated") %></p>
       <% else %>
         <% unless @year %><p class="mt-2 max-w-prose text-base text-text-body"><%= t(".undated_lede") %></p><% end %>
-        <ol role="list" class="mt-6 space-y-4">
+        <ol role="list" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           <% @feed.entries.each do |entry| %>
-            <li><%= render "workspaces/timelines/entry", entry: entry, workspace: @workspace %></li>
+            <li><%= render "workspaces/memories/card", entry: entry, workspace: @workspace %></li>
           <% end %>
         </ol>
         <div class="mt-10"><%= render "shared/pagination", pagy: @pagy %></div>
