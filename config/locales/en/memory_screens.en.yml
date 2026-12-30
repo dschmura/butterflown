@@ -283,7 +283,7 @@ en:
       index:
         empty: "Nothing has been shared here yet. When someone shares a memory, it will appear here."
         heading: "Memories"
-        lede: "Memories shared by the people who were there, newest first. You only ever see what someone chose to share with you."
+        lede: "What people have added lately."
         mine: "Your memories"
         browse: "Browse and search"
         gallery: "Gallery"
