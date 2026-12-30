@@ -158,7 +158,7 @@ Rails.application.routes.draw do
         # Deactivating is members#destroy; reactivating creates a reactivation (#1007).
         scope module: :members do
           resource :reactivation, only: :create
-          resource :ownership_transfer, only: :create
+          resource :ownership_transfer, only: [ :new, :create ]
           # An admin's view of one member: their moderation record, their preset, removing them for cause and
           # clearing what they posted afterwards. /docs/developer/moderation
           resource :record, only: :show

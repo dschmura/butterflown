@@ -98,7 +98,7 @@ Restores a previously deactivated membership. The user regains workspace access 
 
 **Permission:** `manage_workspace` (Owner only)
 
-Choose **Transfer ownership** beside an active member. A dialog says what changes and asks you to confirm; as an Admin afterward, you can't take ownership back yourself.
+Choose **Transfer ownership** beside an active member who isn't an Owner. A dialog, or a page of its own without JavaScript, says what changes and asks you to confirm; as an Admin afterward, you can't take ownership back yourself.
 
 Transfers ownership atomically:
 

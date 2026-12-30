@@ -96,7 +96,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     owner_membership, member_membership = add_owner_and_member
     sign_in_and_visit_members(owner_membership)
 
-    click_row_action(member_membership, I18n.t("workspaces.members.index.transfer_ownership"))
+    within(row_for(member_membership)) { click_link I18n.t("workspaces.members.index.transfer_ownership") }
     within("dialog[open]") { click_button I18n.t("workspaces.members.transfer_dialog.action") }
 
     expect(page).to have_text(
@@ -109,7 +109,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     owner_membership, member_membership = add_owner_and_member
     sign_in_and_visit_members(owner_membership)
 
-    click_row_action(member_membership, I18n.t("workspaces.members.index.transfer_ownership"))
+    within(row_for(member_membership)) { click_link I18n.t("workspaces.members.index.transfer_ownership") }
 
     expect(page).to have_css("dialog[open]", text: I18n.t("workspaces.members.transfer_dialog.message",
                                                            name: member_membership.user.full_name,
@@ -120,6 +120,7 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     within("dialog[open]") { click_button I18n.t("modals.cancel") }
 
     expect(page).to have_no_css("dialog[open]")
+    expect(page).to have_link(I18n.t("workspaces.members.index.transfer_ownership"), focused: true)
     expect(owner_membership.reload).to be_owner
     expect(member_membership.reload).not_to be_owner
   end
@@ -130,9 +131,9 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     sign_in_and_visit_members(owner_membership)
 
     transfer = I18n.t("workspaces.members.index.transfer_ownership")
-    expect(find(row_for(member_membership))).to have_button(transfer)
-    expect(find(row_for(owner_membership))).to have_no_button(transfer)
-    expect(find(row_for(former))).to have_no_button(transfer)
+    expect(find(row_for(member_membership))).to have_link(transfer)
+    expect(find(row_for(owner_membership))).to have_no_link(transfer)
+    expect(find(row_for(former))).to have_no_link(transfer)
   end
 
   # The branch that forces `_top` rather than merely preferring it: leaving

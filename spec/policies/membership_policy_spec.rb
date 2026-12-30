@@ -51,6 +51,16 @@ RSpec.describe MembershipPolicy do
       other_membership = create(:membership, workspace: workspace)
       expect(described_class.new(user, other_membership).transfer_ownership?).to be true
     end
+
+    it "denies transfer_ownership to themselves, to another owner and to someone who left" do
+      workspace = current_workspace
+      user = user_in(workspace, :owner)
+      own = workspace.memberships.find_by!(user: user)
+      co_owner = create(:membership, :owner, workspace: workspace)
+      former = create(:membership, workspace: workspace, discarded_at: Time.current)
+
+      expect([ own, co_owner, former ].map { described_class.new(user, it).transfer_ownership? }).to all(be(false))
+    end
   end
 
   describe "for guest" do
