@@ -1,7 +1,7 @@
 <%= render layout: "workspaces/joinings/step",
       locals: { membership: @membership, heading: t("workspaces.joinings.welcome.heading", community: @workspace.name) } do %>
   <% if @workspace.welcome.present? %>
-    <figure class="mt-8 max-w-prose border-l-2 border-accent pl-4">
+    <figure class="mt-8 max-w-prose border-l-2 border-interactive pl-4">
       <figcaption class="text-sm font-medium text-text-heading"><%= t("workspaces.joinings.welcome.from_admins") %></figcaption>
       <blockquote class="mt-2 space-y-3 font-serif text-lg text-text-heading"><%= plain_paragraphs(@workspace.welcome) %></blockquote>
     </figure>

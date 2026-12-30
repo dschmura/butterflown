@@ -5,7 +5,7 @@
          data-reflection="<%= resource.id %>" aria-labelledby="reflection-<%= resource.id %>-credit">
   <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-text-body">
     <% focused = flash[:focus] == "reflection-#{resource.id}" %>
-    <%= tag.h3 credit_label(resource.credit), id: "reflection-#{resource.id}-credit", class: "scroll-mt-24 text-base font-medium text-text-heading",
+    <%= tag.h3 credit_label(resource.credit), id: "reflection-#{resource.id}-credit", class: "scroll-mt-24 text-base font-medium text-text-heading rounded-md focus-ring",
           tabindex: ("-1" if focused), autofocus: focused %>
     <%= posted_on(resource) %>
   </div>

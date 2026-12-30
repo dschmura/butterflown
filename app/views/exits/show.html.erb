@@ -11,7 +11,7 @@
         ] %>
   </div>
   <header class="mt-6">
-    <%= tag.h1 t(".heading", community: community), class: "font-serif text-3xl sm:text-4xl text-text-heading",
+    <%= tag.h1 t(".heading", community: community), class: "font-serif text-3xl sm:text-4xl text-text-heading rounded-md focus-ring",
           tabindex: ("-1" if flash[:notice]), autofocus: (true if flash[:notice]), data: { exit_heading: true } %>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-departure><%= exit_departure_line(page) %></p>
     <p class="mt-3 max-w-prose text-base leading-relaxed text-text-body" data-days-left>

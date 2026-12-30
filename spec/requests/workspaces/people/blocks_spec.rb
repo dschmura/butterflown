@@ -17,6 +17,7 @@ RSpec.describe "Blocking someone", type: :request, community_members: true, taki
       get workspace_person_path(community, ben_here)
       expect(actions.at_css("a[href='#{new_workspace_person_block_path(community, ben_here)}']").text.squish)
         .to eq(I18n.t("workspaces.people.show.block", name: "Ben Okafor"))
+      expect(parsed_page.at_css("[data-person-memories] ~ [data-person-blocking]")).to be_present
 
       get workspace_person_path(community, membership_of(viewer, community))
       expect(actions).to be_nil

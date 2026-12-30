@@ -20,7 +20,7 @@
   <div class="max-w-md space-y-2" data-memory-add-target="link" data-action="keydown.esc->memory-add#cancelLink" hidden>
     <label for="memory-link-address" class="block text-base font-medium text-text-heading"><%= t("workspaces.memories.form.add.link_label") %></label>
     <p id="memory-link-invalid" role="alert" class="text-base text-danger" data-memory-add-target="invalid" hidden><%= t("workspaces.memories.form.add.link_invalid") %></p>
-    <input type="text" inputmode="url" id="memory-link-address" class="form-input w-full bg-surface-raised" autocomplete="off" autocapitalize="off" spellcheck="false"
+    <input type="text" inputmode="url" id="memory-link-address" class="form-input w-full" autocomplete="off" autocapitalize="off" spellcheck="false"
            aria-describedby="memory-link-invalid" data-memory-add-target="address" data-action="keydown.enter->memory-add#addLink">
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" class="btn-secondary btn-touch-target" data-action="memory-add#addLink"><%= t("workspaces.memories.form.add.link_add") %></button>

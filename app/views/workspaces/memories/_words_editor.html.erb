@@ -17,7 +17,7 @@
       <%= ui :link, t("longer_videos.ask"), href: new_workspace_longer_video_request_path(Current.workspace), external: true, class: "inline-flex min-h-input items-center" %>
     </template>
   <% end %>
-  <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.editor.keys_hint") %></p>
+  <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted pointer-coarse:hidden"><%= t("workspaces.memories.editor.keys_hint") %></p>
 <% end %>
 <%= render "workspaces/memories/add_menu" if adds %>
 <%= render "workspaces/memories/stuck" if stuck %>

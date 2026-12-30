@@ -42,5 +42,12 @@
   --color-surface:         oklch(0.229 0.007 67.4);
   --color-surface-raised:  oklch(0.276 0.009 67.4);
   --color-surface-overlay: oklch(0.276 0.009 67.4);
+  --color-surface-sunken:  oklch(0.31 0.01 67.4);
+  /* Lifted from _semantic.css and _signals.css to stay at 7:1 on sunken. */
+  --color-accent:          oklch(0.82 0.085 274.713);
+  --color-danger:          oklch(0.85 0.13 22.216);
+  --color-danger-icon:     oklch(0.85 0.13 22.216);
+  --color-info:            oklch(0.82 0.12 235.169);
+  --color-info-icon:       oklch(0.82 0.12 235.169);
   --color-border:          oklch(0.332 0.012 72.4);
 }

@@ -32,13 +32,23 @@ RSpec.describe Workspace::Accent do
     expect(brand).to include("--neutral-50:  #{literal.(described_class::PAPER)}")
     expect(brand).to include("--color-surface:         #{literal.(described_class::DARK_PAGE)}")
     expect(brand).to include("--color-surface-raised:  #{literal.(described_class::DARK_CARD)}")
+    expect(brand).to include("--color-surface-sunken:  #{literal.(described_class::DARK_SUNKEN)}")
+  end
+
+  it "tints what is selected in the dark as application.css does, lighter than the page and its cards" do
+    css = Rails.root.join("app/assets/tailwind/application.css").read
+    tints = (0...360).map { |hue| described_class.new(hue).then { |accent| accent.dark_tint(accent.dark) } }
+
+    expect(css).to include("color-mix(in oklch, var(--ws-primary-dark) 15%, oklch(#{described_class::DARK_PAGE.first} 0 none))")
+    expect(tints.map(&:first)).to all(be > described_class::DARK_CARD.first)
+    expect(described_class::DARK_SUNKEN.first).to be > described_class::DARK_CARD.first
   end
 
   it "keeps the focus ring, which is the accent, at 3:1 or more on every surface in both themes" do
     rings = (0...360).flat_map do |hue|
       accent = described_class.new(hue)
       [ [ accent.light, [ described_class::PAPER, described_class::WHITE ] ],
-        [ accent.dark, [ described_class::DARK_PAGE, described_class::DARK_CARD ] ] ]
+        [ accent.dark, [ described_class::DARK_PAGE, described_class::DARK_CARD, described_class::DARK_SUNKEN ] ] ]
         .flat_map { |ring, grounds| grounds.map { |ground| described_class.contrast(ring, ground) } }
     end
 

@@ -27,7 +27,7 @@ export default class extends Controller {
   }
 
   ask(question) {
-    const words = question === this.firstValue && this.photos.length >= MANY_PHOTOS ? this.photosValue : question
+    const words = question === this.firstValue && this.asksAboutPhotos ? this.photosValue : question
     if (this.label.textContent === words) return
 
     this.label.textContent = words
@@ -43,6 +43,11 @@ export default class extends Controller {
       choice.hidden = place < 0 || place >= OFFERED
       choice.toggleAttribute("data-last", place === OFFERED - 1)
     })
+  }
+
+  // Words already there answered the question they were written under, so it stays.
+  get asksAboutPhotos() {
+    return this.editor.isEmpty ? this.photos.length >= MANY_PHOTOS : this.label.textContent === this.photosValue
   }
 
   get photos() {
