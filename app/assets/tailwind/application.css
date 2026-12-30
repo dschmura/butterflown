@@ -466,7 +466,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     display: none;
   }
 
-  @media (width < 40rem) {
+  @media (width < 64rem) {
     html:has([data-save-bar]) {
       --toast-card-bottom: 11rem;
       scroll-padding-block-end: 11rem;

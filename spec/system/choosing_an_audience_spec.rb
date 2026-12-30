@@ -195,6 +195,32 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect_aaa_in_both_themes
   end
 
+  it "keeps the audience readable beside every button, and what the keyboard is on clear of them" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    covered = <<~JS
+      (() => {
+        const on = document.activeElement, bar = document.querySelector("[data-save-bar]")
+        if (!on.closest("#memory-draft-form") || bar.contains(on) || on.isContentEditable) return null
+        const box = on.getBoundingClientRect(), foot = bar.getBoundingClientRect()
+        return box.bottom > foot.top + 1 && box.top < foot.bottom ? on.outerHTML.slice(0, 120) : null
+      })()
+    JS
+
+    [ [ 320, 640 ], [ 640, 700 ], [ 768, 700 ], [ 1024, 700 ] ].each do |width, height|
+      with_viewport(width, height) do
+        visit new_workspace_memory_path(community)
+        choose_audience "community"
+
+        lines = page.evaluate_script("(({ offsetHeight }) => offsetHeight / 24)(document.querySelector('[data-memory-audience-target=line]'))")
+        expect(lines).to be <= 2.5, "#{lines} lines at #{width}"
+        page.execute_script("document.querySelector('#memory_title').focus()")
+        hidden = Array.new(30) { page.send_keys(:tab) && page.evaluate_script(covered) }.compact
+        expect(hidden).to be_empty, "#{hidden.first} at #{width}"
+      end
+    end
+  end
+
   it "takes the first press of the save button on a phone, where the button stays in view" do
     community = lakeside
     sign_in_via_form(member_in(community))
