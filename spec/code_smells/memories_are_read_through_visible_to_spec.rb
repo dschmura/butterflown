@@ -113,7 +113,7 @@ RSpec.describe "Code smell: memories are read through visible_to" do
       tag_target_name: "asks whether a tag's target is the memory already shown, to name it in a sentence; reads nothing"
     },
     "app/helpers/memories_helper.rb" => {
-      memory_form_errors: "reads the errors on the people the author named, on their own form"
+      picked_people_errors: "reads the errors on the people the author named, on their own form"
     },
     "app/controllers/health_controller.rb" => {
       unreadable_photo_originals: "counts photo originals by their key's fingerprint, once, for /up; never reads one"

@@ -90,11 +90,7 @@ module MemoriesHelper
     own = memory.errors.reject { |error| error.attribute.to_s.start_with?("resources.", "own_resources.", "accesses.") }.map do |error|
       { message: error.full_message, href: memory_error_anchor(error.attribute, people) }
     end
-    # A named person's error is a whole sentence of its own, about the person rather than a field.
-    accesses = memory.respond_to?(:accesses) ? memory.accesses : []
-    named = accesses.flat_map { |access| access.errors.map(&:message) }.uniq.map do |message|
-      { message: message, href: memory_error_anchor(:person_ids, people) }
-    end
+    named = picked_people_errors(memory).map { |message| { message: message, href: memory_error_anchor(:person_ids, people) } }
     parts = indexed_parts.flat_map do |part, index, number|
       part.errors.map do |error|
         message = number ? t("workspaces.memories.form.photo_error", number: number, message: error.full_message) : error.full_message
@@ -102,6 +98,12 @@ module MemoriesHelper
       end
     end
     own + named + parts
+  end
+
+  # A picked person's error is a whole sentence of its own, about the person rather than a field.
+  def picked_people_errors(memory)
+    accesses = memory.respond_to?(:accesses) ? memory.accesses : []
+    accesses.flat_map { |access| access.errors.map(&:message) }.uniq
   end
 
   # Held at the foot of the window from edge to edge: the border image paints outside the column without widening

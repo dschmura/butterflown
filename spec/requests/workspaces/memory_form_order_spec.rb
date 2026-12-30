@@ -30,6 +30,20 @@ RSpec.describe "The form for sharing a memory, without script", type: :request, 
     end
   end
 
+  it "says beside the audience what is wrong with a person picked for it" do
+    community = lakeside
+    author = member_in(community)
+    gone = person_in(community, "Ben", "Lund")
+    membership_of(gone, community).leave!
+    sign_in(author)
+
+    post workspace_memories_path(community), params: { memory: { visibility: "specific_people", person_ids: [ gone.id ],
+      own_resources_attributes: { "0" => { kind: "written_reflection", words: "<p>Out on the ice.</p>" } } } }
+
+    summary = parsed_page.at_css("[data-slot='error-summary'] a").text.strip
+    expect(parsed_page.at_css("[data-save-bar] [data-faults]").text).to eq(summary)
+  end
+
   it "hides nothing, so every section can be opened" do
     community = lakeside
     sign_in(member_in(community))
