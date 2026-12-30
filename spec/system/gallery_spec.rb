@@ -39,6 +39,22 @@ RSpec.describe "A community's gallery", :photos, type: :system, word_files: true
     expect(page).to have_css("h1", text: "Winter Carnival")
   end
 
+  it "stays open when a name is pressed, or the space beside one" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    memory_with("The dock", community: community, author: author)
+    sign_in_via_form(member_in(community))
+    visit workspace_gallery_path(community)
+    find("[data-gallery-filters] summary", text: "Person", exact_text: true).click
+    open = "[data-gallery-filters] details[open]"
+
+    find("#{open} label", text: "Ana Ruiz").find("span", text: "Ana Ruiz").click
+
+    expect(page).to have_checked_field("Ana Ruiz", type: "radio")
+    find("#{open} > div").click(x: 4, y: 4)
+    expect(page).to have_css(open)
+  end
+
   it "keeps each filter's choices on a phone's screen, and closes them on Escape" do
     community = lakeside
     author = person_in(community, "Ana", "Ruiz")
