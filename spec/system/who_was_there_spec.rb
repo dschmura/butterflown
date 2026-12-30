@@ -33,6 +33,25 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect(Memory.visible_to(ana).count).to eq(1)
   end
 
+  it "asks for people until there is someone besides the author" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    change = "#{form_text("change")} #{form_text("who.heading")}"
+
+    expect(who).to have_css("li", text: "You")
+    expect(who).to have_css("button", exact_text: form_text("who.add"))
+    in_form_row("who") { |dialog| dialog.uncheck form_text("who.author_was_there") }
+    expect(who).to have_css("li", text: form_text("row_answers.not_you"))
+    expect(who).to have_css("button", exact_text: form_text("who.add"))
+    in_form_row("who") { |dialog| dialog.check ana.full_name }
+    expect(who).to have_css("button", exact_text: change, normalize_ws: true)
+    in_form_row("who") { |dialog| dialog.uncheck ana.full_name }
+
+    expect(who).to have_css("button", exact_text: form_text("who.add"))
+  end
+
   it "steps aside while the memory is anonymous" do
     community = lakeside
     community.update!(anonymous_posting: true)
@@ -44,7 +63,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
     in_the_audience { |dialog| dialog.check form_text("anonymous_label") }
     expect(page).to have_text(form_text("who.anonymous"))
-    expect(who).to have_no_css("li").and have_no_button(form_text("change"))
+    expect(who).to have_no_css("li").and have_no_button
     expect_aaa_in_both_themes
     in_the_audience { |dialog| dialog.uncheck form_text("anonymous_label") }
 

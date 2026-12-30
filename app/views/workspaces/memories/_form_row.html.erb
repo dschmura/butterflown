@@ -16,8 +16,8 @@
   <%= tag.div data: opener do %>
     <button type="button" class="<%= quiet_link_classes(flush: heading.nil?, class: "text-base noscript:hidden") %>" aria-haspopup="dialog" data-action="modal#open">
       <% if heading %>
-        <span class="group-data-answered/row:hidden"><%= add %></span>
-        <span class="hidden group-data-answered/row:inline"><%= t("workspaces.memories.form.change") %><span class="sr-only"> <%= heading %></span></span>
+        <span class="group-data-added/row:hidden"><%= add %></span>
+        <span class="hidden group-data-added/row:inline"><%= t("workspaces.memories.form.change") %><span class="sr-only"> <%= heading %></span></span>
       <% else %>
         <%= add %>
       <% end %>
