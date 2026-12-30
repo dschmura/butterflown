@@ -21,7 +21,7 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     first = parsed_page.at_css("[data-gallery-memory='#{dawn.id}']")
     expect(first.css("li a").map { it["href"] }.uniq).to eq([ workspace_memory_path(community, dawn) ])
     expect(first.at_css("li img")["src"]).to eq(memory_photo_path(photo_described(dawn, "Two canoes at dawn"), size: "small"))
-    expect(first.at_css("h2").text.squish).to eq(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
+    expect(first.at_css("h2").text.squish).to start_with(I18n.t("workspaces.memories.show.heading", credit: "Ana Ruiz"))
   end
 
   it "names a memory by its title, with when and where" do
@@ -35,7 +35,20 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
 
     group = parsed_page.at_css("[data-gallery-memory='#{memory.id}']")
     expect(group.at_css("h2").text.squish).to eq("Winter Carnival")
+    expect(group.at_css("h2 a")["href"]).to eq(workspace_memory_path(community, memory))
     expect(group.text).to include("1987", "The pond")
+    expect(group.text).not_to include(I18n.l(Date.current, format: :long))
+  end
+
+  it "tells a memory with no title from its author's others, in its link, by the day it was added" do
+    community = lakeside
+    author = person_in(community, "Ana", "Ruiz")
+    memory_with("The dock", community: community, author: author)
+    sign_in(member_in(community))
+
+    photos_shown(community)
+
+    expect(parsed_page.at_css("[data-gallery-memory] h2 a").text.squish).to eq("A memory from Ana Ruiz, #{I18n.l(Date.current, format: :long)}")
   end
 
   it "puts the cover first, then the order its author gave" do
