@@ -97,14 +97,20 @@ en:
           other: "%{count} more tags"
         results: "Results"
         found:
-          one: "1 memory with “%{query}”"
-          other: "%{count} memories with “%{query}”"
+          one: "1 memory"
+          other: "%{count} memories"
+        with_query: "with “%{query}”"
         none: "No memories you can see have “%{query}” in them."
         too_short:
           one: "Type at least %{count} letter to search."
           other: "Type at least %{count} letters to search."
         stopped_early: "These are the newest matches. Older memories may match too: add a word to narrow it, or choose a tag."
         rate_limited: "That’s a lot of searches at once. Wait a minute, then search again."
+      memory:
+        from:
+          reflection: "How others remember it:"
+          photo: "A photo:"
+          tag: "Tagged:"
       tag_filter:
         label: "Find a tag"
         hint: "Type part of the word. The list shows only the tags that match."

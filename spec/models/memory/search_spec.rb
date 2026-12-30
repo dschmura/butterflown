@@ -205,6 +205,62 @@ RSpec.describe Memory::Search, :photos, type: :model, community_members: true, t
     end
   end
 
+  describe "the line it found" do
+    def line(query, memory, viewer:) = search(query, viewer: viewer, community: memory.workspace).line_for(memory)
+
+    it "is the memory's own words before a reflection's, a photo's or a tag, and says which it is" do
+      community = lakeside
+      author = member_in(community)
+      memory = community_memory(community, author, body: "The boathouse at dawn.")
+      reflection_on(memory, by: member_in(community), body: "The boathouse smelled of tar.")
+      photo_on(memory, by: author, alt_text: "The tar barrel")
+      memory.tag_with("Barrel races", by: author)
+      viewer = member_in(community)
+
+      found = %w[boathouse tar barrel races].map { |word| line(word, memory, viewer: viewer).then { [ it.from, it.text ] } }
+
+      expect(found).to eq([ [ :words, "The boathouse at dawn." ], [ :reflection, "The boathouse smelled of tar." ],
+                            [ :photo, "The tar barrel" ], [ :tag, "Barrel races" ] ])
+    end
+
+    it "is nothing when only the title, the date or the place matched, which stand beside it" do
+      community = lakeside
+      memory = carnival(community, member_in(community), body: "It froze early.")
+
+      expect(line("pond", memory, viewer: member_in(community))).to be_nil
+    end
+
+    it "is never one a content warning covers, its own or one on something beside it" do
+      community = lakeside
+      author, writer, viewer = Array.new(3) { member_in(community) }
+      memory = community_memory(community, author, body: "Dinner.")
+      reflection_on(memory, by: writer, body: "The accident.").update!(content_warning: "An accident")
+      photo_on(memory, by: writer, alt_text: "The ambulance").tag_with("Hospital", by: writer)
+
+      found = %w[accident ambulance hospital].map { |word| [ found(word, viewer: viewer, community: community), line(word, memory, viewer: viewer) ] }
+
+      expect(found.uniq).to eq([ [ [ memory ], nil ] ])
+    end
+  end
+
+  describe "picking the words out of a line" do
+    def picked(query, text, **) = Memory::Search::Line.new(from: :words, text: text).around(query, **).to_h.values
+
+    it "finds them as written, whatever their case, accents and spacing" do
+      expect(picked("regatta", "Our Regátta, again")).to eq([ "Our ", "Regátta", ", again" ])
+      expect(picked("REGATTA", "The re\u0301gatta\u0301 ended")).to eq([ "The ", "re\u0301gatta\u0301", " ended" ])
+      expect(picked("the  dock", "By the\n dock")).to eq([ "By ", "the dock", "" ])
+      expect(picked("fi", "The \uFB01re")).to eq([ "The ", "\uFB01", "re" ])
+    end
+
+    it "cuts a long line to the words around them, at whole words" do
+      text = "one two three four five six seven regatta eight nine ten eleven twelve"
+
+      expect(picked("regatta", text, length: 30)).to eq([ "…six seven ", "regatta", " eight nine…" ])
+      expect(picked("one", text, length: 12)).to eq([ "", "one", " two…" ])
+    end
+  end
+
   describe "how far it reads" do
     it "says it read everything when the memories it reads are all there are" do
       stub_const("Memory::Search::READS", 2)
