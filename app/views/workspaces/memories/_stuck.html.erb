@@ -4,7 +4,7 @@
      data-action="lexxy:initialize@window->memory-question#show lexxy:change@window->memory-question#show lexxy:upload-start@window->memory-question#show memory-form:changed@window->memory-question#show turbo:morph@document->memory-question#show">
   <p id="memory-stuck" class="me-1 text-base text-text-body"><%= t("workspaces.memories.form.stuck.heading") %></p>
   <% [ first, *t("workspaces.memories.form.stuck.questions") ].each do |question| %>
-    <button type="button" class="btn-touch-target rounded-full border border-dashed border-border-strong bg-surface-raised px-4 py-2 text-base text-text-heading hover:bg-surface-sunken focus-ring max-sm:data-last:hidden"
+    <button type="button" class="btn-touch-target rounded-full border border-border-strong bg-surface-raised px-4 py-2 text-base text-text-heading hover:bg-surface-sunken focus-ring max-sm:data-last:hidden"
             data-memory-question-target="choice" data-action="memory-question#pick"><%= question %></button>
   <% end %>
 </div>
