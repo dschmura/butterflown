@@ -23,7 +23,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
       dialog.fill_in form_text("who.others_label"), with: "Old Mr Hale"
       expect_aaa_in_both_themes
     end
-    expect(who.all("li").map(&:text)).to match([ /You\z/, /\AAR\s+Ana Ruiz\z/, /\AOH\s+Old Mr Hale\z/ ])
+    expect(who.all("li", count: 3).map(&:text)).to match([ /You\z/, /\AAR\s+Ana Ruiz\z/, /\AOH\s+Old Mr Hale\z/ ])
     expect(audience_line).to have_text(form_text("audience_line.and_named", line: "You and Ben Okafor will see this", names: "Ana Ruiz"))
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_people", names: "Ben Okafor and Ana Ruiz")
