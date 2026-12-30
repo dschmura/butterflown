@@ -21,7 +21,7 @@
     <% heading = tag_target_heading(target) %>
     <% item = tag_target_name(target) %>
     <section class="mt-10" aria-labelledby="tags-on-<%= key %>-heading" data-tags-on="<%= key %>">
-      <%= tag.h2 heading, id: "tags-on-#{key}-heading", class: "text-lg font-medium text-text-heading",
+      <%= tag.h2 heading, id: "tags-on-#{key}-heading", class: "text-lg font-medium text-text-heading rounded-md focus-ring",
             tabindex: ("-1" if focused), autofocus: focused %>
       <% if target == @memory && @tags.photos.any? %>
         <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".whole_memory") %></p>

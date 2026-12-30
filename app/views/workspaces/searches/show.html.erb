@@ -23,10 +23,10 @@
         <h2 id="search-results-heading" class="sr-only"><%= t(".results") %></h2>
         <p class="mt-4 text-base text-text-body" role="status" data-search-note><%= t(".too_short", count: Memory::Search::SHORTEST) %></p>
       <% elsif @feed.empty? %>
-        <%= tag.h2 t(".none", query: query), id: "search-results-heading", class: "font-serif text-2xl text-text-heading", tabindex: "-1", autofocus: true %>
+        <%= tag.h2 t(".none", query: query), id: "search-results-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true %>
       <% else %>
         <%= tag.h2 t(".found", count: @feed.entries.size, query: query), id: "search-results-heading",
-              class: "font-serif text-2xl text-text-heading", tabindex: "-1", autofocus: true %>
+              class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true %>
         <% if @search.stopped_early? %>
           <p class="mt-2 max-w-prose text-base text-text-body" data-search-note><%= t(".stopped_early") %></p>
         <% end %>

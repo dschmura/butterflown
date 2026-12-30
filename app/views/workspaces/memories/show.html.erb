@@ -30,7 +30,7 @@
     <header class="mt-6">
       <% related = @reading.related %>
       <% focus_heading = flash[:focus] == "related" && related.empty? %>
-      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl leading-tight wrap-anywhere text-text-heading sm:text-4xl lg:text-5xl",
+      <%= tag.h1 heading, id: "memory-heading", class: "font-serif text-3xl leading-tight wrap-anywhere text-text-heading sm:text-4xl lg:text-5xl rounded-md focus-ring",
             tabindex: ("-1" if focus_heading), autofocus: focus_heading %>
       <%# On a narrow screen the side column comes after the story, too late to say when and where. -%>
       <%= render "workspaces/memories/when_where", description: description, class: "mt-2 text-lg lg:hidden" unless covered %>
@@ -101,7 +101,7 @@
   <% if related.any? %>
     <% removable = policy(memory).update? ? @reading.links_the_author_may_remove : {} %>
     <section class="mt-12 scroll-mt-24" aria-labelledby="related-heading" data-related-memories>
-      <%= tag.h2 t(".related"), id: "related-heading", class: "font-serif text-2xl text-text-heading",
+      <%= tag.h2 t(".related"), id: "related-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring",
             tabindex: ("-1" if flash[:focus] == "related"), autofocus: flash[:focus] == "related" %>
       <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".related_lede") %></p>
       <% if removable.any? %>
@@ -141,7 +141,7 @@
   </section>
 
   <section class="mt-12" aria-labelledby="comments-heading" data-memory-comments>
-    <%= tag.h2 t(".comments"), id: "comments-heading", class: "scroll-mt-24 font-serif text-2xl text-text-heading",
+    <%= tag.h2 t(".comments"), id: "comments-heading", class: "scroll-mt-24 font-serif text-2xl text-text-heading rounded-md focus-ring",
           tabindex: ("-1" if flash[:focus] == "comments-heading"), autofocus: flash[:focus] == "comments-heading" %>
     <%= render "workspaces/memories/comments", comments: @reading.comments, reading: @reading, empty: t("workspaces.memories.show.no_comments") %>
     <% if may_comment_on?(memory) %>
