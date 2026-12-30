@@ -183,13 +183,11 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(shown(community, year: [ "1995" ])).to eq([ memory.id ])
   end
 
-  it "is found from the feed and from Browse, and closed to anyone outside the community" do
+  it "is found from the feed, and closed to anyone outside the community" do
     community = lakeside
     sign_in(member_in(community))
-    [ workspace_path(community), workspace_browse_path(community) ].each do |page|
-      get page
-      expect(parsed_page.css("a[href='#{workspace_timeline_path(community)}']")).to be_present
-    end
+    get workspace_path(community)
+    expect(parsed_page.css("a[href='#{workspace_timeline_path(community)}']")).to be_present
 
     sign_in(create(:user))
     get workspace_timeline_path(community)

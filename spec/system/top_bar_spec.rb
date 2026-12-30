@@ -22,7 +22,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     visit workspace_path(community)
 
     ends = "document.querySelector('[data-community-nav] ul').getBoundingClientRect().right"
-    starts = "document.querySelector('header a[href$=\"/browse\"]').getBoundingClientRect().left"
+    starts = "document.querySelector('header a[href$=\"/search\"]').getBoundingClientRect().left"
     expect(page.evaluate_script("#{ends} <= #{starts}")).to be(true)
     expect(page).to have_link("Add a memory", href: new_workspace_memory_path(community))
     expect_aaa_in_both_themes
@@ -65,7 +65,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
 
     cdp_resize(390, 844)
 
-    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_browse_path(community), workspace_search_path(community) ].each do |path|
+    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_search_path(community) ].each do |path|
       visit path
       expect(page).to have_css("[data-community-tabs]")
       expect(page).to have_css("main h1")
@@ -112,8 +112,8 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     cdp_resize(1439, 800)
     visit workspace_path(community)
     expect(page).to have_no_css("[data-community-search]")
-    expect(page).to have_css("header a", text: "Browse and search")
-    expect(page).to have_no_css("main a", text: "Browse and search")
+    expect(page).to have_css("header a", text: "Search")
+    expect(page).to have_no_css("main a", text: "Find by tag")
   end
 
   it "leads the keyboard straight to the tabs, and marks the current one without colour" do

@@ -167,14 +167,12 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     expect(parsed_page.text).to include(I18n.t("workspaces.galleries.show.empty"))
   end
 
-  it "is found from the bar, the tabs and Browse, by guests too" do
+  it "is found from the bar and the tabs, by guests too" do
     community = lakeside
     sign_in(member_in(community, :viewer))
 
     get workspace_path(community)
     expect(parsed_page.css("[data-community-nav] a, [data-community-tabs] a").count { it["href"] == workspace_gallery_path(community) }).to eq(2)
-    get workspace_browse_path(community)
-    expect(parsed_page.css("main a[href='#{workspace_gallery_path(community)}']").size).to eq(1)
     expect(get(workspace_gallery_path(community)).then { response.status }).to eq(200)
   end
 

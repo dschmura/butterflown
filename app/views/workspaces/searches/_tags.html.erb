@@ -1,0 +1,10 @@
+<%# locals: (workspace:, tags:, label:) -%>
+<ul role="list" class="flex flex-wrap gap-2" aria-label="<%= label %>">
+  <% tags.each do |tag| %>
+    <li data-search-tag data-filter-row>
+      <%= link_to workspace_path(workspace, tag: tag.id), class: tag_pill_classes do %>
+        <span data-tag-name data-filter-text><%= tag.name %></span><span class="sr-only"> <%= t("workspaces.memories.tag_list.leads_to") %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

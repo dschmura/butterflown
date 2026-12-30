@@ -25,9 +25,9 @@
       <div class="flex shrink-0 items-center gap-2 lg:ms-auto">
         <% if community_bar? %>
           <%= render "shared/community_search", workspace: Current.workspace if community_search_box? %>
-          <%= link_to workspace_browse_path(Current.workspace), class: token_list("btn-touch-target rounded text-on-chrome hover:text-on-chrome-hover focus-ring-chrome", "min-[90rem]:hidden": community_search_box?),
-                aria: { current: ("page" if current_page?(workspace_browse_path(Current.workspace))) } do %>
-            <%= icon :search, size: :md %><span class="sr-only"><%= t("workspaces.memories.index.browse") %></span>
+          <%= link_to workspace_search_path(Current.workspace), class: token_list("btn-touch-target rounded text-on-chrome hover:text-on-chrome-hover focus-ring-chrome", "min-[90rem]:hidden": community_search_box?),
+                aria: { current: ("page" if current_page?(workspace_search_path(Current.workspace))) } do %>
+            <%= icon :search, size: :md %><span class="sr-only"><%= t("workspaces.memories.index.search") %></span>
           <% end %>
           <% if may_share_a_memory? %>
             <%= tag.div class: "hidden lg:block", **community_accent_attributes do %>
