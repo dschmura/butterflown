@@ -13,9 +13,6 @@
     <div class="mt-10"><%= render "shared/empty_state", message: t(".empty") %></div>
   <% else %>
     <div class="mt-6 overflow-hidden rounded-lg border border-border bg-surface-raised p-4">
-      <% if timeline_overview?(@timeline) %>
-        <%= render "workspaces/timelines/overview", workspace: @workspace, timeline: @timeline, year: @year %>
-      <% end %>
       <%= render "workspaces/timelines/years", workspace: @workspace, timeline: @timeline, year: @year %>
     </div>
     <section class="mt-10" aria-labelledby="timeline-year-heading" data-timeline-year="<%= @year || "undated" %>">

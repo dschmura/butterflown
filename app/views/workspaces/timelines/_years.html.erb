@@ -1,14 +1,13 @@
 <%# locals: (workspace:, timeline:, year:) -%>
 <nav aria-label="<%= t("workspaces.timelines.show.years_label") %>" data-timeline-years>
-  <ul role="list" class="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:flex-wrap" data-controller="chosen-in-view">
-    <% [ *timeline.years, ([ nil, timeline.undated_count ] if timeline.undated_count.positive?) ].compact.each do |place, count| %>
-      <li class="shrink-0">
-        <%= link_to timeline_path_to(workspace, place), "aria-current": ("page" if place == year),
-              class: "#{tag_pill_classes(chosen: place == year)} gap-2" do %>
-          <span class="font-medium text-text-heading"><%= timeline_place(place) %></span><span class="sr-only">, </span>
-          <span><%= count %><span class="sr-only"> <%= t("workspaces.timelines.show.memories", count: count) %></span></span>
-        <% end %>
-      </li>
+  <% if timeline.years.any? %>
+    <%= render "workspaces/timelines/ruler", workspace: workspace, timeline: timeline, year: year %>
+    <%= render "workspaces/timelines/go_to_year", workspace: workspace, timeline: timeline, year: year %>
+  <% end %>
+  <% if timeline.undated_count.positive? %>
+    <%= link_to timeline_path_to(workspace, nil), "aria-current": ("page" if year.nil?), class: "#{tag_pill_classes(chosen: year.nil?)} mt-2 gap-2" do %>
+      <span class="font-medium text-text-heading"><%= timeline_place(nil) %></span><span class="sr-only">, </span>
+      <span><%= timeline.undated_count %><span class="sr-only"> <%= t("workspaces.timelines.show.memories", count: timeline.undated_count) %></span></span>
     <% end %>
-  </ul>
+  <% end %>
 </nav>
