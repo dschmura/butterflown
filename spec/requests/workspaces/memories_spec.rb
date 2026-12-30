@@ -31,6 +31,20 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(response.body).not_to include("Somewhere else entirely.")
     end
 
+    it "leads with the newest memory that has a picture to show, and keeps the rest in order" do
+      community = lakeside
+      author = member_in(community)
+      older = memory_by(author, community: community, body: "The dock.").tap { |memory| photo_on(memory, by: author) }
+      pictured = memory_by(author, community: community, body: "The bell.").tap { |memory| photo_on(memory, by: author) }
+      warned = memory_by(author, community: community, body: "The dorms.").tap { |memory| photo_on(memory, by: author, content_warning: "Bullying") }
+      newest = memory_by(author, community: community, body: "Words alone.")
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      expect(cards).to eq([ pictured.id, newest.id, warned.id, older.id ])
+    end
+
     it "shows the author their own drafts" do
       community = lakeside
       author = member_in(community)

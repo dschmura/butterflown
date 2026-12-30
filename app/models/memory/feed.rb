@@ -15,6 +15,9 @@ class Memory
 
     def empty? = entries.empty?
 
+    # The newest with a picture to show, which a community's page puts first.
+    def lead = entries.find { |entry| entry.photo && !entry.warning }
+
     private
 
     def entry_for(memory)
