@@ -19,13 +19,13 @@ The template's Overview and Projects are gone from the community's navigation. E
 Inside a community the footer is one quiet line: Privacy, Contact and the copyright. About, Docs and Cookie settings stay in the footer outside communities. Every cookie the app sets is necessary (`config/initializers/biscuit.rb`), so no consent control is needed on these pages; the consent banner still shows wherever Biscuit asks for it.
 
 - It reads `Memory.visible_to(viewer)`, then `hiding_authors_blocked_by(viewer)`: someone you blocked drops out of your feed, but an anonymous memory stays, or the block would say who wrote it. See [memory visibility](/docs/developer/memory-visibility).
-- `Memory::Feed` builds each card from one page of memories: the author's own first written words and first photo the viewer may see, and how many reflections and comments the viewer may see. Every count reads through `MemoryResource.reflections_for` and `Comment.visible_to`, so a number never counts something hidden from the reader.
+- `Memory::Feed` builds each card from one page of memories: the author's own first written words and cover (or first photo) the viewer may see, how many photos there are, and how many reflections and comments the viewer may see. Every count reads through `MemoryResource.reflections_for` and `Comment.visible_to`, so a number never counts something hidden from the reader.
 - A resource with a content warning shows only its label in the feed. The words and photo wait for the memory's page.
 - A card says "Only you" or "Specific people" when the memory isn't shared with the whole community, so an author can tell a draft at a glance.
 - A card shows its counts only when there is something to count, read as a phrase ("1 other memory of it, 2 comments").
 - The whole card opens the memory. Its link is the title, or who it's from when there is none, and carries the rest of its name for a screen reader after the visible words: who it's from, the date, any content warning, or the opening words. Anything else to press on a card sits above the link (`relative`).
 - Every day shown, here and on the other pages, is the reader's own: `viewer_day(time)`, in the time zone kept from their browser, or UTC until one is known. A time's own `to_date` is UTC's day, which is already tomorrow in the American evening; `days_are_the_readers_own_spec.rb` catches it.
-- A thin rule in the community's accent tops each card, so each community's feed looks its own.
+- The picture comes first on a card, then when and where, the title, the opening words, and who added it when. Its heading still comes first in the markup, so the page reads in order by headings. A memory of words alone is a quote on a tinted card.
 
 ## A memory's page
 

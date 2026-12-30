@@ -101,6 +101,20 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(page.at_css("[data-memory-card='#{quiet.id}'] [data-memory-counts]")).to be_nil
     end
 
+    it "says how many photos a memory has when its card shows only one of them" do
+      community = lakeside
+      author = member_in(community)
+      several = memory_by(author, community: community, body: "Three from that day.").tap { |memory| 3.times { photo_on(memory, by: author) } }
+      single = memory_by(author, community: community, body: "Just the one.").tap { |memory| photo_on(memory, by: author) }
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("[data-memory-card='#{several.id}'] [data-photo-count]").text).to eq(I18n.t("workspaces.memories.counts.photos", count: 3))
+      expect(page.at_css("[data-memory-card='#{single.id}'] [data-photo-count]")).to be_nil
+    end
+
     it "names its link by what it shows first, then who and when, and any content warning" do
       community = lakeside
       author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))

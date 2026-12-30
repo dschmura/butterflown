@@ -30,7 +30,7 @@
         <% if @search.stopped_early? %>
           <p class="mt-2 max-w-prose text-base text-text-body" data-search-note><%= t(".stopped_early") %></p>
         <% end %>
-        <ol role="list" class="mt-6 space-y-6">
+        <ol role="list" class="mt-6 grid gap-6 sm:grid-cols-2">
           <% @feed.entries.each do |entry| %>
             <li><%= render "workspaces/memories/card", entry: entry, workspace: @workspace %></li>
           <% end %>
