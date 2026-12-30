@@ -24,7 +24,7 @@ module UI
                    "forced-colors:peer-disabled:bg-[GrayText] forced-colors:peer-checked:peer-disabled:bg-[Canvas]"
     # The input paints nothing, so focus shows here, spelled out because `focus-ring` can't be peer-projected.
     # Invalid thickens the border: forced colors repaint a color and drop a ring (#258).
-    TRACK   = "pointer-events-none absolute inset-0 rounded-full border border-border-strong shadow-xs " \
+    TRACK   = "pointer-events-none absolute inset-0 rounded-full border border-border-control shadow-xs " \
               "peer-aria-invalid:border-2 peer-aria-invalid:border-danger " \
               "motion-safe:transition-all bg-surface-sunken peer-checked:bg-interactive peer-checked:border-transparent " \
               "peer-focus-visible:[outline:2px_solid_var(--color-interactive-focus)] peer-focus-visible:[outline-offset:2px] " \

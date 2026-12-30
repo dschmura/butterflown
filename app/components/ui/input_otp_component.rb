@@ -5,7 +5,7 @@ module UI
   # Usage, options and the accessibility contract: docs/components/input_otp.md in the
   # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class InputOtpComponent < ApplicationComponent
-    CELL_CLS = "h-12 w-11 rounded-md border border-border-strong bg-surface-raised text-text-heading " \
+    CELL_CLS = "h-12 w-11 rounded-md border border-border-control bg-surface-raised text-text-heading " \
                "text-center text-lg font-medium shadow-xs transition-colors focus-ring " \
                "aria-invalid:border-2 aria-invalid:border-danger " \
                "disabled:pointer-events-none disabled:opacity-50"

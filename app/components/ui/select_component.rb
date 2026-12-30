@@ -9,7 +9,7 @@ module UI
     # nothing, so a select in a flex row with a sibling button takes only the
     # leftover space. A host app's inline role editor measured 29px at phone
     # width and 43px in CI, while its height was never at risk.
-    BASE = "flex min-h-input min-w-[var(--form-input-height)] w-full rounded-md border border-border-strong bg-transparent px-3 py-1 text-sm shadow-sm " \
+    BASE = "flex min-h-input min-w-[var(--form-input-height)] w-full rounded-md border border-border-control bg-transparent px-3 py-1 text-sm shadow-sm " \
            "outline-none focus-visible:border-border-focus focus-ring " \
            "aria-invalid:border-2 aria-invalid:border-danger " \
            "disabled:cursor-not-allowed disabled:opacity-50"

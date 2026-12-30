@@ -5,7 +5,7 @@ module UI
   # Usage, options and the accessibility contract: docs/components/checkbox.md in the
   # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
   class CheckboxComponent < ApplicationComponent
-    BASE = "peer size-4 shrink-0 rounded-[4px] border border-border-strong shadow-xs transition-shadow outline-none " \
+    BASE = "peer size-4 shrink-0 rounded-[4px] border border-border-control shadow-xs transition-shadow outline-none " \
            "focus-ring " \
            "disabled:cursor-not-allowed disabled:opacity-50 " \
            "aria-invalid:border-2 aria-invalid:border-danger " \
