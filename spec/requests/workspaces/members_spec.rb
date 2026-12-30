@@ -564,6 +564,27 @@ RSpec.describe "Workspace Members", type: :request do
       expect(response).to redirect_to(workspace_members_path(owner.workspace))
       expect(flash[:notice]).to eq(I18n.t("workspaces.members.ownership_transfers.create.transferred"))
     end
+
+    it "asks on a page of its own, for a browser without script" do
+      owner = signed_in_owner
+      target = add_member(owner.workspace)
+
+      get new_workspace_member_ownership_transfer_path(owner.workspace, target)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("main").text.squish).to include(I18n.t("workspaces.members.transfer_dialog.message",
+        name: target.user.full_name, workspace_name: owner.workspace.name))
+      expect(page.at_css("main form[action='#{workspace_member_ownership_transfer_path(owner.workspace, target)}'] button")).to be_present
+    end
+
+    it "refuses the owner's own membership and leaves it as it was" do
+      owner = signed_in_owner
+
+      expect { post workspace_member_ownership_transfer_path(owner.workspace, owner) }.not_to change(ActivityLog, :count)
+
+      expect(response).to have_http_status(:redirect)
+      expect(owner.reload).to be_owner
+    end
   end
 
   describe "member authorization" do

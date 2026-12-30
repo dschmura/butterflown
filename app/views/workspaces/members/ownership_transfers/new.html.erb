@@ -1,0 +1,10 @@
+<% name = @membership.user.full_name %>
+<% content_for(:title) { t("workspaces.members.transfer_dialog.title", name: name) } %>
+<div class="mx-auto max-w-md px-4 py-16">
+  <h1 class="text-3xl font-bold text-text-heading"><%= t("workspaces.members.transfer_dialog.title", name: name) %></h1>
+  <p class="mt-4 text-text-body"><%= t("workspaces.members.transfer_dialog.message", name: name, workspace_name: @workspace.name) %></p>
+  <div class="mt-8 flex flex-wrap items-center gap-3">
+    <%= link_to t("modals.cancel"), workspace_members_path(@workspace), class: "btn-secondary btn-touch-target" %>
+    <%= button_to t("workspaces.members.transfer_dialog.action"), workspace_member_ownership_transfer_path(@workspace, @membership), class: "btn-danger btn-touch-target" %>
+  </div>
+</div>

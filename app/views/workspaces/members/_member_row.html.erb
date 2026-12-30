@@ -61,14 +61,12 @@
             aria: { label: t("workspaces.members.index.reactivate_aria", name: membership.user.full_name) },
             class: "btn-touch-target btn-text btn-text-success text-sm" %>
     <% end %>
-    <% if policy(membership).transfer_ownership? && !membership.discarded? && membership.user != Current.user %>
+    <% if policy(membership).transfer_ownership? %>
       <div data-controller="modal" class="inline">
-        <button type="button" data-action="click->modal#open"
-                aria-label="<%= t("workspaces.members.index.transfer_ownership_aria", name: membership.user.full_name) %>"
-                class="text-sm text-text-muted hover:text-interactive-hover bg-transparent border-0 cursor-pointer
-                       inline-flex min-h-input items-center focus-ring rounded">
-          <%= t("workspaces.members.index.transfer_ownership") %>
-        </button>
+        <%= link_to t("workspaces.members.index.transfer_ownership"), new_workspace_member_ownership_transfer_path(workspace, membership),
+              aria: { label: t("workspaces.members.index.transfer_ownership_aria", name: membership.user.full_name), haspopup: "dialog" },
+              data: { action: "click->modal#open:prevent", turbo_frame: "_top", turbo_prefetch: false },
+              class: "text-sm text-text-muted hover:text-interactive-hover inline-flex min-h-input items-center focus-ring rounded" %>
         <%= render "shared/confirm_dialog",
               id: dom_id(membership, :transfer_ownership),
               title: t("workspaces.members.transfer_dialog.title", name: membership.user.full_name),
