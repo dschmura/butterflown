@@ -1,13 +1,15 @@
 <%# locals: (file:) -%>
-<%# A file from a memory's words as a square: its picture or a video's still, with what it is; sound and PDFs have only words. %>
+<%# A file from a memory's words as a square: its picture or a video's still, with what it is; one with no picture has a drawing of what it is. %>
 <% stored_file = file.stored_file %>
 <% picture = stored_file.kind == "image" ? stored_file : file.still %>
 <% if stored_file.kind == "image" %>
   <%= image_tag stored_file_path(picture.signed_id(purpose: :stored_file), size: 640), alt: gallery_picture_alt(file), loading: "lazy", class: "aspect-square w-full object-cover" %>
 <% else %>
-  <span class="relative flex aspect-square flex-col justify-end">
+  <span class="relative flex aspect-square flex-col justify-end bg-interactive-subtle">
     <% if picture %>
       <%= image_tag stored_file_path(picture.signed_id(purpose: :stored_file), size: 640), alt: "", loading: "lazy", class: "absolute inset-0 size-full object-cover" %>
+    <% else %>
+      <span class="flex min-h-0 flex-1 items-center justify-center text-interactive"><%= icon gallery_file_icon(stored_file), class: "w-12 h-12" %></span>
     <% end %>
     <span class="relative m-2 rounded-md border border-border bg-surface-raised px-3 py-2 text-sm text-text-body">
       <span class="block font-medium text-text-heading"><%= gallery_file_kind(stored_file) %></span>
