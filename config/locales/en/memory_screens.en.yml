@@ -275,7 +275,7 @@ en:
         share: "Add a memory"
         share_short: "Add"
         write: "Write about it"
-      read_context: " from %{credit}, %{date}"
+      read_context: " from %{credit}"
       read_warning: ", content warning: %{label}"
       reflection_comments: "Comments on this"
       when_spoken: "When:"
