@@ -27,6 +27,22 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect_aaa_in_both_themes
   end
 
+  it "changes the save bar once the dialog closes, not while someone is choosing" do
+    sign_in_via_form(member_in(lakeside))
+    visit new_workspace_memory_path(Workspace.find_by!(name: "Lakeside School"))
+    on_the_bar = -> { bar.find("[data-memory-audience-target='line']").text }
+
+    choose_audience("community") do |dialog|
+      expect(dialog).to have_field(form_text("guests_label"))
+      expect(dialog).to have_css("[role=status]", text: line("community"), visible: :all)
+      expect(on_the_bar.call).to eq(line("only_me"))
+      expect(page).to have_button(line("save_only_me"))
+    end
+
+    expect(page).to have_button(line("save_community"))
+    expect(on_the_bar.call).to eq(line("community"))
+  end
+
   it "names the people picked, and asks for someone until there is one" do
     community = lakeside
     author = member_in(community)
