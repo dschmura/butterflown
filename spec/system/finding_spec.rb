@@ -71,6 +71,23 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     expect_aaa_in_both_themes
   end
 
+  it "finds a person by name from the search page, and lands on them before the memories" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Snowden", arrived_year: 1985, left_year: 1989)
+    community_memory(community, ana, body: "It was snowing, and the bell went anyway.")
+    sign_in_via_form(person_in(community, "Ben", "Okafor"))
+    visit workspace_search_path(community)
+
+    fill_in I18n.t("workspaces.searches.form.label"), with: "snow"
+    find_field(I18n.t("workspaces.searches.form.label")).send_keys(:enter)
+
+    expect(page).to have_css("h2:focus", text: I18n.t("workspaces.searches.show.people"))
+    expect(page).to have_css("mark", text: "snow")
+    expect_aaa_in_both_themes
+    within("[data-found-people]") { click_link "Ana Snowden" }
+    expect(page).to have_css("h1", text: "Ana Snowden")
+  end
+
   it "finds an older memory to follow from by its words, past the newest the form lists" do
     stub_const("Memory::Linking::PICKER_LIMIT", 1)
     community = lakeside

@@ -240,6 +240,49 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       expect(memories_listed).to be_empty
     end
 
+    it "leads a member to the page of someone whose name matches, and never to what they shared without it" do
+      community = lakeside
+      cleo = person_in(community, "Cléo", "Marsh", arrived_year: 1985, left_year: 1989)
+      person_in(community, "Tomas", "Cleaver")
+      community_memory(community, cleo, body: "The regatta.", anonymous: true)
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "cleo")
+
+      people = parsed_page.css("[data-found-person]")
+      expect(people.css("span:not([data-initials])").map(&:text)).to eq([ "Cléo Marsh", "Here 1985 to 1989" ])
+      expect(people.at_css("a")["href"]).to eq(workspace_person_path(community, membership_of(cleo, community)))
+      expect(memories_listed).to be_empty
+      expect(parsed_page.css("[autofocus]").map { it.text.squish }).to eq([ "People (1 with “cleo” in their name)" ])
+    end
+
+    it "matches a name from the start of a part of it, and shows a few with the way to everyone" do
+      stub_const("Workspaces::SearchesController::PEOPLE_SHOWN", 2)
+      community = lakeside
+      [ %w[Ana Snowden], %w[Snow Lee], %w[Ben Snow], %w[Dee Winsnow] ].each { |name| person_in(community, *name) }
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "snow")
+
+      expect(parsed_page.css("[data-found-person] a > span:not([data-initials])").map(&:text)).to eq([ "Ana Snowden", "Ben Snow" ])
+      expect(parsed_page.at_css("[data-found-people]").css("a").last["href"]).to eq(workspace_people_path(community))
+    end
+
+    it "finds no one for a guest, nor anyone who left or is in another community" do
+      community = lakeside
+      person_in(community, "Cleo", "Marsh").then { membership_of(it, community).update_columns(discarded_at: Time.current) }
+      person_in(lakeside(name: "Harbor Camp"), "Cleo", "Park")
+      shown = lambda do |user|
+        sign_in(user)
+        get workspace_search_path(community, q: "cleo")
+        parsed_page.css("[data-found-people]").size
+      end
+
+      expect(shown.call(member_in(community))).to eq(0)
+      person_in(community, "Cleo", "Lind")
+      expect([ shown.call(member_in(community)), shown.call(member_in(community, :viewer)) ]).to eq([ 1, 0 ])
+    end
+
     it "asks for a longer search than one letter, as a status, and says when nothing matched" do
       community = lakeside
       viewer = member_in(community)
@@ -281,6 +324,8 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
         memory.tag_with("Boathouse", by: author)
         memory.resources.create!(kind: "written_reflection", contributor: member_in(community), body: "The regatta, again.")
       end
+
+      person_in(community, "Regatta", "Jones")
 
       expect(selects_for(workspace_search_path(community, q: "regatta"))).to eq(one)
     end

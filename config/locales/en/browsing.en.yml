@@ -90,7 +90,14 @@ en:
         title: "Search %{community}"
         title_with_query: "“%{query}”, search %{community}"
         heading: "Search"
-        lede: "Type words from a memory, from what others remember of it or from a photo’s caption, or choose a tag. You only ever find what you can already see. Names aren’t searched."
+        lede: "Type words from a memory, from what others remember of it or from a photo’s caption, or choose a tag. You only ever find what you can already see."
+        names: "A name finds that person’s page, never what they shared."
+        names_not_searched: "Names aren’t searched."
+        people: "People"
+        people_with:
+          one: "(1 with “%{query}” in their name)"
+          other: "(%{count} with “%{query}” in their name)"
+        everyone: "See everyone"
         tags: "Tags"
         more_tags:
           one: "1 more tag"
