@@ -303,7 +303,8 @@ en:
         mine_unshared:
           one: "Your memories (1 not shared yet)"
           other: "Your memories (%{count} not shared yet)"
-        browse: "Browse and search"
+        search: "Search"
+        by_tag: "Find by tag"
         gallery: "Gallery"
         timeline: "Timeline"
         people: "People"

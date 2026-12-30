@@ -10,7 +10,7 @@ A community's **People** page lists everyone in it today, and each name opens th
 
 ## Who may open them
 
-`PersonPolicy`: a current member of the community, admins included. A guest may not (the spec's screens table gives the person page to members); a guest finds what was opened to them through the feed and [Browse](browsing). The feed's "People" link and Browse's People section show only to those the policy allows.
+`PersonPolicy`: a current member of the community, admins included. A guest may not (the spec's screens table gives the person page to members); a guest finds what was opened to them through the feed and [searching](browsing). The "People" link shows only to those the policy allows.
 
 ## Who is listed
 

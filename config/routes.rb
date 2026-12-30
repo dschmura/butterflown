@@ -246,8 +246,8 @@ Rails.application.routes.draw do
       # Asking the site admins to allow one longer video. /docs/developer/longer-videos
       resource :longer_video_request, only: %i[new create show]
       resources :word_files, only: :show
-      # Finding people and memories: the community's people and each person's page, browsing its tags, and searching
-      # its memories' words, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
+      # Finding people and memories: the community's people and each person's page, and searching its
+      # memories' words or choosing a tag, always inside what the viewer can see. /docs/developer/people, /docs/developer/browsing
       resources :people, only: %i[index show] do
         # Blocking them, then telling the admins only if the blocker wants to. /docs/developer/blocks
         scope module: :people do
@@ -257,10 +257,11 @@ Rails.application.routes.draw do
       end
       # Someone blocked in another community, met again here: block them here too, or not. /docs/developer/blocks
       resources :block_prompts, only: :create
-      resource :browse, only: :show
       resource :gallery, only: :show
       resource :timeline, only: :show
       resource :search, only: :show
+      # Where Browse was, for links people kept.
+      get :browse, to: redirect("/workspaces/%{workspace_slug}/search")
       # The memories "This follows from…" offers, narrowed by what the author types. /docs/developer/memories
       resources :follow_choices, only: :index
       resources :projects, param: :slug do

@@ -1,21 +1,19 @@
 ---
 title: Browsing and search
-description: Finding memories in a community — Browse, the feed filtered by tags, a memory's tags as links, searching words that are encrypted at rest, and the follow picker's search
-keywords: browse search find filter feed tag tags words encrypted query follow picker older memories rate limit
+description: Finding memories in a community — the search page and its tags, the feed filtered by tags, a memory's tags as links, searching words that are encrypted at rest, and the follow picker's search
+keywords: search browse find filter feed tag tags words encrypted query follow picker older memories rate limit
 ---
 
 # Browsing and search
 
 Every way of finding memories starts from `Memory.visible_to(viewer)` and only narrows it, so nothing found is anything the viewer couldn't already open. Each page leaves out memories by people the viewer blocked, as the feed does.
 
-## Browse
+## The search page
 
-`/workspaces/:slug/browse` (`Workspaces::BrowsesController`), for anyone who may read the feed, guests too:
+`/workspaces/:slug/search` (`Workspaces::SearchesController`), for anyone who may read the feed, guests too. The search box comes first, then the tags, then what a search found, in place. `/workspaces/:slug/browse`, a page of its own once, leads here.
 
-- **Search**, a GET form to the search page below.
-- **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200), shown by name), each a link to the feed filtered by it. A word only on what they can't see isn't listed ([Tags](tags)). A word only on memories by someone they blocked is listed, since they can still open those memories, and its feed shows none of them, as the feed never does. A "Find a tag" box narrows them.
-- **Timeline** and **Gallery**, links to the pages below.
-- **People**, a link to [People](people), for members only.
+- **Search**, a GET form, so a search is an address that can be kept ([Searching words](#searching-words)).
+- **Tags:** the community's words the viewer knows (`Tag.most_used_by`, the most used `TAGS_LISTED` (200)), each a link to the feed filtered by it. The `TAGS_IN_SIGHT` (12) most used stand under the box, and the others fold away behind "more tags", both by name. A word only on what they can't see isn't listed ([Tags](tags)). A word only on memories by someone they blocked is listed, since they can still open those memories, and its feed shows none of them, as the feed never does. A "Find a tag" box narrows those folded away.
 
 ## The gallery
 
@@ -52,7 +50,7 @@ On a memory's page each tag, on the memory, a reflection or a photo, is a link t
 - **How:** words are encrypted at rest, so no index can hold them. A search reads the viewer's memories here, newest first, `BATCH` at a time, decrypts and matches, and shows up to `SHOWN` (50) matches, reading no more than `READS` (1,000) memories. It reads one match past a page, so it says older memories may match too only when it found more than it shows or left memories unread, and then suggests a narrower word or a tag. What was typed is read up to `LONGEST` (200) characters.
 - **Shorter than `SHORTEST` (2) letters** finds nothing and says to type more, as a polite status.
 - **After a search** focus lands on the results heading, which says how many matched, or that none did.
-- **Limited:** `SEARCHES_A_MINUTE` (20) a minute a person, counted together with the follow picker's searches (one `SEARCH_SCOPE`); past it, back to Browse with a plain line.
+- **Limited:** `SEARCHES_A_MINUTE` (20) a minute a person, counted together with the follow picker's searches (one `SEARCH_SCOPE`); past it, back to the page without a search, with a plain line. Opening the page, with nothing searched for, doesn't count.
 - The page asks the database the same number of questions for many matches as for one (`spec/requests/workspaces/browsing_spec.rb`).
 
 ## The follow picker's search
