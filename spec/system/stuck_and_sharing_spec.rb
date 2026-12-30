@@ -21,6 +21,15 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     memory
   end
 
+  it "asks in the page's strongest words, and labels the title as plainly as the rows beside it" do
+    writing
+    look = ->(element) { element.style("color", "font-size").values }
+    label = ->(key) { find("label", text: form_text(key), exact_text: true) }
+
+    expect(look.call(label.call("words_label")).first).to eq(look.call(find("h1")).first)
+    expect(look.call(label.call("title_label"))).to eq(look.call(find("[data-memory-row=when] summary span", match: :first)))
+  end
+
   it "asks another question when one is pressed, and puts the cursor in the writing" do
     writing
     expect(offered).to eq(questions.first(3))
