@@ -320,16 +320,15 @@ en:
         who: "Who was there"
         wrote_this: "wrote this"
       show:
-        add_reflection: "Add what you remember"
         added: "Added"
         back: "Memories"
         change: "Edit or delete"
         comments: "Comments"
         heading: "A memory from %{credit}"
         no_comments: "No comments yet."
-        no_reflections: "Nobody else has added how they remember it yet."
         reflections: "How others remember it"
         reflections_lede: "Other people’s own memories of the same moment. Each stands beside the memory, not over it."
+        remember_too: "Do you remember this too?"
         title: "A memory from %{credit} – %{community}"
         title_named: "%{title}, a memory from %{credit} – %{community}"
       update:

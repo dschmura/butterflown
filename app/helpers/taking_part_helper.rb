@@ -6,10 +6,8 @@ module TakingPartHelper
   def memory_actions(memory, reflecting:, parts:, folded: false)
     workspace = memory.workspace
     direct = []
-    if reflecting.persisted?
-      direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on } if part_policy(reflecting.words, ReflectionPolicy).update?
-    elsif may_reflect?(reflecting)
-      direct << { label: t("workspaces.memories.actions.reflect"), href: new_workspace_memory_reflection_path(workspace, memory), about: :on }
+    if reflecting.persisted? && part_policy(reflecting.words, ReflectionPolicy).update?
+      direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on }
     end
     direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory-body", about: :on, field: true } if may_comment_on?(memory)
     if part_policy(workspace.draft_memory(by: Current.user)).create?
