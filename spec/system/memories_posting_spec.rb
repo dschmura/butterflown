@@ -20,10 +20,11 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     [ "Two canoes on a pebble beach", "The dock at dawn" ].each.with_index(1) { |description, number| describe_photo(number, description) }
 
     choose_audience "community"
-    open_form_row "more"
-    fill_in form_text("warning_label"), with: "Grief"
-    expect(page).to have_text(I18n.t("workspaces.memories.content_warning", label: "Grief"))
-    expect_aaa_in_both_themes
+    in_form_row("more") do |dialog|
+      dialog.fill_in form_text("warning_label"), with: "Grief"
+      expect(dialog).to have_text(I18n.t("workspaces.memories.content_warning", label: "Grief"))
+      expect_aaa_in_both_themes
+    end
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved"))

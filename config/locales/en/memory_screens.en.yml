@@ -115,10 +115,12 @@ en:
           save_people_counted: "Share with %{number} people"
           you: "You"
         cancel: "Cancel"
+        change: "Change"
         change_audience: "Change"
         change_audience_what: "who can see it"
         details_heading: "Details, if you like"
-        more: "More"
+        done: "Done"
+        more: "More options"
         comment_rule:
           author: "Only me"
           legend: "Who can comment"
@@ -204,6 +206,7 @@ en:
         share_details_hint: "Otherwise only you see them."
         share_details_label: "Show when and where with the photo"
         tags:
+          add: "Add a tag"
           heading: "Tags"
           hint: "A place, a year, an event, with a comma between. Never a person’s name."
           label: "Tags for this memory"
@@ -225,6 +228,7 @@ en:
           hint: "Like “The boathouse”, or a town."
           label: "Where"
         who:
+          add: "Add people"
           anonymous: "You’re posting anonymously, so nobody can be named. A name could give you away."
           author_was_there: "I was there"
           heading: "Who was there"

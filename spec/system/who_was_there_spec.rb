@@ -4,8 +4,6 @@ require "rails_helper"
 RSpec.describe "Who was there", type: :system, community_members: true, taking_part: true do
   def who = find("[data-memory-row='who']")
 
-  def open_who = who.find("summary").click
-
   def audience_line = find("[data-save-bar] [data-memory-audience-target='line']")
 
   it "names members and others, says beside the writing that they'll see it, and shows them on the memory" do
@@ -20,12 +18,13 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     choose_audience "specific_people"
     within("#memory-audience") { check ben.full_name }
 
-    open_who
-    within(who) do
-      fill_in I18n.t("workspaces.memories.people_filter.label"), with: "ana"
-      check ana.full_name
-      fill_in form_text("who.others_label"), with: "Old Mr Hale"
+    in_form_row("who") do |dialog|
+      dialog.fill_in I18n.t("workspaces.memories.people_filter.label"), with: "ana"
+      dialog.check ana.full_name
+      dialog.fill_in form_text("who.others_label"), with: "Old Mr Hale"
+      expect_aaa_in_both_themes
     end
+    expect(who.all("li").map(&:text)).to match([ /You\z/, /\AAR\s+Ana Ruiz\z/, /\AOH\s+Old Mr Hale\z/ ])
     expect(audience_line).to have_text(form_text("audience_line.and_named", line: "You and Ben Okafor will see this", names: "Ana Ruiz"))
     # From the top: a box half under the header is measured against the header's own buttons.
     page.scroll_to(:top)
@@ -44,41 +43,40 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     choose_audience "community"
-    open_who
-    within(who) { check ana.full_name }
+    in_form_row("who") { |dialog| dialog.check ana.full_name }
 
     check form_text("anonymous_label")
-    expect(who).to have_text(form_text("who.anonymous"))
-    expect(who).to have_no_field(ana.full_name)
+    expect(page).to have_text(form_text("who.anonymous"))
+    expect(who).to have_no_css("li").and have_no_button(form_text("change"))
     expect_aaa_in_both_themes
     uncheck form_text("anonymous_label")
 
-    expect(who).to have_checked_field(ana.full_name)
+    expect(who).to have_css("li", text: ana.full_name)
   end
 
-  it "comes back open, with the names, when a draft is recovered" do
+  it "comes back with the names when a draft is recovered" do
     community = lakeside
     ana = person_in(community, "Ana", "Ruiz")
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     fill_in form_text("title_label"), with: "The regatta"
-    open_who
-    within(who) do
-      check ana.full_name
-      fill_in form_text("who.others_label"), with: "Old Mr Hale"
+    in_form_row("who") do |dialog|
+      dialog.check ana.full_name
+      dialog.fill_in form_text("who.others_label"), with: "Old Mr Hale"
     end
     wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
 
     visit new_workspace_memory_path(community)
     click_button I18n.t("form_draft.recover")
 
-    expect(who).to have_text("You, Ana Ruiz, Old Mr Hale")
-    open_who
-    expect(who).to have_checked_field(ana.full_name)
-    expect(who).to have_field(form_text("who.others_label"), with: "Old Mr Hale")
+    [ "You", "Ana Ruiz", "Old Mr Hale" ].each { |name| expect(who).to have_css("li", text: name) }
+    in_form_row("who") do |dialog|
+      expect(dialog).to have_checked_field(ana.full_name)
+      expect(dialog).to have_field(form_text("who.others_label"), with: "Old Mr Hale")
+    end
   end
 
-  it "says on its closed row that the author wasn't there, from a recovered draft too" do
+  it "says beside its name that the author wasn't there, from a recovered draft too" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -90,16 +88,14 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect(page).to have_field(form_text("title_label"), with: "The regatta")
     expect(who).to have_text("You")
 
-    open_who
-    within(who) { uncheck form_text("who.author_was_there") }
+    in_form_row("who") { |dialog| dialog.uncheck form_text("who.author_was_there") }
     fill_in form_text("title_label"), with: "The regatta, as told to me"
     wait_for_draft("workspace_#{community.id}:new_memory", store: "session")
     visit new_workspace_memory_path(community)
     click_button I18n.t("form_draft.recover")
 
     expect(who).to have_text(form_text("row_answers.not_you"))
-    open_who
-    expect(who).to have_unchecked_field(form_text("who.author_was_there"))
+    in_form_row("who") { |dialog| expect(dialog).to have_unchecked_field(form_text("who.author_was_there")) }
   end
 
   it "names the others alone when the author heard about it" do
@@ -111,11 +107,12 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     visit new_workspace_memory_path(community)
     write_words form_text("words_label"), with: "The regatta, as told to me."
     choose_audience "community"
-    open_who
 
-    within(who) { check ana.full_name }
-    expect(who).to have_checked_field(form_text("who.author_was_there"))
-    within(who) { uncheck form_text("who.author_was_there") }
+    in_form_row("who") do |dialog|
+      dialog.check ana.full_name
+      expect(dialog).to have_checked_field(form_text("who.author_was_there"))
+      dialog.uncheck form_text("who.author_was_there")
+    end
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_css("[data-memory-who]", text: "Ana Ruiz")
@@ -143,6 +140,19 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     end
   end
 
+  it "shows the whole dialog when its list is long" do
+    community = lakeside
+    9.times { |n| person_in(community, "Ana", "Ruiz #{n}") }
+    sign_in_via_form(member_in(community))
+
+    with_viewport(1440, 700) do
+      visit new_workspace_memory_path(community)
+      in_form_row("who") do
+        expect(page.evaluate_script("(({ scrollHeight, clientHeight }) => scrollHeight - clientHeight)(document.querySelector('#memory-who-dialog'))")).to eq(0)
+      end
+    end
+  end
+
   it "fits a phone" do
     community = lakeside
     person_in(community, "Ana", "Ruiz")
@@ -150,10 +160,12 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
     with_viewport(320, 700) do
       visit new_workspace_memory_path(community)
-      open_who
-
-      expect(who).to have_field(form_text("who.others_label"))
-      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+      in_form_row("who") do |dialog|
+        expect(dialog).to have_field(form_text("who.others_label"))
+        expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+        panel = page.evaluate_script("(({ left, right, bottom }) => [left, innerWidth - right, innerHeight - bottom])(document.querySelector('#memory-who-dialog [data-modal-target=panel]').getBoundingClientRect())")
+        expect(panel.map(&:round)).to eq([ 0, 0, 0 ])
+      end
     end
   end
 end

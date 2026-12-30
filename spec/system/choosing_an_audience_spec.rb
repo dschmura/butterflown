@@ -106,13 +106,16 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
 
-    open_form_row "more"
-    expect(page).to have_no_text(form_text("viewers_heading"))
-    expect(page).to have_text(form_text("viewers_later"))
+    in_form_row("more") do |dialog|
+      expect(dialog).to have_no_text(form_text("viewers_heading"))
+      expect(dialog).to have_text(form_text("viewers_later"))
+    end
     choose_audience "community"
 
-    expect(page).to have_text(form_text("viewers_heading"))
-    expect(page).to have_no_text(form_text("viewers_later"))
+    in_form_row("more") do |dialog|
+      expect(dialog).to have_text(form_text("viewers_heading"))
+      expect(dialog).to have_no_text(form_text("viewers_later"))
+    end
   end
 
   it "keeps a warning already written in reach on a private memory" do
@@ -124,8 +127,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     visit edit_workspace_memory_path(community, memory)
 
     expect(form_row("more")).to have_text(form_text("row_answers.warning"))
-    open_form_row "more"
-    expect(page).to have_field(form_text("warning_label"), with: "Grief")
+    in_form_row("more") { |dialog| expect(dialog).to have_field(form_text("warning_label"), with: "Grief") }
   end
 
   it "says that someone the author named sees it too, and only saves changes while the audience stays" do

@@ -19,7 +19,6 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
 
       expect(parsed_page.at_css("label[for=memory_title]").text.strip).to eq(form_text("title_label"))
       expect(parsed_page.css("[data-memory-row]").map { |row| row["data-memory-row"] }).to eq(%w[who tags more])
-      expect(parsed_page.css("[data-memory-row][open]")).to be_empty
       expect(parsed_page.css("[name='memory[moment_attributes][part]'] optgroup").map { |group| group["label"] }).to eq([ form_text("when.seasons"), form_text("when.months") ])
       expect(parsed_page.at_css("#memory_place")).to be_present
     end

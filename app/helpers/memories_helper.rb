@@ -120,7 +120,14 @@ module MemoriesHelper
     { t("workspaces.memories.form.when.seasons") => seasons, t("workspaces.memories.form.when.months") => months }
   end
 
-  # What the form's script needs to say what each closed row holds.
+  # Around a dialog of the form's: it rises from the foot of a phone, and without script stands open in its place.
+  FORM_DIALOG_PLACE = "[&_dialog]:max-h-none [&_dialog]:text-text-body max-sm:[&_dialog]:mt-auto max-sm:[&_dialog]:mb-0 max-sm:[&_dialog]:p-0 max-sm:[&_[data-modal-target=panel]]:rounded-b-none " \
+    "noscript:[&_dialog]:static noscript:[&_dialog]:block noscript:[&_dialog]:p-0 noscript:[&_[data-modal-target=panel]]:max-h-none " \
+    "noscript:[&_[data-modal-target=panel]]:opacity-100 noscript:[&_[data-slot=close]]:hidden".freeze
+
+  def form_dialog_place_classes(...) = token_list(FORM_DIALOG_PLACE, ...)
+
+  # What the form's script needs to say what was chosen in each dialog.
   def memory_row_words
     t("workspaces.memories.form.row_answers").merge(you: t("workspaces.memories.form.audience_line.you"))
   end

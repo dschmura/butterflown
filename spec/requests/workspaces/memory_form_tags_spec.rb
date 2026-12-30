@@ -23,7 +23,7 @@ RSpec.describe "Tags on a memory's form", type: :request, community_members: tru
     post workspace_memories_path(community), params: form(tag_others: "a" * 61)
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(parsed_page.at_css("[data-memory-row=tags]").key?("open")).to be(true)
+    expect(parsed_page.at_css("[data-memory-row=tags] [data-faults]").text).to be_present
     expect(parsed_page.at_css("#memory_tag_others").to_h).to include("value" => "a" * 61, "aria-invalid" => "true")
     expect(parsed_page.css("a[href='#memory_tag_others']").size).to eq(1)
   end
