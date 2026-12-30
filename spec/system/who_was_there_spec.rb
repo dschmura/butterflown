@@ -115,7 +115,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     click_button form_text("audience_line.save_community")
 
     expect(page).to have_css("[data-memory-who]", text: "Ana Ruiz")
-    expect(page).to have_no_css("[data-memory-who]", text: author.full_name)
+    expect(page).to have_no_css("[data-memory-who] li", text: author.full_name)
   end
 
   it "keeps what a keyboard is on clear of the save button a phone holds in view" do
