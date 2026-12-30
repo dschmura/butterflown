@@ -102,12 +102,11 @@ module MemoriesHelper
   end
 
   # Held at the foot of the window from edge to edge: the border image paints outside the column without widening
-  # the page. Let go while a phone's keyboard is up, on a very short window, and while one photo is open.
+  # the page. Let go on a phone while something else in the form is typed in or tabbed to, on a very short window, and while one photo is open.
   SAVE_BAR = "sticky noscript:static bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 bg-surface-raised py-3 " \
     "[border-image:linear-gradient(to_bottom,var(--color-border)_1px,var(--color-surface-raised)_1px)_fill_0//0_100vw] " \
     "[@media(height<30rem)]:static group-has-[[data-mode=one]]/form:hidden! " \
-    "max-sm:group-has-[textarea:focus]/form:static max-sm:group-has-[input:not([type=submit]):focus]/form:static " \
-    "max-sm:group-has-[select:focus]/form:static max-sm:group-has-[lexxy-editor:focus-within]/form:static".freeze
+    "max-sm:group-has-[:focus-visible:not([data-save-bar]_*)]/form:static".freeze
 
   def save_bar_classes(...) = token_list(SAVE_BAR, ...)
 

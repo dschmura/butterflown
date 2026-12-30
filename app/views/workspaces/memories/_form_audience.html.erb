@@ -7,7 +7,7 @@
 <% hint = "ps-8 text-base leading-relaxed text-text-muted" %>
 <% labels = person_labels(people, workspace) %>
 <% faults = %i[visibility person_ids anonymous].flat_map { |attribute| memory.errors.full_messages_for(attribute) } %>
-<%= tag.div class: form_dialog_place_classes("min-w-0 basis-full sm:flex-1 sm:basis-0 noscript:basis-full"),
+<%= tag.div class: form_dialog_place_classes("min-w-0 basis-full lg:flex-1 lg:basis-0 noscript:basis-full"),
       data: { controller: "modal", modal_open_value: sharing, modal_leave_transform_value: "translateY(1rem)" } do %>
   <div class="flex items-center gap-3" data-memory-audience-target="seen" hidden>
     <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/form:hidden" %>
