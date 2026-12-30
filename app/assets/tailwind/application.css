@@ -425,14 +425,20 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     }
   }
 
-  /* On a phone a form's save bar is held there instead: more room for it, and no tabs. */
+  /* A form's save bar is held there instead: more room for it, and no tabs. */
+  html:has([data-save-bar]) {
+    --toast-card-bottom: 6rem;
+    scroll-padding-block-end: 6rem;
+  }
+
+  html:has([data-save-bar]) [data-community-tabs] {
+    display: none;
+  }
+
   @media (width < 40rem) {
     html:has([data-save-bar]) {
-      scroll-padding-block-end: 9rem;
-    }
-
-    html:has([data-save-bar]) [data-community-tabs] {
-      display: none;
+      --toast-card-bottom: 11rem;
+      scroll-padding-block-end: 11rem;
     }
   }
 

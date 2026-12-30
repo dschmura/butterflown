@@ -111,6 +111,8 @@ en:
           save_people_counted: "Share with %{number} people"
           you: "You"
         cancel: "Cancel"
+        change_audience: "Change"
+        change_audience_what: "who can see it"
         details_heading: "Details, if you like"
         comment_rule:
           author: "Only me"
@@ -193,8 +195,7 @@ en:
         remove_new_photo: "Remove photo %{number}"
         remove_photo: "Remove this photo"
         save: "Save memory"
-        save_draft: "Keep as a draft"
-        save_draft_hint: "Only you see a draft, whatever you picked above."
+        save_draft: "Keep as a private draft"
         share_details_hint: "Otherwise only you see them."
         share_details_label: "Show when and where with the photo"
         taken_on_hint: "Like “Spring 1998”."

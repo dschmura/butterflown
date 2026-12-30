@@ -73,7 +73,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     end
   end
 
-  it "gives way to the save bar while someone writes on a phone, and leaves a very short screen to the page" do
+  it "gives way to the save bar while someone writes, and leaves a very short screen to the page" do
     community = lakeside
     sign_in_via_form(member_in(community))
     cdp_resize(390, 780)
@@ -81,7 +81,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_css("[data-save-bar]")
     expect(page).to have_no_css("[data-community-tabs]")
     cdp_resize(800, 780)
-    expect(page).to have_css("[data-community-tabs]")
+    expect(page).to have_no_css("[data-community-tabs]")
 
     cdp_resize(390, 780)
     visit workspace_path(community)

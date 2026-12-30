@@ -91,7 +91,7 @@ module Workspaces
       permitted.to_h.symbolize_keys
     end
 
-    # "Keep as a draft" keeps a new memory to its author, whatever audience the form had picked.
+    # "Keep as a private draft" keeps a new memory to its author, whatever audience the form had picked.
     # The people picked go too, so none of them (a blocked one, say) can refuse the draft.
     def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 
