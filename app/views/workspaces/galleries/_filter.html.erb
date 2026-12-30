@@ -1,0 +1,9 @@
+<%# locals: (name:) -%>
+<%# One filter behind its button, over the pictures, with its own way to send the form. %>
+<details data-controller="disclosure" data-action="keydown.esc->disclosure#close focusout->disclosure#left">
+  <summary class="btn-secondary list-none gap-2 [&::-webkit-details-marker]:hidden" data-disclosure-target="summary"><%= name %><%= fold_chevron %></summary>
+  <div class="absolute inset-x-0 top-full mt-2 max-w-md space-y-4 rounded-lg border border-border bg-surface-overlay p-4 shadow-md">
+    <%= yield %>
+    <%= ui :button, t("workspaces.galleries.filters.submit"), type: "submit" %>
+  </div>
+</details>

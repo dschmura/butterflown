@@ -23,6 +23,11 @@ export default class extends Controller {
     this.dismiss()
   }
 
+  // For one that lies over the page, where what is focused next could be under it.
+  left({ relatedTarget }) {
+    if (relatedTarget && !this.element.contains(relatedTarget)) this.element.open = false
+  }
+
   // A Cancel inside the disclosure: closes it and puts focus back on what opened it.
   dismiss() {
     this.element.open = false
