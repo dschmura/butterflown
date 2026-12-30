@@ -9,7 +9,7 @@
     <% if taggings.any? %>
       <ul role="list" class="flex flex-wrap gap-2">
         <% taggings.each do |tagging| %>
-          <li class="inline-flex min-h-input max-w-full items-center rounded-full border border-border ps-4 text-sm text-text-heading <%= "pe-4" unless part_policy(tagging).destroy? %>" data-tagging="<%= tagging.id %>">
+          <li class="inline-flex min-h-input max-w-full items-center rounded-full border border-border-strong ps-4 text-sm text-text-heading <%= "pe-4" unless part_policy(tagging).destroy? %>" data-tagging="<%= tagging.id %>">
             <span class="min-w-0 break-words" data-tag-name><%= tagging.tag.name %></span>
             <% if part_policy(tagging).destroy? %>
               <%= button_to workspace_memory_tag_path(@workspace, @memory, tagging), method: :delete, "aria-label": t(".remove", name: tagging.tag.name, item: item),
