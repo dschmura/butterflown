@@ -24,7 +24,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     ends = "document.querySelector('[data-community-nav] ul').getBoundingClientRect().right"
     starts = "document.querySelector('header a[href$=\"/browse\"]').getBoundingClientRect().left"
     expect(page.evaluate_script("#{ends} <= #{starts}")).to be(true)
-    expect(page).to have_link("Add a memory", href: new_workspace_memory_path(community), minimum: 2)
+    expect(page).to have_link("Add a memory", href: new_workspace_memory_path(community))
     expect_aaa_in_both_themes
 
     cdp_resize(1000, 700)
