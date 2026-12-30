@@ -8,14 +8,14 @@
    ].compact %>
 <% name = capture do %>
   <%= link_to workspace_memory_path(workspace, memory), class: "rounded-md focus-ring after:absolute after:inset-0" do %>
-    <span><%= title || credit %><span class="sr-only"><%= memory_card_context(entry, title: title) %></span></span>
+    <span><span id="memory-card-<%= memory.id %>"><%= title || credit %></span><span class="sr-only"><%= memory_card_context(entry, title: title) %></span></span>
   <% end %>
 <% end %>
 <article class="relative rounded-lg border border-border bg-surface-raised has-[h3_a:hover]:border-interactive <%= "border-t-[3px] border-t-interactive" unless plain %>"
          data-memory-card="<%= memory.id %>" aria-labelledby="memory-card-<%= memory.id %>">
   <div class="p-6">
     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <%= content_tag(title ? :p : :h3, title ? credit : name, id: ("memory-card-#{memory.id}" unless title), class: "text-base font-medium text-text-heading") %>
+      <%= content_tag(title ? :p : :h3, title ? credit : name, class: "text-base font-medium text-text-heading") %>
       <span class="text-sm text-text-body"><%= posted_on(memory) %></span>
       <%= render "workspaces/memories/audience", memory: memory %>
     </div>
@@ -26,7 +26,7 @@
       </p>
     <% else %>
       <% if title %>
-        <h3 id="memory-card-<%= memory.id %>" class="mt-4 font-serif text-2xl text-text-heading"><%= name %></h3>
+        <h3 class="mt-4 font-serif text-2xl text-text-heading"><%= name %></h3>
       <% end %>
       <%= render "workspaces/memories/when_where", description: entry.description, class: title ? "mt-1" : "mt-4" %>
       <% if entry.words %>
