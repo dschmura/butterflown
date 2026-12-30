@@ -47,7 +47,7 @@ export default class extends Controller {
 
   // Words already there answered the question they were written under, so it stays.
   get asksAboutPhotos() {
-    return this.photos.length >= MANY_PHOTOS && (this.editor.isEmpty || this.label.textContent === this.photosValue)
+    return this.editor.isEmpty ? this.photos.length >= MANY_PHOTOS : this.label.textContent === this.photosValue
   }
 
   get photos() {

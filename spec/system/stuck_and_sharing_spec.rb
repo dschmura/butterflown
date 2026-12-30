@@ -67,6 +67,18 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     expect(page).to have_no_css("label", text: form_text("words_label_photos"), exact_text: true)
   end
 
+  it "keeps the question about the photos once it is answered, when one of them is taken off" do
+    writing
+    pick_photos jpeg_tempfile, jpeg_tempfile, jpeg_tempfile, jpeg_tempfile
+    write_words form_text("words_label_photos"), with: "All from one weekend."
+
+    click_button step_text("describe_photo", number: 1)
+    click_button step_text("remove_one")
+
+    expect(page).to have_text(step_text("removed_one"))
+    expect(page).to have_css("label", text: form_text("words_label_photos"), exact_text: true)
+  end
+
   it "steps aside for a link, which leaves words behind" do
     writing
 
