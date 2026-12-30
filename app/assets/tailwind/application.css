@@ -525,6 +525,10 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     gap: var(--space-action-group-gap);
   }
 
+  .action-group dialog {
+    @apply whitespace-normal;
+  }
+
   /* Outer wrapper for settings/account/form-centric pages; --space-section-gap
      keeps header-to-content rhythm consistent so vertical padding lives in
      exactly one place instead of being hand-typed (and silently duplicated)
