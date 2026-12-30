@@ -322,6 +322,38 @@ RSpec.describe MemoryLink, type: :model, community_members: true, taking_part: t
       expect(upstream.related_for(viewer)).to eq([])
     end
 
+    it "leaves out an end by someone the viewer blocked, and never an anonymous one, which would say who wrote it" do
+      community = lakeside
+      community.update!(anonymous_posting: true)
+      blocked = member_in(community)
+      viewer = member_in(community)
+      middle = community_memory(community, member_in(community))
+      above = community_memory(community, blocked)
+      follow(middle, to: above)
+      named = follow(community_memory(community, blocked), to: middle)
+      unnamed = follow(community_memory(community, blocked, anonymous: true), to: middle)
+      expect(middle.related_for(viewer)).to eq([ unnamed, named ])
+
+      Block.create!(workspace: community, blocker: viewer, blocked: blocked)
+
+      expect(middle.related_for(viewer)).to eq([ unnamed ])
+      expect(middle.follows_for(viewer)).to be_nil
+      above.update!(anonymous: true)
+      expect(middle.follows_for(viewer)).to eq(above)
+    end
+
+    it "still shows a memory's own author what follows it from someone they blocked, to take the link off" do
+      community = lakeside
+      author = member_in(community)
+      writer = member_in(community)
+      upstream = community_memory(community, author)
+      memory = follow(community_memory(community, writer), to: upstream)
+
+      Block.create!(workspace: community, blocker: author, blocked: writer)
+
+      expect(upstream.related_for(author)).to eq([ memory ])
+    end
+
     it "lists no memory whose link its upstream author took off" do
       community = lakeside
       upstream_author = member_in(community)
