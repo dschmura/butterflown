@@ -142,6 +142,19 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(page.at_css("[data-memory-card='#{quiet.id}'] [data-memory-counts]")).to be_nil
     end
 
+    it "asks a question with a way to write about it, and one main button for adding a memory" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      get workspace_path(community)
+
+      page = Nokogiri::HTML(response.body)
+      link = page.at_css("main aside a[href='#{new_workspace_memory_path(community)}']")
+      expect(link.text.squish).to eq(I18n.t("workspaces.memories.prompt.write"))
+      expect(I18n.t("workspaces.memories.prompt.questions")).to include(page.at_css("##{link["aria-describedby"]}").text.squish)
+      expect(page.css("main .btn-primary")).to be_empty
+    end
+
     it "says how many photos a memory has when its card shows only one of them" do
       community = lakeside
       author = member_in(community)

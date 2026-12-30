@@ -274,6 +274,7 @@ en:
           - "What was a small tradition only your group kept?"
         share: "Add a memory"
         share_short: "Add"
+        write: "Write about it"
       read_context: " from %{credit}, %{date}"
       read_warning: ", content warning: %{label}"
       reflection_comments: "Comments on this"

@@ -24,7 +24,7 @@ Inside a community the footer is one quiet line: Privacy, Contact and the copyri
 - What its author hasn't shared yet ("Only me") stays out of the feed. The link to Your memories says how many of theirs here are waiting. Filtered by a tag, the feed shows theirs too, so a tag finds everything they put it on.
 - A card says "Only you" or "Specific people" when the memory isn't shared with the whole community, so an author can tell a draft at a glance.
 - A card shows its counts only when there is something to count, read as a phrase ("1 other memory of it, 2 comments").
-- The whole card opens the memory. Its link is the title, or who it's from when there is none, and carries the rest of its name for a screen reader after the visible words: who it's from, the date, any content warning, or the opening words. Anything else to press on a card sits above the link (`relative`).
+- The whole card opens the memory. Its link is the title, or who it's from when there is none, and carries the rest of its name for a screen reader after the visible words: who it's from, the date, any content warning, or the opening words. Anything else to press on a card sits above the link (`relative z-20`).
 - Every day shown, here and on the other pages, is the reader's own: `viewer_day(time)`, in the time zone kept from their browser, or UTC until one is known. A time's own `to_date` is UTC's day, which is already tomorrow in the American evening; `days_are_the_readers_own_spec.rb` catches it.
 - The picture comes first on a card, then when and where, the title, the opening words, and who added it when. Its heading still comes first in the markup, so the page reads in order by headings. A memory of words alone is a quote on a tinted card.
 
@@ -70,7 +70,7 @@ Every name on these pages comes from a model's `credit` (`Memory::Credit`), show
 
 ## Sharing a memory
 
-Someone whose preset may post (`MemoryPolicy#create?`) sees a question above the feed, from the list under `workspaces.memories.prompt.questions`, chosen by the day of the year, with a "Add a memory" button. It leads to the form at `/workspaces/:slug/memories/new`; the author changes or deletes a memory from `/workspaces/:slug/memories/:id/edit`, linked from its page.
+Someone whose preset may post (`MemoryPolicy#create?`) sees a question above the feed, from the list under `workspaces.memories.prompt.questions`, chosen by the day of the year, with a "Write about it" link. It leads to the form at `/workspaces/:slug/memories/new`; the author changes or deletes a memory from `/workspaces/:slug/memories/:id/edit`, linked from its page.
 
 The form writes through the models, never around them:
 

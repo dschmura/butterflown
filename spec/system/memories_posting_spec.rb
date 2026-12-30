@@ -11,7 +11,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     sign_in_via_form(author)
     visit workspace_path(community)
 
-    within("main") { click_link I18n.t("workspaces.memories.prompt.share") }
+    within("main") { click_link I18n.t("workspaces.memories.prompt.write") }
     expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words form_text("words_label"), with: "We rowed to the island before breakfast."
@@ -100,7 +100,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     sign_in_via_form(author)
     visit workspace_path(community)
 
-    click_link I18n.t("workspaces.memories.index.mine")
+    click_link I18n.t("workspaces.memories.index.mine_unshared", count: 1)
 
     within("[data-home-section='drafts']") { expect(page).to have_text("Not ready yet.") }
   end
