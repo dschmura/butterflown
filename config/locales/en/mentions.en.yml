@@ -38,7 +38,7 @@ en:
     part:
       hidden: "Something you hid for yourself"
       photo: "Photo: %{alt}"
-      reflection: "%{credit}’s reflection: %{words}"
+      reflection: "What %{credit} remembers: %{words}"
     index:
       title: "Your mentions"
       heading: "Your mentions"
@@ -93,7 +93,7 @@ en:
         part:
           words: "The words"
           photo: "Photo: %{alt}"
-          reflection: "%{credit}’s reflection"
+          reflection: "What %{credit} remembers"
         index:
           title: "People in %{credit}’s memory, %{community}"
           heading: "People in this memory"

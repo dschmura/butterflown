@@ -41,13 +41,13 @@ en:
           presets:
             contributor:
               name: "Contributor"
-              hint: "Posts memories, reflects, comments and tags."
+              hint: "Adds memories, adds to other people's, comments and tags."
             participant:
               name: "Participant"
-              hint: "Reflects, comments and tags on other people's memories, but doesn't post new ones."
+              hint: "Adds to other people's memories, comments and tags, but doesn't start new ones."
             reader:
               name: "Reader"
-              hint: "Sees everything shared with the community, and doesn't post, reflect, comment or tag."
+              hint: "Sees everything shared with the community, and doesn't add, comment or tag."
           history_heading: "Moderation history"
           history_lede: "Flags on what they posted, removal requests upheld against it, block reports about them, and how many members block them once that reaches three. What they posted anonymously isn't counted here."
           history_empty: "Nothing on their record."

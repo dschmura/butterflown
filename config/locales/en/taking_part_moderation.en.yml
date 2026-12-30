@@ -22,9 +22,9 @@ en:
         relayed: "The admins passed this on to you for your answer."
         answer: "Read and answer"
       keep:
-        heading: "Reflections you can keep"
+        heading: "What you wrote, and can keep"
         lede: "The memories these were written on are no longer there for you. You can keep each as a memory of your own."
-        item: "Your reflection in %{community}"
+        item: "What you wrote in %{community}"
         action: "Keep as my own memory"
     set_aside:
       heading: "Set aside"
@@ -37,7 +37,7 @@ en:
         heading: "Hidden by you"
         lede: "Out of your sight only. Everyone else still sees them, and nobody was told."
         memory: "A memory by %{credit}, in %{community}"
-        reflection: "A reflection by %{credit}, in %{community}"
+        reflection: "What %{credit} remembers, in %{community}"
         part: "Part of a memory by %{credit}, in %{community}"
         show_again: "Show again"
   workspaces:
@@ -46,7 +46,7 @@ en:
         new:
           title: "Hide a memory for yourself · %{community}"
           heading: "Hide this memory for yourself?"
-          lede: "You stop seeing this memory, with its reflections and comments, including any added later."
+          lede: "You stop seeing this memory, with everything added to it, now or later."
           private: "Everyone else still sees it. Nobody is told, and nothing is logged."
           back_any_time: "You can bring it back any time from Your memories."
           confirm: "Hide it for me"
@@ -62,19 +62,19 @@ en:
           shown: "It’s back in your view."
       keepings:
         new:
-          title: "Keep your reflection · %{community}"
-          heading: "Keep your reflection as your own memory"
-          lede: "The memory you wrote this on is no longer there for you. Your reflection can become a memory of its own."
-          your_words: "Your reflection"
+          title: "Keep what you wrote · %{community}"
+          heading: "Keep what you wrote as your own memory"
+          lede: "The memory you wrote this on is no longer there for you. What you wrote can become a memory of its own."
+          your_words: "What you wrote"
           what_comes: "Your words come along, with the photos you added, as a new memory under your name."
           nothing_else: "Nothing of the original author’s comes: not their words, photos, comments or anyone’s tags."
-          ninety_days: "A deleted memory is gone for good 90 days after it was deleted, and reflections on it go with it. A reflection you keep stays."
+          ninety_days: "A deleted memory is gone for good 90 days after it was deleted, and what others added to it goes with it. What you keep stays."
           who: "Who can see it"
           keep: "Keep it as my own"
         create:
-          kept: "Your reflection is now a memory of your own."
-          not_keepable: "That reflection can’t be kept as your own right now."
-          files_not_ready: "A file in your reflection is still being prepared. Wait a moment, then keep it again."
+          kept: "What you wrote is now a memory of your own."
+          not_keepable: "What you wrote can’t be kept as your own right now."
+          files_not_ready: "A file in what you wrote is still being prepared. Wait a moment, then keep it again."
     removal_requests:
       form:
         anonymous_to_admins: "This memory was shared anonymously, so your request goes to the admins. They decide, and the author is told only if an admin passes it on."
@@ -144,7 +144,7 @@ en:
         about: "You’re flagging"
         kind:
           memory: "This memory"
-          memory_resource: "This reflection"
+          memory_resource: "What someone added to a memory"
           comment: "This comment"
         reason: "What’s wrong?"
         reason_hint: "A few words is enough. Only the admins read this."

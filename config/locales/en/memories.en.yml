@@ -125,7 +125,7 @@ en:
         comment:
           attributes:
             commentable:
-              not_commentable: "must be a memory, or someone's reflection on it"
+              not_commentable: "must be a memory, or what someone added to it"
             memory:
               hidden_by_moderation: "is hidden while the admins look at it, so nothing can be added under it"
         personal_hide:

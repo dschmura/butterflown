@@ -14,14 +14,14 @@ en:
         effects:
           shared: "What you shared stays in %{community}, with your name and “former member” beside it, unless you take your name off below."
           private: "Memories only you can see are kept for 90 days on a page of your own, where you can download or delete them. Then they are deleted."
-          sight: "You stop seeing anything in %{community}, and you can’t post, reflect or comment there."
+          sight: "You stop seeing anything in %{community}, and you can’t add memories or comments there."
           mentions: "Mentions of you that you haven’t answered yet stop showing your name. Ones you said yes to stay."
           coming_back: "If someone invites you back within 90 days, everything you left is where you left it."
         withdraw_heading: "You can delete memories first"
         withdraw: "If there’s anything you’d rather not leave behind, you can delete it before you go, or from your own page afterwards."
         your_memories: "See your memories"
         remove_name: "Take my name off what I shared"
-        remove_name_hint: "Your memories and reflections stay, credited to “a former member”, with no name."
+        remove_name_hint: "Your memories and what you added to other people’s stay, credited to “a former member”, with no name."
         submit: "Leave %{community}"
         cancel: "Stay"
         only_owner_heading: "Choose someone to take over first"
@@ -59,14 +59,14 @@ en:
         other: "They’re kept here until %{date} (%{count} days left) for you to download. Only the community’s admins can delete them. After that, memories only you could see are deleted."
       empty: "There’s nothing of yours left here."
       download: "Download your words as a web page"
-      download_hint: "One page with your memories and reflections from here, to save and open in any browser. Download each photo below."
+      download_hint: "One page with your memories and what you added to other people’s, to save and open in any browser. Download each photo below."
       memories_heading:
         one: "Your memory"
         other: "Your memories (%{count})"
       reflections_heading:
-        one: "Your reflection"
-        other: "Your reflections (%{count})"
-      reflections_lede: "What you wrote on other people’s memories. Only your own words are here."
+        one: "What you added to someone else’s memory"
+        other: "What you added to other people’s memories (%{count})"
+      reflections_lede: "Only your own words are here."
       anonymous: "posted anonymously"
       audience:
         only_me: "only you"
@@ -80,14 +80,14 @@ en:
       delete: "Delete"
       delete_title: "Delete it for good?"
       delete_question: "This deletes %{item} for good. It can’t be undone. Any photos you added to it stay in Your photos, where only you see them."
-      delete_reflection_question: "This deletes your reflection %{item} for good. It can’t be undone. Any photos you added beside it stay in Your photos, where only you see them."
+      delete_reflection_question: "This deletes what you wrote, %{item}, for good. It can’t be undone. Any photos you added beside it stay in Your photos, where only you see them."
       delete_confirm: "Delete it"
     memories:
       destroy:
         deleted: "Your memory is deleted."
     reflections:
       destroy:
-        deleted: "Your reflection is deleted."
+        deleted: "What you wrote is deleted."
     downloads:
       show:
         title: "Your memories from %{community}"
@@ -118,7 +118,7 @@ en:
         keep_first: "Once you’ve left, your memories from each community wait on a page of your own, to download, until the deletion is done."
         your_memories: "See your memories"
         remove_name: "Take my name off what I shared"
-        remove_name_hint: "Your memories and reflections stay, credited to “a former member”, with no name."
+        remove_name_hint: "Your memories and what you added to other people’s stay, credited to “a former member”, with no name."
         understood: "I understand my account will be deleted after %{days} days unless I sign in and cancel"
         understood_missing: "Tick the box to confirm you understand"
         submit: "Delete my account"

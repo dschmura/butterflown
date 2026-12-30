@@ -47,8 +47,8 @@ en:
           one: "1 comment"
           other: "%{count} comments"
         reflections:
-          one: "1 reflection"
-          other: "%{count} reflections"
+          one: "1 other memory of it"
+          other: "%{count} other memories of it"
       create:
         saved: "Your memory is saved and shared."
         saved_private: "Your memory is saved."
@@ -58,7 +58,7 @@ en:
         delete: "Delete this memory"
         delete_short: "Delete"
         delete_title: "Delete this memory?"
-        delete_warning: "It goes away for everyone now, reflections and comments on it too, and it’s gone for good after 90 days. Any photos you added stay in Your photos. To share it with fewer people instead, change who can see it above."
+        delete_warning: "It goes away for everyone now, with what others added to it, and it’s gone for good after 90 days. Any photos you added stay in Your photos. To share it with fewer people instead, change who can see it above."
         heading: "Change your memory"
         title: "Change your memory – %{community}"
       held: "The admins are looking at this memory, so it can’t be changed for now. You can still delete it."
@@ -185,7 +185,7 @@ en:
         reflect_rule:
           author: "Nobody else"
           hint: "Their own memory of the same moment, beside yours."
-          legend: "Who can add a reflection"
+          legend: "Who can add what they remember"
           viewers: "Everyone who can see it"
         remove_new_photo: "Remove photo %{number}"
         remove_photo: "Remove this photo"
@@ -251,7 +251,7 @@ en:
       new:
         heading: "Add a memory"
         title: "Add a memory – %{community}"
-      no_reflection_comments: "No comments on this reflection yet."
+      no_reflection_comments: "No comments on this yet."
       photo_viewer:
         next: "Next"
         open: "Open photo %{number} of %{total}: %{description}"
@@ -273,7 +273,7 @@ en:
         share_short: "Add"
       read_context: " from %{credit}, %{date}"
       read_warning: ", content warning: %{label}"
-      reflection_comments: "Comments on this reflection"
+      reflection_comments: "Comments on this"
       when_spoken: "When:"
       where_spoken: "Where:"
       with: "With %{names}"
@@ -313,7 +313,7 @@ en:
         who: "Who was there"
         wrote_this: "wrote this"
       show:
-        add_reflection: "Add yours"
+        add_reflection: "Add what you remember"
         added: "Added"
         back: "Memories"
         change: "Edit or delete"
@@ -321,7 +321,7 @@ en:
         heading: "A memory from %{credit}"
         no_comments: "No comments yet."
         no_reflections: "Nobody else has added how they remember it yet."
-        reflections: "Reflections"
+        reflections: "How others remember it"
         reflections_lede: "Other people’s own memories of the same moment. Each stands beside the memory, not over it."
         title: "A memory from %{credit} – %{community}"
         title_named: "%{title}, a memory from %{credit} – %{community}"
