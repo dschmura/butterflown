@@ -199,7 +199,7 @@ en:
         share_details_label: "Show when and where with the photo"
         taken_on_hint: "Like “Spring 1998”."
         taken_on_label: "When"
-        title_label: "Title (optional)"
+        title_label: "Title, if you like"
         when:
           around: "Around then, I’m not sure"
           day: "Day"
