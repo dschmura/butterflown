@@ -38,6 +38,6 @@ RSpec.describe "The form for sharing a memory, without script", type: :request, 
 
     get edit_workspace_memory_path(community, memory)
 
-    expect(parsed_page.css("[data-memory-row][open]").map { |row| row["data-memory-row"] }).to eq(%w[follows warning replies])
+    expect(parsed_page.css("[data-memory-row][open]").map { |row| row["data-memory-row"] }).to eq(%w[more])
   end
 end

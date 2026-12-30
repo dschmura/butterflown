@@ -1,0 +1,10 @@
+<%# locals: (name:, heading:, filled:, refused: false) -%>
+<%# Without script a row with something in it stands open; memory_rows_controller.js closes it and says what it holds. -%>
+<%= tag.details open: filled || refused, data: { memory_row: name, filled: ("" if filled), refused: ("" if refused), memory_rows_target: "row" } do %>
+  <summary class="<%= form_row_summary_classes %>">
+    <span class="shrink-0 font-medium"><%= heading %></span>
+    <span class="ms-auto line-clamp-2 min-w-0 wrap-anywhere text-end text-text-body" data-memory-rows-target="answer"></span>
+    <%= fold_chevron %>
+  </summary>
+  <div class="px-4 pt-2 pb-4"><%= yield %></div>
+<% end %>

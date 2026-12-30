@@ -11,6 +11,8 @@ RSpec.describe "Linking memories", type: :system, community_members: true, takin
     visit workspace_memory_path(community, upstream)
 
     click_link I18n.t("workspaces.memories.actions.follow")
+    expect(form_row("more")).to have_text("Follows “The spring regatta, in the rain.” – Ana Ruiz")
+    open_form_row "more"
     expect(find_field(I18n.t("workspaces.memories.form.follows.label")).value).to eq(upstream.id.to_s)
     write_words I18n.t("workspaces.memories.form.words_label"), with: "The dinner after, when we finally dried off."
     choose_audience "community"

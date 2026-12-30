@@ -48,7 +48,10 @@ module MemoryWordsHelpers
     find("[data-memory-form-target='picker']", visible: :all).set(paths)
   end
 
-  # Who sees a memory sits behind the line at the top of its form.
+  def form_row(name) = find("[data-memory-row='#{name}']")
+  def open_form_row(name) = form_row(name).find("summary", match: :first).click
+
+  # Who sees a memory sits behind the first row of its form.
   def choose_audience(audience)
     panel = find("#memory-audience")
     panel.find("summary", match: :first).click unless panel[:open]

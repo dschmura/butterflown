@@ -2,25 +2,27 @@ require "rails_helper"
 
 RSpec.describe "Choosing who sees a memory", type: :system, community_members: true, taking_part: true do
   def line(key, **) = form_text("audience_line.#{key}", **)
-  def opening_line = find("#memory-audience > summary")
+  def answer = find("#memory-audience > summary")
+  def bar = find("[data-save-bar]")
 
-  it "says who will see it in the line beside the writing and on the save button, as the choice changes" do
+  it "says who will see it beside the save button, on it and on the closed row, as the choice changes" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
 
-    expect(opening_line).to have_text(line("only_me"))
+    expect(bar).to have_text(line("only_me"))
     expect(page).to have_button(line("save_only_me"))
     expect(page).to have_no_button(form_text("save_draft"))
     expect_aaa_in_both_themes
     choose_audience "community"
 
-    expect(opening_line).to have_text(line("community"))
+    expect(bar).to have_text(line("community"))
     expect(page).to have_css("[role=status]", text: line("community"), visible: :all)
     expect(page).to have_button(line("save_community"))
     expect(page).to have_button(form_text("save_draft"))
     check form_text("guests_label")
-    expect(opening_line).to have_text(line("community_and_guests"))
+    expect(bar).to have_text(line("community_and_guests"))
+    expect(answer).to have_text(line("answer_community_and_guests"))
     expect_aaa_in_both_themes
   end
 
@@ -33,13 +35,14 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     visit new_workspace_memory_path(community)
 
     choose_audience "specific_people"
-    expect(opening_line).to have_text(line("nobody_yet"))
+    expect(bar).to have_text(line("nobody_yet"))
     expect(page).to have_no_field(form_text("guests_label"))
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
     check "Ben Lund"
     check "Cleo Park"
 
-    expect(opening_line).to have_text("You, Ben Lund, and Cleo Park will see this")
+    expect(bar).to have_text("You, Ben Lund, and Cleo Park will see this")
+    expect(answer).to have_text("You, Ben Lund, Cleo Park")
     expect(page).to have_button("Share with Ben Lund and Cleo Park")
   end
 
@@ -48,7 +51,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(member_in(community, :admin))
     visit new_workspace_memory_path(community)
 
-    opening_line.click
+    answer.click
 
     expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
     expect(page).to have_text(form_text("no_people"))
@@ -63,7 +66,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
 
-    opening_line.click
+    answer.click
 
     expect(page).to have_field(form_text("visibility.specific_people"), disabled: true)
     expect(page).to have_text(form_text("no_people"))
@@ -79,7 +82,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(author)
 
     visit edit_workspace_memory_path(community, memory)
-    opening_line.click
+    answer.click
 
     expect(page).to have_checked_field(form_text("visibility.specific_people"))
   end
@@ -94,7 +97,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     choose_audience "specific_people"
     people.each { |person| check person.full_name }
 
-    expect(opening_line).to have_text(line("people_counted", number: 4))
+    expect(bar).to have_text(line("people_counted", number: 4))
     expect(page).to have_button(line("save_people_counted", number: 4))
   end
 
@@ -103,6 +106,7 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
 
+    open_form_row "more"
     expect(page).to have_no_text(form_text("viewers_heading"))
     expect(page).to have_text(form_text("viewers_later"))
     choose_audience "community"
@@ -119,6 +123,8 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
 
     visit edit_workspace_memory_path(community, memory)
 
+    expect(form_row("more")).to have_text(form_text("row_answers.warning"))
+    open_form_row "more"
     expect(page).to have_field(form_text("warning_label"), with: "Grief")
   end
 
@@ -132,11 +138,11 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(author)
 
     visit edit_workspace_memory_path(community, memory)
-    expect(opening_line).to have_text("You and Ben Lund will see this, and so will Cleo Park, because you named them")
+    expect(bar).to have_text("You and Ben Lund will see this, and so will Cleo Park, because you named them")
     expect(page).to have_button(line("save_changes"))
     choose_audience "only_me"
 
-    expect(opening_line).to have_text(line("only_me"))
+    expect(bar).to have_text(line("only_me"))
     expect(page).to have_button(line("save_only_me"))
   end
 

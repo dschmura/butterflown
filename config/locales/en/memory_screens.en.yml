@@ -94,8 +94,12 @@ en:
         anonymous_how: "How this works"
         anonymous_promise: "Anonymous posts follow every rule in the code of conduct. An admin can find out who posted something anonymously only when it has been flagged, or someone has asked the admins to remove it, and only while that is still open. They must record a reason for the decision. Each time it happens, it’s logged and the other admins can see it."
         anonymous_label: "Post anonymously"
-        audience_heading: "Who can see it"
+        audience_heading: "Seen by"
         audience_line:
+          answer_community: "The whole community"
+          answer_community_and_guests: "The whole community and its guests"
+          answer_nobody_yet: "Nobody picked yet"
+          answer_only_me: "Only you"
           and_named: "%{line}, and so will %{names}, because you named them"
           community: "The whole community will see this"
           community_and_guests: "The whole community and its guests will see this"
@@ -114,6 +118,7 @@ en:
         change_audience: "Change"
         change_audience_what: "who can see it"
         details_heading: "Details, if you like"
+        more: "More"
         comment_rule:
           author: "Only me"
           legend: "Who can comment"
@@ -238,9 +243,12 @@ en:
           specific_people: "Specific people"
           specific_people_hint: "Only you and the people you pick."
         warning_hint: "A few words, like “Grief” or “Bullying”."
-        replies_summary: "Replies"
+        row_answers:
+          follows: "Follows %{memory}"
+          not_you: "Not you"
+          replies: "Fewer can reply"
+          warning: "Content warning"
         warning_label: "Content warning (optional)"
-        warning_summary: "Content warning"
         warning_preview: "How it shows in the feed"
         warning_preview_empty: "No warning: the memory shows as written."
         stuck:

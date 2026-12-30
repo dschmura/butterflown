@@ -12,14 +12,14 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     visit workspace_path(community)
 
     within("main") { click_link I18n.t("workspaces.memories.prompt.write") }
-    expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.only_me"))
+    expect(find("#memory-audience > summary")).to have_text(form_text("audience_line.answer_only_me"))
     expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
     write_words form_text("words_label"), with: "We rowed to the island before breakfast."
     pick_photos photo_file, photo_file(name: "dock.jpg")
     [ "Two canoes on a pebble beach", "The dock at dawn" ].each.with_index(1) { |description, number| describe_photo(number, description) }
 
     choose_audience "community"
-    find("summary", text: form_text("warning_summary")).click
+    open_form_row "more"
     fill_in form_text("warning_label"), with: "Grief"
     expect(page).to have_text(I18n.t("workspaces.memories.content_warning", label: "Grief"))
     expect_aaa_in_both_themes
