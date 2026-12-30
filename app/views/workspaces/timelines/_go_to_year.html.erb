@@ -1,0 +1,8 @@
+<%# locals: (workspace:, timeline:, year:) -%>
+<%# The ruler's years as a list to choose from, only without script. -%>
+<%= form_with url: workspace_timeline_path(workspace, anchor: "timeline-year-heading"), method: :get, class: "hidden flex-wrap items-center gap-2 noscript:flex" do %>
+  <%= render UI::LabelComponent.new(t("workspaces.timelines.show.go_to_year"), for: "timeline-year", class: "text-base font-normal text-text-body max-sm:basis-full") %>
+  <%= select_tag :year, options_for_select(timeline.drawn_years.map { |at| [ [ at, ("(#{timeline.years[at]})" if timeline.years.key?(at)) ].compact.join(" "), at ] }, year),
+        id: "timeline-year", class: class_names("ui-select", UI::SelectComponent::BASE, "w-auto! bg-surface-raised! text-base! text-text-heading shadow-none!") %>
+  <%= button_tag t("workspaces.timelines.show.go"), name: nil, class: "btn-secondary btn-touch-target" %>
+<% end %>

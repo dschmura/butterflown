@@ -1,0 +1,39 @@
+<%# locals: (workspace:, timeline:, year:) -%>
+<%# Every year side by side, the empty ones too, with a bar over those with memories. One control, worked like a slider
+    (year_ruler_controller.js): press a year, or choose one with the arrow keys and press Enter. -%>
+<% drawn_years = timeline.drawn_years %>
+<% at_year = drawn_years.include?(year) ? year : drawn_years.last %>
+<%= tag.div class: "-mx-4 overflow-x-auto rounded-md px-4 py-1 focus-ring focus-visible:-outline-offset-2! noscript:pointer-events-none", dir: "ltr", role: "slider", tabindex: "0",
+      aria: { label: t("workspaces.timelines.show.ruler_label"), valuemin: drawn_years.first, valuemax: drawn_years.last, valuenow: at_year, valuetext: timeline_year_words(at_year, timeline.years[at_year]) },
+      data: { timeline_ruler: "", controller: "chosen-in-view year-ruler", action: "click->year-ruler#go keydown->year-ruler#key blur->year-ruler#leave" } do %>
+  <ul class="flex">
+    <% drawn = drawn_years.chunk_while { |year, next_year| next_year == year + 1 && next_year % 10 != 0 }.to_a %>
+    <% drawn.each_with_index do |years, n| %>
+      <% if n.positive? && drawn[n - 1].last + 1 < years.first %>
+        <li class="w-10 shrink-0 self-end pb-12 text-center text-text-muted" data-timeline-break>…</li>
+      <% end %>
+      <li class="flex basis-0 flex-col <%= TimelinesHelper::DECADE_WIDTHS[years.size - 1] %>">
+        <ul class="flex flex-1">
+          <% years.each do |at| %>
+            <% count = timeline.years[at] %>
+            <%= tag.li class: "group/year flex min-w-6 flex-1 cursor-pointer flex-col items-center justify-end rounded-sm pt-2 text-xs hover:bg-interactive-subtle data-chosen:bg-interactive-subtle data-chosen:outline-2 data-chosen:-outline-offset-2 data-chosen:outline-interactive max-sm:min-w-11 pointer-coarse:min-w-11",
+                  title: timeline_year_words(at, count), "aria-current": ("page" if at == year), data: { year: at, path: timeline_path_to(workspace, at) } do %>
+              <% if count %>
+                <span class="text-text-body"><%= count %></span>
+                <svg width="60%" height="<%= timeline_bar_height(timeline, count) %>" class="max-w-6 forced-color-adjust-none">
+                  <rect width="100%" height="100%" class="fill-text-muted/70 group-hover/year:fill-interactive group-aria-[current]/year:fill-interactive forced-colors:fill-[CanvasText] forced-colors:group-aria-[current]/year:fill-[Highlight]"></rect>
+                </svg>
+              <% else %>
+                <span class="h-2 border-l border-border-strong"></span>
+              <% end %>
+              <span class="w-full border-t-2 border-border-strong py-2 text-center <%= count ? "font-semibold text-text-heading" : "text-text-muted" %> group-aria-[current]/year:rounded-b-md group-aria-[current]/year:border-interactive group-aria-[current]/year:bg-interactive group-aria-[current]/year:text-text-on-interactive"><%= at.to_s.last(2) %></span>
+            <% end %>
+          <% end %>
+        </ul>
+        <div class="mt-1 h-6 border-l border-border-strong text-xs/6 whitespace-nowrap text-text-body">
+          <% if years.many? %><span class="sticky left-0 ps-1.5" data-decade><%= years.first / 10 * 10 %>s</span><% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
