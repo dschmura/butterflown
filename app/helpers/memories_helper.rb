@@ -40,10 +40,13 @@ module MemoriesHelper
     ids.index(photo.id).to_i + 1
   end
 
-  # After what a card's link shows: who, the day it was added if the card says it, any content warning, or the opening words of one with no title.
+  # After what a card's link shows: who, any content warning, or the opening words of one with no title. The day it was
+  # added too if the card says so; a day of some kind when nothing else tells it from its author's others.
   def memory_card_context(entry, title:, added:)
     who = t("workspaces.memories.read_context", credit: credit_label(entry.memory.credit)) if title
-    who_and_when = "#{who}#{", #{l(viewer_day(entry.memory.created_at), format: :long)}" if added}"
+    happened = entry.description&.happened unless entry.warning
+    dated = added || (title.nil? && (entry.warning || entry.words.nil?))
+    who_and_when = "#{who}#{", #{(happened unless added) || l(viewer_day(entry.memory.created_at), format: :long)}" if dated}"
     return who_and_when + t("workspaces.memories.read_warning", label: entry.warning) if entry.warning
     return who_and_when if title || entry.words.nil?
 
