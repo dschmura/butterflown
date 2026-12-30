@@ -111,20 +111,22 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
   end
 
-  it "shows each on the card the feed gives it, with when it happened and who shared it" do
+  it "shows each on the feed's card, with when it happened and who shared it, but not the day it was added" do
     community = lakeside
     author = person_in(community, "Ana", "Ruiz")
     titled = carnival(community, author, body: "The pond froze early.")
     untitled = happened(community, author, "1987-05", body: "We rowed before breakfast.")
     sign_in(member_in(community))
-    cards = -> { [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']").to_html } }
+    cards = -> { [ titled, untitled ].map { parsed_page.at_css("[data-memory-card='#{it.id}']").text.squish } }
+    today = I18n.l(Date.current, format: :long)
     get workspace_path(community)
-    in_the_feed = cards.call
+    expect(cards.call).to all(include(today))
 
     shown(community)
 
-    expect(cards.call).to eq(in_the_feed)
-    expect(parsed_page.at_css("[data-memory-card='#{titled.id}']").text.squish).to include("Winter 1987", "The pond froze early.", "Ana Ruiz")
+    expect(cards.call.first).to include("Winter 1987", "Winter Carnival from Ana Ruiz", "The pond froze early.")
+    expect(cards.call.last).to include("May 1987", "Ana Ruiz, “We rowed before breakfast.”")
+    expect(cards.call.join).not_to include(today)
   end
 
   it "keeps what a content warning covers off the card, its date and title too" do

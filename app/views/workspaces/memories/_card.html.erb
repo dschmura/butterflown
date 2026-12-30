@@ -1,4 +1,4 @@
-<%# locals: (entry:, workspace:, lead: false, footer: nil) -%>
+<%# locals: (entry:, workspace:, lead: false, added: true, footer: nil) -%>
 <%# The heading comes first in the markup and its picture above it on the screen, so headings read in order. A `lead` card
     lies on its side on a wide screen. %>
 <% memory = entry.memory %>
@@ -11,7 +11,7 @@
    ].compact %>
 <% name = capture do %>
   <%= link_to workspace_memory_path(workspace, memory), class: "rounded-md focus-ring after:absolute after:inset-0 after:z-10" do %>
-    <span><span id="memory-card-<%= memory.id %>"><%= title || credit %></span><span class="sr-only"><%= memory_card_context(entry, title: title) %></span></span>
+    <span><span id="memory-card-<%= memory.id %>"><%= title || credit %></span><span class="sr-only"><%= memory_card_context(entry, title: title, added: added) %></span></span>
   <% end %>
 <% end %>
 <article class="<%= class_names("relative flex h-full flex-col overflow-hidden rounded-lg border border-border has-[h3_a:hover]:border-interactive",
@@ -41,7 +41,7 @@
       <p class="<%= class_names("order-4 pt-3 text-sm font-medium text-text-heading", "mt-auto": photo) %>"><%= credit %></p>
     <% end %>
     <div class="order-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-body">
-      <%= posted_on(memory) %>
+      <%= posted_on(memory) if added %>
       <% if counts.any? %><span data-memory-counts><%= counts.join(", ") %></span><% end %>
       <%= render "workspaces/memories/audience", memory: memory %>
     </div>
