@@ -389,6 +389,24 @@ figure.attachment:has([data-video-facts]) {
   }
 }
 
+/* The toolbar stands back from the words: a tinted strip with softer icons, so the space to write in is the brightest part. */
+lexxy-toolbar {
+  background-color: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  border-start-start-radius: calc(var(--lexxy-radius) + 1px);
+  border-start-end-radius: calc(var(--lexxy-radius) + 1px);
+}
+
+:where(lexxy-toolbar) .lexxy-editor__toolbar-button {
+  background-color: transparent;
+}
+
+@media (any-hover: hover) {
+  lexxy-toolbar .lexxy-editor__toolbar-button:not([data-dropdown-panel] *, [aria-disabled="true"], [aria-pressed="true"], [aria-expanded="true"]):hover {
+    background-color: var(--color-surface-raised);
+  }
+}
+
 /* Focus lands on the contenteditable inside the host; ring the whole field as focus-ring does. */
 lexxy-editor:has(.lexxy-editor__content:focus) {
   outline: 2px solid var(--color-interactive-focus);
