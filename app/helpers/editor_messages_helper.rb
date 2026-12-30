@@ -40,6 +40,7 @@ module EditorMessagesHelper
     kinds = %i[image pdf audio video].select { limits[it].to_i.positive? }
     phrase = kinds.map { t("stored_files.editor.kinds.#{it}") }.to_sentence(**t("stored_files.editor.kinds_sentence"))
     refusal = kinds.any? ? t("stored_files.editor.type_not_allowed", name: "%{name}", phrase:) : t("stored_files.editor.type_not_allowed_none", name: "%{name}")
-    t("stored_files.editor").merge(type_not_allowed: refusal)
+    storage_full = t("stored_files.editor.storage_full", name: "%{name}")
+    t("stored_files.editor").merge(type_not_allowed: refusal, storage_full:)
   end
 end

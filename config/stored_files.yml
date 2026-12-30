@@ -22,3 +22,7 @@ shared:
     enabled: true
   unreadable_originals_fail_health_check: true
   sweep_after: <%= 2.days.to_i %>
+  # The most one workspace may store, in bytes; blank for no limit. See /docs/developer/files-setup.
+  workspace_storage: <%= 10.gigabytes %>
+  # The most every workspace may store together. Set it to less than your disk holds.
+  app_storage:

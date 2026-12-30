@@ -181,4 +181,15 @@ RSpec.describe "A video's captions", type: :request do
     expect(statuses).to eq([ 404, 404, 404, 404 ])
     expect(StoredFile.exists?(elsewhere.id) && StoredFile.exists?(poster.id)).to be(true)
   end
+
+  it "refuses captions the workspace has no room for, keeping nothing" do
+    video = video_under
+    sign_in(video.uploader)
+    allow(StoredFiles.config).to receive(:workspace_storage).and_return(1)
+
+    post_caption(video)
+
+    expect(flash[:alert]).to eq(I18n.t("stored_files.storage_full"))
+    expect(video.captions).to be_empty
+  end
 end

@@ -20,6 +20,15 @@ module UI
       @items.any?
     end
 
+    # The focus target and the alert are DIFFERENT nodes, deliberately — GOV.UK's
+    # error-summary shape. When one element is both, a reader can announce it
+    # twice: once as the alert, once as the newly focused element. Splitting them
+    # lets focus land on a role-less container that reads its contents once,
+    # while the alert inside keeps its semantics for readers that use it.
+    #
+    # tabindex=-1 makes the container focusable; `autofocus` is what moves focus,
+    # and Turbo Drive re-honours it on every render including the 422 re-render
+    # after a failed submit. Zero JavaScript.
     def call
       content_tag(:div, tabindex: "-1", autofocus: true, data: { slot: "error-summary" },
                        class: cn(BASE, @extra_class), **@html_attrs) do
@@ -53,11 +62,10 @@ module UI
     def list_item(item)
       content_tag(:li) do
         if item[:href]
-          # A list item alone (not in-text) — 2.5.5 AAA applies. min-h-input
-          # meets the 44px floor, which covers axe's 24px AA target-size
-          # rule and its neighbor-spacing check too. It resolves through
-          # --form-input-height, so a fork retuning that knob moves this with
-          # every other control rather than leaving it behind.
+          # Each link sits alone in its list item rather than inside running text,
+          # so it is a target in its own right: bare, it renders 17px tall and
+          # fails target-size at AA (24px) as well as the AAA 44px floor. The host
+          # app measured this with a live audit — the gem's CI cannot.
           content_tag(:a, item[:message], href: item[:href], data: turbo_data(item[:href]),
             class: "inline-flex min-h-input items-center underline focus-ring")
         else

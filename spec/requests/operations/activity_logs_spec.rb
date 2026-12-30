@@ -16,6 +16,18 @@ RSpec.describe "Operations activity feed", type: :request do
     expect(html).to have_text("Beta")
   end
 
+  it "still lists what was done to a project and document that are gone for good" do
+    sign_in_new_operator
+    project = create(:project, workspace: create(:workspace, name: "Alpha"))
+    create(:resource, project:)
+    project.destroy!
+
+    get operations_activity_logs_path
+
+    expect(response).to have_http_status(:ok)
+    expect(Capybara.string(response.body)).to have_text("Alpha")
+  end
+
   it "paginates without a Pagy deprecation warning" do
     sign_in_new_operator
 

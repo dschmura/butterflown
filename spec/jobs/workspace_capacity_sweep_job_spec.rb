@@ -89,6 +89,36 @@ RSpec.describe WorkspaceCapacitySweepJob, type: :job do
       }.not_to change { capacity_events.count }
     end
 
+    # One of 100 seats, so only its storage can set the warning off.
+    def workspace_storing(bytes, of:)
+      allow(StoredFiles.config).to receive(:workspace_storage).and_return(of)
+      create(:workspace, max_members: 100).tap do |workspace|
+        add_owner(workspace)
+        create(:stored_file, workspace:).seal_upload!(StringIO.new("kept")).upload.blob.update_columns(byte_size: bytes)
+      end
+    end
+
+    it "warns at 80% of the storage limit, in sizes a person reads" do
+      workspace = workspace_storing(8.gigabytes, of: 10.gigabytes)
+
+      described_class.perform_now
+
+      message = Noticed::Notification.where(type: "WorkspaceCapacityApproachingNotifier::Notification").sole.message
+      expect(message).to eq("#{workspace.name} is approaching its storage limit (8 GB of 10 GB)")
+    end
+
+    it "does not warn just under 80% of the storage limit" do
+      workspace_storing(8.gigabytes - 1, of: 10.gigabytes)
+
+      expect { described_class.perform_now }.not_to change { capacity_events.count }
+    end
+
+    it "does not warn about storage when there is no limit" do
+      workspace_storing(8.gigabytes, of: nil)
+
+      expect { described_class.perform_now }.not_to change { capacity_events.count }
+    end
+
     it "does not sweep the projects metric in v1 (members-only by design)" do
       # At 100% of max_projects but well under max_members.
       workspace = create(:workspace, max_members: 100, max_projects: 1)

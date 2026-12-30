@@ -22,7 +22,8 @@ class ForkShapedSpecs
     "fnox" => '[ "$1" = set ] && { cat >/dev/null; exit 0; }; exit 1'
   }.freeze
   ENV_FOR_THE_FORK = CleanGitEnv::HASH.merge(
-    "BUNDLE_GEMFILE" => nil, "BUNDLE_BIN_PATH" => nil, "RUBYOPT" => nil, "RAILS_ENV" => "test", "SKIP_COVERAGE" => "1"
+    "BUNDLE_GEMFILE" => nil, "BUNDLE_LOCKFILE" => nil, "BUNDLE_BIN_PATH" => nil, "RUBYOPT" => nil,
+    "RAILS_ENV" => "test", "SKIP_COVERAGE" => "1"
   ).freeze
 
   def self.spec_files(root)

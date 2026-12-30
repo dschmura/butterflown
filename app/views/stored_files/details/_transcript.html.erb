@@ -22,7 +22,7 @@
   <%= form_with model: stored_file, url: stored_file_transcript_path(signed_id), method: :patch, class: "mt-6 space-y-4", data: { focus_key: "transcript" } do |f| %>
     <%= ui :form_field, id: "stored_file_transcript", label: t("stored_files.details.transcript.label"), hint: t("stored_files.details.transcript.hint"),
           error: stored_file.errors.messages_for(:transcript).first do |field| %>
-      <%= f.rich_text_area :transcript, **field.html_input_attrs, attachments: "false", class: "lexxy-content block w-full" %>
+      <%= ui :wysiwyg, name: f.field_name(:transcript), adapter: :lexxy, value: stored_file.transcript.body&.to_html, **field.input_attrs %>
     <% end %>
     <%= ui :button, t("stored_files.details.transcript.save"), type: :submit %>
   <% end %>

@@ -64,63 +64,37 @@
     </p>
 
     <% if @rows.any? %>
-      <div class="mt-6 bg-surface-raised rounded-lg border border-border shadow-sm overflow-hidden">
-        <%# Scroll region wraps ONLY the table — pagination must stay put while
-            the table scrolls, and the region is a named keyboard tab stop (the
-            UI::ScrollArea a11y contract carries the name, so the table needs no
-            second aria-label). NB: absolutely-positioned content in a cell
-            (e.g. a future dropdown menu) would be clipped by this container. %>
-        <%= ui :scroll_area, orientation: :horizontal, max_h: nil,
-              aria_label: t("workspaces.members.index.table_label") do %>
-        <table class="w-full">
-          <thead>
-            <tr class="border-b border-border bg-surface">
-              <%= render "shared/sortable_header",
-                    title: t("workspaces.members.index.name"),
-                    column: "name",
-                    current_sort: params[:sort],
-                    current_direction: params[:direction],
-                    url: ->(sort_params) { workspace_members_path(@workspace, request.query_parameters.merge(sort_params)) },
-                    frame: "members_results" %>
-              <%= render "shared/sortable_header",
-                    title: t("workspaces.members.index.email"),
-                    column: "email",
-                    current_sort: params[:sort],
-                    current_direction: params[:direction],
-                    url: ->(sort_params) { workspace_members_path(@workspace, request.query_parameters.merge(sort_params)) },
-                    frame: "members_results" %>
-              <%= render "shared/sortable_header",
-                    title: t("workspaces.members.index.role"),
-                    column: "role",
-                    current_sort: params[:sort],
-                    current_direction: params[:direction],
-                    url: ->(sort_params) { workspace_members_path(@workspace, request.query_parameters.merge(sort_params)) },
-                    frame: "members_results" %>
-              <th scope="col" class="text-left py-3 px-2 text-sm font-medium text-text-muted">
-                <%= t("workspaces.members.index.status") %>
-              </th>
-              <th scope="col" class="text-left py-3 px-2 text-sm font-medium text-text-muted">
-                <%= t("workspaces.members.index.actions") %>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <%# Rows are a mix of Membership and Invitation, pre-paginated by
-                the controller via pagy(:array, combined). Type detection picks
-                the right partial. %>
-            <% @rows.each do |row| %>
-              <% if row.is_a?(Invitation) %>
-                <%= render "workspaces/members/invitation_row", workspace: @workspace, invitation: row %>
-              <% else %>
-                <%= render "workspaces/members/member_row", membership: row, workspace: @workspace %>
-              <% end %>
-            <% end %>
-          </tbody>
-        </table>
+      <%# The region clips anything absolutely positioned in a cell, such as a dropdown menu. %>
+      <%= render UI::TableComponent.new(caption: t("workspaces.members.index.table_label"), scroll: :horizontal, class: "mt-6") do |table| %>
+        <% table.with_header do %>
+          <% sort_url = ->(sort_params) { workspace_members_path(@workspace, request.query_parameters.merge(sort_params)) } %>
+          <%= render "shared/sortable_header",
+                title: t("workspaces.members.index.name"), column: "name",
+                current_sort: params[:sort], current_direction: params[:direction],
+                frame: "members_results", th_class: UI::TableComponent::TH, url: sort_url %>
+          <%= render "shared/sortable_header",
+                title: t("workspaces.members.index.email"), column: "email",
+                current_sort: params[:sort], current_direction: params[:direction],
+                frame: "members_results", th_class: UI::TableComponent::TH, url: sort_url %>
+          <%= render "shared/sortable_header",
+                title: t("workspaces.members.index.role"), column: "role",
+                current_sort: params[:sort], current_direction: params[:direction],
+                frame: "members_results", th_class: UI::TableComponent::TH, url: sort_url %>
+          <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("workspaces.members.index.status") %></th>
+          <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("workspaces.members.index.actions") %></th>
         <% end %>
-
-        <%= render "shared/pagination", pagy: @pagy %>
-      </div>
+        <% table.with_body do %>
+          <%# @rows mixes memberships and invitations, paged together by the controller. %>
+          <% @rows.each do |row| %>
+            <% if row.is_a?(Invitation) %>
+              <%= render "workspaces/members/invitation_row", workspace: @workspace, invitation: row %>
+            <% else %>
+              <%= render "workspaces/members/member_row", membership: row, workspace: @workspace %>
+            <% end %>
+          <% end %>
+        <% end %>
+        <% table.with_footer { render "shared/pagination", pagy: @pagy } %>
+      <% end %>
     <% else %>
       <div class="mt-8">
         <%= render "shared/empty_state", message: t("workspaces.members.index.empty") %>

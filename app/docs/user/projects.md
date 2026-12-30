@@ -114,7 +114,7 @@ The `positioned` scope orders by position ascending.
 
 ### Deleting a Resource
 
-A resource's page offers **Delete** to the people who may remove it: the person who wrote it while they are in the project, the project's creator, and the workspace's owners when they are members of the project. An owner can delete a resource they cannot edit, which is why the control sits on the resource's page rather than its edit page. Delete asks for confirmation first; a deleted resource leaves the project for everyone and is not listed anywhere afterwards, so the dialog says it can't be undone.
+A resource's page offers **Delete** to the people who may remove it: the person who wrote it while they are in the project, the project's creator, and the workspace's owners when they are members of the project. An owner can delete a resource they cannot edit, which is why the control sits on the resource's page rather than its edit page. Delete asks for confirmation first; a deleted resource leaves the project for everyone and is not listed anywhere afterwards, so the dialog says it can't be undone. It is removed for good, with its files, after the same time as a [deleted project](#delete-permanent).
 
 **Route:** `DELETE /workspaces/:slug/projects/:slug/resources/:id` (`Workspaces::Projects::ResourcesController#destroy`)
 
@@ -158,7 +158,7 @@ Archiving moves a project out of the active list — "you can bring it back anyt
 
 **Route:** `DELETE /workspaces/:workspace_slug/projects/:slug`
 
-Deleting is permanent, confirmed through a "Delete this project for good?" → "Delete forever" dialog (no name-typing, unlike deleting a whole workspace). Under the hood it is a soft delete (`Discardable`) — data is retained but hidden from every view. Deleting a workspace cascades this to all of its projects.
+Deleting is permanent, confirmed through a "Delete this project for good?" → "Delete forever" dialog (no name-typing, unlike deleting a whole workspace). For 30 days, unless your app sets another time, it is only hidden, and whoever runs the app can still bring it back. After that it is gone for good, with its documents and files. Deleting a workspace cascades this to all of its projects.
 
 ## Real-Time Updates
 

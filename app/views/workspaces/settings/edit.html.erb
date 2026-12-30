@@ -24,6 +24,10 @@
   </div>
 
   <div class="mt-8">
+    <%= render "workspaces/settings/storage_section", workspace: @workspace %>
+  </div>
+
+  <div class="mt-8">
     <%= render "workspaces/settings/file_limits_section", workspace: @workspace, file_types: file_types_with_limits %>
   </div>
 

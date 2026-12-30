@@ -321,6 +321,17 @@ RSpec.describe "The document editor's upload messages", type: :system do
     expect(message_region).to have_no_css("[data-slot='alert-description']", visible: :all)
   end
 
+  it "says the workspace has no room, rather than asking for a smaller file, when an upload doesn't fit" do
+    new_document_form
+    allow(StoredFiles.config).to receive(:workspace_storage).and_return(1)
+    expected = I18n.t("stored_files.editor.storage_full", name: "IMG_2001.jpeg")
+
+    with_file("IMG_2001.jpeg", 2.kilobytes) do |path|
+      add_files_through_editor(path)
+      expect(message_region).to have_text(expected, exact: true)
+    end
+  end
+
   # The limit is lowered to 1 MB so the file refused is small; the 500 MB default is the route's spec's to prove.
   it "refuses a video over the video limit before it uploads, with the video message, once the app has video on" do
     switch_video_on

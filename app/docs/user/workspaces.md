@@ -38,6 +38,12 @@ Configure capacity limits:
 
 These limits are enforced when creating new memberships or projects. The validation runs inside a database lock to prevent race conditions.
 
+### Storage
+
+The **Storage** section shows how much of the workspace's space its files use. When it is full, new files are refused, and everything already there still works. Owners are told when it is nearly full.
+
+Each file keeps its original as well as the copy people see, and both count. To free space, remove files you no longer need from their documents. A deleted project or document usually frees its space after 30 days. The page shows the number for your app, or says that deleting frees nothing. To free it sooner, remove its files before you delete it.
+
 ### File limits
 
 On the same settings page, the **File limits** section lets an Owner or Admin turn a file type off, such as images, PDFs or captions, or lower the largest file size (in MB) the workspace accepts. Each size field shows the app's own limit under it ("up to 50 MB"); leave a field empty to use that limit, and a value above it is refused. Under **Embeds** you can stop pasted YouTube, Vimeo and SoundCloud links from becoming players. These limits cover files in documents and rich text, not logos or avatars.
@@ -219,7 +225,7 @@ Archiving moves a workspace out of your active list without deleting anything �
 **Route:** `DELETE /workspaces/:slug`  
 **Permission:** `manage_workspace` (Owner)
 
-Deleting is permanent and gated behind a **type-the-workspace-name** confirmation ("Delete this workspace for good?" → type the exact name → "Delete forever"). It cascades — every project in the workspace is deleted too. Under the hood this is a soft delete (`Discardable`): the rows are retained but hidden from every user-facing view, so an operator can recover it from the console, but there is no in-app undo.
+Deleting is permanent and gated behind a **type-the-workspace-name** confirmation ("Delete this workspace for good?" → type the exact name → "Delete forever"). It cascades — every project in the workspace is deleted too. There is no undo in the app. For 30 days, unless your app sets another time, the workspace is only hidden, and whoever runs the app can still bring it back. After that it is gone for good, with its files and its activity history. Copies can stay in the app's backups for a while longer.
 
 ### Locked (operator hold)
 

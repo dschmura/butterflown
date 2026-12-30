@@ -6,6 +6,7 @@ module UI
     # Usage, options and the accessibility contract: docs/components/button.md in the
     # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
 
+
     # The proven [variant, tone] pairs.
     COMBOS = {
       [ :solid, :primary ] => "btn-primary",
