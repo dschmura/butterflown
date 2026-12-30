@@ -35,9 +35,8 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
 
-    choose_audience "specific_people"
+    choose_audience("specific_people") { |dialog| expect(dialog).to have_no_field(form_text("guests_label")) }
     expect(bar).to have_text(line("nobody_yet"))
-    expect(page).to have_no_field(form_text("guests_label"))
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
     in_the_audience do |dialog|
       dialog.check "Ben Lund"

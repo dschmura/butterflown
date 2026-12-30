@@ -14,7 +14,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     question = find("#memory-prompt-question").text
     within("main") { click_link I18n.t("workspaces.memories.prompt.write") }
     expect(find("[data-save-bar]")).to have_text(form_text("audience_line.only_me"))
-    expect(page).to have_no_field(form_text("people_legend"), visible: :visible)
+    in_the_audience { |dialog| expect(dialog).to have_no_text(form_text("people_legend")) }
     write_words question, with: "We rowed to the island before breakfast."
     pick_photos photo_file, photo_file(name: "dock.jpg")
     [ "Two canoes on a pebble beach", "The dock at dawn" ].each.with_index(1) { |description, number| describe_photo(number, description) }
@@ -61,7 +61,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(words_editor(form_text("words_label"))).to have_css("[contenteditable]", text: "The night the boathouse roof leaked.")
     expect(page).to have_field(form_text("alt_label"), with: "Rain on the boathouse floor")
     expect(page).to have_button(form_text("add.button"))
-    expect(page).to have_no_field(form_text("guests_label"), visible: :visible)
+    in_the_audience { |dialog| expect(dialog).to have_no_field(form_text("guests_label")) }
     expect_aaa_in_both_themes
   end
 

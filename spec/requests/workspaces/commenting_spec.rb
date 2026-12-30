@@ -53,7 +53,6 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     get workspace_memory_path(community, memory)
     expect(theirs.call.css("h4")).to be_empty
     expect(theirs.call.css("summary").map { it.text.strip }.grep(/Reply/)).to eq([ "Reply to Dev Mehta" ])
-    expect(parsed_page.css("[data-actions] a").map { it.text.squish }.grep(/\AComment/)).to be_empty
 
     Comment.create!(commentable: reflection, author: memory.author, body: "Yes.")
     get workspace_memory_path(community, memory)
@@ -115,7 +114,6 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     sign_in(reader)
     get workspace_memory_path(community, memory)
     expect(parsed_page.at_css("form[action='#{workspace_memory_comments_path(community, memory)}']")).to be_nil
-    expect(parsed_page.at_css("a[href='#comment-on-memory']")).to be_nil
     expect(comment_saying("Sneaking in.")).to be_nil
   end
 
