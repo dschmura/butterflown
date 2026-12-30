@@ -105,6 +105,8 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
       end
       expect_aaa_in_both_themes
       click_button step_text("done")
+      # A link half under the header is measured against the header's own buttons.
+      page.scroll_to(:top)
     end
   end
 

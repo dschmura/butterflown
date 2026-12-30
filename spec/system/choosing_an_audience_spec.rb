@@ -156,6 +156,32 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
   end
 
+  it "keeps who will see it beside the save button wherever the page is scrolled to, with a way to change it" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    in_view = "document.querySelector('[data-save-bar]').getBoundingClientRect().bottom <= innerHeight"
+
+    [ [ 1440, 700 ], [ 800, 700 ], [ 390, 844 ] ].each do |width, height|
+      with_viewport(width, height) do
+        visit new_workspace_memory_path(community)
+        page.scroll_to(:top)
+        expect(page).to have_no_css("[data-community-tabs]")
+        expect(page.evaluate_script(in_view)).to be(true)
+        expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+        within("[data-save-bar]") do
+          expect(page).to have_text(line("only_me"))
+          expect(page).to have_button(line("save_only_me"))
+          click_link form_text("change_audience")
+        end
+
+        expect(page).to have_css("#memory-audience[open] #memory_visibility_only_me:focus")
+        choose form_text("visibility.community")
+        expect(find("[data-save-bar]")).to have_text(line("community"))
+      end
+    end
+    expect_aaa_in_both_themes
+  end
+
   it "takes the first press of the save button on a phone, where the button stays in view" do
     community = lakeside
     sign_in_via_form(member_in(community))

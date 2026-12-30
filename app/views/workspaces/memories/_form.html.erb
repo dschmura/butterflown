@@ -171,24 +171,21 @@
     </div>
   </div>
 
-  <%# No box of its own on a phone, where the bar sticks to the foot of the form and Delete stays under it. %>
-  <div class="contents sm:flex sm:items-start sm:justify-between sm:gap-4 sm:border-t sm:border-border sm:pt-6 group-has-[[data-mode=one]]/form:hidden!">
-    <div data-save-bar class="sticky bottom-0 group-has-[textarea:focus]/form:static group-has-[input:not([type=submit]):focus]/form:static group-has-[select:focus]/form:static group-has-[lexxy-editor:focus-within]/form:static -mx-6 mt-8 flex flex-wrap items-center gap-4 border-t border-border bg-surface px-6 py-3
-                sm:static sm:mx-0 sm:mt-0 sm:flex-1 sm:border-0 sm:bg-transparent sm:p-0">
-      <%= f.submit t("workspaces.memories.form.save"), data: { memory_audience_target: "save" } %>
-      <% unless memory.persisted? %>
-        <%= f.submit t("workspaces.memories.form.save_draft"), name: "draft", class: "btn-outline-primary", data: { memory_audience_target: "draft" },
-              "aria-describedby": "memory-save-draft-hint" %>
-      <% end %>
-      <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace),
-            class: "inline-flex min-h-input items-center px-2 font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
-      <% unless memory.persisted? %>
-        <p id="memory-save-draft-hint" data-memory-audience-target="draft" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.save_draft_hint") %></p>
-      <% end %>
+  <%= tag.div class: save_bar_classes("group/bar"), data: { save_bar: "" } do %>
+    <div class="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-0" data-memory-audience-target="seen" hidden>
+      <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/form:hidden" %>
+      <%= icon :eye, class: "hidden shrink-0 group-data-[shared=true]/form:block" %>
+      <p class="min-w-0 break-words text-base text-text-heading" data-memory-audience-target="line"></p>
+      <a href="#memory-audience" class="<%= quiet_link_classes(class: "shrink-0") %>" data-action="memory-audience#open"><%= t("workspaces.memories.form.change_audience") %><span class="sr-only"> <%= t("workspaces.memories.form.change_audience_what") %></span></a>
     </div>
-    <% if memory.persisted? %>
-      <button type="button" class="btn-text btn-text-danger btn-touch-target max-sm:mt-4" aria-label="<%= t("workspaces.memories.edit.delete") %>" data-action="click->modal#open"><%= t("workspaces.memories.edit.delete_short") %></button>
+    <%= f.submit t("workspaces.memories.form.save"), data: { memory_audience_target: "save" } %>
+    <% unless memory.persisted? %>
+      <%= f.submit t("workspaces.memories.form.save_draft"), name: "draft", class: "btn-outline-primary", data: { memory_audience_target: "draft" } %>
     <% end %>
-  </div>
+    <%= link_to t("workspaces.memories.form.cancel"), memory.persisted? ? workspace_memory_path(workspace, memory) : workspace_path(workspace), class: quiet_link_classes %>
+  <% end %>
+  <% if memory.persisted? %>
+    <button type="button" class="btn-text btn-text-danger btn-touch-target group-has-[[data-mode=one]]/form:hidden!" aria-label="<%= t("workspaces.memories.edit.delete") %>" data-action="click->modal#open"><%= t("workspaces.memories.edit.delete_short") %></button>
+  <% end %>
 <% end %>
 <%= render "photos/chooser" if photos_to_choose_from? %>

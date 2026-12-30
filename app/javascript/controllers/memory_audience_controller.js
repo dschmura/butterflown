@@ -3,10 +3,10 @@ import { Controller } from "@hotwired/stimulus"
 const NAMED_ON_THE_LINE = 3
 const NAMED_ON_THE_BUTTON = 2
 
-// Says who will see the memory, beside its writing and on its save button, and shows only what that audience
+// Says who will see the memory, beside its save button and on it, and shows only what that audience
 // needs. Without script the choices stand alone and the buttons keep plain words. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["panel", "line", "status", "choice", "people", "guests", "sharing", "private", "save", "draft", "who", "unnamed"]
+  static targets = ["panel", "seen", "line", "status", "choice", "people", "guests", "sharing", "private", "save", "draft", "who", "unnamed"]
   static values = { words: Object, named: Array, guests: Array, saved: String }
 
   connect() {
@@ -24,8 +24,16 @@ export default class extends Controller {
     this.statusTarget.textContent = this.#sentence
   }
 
+  open(event) {
+    event.preventDefault()
+    this.panelTarget.open = true
+    this.choiceTargets.find((choice) => choice.checked).focus()
+  }
+
   #say(sentence) {
-    this.lineTarget.textContent = sentence
+    this.lineTargets.forEach((line) => { line.textContent = sentence })
+    this.seenTarget.hidden = false
+    this.element.dataset.shared = String(this.#shared)
     this.panelTarget.dataset.shared = String(this.#shared)
     this.saveTarget.value = this.#saveLabel
   }

@@ -6,16 +6,15 @@ RSpec.describe "Saving a memory as a draft", type: :request, community_members: 
                 own_resources_attributes: { "0" => { kind: "written_reflection", words: "The boathouse smelled of cedar." } } } }
   end
 
-  it "offers Keep as a draft beside Save memory on a new memory, with a hint that says what it does" do
+  it "offers to keep a new memory as a private draft beside Save memory, which stays the one Enter presses" do
     community = lakeside
     author = member_in(community)
     sign_in(author)
 
     get new_workspace_memory_path(community)
 
-    draft = parsed_page.at_css("button[name=draft], input[type=submit][name=draft]")
-    expect(draft).to be_present
-    expect(parsed_page.at_css("##{draft['aria-describedby']}").text).to eq(I18n.t("workspaces.memories.form.save_draft_hint"))
+    expect(parsed_page.css("[data-save-bar] [type=submit]").map { |button| button["value"] })
+      .to eq([ I18n.t("workspaces.memories.form.save"), I18n.t("workspaces.memories.form.save_draft") ])
   end
 
   it "keeps it to the author whatever audience was picked, and drops the people chosen" do

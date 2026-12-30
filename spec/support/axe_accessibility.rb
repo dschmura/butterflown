@@ -172,10 +172,10 @@ module AxeAccessibility
     # so an in-IIFE throw surfaces as a raised error instead of a 20s timeout.
     raw = cdp_evaluate_async(<<~JAVASCRIPT)
         (async () => {
-          // A community's tabs stay at the foot of a phone's screen; a link passing under them isn't a small target.
-          const pinned = document.querySelectorAll("[data-community-tabs]");
+          // The header, a community's tabs and a form's save bar stay in view; a link passing under them isn't a small target.
+          const pinned = document.querySelectorAll("header.sticky, [data-community-tabs], [data-save-bar]");
           try {
-          pinned.forEach((bar) => bar.style.setProperty("position", "static", "important"));
+          pinned.forEach((bar) => bar.style.setProperty("position", "relative", "important"));
           const options = #{options.to_json};
           const exclude = #{exclude_list.to_json};
           const include = #{include_list.to_json};

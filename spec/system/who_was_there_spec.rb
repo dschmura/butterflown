@@ -6,7 +6,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
 
   def open_who = who.find("summary").click
 
-  def audience_line = find("[data-memory-audience-target='line']")
+  def audience_line = find("[data-save-bar] [data-memory-audience-target='line']")
 
   it "names members and others, says beside the writing that they'll see it, and shows them on the memory" do
     community = lakeside
