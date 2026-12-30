@@ -34,21 +34,22 @@
   <% end %>
 
   <% if query.present? %>
-    <section class="mt-10" aria-labelledby="search-results-heading" data-search-results>
+    <section class="mt-8" aria-labelledby="search-results-heading" data-search-results>
       <% if !@search.searchable? %>
         <h2 id="search-results-heading" class="sr-only"><%= t(".results") %></h2>
         <p class="mt-4 text-base text-text-body" role="status" data-search-note><%= t(".too_short", count: Memory::Search::SHORTEST) %></p>
       <% elsif @feed.empty? %>
         <%= tag.h2 t(".none", query: query), id: "search-results-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true %>
       <% else %>
-        <%= tag.h2 t(".found", count: @feed.entries.size, query: query), id: "search-results-heading",
-              class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true %>
+        <%= tag.h2 id: "search-results-heading", class: "font-serif text-2xl text-text-heading rounded-md focus-ring", tabindex: "-1", autofocus: true do %>
+          <%= t(".found", count: @feed.entries.size) %><span class="sr-only"> <%= t(".with_query", query: query) %></span>
+        <% end %>
         <% if @search.stopped_early? %>
           <p class="mt-2 max-w-prose text-base text-text-body" data-search-note><%= t(".stopped_early") %></p>
         <% end %>
-        <ol role="list" class="mt-6 grid gap-6 sm:grid-cols-2">
+        <ol role="list" class="mt-3 grid gap-2.5">
           <% @feed.entries.each do |entry| %>
-            <li><%= render "workspaces/memories/card", entry: entry, workspace: @workspace %></li>
+            <li><%= render "workspaces/searches/memory", entry: entry, workspace: @workspace, query: query, line: @search.line_for(entry.memory) %></li>
           <% end %>
         </ol>
       <% end %>

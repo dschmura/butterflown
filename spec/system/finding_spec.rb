@@ -65,7 +65,8 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     fill_in I18n.t("workspaces.searches.form.label"), with: "regatta"
     click_button I18n.t("workspaces.searches.form.submit")
 
-    expect(page).to have_css("#search-results-heading:focus", text: I18n.t("workspaces.searches.show.found", count: 1, query: "regatta"))
+    expect(page).to have_css("#search-results-heading:focus", text: "with “regatta”")
+    expect(page).to have_css("mark", text: "regatta")
     expect(page).to have_css("[data-memory-card]", text: "The regatta, in the rain.")
     expect_aaa_in_both_themes
   end

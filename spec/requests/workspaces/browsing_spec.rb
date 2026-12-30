@@ -176,8 +176,53 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       expect(response).to have_http_status(:ok)
       expect(memories_listed).to eq([ found.id ])
       heading = parsed_page.at_css("#search-results-heading")
-      expect([ heading.text.squish, heading["tabindex"], heading.key?("autofocus") ])
-        .to eq([ I18n.t("workspaces.searches.show.found", count: 1, query: "regatta"), "-1", true ])
+      expect([ heading.text.squish, heading["tabindex"], heading.key?("autofocus") ]).to eq([ "1 memory with “regatta”", "-1", true ])
+    end
+
+    it "shows each with when and where, its title, its picture and the words that matched, marked", :photos do
+      community = lakeside
+      memory = carnival(community, person_in(community, "Ana", "Ruiz"), body: "The snow lion had a <b>real</b> scarf.")
+      photo = photo_on(memory, by: memory.author, alt_text: "The lion")
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "SNOW")
+
+      row = parsed_page.at_css("[data-memory-card='#{memory.id}']")
+      expect(row.at_css("h3").text.squish).to eq("Winter Carnival from Ana Ruiz")
+      expect(row.at_css("[data-memory-when-where]").text.squish).to include("Winter 1987", "The pond")
+      expect(%w[src alt].map { |name| row.at_css("img")[name] }).to eq([ memory_photo_path(photo, size: "small"), "The lion" ])
+      expect(row.at_css("[data-search-line]").text.squish).to eq("The snow lion had a <b>real</b> scarf.")
+      expect(row.css("mark").map(&:text)).to eq([ "snow" ])
+    end
+
+    it "says when the words are someone else's or a photo's, and shows the opening ones when the title matched" do
+      community = lakeside
+      author = member_in(community)
+      memory = carnival(community, author, body: "It froze early.")
+      memory.add_reflection(by: member_in(community), body: "We lost a skate.")
+      sign_in(member_in(community))
+      line = ->(query) { get(workspace_search_path(community, q: query)) && parsed_page.at_css("[data-search-line]").text.squish }
+
+      expect(line.call("skate")).to eq("How others remember it: We lost a skate.")
+      expect(line.call("carnival")).to eq("It froze early.")
+    end
+
+    it "keeps what a content warning covers off the page, though it matched" do
+      community = lakeside
+      author = member_in(community)
+      warned = carnival(community, author, body: "The ice gave way.")
+      warned.resources.first.update!(content_warning: "An accident")
+      beside = community_memory(community, author, body: "Dinner.")
+      beside.add_reflection(by: member_in(community), body: "The ice again.").update!(content_warning: "An accident")
+      sign_in(member_in(community))
+
+      get workspace_search_path(community, q: "ice")
+
+      expect(memories_listed).to eq([ beside.id, warned.id ])
+      rows = parsed_page.css("[data-memory-card]").map(&:text)
+      expect(rows.join).not_to match(/gave way|again|Winter Carnival|1987/)
+      expect(rows.first).to include("Dinner.")
+      expect(rows.last).to include(I18n.t("workspaces.memories.content_warning", label: "An accident"))
     end
 
     it "finds an anonymous memory by its words without its author's name, and never by that name" do
