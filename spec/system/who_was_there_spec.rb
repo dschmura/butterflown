@@ -25,8 +25,6 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     end
     expect(who.all("li").map(&:text)).to match([ /You\z/, /\AAR\s+Ana Ruiz\z/, /\AOH\s+Old Mr Hale\z/ ])
     expect(audience_line).to have_text(form_text("audience_line.and_named", line: "You and Ben Okafor will see this", names: "Ana Ruiz"))
-    # From the top: a box half under the header is measured against the header's own buttons.
-    page.scroll_to(:top)
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_people", names: "Ben Okafor and Ana Ruiz")
 

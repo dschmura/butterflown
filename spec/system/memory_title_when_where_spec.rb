@@ -102,7 +102,8 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     form_row("tags").click_button form_text("tags.add")
     find_field(form_text("tags.label")).send_keys("a" * 61, :enter)
     expect(page).to have_no_css("dialog[open]")
-    expect(page).to have_current_path(new_workspace_memory_path(community))
+    expect(form_row("tags")).to have_css("li", text: "a" * 61)
+    expect(page).to have_no_css("[data-slot='error-summary']")
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_css("[data-slot='error-summary']:focus")

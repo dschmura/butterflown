@@ -109,6 +109,8 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     expect(page).to have_css("#search-results-heading", text: "pond")
     expect(page).to have_field("Search memories", with: "pond", count: 1)
 
+    visit workspace_path(community)
+    expect(page).to have_css("main a", text: "Find by tag")
     cdp_resize(1439, 800)
     visit workspace_path(community)
     expect(page).to have_no_css("[data-community-search]")

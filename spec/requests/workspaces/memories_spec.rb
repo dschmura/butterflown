@@ -17,7 +17,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       viewer = member_in(community)
       older = memory_by(author, community: community, body: "The lake froze over that winter.")
       newer = memory_by(author, community: community, body: "Ms. Okafor read to us on the dock.")
-      memory_by(author, community: community, body: "A draft nobody else sees.", visibility: "only_me")
+      memory_by(author, community: community, body: "A draft nobody else sees.", visibility: "specific_people", person_ids: [ member_in(community).id ])
       elsewhere = lakeside
       memory_by(member_in(elsewhere), community: elsewhere, body: "Somewhere else entirely.")
       older.update_columns(created_at: 2.days.ago)
@@ -385,7 +385,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(page_text).to include(I18n.t("memories.credit.anonymous"))
       expect(response.body).not_to include("Zephyrine", "Quillfeather", author.email_address)
       page = Nokogiri::HTML(response.body)
-      expect(page.css("a").map { |link| link["href"].to_s }.grep(%r{/users/})).to be_empty
+      expect(page.css("a").map { |link| link["href"].to_s }.grep(%r{/users/|/people/})).to be_empty
       expect(page.css("[data-user-id='#{author.id}'], [data-avatar], img[alt*='Zephyrine']")).to be_empty
       expect(page_text).not_to match(/\bZQ\b/)
     end
