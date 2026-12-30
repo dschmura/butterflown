@@ -8,6 +8,7 @@ RSpec.describe Memory::Moment do
     { precision: "day", day: "1987-02-14" } => [ "1987-02-14", "February 14, 1987" ],
     { precision: "month", month: "2", year: "1987" } => [ "1987-02", "February 1987" ],
     { precision: "season", season: "winter", year: "1987" } => [ "1987-24", "Winter 1987" ],
+    { precision: "season", season: "autumn", year: "1987" } => [ "1987-23", "Fall 1987" ],
     { precision: "year", year: " 1987 " } => [ "1987", "1987" ],
     { precision: "month", month: "2", year: "1987", around: "1" } => [ "1987-02~", "Around February 1987" ],
     { precision: "season", season: "winter", year: "1987", around: "1" } => [ "1987-24~", "Around winter 1987" ],
