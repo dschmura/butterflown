@@ -27,9 +27,11 @@
   <div class="@container">
     <div class="grid gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:items-start">
       <div class="min-w-0 space-y-10">
-        <%= f.text_field :title, label: t("workspaces.memories.form.title_label"), maxlength: 120, autocomplete: "off",
-              class: "rounded-none border-0 border-b-2 bg-transparent px-0 font-serif text-2xl sm:text-3xl", data: { form_draft_content: "" } %>
-        <div class="[&_[data-slot=label]]:font-serif [&_[data-slot=label]]:text-2xl [&_[data-slot=label]]:font-normal">
+        <div class="[&_[data-slot=label]]:text-base [&_[data-slot=label]]:text-text-heading">
+          <%= f.text_field :title, label: t("workspaces.memories.form.title_label"), maxlength: 120, autocomplete: "off",
+                class: "rounded-none border-0 border-b-2 bg-transparent px-0 font-serif text-2xl sm:text-3xl", data: { form_draft_content: "" } %>
+        </div>
+        <div class="[&_[data-slot=label]]:font-serif [&_[data-slot=label]]:text-2xl [&_[data-slot=label]]:font-normal [&_[data-slot=label]]:text-text-heading">
           <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
             <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
             <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
