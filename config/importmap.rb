@@ -3,6 +3,7 @@
 pin "application"
 pin "navigation_focus"
 pin "memory_editor"
+pin "editor_menus"
 pin "in_page_links"
 pin "unsaved_forms"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"

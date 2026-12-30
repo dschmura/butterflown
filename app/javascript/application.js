@@ -8,3 +8,4 @@ import "form_draft_sign_out"
 
 import "lexxy"
 import "memory_editor"
+import "editor_menus"

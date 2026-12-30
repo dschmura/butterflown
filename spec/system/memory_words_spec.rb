@@ -207,6 +207,26 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(toolbar_button("bold").style("background-color")["background-color"]).not_to eq(unpressed_fill)
   end
 
+  it "closes a toolbar menu when anywhere else is pressed, and not when the menu is" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    menu = "lexxy-toolbar [role=menu][aria-label='Color highlight']"
+
+    [ "h1", "#memory_title", "#memory-details-heading + div summary" ].each do |elsewhere|
+      toolbar_button("highlight").click
+      expect(page).to have_css(menu)
+      find(elsewhere).click
+      expect(page).to have_no_css(menu)
+    end
+
+    toolbar_button("highlight").click
+    page.execute_script("document.querySelector(#{menu.to_json}).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+    expect(page).to have_css(menu)
+    page.execute_script("document.querySelector('lexxy-editor [contenteditable]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))")
+    expect(page).to have_no_css(menu)
+  end
+
   it "presses and lets go of every format, and opens and closes the link dialog" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
