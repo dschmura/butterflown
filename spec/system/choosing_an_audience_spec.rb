@@ -163,7 +163,9 @@ RSpec.describe "Choosing who sees a memory", type: :system, community_members: t
     expect(bar).to have_css("[data-faults]")
     expect(page).to have_button(line("save_nobody_yet"), exact: true)
     find("[data-slot='error-summary'] a").click
-    expect(opened_form_dialog("memory-audience")).to have_field("Ben Lund", type: "checkbox")
+    dialog = opened_form_dialog("memory-audience")
+    expect(dialog).to have_field("Ben Lund", type: "checkbox")
+    expect(dialog).to have_field(I18n.t("workspaces.memories.people_filter.label"))
   end
 
   it "keeps who will see it beside the save button wherever the page is scrolled to, with a way to change it" do

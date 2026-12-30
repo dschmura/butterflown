@@ -8,7 +8,13 @@ export default class extends Controller {
 
   // The box comes with the script that makes it work; without it the full list stands alone.
   connect() {
+    this.show()
+  }
+
+  // Also after a refused save, when Turbo morphs back what the server drew.
+  show() {
     this.searchTarget.hidden = false
+    if (this.inputTarget.value) this.filter()
   }
 
   disconnect() {
@@ -52,6 +58,6 @@ export default class extends Controller {
   }
 
   #plain(text) {
-    return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase().replace(/\s+/g, " ").trim()
+    return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[‘’]/g, "'").toLocaleLowerCase().replace(/\s+/g, " ").trim()
   }
 }
