@@ -194,6 +194,8 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
 
     editor = words_editor(label)
+    expect(page).to have_no_text(editor_text("keys_hint"))
+    editor.find("[contenteditable]").click
     hint = find("##{editor[:id]}-keys")
     expect(hint).to have_text(editor_text("keys_hint"))
     expect(editor["aria-describedby"].split).to include(hint[:id])
