@@ -48,6 +48,7 @@ en:
         anonymous: "Post anonymously"
         author: "Author"
         place: "Where"
+        tag_others: "Tags"
         title: "Title"
         person_ids: "The people you share it with"
         visibility: "Who can see it"
@@ -97,6 +98,10 @@ en:
               not_mentionable: "%{name} can’t be mentioned here. Take their name out."
               too_long: "A name can be up to %{count} characters. Put a comma between names."
               too_many: "Add up to %{count} people at a time; save, then add the rest."
+            tag_others:
+              format: "%{message}"
+              too_long: "A tag can be up to %{count} characters. Put a comma between tags."
+              too_many: "A memory can hold %{count} tags. Take some off."
         block:
           attributes:
             blocked:

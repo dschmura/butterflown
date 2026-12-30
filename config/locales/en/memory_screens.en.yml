@@ -203,6 +203,12 @@ en:
         save_draft: "Keep as a private draft"
         share_details_hint: "Otherwise only you see them."
         share_details_label: "Show when and where with the photo"
+        tags:
+          heading: "Tags"
+          hint: "A place, a year, an event, with a comma between. Never a person’s name."
+          label: "Tags for this memory"
+          legend: "Tags used here"
+          others_label: "Any others"
         taken_on_hint: "Like “Spring 1998”."
         taken_on_label: "When"
         title_label: "Title, if you like"

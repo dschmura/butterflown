@@ -111,6 +111,9 @@
         <% if policy(memory).name_people? %>
           <%= render "workspaces/memories/who_was_there", f: f, memory: memory %>
         <% end %>
+        <% if policy(memory).tag? %>
+          <%= render "workspaces/memories/form_tags", f: f, memory: memory %>
+        <% end %>
         <%= render layout: "workspaces/memories/form_row", locals: { name: "more", heading: t("workspaces.memories.form.more"),
               filled: memory.follows_memory_id.present? || warned || limited,
               refused: (memory.errors.attribute_names & %i[follows_memory_id content_warning]).any? } do %>
