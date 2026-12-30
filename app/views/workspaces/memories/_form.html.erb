@@ -45,6 +45,12 @@
               arranged: true, alt_hint: t("workspaces.memories.form.alt_hint") %>
       </div>
 
+      <div class="min-w-0 space-y-6">
+        <%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment %>
+        <div class="[&_[data-slot=label]]:text-base [&_[data-slot=label]]:text-text-heading">
+          <%= f.text_field :place, label: t("workspaces.memories.form.where.label"), help: t("workspaces.memories.form.where.hint"), maxlength: 200,
+                autocomplete: "off", data: { form_draft_content: "" } %>
+        </div>
       <section aria-labelledby="memory-details-heading" class="min-w-0 divide-y divide-border rounded-lg border border-border bg-surface-raised" data-controller="memory-rows"
                data-memory-rows-words-value="<%= memory_row_words.to_json %>" data-action="input->memory-rows#show change->memory-rows#show turbo:morph@document->memory-rows#setUp">
         <h2 id="memory-details-heading" class="sr-only"><%= t("workspaces.memories.form.details_heading") %></h2>
@@ -103,15 +109,6 @@
           <p class="sr-only" role="status" data-memory-audience-target="status"></p>
         </div>
 
-        <%= render layout: "workspaces/memories/form_row", locals: { name: "when", heading: t("workspaces.memories.form.when.heading"),
-              filled: memory.moment.present?, refused: memory.moment.errors.any? } do %>
-          <%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment %>
-        <% end %>
-        <%= render layout: "workspaces/memories/form_row", locals: { name: "where", heading: t("workspaces.memories.form.where.heading"),
-              filled: memory.place.present?, refused: memory.errors.include?(:place) } do %>
-          <%= f.text_field :place, label: t("workspaces.memories.form.where.label"), help: t("workspaces.memories.form.where.hint"), maxlength: 200,
-                autocomplete: "off", data: { form_draft_content: "" } %>
-        <% end %>
         <% if policy(memory).name_people? %>
           <%= render "workspaces/memories/who_was_there", f: f, memory: memory %>
         <% end %>
@@ -157,6 +154,7 @@
           </div>
         <% end %>
       </section>
+      </div>
     </div>
   </div>
 
