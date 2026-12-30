@@ -41,7 +41,7 @@
         <p id="<%= field_id %>-hint" class="mt-2 text-sm text-text-body"><%= t(".hint") %></p>
       <% end %>
     <% end %>
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 -ms-2">
+    <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 -mx-2">
       <%= link_to t(".done"), workspace_memory_path(@workspace, @memory), class: quiet_link_classes,
             data: { tag_box_target: "done", action: "tag-box#done" } %>
       <%= link_to t(".all"), workspace_memory_tags_path(@workspace, @memory, part: @tags.part&.id),
