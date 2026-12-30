@@ -73,6 +73,18 @@ RSpec.describe "A community's gallery", :photos, type: :request, community_membe
     expect(parsed_page.at_css("[data-gallery-memory='#{memory.id}']").text).to include(I18n.t("workspaces.galleries.show.all_items", count: 8))
   end
 
+  it "gives one or two pictures part of a row, in columns as wide, and more than two a row of their own" do
+    community = lakeside
+    author = member_in(community)
+    one, two, three = (1..3).map { |count| memory_with(*(1..count).map { "Photo #{it}" }, community: community, author: author) }
+    sign_in(member_in(community))
+
+    photos_shown(community)
+
+    spans = [ one, two, three ].map { parsed_page.at_css("[data-gallery-memory='#{it.id}']")["data-gallery-columns"] }
+    expect(spans).to eq(%w[1 2 3])
+  end
+
   it "includes photos on a reflection, except from someone the viewer blocked" do
     community = lakeside
     author, writer, viewer = Array.new(3) { member_in(community) }

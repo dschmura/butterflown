@@ -20,7 +20,7 @@
   <% if @groups.empty? %>
     <div class="mt-10"><%= render "shared/empty_state", message: filtered ? t(".none_match") : t(".empty") %></div>
   <% else %>
-    <div class="mt-10 space-y-12">
+    <div class="mt-10 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
       <%= render partial: "workspaces/galleries/group", collection: @groups, locals: { workspace: @workspace } %>
     </div>
     <div class="mt-10"><%= render "shared/pagination", pagy: @pagy %></div>

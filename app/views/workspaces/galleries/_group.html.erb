@@ -6,7 +6,8 @@
 <% name = title || t("workspaces.memories.show.heading", credit: credit) %>
 <% added_on = l(viewer_day(memory.created_at), format: :long) %>
 <% shown = group.first(MemoriesHelper::PHOTOS_SHOWN) %>
-<article aria-labelledby="gallery-memory-<%= memory.id %>" data-gallery-memory="<%= memory.id %>">
+<% layout = gallery_layout(shown) %>
+<article class="<%= layout[:class] %>" aria-labelledby="gallery-memory-<%= memory.id %>" data-gallery-memory="<%= memory.id %>" data-gallery-columns="<%= layout[:columns] %>">
   <h2 id="gallery-memory-<%= memory.id %>" class="font-serif text-xl font-semibold wrap-anywhere text-text-heading">
     <%= link_to workspace_memory_path(workspace, memory), class: "rounded-md hover:underline focus-ring" do %><%= name %><% unless title %><span class="sr-only">, <%= added_on %></span><% end %><% end %>
   </h2>
@@ -15,14 +16,14 @@
     <% if title %><p class="font-medium text-text-heading"><%= credit %></p><% end %>
     <%= render "workspaces/memories/audience", memory: memory %>
   </div>
-  <ul role="list" class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+  <ul role="list" class="mt-3 grid gap-2 <%= layout[:grid] %>">
     <% shown.each do |item| %>
       <li>
         <%= link_to workspace_memory_path(workspace, memory), class: "block h-full overflow-hidden rounded-md bg-surface-sunken focus-ring" do %>
           <% if group.photos.include?(item) %>
-            <%= image_tag memory_photo_path(item, size: "small"), alt: photo_alt(item), loading: "lazy", class: "aspect-square w-full object-cover" %>
+            <%= image_tag memory_photo_path(item, size: "small"), alt: photo_alt(item), loading: "lazy", class: "#{layout[:tile]} w-full object-cover" %>
           <% else %>
-            <%= render "workspaces/galleries/file", file: item %>
+            <%= render "workspaces/galleries/file", file: item, tile: layout[:tile] %>
           <% end %>
           <%# With nothing said of it, only its memory tells it from the next one. %>
           <% unless gallery_item_described?(item) %><span class="sr-only"><%= t("workspaces.galleries.show.in_memory", memory: name, date: added_on) %></span><% end %>
