@@ -67,13 +67,7 @@ module TakingPartHelper
     t("workspaces.memories.actions.item.#{kind}", credit: credit_label(record.credit), date: l(viewer_day(record.created_at), format: :long))
   end
 
-  # Asked by the action row and by the composer; answered once per item on the page.
-  def may_comment_on?(commentable)
-    @may_comment ||= {}
-    @may_comment.fetch([ commentable.class.name, commentable.id ]) do
-      @may_comment[[ commentable.class.name, commentable.id ]] = part_policy(Comment.new(commentable: commentable, author: Current.user)).create?
-    end
-  end
+  def may_comment_on?(commentable) = part_policy(Comment.new(commentable: commentable, author: Current.user)).create?
 
   # Policies as Pundit builds them, sharing the viewer's membership, found once for the page.
   # Whether they may mention people in this memory; the same for each part they can see, so asked once a page.

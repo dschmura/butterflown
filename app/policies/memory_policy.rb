@@ -32,7 +32,6 @@ class MemoryPolicy < ApplicationPolicy
     (record.new_record? ? create? : update?) && membership.may_tag?
   end
 
-  # Tags ask the same of their author as names do.
   def tag? = name_people?
 
   def destroy?
