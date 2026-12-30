@@ -6,7 +6,8 @@ RSpec.describe "Code smell: the app's words use its current names" do
   prose = %w[brand.en.yml pages.en.yml code_of_conduct.en.yml]
   retired = {
     /\bshare a memory\b/i => "Add a memory",
-    /\bmy (?:%\{app_name\}|butterflown)/i => "Your memories"
+    /\bmy (?:%\{app_name\}|butterflown)/i => "Your memories",
+    /\breflect(?:s|ions?)?\b/i => "Add what you remember"
   }
 
   def strings_in(value) = value.is_a?(Hash) ? value.values.flat_map { strings_in(it) } : Array(value).flatten.grep(String)

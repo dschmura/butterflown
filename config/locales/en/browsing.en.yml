@@ -111,7 +111,7 @@ en:
     searches:
       form:
         label: "Search memories"
-        hint: "Words from a memory, a reflection, a photo’s caption or description, or a tag. Names aren’t searched."
+        hint: "Words from a memory, what others remember of it, a photo’s caption or description, or a tag. Names aren’t searched."
         submit: "Search"
       show:
         title: "Search %{community}"
