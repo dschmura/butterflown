@@ -63,11 +63,11 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
 
     it "keeps what is typed out of the log" do
       filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
-      sent = { "memory" => { "title" => "Winter Carnival", "place" => "The pond", "moment_attributes" => { "year" => "1987" } },
-               "project" => { "title" => "Reunion" } }
+      sent = { "memory" => { "title" => "Winter Carnival", "place" => "The pond", "moment_attributes" => { "year" => "1987" }, "tag_others" => "crew" },
+               "project" => { "title" => "Reunion" }, "q" => "Ana Ruiz" }
 
-      expect(filter.filter(sent)).to eq("memory" => { "title" => "[FILTERED]", "place" => "[FILTERED]", "moment_attributes" => "[FILTERED]" },
-        "project" => { "title" => "Reunion" })
+      expect(filter.filter(sent)).to eq("memory" => { "title" => "[FILTERED]", "place" => "[FILTERED]", "moment_attributes" => "[FILTERED]", "tag_others" => "[FILTERED]" },
+        "project" => { "title" => "Reunion" }, "q" => "[FILTERED]")
     end
   end
 
