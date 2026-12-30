@@ -10,6 +10,11 @@ module MemoriesHelper
     credit.former_member? ? t("memories.credit.former_member_named", name: credit.name) : credit.name
   end
 
+  # A question asked on Memories, by its place in the list. An address can carry any number, or none.
+  def prompt_question(number)
+    t("workspaces.memories.prompt.questions")[number.to_i] if number.to_s.match?(/\A\d{1,2}\z/)
+  end
+
   # Initials, never the person's picture: a Gravatar's address holds a hash of their email. See /docs/developer/screens.
   def credit_initials(credit, class: nil)
     ui :avatar, fallback: credit.initials, size: :sm, class: binding.local_variable_get(:class), data: { initials: "" } if credit.initials

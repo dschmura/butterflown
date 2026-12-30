@@ -51,6 +51,20 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     expect(offered).to eq([ form_text("words_label"), questions.first, questions.third ])
   end
 
+  it "opens with the question Memories asked, offers the usual one, and asks the same after a refused save" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    asked = I18n.t("workspaces.memories.prompt.questions").second
+
+    visit new_workspace_memory_path(community, question: 1)
+    expect(words_editor(asked)).to be_visible
+    expect(offered).to eq([ form_text("words_label"), *questions.first(2) ])
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[role=alert]")
+    expect(words_editor(asked)).to be_visible
+  end
+
   it "steps aside once something is written, and comes back when it is all taken out" do
     writing
 

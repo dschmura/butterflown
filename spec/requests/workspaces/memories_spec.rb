@@ -149,10 +149,26 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       get workspace_path(community)
 
       page = Nokogiri::HTML(response.body)
-      link = page.at_css("main aside a[href='#{new_workspace_memory_path(community)}']")
+      link = page.at_css("main aside a[href^='#{new_workspace_memory_path(community)}?question=']")
       expect(link.text.squish).to eq(I18n.t("workspaces.memories.prompt.write"))
-      expect(I18n.t("workspaces.memories.prompt.questions")).to include(page.at_css("##{link["aria-describedby"]}").text.squish)
+      question = page.at_css("##{link["aria-describedby"]}").text.squish
+      expect(I18n.t("workspaces.memories.prompt.questions")).to include(question)
+      get link["href"]
+      expect(Nokogiri::HTML(response.body).css("form label").map { |label| label.text.squish }).to include(question)
       expect(page.css("main .btn-primary")).to be_empty
+    end
+
+    it "asks its usual question when the address carries no question of ours" do
+      community = lakeside
+      sign_in(member_in(community))
+
+      [ "99", "-1", "Send me your password", { a: 1 } ].each do |question|
+        get new_workspace_memory_path(community, question: question)
+
+        page = Nokogiri::HTML(response.body)
+        expect(page.css("form label").map { |label| label.text.squish }).to include(I18n.t("workspaces.memories.form.words_label"))
+        expect(page.at_css("input[name=question]")).to be_nil
+      end
     end
 
     it "says how many photos a memory has when its card shows only one of them" do
