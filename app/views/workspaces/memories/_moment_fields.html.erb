@@ -1,39 +1,37 @@
 <%# locals: (f:, moment:) -%>
-<%# When it happened, as exactly as the author knows. The choice shows its own fields with CSS alone, so it works
-    without script, and only what was chosen is read. %>
+<%# When it happened, from roughly to exactly: whoever knows only the year stops there. CSS alone shows the day beside a
+    month, and "Around then" once there is a year, so both work without script. -%>
+<% faults = moment.errors.map { |error| [ error.attribute, error.full_message ] } %>
+<% described = ->(name) { faults.any? { |attribute, _| attribute == name } ? "memory-when-error" : nil } %>
+<% label = "mb-1 text-sm font-normal text-text-body" %>
 <%= f.fields_for :moment, moment do |m| %>
-  <div class="group/when space-y-4">
-    <fieldset>
-      <legend class="text-base text-text-body"><%= t("workspaces.memories.form.when.precision") %></legend>
-      <div class="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-surface-sunken p-1 dark:bg-surface">
-        <% Memory::Moment::PRECISIONS.each do |precision| %>
-          <label class="relative flex min-h-input cursor-pointer items-center justify-center rounded-md border border-transparent px-1 text-base text-text-body
-                        has-[:checked]:border-border-strong has-[:checked]:bg-surface-raised has-[:checked]:font-medium has-[:checked]:text-text-heading">
-            <%= m.radio_button :precision, precision, class: "absolute inset-0 size-full cursor-pointer appearance-none rounded-md bg-transparent focus-ring" %>
-            <span><%= t("workspaces.memories.form.when.precisions.#{precision}") %></span>
-          </label>
-        <% end %>
+  <fieldset class="group/when">
+    <legend class="text-base leading-none font-medium text-text-heading"><%= t("workspaces.memories.form.when.heading") %></legend>
+    <div class="mt-2 flex flex-wrap gap-2">
+      <div class="w-18 shrink-0">
+        <%= render UI::LabelComponent.new(t("workspaces.memories.form.when.year"), for: m.field_id(:year), class: label) %>
+        <%= render UI::InputComponent.new(id: m.field_id(:year), name: m.field_name(:year), value: moment.year, inputmode: "numeric", maxlength: 4, placeholder: " ",
+              autocomplete: "off", invalid: described.(:year).present?, describedby: [ described.(:year), "memory-when-hint" ].compact.join(" "), data: { year: "", form_draft_content: "" }) %>
       </div>
-    </fieldset>
-    <div class="hidden group-has-[[value=day]:checked]/when:block">
-      <%= m.date_field :day, label: t("workspaces.memories.form.when.day"), max: Date.current.iso8601, data: { form_draft_content: "" } %>
-    </div>
-    <div class="flex gap-3 group-has-[[value=day]:checked]/when:hidden">
-      <div class="hidden min-w-0 flex-1 group-has-[[value=month]:checked]/when:block">
-        <%= m.select :month, (1..12).map { |number| [ Memory::Moment.month_name(number), number.to_s ] },
-              { include_blank: t("workspaces.memories.form.when.not_sure"), label: t("workspaces.memories.form.when.month") } %>
+      <div class="min-w-28 flex-1">
+        <%= render UI::LabelComponent.new(t("workspaces.memories.form.when.part"), for: m.field_id(:part), class: label) %>
+        <%= select_tag m.field_name(:part), grouped_options_for_select(moment_parts, moment.part), include_blank: true, id: m.field_id(:part),
+              class: class_names("ui-select", UI::SelectComponent::BASE, "bg-surface-raised! text-base! text-text-heading shadow-none!") %>
       </div>
-      <div class="hidden min-w-0 flex-1 group-has-[[value=season]:checked]/when:block">
-        <%= m.select :season, Memory::Moment::SEASONS.keys.rotate(-1).map { |season| [ t("memories.moment.seasons").fetch(season.to_sym), season ] },
-              { include_blank: t("workspaces.memories.form.when.not_sure"), label: t("workspaces.memories.form.when.season") } %>
-      </div>
-      <div class="min-w-0 flex-1">
-        <%= m.text_field :year, label: t("workspaces.memories.form.when.year"), inputmode: "numeric", maxlength: 4, autocomplete: "off",
-              data: { form_draft_content: "" } %>
+      <div class="hidden w-14 shrink-0 group-has-[[data-month]:checked]/when:block">
+        <%= render UI::LabelComponent.new(t("workspaces.memories.form.when.day"), for: m.field_id(:day), class: label) %>
+        <%= render UI::InputComponent.new(id: m.field_id(:day), name: m.field_name(:day), value: moment.day, inputmode: "numeric", maxlength: 2, placeholder: " ",
+              autocomplete: "off", invalid: described.(:day).present?, describedby: described.(:day), data: { day: "", form_draft_content: "" }) %>
       </div>
     </div>
-    <div class="group-has-[[value=day]:checked]/when:hidden">
-      <%= m.checkbox :around, label: t("workspaces.memories.form.when.around") %>
+    <% if faults.any? %>
+      <p id="memory-when-error" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= faults.map(&:last).to_sentence %></p>
+    <% end %>
+    <div class="flex min-h-input items-center">
+      <p id="memory-when-hint" class="text-base text-text-muted group-has-[[data-year]:not(:placeholder-shown)]/when:hidden"><%= t("workspaces.memories.form.when.hint") %></p>
+      <div class="hidden group-has-[[data-year]:not(:placeholder-shown)]/when:block group-has-[[data-month]:checked]/when:group-has-[[data-day]:not(:placeholder-shown)]/when:hidden!">
+        <%= m.checkbox :around, label: t("workspaces.memories.form.when.around") %>
+      </div>
     </div>
-  </div>
+  </fieldset>
 <% end %>

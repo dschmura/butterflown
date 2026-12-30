@@ -24,32 +24,10 @@ export default class extends Controller {
 
   #answer(row) {
     switch (row.dataset.memoryRow) {
-      case "when": return this.#when(row)
-      case "where": return this.#field(row, "place").value.trim()
       case "who": return this.#who(row)
       case "tags": return this.#tags(row)
       case "more": return this.#more(row)
     }
-  }
-
-  #when(row) {
-    const precision = row.querySelector("input[name$='[precision]']:checked").value
-    if (precision === "day") return this.#day(this.#field(row, "day").value)
-
-    const year = this.#field(row, "year").value.trim()
-    if (!year) return ""
-
-    const part = precision === "year" ? null : this.#field(row, precision).selectedOptions[0]
-    const around = row.querySelector("input[type=checkbox][name$='[around]']").checked
-    const period = around && precision === "season" ? this.wordsValue.seasons_within[part.value] : part?.textContent
-    const date = part?.value ? this.#fill("within", { period, year }) : year
-    return around ? this.#fill("around", { date }) : date
-  }
-
-  #day(value) {
-    if (!value) return ""
-
-    return new Intl.DateTimeFormat(document.documentElement.lang || "en", { dateStyle: "long", timeZone: "UTC" }).format(new Date(value))
   }
 
   // Its fields are disabled while the memory is anonymous and names nobody.

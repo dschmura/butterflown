@@ -113,9 +113,16 @@ module MemoriesHelper
 
   def form_row_summary_classes = "flex min-h-14 cursor-pointer items-center gap-3 rounded-lg px-4 py-2 text-base text-text-heading focus-ring"
 
+  # A season or a month to choose, each under its own heading; a day is only asked for beside a month.
+  def moment_parts
+    seasons = Memory::Moment::SEASONS.keys.map { |season| [ t("memories.moment.seasons").fetch(season.to_sym), season ] }
+    months = Memory::Moment::MONTHS.map { |number| [ Memory::Moment.month_name(number.to_i), number, { data: { month: "" } } ] }
+    { t("workspaces.memories.form.when.seasons") => seasons, t("workspaces.memories.form.when.months") => months }
+  end
+
   # What the form's script needs to say what each closed row holds.
   def memory_row_words
-    t("workspaces.memories.form.row_answers").merge(t("memories.moment").slice(:around, :within, :seasons_within), you: t("workspaces.memories.form.audience_line.you"))
+    t("workspaces.memories.form.row_answers").merge(you: t("workspaces.memories.form.audience_line.you"))
   end
 
   # What the form's script needs to say who will see the memory: its words, whom the author named, and who sees it now.
