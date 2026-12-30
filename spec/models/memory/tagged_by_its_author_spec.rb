@@ -33,6 +33,19 @@ RSpec.describe "Tagging a memory from its form", type: :model, community_members
     expect(tags_of(memory)).to eq(%w[chapel crew])
   end
 
+  it "doesn't put back one that was on it when the form opened and taken off meanwhile" do
+    community = lakeside
+    author = member_in(community)
+    post(community, author, visibility: "community", tag_others: "crew")
+    memory = post(community, author, visibility: "community", tag_others: "winter, crew")
+    winter, crew = %w[winter crew].map { |name| Tag.find_by!(workspace: community, normalized_name: name) }
+    memory.taggings.find_by!(tag: crew).destroy!
+
+    memory.reload.update!(tag_marks: { winter.id.to_s => "kept", crew.id.to_s => "kept" }, tag_others: "")
+
+    expect(tags_of(memory)).to eq(%w[winter])
+  end
+
   it "leaves the tags alone when the form says nothing of them" do
     community = lakeside
     memory = post(community, member_in(community), tag_others: "winter")
