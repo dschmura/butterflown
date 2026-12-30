@@ -65,7 +65,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
 
     cdp_resize(390, 844)
 
-    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_browse_path(community) ].each do |path|
+    [ workspace_timeline_path(community), workspace_gallery_path(community), workspace_people_path(community), workspace_browse_path(community), workspace_search_path(community) ].each do |path|
       visit path
       expect(page).to have_css("[data-community-tabs]")
       expect(page).to have_css("main h1")
