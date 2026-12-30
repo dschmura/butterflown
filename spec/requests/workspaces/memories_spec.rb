@@ -43,6 +43,7 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       get workspace_path(community)
 
       expect(cards).to eq([ pictured.id, newest.id, warned.id, older.id ])
+      expect(Nokogiri::HTML(response.body).css("[data-memory-card] img").map { |picture| picture["loading"] }).to eq(%w[eager lazy])
     end
 
     it "leaves out what the author hasn't shared yet, and counts it beside the way to it" do

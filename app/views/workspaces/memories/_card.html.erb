@@ -51,7 +51,7 @@
   </div>
   <% if photo %>
     <div class="<%= class_names("relative order-first aspect-[3/2] bg-surface-sunken", "lg:aspect-[16/10] lg:w-3/5 lg:shrink-0": lead) %>">
-      <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), loading: "lazy", class: "absolute inset-0 size-full object-cover" %>
+      <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), loading: (lead ? "eager" : "lazy"), class: "absolute inset-0 size-full object-cover" %>
       <% if entry.photo_count > 1 %>
         <span class="absolute right-2 bottom-2 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading" data-photo-count><%= t("workspaces.memories.counts.photos", count: entry.photo_count) %></span>
       <% end %>
