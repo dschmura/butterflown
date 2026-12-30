@@ -268,6 +268,21 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       expect(parsed_page.at_css("[data-found-people]").css("a").last["href"]).to eq(workspace_people_path(community))
     end
 
+    it "starts a part of a name after a space, a hyphen or an apostrophe, and nowhere else" do
+      community = lakeside
+      [ %w[Anne-Marie Holt], [ "Cleo", "O’Neil" ], %w[Rosemarie Winsnow], %w[Oneida Snow] ].each { |name| person_in(community, *name) }
+      sign_in(member_in(community))
+      people = lambda do |query|
+        get workspace_search_path(community, q: query)
+        parsed_page.css("[data-found-person] a > span:not([data-initials])").map(&:text)
+      end
+
+      expect(people.call("marie")).to eq([ "Anne-Marie Holt" ])
+      expect(people.call("o'neil")).to eq([ "Cleo O’Neil" ])
+      expect(people.call("neil")).to eq([ "Cleo O’Neil" ])
+      expect(people.call("snow")).to eq([ "Oneida Snow" ])
+    end
+
     it "finds no one for a guest, nor anyone who left or is in another community" do
       community = lakeside
       person_in(community, "Cleo", "Marsh").then { membership_of(it, community).update_columns(discarded_at: Time.current) }

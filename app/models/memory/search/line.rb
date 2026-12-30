@@ -25,7 +25,7 @@ class Memory
       def place_of(wanted, written)
         plain, origins = +"", []
         written.each_char.with_index do |letter, index|
-          simple = letter.ascii_only? ? letter.downcase : letter.unicode_normalize(:nfkd).gsub(/\p{Mn}/, "").downcase
+          simple = letter.ascii_only? ? letter.downcase : Search.fold(letter)
           plain << simple
           simple.length.times { origins << index }
         end
