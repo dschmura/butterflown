@@ -72,11 +72,13 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     visit new_workspace_memory_path(community)
     click_button I18n.t("form_draft.recover")
 
+    expect(who).to have_text("You, Ana Ruiz, Old Mr Hale")
+    open_who
     expect(who).to have_checked_field(ana.full_name)
     expect(who).to have_field(form_text("who.others_label"), with: "Old Mr Hale")
   end
 
-  it "opens for a recovered draft only when it says something new, such as that the author wasn't there" do
+  it "says on its closed row that the author wasn't there, from a recovered draft too" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -86,7 +88,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     click_button I18n.t("form_draft.recover")
 
     expect(page).to have_field(form_text("title_label"), with: "The regatta")
-    expect(who[:open]).to be_falsey
+    expect(who).to have_text("You")
 
     open_who
     within(who) { uncheck form_text("who.author_was_there") }
@@ -95,6 +97,8 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     visit new_workspace_memory_path(community)
     click_button I18n.t("form_draft.recover")
 
+    expect(who).to have_text(form_text("row_answers.not_you"))
+    open_who
     expect(who).to have_unchecked_field(form_text("who.author_was_there"))
   end
 

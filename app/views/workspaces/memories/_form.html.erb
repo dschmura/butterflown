@@ -9,9 +9,6 @@
 <% someone_to_pick = people.any? || memory.visibility == "specific_people" %>
 <% warned = memory.content_warning.present? || memory.errors.include?(:content_warning) %>
 <% limited = memory.comment_rule == "author" || memory.reflect_rule == "author" %>
-<% card = "rounded-lg border border-border bg-surface-raised py-2" %>
-<% card_heading = "px-4 py-2 text-base font-medium text-text-heading" %>
-<% summary = "flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-base text-text-heading focus-ring rounded" %>
 <% row = UI::FormBuilder::CHECKBOX_ROW_CLASSES %>
 <% control = UI::FormBuilder::CHECKBOX_CLASSES %>
 <% hint = "ps-8 text-base leading-relaxed text-text-muted" %>
@@ -21,7 +18,7 @@
       scope: :memory, multipart: true,
       id: "memory-draft-form",
       data: { controller: "memory-form memory-audience form-draft", **memory_audience_data(memory), form_draft_storage_value: "session", form_draft_key_value: draft_key,
-              action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged change->memory-form#showFilledIn turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
+              action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_words_value: t("workspaces.memories.form.photos_picked"), memory_form_max_bytes_value: MemoryResource::Photo::MAX_BYTES },
       class: "group/form space-y-8 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
   <%= render "shared/form_draft_notice" %>
@@ -44,17 +41,17 @@
               arranged: true, alt_hint: t("workspaces.memories.form.alt_hint") %>
       </div>
 
-      <div class="min-w-0 space-y-6">
+      <section aria-labelledby="memory-details-heading" class="min-w-0 divide-y divide-border rounded-lg border border-border bg-surface-raised" data-controller="memory-rows"
+               data-memory-rows-words-value="<%= memory_row_words.to_json %>" data-action="input->memory-rows#show change->memory-rows#show turbo:morph@document->memory-rows#setUp">
+        <h2 id="memory-details-heading" class="sr-only"><%= t("workspaces.memories.form.details_heading") %></h2>
         <div data-action="change->memory-audience#changed">
-          <%= tag.details id: "memory-audience", open: audience_open, data: { memory_audience_target: "panel" },
-                class: "group/audience rounded-lg border border-border bg-surface-raised data-[shared=true]:border-warning-border data-[shared=true]:bg-warning-surface" do %>
-            <summary class="flex min-h-input cursor-pointer items-center gap-3 rounded-lg px-4 py-2 text-text-heading focus-ring">
-              <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/audience:hidden" %>
-              <%= icon :eye, class: "hidden shrink-0 group-data-[shared=true]/audience:block" %>
-              <span class="min-w-0 flex-1 break-words font-medium" data-memory-audience-target="line"><%= t("workspaces.memories.form.audience_heading") %></span>
+          <%= tag.details id: "memory-audience", open: audience_open, data: { memory_audience_target: "panel" } do %>
+            <summary class="<%= form_row_summary_classes %>">
+              <span class="shrink-0 font-medium"><%= t("workspaces.memories.form.audience_heading") %></span>
+              <span class="ms-auto line-clamp-2 min-w-0 wrap-anywhere text-end text-text-body" data-memory-audience-target="answer"></span>
               <%= fold_chevron %>
             </summary>
-            <div class="space-y-4 rounded-b-lg border-t border-border bg-surface-raised px-4 py-4">
+            <div class="space-y-4 px-4 pt-2 pb-4">
               <fieldset class="space-y-3">
                 <legend class="sr-only"><%= t("workspaces.memories.form.visibility.legend") %></legend>
                 <% %w[only_me specific_people community].each do |audience| %>
@@ -102,47 +99,37 @@
           <p class="sr-only" role="status" data-memory-audience-target="status"></p>
         </div>
 
-        <section aria-labelledby="memory-details-heading" class="<%= card %>" data-memory-follows>
-          <h2 id="memory-details-heading" class="<%= card_heading %>"><%= t("workspaces.memories.form.details_heading") %></h2>
-          <%= tag.details open: memory.moment.present? || memory.moment.errors.any?, class: "group/row", data: { memory_row: "when" } do %>
-            <summary class="<%= summary %>"><%= t("workspaces.memories.form.when.heading") %><%= fold_chevron %></summary>
-            <div class="px-4 pt-2 pb-4"><%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment %></div>
-          <% end %>
-          <%= tag.details open: memory.place.present? || memory.errors.include?(:place), class: "group/row", data: { memory_row: "where" } do %>
-            <summary class="<%= summary %>"><%= t("workspaces.memories.form.where.heading") %><%= fold_chevron %></summary>
-            <div class="px-4 pt-2 pb-4">
-              <%= f.text_field :place, label: t("workspaces.memories.form.where.label"), help: t("workspaces.memories.form.where.hint"), maxlength: 200,
-                    autocomplete: "off", data: { form_draft_content: "" } %>
-            </div>
-          <% end %>
-          <% if policy(memory).name_people? %>
-            <%= render "workspaces/memories/who_was_there", f: f, memory: memory, summary: summary %>
-          <% end %>
-          <%= tag.details open: memory.follows_memory_id.present? || memory.errors.include?(:follows_memory_id), class: "group/row", data: { memory_row: "follows" } do %>
-            <summary class="<%= summary %>"><%= t("workspaces.memories.form.follows.heading") %><%= fold_chevron %></summary>
-            <div class="px-4 pt-2 pb-4">
-              <%= tag.div data: { controller: "follow-search",
-                                  follow_search_url_value: workspace_follow_choices_path(workspace, memory_id: (memory.id if memory.persisted?)) } do %>
-                <div class="mb-4 max-w-sm" data-follow-search-target="search" hidden>
-                  <label for="follow-search" class="block text-base font-medium text-text-heading"><%= t("workspaces.follow_choices.label") %></label>
-                  <p id="follow-search-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.follow_choices.hint") %></p>
-                  <input type="search" id="follow-search" autocomplete="off" spellcheck="false" aria-describedby="follow-search-hint"
-                         class="form-input mt-2 w-full" data-follow-search-target="input"
-                         data-action="input->follow-search#search keydown.enter->follow-search#stay">
-                </div>
-                <p class="sr-only" role="status" data-follow-search-target="status"></p>
-                <%= render "workspaces/memories/follow_choices", memory: memory, workspace: workspace %>
-              <% end %>
-            </div>
-          <% end %>
-        </section>
-
-        <%= tag.section aria: { labelledby: "memory-viewers-heading" }, class: card,
-              data: { memory_audience_target: "sharing", filled_in: ("" if warned || limited) } do %>
-          <h2 id="memory-viewers-heading" class="<%= card_heading %>"><%= t("workspaces.memories.form.viewers_heading") %></h2>
-          <%= tag.details open: warned, class: "group/row", data: { memory_row: "warning" } do %>
-            <summary class="<%= summary %>"><%= t("workspaces.memories.form.warning_summary") %><%= fold_chevron %></summary>
-            <div class="px-4 pt-2 pb-4">
+        <%= render layout: "workspaces/memories/form_row", locals: { name: "when", heading: t("workspaces.memories.form.when.heading"),
+              filled: memory.moment.present?, refused: memory.moment.errors.any? } do %>
+          <%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment %>
+        <% end %>
+        <%= render layout: "workspaces/memories/form_row", locals: { name: "where", heading: t("workspaces.memories.form.where.heading"),
+              filled: memory.place.present?, refused: memory.errors.include?(:place) } do %>
+          <%= f.text_field :place, label: t("workspaces.memories.form.where.label"), help: t("workspaces.memories.form.where.hint"), maxlength: 200,
+                autocomplete: "off", data: { form_draft_content: "" } %>
+        <% end %>
+        <% if policy(memory).name_people? %>
+          <%= render "workspaces/memories/who_was_there", f: f, memory: memory %>
+        <% end %>
+        <%= render layout: "workspaces/memories/form_row", locals: { name: "more", heading: t("workspaces.memories.form.more"),
+              filled: memory.follows_memory_id.present? || warned || limited,
+              refused: (memory.errors.attribute_names & %i[follows_memory_id content_warning]).any? } do %>
+          <div class="space-y-6">
+            <%= tag.div data: { controller: "follow-search",
+                                follow_search_url_value: workspace_follow_choices_path(workspace, memory_id: (memory.id if memory.persisted?)) } do %>
+              <div class="mb-4 max-w-sm" data-follow-search-target="search" hidden>
+                <label for="follow-search" class="block text-base font-medium text-text-heading"><%= t("workspaces.follow_choices.label") %></label>
+                <p id="follow-search-hint" class="mt-1 text-base text-text-body"><%= t("workspaces.follow_choices.hint") %></p>
+                <input type="search" id="follow-search" autocomplete="off" spellcheck="false" aria-describedby="follow-search-hint"
+                       class="form-input mt-2 w-full" data-follow-search-target="input"
+                       data-action="input->follow-search#search keydown.enter->follow-search#stay">
+              </div>
+              <p class="sr-only" role="status" data-follow-search-target="status"></p>
+              <%= render "workspaces/memories/follow_choices", memory: memory, workspace: workspace %>
+            <% end %>
+            <%= tag.section aria: { labelledby: "memory-viewers-heading" }, class: "space-y-6 border-t border-border pt-4",
+                  data: { memory_audience_target: "sharing", filled_in: ("" if warned || limited) } do %>
+              <h3 id="memory-viewers-heading" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.form.viewers_heading") %></h3>
               <div class="space-y-3">
                 <%= f.text_field :content_warning, label: t("workspaces.memories.form.warning_label"), help: t("workspaces.memories.form.warning_hint"),
                       maxlength: 60, "aria-describedby": "memory-warning-preview",
@@ -154,24 +141,19 @@
                      data-empty="<%= t("workspaces.memories.form.warning_preview_empty") %>"><%= memory.content_warning ? t("workspaces.memories.content_warning", label: memory.content_warning) : t("workspaces.memories.form.warning_preview_empty") %></p>
                 </div>
               </div>
-            </div>
-          <% end %>
-          <%= tag.details open: limited, class: "group/row", data: { memory_row: "replies" } do %>
-            <summary class="<%= summary %>"><%= t("workspaces.memories.form.replies_summary") %><%= fold_chevron %></summary>
-            <div class="space-y-6 px-4 pt-2 pb-4">
               <% { comment_rule: nil, reflect_rule: t("workspaces.memories.form.reflect_rule.hint") }.each do |attribute, help| %>
                 <%= f.collection_radio_buttons attribute, %w[viewers author].map { |who| [ who, t("workspaces.memories.form.#{attribute}.#{who}") ] },
                       :first, :last, label: t("workspaces.memories.form.#{attribute}.legend"), help: help %>
               <% end %>
-            </div>
-          <% end %>
+            <% end %>
+            <p class="border-t border-border pt-4 text-base leading-relaxed text-text-body" data-memory-audience-target="private" hidden><%= t("workspaces.memories.form.viewers_later") %></p>
+          </div>
         <% end %>
-        <p class="text-base leading-relaxed text-text-body" data-memory-audience-target="private" hidden><%= t("workspaces.memories.form.viewers_later") %></p>
-      </div>
+      </section>
     </div>
   </div>
 
-  <%= tag.div class: save_bar_classes("group/bar"), data: { save_bar: "" } do %>
+  <%= tag.div class: save_bar_classes, data: { save_bar: "" } do %>
     <div class="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-0" data-memory-audience-target="seen" hidden>
       <%= icon :lock_closed, class: "shrink-0 group-data-[shared=true]/form:hidden" %>
       <%= icon :eye, class: "hidden shrink-0 group-data-[shared=true]/form:block" %>

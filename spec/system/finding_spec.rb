@@ -76,7 +76,7 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     sign_in_via_form(writer)
     visit new_workspace_memory_path(community)
 
-    find("summary", text: I18n.t("workspaces.memories.form.follows.heading")).click
+    open_form_row "more"
     expect(page).to have_no_select(I18n.t("workspaces.memories.form.follows.label"), with_options: [ /regatta/ ])
     fill_in I18n.t("workspaces.follow_choices.label"), with: "regatta"
     expect(page).to have_css("[role=status]", text: I18n.t("workspaces.follow_choices.found", count: 1))

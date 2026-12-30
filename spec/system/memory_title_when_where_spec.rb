@@ -1,8 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Giving a memory a title, when and where", type: :system, community_members: true do
-  def open_row(key) = find("summary", text: form_text(key), exact_text: true).click
-
+RSpec.describe "Giving a memory a title, when and where", type: :system, community_members: true, taking_part: true do
   it "asks only for what the author knows, and leads the page and the feed with it" do
     community = lakeside
     sign_in_via_form(member_in(community))
@@ -10,7 +8,7 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
 
     fill_in form_text("title_label"), with: "Winter Carnival"
     write_words form_text("words_label"), with: "The whole school, out on the ice."
-    open_row "when.heading"
+    open_form_row "when"
     expect(page).to have_field(form_text("when.year")).and have_no_field(form_text("when.day"), type: "date")
     choose form_text("when.precisions.day")
     expect(page).to have_field(form_text("when.day"), type: "date").and have_no_field(form_text("when.year"), type: "text")
@@ -18,8 +16,11 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     select I18n.t("memories.moment.seasons.winter"), from: "memory_moment_attributes_season"
     fill_in "memory_moment_attributes_year", with: "1987"
     check form_text("when.around")
-    open_row "where.heading"
+    open_form_row "where"
     fill_in form_text("where.label"), with: "The pond"
+    [ "when", "where" ].each { |row| open_form_row row }
+    expect(form_row("when")).to have_text("Around winter 1987")
+    expect(form_row("where")).to have_text("The pond")
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_only_me")
 
@@ -32,13 +33,13 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     expect_aaa_in_both_themes
   end
 
-  it "fits a phone, and opens the rows a recovered draft fills" do
+  it "fits a phone, and says on its closed row what a recovered draft brought back" do
     community = lakeside
     sign_in_via_form(member_in(community))
 
     with_viewport(320, 720) do
       visit new_workspace_memory_path(community)
-      open_row "when.heading"
+      open_form_row "when"
       choose form_text("when.precisions.month")
       select "February", from: "memory_moment_attributes_month"
       fill_in "memory_moment_attributes_year", with: "1987"
@@ -48,9 +49,48 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
       expect(page).to have_no_field("memory_moment_attributes_year")
       click_button I18n.t("form_draft.recover")
 
+      expect(form_row("when")).to have_text("February 1987")
+      expect(page).to have_no_field("memory_moment_attributes_year")
+      open_form_row "when"
       expect(page).to have_field("memory_moment_attributes_year", with: "1987")
       expect(page).to have_select("memory_moment_attributes_month", selected: "February")
       expect(page).to have_no_field("memory_place")
     end
+  end
+
+  it "says on each closed row what a saved memory holds, and stays closed" do
+    community = lakeside
+    author = member_in(community)
+    upstream = community_memory(community, author, body: "The regatta.")
+    memory = following_memory(community, by: author, to: upstream, comment_rule: "author", content_warning: "Grief", happened: "1988-10-12", place: "The ridge")
+    sign_in_via_form(author)
+
+    visit edit_workspace_memory_path(community, memory)
+
+    { "when" => "October 12, 1988", "where" => "The ridge", "who" => "You", "more" => "Content warning, Fewer can reply, Follows “The regatta.”" }
+      .each { |row, answer| expect(form_row(row)).to have_text(answer) }
+    expect(page).to have_no_css("[data-memory-row][open]")
+    expect_aaa_in_both_themes
+    open_form_row "more"
+    expect(page).to have_field(form_text("warning_label"), with: "Grief")
+    expect_aaa_in_both_themes
+  end
+
+  it "keeps the row open where a refused save needs something changed" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "On the ice."
+    open_form_row "where"
+    fill_in form_text("where.label"), with: "The pond"
+    open_form_row "when"
+    fill_in "memory_moment_attributes_year", with: "87"
+
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[data-slot='error-summary']:focus")
+    expect(page).to have_field("memory_moment_attributes_year", with: "87")
+    expect(form_row("where")).to have_text("The pond")
+    expect(page).to have_css("[data-memory-row][open]", count: 1)
   end
 end

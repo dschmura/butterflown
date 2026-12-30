@@ -18,7 +18,7 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
       get new_workspace_memory_path(community)
 
       expect(parsed_page.at_css("label[for=memory_title]").text.strip).to eq(form_text("title_label"))
-      expect(parsed_page.css("[data-memory-row]").map { |row| row["data-memory-row"] }).to eq(%w[when where who follows warning replies])
+      expect(parsed_page.css("[data-memory-row]").map { |row| row["data-memory-row"] }).to eq(%w[when where who more])
       expect(parsed_page.css("[data-memory-row][open]")).to be_empty
       expect(parsed_page.at_css("[name='memory[moment_attributes][precision]'][checked]")["value"]).to eq("year")
     end

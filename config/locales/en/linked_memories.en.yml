@@ -14,7 +14,6 @@ en:
         remove_link_hint: "Taking a link off leaves the other memory as it is, and it can’t be linked to yours again."
       form:
         follows:
-          heading: "Follows from"
           label: "This follows from… (optional)"
           hint: "The memory yours carries on from. Each links to the other, for anyone who can see both."
           none: "Nothing: it stands on its own"
