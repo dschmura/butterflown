@@ -254,7 +254,6 @@ en:
       new:
         heading: "Add a memory"
         title: "Add a memory – %{community}"
-      no_reflection_comments: "No comments on this yet."
       photo_viewer:
         next: "Next"
         open: "Open photo %{number} of %{total}: %{description}"
@@ -328,7 +327,6 @@ en:
         heading: "A memory from %{credit}"
         no_comments: "No comments yet."
         reflections: "How others remember it"
-        reflections_lede: "Other people’s own memories of the same moment. Each stands beside the memory, not over it."
         remember_too: "Do you remember this too?"
         title: "A memory from %{credit} – %{community}"
         title_named: "%{title}, a memory from %{credit} – %{community}"

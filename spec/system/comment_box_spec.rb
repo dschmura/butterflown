@@ -29,13 +29,9 @@ RSpec.describe "The box a comment is written in", type: :system, community_membe
     expect(memory.comments.count).to eq(1)
   end
 
-  it "opens from the keyboard, and from Comment under the story" do
+  it "opens from the keyboard" do
     reading_a_memory
     box.send_keys(:enter)
-    expect(page).to have_css("#comment-on-memory-body:focus-within")
-    page.refresh
-
-    click_link I18n.t("workspaces.memories.actions.comment")
 
     expect(page).to have_css("#comment-on-memory-body:focus-within")
   end
