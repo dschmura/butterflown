@@ -19,8 +19,10 @@ export default class extends Controller {
     this.#say(this.#sentence)
   }
 
+  // The form behind an open dialog changes once that closes, not while someone is still choosing.
   changed() {
-    this.setUp()
+    this.#showWhatApplies()
+    if (!this.element.querySelector("dialog[open]")) this.#say(this.#sentence)
     this.statusTargets.forEach((status) => { status.textContent = this.#sentence })
   }
 
@@ -33,6 +35,9 @@ export default class extends Controller {
     this.seenTarget.hidden = false
     this.element.dataset.shared = String(this.#shared)
     this.saveTarget.value = this.#saveLabel
+    this.draftTargets.forEach((target) => { target.hidden = !this.#shared })
+    this.#enable(this.whoTargets, !this.#anonymous)
+    this.unnamedTargets.forEach((target) => { target.hidden = !this.#anonymous })
   }
 
   #showWhatApplies() {
@@ -40,9 +45,6 @@ export default class extends Controller {
     this.#enable(this.guestsTargets, this.#audience === "community")
     this.sharingTargets.forEach((target) => { target.hidden = !this.#shared && !("filledIn" in target.dataset) })
     this.privateTargets.forEach((target) => { target.hidden = this.#shared })
-    this.draftTargets.forEach((target) => { target.hidden = !this.#shared })
-    this.#enable(this.whoTargets, !this.#anonymous)
-    this.unnamedTargets.forEach((target) => { target.hidden = !this.#anonymous })
   }
 
   #enable(targets, shown) {
@@ -90,6 +92,7 @@ export default class extends Controller {
   // As ticked on the form; from the server for an author who can't name anyone now.
   get #named() {
     if (!this.hasWhoTarget) return this.namedValue
+    if (this.#anonymous) return []
 
     return this.#ticked(this.whoTargets)
       .map((person) => ({ ...person, guest: this.guestsValue.includes(person.id) }))
@@ -116,7 +119,7 @@ export default class extends Controller {
   }
 
   #ticked(targets) {
-    return targets.flatMap((target) => [...target.querySelectorAll("input[type=checkbox][name$='[]']:checked:enabled")])
+    return targets.flatMap((target) => [...target.querySelectorAll("input[type=checkbox][name$='[]']:checked")])
       .map((box) => ({ id: Number(box.value), name: box.closest("label").textContent.trim() }))
   }
 

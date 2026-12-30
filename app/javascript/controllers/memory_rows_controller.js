@@ -15,6 +15,11 @@ export default class extends Controller {
     this.show()
   }
 
+  // The form behind an open dialog changes once that closes, not while someone is still choosing.
+  changed() {
+    if (!this.element.querySelector("dialog[open]")) this.show()
+  }
+
   // Also after a refused save, when Turbo morphs back rows the server left empty.
   show() {
     this.rowTargets.forEach((row, index) => {
