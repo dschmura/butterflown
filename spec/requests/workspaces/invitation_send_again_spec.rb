@@ -52,7 +52,7 @@ RSpec.describe "Inviting people already invited or who declined", type: :request
     expect { submit(owner.workspace, "declined@example.com") }.not_to change(Invitation, :count)
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(warning).to have_text(I18n.t("workspaces.invitations.confirm.declined_intro", workspace: "workspace"))
+    expect(warning).to have_text(I18n.t("workspaces.invitations.confirm.declined_intro"))
     expect(warning).to have_css("li", exact_text: "declined@example.com")
   end
 

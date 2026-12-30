@@ -35,6 +35,16 @@ module MemoriesHelper
     ids.index(photo.id).to_i + 1
   end
 
+  # After what a feed card's link shows: who and when, any content warning, or the opening words of one with no title.
+  def memory_card_context(entry, title:)
+    date = l(viewer_day(entry.memory.created_at), format: :long)
+    who_and_when = title ? t("workspaces.memories.read_context", credit: credit_label(entry.memory.credit), date: date) : ", #{date}"
+    return who_and_when + t("workspaces.memories.read_warning", label: entry.warning) if entry.warning
+    return who_and_when if title || entry.words.nil?
+
+    who_and_when + t("workspaces.memories.read_words", words: words_excerpt(entry.words, length: 48))
+  end
+
   # One that stands with the memory's other photos: a warning of its own keeps a photo apart, folded.
   def photo_in_the_open?(part, warned_above:)
     part.kind_photo? && part.ready_to_serve? && (warned_above || part.content_warning.blank?)

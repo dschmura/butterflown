@@ -24,7 +24,7 @@ class MembershipPolicy < ApplicationPolicy
   end
 
   def transfer_ownership?
-    can?("manage_workspace")
+    can?("manage_workspace") && record.kept? && !record.owner? && !self_leave?
   end
 
   def remove_for_cause?

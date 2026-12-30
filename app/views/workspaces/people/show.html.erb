@@ -16,7 +16,7 @@
     <% end %>
   </header>
 
-  <% if @blocks %>
+  <% if @blocks.present? %>
     <%= render "workspaces/people/blocking", person: @person, blocks: @blocks, reported: @reported, workspace: @workspace %>
   <% end %>
 
@@ -38,4 +38,10 @@
       </div>
     <% end %>
   </section>
+
+  <% if @blocks&.empty? %>
+    <div class="mt-12 border-t border-border pt-4" data-person-blocking>
+      <%= link_to t(".block", name: name), new_workspace_person_block_path(@workspace, @person), class: quiet_link_classes(flush: true) %>
+    </div>
+  <% end %>
 </div>

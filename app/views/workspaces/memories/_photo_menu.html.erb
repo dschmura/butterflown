@@ -5,7 +5,7 @@
 <div class="flex items-center justify-end gap-2 group-data-[mode=grid]/photos:absolute group-data-[mode=grid]/photos:end-1 group-data-[mode=grid]/photos:top-1 group-data-[mode=grid]/photos:z-10 group-data-[mode=one]/photos:hidden"
      data-photo-menu hidden>
   <%= render UI::DropdownMenuComponent.new(id: "photo-menu-#{index}", align: :end, aria_label: t("workspaces.memories.form.photo_steps.more", number: number),
-        trigger_class: "inline-flex min-w-11 cursor-pointer items-center justify-center rounded-md border border-border bg-surface-overlay text-text-heading hover:bg-surface-sunken") do |menu| %>
+        trigger_class: "inline-flex min-w-11 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-surface-overlay text-text-heading hover:bg-surface-sunken") do |menu| %>
     <% menu.with_trigger do %>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
     <% end %>

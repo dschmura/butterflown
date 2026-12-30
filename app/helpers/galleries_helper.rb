@@ -36,6 +36,8 @@ module GalleriesHelper
     length ? t("workspaces.galleries.file.#{kind}_long", length: length) : t("workspaces.galleries.file.#{kind}")
   end
 
+  def gallery_file_icon(stored_file) = { "video" => :play, "audio" => :musical_note }.fetch(stored_file.kind, :document_text)
+
   # The people to choose from, after anyone at all.
   def gallery_people(people) = [ [ "", t("workspaces.galleries.filters.anyone") ], *people.map { |membership| [ membership.id, membership.user.full_name ] } ]
 end

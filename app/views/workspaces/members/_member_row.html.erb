@@ -34,7 +34,7 @@
                     inline-flex min-h-input items-center focus-ring rounded" %>
     <% end %>
     <%# These post from inside the members_results frame and redirect with a flash, so each targets `_top` (#1050);
-        Deactivate's confirm dialog does it for its own button. %>
+        a confirm dialog does it for its own button. %>
     <% if policy(membership).destroy? && !membership.discarded? %>
       <% leaving = membership.user == Current.user %>
       <div data-controller="modal" class="inline">
@@ -62,13 +62,19 @@
             class: "btn-touch-target btn-text btn-text-success text-sm" %>
     <% end %>
     <% if policy(membership).transfer_ownership? %>
-      <%= button_to t("workspaces.members.index.transfer_ownership"),
-            workspace_member_ownership_transfer_path(workspace, membership),
-            method: :post,
-            form: { data: { turbo_frame: "_top" } },
-            aria: { label: t("workspaces.members.index.transfer_ownership_aria", name: membership.user.full_name) },
-            class: "text-sm text-text-muted hover:text-interactive-hover bg-transparent border-0 cursor-pointer
-                    inline-flex min-h-input items-center focus-ring rounded" %>
+      <div data-controller="modal" class="inline">
+        <%= link_to t("workspaces.members.index.transfer_ownership"), new_workspace_member_ownership_transfer_path(workspace, membership),
+              aria: { label: t("workspaces.members.index.transfer_ownership_aria", name: membership.user.full_name), haspopup: "dialog" },
+              data: { action: "click->modal#open:prevent", turbo_frame: "_top", turbo_prefetch: false },
+              class: "text-sm text-text-muted hover:text-interactive-hover inline-flex min-h-input items-center focus-ring rounded" %>
+        <%= render "shared/confirm_dialog",
+              id: dom_id(membership, :transfer_ownership),
+              title: t("workspaces.members.transfer_dialog.title", name: membership.user.full_name),
+              message: t("workspaces.members.transfer_dialog.message", name: membership.user.full_name, workspace_name: workspace.name),
+              confirm_text: t("workspaces.members.transfer_dialog.action"),
+              confirm_url: workspace_member_ownership_transfer_path(workspace, membership),
+              confirm_method: :post %>
+      </div>
     <% end %>
   </div>
   </td>

@@ -26,6 +26,8 @@ RSpec.describe "Tagging without leaving the memory", :photos, type: :system, com
 
     open_tags
     expect(page).to have_field(box_text("label"), focused: true)
+    done, all_tags = [ box_text("done"), box_text("all") ].map { |words| find_link(words).rect }
+    expect(all_tags["x"] - (done["x"] + done["width"])).to be > 40
     tag_field.send_keys("spr")
     expect_aaa_in_both_themes
     find("[role=option]", text: "Spring Musical").click
