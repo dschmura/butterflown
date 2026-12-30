@@ -40,20 +40,22 @@ class Memory
       end
     end
 
-    # The memory this one follows, only when the viewer can see both.
+    # The memory this one follows, only when the viewer can see both and hasn't blocked its named author.
     def follows_for(viewer)
       upstream_id = follows_memory_id
       return unless upstream_id && in_sight_of?(viewer)
 
-      Memory.visible_to(viewer).find_by(id: upstream_id)
+      Memory.visible_to(viewer).hiding_authors_blocked_by(viewer).find_by(id: upstream_id)
     end
 
-    # The memories that follow this one and the viewer can see, newest first; nothing about the rest.
+    # The memories that follow this one and the viewer can see, newest first; nothing about the rest. Its own author
+    # is shown those by someone they blocked too, since everyone else is and only they can take the link off.
     def related_for(viewer)
       return Memory.none unless in_sight_of?(viewer)
 
-      Memory.visible_to(viewer).where(id: MemoryLink.active.where(upstream_id: id).select(:downstream_id))
-        .order(created_at: :desc, id: :desc)
+      following = Memory.visible_to(viewer).where(id: MemoryLink.active.where(upstream_id: id).select(:downstream_id))
+      following = following.hiding_authors_blocked_by(viewer) unless viewer.id == author_id
+      following.order(created_at: :desc, id: :desc)
     end
 
     private

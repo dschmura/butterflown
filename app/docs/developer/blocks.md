@@ -13,7 +13,7 @@ A member can block another member, guest or admin in their community. A block is
 When A blocks B:
 
 - B can't see A's memories, even ones B was named on. The block is a clause in `Memory.visible_to` ([Memory Visibility](memory-visibility)) and beats every grant.
-- A's feed hides B's memories: `hiding_authors_blocked_by(user)`, chained after `visible_to`. Only the feed hides them. Elsewhere the spec collapses B's content for A rather than removing it, so `visible_to` alone still returns B's memories to A.
+- A's feed hides B's memories: `hiding_authors_blocked_by(user)`, chained after `visible_to`. Lists of memories hide them too: the timeline, the gallery, search, and what a memory follows or is followed by ([linked memories](memories#linked-memories)). Elsewhere the spec collapses B's content for A rather than removing it, so `visible_to` alone still returns B's memories to A.
 - B's anonymous memories stay in A's feed. Otherwise blocking someone and watching which anonymous memories vanish would reveal who wrote them; blocks are free, silent and reversible, so that would unmask every anonymous author in turn.
 - Nothing changes for anyone else. B's memories stay visible to the rest of the community.
 
