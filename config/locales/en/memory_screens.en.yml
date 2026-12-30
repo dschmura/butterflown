@@ -9,12 +9,12 @@ en:
       seasons:
         spring: "Spring"
         summer: "Summer"
-        autumn: "Autumn"
+        autumn: "Fall"
         winter: "Winter"
       seasons_within:
         spring: "spring"
         summer: "summer"
-        autumn: "autumn"
+        autumn: "fall"
         winter: "winter"
       within: "%{period} %{year}"
     photo_numbered: "Photo %{number}"
