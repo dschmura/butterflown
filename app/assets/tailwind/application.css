@@ -192,6 +192,11 @@ lexxy-editor[preset="memory"] .lexxy-editor__content {
   }
 }
 
+[data-memory-words] .attachment__facts > p {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 .prose[data-memory-words] p:last-child {
   margin-block-end: 0;
 }
