@@ -24,7 +24,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     ends = "document.querySelector('[data-community-nav] ul').getBoundingClientRect().right"
     starts = "document.querySelector('header a[href$=\"/browse\"]').getBoundingClientRect().left"
     expect(page.evaluate_script("#{ends} <= #{starts}")).to be(true)
-    expect(page).to have_link("Share a memory", href: new_workspace_memory_path(community), minimum: 2)
+    expect(page).to have_link("Add a memory", href: new_workspace_memory_path(community), minimum: 2)
     expect_aaa_in_both_themes
 
     cdp_resize(1000, 700)
@@ -40,7 +40,7 @@ RSpec.describe "A community's top bar", type: :system, community_members: true, 
     dismiss_cookie_banner
 
     tabs = all("[data-community-tabs] a").map { |link| link.text.strip }
-    expect(tabs).to eq([ "Memories", "Timeline", "Share a memory\nShare", "Gallery", "People" ])
+    expect(tabs).to eq([ "Memories", "Timeline", "Add a memory\nAdd", "Gallery", "People" ])
     expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
     expect(page.evaluate_script("Math.round(document.querySelector('[data-community-tabs]').getBoundingClientRect().bottom) === innerHeight")).to be(true)
     expect_aaa_in_both_themes(include: "[data-community-tabs]")

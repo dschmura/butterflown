@@ -69,7 +69,7 @@ Every name on these pages comes from a model's `credit` (`Memory::Credit`), show
 
 ## Sharing a memory
 
-Someone whose preset may post (`MemoryPolicy#create?`) sees a question above the feed, from the list under `workspaces.memories.prompt.questions`, chosen by the day of the year, with a "Share a memory" button. It leads to the form at `/workspaces/:slug/memories/new`; the author changes or deletes a memory from `/workspaces/:slug/memories/:id/edit`, linked from its page.
+Someone whose preset may post (`MemoryPolicy#create?`) sees a question above the feed, from the list under `workspaces.memories.prompt.questions`, chosen by the day of the year, with a "Add a memory" button. It leads to the form at `/workspaces/:slug/memories/new`; the author changes or deletes a memory from `/workspaces/:slug/memories/:id/edit`, linked from its page.
 
 The form writes through the models, never around them:
 
