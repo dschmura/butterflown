@@ -78,8 +78,8 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
 
     expect(page).to have_css("[data-memory-words] video[controls][src*='/files/'][poster*='/files/']")
     expect_aaa_in_both_themes
-    visit workspace_path(Workspace.find_by!(name: "Lakeside School"))
-    expect(page).to have_css("[data-memory-card]", text: I18n.t("memories.word_files.video", count: 1))
+    visit home_path
+    expect(page).to have_css("[data-home-memory]", text: I18n.t("memories.word_files.video", count: 1))
   end
 
   it "says why a file the words don't take was left out" do

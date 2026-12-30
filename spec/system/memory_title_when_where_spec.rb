@@ -26,6 +26,7 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     expect(page).to have_css("h1", text: "Winter Carnival")
     expect(page).to have_css("[data-memory-when-where]", text: "Around winter 1987")
     expect_aaa_in_both_themes
+    Memory.sole.update!(visibility: "community")
     visit workspace_path(community)
     expect(page).to have_css("h3", text: "Winter Carnival")
     expect_aaa_in_both_themes

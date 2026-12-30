@@ -12,8 +12,10 @@ module Workspaces
       @filter_tags = tags_asked_for
       feed = Memory.browse_for(Current.user, tags: @filter_tags).hiding_authors_blocked_by(Current.user).where(workspace: @workspace)
         .includes(:author, workspace: :memberships).order(created_at: :desc, id: :desc)
+      feed = feed.where.not(visibility: "only_me") if @filter_tags.empty?
       @pagy, page = pagy(feed, limit: 20)
       @feed = Memory::Feed.new(page, viewer: Current.user)
+      @unshared = Memory.visible_to(Current.user).where(workspace: @workspace, author: Current.user, visibility: "only_me").count
       @may_share = policy(@workspace.draft_memory(by: Current.user)).create?
       @block_prompts = policy(:person).index? ? BlockPrompt.due_for(Current.user, @workspace).to_a : []
       @blocked_in = BlockPrompt.blocked_in(Current.user, @block_prompts.map(&:user), except: @workspace) if @block_prompts.any?
