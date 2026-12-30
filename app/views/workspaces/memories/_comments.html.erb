@@ -5,13 +5,19 @@
       <% focused = flash[:focus] == "comment-#{comment.id}" %>
       <%= tag.li id: "comment-#{comment.id}", class: "group/item scroll-mt-24 rounded focus-ring", data: { comment: comment.id }, tabindex: ("-1" if focused), autofocus: focused do %>
         <%= render layout: "workspaces/memories/fold", locals: { folded: reading.folded?(comment) } do %>
-          <p class="flex flex-col text-sm text-text-body sm:flex-row sm:items-baseline sm:gap-x-2">
-            <span class="font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
-            <%= posted_on(comment) %>
-          </p>
-          <div class="mt-1 max-w-prose font-serif text-base text-text-heading" data-comment-words><%= comment.words %></div>
-          <%= render "workspaces/memories/actions", id: "comment-#{comment.id}", item: item_name(comment), tight: true, reveal: true,
-                **comment_actions(comment, reading.memory) %>
+          <div class="flex gap-3">
+            <%# As wide with no initials to show, so the words line up. -%>
+            <div class="w-8 shrink-0"><%= credit_initials(comment.credit) %></div>
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-baseline gap-x-2 text-sm text-text-body">
+                <span class="text-base font-medium text-text-heading"><%= credit_label(comment.credit) %></span>
+                <%= posted_on(comment) %>
+              </p>
+              <div class="max-w-prose text-base text-text-heading" data-comment-words><%= comment.words %></div>
+              <%= render "workspaces/memories/actions", id: "comment-#{comment.id}", item: item_name(comment), tight: true, reveal: true,
+                    **comment_actions(comment, reading.memory) %>
+            </div>
+          </div>
         <% end %>
       <% end %>
     <% end %>
