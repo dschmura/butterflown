@@ -93,7 +93,7 @@ RSpec.describe "Posting a memory", :photos, type: :system, community_members: tr
     expect(page).to have_no_text("Soon gone.")
   end
 
-  it "keeps the author's drafts on My Butterflown" do
+  it "keeps the author's drafts on Your memories" do
     community = lakeside
     author = member_in(community)
     community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "Not ready yet." } ]).tap(&:save!)

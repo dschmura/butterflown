@@ -49,7 +49,7 @@ class ApplicationController < ActionController::Base
 
   private
 
-  # A member lands on My Butterflown; deep links still return, and someone in no community yet sets one up.
+  # A member lands on Your memories; deep links still return, and someone in no community yet sets one up.
   # See /docs/developer/screens.
   def authenticated_home_path
     landing = super
@@ -67,7 +67,7 @@ class ApplicationController < ActionController::Base
     return unless resume_session && !Current.user.accepted_code_of_conduct?
     return head(:forbidden) unless request.format.html?
 
-    # Agreeing lands on after_authentication_url, so an invitee comes back to their community, not My Butterflown.
+    # Agreeing lands on after_authentication_url, so an invitee comes back to their community, not Your memories.
     session[:return_to_after_authenticating] = request.fullpath if request.get? || request.head?
     redirect_to code_of_conduct_path, status: :see_other
   end

@@ -48,16 +48,16 @@ en:
           heading: "Hide this memory for yourself?"
           lede: "You stop seeing this memory, with its reflections and comments, including any added later."
           private: "Everyone else still sees it. Nobody is told, and nothing is logged."
-          back_any_time: "You can bring it back any time from My %{app_name}."
+          back_any_time: "You can bring it back any time from Your memories."
           confirm: "Hide it for me"
         create:
-          hidden: "Hidden from your view. It’s listed on My %{app_name} if you want it back."
+          hidden: "Hidden from your view. It’s listed on Your memories if you want it back."
         destroy:
           shown: "It’s back in your view."
     memory_resources:
       hides:
         create:
-          hidden: "Hidden from your view. It’s listed on My %{app_name} if you want it back."
+          hidden: "Hidden from your view. It’s listed on Your memories if you want it back."
         destroy:
           shown: "It’s back in your view."
       keepings:
@@ -96,7 +96,7 @@ en:
         reason: "Why should it go?"
         reason_hint: "A few words is enough. The person who decides will read this."
         hide_from_me: "Also hide it from me while this is decided"
-        hide_from_me_hint: "Only you stop seeing it. You can show it again any time from My %{app_name}."
+        hide_from_me_hint: "Only you stop seeing it. You can show it again any time from Your memories."
         submit: "Send request"
       create:
         sent: "Your request is sent."

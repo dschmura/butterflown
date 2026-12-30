@@ -134,7 +134,7 @@ RSpec.describe "My mentions", type: :request, community_members: true, taking_pa
     expect(mention.reload).to be_pending
   end
 
-  it "shows the mentions waiting for them on My Butterflown, with the way to answer" do
+  it "shows the mentions waiting for them on Your memories, with the way to answer" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     me = member_in(community, user: create(:user, first_name: "Cleo", last_name: "Park"))

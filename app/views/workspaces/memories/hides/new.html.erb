@@ -14,7 +14,7 @@
   <div class="mt-6 max-w-prose space-y-4 text-base leading-relaxed text-text-body">
     <p><%= t(".lede") %></p>
     <p><%= t(".private") %></p>
-    <p><%= t(".back_any_time", app_name: t("application.name")) %></p>
+    <p><%= t(".back_any_time") %></p>
   </div>
   <div class="mt-8 flex flex-wrap items-center gap-4">
     <%= button_to t(".confirm"), workspace_memory_hide_path(@workspace, @memory), class: "btn-primary btn-touch-target" %>

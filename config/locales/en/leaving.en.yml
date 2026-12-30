@@ -42,7 +42,7 @@ en:
         other: "Until %{date}: %{count} days left"
     show:
       title: "Your memories from %{community}"
-      home: "My %{app_name}"
+      home: "Your memories"
       heading: "Your memories from %{community}"
       departure:
         left: "You left on %{date}."

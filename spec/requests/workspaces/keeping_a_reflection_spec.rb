@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Keeping a reflection as your own memory", :photos, type: :request, community_members: true, taking_part: true do
-  it "offers it on My Butterflown once the original is gone, says what comes along, and keeps it with the chosen audience" do
+  it "offers it on Your memories once the original is gone, says what comes along, and keeps it with the chosen audience" do
     community = lakeside
     author = member_in(community)
     writer = member_in(community)

@@ -1,4 +1,4 @@
-# What taking part leaves on someone's My Butterflown, in the communities they still belong to, each read through
+# What taking part leaves on someone's page “Your memories”, in the communities they still belong to, each read through
 # the model rule that owns it: requests to answer and made, reflections to keep, mentions to answer, what they hid. /docs/developer/screens
 class MyButterflown
   def initialize(user)
