@@ -69,7 +69,6 @@ en:
         heading: "Gallery"
         lede: "The photos, videos, sound and PDFs in the memories you can see, newest memory first. Choose one to open its memory. Anything with a content warning is only on its memory’s page."
         empty: "Nothing to show yet. When someone shares a memory with a photo, a video, sound or a PDF, it will appear here."
-        open: "Open this memory"
         open_context: ": %{memory}, shared %{date}"
         all_items:
           one: "See it"
