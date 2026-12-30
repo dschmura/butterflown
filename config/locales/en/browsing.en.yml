@@ -50,6 +50,7 @@ en:
         person: "Person"
         person_hint: "Memories they shared, and ones that name them."
         anyone: "Anyone"
+        years: "Years"
         when: "When it happened"
         when_hint: "Memories with no date aren’t shown when you choose a year."
         from: "From"
