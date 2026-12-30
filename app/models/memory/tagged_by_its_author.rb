@@ -17,11 +17,13 @@ class Memory
     # The words on it first, then the community's most used that its author can see.
     def tags_offered = @tags_offered ||= (own_tags + words_known).uniq.first([ WORDS_OFFERED, own_tags.size ].max)
 
-    def tag_marked?(tag) = tag_marks.fetch(tag.id.to_s) { own_tags.include?(tag) }
+    def tag_marked?(tag) = tag_marks.key?(tag.id.to_s) ? tag_marks[tag.id.to_s] != "0" : own_tags.include?(tag)
 
-    # Each word shown on the form, by its id, and whether it was ticked.
+    # What ticking a word sends: "kept" for one already on it, so one taken off meanwhile isn't put back.
+    def tag_mark(tag) = own_tags.include?(tag) ? "kept" : "1"
+
     def tag_marks=(marks)
-      @tag_marks = marks.to_h.to_h { |id, ticked| [ id.to_s, ticked.to_s == "1" ] }
+      @tag_marks = marks.to_h.to_h { |id, mark| [ id.to_s, mark.to_s ] }
     end
 
     def tag_others=(text)
@@ -38,11 +40,11 @@ class Memory
 
     def words_known = Tag.most_used_by(author, community: workspace, limit: WORDS_OFFERED)
 
-    def unticked_tags = own_tags.select { |tag| tag_marks[tag.id.to_s] == false }
+    def unticked_tags = own_tags.select { |tag| tag_marks[tag.id.to_s] == "0" }
 
     # A word its author can't see isn't added, and nothing says so.
     def new_tag_names
-      ticked = Tag.known_to(author, community: workspace).where(id: tag_marks.select { |_id, marked| marked }.keys).map(&:name)
+      ticked = Tag.known_to(author, community: workspace).where(id: tag_marks.select { |_id, mark| mark == "1" }.keys).map(&:name)
       typed = tag_others.to_s.split(",").map { |name| Tag.visible(name).squish }.compact_blank
       staying = (own_tags - unticked_tags).map(&:normalized_name)
       (ticked + typed).uniq { |name| Tag.normalized(name) }.reject { |name| staying.include?(Tag.normalized(name)) }

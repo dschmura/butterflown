@@ -9,7 +9,7 @@
         <% memory.tags_offered.each do |tag| %>
           <label class="<%= UI::FormBuilder::CHECKBOX_ROW_CLASSES %>">
             <%= hidden_field_tag "memory[tag_marks][#{tag.id}]", "0", id: nil, autocomplete: "off" %>
-            <%= check_box_tag "memory[tag_marks][#{tag.id}]", "1", memory.tag_marked?(tag), id: "memory_tag_marks_#{tag.id}", class: UI::FormBuilder::CHECKBOX_CLASSES %>
+            <%= check_box_tag "memory[tag_marks][#{tag.id}]", memory.tag_mark(tag), memory.tag_marked?(tag), id: "memory_tag_marks_#{tag.id}", class: UI::FormBuilder::CHECKBOX_CLASSES %>
             <span class="min-w-0 wrap-anywhere"><%= tag.name %></span>
           </label>
         <% end %>
