@@ -9,6 +9,7 @@ module Workspaces
       authorize :memory, :index?
       @timeline = Memory::Timeline.new(@workspace, viewer: Current.user)
       @year = year_asked_for
+      @may_add = @year.present? && @year <= Date.current.year && policy(@workspace.draft_memory(by: Current.user)).create?
       @pagy, ids = pagy(:offset, @timeline.ids_in(@year), limit: 20)
       @feed = Memory::Feed.new(@timeline.find(ids), viewer: Current.user)
     end

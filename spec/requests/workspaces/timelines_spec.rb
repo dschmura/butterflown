@@ -12,8 +12,12 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     parsed_page.css("[data-memory-card]").map { it["data-memory-card"].to_i }
   end
 
-  # Each year offered, with its count.
-  def years_offered = parsed_page.css("[data-timeline-years] a").to_h { |link| link.css("> span:not(.sr-only)").map { it.children.first.text.strip } }
+  # Each year on the ruler as it is read out, and how high its bar stands, if it has one.
+  def ruler = parsed_page.css("[data-timeline-ruler] [data-year]").to_h { |year| [ year["title"], year.at_css("svg")&.[]("height")&.to_i ] }
+
+  def years_with_memories = ruler.compact.keys
+
+  def undated_offered = parsed_page.css("[data-timeline-years] a").last.text.squish
 
   it "opens at the year with the most the viewer can see, the earliest of those that tie" do
     community = lakeside
@@ -51,8 +55,8 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     expect(shown(community)).to eq([ year, day, may, summer, winter ].map(&:id))
     expect(parsed_page.at_css("title").text).to include("Timeline, 1987 – Lakeside School")
-    expect(years_offered).to eq("1987" => "5", "1995" => "1")
-    expect(parsed_page.at_css("[data-timeline-years] a[aria-current='page']")["href"]).to eq(address(community, 1987))
+    expect(years_with_memories).to eq([ "1987, 5 memories", "1995, 1 memory" ])
+    expect(parsed_page.at_css("[data-timeline-ruler] [aria-current='page']")["data-path"]).to eq(address(community, 1987))
     expect(shown(community, year: "1995")).to eq([ later.id ])
   end
 
@@ -64,7 +68,8 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     sign_in(member_in(community))
 
     expect(shown(community, year: "undated")).to eq([ second.id, first.id ])
-    expect(years_offered).to eq("1987" => "1", "No date" => "2")
+    expect(years_with_memories).to eq([ "1987, 1 memory" ])
+    expect(undated_offered).to eq("No date, 2 memories")
     expect(shown(community)).to eq([ dated.id ])
   end
 
@@ -77,9 +82,10 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     sign_in(viewer)
 
     expect(shown(community, year: "undated")).to eq([ memory.id ])
-    expect(years_offered.keys).to eq([ "No date" ])
+    expect(ruler).to be_empty
+    expect(undated_offered).to eq("No date, 1 memory")
     expect(shown(community, year: "1987")).to be_empty
-    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year"))
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1987))
   end
 
   it "leaves out what the viewer can't see and authors they blocked, from the counts too" do
@@ -92,7 +98,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     sign_in(viewer)
 
     expect(shown(community)).to eq([ seen.id ])
-    expect(years_offered).to eq("1987" => "1")
+    expect(years_with_memories).to eq([ "1987, 1 memory" ])
   end
 
   it "goes to the nearest years with memories, either side" do
@@ -104,26 +110,58 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a > span:not([aria-hidden])").map { it.text.strip } }
 
     expect(neighbours.call("1984")).to eq([ "Later: 1987" ])
-    expect(parsed_page.at_css("h2#timeline-year-heading + nav")).to be_present
+    expect(parsed_page.at_css("h2#timeline-year-heading + div > nav")).to be_present
     expect(neighbours.call("1990")).to eq([ "Earlier: 1987", "Later: 1995" ])
     expect(neighbours.call("undated")).to eq([ "Earlier: 1995" ])
   end
 
-  it "draws a bar for each year, in its place among the empty ones, once there are more than two" do
+  it "stands every year on one ruler, a bar over each with memories, from a little before the first to this year" do
+    travel_to Time.zone.local(2008, 6, 1)
     community = lakeside
     author = member_in(community)
-    %w[1984 1987 1987].each { happened(community, author, it) }
+    %w[1984 1987 1987 1993].each { happened(community, author, it) }
     sign_in(member_in(community))
-    shown(community)
-    expect(parsed_page.css("[data-timeline-overview]")).to be_empty
 
-    happened(community, author, "1993")
     shown(community, year: "1987")
 
-    bars = parsed_page.css("[data-timeline-overview] a")
-    expect(bars.map { it["href"] }).to eq([ 1984, 1987, 1993 ].map { |year| address(community, year) })
-    expect(bars.map { |bar| bar.css("rect").last.then { [ it["x"], it["height"] ] } }).to eq([ %w[1 50], %w[31 100], %w[91 50] ])
-    expect(bars.map { it.at_css("title").text.squish }).to eq([ "1984: 1 memory", "1987: 2 memories", "1993: 1 memory" ])
+    expect(ruler.keys.map { it.to_i }).to eq((1982..2008).to_a)
+    expect(ruler.compact).to eq("1984, 1 memory" => 16, "1987, 2 memories" => 32, "1993, 1 memory" => 16)
+    expect(ruler).to include("1990, none you can see" => nil)
+    expect(parsed_page.at_css("[data-timeline-ruler] [data-year='1990']")["data-path"]).to eq(address(community, 1990))
+    expect(parsed_page.css("[data-timeline-ruler] [aria-current]").map { it["data-year"] }).to eq([ "1987" ])
+    expect(parsed_page.at_css("[role='slider']").text.split.grep_v(/\A\d+s?\z/)).to be_empty
+    offered = parsed_page.css("[data-timeline-years] select option")
+    expect(offered.map { it["value"].to_i }).to eq((1982..2008).to_a)
+    expect(offered.map(&:text)).to include("1987 (2)", "1990")
+    expect(offered.select { it["selected"] }.map { it["value"] }).to eq([ "1987" ])
+    expect(parsed_page.css("[data-decade]").map { it.text.strip }).to eq(%w[1980s 1990s 2000s])
+  end
+
+  it "shows twenty years at least, and skips the middle of a gap longer than a lifetime" do
+    travel_to Time.zone.local(2026, 6, 1)
+    community = lakeside
+    author = member_in(community)
+    happened(community, author, "2025")
+    sign_in(member_in(community))
+    shown(community)
+    expect(ruler.keys.map { it.to_i }).to eq((2007..2026).to_a)
+
+    happened(community, author, "1087")
+    shown(community)
+
+    expect(ruler.keys.map { it.to_i }).to eq([ 1085, 1086, 1087, 1088, 1089, 2023, 2024, 2025, 2026 ])
+    expect(parsed_page.css("[data-timeline-break]").size).to eq(1)
+  end
+
+  it "has no ruler while no memory has a year" do
+    community = lakeside
+    community_memory(community, member_in(community))
+    sign_in(member_in(community))
+
+    expect(shown(community).size).to eq(1)
+    expect(parsed_page.css("[data-timeline-ruler]")).to be_empty
+    expect(parsed_page.css("[data-timeline-years] select")).to be_empty
+    expect(undated_offered).to eq("No date, 1 memory")
   end
 
   it "shows each on the feed's card, with when it happened and who shared it, but not the day it was added" do
@@ -182,7 +220,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(shown(community, year: "1987")).to eq(all.first(20).map(&:id))
     expect(shown(community, year: "1987", page: 2)).to eq([ all.last.id ])
     expect(shown(community, year: "1987", page: 3)).to be_empty
-    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.none_in_year"))
+    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1987))
     expect(parsed_page.css("a[href='#{address(community, 1987)}']").map { it.text.strip }).to include(I18n.t("workspaces.timelines.show.first_page"))
   end
 
@@ -196,6 +234,35 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     expect(shown(community, year: "1980s")).to eq([ memory.id ])
     expect(shown(community, year: [ "1995" ])).to eq([ memory.id ])
+  end
+
+  it "offers to add a memory from the year shown, one with nothing in it too, but not from one to come" do
+    community = lakeside
+    happened(community, member_in(community), "1987")
+    sign_in(member_in(community))
+    offered = lambda do |year|
+      shown(community, year: year)
+      parsed_page.css("[data-timeline-year] a[href^='#{new_workspace_memory_path(community)}']").map { [ it.text.strip, it["href"] ] }
+    end
+    link = ->(year) { [ I18n.t("workspaces.timelines.show.add_from", year: year), new_workspace_memory_path(community, year: year) ] }
+
+    expect(offered.call(1987)).to eq([ link.call(1987) ])
+    expect(offered.call(1994)).to eq([ link.call(1994) ])
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1994))
+    expect(offered.call(Date.current.year + 1)).to be_empty
+    expect(offered.call("undated")).to be_empty
+  end
+
+  it "doesn't offer it where nothing new can be shared" do
+    community = lakeside
+    happened(community, member_in(community), "1987")
+    sign_in(member_in(community))
+    community.archive!
+
+    shown(community, year: "1994")
+
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1994))
+    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.add_from", year: 1994))
   end
 
   it "is found from the feed, and closed to anyone outside the community" do

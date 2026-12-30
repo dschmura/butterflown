@@ -33,22 +33,71 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     expect(Memory.visible_to(ana).count).to eq(1)
   end
 
-  it "steps aside while the memory is anonymous" do
+  it "asks for people until there is someone besides the author" do
     community = lakeside
-    community.update!(anonymous_posting: true)
+    ana = person_in(community, "Ana", "Ruiz")
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    change = "#{form_text("change")} #{form_text("who.heading")}"
+
+    expect(who).to have_css("li", text: "You")
+    expect(who).to have_css("button", exact_text: form_text("who.add"))
+    in_form_row("who") { |dialog| dialog.uncheck form_text("who.author_was_there") }
+    expect(who).to have_css("li", text: form_text("row_answers.not_you"))
+    expect(who).to have_css("button", exact_text: form_text("who.add"))
+    in_form_row("who") { |dialog| dialog.check ana.full_name }
+    expect(who).to have_css("button", exact_text: change, normalize_ws: true)
+    in_form_row("who") { |dialog| dialog.uncheck ana.full_name }
+
+    expect(who).to have_css("button", exact_text: form_text("who.add"))
+  end
+
+  it "leaves the form as it was until the dialog closes, however it is closed" do
+    community = lakeside
     ana = person_in(community, "Ana", "Ruiz")
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     choose_audience "community"
+    before = [ audience_line.text, "You" ]
+    on_the_form = -> { [ audience_line.text, who.all("li [data-words]").map(&:text).join(", ") ] }
+
+    in_form_row("who") do |dialog|
+      dialog.check ana.full_name
+      dialog.fill_in form_text("who.others_label"), with: "Old Mr Hale"
+      expect(on_the_form.call).to eq(before)
+    end
+    expect(who).to have_css("li", text: "Old Mr Hale")
+    who.find("button[aria-haspopup=dialog]").click
+    opened_form_dialog("memory-who-dialog").fill_in form_text("who.others_label"), with: "Cook"
+    expect(who).to have_no_css("li", text: "Cook")
+    page.send_keys(:escape)
+
+    expect(who).to have_css("li", text: "Cook")
+    expect(who).to have_no_css("li", text: "Old Mr Hale")
+  end
+
+  it "steps aside while the memory is anonymous" do
+    community = lakeside
+    community.update!(anonymous_posting: true)
+    ana = person_in(community, "Ana", "Ruiz")
+    ben = person_in(community, "Ben", "Okafor")
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    choose_audience("specific_people") { |dialog| dialog.check ben.full_name }
     in_form_row("who") { |dialog| dialog.check ana.full_name }
 
-    in_the_audience { |dialog| dialog.check form_text("anonymous_label") }
+    in_the_audience do |dialog|
+      dialog.check form_text("anonymous_label")
+      expect(who).to have_css("li", text: ana.full_name)
+    end
+    expect(audience_line).to have_no_text(ana.full_name)
     expect(page).to have_text(form_text("who.anonymous"))
-    expect(who).to have_no_css("li").and have_no_button(form_text("change"))
+    expect(who).to have_no_css("li").and have_no_button
     expect_aaa_in_both_themes
     in_the_audience { |dialog| dialog.uncheck form_text("anonymous_label") }
 
     expect(who).to have_css("li", text: ana.full_name)
+    expect(audience_line).to have_text(ana.full_name)
   end
 
   it "comes back with the names when a draft is recovered" do
