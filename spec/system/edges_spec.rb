@@ -16,6 +16,16 @@ RSpec.describe "The edges of what can be pressed or typed in", type: :system, ph
     expect(painted("main input[type=checkbox]", "accent-color")).to eq(painted("main .btn-primary", "background-color"))
   end
 
+  it "lift the chosen way to date a memory off its row in the dark" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    set_theme(:dark)
+    lightness = ->(selector) { painted(selector, "background-color")[/oklch\(([\d.]+)/, 1].to_f }
+
+    expect(lightness.("label:has([name*='precision']:checked)")).to be > lightness.("div:has(> label [name*='precision'])")
+  end
+
   it "show a gallery's chosen filter apart from the way to clear it" do
     community = lakeside
     author = member_in(community)
