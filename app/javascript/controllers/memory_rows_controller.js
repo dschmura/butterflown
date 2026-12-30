@@ -21,6 +21,7 @@ export default class extends Controller {
       const answers = this.#answers(row)
       this.answerTargets[index].replaceChildren(...answers.map((words) => this.#chip(this.chipTargets[index], words)))
       row.toggleAttribute("data-answered", answers.length > 0)
+      row.toggleAttribute("data-added", answers.length > this.#standing(row))
     })
   }
 
@@ -47,6 +48,11 @@ export default class extends Controller {
 
   #modal(dialog) {
     return this.application.getControllerForElementAndIdentifier(dialog.closest("[data-controller~='modal']"), "modal")
+  }
+
+  // The author stands among who was there before anyone is added.
+  #standing(row) {
+    return row.dataset.memoryRow === "who" ? 1 : 0
   }
 
   #answers(row) {
