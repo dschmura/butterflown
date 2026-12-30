@@ -15,11 +15,11 @@ module Workspaces
 
     private
 
-    # Nil is the memories with no date. With no year in the address, it opens at the first.
+    # Nil is the memories with no date. With no year in the address, it opens at the fullest.
     def year_asked_for
       return if params[:year] == UNDATED
 
-      params[:year].to_s[/\A[1-9]\d{3}\z/]&.to_i || @timeline.years.keys.first
+      params[:year].to_s[/\A[1-9]\d{3}\z/]&.to_i || @timeline.fullest_year
     end
   end
 end

@@ -15,7 +15,19 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
   # Each year offered, with its count.
   def years_offered = parsed_page.css("[data-timeline-years] a").to_h { |link| link.css("> span:not(.sr-only)").map { it.children.first.text.strip } }
 
-  it "shows a year's memories in the order they happened, the vaguest first, opening at the first year" do
+  it "opens at the year with the most the viewer can see, the earliest of those that tie" do
+    community = lakeside
+    author = member_in(community)
+    %w[1984 1987 1987 1995 1995].each { happened(community, author, it) }
+    3.times { private_memory(community, author).update!(happened: "2001") }
+    sign_in(member_in(community))
+
+    shown(community)
+
+    expect(parsed_page.at_css("[data-timeline-year]")["data-timeline-year"]).to eq("1987")
+  end
+
+  it "shows a year's memories in the order they happened, the vaguest first" do
     community = lakeside
     author = member_in(community)
     winter, may, year, day, summer = %w[1987-24 1987-05 1987~ 1987-02-14 1987-22].map { happened(community, author, it) }
@@ -175,7 +187,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(parsed_page.css("a[href='#{address(community, 1987)}']").map { it.text.strip }).to include(I18n.t("workspaces.timelines.show.first_page"))
   end
 
-  it "says when there is nothing, and opens at the first year when asked for what isn't one" do
+  it "says when there is nothing, and opens as if no year were asked for when it isn't one" do
     community = lakeside
     sign_in(member_in(community))
     expect(shown(community)).to be_empty

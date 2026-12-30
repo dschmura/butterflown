@@ -10,6 +10,9 @@ class Memory
     # Each year with something in it, the earliest first, and how many memories that is.
     def years = @years ||= memories.happening_in(1000.., viewer: @viewer).group(:happened_year).order(:happened_year).count
 
+    # The earliest of those that tie, or nil with none.
+    def fullest_year = years.key(years.values.max)
+
     def undated_count = @undated_count ||= memories.undated_for(@viewer).count
 
     def empty? = years.empty? && undated_count.zero?
