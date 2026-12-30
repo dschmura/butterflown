@@ -75,6 +75,8 @@ RSpec.describe "Reading a community's memories", :photos, type: :system, communi
     expect(page).to have_css("[data-memory-words] p", text: "Then breakfast.")
     expect(size_of.("[data-memory-words] p")).to eq([ "19px", "1.7" ])
     expect(size_of.("[data-memory-words] li")).to eq([ "19px", "1.7" ])
+    page.execute_script("document.querySelector('[data-memory-words]').insertAdjacentHTML('beforeend', '<figure class=attachment><div class=attachment__facts><p class=text-sm>Sound, 3:05</p></div></figure>')")
+    expect(size_of.("[data-memory-words] .attachment__facts p").first).to eq("14px")
     with_viewport(390, 844) { expect(size_of.("[data-memory-words] p")).to eq([ "18px", "1.7" ]) }
 
     visit edit_workspace_memory_path(community, memory)
