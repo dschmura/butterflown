@@ -2,8 +2,9 @@
 <% link = "inline-flex min-h-input min-w-11 items-center rounded px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring" %>
 <% item = "rounded-lg border border-border bg-surface-raised p-4" %>
 <%= tag.details class: "mt-12 border-t border-border pt-6", data: { home_section: "set-aside" } do %>
-  <summary class="flex min-h-input cursor-pointer items-center font-serif text-2xl text-text-heading focus-ring rounded">
+  <summary class="flex min-h-input cursor-pointer items-center gap-2 font-serif text-2xl text-text-heading focus-ring rounded">
     <%= t(".heading") %>
+    <%= fold_chevron %>
   </summary>
   <p class="mt-2 max-w-prose text-base text-text-body"><%= t(".lede") %></p>
 

@@ -17,7 +17,7 @@
   </section>
 <% end %>
 <details class="mt-6 rounded-lg border border-border bg-surface-raised" data-gallery-filters>
-  <summary class="flex min-h-input cursor-pointer items-center px-4 text-base font-medium text-text-heading focus-ring rounded-lg"><%= t("workspaces.galleries.filters.open") %></summary>
+  <summary class="flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-base font-medium text-text-heading focus-ring rounded-lg"><%= t("workspaces.galleries.filters.open") %><%= fold_chevron %></summary>
   <%= form_with url: workspace_gallery_path(workspace), method: :get, class: "space-y-6 px-4 pt-2 pb-4" do |f| %>
     <%# A long list scrolls in place, so the button stays near. %>
     <% list = "max-h-[min(18rem,60dvh)] overflow-y-auto rounded-md border border-border p-4" %>
