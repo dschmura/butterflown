@@ -13,9 +13,9 @@
       <div class="shrink-0" data-photo-side>
       <%= tag.div data: { photo_preview: "" }, hidden: own.nil? do %>
         <%= tag.img src: (photo_path(own, size: "small") if own), alt: "", draggable: "false",
-              class: "aspect-(--photo-shape) w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-56 group-data-[mode=one]/photos:w-auto group-data-[mode=one]/photos:@xl/photos:max-h-[28rem]" %>
+              class: "aspect-square w-24 rounded-md bg-surface-sunken object-cover group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:aspect-auto group-data-[mode=one]/photos:max-h-56 group-data-[mode=one]/photos:w-auto group-data-[mode=one]/photos:@xl/photos:max-h-[28rem]" %>
       <% end %>
-      <%= tag.div class: "hidden aspect-(--photo-shape) items-end p-3 group-data-[mode=grid]/photos:flex", data: { photo_undrawn: "" }, hidden: own.present? do %>
+      <%= tag.div class: "hidden aspect-square items-end p-3 group-data-[mode=grid]/photos:flex", data: { photo_undrawn: "" }, hidden: own.present? do %>
         <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
       <% end %>
       <%= render "workspaces/memories/photo_tools", arranged: arranged %>
