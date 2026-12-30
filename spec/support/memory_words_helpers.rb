@@ -49,7 +49,23 @@ module MemoryWordsHelpers
   end
 
   def form_row(name) = find("[data-memory-row='#{name}']")
-  def open_form_row(name) = form_row(name).find("summary", match: :first).click
+
+  # Once it has finished opening, so what is measured in it holds still.
+  def opened_form_dialog(id)
+    dialog = find("##{id}[open]")
+    panel = dialog.find("[data-modal-target='panel'][style*='transform: scale(1)']")
+    panel.evaluate_async_script("Promise.all(this.getAnimations().map((animation) => animation.finished)).then(arguments[0], arguments[0])")
+    dialog
+  end
+
+  # What someone chooses in a dialog, given back to the form with "Done".
+  def in_form_row(name)
+    form_row(name).find("button[aria-haspopup=dialog]").click
+    dialog = opened_form_dialog("memory-#{name}-dialog")
+    yield dialog
+    dialog.click_button form_text("done")
+    expect(page).to have_no_css("#memory-#{name}-dialog[open]")
+  end
 
   # Who sees a memory sits behind the first row of its form.
   def choose_audience(audience)

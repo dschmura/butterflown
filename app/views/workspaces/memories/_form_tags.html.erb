@@ -1,7 +1,7 @@
 <%# locals: (f:, memory:) -%>
 <%# Words to tick and one line for any other. Each word goes with a "0" when unticked, so only what was shown is taken off. -%>
-<%= render layout: "workspaces/memories/form_row", locals: { name: "tags", heading: t("workspaces.memories.form.tags.heading"),
-      filled: memory.tag_others.present? || memory.tags_offered.any? { |tag| memory.tag_marked?(tag) }, refused: memory.errors.include?(:tag_others) } do %>
+<%= render layout: "workspaces/memories/form_row", locals: { name: "tags", heading: t("workspaces.memories.form.tags.heading"), add: t("workspaces.memories.form.tags.add"),
+      faults: memory.errors.full_messages_for(:tag_others) } do %>
   <div class="space-y-6">
     <% if memory.tags_offered.any? %>
       <fieldset>

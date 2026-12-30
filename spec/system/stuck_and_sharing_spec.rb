@@ -27,7 +27,7 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     label = ->(key) { find("label", text: form_text(key), exact_text: true) }
 
     expect(look.call(label.call("words_label")).first).to eq(look.call(find("h1")).first)
-    expect(look.call(label.call("title_label"))).to eq(look.call(find("[data-memory-row=who] summary span", match: :first)))
+    expect(look.call(label.call("title_label"))).to eq(look.call(find("[data-memory-row=who] h3")))
   end
 
   it "offers them right under the writing, before anything else to add" do

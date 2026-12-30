@@ -52,7 +52,7 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     end
   end
 
-  it "says on each closed row what a saved memory holds, and stays closed" do
+  it "shows what a saved memory holds, with nothing to open" do
     community = lakeside
     author = member_in(community)
     upstream = community_memory(community, author, body: "The regatta.")
@@ -61,17 +61,17 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
 
     visit edit_workspace_memory_path(community, memory)
 
-    { "who" => "You", "more" => "Content warning, Fewer can reply, Follows “The regatta.”" }
-      .each { |row, answer| expect(form_row(row)).to have_text(answer) }
-    expect(page).to have_no_css("[data-memory-row][open]")
+    expect(form_row("who")).to have_css("li", text: "You")
+    expect(form_row("more").all("li").map(&:text)).to match([ "Content warning", "Fewer can reply", a_string_starting_with("Follows “The regatta.”") ])
     expect(page).to have_field(form_text("when.day"), with: "12").and have_field(form_text("where.label"), with: "The ridge")
     expect_aaa_in_both_themes
-    open_form_row "more"
-    expect(page).to have_field(form_text("warning_label"), with: "Grief")
-    expect_aaa_in_both_themes
+    in_form_row("more") do |dialog|
+      expect(dialog).to have_field(form_text("warning_label"), with: "Grief")
+      expect_aaa_in_both_themes
+    end
   end
 
-  it "takes tags while writing, says them on the row, and shows them on the memory" do
+  it "takes tags while writing, shows them on the form, and then on the memory" do
     community = lakeside
     author = member_in(community)
     community_memory(community, author).tag_with("winter", by: author)
@@ -79,16 +79,37 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     visit new_workspace_memory_path(community)
     write_words form_text("words_label"), with: "On the ice."
 
-    open_form_row "tags"
-    check "winter"
-    fill_in form_text("tags.others_label"), with: "crew, dorm life"
-    expect_aaa_in_both_themes
-    open_form_row "tags"
-    expect(form_row("tags")).to have_text("winter, crew, dorm life")
+    expect(form_row("tags")).to have_button(form_text("tags.add"))
+    in_form_row("tags") do |dialog|
+      dialog.check "winter"
+      dialog.fill_in form_text("tags.others_label"), with: "crew, dorm life"
+      expect_aaa_in_both_themes
+    end
+    expect(form_row("tags").all("li").map(&:text)).to eq([ "winter", "crew", "dorm life" ])
+    expect(form_row("tags")).to have_button("#{form_text("change")} #{form_text("tags.heading")}")
+    expect(page.evaluate_script("document.activeElement === document.querySelector('[data-memory-row=tags] button')")).to be(true)
     click_button form_text("audience_line.save_only_me")
 
     expect(page).to have_css("[data-memory-tags]", text: "dorm life")
     expect(Memory.order(:id).last.tags.map(&:name)).to contain_exactly("winter", "crew", "dorm life")
+  end
+
+  it "is done with a dialog on Enter, and leads from a refused save to what is in one" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "On the ice."
+    form_row("tags").click_button form_text("tags.add")
+    find_field(form_text("tags.label")).send_keys("a" * 61, :enter)
+    expect(page).to have_no_css("dialog[open]")
+    expect(page).to have_current_path(new_workspace_memory_path(community))
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[data-slot='error-summary']:focus")
+    expect(form_row("tags")).to have_css("[data-faults]")
+    find("[data-slot='error-summary'] a").click
+    expect(page).to have_css("#memory-tags-dialog[open] #memory_tag_others:focus")
+    expect_aaa_in_both_themes
   end
 
   it "gives back a date it refused, with what was right beside it" do

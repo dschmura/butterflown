@@ -97,13 +97,14 @@ RSpec.describe "Finding people and memories", type: :system, community_members: 
     sign_in_via_form(writer)
     visit new_workspace_memory_path(community)
 
-    open_form_row "more"
-    expect(page).to have_no_select(I18n.t("workspaces.memories.form.follows.label"), with_options: [ /regatta/ ])
-    fill_in I18n.t("workspaces.follow_choices.label"), with: "regatta"
-    expect(page).to have_css("[role=status]", text: I18n.t("workspaces.follow_choices.found", count: 1))
-    find_field(I18n.t("workspaces.memories.form.follows.label")).find("option", text: /regatta/).select_option
-    expect(page).to have_field(I18n.t("workspaces.follow_choices.label"), with: "regatta")
-    expect_aaa_in_both_themes
+    in_form_row("more") do
+      expect(page).to have_no_select(I18n.t("workspaces.memories.form.follows.label"), with_options: [ /regatta/ ])
+      fill_in I18n.t("workspaces.follow_choices.label"), with: "regatta"
+      expect(page).to have_css("[role=status]", text: I18n.t("workspaces.follow_choices.found", count: 1))
+      find_field(I18n.t("workspaces.memories.form.follows.label")).find("option", text: /regatta/).select_option
+      expect(page).to have_field(I18n.t("workspaces.follow_choices.label"), with: "regatta")
+      expect_aaa_in_both_themes
+    end
     write_words I18n.t("workspaces.memories.form.words_label"), with: "The dinner after."
     choose_audience "community"
     click_button I18n.t("workspaces.memories.form.audience_line.save_community")

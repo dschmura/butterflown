@@ -1,10 +1,9 @@
 <%# locals: (f:, memory:) -%>
 <%# The people in the memory: the author, members to tick, and one line for anyone else. See /docs/developer/mentions. -%>
 <% labels = person_labels(memory.who_offered, memory.workspace) %>
-<% wrong = memory.errors.include?(:who_ids) || memory.errors.include?(:who_others) %>
-<%= render layout: "workspaces/memories/form_row", locals: { name: "who", heading: t("workspaces.memories.form.who.heading"),
-      filled: !memory.author_was_there || memory.who_ids.any? || memory.who_others.present?, refused: wrong } do %>
-  <p class="text-base leading-relaxed text-text-body" data-memory-audience-target="unnamed" hidden><%= t("workspaces.memories.form.who.anonymous") %></p>
+<div>
+<%= render layout: "workspaces/memories/form_row", locals: { name: "who", heading: t("workspaces.memories.form.who.heading"), add: t("workspaces.memories.form.who.add"), person: true,
+      opener: { memory_audience_target: "who" }, faults: memory.errors.full_messages_for(:who_ids) + memory.errors.full_messages_for(:who_others) } do %>
   <div class="space-y-6" data-memory-audience-target="who" data-action="change->memory-audience#changed">
     <%= f.checkbox :author_was_there, label: t("workspaces.memories.form.who.author_was_there") %>
     <%= f.hidden_field :who_ids, multiple: true, value: "", id: nil %>
@@ -12,7 +11,7 @@
       <div>
         <p class="mb-4 text-base leading-relaxed text-text-body"><%= t("workspaces.memories.form.who.hint") %></p>
         <%= render layout: "workspaces/memories/people_filter", locals: { id: "memory-who-filter" } do %>
-          <div class="max-h-80 overflow-y-auto p-1">
+          <div class="-mx-1 max-h-80 overflow-y-auto p-1">
             <%= f.collection_checkboxes :who_ids, memory.who_offered, :id, ->(person) { labels[person.id] }, include_hidden: false,
                   label: t("workspaces.memories.form.who.people_legend") %>
           </div>
@@ -23,3 +22,5 @@
           autocomplete: "off", data: { form_draft_content: "" } %>
   </div>
 <% end %>
+<p class="text-base leading-relaxed text-text-body" data-memory-audience-target="unnamed" hidden><%= t("workspaces.memories.form.who.anonymous") %></p>
+</div>

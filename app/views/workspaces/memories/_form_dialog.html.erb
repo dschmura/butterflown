@@ -1,0 +1,9 @@
+<%# locals: (id:, title:) -%>
+<%# Part of the form, so what is in it is sent with the rest; "Done" only closes it. Goes inside form_dialog_place_classes. -%>
+<%= ui :dialog, title: title, id: id, wrapper: false do |dialog| %>
+  <%# Holds what only a screen reader hears, which would otherwise stretch the dialog past its panel. %>
+  <div class="relative"><%= yield %></div>
+  <% dialog.with_footer do %>
+    <button type="button" class="btn-primary btn-touch-target noscript:hidden" data-action="modal#close"><%= t("workspaces.memories.form.done") %></button>
+  <% end %>
+<% end %>

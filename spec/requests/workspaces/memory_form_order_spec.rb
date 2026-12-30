@@ -28,15 +28,15 @@ RSpec.describe "The form for sharing a memory, without script", type: :request, 
     end
   end
 
-  it "opens what a memory already has set" do
+  it "stands its dialogs' fields on the form" do
     community = lakeside
-    author = member_in(community)
-    upstream = community_memory(community, author)
-    memory = following_memory(community, by: author, to: upstream, comment_rule: "author", content_warning: "Grief")
-    sign_in(author)
+    sign_in(member_in(community))
 
-    get edit_workspace_memory_path(community, memory)
+    get new_workspace_memory_path(community)
 
-    expect(parsed_page.css("[data-memory-row][open]").map { |row| row["data-memory-row"] }).to eq(%w[more])
+    parsed_page.css("#memory-draft-form [data-memory-row]").each do |row|
+      expect(row["class"]).to include("noscript:[&_dialog]:block")
+      expect(row.at_css("dialog input:not([type=hidden])")).to be_present
+    end
   end
 end
