@@ -55,6 +55,27 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(Memory.count).to eq(0)
   end
 
+  def gap_between(one, other)
+    left, right = [ one, other ].map { |name| find("[data-photo-steps-target='finish'] button", text: step_text(name)).rect }
+    right["x"] - (left["x"] + left["width"])
+  end
+
+  it "leads on to the next photo, and at the last one to the end" do
+    new_form_with(2)
+    click_button step_text("describe_photo", number: 1)
+
+    main = "[data-photo-steps-target='finish'] .btn-primary"
+    expect(page).to have_css(main, count: 1, text: step_text("next"))
+    expect(page).to have_button(step_text("previous"), disabled: true)
+    expect(gap_between("next", "done")).to be > 100
+    click_button step_text("next")
+    expect(page).to have_css(main, count: 1, text: step_text("done"))
+    expect(page).to have_button(step_text("next"), disabled: true)
+    expect_aaa_in_both_themes
+    click_button step_text("previous")
+    expect(page).to have_css(main, count: 1, text: step_text("next"))
+  end
+
   def beside_its_fields?
     page.evaluate_script(<<~JS)
       (() => {
