@@ -119,7 +119,7 @@ RSpec.describe "Invite-only signup flow", type: :system do
     # browser performs a standard POST to /auth/google_oauth2.
     click_button I18n.t("oauth.sign_in_with", provider: "Google")
 
-    # The OAuth callback completes the flow and redirects to My Butterflown.
+    # The OAuth callback completes the flow and redirects to Your memories.
     expect(page).to have_current_path(home_path, wait: 10)
 
     new_user = User.find_by(email_address: "oauthinvitee@example.com")

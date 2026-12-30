@@ -10,7 +10,7 @@ module Workspaces
       def create
         authorize PersonalHide.new(user: Current.user, memory_resource: @resource)
         @resource.hide_for!(Current.user)
-        flash[:undo] = { "message" => t(".hidden", app_name: t("application.name")), "workspace" => @workspace.slug, "memory_resource_id" => @resource.id }
+        flash[:undo] = { "message" => t(".hidden"), "workspace" => @workspace.slug, "memory_resource_id" => @resource.id }
         redirect_to workspace_memory_path(@workspace, @resource.memory_id)
       end
 

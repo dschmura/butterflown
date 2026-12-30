@@ -7,7 +7,7 @@ RSpec.describe "Mentioning people", type: :system, community_members: true, taki
     end
   end
 
-  it "mentions someone found by name, and the person approves it from My Butterflown" do
+  it "mentions someone found by name, and the person approves it from Your memories" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
     memory = community_memory(community, author, body: "The spring regatta, in the rain.")

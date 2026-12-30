@@ -14,7 +14,7 @@ module Workspaces
         @memory = Memory.visible_to(Current.user, counting_hidden_for_me: true).where(workspace: @workspace).find(params[:memory_id])
         authorize PersonalHide.new(user: Current.user, memory: @memory)
         @memory.hide_for!(Current.user)
-        flash[:undo] = { "message" => t(".hidden", app_name: t("application.name")), "workspace" => @workspace.slug, "memory_id" => @memory.id }
+        flash[:undo] = { "message" => t(".hidden"), "workspace" => @workspace.slug, "memory_id" => @memory.id }
         redirect_to workspace_path(@workspace)
       end
 

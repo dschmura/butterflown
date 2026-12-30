@@ -14,7 +14,7 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
     post workspace_memory_hide_path(community, memory)
 
     expect(response).to redirect_to(workspace_path(community))
-    expect(flash[:undo]).to include("message" => I18n.t("workspaces.memories.hides.create.hidden", app_name: I18n.t("application.name")),
+    expect(flash[:undo]).to include("message" => I18n.t("workspaces.memories.hides.create.hidden"),
       "workspace" => community.slug, "memory_id" => memory.id)
     expect(Memory.hidden_for(viewer)).to eq([ memory ])
     expect(Memory.visible_to(member_in(community))).to include(memory)
@@ -58,7 +58,7 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
     follow_redirect!
 
     notice = parsed_page.at_css("main [data-undo-notice]")
-    expect(notice.at_css("[role='status']").text).to include(I18n.t("workspaces.memories.hides.create.hidden", app_name: I18n.t("application.name")))
+    expect(notice.at_css("[role='status']").text).to include(I18n.t("workspaces.memories.hides.create.hidden"))
     undo = notice.at_css("form[action='#{workspace_memory_hide_path(community, memory)}']")
     expect(undo.at_css("input[name='_method'][value='delete']")).to be_present
     expect(undo.at_css("button[autofocus]")).to be_present
@@ -84,7 +84,7 @@ RSpec.describe "Hiding something for yourself", type: :request, community_member
     expect(PersonalHide.where(user: viewer)).to be_empty
   end
 
-  it "lists what they hid on My Butterflown, with a way to show each again" do
+  it "lists what they hid on Your memories, with a way to show each again" do
     community = lakeside
     author = member_in(community)
     memory = community_memory(community, author)

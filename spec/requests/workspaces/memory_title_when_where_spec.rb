@@ -155,7 +155,7 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
   end
 
   describe "where a memory is named" do
-    it "goes by its title on My Butterflown and when choosing what a memory follows" do
+    it "goes by its title on Your memories and when choosing what a memory follows" do
       community = lakeside
       author = member_in(community)
       memory = carnival(community, author)

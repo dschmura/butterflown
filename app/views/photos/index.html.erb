@@ -3,7 +3,7 @@
 <% content_for(:head) { tag.meta(name: "turbo-cache-control", content: "no-cache") } %>
 <div class="mx-auto max-w-5xl px-6 pt-4 pb-10 lg:pb-16">
   <div class="mt-4">
-    <%= ui :breadcrumb, items: [ { label: t("exits.show.home", app_name: t("application.name")), href: home_path }, { label: t(".heading") } ] %>
+    <%= ui :breadcrumb, items: [ { label: t("exits.show.home"), href: home_path }, { label: t(".heading") } ] %>
   </div>
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
