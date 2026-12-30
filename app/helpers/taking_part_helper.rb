@@ -8,7 +8,6 @@ module TakingPartHelper
     if reflecting.persisted? && part_policy(reflecting.words, ReflectionPolicy).update?
       direct << { label: t("workspaces.memories.actions.change_reflection"), href: edit_workspace_memory_reflection_path(workspace, memory), about: :on }
     end
-    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-memory-body", about: :on, field: true } if may_comment_on?(memory)
     if part_policy(workspace.draft_memory(by: Current.user)).create?
       direct << { label: t("workspaces.memories.actions.follow"), href: new_workspace_memory_path(workspace, follows: memory.id) }
     end
@@ -32,7 +31,6 @@ module TakingPartHelper
   def reflection_actions(reflection, memory)
     workspace = memory.workspace
     direct = []
-    direct << { label: t("workspaces.memories.actions.comment"), href: "#comment-on-reflection-#{reflection.id}-body", about: :on, field: true } if may_comment_on?(reflection)
     if may_mention_in?(memory, reflection)
       direct << { label: t("workspaces.memories.actions.mention"), href: workspace_memory_mentions_path(workspace, memory, part: reflection.id), about: :in }
     end

@@ -71,19 +71,6 @@ RSpec.describe "Taking part in a memory", :photos, type: :system, community_memb
     expect(page).to have_text("Not for me.")
   end
 
-  it "moves focus into the composer from its Comment link" do
-    community = lakeside
-    author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
-    memory = community_memory(community, author)
-
-    sign_in_via_form(member_in(community))
-    visit workspace_memory_path(community, memory)
-
-    within("[data-actions='memory-#{memory.id}']") { click_link actions("comment") }
-
-    expect(page).to have_css("#comment-on-memory-body:focus-within")
-  end
-
   it "asks before hiding a whole memory, and brings it back from Your memories" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
