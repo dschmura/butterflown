@@ -820,7 +820,7 @@ dialog[open]::backdrop {
   --color-interactive: var(--ws-primary-dark);
   --color-interactive-hover: color-mix(in oklch, var(--ws-primary-dark) 85%, white);
   --color-interactive-focus: var(--ws-primary-dark);
-  --color-interactive-subtle: color-mix(in oklch, var(--ws-primary-dark) 15%, black);
+  --color-interactive-subtle: color-mix(in oklch, var(--ws-primary-dark) 15%, oklch(0.229 0 none));
 }
 
 /* Personal workspace: deliberate desaturated-slate treatment (AAA-verified), not the unstyled-org default. */
