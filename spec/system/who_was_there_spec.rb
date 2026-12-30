@@ -15,8 +15,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words form_text("words_label"), with: "The regatta, in the rain."
-    choose_audience "specific_people"
-    within("#memory-audience") { check ben.full_name }
+    choose_audience("specific_people") { |dialog| dialog.check ben.full_name }
 
     in_form_row("who") do |dialog|
       dialog.fill_in I18n.t("workspaces.memories.people_filter.label"), with: "ana"
@@ -45,11 +44,11 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     choose_audience "community"
     in_form_row("who") { |dialog| dialog.check ana.full_name }
 
-    check form_text("anonymous_label")
+    in_the_audience { |dialog| dialog.check form_text("anonymous_label") }
     expect(page).to have_text(form_text("who.anonymous"))
     expect(who).to have_no_css("li").and have_no_button(form_text("change"))
     expect_aaa_in_both_themes
-    uncheck form_text("anonymous_label")
+    in_the_audience { |dialog| dialog.uncheck form_text("anonymous_label") }
 
     expect(who).to have_css("li", text: ana.full_name)
   end

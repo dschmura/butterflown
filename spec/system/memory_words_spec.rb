@@ -215,7 +215,7 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     visit new_workspace_memory_path(community)
     menu = "lexxy-toolbar [role=menu][aria-label='Color highlight']"
 
-    [ "h1", "#memory_title", "#memory-details-heading + div summary" ].each do |elsewhere|
+    [ "#memory_title", "[data-memory-row='who'] h3", "[data-memory-row='tags'] h3" ].each do |elsewhere|
       toolbar_button("highlight").click
       expect(page).to have_css(menu)
       find(elsewhere).click

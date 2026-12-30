@@ -67,11 +67,20 @@ module MemoryWordsHelpers
     expect(page).to have_no_css("#memory-#{name}-dialog[open]")
   end
 
-  # Who sees a memory sits behind the first row of its form.
+  # Behind "Change" beside the save button; anything more to say about that audience is said in the block.
   def choose_audience(audience)
-    panel = find("#memory-audience")
-    panel.find("summary", match: :first).click unless panel[:open]
-    choose I18n.t("workspaces.memories.form.visibility.#{audience}")
+    in_the_audience do |dialog|
+      dialog.choose form_text("visibility.#{audience}")
+      yield dialog if block_given?
+    end
+  end
+
+  def in_the_audience
+    click_button "#{form_text('change')} #{form_text('change_audience_what')}"
+    dialog = opened_form_dialog("memory-audience")
+    yield dialog
+    dialog.click_button form_text("done")
+    expect(page).to have_no_css("#memory-audience[open]")
   end
 end
 

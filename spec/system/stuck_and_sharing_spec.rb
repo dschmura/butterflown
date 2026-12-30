@@ -156,6 +156,7 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     expect(page).to have_css("#memory_visibility_only_me:focus")
     expect_aaa_in_both_themes
     choose form_text("visibility.community")
+    click_button form_text("done")
     click_button form_text("audience_line.save_community")
     expect(page).to have_text(I18n.t("workspaces.memories.update.saved"))
     expect(page).to have_no_link(I18n.t("workspaces.memories.side.share"))
