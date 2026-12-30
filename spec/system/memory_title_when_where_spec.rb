@@ -76,6 +76,26 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     expect_aaa_in_both_themes
   end
 
+  it "takes tags while writing, says them on the row, and shows them on the memory" do
+    community = lakeside
+    author = member_in(community)
+    community_memory(community, author).tag_with("winter", by: author)
+    sign_in_via_form(author)
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "On the ice."
+
+    open_form_row "tags"
+    check "winter"
+    fill_in form_text("tags.others_label"), with: "crew, dorm life"
+    expect_aaa_in_both_themes
+    open_form_row "tags"
+    expect(form_row("tags")).to have_text("winter, crew, dorm life")
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[data-memory-tags]", text: "dorm life")
+    expect(Memory.order(:id).last.tags.map(&:name)).to contain_exactly("winter", "crew", "dorm life")
+  end
+
   it "keeps the row open where a refused save needs something changed" do
     community = lakeside
     sign_in_via_form(member_in(community))

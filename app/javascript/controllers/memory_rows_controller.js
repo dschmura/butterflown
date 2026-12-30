@@ -27,6 +27,7 @@ export default class extends Controller {
       case "when": return this.#when(row)
       case "where": return this.#field(row, "place").value.trim()
       case "who": return this.#who(row)
+      case "tags": return this.#tags(row)
       case "more": return this.#more(row)
     }
   }
@@ -56,10 +57,20 @@ export default class extends Controller {
     const wasThere = row.querySelector("input[type=checkbox][name$='[author_was_there]']")
     if (wasThere.disabled) return ""
 
-    const ticked = [...row.querySelectorAll("input[type=checkbox][name$='[who_ids][]']:checked")].map((box) => box.closest("label").textContent.trim())
-    const others = this.#field(row, "who_others").value.split(",").map((name) => name.trim()).filter(Boolean)
-    const names = [wasThere.checked && this.wordsValue.you, ...ticked, ...others].filter(Boolean)
+    const names = [wasThere.checked && this.wordsValue.you, ...this.#ticked(row, "[who_ids][]"), ...this.#typed(row, "who_others")].filter(Boolean)
     return names.length > 0 ? names.join(", ") : this.wordsValue.not_you
+  }
+
+  #tags(row) {
+    return [...this.#ticked(row, "[tag_marks]"), ...this.#typed(row, "tag_others")].join(", ")
+  }
+
+  #ticked(row, name) {
+    return [...row.querySelectorAll(`input[type=checkbox][name*='${name}']:checked`)].map((box) => box.closest("label").textContent.trim())
+  }
+
+  #typed(row, name) {
+    return this.#field(row, name).value.split(",").map((word) => word.trim()).filter(Boolean)
   }
 
   #more(row) {
