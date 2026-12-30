@@ -1,4 +1,5 @@
-<%# locals: (memory:, workspace:, people:, sharing: false) -%>
+<%# locals: (memory:, workspace:, people:, sharing: false, question: nil) -%>
+<% asked = prompt_question(question) %>
 <% parts = memory.own_parts %>
 <% words = parts.find(&:kind_written_reflection?) || memory.new_part("written_reflection") %>
 <% photos = parts.select { |part| part.kind_photo? && part.persisted? }.sort_by(&:place_in_order) %>
@@ -21,6 +22,7 @@
               action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged turbo:morph@document->memory-audience#setUp input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd", memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_words_value: t("workspaces.memories.form.photos_picked"), memory_form_max_bytes_value: MemoryResource::Photo::MAX_BYTES },
       class: "group/form space-y-8 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+  <%= hidden_field_tag :question, question, id: nil, data: { form_draft_ignore: true } if asked %>
   <%= render "shared/form_draft_notice" %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(memory, indexed_parts, people)) %>
 
@@ -35,7 +37,7 @@
           <%= f.fields_for :own_resources, words, child_index: 0, include_id: false do |w| %>
             <%= w.hidden_field :id, data: { form_draft_ignore: true } if words.persisted? %>
             <%= w.hidden_field :kind, data: { form_draft_ignore: true } unless words.persisted? %>
-            <%= render "workspaces/memories/words_editor", form: w, part: words, label: t("workspaces.memories.form.words_label"), adds: true, stuck: true %>
+            <%= render "workspaces/memories/words_editor", form: w, part: words, label: asked || t("workspaces.memories.form.words_label"), adds: true, stuck: true %>
           <% end %>
         </div>
 

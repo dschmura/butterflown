@@ -19,6 +19,6 @@
   <% end %>
   <p id="<%= id %>-keys" class="mt-2 text-base leading-relaxed text-text-muted invisible group-focus-within/words:visible pointer-coarse:hidden"><%= t("workspaces.memories.editor.keys_hint") %></p>
 <% end %>
-<%= render "workspaces/memories/stuck" if stuck %>
+<%= render "workspaces/memories/stuck", first: label if stuck %>
 <%= render "workspaces/memories/add_menu" if adds %>
 <% end %>
