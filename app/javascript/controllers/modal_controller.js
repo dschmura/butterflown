@@ -31,6 +31,8 @@ export default class extends Controller {
     if (this.openValue && !this.openedOnConnect) {
       this.openedOnConnect = true
       this.open()
+      // Nobody pressed its button, but closing should leave them at it, not at the top of the page.
+      this.previouslyFocused = this.element.querySelector("[data-action*='modal#open']") || this.previouslyFocused
     }
   }
 
