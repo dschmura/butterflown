@@ -98,9 +98,9 @@ export default class extends Controller {
     this.refresh()
   }
 
-  // The chooser offers only photos; a drop can hold anything.
+  // As a photo's own file field takes them.
   isPhoto(file) {
-    const accepted = this.pickerTarget.accept.split(",")
+    const accepted = this.photoTemplateTarget.content.querySelector("input[type=file]").accept.split(",")
     return accepted.includes(file.type) || accepted.some((kind) => kind.startsWith(".") && file.name.toLowerCase().endsWith(kind))
   }
 
