@@ -1,0 +1,35 @@
+<%# locals: (p:, part:, number:) -%>
+<%# A file beside the photos: what it is, a caption, and a way to take it off. The hidden field holds the file as the
+    words of a memory do, and the script writes the caption into it. %>
+<% fresh = part.new_record? %>
+<% kind = part.word_file_kinds.first %>
+<%= tag.fieldset class: "min-w-0 rounded-lg border border-border bg-surface-raised p-4 sm:p-6", data: { memory_file: "" } do %>
+  <legend class="px-1 text-base font-medium wrap-anywhere text-text-heading" data-file-name><%= t("memories.file_numbered", number: number, kind: files_said([ part ])) %></legend>
+  <%= p.hidden_field :kind if fresh %>
+  <%= p.hidden_field :words, value: part.words.body&.to_html, id: nil, data: { file_words: "" } %>
+  <div class="flex flex-col gap-4 sm:flex-row">
+    <div class="flex aspect-square w-24 shrink-0 self-start items-center justify-center overflow-hidden rounded-md bg-surface-sunken text-text-muted sm:w-32" data-file-picture>
+      <% { "video" => :play, "audio" => :musical_note, "pdf" => :document_text }.each do |shown, drawing| %>
+        <%= tag.span icon(drawing, class: "w-10 h-10"), data: { file_icon: shown }, hidden: shown != kind %>
+      <% end %>
+    </div>
+    <div class="min-w-0 flex-1 space-y-3">
+      <div class="space-y-2 rounded-md focus-ring" tabindex="-1" data-file-adding hidden>
+        <p class="text-base text-text-body"><%= t("workspaces.memories.form.file_adding") %></p>
+        <progress class="block w-full" max="1" value="0" aria-hidden="true"></progress>
+      </div>
+      <div class="noscript:hidden">
+        <%= render UI::FormFieldComponent.new(label: t("workspaces.memories.form.caption_label"), hint: t("workspaces.memories.form.file_caption_hint"),
+              error: part.errors.full_messages_for(:words).first, id: p.field_id(:words)) do |field| %>
+          <%= tag.input type: "text", value: part.word_file_descriptions.values.first.to_h[:caption], class: "form-input w-full", autocomplete: "off",
+                data: { file_caption: "" }, **field.html_input_attrs %>
+        <% end %>
+      </div>
+      <% if fresh %>
+        <button type="button" class="btn-secondary btn-touch-target" data-file-remove><%= t("workspaces.memories.form.remove_file") %></button>
+      <% else %>
+        <%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %>
+      <% end %>
+    </div>
+  </div>
+<% end %>

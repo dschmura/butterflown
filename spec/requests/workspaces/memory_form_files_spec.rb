@@ -56,15 +56,40 @@ RSpec.describe "Files on the memory form", :photos, type: :request, community_me
     expect(StoredFile.exists?(gone.id)).to be(false)
   end
 
-  it "opens the form of a memory with files" do
+  it "shows each saved file on the form, with its caption, to send back as it is" do
     community = lakeside
     ana = member_in(community)
     memory = memory_with_files(community, ana, *Array.new(2) { uploaded_into(community, by: ana) })
+    files_of(memory).first.update!(words: file_node(StoredFile.first, caption: "The dock"))
     sign_in(ana)
 
     get edit_workspace_memory_path(community, memory)
+    shown = parsed_page.css("[data-memory-files] [data-memory-file]")
+    sent = shown.map do |file|
+      words = file.at_css("[data-file-words]")
+      { id: parsed_page.at_css("input[name='#{words["name"].sub("[words]", "[id]")}']")["value"], words: words["value"] }
+    end
+    send_memory(community, *sent, memory: memory)
 
-    expect(response).to have_http_status(:ok)
+    expect(shown.map { |file| file.at_css("[data-file-caption]")["value"] }).to eq([ "The dock", nil ])
+    expect(shown.map { |file| file.at_css("legend").text }).to eq([ "File 1: A picture", "File 2: A picture" ])
+    expect(files_of(memory).map { |part| part.word_file_descriptions.values.sole[:caption] }).to eq([ "The dock", nil ])
+  end
+
+  it "gives a new file back when the save is refused, and says on it why it can't be kept" do
+    community = lakeside
+    ana = member_in(community)
+    mine, theirs = uploaded_into(community, by: ana), uploaded_into(community, by: member_in(community))
+    sign_in(ana)
+
+    send_memory(community, file_part(mine, caption: "The dock"), file_part(theirs))
+
+    shown = parsed_page.css("[data-memory-files] [data-memory-file]")
+    field = shown.last.at_css("[data-file-caption]")
+    expect(shown.map { |file| file.at_css("[data-file-words]")["value"].to_s.include?("sgid") }).to eq([ true, false ])
+    expect(shown.first.at_css("[data-file-caption]")["value"]).to eq("The dock")
+    expect(field["aria-invalid"]).to eq("true")
+    expect(parsed_page.css("[role=alert] a, [data-slot=error-summary] a").map { |link| link["href"] }).to include("##{field["id"]}")
   end
 
   it "keeps nothing of a file that is someone else's, or of writing sent as a file" do

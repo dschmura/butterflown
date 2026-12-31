@@ -5,7 +5,8 @@
 <% photos = parts.select { |part| part.kind_photo? && part.persisted? }.sort_by(&:place_in_order) %>
 <% new_photos = parts.select { |part| part.kind_photo? && part.new_record? }.presence || [ memory.new_part("photo") ] %>
 <% numbered = new_photos.each_with_index.map { |photo, n| [ photo, photos.size + 1 + n, photos.size + 1 + n ] } %>
-<% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered ] %>
+<% files = parts.select(&:kind_file?).each_with_index.map { |part, n| [ part, photos.size + new_photos.size + 1 + n ] } %>
+<% indexed_parts = [ [ words, 0, nil ], *photos.each_with_index.map { |photo, n| [ photo, n + 1, n + 1 ] }, *numbered, *files ] %>
 <% warned = memory.content_warning.present? || memory.errors.include?(:content_warning) %>
 <% limited = memory.comment_rule == "author" || memory.reflect_rule == "author" %>
 <% draft_key = memory.persisted? ? dom_id(memory, :draft) : "#{dom_id(workspace)}:new_memory" %>
@@ -36,7 +37,7 @@
           <% end %>
         </div>
 
-        <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered,
+        <%= render "workspaces/memories/photos", f: f, owner: memory, photos: photos, numbered: numbered, files: files,
               arranged: true, alt_hint: t("workspaces.memories.form.alt_hint") %>
       </div>
 
