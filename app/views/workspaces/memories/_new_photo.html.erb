@@ -18,7 +18,6 @@
       <%= tag.div class: "hidden aspect-square items-end p-3 group-data-[mode=grid]/photos:flex", data: { photo_undrawn: "" }, hidden: own.present? do %>
         <p class="min-w-0 break-words text-base text-text-body" data-photo-name></p>
       <% end %>
-      <%= render "workspaces/memories/photo_tools", p: p, arranged: arranged %>
       </div>
       <%= render "workspaces/memories/photo_tile", number: number %>
       <div class="min-w-0 flex-1 space-y-3 group-data-[mode=grid]/photos:hidden">
@@ -38,6 +37,7 @@
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: own.present? %>
         <%= render "workspaces/memories/photo_details", p: p, shared: own.present?,
               open: [ photo.body, photo.taken_on, photo.place ].any?(&:present?) || photo.share_details || (photo.errors.attribute_names & %i[body taken_on place]).any? %>
+        <%= render "workspaces/memories/photo_tools", p: p, arranged: arranged %>
       </div>
     </div>
   <% end %>

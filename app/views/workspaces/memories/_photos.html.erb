@@ -14,7 +14,8 @@
     <% end %>
   </div>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="stepping" hidden>
-    <p class="basis-full text-base font-medium text-text-heading sm:me-auto sm:basis-auto" data-photo-steps-target="position"></p>
+    <h3 class="basis-full font-serif text-xl text-text-heading sm:me-auto sm:basis-auto"><%= t("workspaces.memories.form.photo_steps.appears") %></h3>
+    <p class="me-auto text-base text-text-body sm:me-2" data-photo-steps-target="position"></p>
     <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.all") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>
@@ -44,13 +45,13 @@
           <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), draggable: "false", loading: "lazy",
                 class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:@xl/photos:max-h-[28rem]" %>
         <% end %>
-        <%= render "workspaces/memories/photo_tools", p: p, arranged: arranged %>
         </div>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 min-w-0 space-y-4 group-data-[mode=grid]/photos:hidden group-data-[mode=one]/photos:@xl/photos:mt-0">
         <%= render "workspaces/memories/photo_shared", p: p, shown: shared %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: shared %>
         <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any?, shared: shared %>
+        <%= render "workspaces/memories/photo_tools", p: p, arranged: arranged %>
         <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %></div>
         </div>
         </div>

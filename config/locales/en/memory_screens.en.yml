@@ -139,6 +139,7 @@ en:
         photo_files_answer: "JPEG, PNG, GIF, WebP or HEIC, each under 20 MB. Where a photo was taken and the camera’s details are removed from the file before it’s kept."
         photo_steps:
           all: "All photos"
+          appears: "How it appears"
           applied_one: "Added to 1 photo."
           applied_other: "Added to %{count} photos."
           apply_one: "Add to 1 photo"
@@ -155,6 +156,7 @@ en:
           done: "Done"
           done_hint: "What you write here is kept when you save or share."
           drag: "Drag to change the order."
+          in_this_memory: "In this memory"
           needs_words: "Needs a few words"
           next: "Next"
           more: "More for photo %{number}"
