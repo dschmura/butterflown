@@ -322,7 +322,7 @@ RSpec.describe StoredFile::ProcessJob do
       expect(StoredFile::SvgDrawing).to have_received(:draw).twice
     end
 
-    it "enqueues the retry behind every first run, and a fresh upload with no priority of its own" do
+    it "enqueues the retry behind every first run, and a first upload ahead of everything" do
       stored_file, revision = slow_svg_upload
       drawings_stopped_at_the_deadline
 
@@ -331,7 +331,7 @@ RSpec.describe StoredFile::ProcessJob do
       clear_enqueued_jobs
       described_class.perform_now(stored_file, revision)
 
-      expect(fresh["priority"]).to be_nil
+      expect(fresh["priority"]).to eq(0)
       expect(enqueued_jobs.last["priority"]).to eq(10)
     end
 

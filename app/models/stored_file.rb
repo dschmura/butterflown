@@ -94,11 +94,23 @@ class StoredFile < ApplicationRecord
   def self.waiting_full?(user, kind, claiming: false)
     return false unless user
 
-    # Called through a holder's association, a bare `where` would count that holder's files alone.
-    rows = unscoped
-    counted = claiming ? rows.where(state: "processing") : rows.where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
-    queued = counted.where(kind:)
-    queued.where(uploader: user, copied_by: nil).or(queued.where(copied_by: user)).count >= WAITING_LIMITS.fetch(kind)
+    queued = queued_for(user, kind)
+    counted = claiming ? queued.where(state: "processing") : queued.where("state = 'processing' OR (state = 'waiting' AND created_at > ?)", WAITING_COUNTS_FOR.ago)
+    counted.count >= WAITING_LIMITS.fetch(kind)
+  end
+
+  # Called through a holder's association, a bare `where` would count that holder's files alone.
+  def self.queued_for(user, kind)
+    rows = unscoped.where(kind:)
+    rows.where(uploader: user, copied_by: nil).or(rows.where(copied_by: user))
+  end
+
+  # How many recordings of the same person's are ahead of it, so that people take turns in its queue. A smaller number goes first.
+  def turn
+    person = copied_by || uploader
+    return 0 unless person && kind.in?(WAITING_LIMITS)
+
+    StoredFile.queued_for(person, kind).where(state: "processing").where.not(id:).count
   end
 
   def self.waiting_sentence(kind) = I18n.t("stored_files.#{kind}s_waiting", count: WAITING_LIMITS.fetch(kind))
