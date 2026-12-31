@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, community_members: true do
+RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, community_members: true, taking_part: true, word_files: true do
   include PhotoHelpers
 
   def keep(visibility: "only_me", reflection:) = reflection.keep_as_memory!(visibility: visibility)
@@ -87,6 +87,27 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(photos.sole.owned_photo).to eq(theirs.owned_photo)
       expect(photos.sole.photo.blob).to eq(theirs.photo.blob)
       expect(writer.photos.count).to eq(1)
+    end
+
+    it "brings copies of the files they added beside it, one that failed excepted" do
+      community = lakeside
+      author, writer = member_in(community), member_in(community)
+      memory = community_memory(community, author)
+      reflection = memory.add_reflection(by: writer, body: "I steered.")
+      letter, map, broken, theirs = [ writer, writer, writer, author ].map do |person|
+        uploaded_into(community, by: person).tap { |file| memory.resources.create!(contributor: person, **file_part(file, caption: "Page")) }
+      end
+      [ letter, map, theirs ].each { |file| finish_preparing(file) }
+      broken.reload.update_columns(state: "failed")
+      memory.discard!
+
+      kept = keep(reflection: reflection)
+
+      copies = kept.resources.kind_file.flat_map { |part| files_named_in(part) }
+      expect(copies.size).to eq(2)
+      expect(copies).to all(have_attributes(uploader: writer))
+      expect(copies & [ letter, map, theirs ]).to be_empty
+      expect(kept.resources.kind_file.map { |part| part.word_file_descriptions.values.sole[:caption] }).to eq(%w[Page Page])
     end
 
     it "leaves behind the original's text, mentions, tags and comments" do

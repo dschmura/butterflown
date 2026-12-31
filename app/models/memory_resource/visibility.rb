@@ -14,11 +14,11 @@ class MemoryResource < ApplicationRecord
                          OR personal_hides.memory_id = memory_resources.memory_id))
     SQL
 
-    # A writer keeps their own written reflection when the memory is withdrawn or deleted, or its author
+    # A writer keeps their own written reflection, and the files beside it, when the memory is withdrawn or deleted, or its author
     # blocks them, but not the original: while they are a member, in an open community.
     OWN_REFLECTION = <<~SQL.squish
       memory_resources.contributor_id = :viewer
-      AND memory_resources.kind = 'written_reflection'
+      AND memory_resources.kind IN ('written_reflection', 'file')
       AND EXISTS (SELECT 1 FROM memories
                   WHERE memories.id = memory_resources.memory_id
                     AND #{Memory::Visibility::OPEN_COMMUNITY}
