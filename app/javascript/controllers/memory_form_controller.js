@@ -332,7 +332,7 @@ export default class extends Controller {
 
   refresh() {
     this.addPhotosTargets.forEach((button) => { button.disabled = this.full })
-    this.photoSectionTarget.hidden = !this.element.querySelector("[data-memory-photo], [data-memory-new-photo]")
+    this.photoSectionTarget.hidden = !this.element.querySelector("[data-memory-photo], [data-memory-new-photo], [data-memory-file]")
     this.descriptionTargets.forEach((description) => {
       this.descriptionField(description).setAttribute("aria-required", String(this.sharing && this.needsDescribing(description)))
       if (!this.sharing) this.mark(description, false)
