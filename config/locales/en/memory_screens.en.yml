@@ -346,7 +346,7 @@ en:
       change: "Change"
       drafts:
         empty: "Nothing waiting. A memory you keep to yourself shows here until you share it."
-        heading: "Not shared yet"
+        heading: "Not shared yet (%{total})"
         lede: "Memories only you can see, in each of your communities."
       go_share: "Add a memory in one of your communities"
       heading: "Your memories"
@@ -355,7 +355,7 @@ en:
       open: "Open"
       shared:
         empty: "Nothing shared yet."
-        heading: "Shared"
+        heading: "Shared (%{total})"
         lede: "Memories you’ve shared with a community, or with people you chose."
       title: "Your memories"
       untitled: "A memory"
