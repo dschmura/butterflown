@@ -25,7 +25,9 @@ RSpec.describe "Community reads are joining-gated" do
     "memory_photos/originals_controller.rb" => "a contributor's own originals only",
     "memory_photos_controller.rb" => "gated: calls joining_unfinished_in? itself",
     "settings/account_deletions_controller.rb" => "the person's own memberships, to find communities they alone own",
-    "exits/reflections_controller.rb" => "a former member's own reflection, from their exit page; no longer a member"
+    "exits/reflections_controller.rb" => "a former member's own reflection, from their exit page; no longer a member",
+    "rich_text_uploads_controller.rb" => "names only the full-storage error; each subclass authorizes its own upload",
+    "stored_files/uploads_controller.rb" => "names only the full-storage error; takes the bytes of an upload already allowed"
   }
 
   def relative(path, root) = path.to_s.delete_prefix("#{root}/")

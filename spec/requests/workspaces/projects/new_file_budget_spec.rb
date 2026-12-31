@@ -4,8 +4,6 @@ RSpec.describe "One budget of new stored files per writer, spent by uploads and 
   include ActiveJob::TestHelper
   include StoredFileFixtures
 
-  def writing_project = create(:project).tap { |project| sign_in(project.created_by) }
-
   def upload_into(project)
     post workspace_project_stored_file_uploads_path(project.workspace, project),
          params: { blob: { filename: "chart.jpg", byte_size: 1.kilobyte, checksum: OpenSSL::Digest::MD5.base64digest("photo bytes"), content_type: "image/jpeg" } }

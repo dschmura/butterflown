@@ -1,5 +1,5 @@
 // Chart.js is an OPT-IN dependency — pin it only when you use the chart component:
-//   bin/importmap pin chart.js   (downloads to vendor/javascript — production CSP allows no CDN)
+//   bin/importmap pin chart.js   (downloads it, since a strict Content Security Policy blocks a CDN)
 // It is imported lazily (inside connect), so this controller is inert until a chart
 // is on the page: an app that adopts the component but never renders one pays nothing,
 // and an app that hasn't pinned Chart.js gets a one-line hint, not a per-page error.
@@ -22,8 +22,8 @@ export default class extends Controller {
       ({ Chart, registerables } = await import("chart.js"))
     } catch {
       console.info(
-        '[ui:chart] Chart.js is not pinned — the chart will not draw. Add to config/importmap.rb:\n' +
-        '  bin/importmap pin chart.js   # downloads to vendor/javascript; production CSP allows no CDN\n' +
+        '[ui:chart] Chart.js is not pinned — the chart will not draw. Run:\n' +
+        '  bin/importmap pin chart.js\n' +
         "The accessible data table renders without it."
       )
       return

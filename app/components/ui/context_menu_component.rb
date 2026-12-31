@@ -98,8 +98,7 @@ module UI
         "aria-haspopup": "menu",
         "aria-expanded": "false",
         "aria-controls": @id,
-        data: { menu_target: "trigger",
-                action: "contextmenu->menu#openAt keydown->menu#openContextKey keydown->menu#triggerKeydown" })
+        data: { menu_target: "trigger", action: "contextmenu->menu#openAt keydown->menu#openContextKey keydown->menu#triggerKeydown" })
     end
 
     def menu_panel

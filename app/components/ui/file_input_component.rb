@@ -2,7 +2,7 @@
 
 module UI
   class FileInputComponent < ApplicationComponent
-    # Matches the host app's FILE_FIELD_CLASSES (state-independent). a11y params added so the builder can wire aria-invalid/describedby — closing the gap where the app's plain file_field skipped ARIA.
+    # Matches the host app's FILE_FIELD_CLASSES (state-independent).
     # Usage, options and the accessibility contract: docs/components/file_input.md in the
     # modelrails_ui gem (`bundle show modelrails_ui`); live examples in Lookbook.
     BASE = "block w-full text-sm text-text-body " \

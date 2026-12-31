@@ -8,6 +8,8 @@ module ProjectCreatorHelpers
     workspace = user.workspaces.sole
     [ user, workspace, create(:project, workspace: workspace, created_by: user) ]
   end
+
+  def writing_project = create(:project).tap { |project| sign_in(project.created_by) }
 end
 
 RSpec.configure do |config|

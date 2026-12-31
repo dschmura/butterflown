@@ -3,6 +3,8 @@
 module StoredFiles
   FILE_TYPES = %i[image svg pdf audio video caption embed].freeze
 
+  class AppStorageFull < StandardError; end
+
   module_function
 
   def config
@@ -21,6 +23,25 @@ module StoredFiles
     [ *usual, (LongerVideos.bytes if LongerVideos.enabled?) ].compact.max
   end
 
+  # Counts every file the app keeps, so avatars and sized copies too.
+  def app_room_for?(bytes)
+    limit = config.app_storage
+    return true if limit.nil?
+
+    used = ActiveStorage::Blob.sum(:byte_size)
+    return true if used + bytes <= limit
+
+    report_app_full("no room for #{bytes} bytes: #{used} of app_storage's #{limit} are used")
+    false
+  end
+
+  # Once a day, since only the operator can make room.
+  def report_app_full(message)
+    return unless Rails.cache.write("stored_files/app_full_reported", true, unless_exist: true, expires_in: 1.day)
+
+    Rails.error.report(AppStorageFull.new(message), handled: true, severity: :error, source: "stored_files")
+  end
+
   # The words an upload route refuses a file type with; "Audio" and "Video" are mass nouns, so they take "is".
   def turned_off_sentence(file_type)
     key = file_type.to_sym.in?(%i[audio video]) ? "file_type_turned_off_mass" : "file_type_turned_off"
@@ -34,5 +55,5 @@ module StoredFiles
 
     value.each_with_object(ActiveSupport::OrderedOptions.new) { |(key, nested), options| options[key] = options_from(nested) }
   end
-  private_class_method :options_from
+  private_class_method :options_from, :report_app_full
 end

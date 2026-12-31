@@ -23,6 +23,17 @@ RSpec.describe ForkShapedSpecs do
     end
   end
 
+  it "has the fork's Bundler read the fork's own lock file" do
+    Dir.mktmpdir do |dir|
+      fork = File.realpath(dir)
+      File.write(File.join(fork, "Gemfile"), "")
+
+      lockfile, = Open3.capture2(described_class::ENV_FOR_THE_FORK, "ruby", "-rbundler", "-e", "print Bundler.default_lockfile", chdir: fork)
+
+      expect(lockfile).to eq(File.join(fork, "Gemfile.lock"))
+    end
+  end
+
   it "makes a fork of the committed tree the way the quickstart does", :template_only do
     Dir.mktmpdir do |dir|
       output = StringIO.new

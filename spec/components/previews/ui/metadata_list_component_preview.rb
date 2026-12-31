@@ -17,7 +17,7 @@ module UI
   # - **You supply:** short labels, and a heading above the list if the page needs one.
   #
   # ## Related
-  # `data_table` · `list_group` · `stat`
+  # `table` · `list_group` · `stat`
   # @logical_path Data Display
   class MetadataListComponentPreview < ViewComponent::Preview
     include UIHelper

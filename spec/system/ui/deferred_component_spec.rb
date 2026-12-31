@@ -74,6 +74,21 @@ RSpec.describe "Deferred component", type: :system do
     expect_loaded("1,204 visits this week")
   end
 
+  # Turbo empties a frame whose answer asks for the address it came from.
+  it "says so when the part is answered with its own page before the script has started" do
+    held = nil
+    cdp_intercept("deferred_controller") { |request| held = request }
+    cdp_intercept("part=visits") { |request| answer(request, "<turbo-frame id=\"visits\" src=\"#{request.url}\"></turbo-frame>") }
+    # `visit` would wait for the script held above.
+    page.visit "/rails/view_components/ui/deferred_component/default"
+    expect(page).to have_css("turbo-frame[complete]", exact_text: "", visible: :all)
+    wait_for_request { held }
+    held.continue
+
+    expect(page).to have_css("[role='alert']", exact_text: words("failed"))
+    expect(page).to have_button(words("retry"))
+  end
+
   it "keeps what had loaded when a refresh sends the part back to its own page" do
     workspace = create(:workspace)
     sign_in_new_owner_of(workspace)

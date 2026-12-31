@@ -68,4 +68,14 @@ RSpec.describe "Gallery component accessibility", type: :system do
     restored_label = page.evaluate_script("document.activeElement.getAttribute('aria-label')")
     expect(restored_label).to eq(first_trigger["aria-label"])
   end
+
+  it "multiple_images: the lightbox moves to the next picture and its caption; AAA in both themes" do
+    visit "/rails/view_components/ui/gallery_component/multiple_images"
+    first("[data-test='gallery'] button").click
+    click_button "Next image"
+
+    expect(page).to have_css("dialog[open]", text: "Downtown")
+    expect(page).to have_css("dialog[open]", text: "2 / 3")
+    expect_aaa_in_both_themes(include: scope)
+  end
 end

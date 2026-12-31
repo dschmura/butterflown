@@ -136,6 +136,16 @@ if specs.empty?
   exit
 end
 
+# One process takes most of an hour over a large share of the suite, such as a template sync's.
+all_specs = Dir.glob("spec/**/*_spec.rb").size
+if plan.full && specs.size * 4 > all_specs
+  puts "test-plan: #{specs.size} of #{all_specs} spec files selected, so the whole suite runs in parallel"
+  puts "bin/parallel-rspec" if options[:dry_run]
+  exit if options[:dry_run]
+  $stdout.flush
+  exec("bin/parallel-rspec")
+end
+
 if options[:dry_run]
   puts "RAILS_ENV=test bin/rails db:setup", "SKIP_COVERAGE=1 bundle exec rspec #{specs.join(" ")}"
   exit

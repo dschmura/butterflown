@@ -1,0 +1,28 @@
+<%# locals: (workspace:) %>
+<% used, limit = workspace.storage_used, workspace.storage_limit %>
+<% share = limit ? used.fdiv(limit) : 0 %>
+<% warnings = { full: t("workspaces.settings.edit.storage.full"), nearly_full: t("workspaces.settings.edit.storage.nearly_full") } %>
+<% state = if share >= 1 then :full elsif share >= WorkspaceCapacitySweepJob::THRESHOLD then :nearly_full end %>
+<section id="settings-storage" class="space-y-4" aria-labelledby="settings-storage-heading">
+  <h2 id="settings-storage-heading" class="text-lg font-semibold text-text-heading">
+    <%= t("workspaces.settings.edit.sections.storage_title") %>
+  </h2>
+  <% if limit %>
+    <%= ui :meter, label: t("workspaces.settings.edit.storage.label"), value: used, max: limit,
+          tone: { full: :danger, nearly_full: :warning }.fetch(state, :neutral),
+          value_text: t("workspaces.settings.edit.storage.used_of", used: number_to_human_size(used), limit: number_to_human_size(limit)) %>
+  <% else %>
+    <p class="text-sm text-text-body"><%= t("workspaces.settings.edit.storage.used", used: number_to_human_size(used)) %></p>
+  <% end %>
+  <% if state %>
+    <p class="text-sm font-medium text-text-body"><%= warnings.fetch(state) %></p>
+  <% end %>
+  <p class="text-sm text-text-muted">
+    <%= t("workspaces.settings.edit.storage.description") %>
+    <% if (days = DeletedRetention.days) %>
+      <%= t("workspaces.settings.edit.storage.deleted_frees", count: days) %>
+    <% else %>
+      <%= t("workspaces.settings.edit.storage.deleted_kept") %>
+    <% end %>
+  </p>
+</section>

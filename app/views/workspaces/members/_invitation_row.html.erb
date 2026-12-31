@@ -2,29 +2,29 @@
 <%# Renders a pending invitation as a row in the unified members table.
     Columns mirror _member_row.html.erb (Name, Email, Role, Status, Actions)
     so invitation and member rows interleave in a single <tbody>. %>
-<tr id="<%= dom_id(invitation) %>" class="border-b border-border">
+<tr id="<%= dom_id(invitation) %>" class="border-t border-border">
   <% if invitation.invitee_name.present? %>
-    <td class="py-3 px-2 text-text-body"><%= invitation.invitee_name %></td>
+    <td class="px-4 py-3 whitespace-nowrap text-text-body"><%= invitation.invitee_name %></td>
   <% else %>
     <%# The dash is visual; the sr-only label says the same for assistive tech. %>
-    <td class="py-3 px-2 text-text-muted italic">
+    <td class="px-4 py-3 text-text-muted italic">
       <span aria-hidden="true">—</span>
       <span class="sr-only"><%= t("workspaces.members.index.pending_invitations.no_name_yet") %></span>
     </td>
   <% end %>
-  <td class="py-3 px-2 text-text-muted">
+  <td class="px-4 py-3 text-text-muted">
     <%= invitation.magic_link? ?
           t("workspaces.members.index.pending_invitations.magic_link") :
           invitation.email %>
   </td>
-  <td class="py-3 px-2 text-text-muted">
+  <td class="px-4 py-3 text-text-muted">
     <%= invitation.role.name %>
   </td>
-  <td class="py-3 px-2">
+  <td class="px-4 py-3">
     <%= ui :badge, t("workspaces.members.index.pending_invitations.pending"),
           variant: :soft, tone: :warning %>
   </td>
-  <td class="py-3 px-2">
+  <td class="px-4 py-3">
     <div class="action-group">
     <%# form: data-turbo-frame="_top" on both buttons (#1038). This row renders
         inside the members_results frame, and both actions answer with a

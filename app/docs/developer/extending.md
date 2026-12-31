@@ -102,10 +102,11 @@ Mix in the same concerns the built-in models use, only as needed:
 | Concern | Gives you | Requirement |
 |---|---|---|
 | `Discardable` | Soft delete (`discard!`, `.kept` scope) | — |
+| `Purgeable` | Lets the daily job destroy a deleted record for good; see [Deletion](/docs/developer/architecture#deletion) | `Discardable`, `purge_held?`, and a place in `PurgeDeletedRecordsJob::MODELS` |
 | `Trackable` | Activity-log entries when the record changes | — |
 | `Broadcastable` | Turbo Stream broadcasts on change | define a private `broadcast_target` (e.g. `workspace` or the parent record) |
 
-`Project` includes all three; `Resource` broadcasts to its `project`. Copy whichever match your model.
+`Project` includes them all; `Resource` broadcasts to its `project`. Copy whichever match your model.
 
 If your `Trackable` model has a column that must stay secret — an API key, a webhook signing secret — add it to `Trackable::SENSITIVE_ATTRIBUTES`. That list is the only thing standing between a changed column and the operations activity ledger, which renders changes verbatim, and `activity_logs.metadata` is plain JSON, so an unlisted secret is stored unencrypted for the whole retention window. Being encrypted on your own model does not exempt a column: encrypted-at-rest and secret are different questions, which is why the list is declared by hand rather than derived.
 

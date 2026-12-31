@@ -76,6 +76,7 @@ env:
     BACKUP_PATH: /backups               # the folder mounted under volumes: below
 
     # BACKUP_SCHEDULE: every day at 2am   # any Solid Queue schedule
+    # DELETED_RETENTION_DAYS: 30   # then deleted documents, projects and workspaces go for good; or never
 
     # OBJECT_STORAGE_BUCKET: yourapp-backups   # or a bucket, its key in credentials (object_storage.*)
     # OBJECT_STORAGE_REGION: eu-central-003

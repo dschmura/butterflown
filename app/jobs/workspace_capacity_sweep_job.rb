@@ -1,16 +1,7 @@
 # frozen_string_literal: true
 
-# Scheduled sweep that emits `WorkspaceCapacityApproachingNotifier` for every
-# kept workspace that has reached >= 80% of its `max_members` quota. The
-# Notifier resolves recipients (all workspace owners) via its class-level
-# `recipients` block, so this job dispatches once per workspace; Noticed
-# fans out the per-owner notification rows.
-#
-# Cadence: every 12 hours (see `config/recurring.yml`). Combined with the
-# Notifier's day-bucket per-(workspace, metric) idempotency override, owners
-# receive at most one capacity alert per workspace per metric per day.
-#
-# Members metric only in v1 — projects-metric coverage is intentionally out of scope.
+# Warns a workspace's owners once it holds 80% of the members or the storage it may, at most once a day for each.
+# Projects are left out on purpose. See /docs/developer/background-jobs.
 class WorkspaceCapacitySweepJob < ApplicationJob
   queue_as :default
 
@@ -19,7 +10,7 @@ class WorkspaceCapacitySweepJob < ApplicationJob
   def perform
     Workspace.kept.find_each do |workspace|
       sweep_members_metric(workspace)
-      # Projects-metric check pending v1.x — see class-level docs above.
+      sweep_storage_metric(workspace)
     end
   end
 
@@ -30,16 +21,20 @@ class WorkspaceCapacitySweepJob < ApplicationJob
     return unless limit
 
     current = workspace.memberships.kept.count
-    return if current < (limit * THRESHOLD)
+    warn_owners(workspace, "members", current, limit) if current >= limit * THRESHOLD
+  end
 
-    # `deliver(nil)` defers recipient resolution to the Notifier's class-level
-    # `recipients` block, which returns every workspace owner filtered by
-    # `billing.in_app` preference. Single event row per workspace + metric.
-    WorkspaceCapacityApproachingNotifier.with(
-      record: workspace,
-      metric: "members",
-      current: current,
-      limit: limit
-    ).deliver(nil)
+  # Written out as sizes here, since the notification and its email print these as they are.
+  def sweep_storage_metric(workspace)
+    limit = workspace.storage_limit
+    return unless limit
+
+    used = workspace.storage_used
+    warn_owners(workspace, "storage", *[ used, limit ].map { ActiveSupport::NumberHelper.number_to_human_size(it) }) if used >= limit * THRESHOLD
+  end
+
+  # Delivered to nobody by name: the notifier finds the owners.
+  def warn_owners(workspace, metric, current, limit)
+    WorkspaceCapacityApproachingNotifier.with(record: workspace, metric:, current:, limit:).deliver(nil)
   end
 end

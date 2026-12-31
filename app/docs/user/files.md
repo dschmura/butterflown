@@ -21,6 +21,8 @@ You can add pictures, PDFs and recordings to a document. The app makes a clean c
 
 Your workspace's admins can set lower limits, or turn a kind of file off.
 
+A workspace also has a limit on all its files together. If you're told it has no room, remove files it no longer needs, or ask an admin. See [Storage](/docs/user/workspaces#storage).
+
 ## What is taken out
 
 Files often carry more than you see. Before anyone else gets yours, the app removes:

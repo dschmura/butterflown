@@ -344,4 +344,35 @@ RSpec.describe "Sending a stored file's upload", type: :request do
       expect(counts.read(StoredFile::NewFileBudget.key_for(stored_file.uploader))).to be_nil
     end
   end
+
+  describe "when several files were declared while there was room for one" do
+    def cap_storage_at(bytes) = allow(StoredFiles.config).to receive(:workspace_storage).and_return(bytes)
+
+    it "takes the first and refuses the second, storing nothing for it" do
+      bytes = fixture_bytes("gps.jpg")
+      uploader, workspace = create(:user), create(:workspace)
+      first, second = Array.new(2) { waiting_file(uploader:, workspace:) }
+      cap_storage_at(bytes.bytesize * 3 / 2)
+      sign_in(uploader)
+
+      statuses = [ first, second ].map { send_bytes(address_for(it)) }
+
+      expect(statuses).to eq([ 204, 507 ])
+      expect(second.reload).to be_awaiting_upload
+      expect(ActiveStorage::Blob.count).to eq(1)
+    end
+
+    it "still cleans a file that took the last of the room" do
+      bytes = fixture_bytes("gps.jpg")
+      stored_file = waiting_file(workspace: create(:workspace))
+      cap_storage_at(bytes.bytesize)
+      sign_in(stored_file.uploader)
+
+      send_bytes(address_for(stored_file))
+      stored_file.reload.process(stored_file.begin_processing!)
+
+      expect(stored_file.reload.state).to eq("ready")
+      expect(stored_file.workspace.storage_used).to be > bytes.bytesize
+    end
+  end
 end

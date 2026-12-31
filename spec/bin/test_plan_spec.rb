@@ -110,6 +110,42 @@ RSpec.describe "bin/test-plan" do
     end
   end
 
+  it "runs the whole suite in parallel when a code change selects more than a quarter of the spec files" do
+    with_repo do |repo|
+      commit_file(repo, "spec/models/x_spec.rb")
+
+      out, status = test_plan(repo, "--run", "--dry-run")
+
+      expect(status.exitstatus).to eq(0)
+      expect(out.lines(chomp: true)).to eq([
+        "lanes: full",
+        "test-plan: 1 of 2 spec files selected, so the whole suite runs in parallel",
+        "bin/parallel-rspec"
+      ])
+    end
+  end
+
+  it "runs only the selected specs when a code change selects a quarter of the spec files" do
+    with_repo do |repo|
+      %w[a b].each { |name| commit_file(repo, "spec/models/#{name}_spec.rb") }
+      scratch_git(repo, "update-ref", "refs/remotes/origin/next", "HEAD")
+      commit_file(repo, "spec/models/x_spec.rb")
+
+      out, _status = test_plan(repo, "--run", "--dry-run")
+
+      expect(out).to end_with("SKIP_COVERAGE=1 bundle exec rspec spec/models/x_spec.rb\n")
+      expect(out).not_to include("parallel")
+    end
+  end
+
+  it "keeps to a lane's own specs however large a share of the spec files they are" do
+    with_locale_only_repo do |repo|
+      out, _status = test_plan(repo, "--run", "--dry-run")
+
+      expect(out).to end_with("bundle exec rspec spec/i18n_spec.rb\n")
+    end
+  end
+
   describe "--green-skip" do
     def head(repo)
       Open3.capture2(CleanGitEnv::HASH, "git", "-C", repo.to_s, "rev-parse", "HEAD").first.chomp

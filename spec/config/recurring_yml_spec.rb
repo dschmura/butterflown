@@ -56,6 +56,13 @@ RSpec.describe "config/recurring.yml", type: :config do
     expect(entry["command"]).to include("SolidQueue::Job.clear_finished_in_batches")
   end
 
+  it "removes deleted records for good every day on the low queue, well after the backup that still holds them" do
+    entry = production_entry("purge_deleted_records")
+
+    expect(entry).to include("class" => "PurgeDeletedRecordsJob", "queue" => "low", "schedule" => "every day at 6am")
+    expect(Fugit.parse(entry["schedule"])).to be_a(Fugit::Cron)
+  end
+
   it "sweeps stored files hourly on the low queue, on a schedule Solid Queue can read" do
     entry = production_entry("stored_files_sweep")
 

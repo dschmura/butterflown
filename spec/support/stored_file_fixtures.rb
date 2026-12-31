@@ -53,6 +53,10 @@ module StoredFileFixtures
   # Request specs: the serving route for a stored file, by its signed id.
   def served_path(stored_file, **params) = stored_file_path(stored_file.signed_id(purpose: :stored_file), **params)
 
+  def leave_room_for(workspace, bytes)
+    allow(StoredFiles.config).to receive(:workspace_storage).and_return(workspace.storage_used + bytes)
+  end
+
   # Video is on (config/stored_files.yml); these say which way an example means it, whatever the file says.
   def switch_video_on = switch_video(true)
 

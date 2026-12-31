@@ -589,6 +589,7 @@ lexxy-editor:has(.lexxy-editor__content:focus) {
     gap: var(--space-action-group-gap);
   }
 
+  /* An open dialog is drawn above the page, and still inherits the nowrap of the group it is in (#2869). */
   .action-group dialog {
     @apply whitespace-normal;
   }

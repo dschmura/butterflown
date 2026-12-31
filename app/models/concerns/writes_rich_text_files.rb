@@ -30,7 +30,7 @@ module WritesRichTextFiles
     named_embeds = embeds_named(nodes)
     decided_embeds = decide_embeds(named_embeds, by:, workspace:)
     copying = copy_count(decided) + decided_embeds.values.count(:remake)
-    return self if refuse_before_writing(decided, legacy, by, copying)
+    return self if refuse_before_writing(decided, legacy, by, copying, workspace)
 
     transaction(requires_new: true) do |transaction|
       give_back_on_rollback(transaction, copying, by)
@@ -194,14 +194,27 @@ module WritesRichTextFiles
   end
 
   # The budget is spent last, so a write another check refuses spends nothing.
-  def refuse_before_writing(decided, legacy, by, copying)
+  def refuse_before_writing(decided, legacy, by, copying, workspace)
     refused = refusals(decided, legacy)
     if refused.any? then refuse(refused)
     elsif copying > StoredFile::MAX_COPIES_PER_WRITE then refuse_copying_too_many
+    elsif !room_for_copies?(decided, workspace) then refuse([ :storage_full ])
     elsif !StoredFile::NewFileBudget.spend(by, copying) then refuse([ :new_files_spent ])
     else return false
     end
     true
+  end
+
+  # A save that copies nothing always has room, so a workspace over its limit can still change its words.
+  def room_for_copies?(decided, workspace)
+    copied = decided.filter_map { |stored_file, verb| stored_file.id if verb == :copy }
+    copied.empty? || workspace.storage_room_for?(bytes_to_copy(copied))
+  end
+
+  # A copy seals its source's original again, and those of the captions that go with it.
+  def bytes_to_copy(ids)
+    sources = StoredFile.where(id: ids).or(StoredFile.where(parent_id: ids, kind: "caption", state: "ready"))
+    ActiveStorage::Blob.joins(:attachments).where(active_storage_attachments: { record_type: StoredFile.polymorphic_name, record_id: sources.select(:id), name: "original" }).sum(:byte_size)
   end
 
   def copy_count(decided) = decided.count { |_, verb| verb == :copy }

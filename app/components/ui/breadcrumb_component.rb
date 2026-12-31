@@ -47,8 +47,7 @@ module UI
     def displayed
       return @items unless @max_items && @items.size > @max_items
 
-      tail = @items.last(@max_items - 1)
-      [ @items.first, :ellipsis, *tail ]
+      [ @items.first, :ellipsis, *@items.last(@max_items - 1) ]
     end
 
     def ordered_list

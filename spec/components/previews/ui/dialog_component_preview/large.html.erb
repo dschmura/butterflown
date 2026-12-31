@@ -1,0 +1,9 @@
+<%= render "shared/modal",
+      title: "Edit profile",
+      id: "dialog-preview-large",
+      description: "Update your display name and preferences.",
+      size: :lg,
+      trigger: "Open large dialog",
+      trigger_class: "btn-secondary" do %>
+  <%= ui :input, type: "text", name: "display_name", "aria-label": "Display name" %>
+<% end %>

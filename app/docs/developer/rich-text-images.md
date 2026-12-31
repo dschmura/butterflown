@@ -77,6 +77,7 @@ end
                 file_original_removed: "A file you added can no longer be copied. Remove it, or upload it yourself, then save again."
                 file_changed: "A file you added changed while you were saving. Reload the page and save again."
                 file_pasted: "An image or PDF in this edit isn't part of the note as it was last saved. Remove it, or upload it here, then save again."
+                storage_full: "There is no room to copy the files you added. Remove them, or remove files this %{workspace} no longer needs, then save again."
                 new_files_spent: "Many images and PDFs were added in the last few minutes. Wait a few minutes, then save again."
                 too_many_copies: "This edit adds more than %{count} images or PDFs from other documents. Add up to %{count} at a time, saving in between."
   ```
