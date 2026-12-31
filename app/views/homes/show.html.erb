@@ -21,29 +21,27 @@
     <div class="max-w-3xl"><%= render "homes/needs_you", mine: @taking_part if @taking_part.needs_you? %></div>
 
     <% [ [ :drafts, @drafts, t(".drafts.heading", total: @totals[:drafts]), t(".drafts.lede"), t(".drafts.empty") ],
-         [ :shared, @shared, t(".shared.heading", total: @totals[:shared]), t(".shared.lede"), t(".shared.empty") ] ].each do |section, groups, heading, lede, empty| %>
-      <% next if groups.empty? && (@totals[section].positive? || @pagy.page > 1) %>
+         [ :shared, @shared, t(".shared.heading", total: @totals[:shared]), t(".shared.lede"), t(".shared.empty") ] ].each do |section, entries, heading, lede, empty| %>
+      <% next if entries.empty? && (@totals[section].positive? || @pagy.page > 1) %>
       <section class="mt-12" aria-labelledby="home-<%= section %>-heading" data-home-section="<%= section %>">
         <h2 id="home-<%= section %>-heading" class="font-serif text-2xl text-text-heading"><%= heading %></h2>
-        <% if groups.empty? %>
+        <% if entries.empty? %>
           <p class="mt-2 text-base text-text-body"><%= empty %></p>
         <% else %>
           <p class="mt-1 max-w-prose text-base text-text-body"><%= lede %></p>
-          <% groups.each do |community, entries| %>
-            <h3 class="mt-6 text-base font-medium text-text-heading"><%= link_to community.name, workspace_path(community),
-                  class: "text-interactive hover:text-interactive-hover focus-ring rounded" %></h3>
-            <ol role="list" class="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              <% entries.each do |entry| %>
-                <% change = capture do %>
-                  <%= link_to edit_workspace_memory_path(community, entry.memory), class: quiet_link_classes(flush: true) do %>
-                    <% title = entry.description&.title unless entry.warning %>
-                    <span><%= t(".change") %><span class="sr-only"> <%= title || credit_label(entry.memory.credit) %><%= memory_card_context(entry, title: title, added: true) %></span></span>
-                  <% end %>
+          <ol role="list" class="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <% entries.each do |entry| %>
+              <% community = entry.memory.workspace %>
+              <% footer = capture do %>
+                <% if @several_communities %><p class="text-sm font-medium text-text-body" data-memory-community><%= community.name %></p><% end %>
+                <%= link_to edit_workspace_memory_path(community, entry.memory), class: quiet_link_classes(flush: true) do %>
+                  <% title = entry.description&.title unless entry.warning %>
+                  <span><%= t(".change") %><span class="sr-only"> <%= title || credit_label(entry.memory.credit) %><%= memory_card_context(entry, title: title, added: true) %></span></span>
                 <% end %>
-                <li data-home-memory="<%= entry.memory.id %>"><%= render "workspaces/memories/card", entry: entry, workspace: community, footer: change %></li>
               <% end %>
-            </ol>
-          <% end %>
+              <li data-home-memory="<%= entry.memory.id %>"><%= render "workspaces/memories/card", entry: entry, workspace: community, footer: footer %></li>
+            <% end %>
+          </ol>
         <% end %>
       </section>
     <% end %>

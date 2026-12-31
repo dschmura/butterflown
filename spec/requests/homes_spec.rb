@@ -59,6 +59,20 @@ RSpec.describe "Your memories", type: :request, community_members: true do
     expect(card.at_css("a[href='#{edit_workspace_memory_path(community, memory)}']").text.squish).to include("The regatta")
   end
 
+  it "names the community on a card only for someone in more than one" do
+    community = lakeside
+    me = member_in(community)
+    posted(community, me, "By the lake.", visibility: "community")
+    sign_in(me)
+
+    get home_path
+    expect(section(:shared).text).not_to include("Lakeside School")
+
+    create(:membership, workspace: lakeside(name: "Hillcrest Camp"), user: me)
+    get home_path
+    expect(section(:shared).at_css("[data-memory-community]").text).to eq("Lakeside School")
+  end
+
   it "keeps what is under a content warning off the card" do
     community = lakeside
     me = member_in(community)
