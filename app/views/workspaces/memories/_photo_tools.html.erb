@@ -6,10 +6,13 @@
 <% heading = p.field_id(:cover, "choices") %>
 <div class="hidden space-y-2 pt-2 group-data-[mode=one]/photos:block" role="group" aria-labelledby="<%= heading %>">
   <p id="<%= heading %>" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.form.photo_steps.in_this_memory") %></p>
+  <% if arranged %>
+    <label class="<%= UI::FormBuilder::CHECKBOX_ROW_CLASSES %> cursor-pointer">
+      <input type="checkbox" class="<%= UI::FormBuilder::CHECKBOX_CLASSES %>" data-photo-cover-tick data-action="change->photo-steps#chooseCover">
+      <%= t("workspaces.memories.form.photo_steps.use_cover") %>
+    </label>
+  <% end %>
   <div class="flex flex-wrap items-center gap-2">
-    <% if arranged %>
-      <button type="button" class="btn-secondary btn-touch-target" data-photo-cover-button data-action="photo-steps#chooseCover"><%= t("workspaces.memories.form.photo_steps.use_cover") %></button>
-    <% end %>
     <%= tag.button t("workspaces.memories.form.placing.put"), type: "button", class: "btn-secondary btn-touch-target", hidden: true,
           data: { place: (p.object.new_record? ? "#{WrittenWords::NEW_PART}#{key}" : p.object.attachable_sgid), action: "part-placing#toggle" } %>
     <button type="button" class="btn-outline-danger btn-touch-target" data-action="photo-steps#remove"><%= t("workspaces.memories.form.photo_steps.remove_one") %></button>

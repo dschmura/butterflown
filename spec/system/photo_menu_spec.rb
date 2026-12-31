@@ -62,10 +62,13 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     visit edit_workspace_memory_path(community, memory)
     all("[data-photo-face]").last.click
 
-    click_button step_text("use_cover")
+    check step_text("use_cover")
 
-    expect(page).to have_button(step_text("no_cover"), focused: true)
+    expect(page).to have_checked_field(step_text("use_cover"), focused: true)
     expect_aaa_in_both_themes
+    page.driver.browser.keyboard.type(:space)
+    expect(page).to have_unchecked_field(step_text("use_cover"), focused: true)
+    check step_text("use_cover")
     click_button step_text("done")
     click_button form_text("audience_line.save_changes")
     expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
