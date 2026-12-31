@@ -1,6 +1,6 @@
 class Memory
-  # A community's photos, and the pictures, video, sound and PDFs in its memories' words, as one viewer sees them,
-  # together under the memory each is on. What is behind a content warning waits there. See /docs/developer/browsing.
+  # A community's photos, and the pictures, video, sound and PDFs in its memories' words or beside them, as one viewer
+  # sees them, together under the memory each is on. What is behind a content warning waits there. See /docs/developer/browsing.
   class Gallery
     Group = Data.define(:memory, :description, :photos, :files) do
       def size = photos.size + files.size
@@ -9,7 +9,7 @@ class Memory
       def first(number) = [ *photos, *files ].first(number)
     end
 
-    # A file in the words, with what they say of it, and a video's still once there is one.
+    # A file in the words or beside them, with what is said of it, and a video's still once there is one.
     WordFile = Data.define(:stored_file, :alt, :caption, :still)
 
     KINDS = %w[image video audio pdf].freeze
@@ -46,7 +46,7 @@ class Memory
     # The memories with something to show, the newest first.
     def memories
       found = Memory.browse_for(@viewer, tags: @tags).hiding_authors_blocked_by(@viewer).where(workspace: @community)
-        .merge(Memory.where(id: photos.select(:memory_id)).or(Memory.where(id: words_with_files.select(:memory_id))))
+        .merge(Memory.where(id: photos.select(:memory_id)).or(Memory.where(id: parts_with_files.select(:memory_id))))
       found = found.where(id: Memory.featuring(@person, viewer: @viewer).select(:id)) if @person
       found = found.happening_in(@years, viewer: @viewer) if @years
       found.order(created_at: :desc, id: :desc)
@@ -76,15 +76,15 @@ class Memory
 
     def photos = in_the_open.kind_photo
 
-    def words = in_the_open.kind_written_reflection
+    def not_photos = in_the_open.not_kind_photo
 
-    # Ready ones the words hold themselves: a video's still and a recording's cover belong to the recording.
+    # Ready ones a part holds itself: a video's still and a recording's cover belong to the recording.
     def files = StoredFile.where(state: "ready", kind: KINDS, parent_id: nil, holder_type: MemoryResource.polymorphic_name)
 
-    def words_with_files = words.where(files.where("stored_files.holder_id = memory_resources.id").arel.exists)
+    def parts_with_files = not_photos.where(files.where("stored_files.holder_id = memory_resources.id").arel.exists)
 
     def files_on(page)
-      held = files.where(holder_id: words.where(memory_id: page.map(&:id)).select(:id)).order(:id).to_a
+      held = files.where(holder_id: not_photos.where(memory_id: page.map(&:id)).select(:id)).order(:id).to_a
       return {} if held.empty?
 
       parts = MemoryResource.visible_to(@viewer).where(id: held.map(&:holder_id).uniq).with_rich_text_words.index_by(&:id)
