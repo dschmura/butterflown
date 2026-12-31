@@ -10,11 +10,13 @@
 <%= form_with model: reflecting, url: workspace_memory_reflection_path(workspace, memory),
       method: reflecting.persisted? ? :patch : :post, scope: :reflection, multipart: true,
       id: "reflection-draft-form",
-      data: { controller: "memory-form form-draft", form_draft_storage_value: "session", form_draft_key_value: draft_key,
-              action: "turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd",
+      data: { controller: "part-placing memory-form form-draft", form_draft_storage_value: "session", form_draft_key_value: draft_key,
+              part_placing_words_value: t("workspaces.memories.form.placing"),
+              action: "memory-form:changed@window->part-placing#follow lexxy:initialize->part-placing#follow lexxy:change->part-placing#follow change->part-placing#renamed change->part-placing#follow turbo:morph@document->memory-form#setUp submit->memory-form#checkDescriptions change->memory-form#audienceChanged input->form-draft#save change->form-draft#save lexxy:change->form-draft#save turbo:submit-end->form-draft#submitEnd",
               memory_form_limit_value: Memory::Composing::PHOTOS_AT_A_TIME,
               memory_form_words_value: t("workspaces.memories.form.photos_picked"), memory_form_max_bytes_value: MemoryResource::Photo::MAX_BYTES },
       class: "group/form space-y-12 [&_[data-slot=description]]:text-base [&_[data-slot=description]]:leading-relaxed" do |f| %>
+  <%= render "workspaces/memories/placing" %>
   <%= render "shared/form_draft_notice" %>
   <%= render UI::ErrorSummaryComponent.new(items: memory_form_errors(reflecting, indexed_parts, [], scope: "reflection")) %>
 
