@@ -31,7 +31,7 @@ RSpec.describe "Your memories", type: :request, community_members: true do
     expect(rows(:shared)).to eq([ shared.id ])
     expect(section(:drafts).text).to include("Lakeside School", "Hillcrest Camp")
     expect(response.body).not_to include("Someone else", "Shared with me by name.", "Deleted.")
-    expect(section(:drafts).at_css("a[href='#{edit_workspace_memory_path(lakeside_school, draft)}']")).to be_present
+    expect(section(:drafts).at_css("a[href='#{edit_workspace_memory_path(lakeside_school, draft)}']").text.squish).to match(/\AKeep writing .+A draft at Lakeside/)
     expect(section(:shared).at_css("a[href='#{workspace_memory_path(lakeside_school, shared)}']")).to be_present
   end
 
@@ -56,7 +56,7 @@ RSpec.describe "Your memories", type: :request, community_members: true do
 
     card = section(:shared).at_css("[data-memory-card='#{memory.id}']")
     expect(card.at_css("[data-memory-when-where]").text).to include("1984")
-    expect(card.at_css("a[href='#{edit_workspace_memory_path(community, memory)}']").text.squish).to include("The regatta")
+    expect(card.css("a").map { it["href"] }).to eq([ workspace_memory_path(community, memory) ])
   end
 
   it "names the community on a card only for someone in more than one" do

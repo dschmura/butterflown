@@ -34,12 +34,14 @@
               <% community = entry.memory.workspace %>
               <% footer = capture do %>
                 <% if @several_communities %><p class="text-sm font-medium text-text-body" data-memory-community><%= community.name %></p><% end %>
-                <%= link_to edit_workspace_memory_path(community, entry.memory), class: quiet_link_classes(flush: true) do %>
-                  <% title = entry.description&.title unless entry.warning %>
-                  <span><%= t(".change") %><span class="sr-only"> <%= title || credit_label(entry.memory.credit) %><%= memory_card_context(entry, title: title, added: true) %></span></span>
+                <% if section == :drafts %>
+                  <%= link_to edit_workspace_memory_path(community, entry.memory), class: quiet_link_classes(flush: true) do %>
+                    <% title = entry.description&.title unless entry.warning %>
+                    <span><%= t(".keep_writing") %><span class="sr-only"> <%= title || credit_label(entry.memory.credit) %><%= memory_card_context(entry, title: title, added: true) %></span></span>
+                  <% end %>
                 <% end %>
               <% end %>
-              <li data-home-memory="<%= entry.memory.id %>"><%= render "workspaces/memories/card", entry: entry, workspace: community, footer: footer %></li>
+              <li data-home-memory="<%= entry.memory.id %>"><%= render "workspaces/memories/card", entry: entry, workspace: community, footer: footer.presence %></li>
             <% end %>
           </ol>
         <% end %>
