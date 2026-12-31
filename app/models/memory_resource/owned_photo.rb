@@ -14,6 +14,7 @@ class MemoryResource < ApplicationRecord
       belongs_to :owned_photo, class_name: "::Photo", foreign_key: :photo_id, optional: true, inverse_of: :parts
       # It stays theirs once off the memory, so one without a record yet gets it first.
       before_destroy :match_owned_photo, if: -> { kind_photo? && photo_id.nil? }
+      after_rollback -> { self.photo_id = nil }, on: :create, if: -> { @photo_made }
       after_destroy :let_go_of_a_deleted_accounts_photo, if: :photo_id
     end
 
@@ -58,8 +59,14 @@ class MemoryResource < ApplicationRecord
       own.hold!(image: photo.blob, image_original: photo_original.blob) if new_files
       hold_the_files_of(own) if chosen
       own.reword_other_uses(except: self) if reworded
-      photo_id.nil? ? update_columns(photo_id: own.id) : catch_up_with(own)
+      photo_id.nil? ? name_the_photo_made(own) : catch_up_with(own)
       association(:owned_photo).reset
+    end
+
+    # Undone with its save, it is no photo of theirs to choose, and the form asks for the file again.
+    def name_the_photo_made(own)
+      update_columns(photo_id: own.id)
+      @photo_made = true
     end
 
     # Words changed elsewhere while this one couldn't be.
