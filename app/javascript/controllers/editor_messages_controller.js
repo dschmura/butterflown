@@ -61,11 +61,12 @@ export default class extends Controller {
     if (!message && (!video || this.measured.has(file))) return
 
     event.preventDefault()
-    if (video) this.#measure(file, message, event.target)
+    if (video) event.detail.reading = this.#measure(file, message, event.target)
     else this.#show(message, this.batchOf.get(file))
   }
 
   // The editor asks for an answer at once and a length takes a moment, so a video that may come in is handed back to it.
+  // `reading` in the event's detail settles once it has been, or has been refused.
   async #measure(file, tooLarge, editor) {
     const seconds = await lengthOf(file)
     if (!this.element.isConnected) return

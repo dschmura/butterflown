@@ -35,24 +35,43 @@ export default class extends Controller {
   }
 
   offer(file) {
-    if (this.tell("lexxy:file-accept", { file })) this.add(file)
+    const asked = { file }
+    if (this.tell("lexxy:file-accept", asked)) this.add(file)
+    else if (asked.reading) this.hold(file, asked.reading)
+  }
+
+  // A video has its place while its length is read, which it loses if it is refused.
+  async hold(file, reading) {
+    const block = this.start(file)
+    this.held = (this.held ?? new Map()).set(file, block)
+    await reading
+    if (this.held.delete(file) && block.isConnected) this.letGo(block)
   }
 
   add(file) {
+    const block = this.held?.get(file) ?? this.start(file)
+    this.held?.delete(file)
+    if (block.isConnected) this.send(file, block)
+  }
+
+  start(file) {
     const block = this.place(file)
     const adding = block.querySelector("[data-file-adding]")
     adding.hidden = false
     this.uploading = (this.uploading ?? new Set()).add(block)
     this.say(`${file.name}: ${adding.textContent.trim()}`)
+    return block
+  }
 
+  send(file, block) {
+    const adding = block.querySelector("[data-file-adding]")
     const progress = { directUploadWillStoreFileWithXHR: ({ upload }) => {
       upload.addEventListener("progress", ({ loaded, total }) => { adding.querySelector("progress").value = loaded / total })
     } }
     new DirectUpload(file, this.urlValue, progress).create((error, uploaded) => {
-      this.uploading.delete(block)
       if (!block.isConnected) return
 
-      if (error) this.takeOff(block)
+      if (error) this.letGo(block)
       else this.keep(block, uploaded)
       this.tell("lexxy:upload-end", { file, error: error ? String(error) : null })
     })
@@ -86,12 +105,19 @@ export default class extends Controller {
 
   // What the words of a memory hold for a file.
   keep(block, { attachable_sgid, content_type }) {
+    this.uploading.delete(block)
     const node = document.createElement("action-text-attachment")
     node.setAttribute("sgid", attachable_sgid)
     node.setAttribute("content-type", content_type)
     this.write(block, node)
     this.stopWaiting(block)
     this.say(this.wordsValue.added.replace("%{name}", () => this.nameOf(block)))
+  }
+
+  letGo(block) {
+    this.uploading.delete(block)
+    this.stopWaiting(block)
+    this.takeOff(block)
   }
 
   // Whoever pressed Save too soon was brought here: on to the next one still being added, or back to what they pressed.

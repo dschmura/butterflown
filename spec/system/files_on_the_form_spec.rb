@@ -150,4 +150,36 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
 
     expect(page).to have_button(form_text("audience_line.save_only_me"), focused: true, wait: 10)
   end
+
+  it "shows a video while its length is read, holds the save until it is in, and lets it be taken off" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script("Object.defineProperty(HTMLMediaElement.prototype, 'src', { set() {}, configurable: true })")
+
+    pick_photos clip("dock.webm"), clip("pier.webm")
+
+    expect(page).to have_css("[data-file-adding]", count: 2, wait: 1)
+    within(find("[data-memory-file]", text: "pier.webm")) { click_button form_text("remove_file") }
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_css("[data-file-adding]:focus", wait: 1)
+    expect(page).to have_button(form_text("audience_line.save_only_me"), focused: true, wait: 15)
+    expect(page).to have_css("[data-memory-file]", count: 1, text: "dock.webm")
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.sole.resources.sole).to be_kind_file
+  end
+
+  it "takes a video's place away again when it is too long, and says why" do
+    community = lakeside
+    community.update!(file_limits: { "video" => { "seconds" => 1 } })
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    pick_photos clip("concert.webm")
+
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
+    expect(page).to have_no_css("[data-memory-file]")
+  end
 end
