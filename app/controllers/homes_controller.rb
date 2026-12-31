@@ -1,6 +1,10 @@
 # Your memories: the signed-in home outside any community, with the person's own drafts and memories in
 # every community they belong to, read through Memory.visible_to. See /docs/developer/screens.
 class HomesController < ApplicationController
+  include KeepsCommunityInReach
+
+  before_action :keep_community_in_reach
+
   def show
     mine = Memory.visible_to(Current.user).where(author: Current.user)
       .includes(:workspace).order(created_at: :desc, id: :desc)
