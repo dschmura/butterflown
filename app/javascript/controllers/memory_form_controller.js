@@ -5,7 +5,7 @@ const stem = (name) => name.replace(/\.[^.]+$/, "")
 // The memory form's small helps: warning preview, several photos picked at once, and their descriptions asked for
 // while the browser still has the files. Without script one photo is added each save. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "photosItem", "addPhotos", "picker", "chooseOwn", "picked", "description"]
+  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "addPhotos", "picker", "chooseOwn", "picked", "description"]
   static values = { limit: Number, maxBytes: Number, words: Object }
 
   connect() {
@@ -45,7 +45,7 @@ export default class extends Controller {
   // ---------- photos ----------
 
   choosePhotos() {
-    if (!this.full) this.pickerTarget.click()
+    this.pickerTarget.click()
   }
 
   photosPicked(event) {
@@ -332,7 +332,6 @@ export default class extends Controller {
 
   refresh() {
     this.addPhotosTargets.forEach((button) => { button.disabled = this.full })
-    this.photosItemTarget.setAttribute("aria-disabled", String(this.full))
     this.photoSectionTarget.hidden = !this.element.querySelector("[data-memory-photo], [data-memory-new-photo]")
     this.descriptionTargets.forEach((description) => {
       this.descriptionField(description).setAttribute("aria-required", String(this.sharing && this.needsDescribing(description)))
