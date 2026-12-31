@@ -102,8 +102,12 @@ module WritesRichTextFiles
       fragment.find_all("#{ActionText::Attachment.tag_name}[content]").each do |node|
         node.remove unless SignedGlobalID.parse(node["sgid"], for: ActionText::Attachable::LOCATOR_NAME)
       end
+      fragment.find_all(ActionText::Attachment.tag_name).each { |node| node.remove if model_id(node["sgid"], MemoryResource) } unless places_parts?
     end
   end
+
+  # Whether a photo or file of a memory may stand in the text. Only in that memory's own words.
+  def places_parts? = false
 
   def refuse_waiting(kind) = errors.add(written_field, :"#{kind}s_waiting", count: StoredFile::WAITING_LIMITS.fetch(kind))
 
