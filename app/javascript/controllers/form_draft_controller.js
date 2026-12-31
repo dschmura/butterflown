@@ -41,11 +41,20 @@ export function serializeForm(form) {
   const data = {}
   for (const name of descendantNames) {
     if (skipped.has(name)) continue
-    const values = formData.getAll(name).filter((v) => typeof v === "string")
+    const values = formData.getAll(name).filter((v) => typeof v === "string").map(withoutPictures)
     if (values.length === 0) continue
     data[name] = values.length > 1 ? values : values[0]
   }
   return data
+}
+
+// What the writing places is kept by its place alone, never as the picture drawn there: the form draws it again.
+function withoutPictures(value) {
+  if (!value.includes("<action-text-attachment") || !value.includes("data:image/")) return value
+
+  const { body } = new DOMParser().parseFromString(value, "text/html")
+  body.querySelectorAll("action-text-attachment[content*='data:image/']").forEach((node) => node.setAttribute("content", "…"))
+  return body.innerHTML
 }
 
 // Whether every field marked data-form-draft-content is blank, so a draft would recover nothing.
