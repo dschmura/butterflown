@@ -105,6 +105,12 @@ class User < ApplicationRecord
     authentications.where.not(verified_at: nil).exists?
   end
 
+  # The community they opened last, of those they can use now; a personal workspace is none. Nil without one.
+  def last_community
+    active_memberships.where(joining_step: nil).joins(:workspace).merge(Workspace.kept.not_suspended.where(personal: false))
+      .order(Arel.sql("memberships.last_accessed_at DESC NULLS LAST, memberships.id")).first&.workspace
+  end
+
   def identity
     UserIdentity.new(self)
   end

@@ -85,7 +85,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(ruler).to be_empty
     expect(undated_offered).to eq("No date, 1 memory")
     expect(shown(community, year: "1987")).to be_empty
-    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year"))
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1987))
   end
 
   it "leaves out what the viewer can't see and authors they blocked, from the counts too" do
@@ -110,7 +110,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     neighbours = ->(year) { shown(community, year: year); parsed_page.css("nav[aria-label='#{I18n.t("workspaces.timelines.show.neighbours_label")}'] a > span:not([aria-hidden])").map { it.text.strip } }
 
     expect(neighbours.call("1984")).to eq([ "Later: 1987" ])
-    expect(parsed_page.at_css("h2#timeline-year-heading + nav")).to be_present
+    expect(parsed_page.at_css("h2#timeline-year-heading + div > nav")).to be_present
     expect(neighbours.call("1990")).to eq([ "Earlier: 1987", "Later: 1995" ])
     expect(neighbours.call("undated")).to eq([ "Earlier: 1995" ])
   end
@@ -220,7 +220,7 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(shown(community, year: "1987")).to eq(all.first(20).map(&:id))
     expect(shown(community, year: "1987", page: 2)).to eq([ all.last.id ])
     expect(shown(community, year: "1987", page: 3)).to be_empty
-    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.none_in_year"))
+    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1987))
     expect(parsed_page.css("a[href='#{address(community, 1987)}']").map { it.text.strip }).to include(I18n.t("workspaces.timelines.show.first_page"))
   end
 
@@ -234,6 +234,35 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
 
     expect(shown(community, year: "1980s")).to eq([ memory.id ])
     expect(shown(community, year: [ "1995" ])).to eq([ memory.id ])
+  end
+
+  it "offers to add a memory from the year shown, one with nothing in it too, but not from one to come" do
+    community = lakeside
+    happened(community, member_in(community), "1987")
+    sign_in(member_in(community))
+    offered = lambda do |year|
+      shown(community, year: year)
+      parsed_page.css("[data-timeline-year] a[href^='#{new_workspace_memory_path(community)}']").map { [ it.text.strip, it["href"] ] }
+    end
+    link = ->(year) { [ I18n.t("workspaces.timelines.show.add_from", year: year), new_workspace_memory_path(community, year: year) ] }
+
+    expect(offered.call(1987)).to eq([ link.call(1987) ])
+    expect(offered.call(1994)).to eq([ link.call(1994) ])
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1994))
+    expect(offered.call(Date.current.year + 1)).to be_empty
+    expect(offered.call("undated")).to be_empty
+  end
+
+  it "doesn't offer it where nothing new can be shared" do
+    community = lakeside
+    happened(community, member_in(community), "1987")
+    sign_in(member_in(community))
+    community.archive!
+
+    shown(community, year: "1994")
+
+    expect(response.body).to include(I18n.t("workspaces.timelines.show.none_in_year", year: 1994))
+    expect(response.body).not_to include(I18n.t("workspaces.timelines.show.add_from", year: 1994))
   end
 
   it "is found from the feed, and closed to anyone outside the community" do
