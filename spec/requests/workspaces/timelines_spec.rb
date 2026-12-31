@@ -137,6 +137,26 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(parsed_page.css("[data-decade]").map { it.text.strip }).to eq(%w[1980s 1990s 2000s])
   end
 
+  it "stands what only the viewer can see on top of a year's bar, hollow, and says how many" do
+    community = lakeside
+    author = member_in(community)
+    2.times { happened(community, author, "1987") }
+    %w[1987 1995].each { private_memory(community, author).update!(happened: it) }
+    bars = -> { parsed_page.css("[data-timeline-ruler] [data-year]:has(svg)").to_h { |year| [ year["title"], year.css("svg").map { [ it.key?("data-only-you"), it["height"] ] } ] } }
+    sign_in(author)
+
+    shown(community, year: "1987")
+
+    expect(bars.call).to eq("1987, 3 memories, 1 only you can see" => [ [ true, "16" ], [ false, "32" ] ],
+                            "1995, 1 memory, 1 only you can see" => [ [ true, "16" ] ])
+    expect(parsed_page.at_css("[role='slider']")["aria-valuetext"]).to eq("1987, 3 memories, 1 only you can see")
+
+    sign_in(member_in(community))
+    shown(community, year: "1987")
+
+    expect(bars.call).to eq("1987, 2 memories" => [ [ false, "32" ] ])
+  end
+
   it "shows twenty years at least, and skips the middle of a gap longer than a lifetime" do
     travel_to Time.zone.local(2026, 6, 1)
     community = lakeside

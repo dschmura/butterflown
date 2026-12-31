@@ -14,6 +14,9 @@ class Memory
     # Each year with something in it, the earliest first, and how many memories that is.
     def years = @years ||= memories.happening_in(1000.., viewer: @viewer).group(:happened_year).order(:happened_year).count
 
+    # How many of each year's only the viewer can see.
+    def unshared = @unshared ||= memories.happening_in(1000.., viewer: @viewer).where(visibility: "only_me").group(:happened_year).count
+
     # The years a ruler of them shows, the empty ones too: from a little before the first, to now. Of a gap longer
     # than any lifetime here, which is most likely a mistyped year, only the ends.
     def drawn_years

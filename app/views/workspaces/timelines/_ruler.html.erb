@@ -1,10 +1,14 @@
 <%# locals: (workspace:, timeline:, year:) -%>
-<%# Every year side by side, the empty ones too, with a bar over those with memories. One control, worked like a slider
-    (year_ruler_controller.js): press a year, or choose one with the arrow keys and press Enter. -%>
+<%# Every year side by side, the empty ones too, with a bar over those with memories, hollow for what only the viewer can
+    see. One control, worked like a slider (year_ruler_controller.js): press a year, or choose one and press Enter. -%>
 <% drawn_years = timeline.drawn_years %>
+<% words = drawn_years.index_with do |at|
+     unshared = timeline.unshared[at]
+     [ timeline_year_words(at, timeline.years[at]), (t("workspaces.timelines.show.only_you", number: unshared) if unshared) ].compact.join(", ")
+   end %>
 <% at_year = drawn_years.include?(year) ? year : drawn_years.last %>
 <%= tag.div class: "-mx-4 overflow-x-auto rounded-md px-4 py-1 focus-ring focus-visible:-outline-offset-2! noscript:pointer-events-none", dir: "ltr", role: "slider", tabindex: "0",
-      aria: { label: t("workspaces.timelines.show.ruler_label"), valuemin: drawn_years.first, valuemax: drawn_years.last, valuenow: at_year, valuetext: timeline_year_words(at_year, timeline.years[at_year]) },
+      aria: { label: t("workspaces.timelines.show.ruler_label"), valuemin: drawn_years.first, valuemax: drawn_years.last, valuenow: at_year, valuetext: words[at_year] },
       data: { timeline_ruler: "", controller: "chosen-in-view year-ruler", action: "click->year-ruler#go keydown->year-ruler#key blur->year-ruler#leave" } do %>
   <ul class="flex">
     <% drawn = drawn_years.chunk_while { |year, next_year| next_year == year + 1 && next_year % 10 != 0 }.to_a %>
@@ -16,13 +20,19 @@
         <ul class="flex flex-1">
           <% years.each do |at| %>
             <% count = timeline.years[at] %>
+            <% unshared = timeline.unshared.fetch(at, 0) %>
             <%= tag.li class: "group/year flex min-w-6 flex-1 cursor-pointer flex-col items-center justify-end rounded-sm pt-2 text-xs hover:bg-interactive-subtle data-chosen:bg-interactive-subtle data-chosen:outline-2 data-chosen:-outline-offset-2 data-chosen:outline-interactive max-sm:min-w-11 pointer-coarse:min-w-11",
-                  title: timeline_year_words(at, count), "aria-current": ("page" if at == year), data: { year: at, path: timeline_path_to(workspace, at) } do %>
+                  title: words[at], "aria-current": ("page" if at == year), data: { year: at, path: timeline_path_to(workspace, at) } do %>
               <% if count %>
                 <span class="text-text-body"><%= count %></span>
-                <svg width="60%" height="<%= timeline_bar_height(timeline, count) %>" class="max-w-6 forced-color-adjust-none">
-                  <rect width="100%" height="100%" class="fill-text-muted/70 group-hover/year:fill-interactive group-aria-[current]/year:fill-interactive forced-colors:fill-[CanvasText] forced-colors:group-aria-[current]/year:fill-[Highlight]"></rect>
-                </svg>
+                <% if unshared.positive? %>
+                  <svg width="60%" height="<%= timeline_bar_height(timeline, unshared) %>" class="max-w-6 border-2 border-text-muted group-hover/year:border-interactive group-aria-[current]/year:border-interactive forced-color-adjust-none forced-colors:border-[CanvasText] forced-colors:group-aria-[current]/year:border-[Highlight]" data-only-you></svg>
+                <% end %>
+                <% if count > unshared %>
+                  <svg width="60%" height="<%= timeline_bar_height(timeline, count - unshared) %>" class="max-w-6 forced-color-adjust-none">
+                    <rect width="100%" height="100%" class="fill-text-muted/70 group-hover/year:fill-interactive group-aria-[current]/year:fill-interactive forced-colors:fill-[CanvasText] forced-colors:group-aria-[current]/year:fill-[Highlight]"></rect>
+                  </svg>
+                <% end %>
               <% else %>
                 <span class="h-2 border-l border-border-strong"></span>
               <% end %>
