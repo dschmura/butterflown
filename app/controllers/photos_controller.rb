@@ -2,6 +2,9 @@
 # else's is not found, like one that doesn't exist. See /docs/developer/memories.
 class PhotosController < ApplicationController
   include SendsPhotos
+  include KeepsCommunityInReach
+
+  before_action :keep_community_in_reach, only: %i[index create]
 
   # It sets no-store for HTML only; an image sets its own headers.
   skip_after_action :prevent_authenticated_html_caching, only: :show

@@ -35,15 +35,17 @@ module WorkspaceScoped
     redirect_to workspaces_path, alert: t("workspaces.not_found")
   end
 
-  # At most one stamp per TOUCH_WINDOW (#171); a failed touch is reported, never raised.
+  # At most one stamp per TOUCH_WINDOW (#171), unless they have been in another community since: the latest stamp
+  # is where they were last (User#last_community). A failed touch is reported, never raised.
   TOUCH_WINDOW = 5.minutes
 
   def touch_membership_last_accessed
     return unless Current.user && Current.workspace
 
+    latest = Current.user.memberships.select("MAX(last_accessed_at)")
     Membership
       .where(user_id: Current.user.id, workspace_id: Current.workspace.id, discarded_at: nil)
-      .where("last_accessed_at IS NULL OR last_accessed_at < ?", TOUCH_WINDOW.ago)
+      .where("last_accessed_at IS NULL OR last_accessed_at < ? OR last_accessed_at < (?)", TOUCH_WINDOW.ago, latest)
       .update_all(last_accessed_at: Time.current)
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { touch_membership_for_user: Current.user&.id })
