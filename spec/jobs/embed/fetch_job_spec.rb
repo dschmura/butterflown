@@ -50,6 +50,17 @@ RSpec.describe Embed::FetchJob do
     end
   end
 
+  it "goes without a thumbnail its workspace has no room for, keeping the title" do
+    embed = waiting_embed
+    answers(embed, title: "A talk", thumbnail_url: "https://i.ytimg.com/x.jpg")
+    thumbnail_at("https://i.ytimg.com/x.jpg")
+    allow(StoredFiles.config).to receive(:workspace_storage).and_return(1)
+
+    described_class.perform_now(embed)
+
+    expect(embed.reload).to have_attributes(title: "A talk", state: "ready", thumbnail_file: nil)
+  end
+
   it "keeps the title it had when the provider no longer offers it" do
     embed = create(:embed, title: "A talk")
     answers(embed, status: 404)

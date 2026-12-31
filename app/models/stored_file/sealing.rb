@@ -36,6 +36,8 @@ class StoredFile < ApplicationRecord
       received = nil
       with_lock do
         raise NotAwaitingUpload, "stored file #{id} is #{state}, or has its upload" unless awaiting_upload?
+        # Asked again here: many files can be declared while there is room for one.
+        workspace&.check_storage_room!(io.size)
 
         attach_sealed!(sealed, blob, key_fingerprint)
         received = upload.blob

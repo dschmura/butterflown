@@ -1,0 +1,7 @@
+<div data-test="gallery">
+  <%= render(UI::GalleryComponent.new(cols: 3)) do |g| %>
+    <% g.with_image(src: PreviewSupport.placeholder_image_uri(600, 600, "Forest canopy"), alt: "Forest canopy", caption: "Forest canopy") %>
+    <% g.with_image(src: PreviewSupport.placeholder_image_uri(600, 600, "City street"), alt: "City street", caption: "Downtown") %>
+    <% g.with_image(src: PreviewSupport.placeholder_image_uri(600, 600, "Mountain lake"), alt: "Mountain lake", caption: "Mountain lake") %>
+  <% end %>
+</div>

@@ -379,4 +379,35 @@ RSpec.describe "Uploading into a file slot", type: :request do
     expect(flash[:alert]).to eq(I18n.t("direct_uploads.rate_limited"))
     expect(Rails.cache).to have_received(:increment).with(StoredFile::NewFileBudget.key_for(user), 1, anything)
   end
+
+  describe "when the workspace has no room left" do
+    def leave_no_room = allow(StoredFiles.config).to receive(:workspace_storage).and_return(1)
+
+    it "refuses the file, says why, and keeps the one already there" do
+      workspace = create(:workspace)
+      sign_in_as_owner_of(workspace)
+      holder = TestHolder.create!(workspace:)
+      current = holder.replace_picture!(upload: StringIO.new(fixture_bytes("gps.jpg")), uploader: create(:user))
+      leave_no_room
+
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("alpha.png"), "image/png") }, headers: back
+
+      expect(response).to redirect_to("http://www.example.com/somewhere")
+      expect(flash[:alert]).to eq(I18n.t("stored_files.storage_full"))
+      expect(holder.stored_files.reload).to contain_exactly(current)
+    end
+
+    it "says a file is too large for its slot before saying there is no room" do
+      workspace = create(:workspace)
+      sign_in_as_owner_of(workspace)
+      holder = TestHolder.create!(workspace:)
+      allow(StoredFiles.config.image).to receive(:[]).and_call_original
+      allow(StoredFiles.config.image).to receive(:[]).with(:size).and_return(10)
+      leave_no_room
+
+      post slot_path(workspace, holder, "picture"), params: { file: upload(fixture_bytes("alpha.png"), "image/png") }, headers: back
+
+      expect(flash[:alert]).to include("smaller than")
+    end
+  end
 end

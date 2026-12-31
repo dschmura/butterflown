@@ -86,6 +86,12 @@ production:
     # Readers get a 404 for an old PDF or recording until it is re-homed, and a media cell may start long after the deploy.
     schedule: every day at 1am
 
+  purge_deleted_records:
+    class: PurgeDeletedRecordsJob
+    queue: low
+    # Hours after the 2am backup, so the last one taken still holds what goes. DELETED_RETENTION_DAYS says when.
+    schedule: every day at 6am
+
   expired_sessions_sweep:
     class: ExpiredSessionsSweepJob
     queue: low

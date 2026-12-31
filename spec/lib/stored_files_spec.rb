@@ -32,4 +32,34 @@ RSpec.describe StoredFiles do
   it "reads the sweep's grace period as a duration" do
     expect(described_class.config.sweep_after).to be_a(ActiveSupport::Duration).and be_positive
   end
+
+  describe ".app_room_for?" do
+    def limit_app(bytes) = allow(described_class.config).to receive(:app_storage).and_return(bytes)
+
+    def keep(bytes) = ActiveStorage::Blob.create_before_direct_upload!(filename: "kept", byte_size: bytes, checksum: "unread")
+
+    it "has room up to the limit, counting every file the app keeps, and not a byte past it" do
+      keep(60)
+      limit_app(100)
+
+      expect([ described_class.app_room_for?(40), described_class.app_room_for?(41) ]).to eq([ true, false ])
+    end
+
+    it "has room for anything as shipped" do
+      expect(described_class.app_room_for?(1.petabyte)).to be(true)
+    end
+
+    it "reports a full app to its operator once a day, not at each refusal" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      allow(Rails.error).to receive(:report)
+      limit_app(1)
+
+      3.times { described_class.app_room_for?(2) }
+      refusal = an_instance_of(described_class::AppStorageFull).and(have_attributes(message: "no room for 2 bytes: 0 of app_storage's 1 are used"))
+      expect(Rails.error).to have_received(:report).with(refusal, hash_including(handled: true)).once
+
+      travel_to(25.hours.from_now) { described_class.app_room_for?(2) }
+      expect(Rails.error).to have_received(:report).twice
+    end
+  end
 end

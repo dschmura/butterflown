@@ -206,7 +206,7 @@ en:
       subject: "%{workspace_name} is approaching its %{metric} limit"
       heading: "%{workspace_name} is approaching its %{metric} limit"
       greeting: "Hi %{name},"
-      body: "%{workspace_name} is using %{current} of %{limit} %{metric}. To avoid hitting the cap, consider upgrading your plan or reviewing existing %{metric}."
+      body: "%{workspace_name} is using %{current} of %{limit} %{metric}. At the limit, no more can be added. Review existing %{metric}, or raise the limit if you can."
       action: "Manage %{workspace} settings"
     password_locked:
       subject: "Password sign-in to your account is paused"

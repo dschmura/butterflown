@@ -34,7 +34,10 @@ export default class extends Controller {
     const gaveUp = frame.querySelector(":scope > .turbo-frame-error")
     const answered = frame.hasAttribute("complete")
     const gotNothing = gaveUp || (answered && holdsPlaceholder(frame))
-    this.#loaded = (answered || frame.getAttribute("refresh") === "morph") && !gotNothing
+    // Turbo empties a frame for an answer that is this page. A part may also have nothing to show,
+    // so ask again, now that this controller can tell which it is.
+    const unclear = answered && !frame.hasChildNodes()
+    this.#loaded = (answered || frame.getAttribute("refresh") === "morph") && !gotNothing && !unclear
     if (gotNothing) {
       gaveUp?.remove()
       this.#gotNothing()

@@ -1,10 +1,6 @@
 # frozen_string_literal: true
 
-# Fired by WorkspaceCapacitySweepJob when a workspace reaches >= 80% of its
-# `max_members` quota; recipients are the workspace owners; category `:billing`
-# (NOT security — DND suppresses these). Dedup is one notification per
-# (workspace, metric, day) — the sweep re-fires within a day, the metric seed
-# keeps members/projects alerts distinct.
+# Tells owners their workspace holds 80% of the members or the storage it may: once a day for each, never as a security alert.
 # See /docs/developer/notifications (Idempotency).
 class WorkspaceCapacityApproachingNotifier < ApplicationNotifier
   category :billing

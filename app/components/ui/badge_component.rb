@@ -11,8 +11,8 @@ module UI
            "aria-invalid:border-2 aria-invalid:border-danger " \
            "[&>svg]:pointer-events-none [&>svg]:size-3"
 
-    # All 10 cells are AAA-proven (soft/neutral by spec/system/ui/badge_component_spec.rb). Signals
-    # are tinted chips, never solid `bg-<level>`: those base tokens are text colors.
+    # The proven [variant, tone] pairs. Signals are tinted chips, never a solid `bg-<level>`:
+    # those base tokens are text colors.
     COMBOS = {
       [ :solid, :primary ] => "bg-interactive text-text-on-interactive [a&]:hover:bg-interactive-hover",
       [ :soft, :primary ] => "bg-interactive-subtle text-interactive [a&]:hover:bg-interactive-subtle",

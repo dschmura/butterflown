@@ -100,8 +100,14 @@ export default class extends Controller {
   uploaded(event) {
     const { file, error } = event.detail
     const batch = this.batchOf.get(file) ?? this.batch
-    if (error) this.#show(this.#format(this.messagesValue.upload_failed, { name: file.name }), batch)
+    if (error) this.#show(this.#format(this.#failure(error), { name: file.name }), batch)
     else this.#clearBefore(batch)
+  }
+
+  // Active Storage passes on the server's status, never its words.
+  #failure(error) {
+    const { storage_full, upload_failed } = this.messagesValue
+    return error.endsWith("Status: 507") ? storage_full : upload_failed
   }
 
   #joinDrop(file) {

@@ -22,6 +22,16 @@ RSpec.describe "Component playgrounds render", type: :system do
     expect(page).to have_text("Badge")
   end
 
+  it "alert playground takes its tone from params" do
+    visit "/rails/view_components/ui/alert_component/playground?tone=danger&title=Not+saved"
+    expect(page).to have_css("[role='alert']", text: "Not saved")
+  end
+
+  it "indicator playground takes its count from params" do
+    visit "/rails/view_components/ui/indicator_component/playground?count=7"
+    expect(page).to have_text("7")
+  end
+
   it "stepper playground renders" do
     visit_playground("stepper")
     expect(page).to have_css("ol[aria-label]", visible: :all)

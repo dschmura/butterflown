@@ -16,7 +16,7 @@ class Embed < ApplicationRecord
     private
 
     def keep_thumbnail(embed, bytes)
-      embed.replace_thumbnail!(upload: bytes, uploader: nil) if bytes
+      embed.replace_thumbnail!(upload: bytes, uploader: nil) if bytes && embed.workspace.storage_room_for?(bytes.size)
     rescue HoldsFiles::WrongKind, ActiveRecord::RecordInvalid => error
       Rails.error.report(error, handled: true, severity: :warning, context: { embed_id: embed.id }, source: "embed.thumbnail")
     end

@@ -45,6 +45,9 @@ module UI
     # the complete, copy-paste snippet shown in Lookbook's Source tab.
     def basic; end
 
+    # `size: :lg` gives a form or a details view more width.
+    def large; end
+
     # Edit-modal pattern: form fields inside a dialog using TailwindFormBuilder.
     # Renders spec/components/previews/ui/dialog_component_preview/with_form.html.erb
     def with_form; end

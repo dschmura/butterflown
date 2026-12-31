@@ -43,11 +43,8 @@ module UI
                     "[&_svg:not([class*='text-'])]:text-text-muted"
     # Place inside an ITEM as the last child to show a keyboard shortcut on the right.
     SHORTCUT      = "ml-auto text-xs tracking-widest text-text-muted"
-    # Horizontal rule between groups. An <hr>'s implicit role="separator" is an
-    # ILLEGAL child of role="listbox" (axe aria-required-children, critical) —
-    # the controller neutralizes any hr inside the list to role="presentation"
-    # at open, so caller markup can't break the listbox contract; give your hr
-    # role="presentation" anyway so the static render is honest too.
+    # Rule between groups: write <hr role="presentation">, since a listbox can't hold a separator.
+    # The controller sets that role on any <hr> without it.
     SEPARATOR     = "-mx-1 h-px bg-border"
 
     def initialize(size: :md, **html_attrs)

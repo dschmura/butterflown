@@ -21,11 +21,8 @@ module UI
       danger:  "bg-danger-surface border-danger-border text-danger [&>svg]:text-current *:data-[slot=alert-description]:text-danger"
     }.freeze
 
-    # Tone → severity glyph (Heroicons-style stroke paths, identical to the toaster's
-    # so an alert and a toast at the same level read the same): info circle, check
-    # circle, warning triangle, danger circle-x. Distinct shapes keep severity legible
-    # without relying on color alone (WCAG 1.4.1). `neutral` has no glyph — it isn't a
-    # signal level, and reusing another tone's shape would defeat the non-color cue.
+    # Heroicons-style paths, the same as the toaster's. Each shape is different, so severity
+    # never rests on color alone (WCAG 1.4.1).
     ICONS = {
       neutral: nil,
       info:    "M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",

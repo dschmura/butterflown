@@ -31,6 +31,8 @@ class RichTextUploadsController < DirectUploadsController
     return render json: { error: StoredFiles.media_unavailable_sentence(StoredFile.file_type_for(blob_args[:content_type])) }, status: :unprocessable_content if recording_without_cleaner?
 
     super
+  rescue Workspace::Storage::Full
+    render json: { error: t("stored_files.storage_full") }, status: :insufficient_storage
   rescue ActiveRecord::RecordInvalid => error
     raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
 
@@ -68,6 +70,7 @@ class RichTextUploadsController < DirectUploadsController
   def accepted_upload_json
     content_type = blob_args[:content_type]
     byte_size = blob_args[:byte_size].to_i
+    @holding_workspace.check_storage_room!(byte_size)
     stored_file = create_stored_file(StoredFile.kind_for(content_type))
     declared = StoredFile::DeclaredUpload.new(stored_file_id: stored_file.id, byte_size:, checksum: blob_args[:checksum])
     signed_id = stored_file.signed_id(purpose: :stored_file)

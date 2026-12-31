@@ -1,13 +1,16 @@
 module Discardable
   extend ActiveSupport::Concern
 
+  # What is inside a deleted parent is purged with it, so nothing comes back before its parent does.
+  class ParentDiscarded < StandardError; end
+
   included do
     scope :kept, -> { where(discarded_at: nil) }
     scope :discarded, -> { where.not(discarded_at: nil) }
   end
 
-  def discard!
-    update!(discarded_at: Time.current)
+  def discard!(at: Time.current)
+    update!(discarded_at: at)
   end
 
   def undiscard!

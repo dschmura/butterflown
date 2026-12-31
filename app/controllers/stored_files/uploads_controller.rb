@@ -12,6 +12,7 @@ module StoredFiles
     rescue_from StoredFile::Sealing::NotAwaitingUpload, with: -> { head :conflict }
     rescue_from StoredFile::DeclaredUpload::TooLarge, with: -> { head :content_too_large }
     rescue_from StoredFile::DeclaredUpload::Mismatched, with: -> { head :unprocessable_content }
+    rescue_from Workspace::Storage::Full, with: -> { head :insufficient_storage }
 
     def update
       declared = StoredFile::DeclaredUpload.from_token(params[:token]) or return not_found

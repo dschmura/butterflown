@@ -6,10 +6,8 @@ module UI
   # A native `<input type="number">` with AAA field styling and `aria-invalid` /
   # `aria-describedby` / `required` wiring baked in.
   #
-  # **Normally reached via `f.number_field`.** The `TailwindFormBuilder` renders this
-  # control together with its label, help text, error message, and full ARIA wiring.
-  # Use `ui :number_input` directly only when you need a bare control outside a managed
-  # form.
+  # **Not what `f.number_field` renders.** That is `ui :input` with `type: "number"`.
+  # Reach for `ui :number_input` when you build a field by hand outside a form.
   #
   # ## Use when
   # - You need a numeric entry (quantity, price, age) with `min` / `max` / `step`

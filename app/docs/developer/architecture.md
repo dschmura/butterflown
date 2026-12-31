@@ -108,6 +108,19 @@ A lifecycle cascade stays inside its parent's transaction. `Workspace#discard!` 
 
 **A fork moving to Postgres must revisit all of this.** The assumptions invert: `SELECT … FOR UPDATE` (`lock!`) becomes a real cross-connection lock — so the pre-flight lock-then-check patterns become what prevents the race — while the after-write re-checks *lose* their guarantee, because under `READ COMMITTED` concurrent transactions don't see each other's uncommitted rows and two racers can both pass an in-transaction `COUNT`. Carry each invariant with an explicit mechanism instead: row locks on the parent workspace, database constraints, or advisory locks. The batched sweeps remain harmless on Postgres, just no longer necessary for writer-lock latency.
 
+## Deletion
+
+Deleting a document, a project or a workspace stamps `discarded_at`, which hides it. `PurgeDeletedRecordsJob` runs daily and destroys those stamped more than 30 days ago, with their files. `DELETED_RETENTION_DAYS` in `config/deploy.yml` (under `env.clear`) changes the number, and `never` keeps them forever. A value it can't read also keeps them, and is reported each day.
+
+- **What can go.** Only a model that includes `Purgeable`: `Resource`, `Project` and `Workspace`. A removed member, an ended client access, a removed passkey and a former operator are also `Discardable`, and are never purged: those rows are how a person gets back in, or the record that they once could.
+- **What stops it.** A locked workspace is on hold, so nothing in it goes until it is unlocked; its time still counts, so what is overdue goes at the next run. The operations area doesn't list deleted workspaces, so lock one from a console: `Workspace.find(id).suspend!`. The workspace everyone signs up into is never purged. A record brought back is left alone, because it is read again inside the transaction that destroys it.
+- **Bringing one back.** In a console, before its time is up: `Project.find(id).undiscard!`. A workspace comes back with the projects deleted along with it. For one deleted before the upgrade, that is every deleted project it has, since their dates were reset together. A project in a deleted workspace, or a document in a deleted project, raises `Discardable::ParentDiscarded`: what is inside a deleted parent goes with it, so bring the parent back first.
+- **How it writes.** A project's documents are destroyed one at a time, each in its own transaction, then the project. One transaction for all of them would hold the database's only writer. If one record fails, it is reported and the rest carry on; it is tried again the next day.
+- **What is left.** The files' bytes go in the jobs Active Storage queues afterwards. A copy made into another document has its own original, so it stays. A document's activity rows stay in the operations area, but leave its project's and workspace's own feeds. Backups keep what they hold until they expire.
+- **The upgrade.** Records deleted before an app had this job have their `discarded_at` set to the moment of the upgrade, so they get the full time too.
+
+A table of your own that points at a project, a document or a workspace needs a `dependent:` rule on that model, or an `on_delete:` on its foreign key. Without one the database refuses the purge, and that record is reported every day. A model of your own joins by including `Purgeable`, defining `purge_held?`, and being added to `PurgeDeletedRecordsJob::MODELS`.
+
 ## Activity Tracking
 
 The `Trackable` concern auto-creates `ActivityLog` records via `after_commit` callbacks. Models opt in with `include Trackable`. Sensitive attributes (tokens, passwords) are stripped from metadata. Credential models do **not** include it — their events reach `ActivityLog` through the security-tier writer instead, on the stricter guarantee described below.

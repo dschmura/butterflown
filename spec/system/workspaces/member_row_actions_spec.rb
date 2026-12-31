@@ -62,6 +62,25 @@ RSpec.describe "Member row actions escape the members frame", type: :system do
     expect(member_membership.reload).not_to be_discarded
   end
 
+  # Measured, since text that runs off the dialog is still in the page (#2869).
+  it "keeps every word of Deactivate's question inside the dialog" do
+    owner_membership, member_membership = add_owner_and_member
+    sign_in_and_visit_members(owner_membership)
+
+    click_row_action(member_membership, I18n.t("workspaces.members.index.deactivate"))
+    expect(page).to have_css("dialog[open]")
+
+    space_left = page.evaluate_script(<<~JS)
+      (() => {
+        const dialog = document.querySelector("dialog[open]")
+        const words = document.createRange()
+        words.selectNodeContents(document.getElementById(dialog.getAttribute("aria-describedby")))
+        return dialog.getBoundingClientRect().right - words.getBoundingClientRect().right
+      })()
+    JS
+    expect(space_left).to be > 0
+  end
+
   it "shows the deactivated notice after Deactivate, on an accessible restored page" do
     owner_membership, member_membership = add_owner_and_member
     sign_in_and_visit_members(owner_membership)
