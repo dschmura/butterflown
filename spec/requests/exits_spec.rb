@@ -211,11 +211,30 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
     sign_in(ana)
 
     get exit_path(community)
-    listed = parsed_page.css("[data-exit-file]").map(&:text)
+    listed = parsed_page.css("[data-exit-file]").map { |file| file.at_css("p").text }
     get exit_download_path(community)
 
     expect(listed).to eq([ "A picture: The letter home", "File 2: A picture", "File 3: A picture" ])
     expect(parsed_page.css("article .meta").map(&:text)).to include(*listed)
+  end
+
+  it "gives them the original of each file they added, unless moderation has it hidden" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    shown, hidden = Array.new(2) { uploaded_into(community, by: ana) }
+    memory = community.post_memory(author: ana, resources: [ shown, hidden ].map { |file| { kind: "file", words: file_node(file) } }).tap(&:save!)
+    [ shown, hidden ].each { |file| finish_preparing(file) }
+    memory.resources.order(:id).last.update_columns(hidden_at: Time.current)
+    membership_of(ana, community).leave!
+    sign_in(ana)
+
+    get exit_path(community)
+    links = parsed_page.css("[data-exit-file]").map { |file| file.at_css("a")&.[]("href") }
+    get links.first
+
+    expect(links.last).to be_nil
+    expect(response).to have_http_status(:ok)
+    expect(response.body.b).to eq(fixture_bytes("gps.jpg").b)
   end
 
   it "downloads their own words from one community as a page to keep, never anyone else's" do
