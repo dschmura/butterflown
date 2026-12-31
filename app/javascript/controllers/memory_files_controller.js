@@ -100,6 +100,11 @@ export default class extends Controller {
     if (node) this.write(block, node)
   }
 
+  // Enter in any box among the photos and files would send the whole memory.
+  stay(event) {
+    if (!event.isComposing && event.target.matches("input[type=text]")) event.preventDefault()
+  }
+
   remove({ target }) {
     const button = target.closest("[data-file-remove]")
     if (!button) return
