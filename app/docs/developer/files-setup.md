@@ -108,7 +108,7 @@ Butterflown has video on. It needs the media cell: without one, production refus
 1. Set `video.enabled: true` in `config/stored_files.yml`.
 2. Deploy.
 
-The app cleans one video at a time, and a person can have two waiting. Read [Sizing the video queue](/docs/developer/files-video#sizing-the-video-queue) before you promise people a speed.
+The app cleans one video at a time, and a person can have ten waiting. Read [Sizing the video queue](/docs/developer/files-video#sizing-the-video-queue) before you promise people a speed.
 
 ## 8. Check it works
 

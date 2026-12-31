@@ -18,7 +18,6 @@ RSpec.describe "Videos in a saved document", type: :system do
     resource.resourceable.write([ video_node(ready, caption: "Ready clip"), video_node(failed) ].join, by: user, workspace: project.workspace)
     ready.reload.update!(state: "ready", details: { "duration" => 42 }, width: 64, height: 36)
     failed.reload.update!(state: "failed", failure: "not_cleaned")
-    # Only two videos may wait at once, so the third is made once the others are done.
     preparing = create(:stored_file, kind: "video", uploader: user, workspace: project.workspace)
     resource.resourceable.write([ video_node(ready, caption: "Ready clip"), video_node(preparing), video_node(failed) ].join, by: user, workspace: project.workspace)
     ready_stored_file(parent: ready, workspace: project.workspace, uploader: user, slot: "poster")
