@@ -4,5 +4,7 @@
     <div><%= part.words %></div>
   <% elsif part.kind_photo? %>
     <p class="meta"><%= t("exits.show.photo", description: photo_alt(part)) %></p>
+  <% else %>
+    <p class="meta"><%= file_name(part) %></p>
   <% end %>
 <% end %>
