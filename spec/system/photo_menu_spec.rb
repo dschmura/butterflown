@@ -103,6 +103,8 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(memory.resources.reload.select(&:kind_photo?).map(&:alt_text)).to eq([ "The dock", "The lake" ])
   end
 
+  def undo_replacing = "#{step_text("undo")} #{step_text("undo_replacing")}"
+
   def replace_photo(number, with:)
     from_the_menu_of(number, "replace")
     find("[data-photo-replacement]", visible: :all).set(with)
@@ -124,8 +126,10 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(page).to have_css("[data-cover] img[src^='blob:']")
     expect(photos_on_the_form).to eq([ "The pier", "The pier", "The dock", "The lake" ])
     expect(page).to have_css("[data-memory-new-photo] details[data-photo-own-caption][open]", visible: :all)
+    expect(page).to have_text("#{step_text("replaced_one")} #{step_text("removed_stay")}")
+    expect(page).to have_no_text(step_text("removed_one"))
     expect_aaa_in_both_themes
-    click_button undo_removing
+    click_button undo_replacing
     expect(page).to have_no_css("img[src^='blob:']")
     expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
     replace_photo(1, with: files("sharper.jpg").sole)
@@ -139,6 +143,29 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(photo).to have_attributes(cover: true, body: "Ours", taken_on: "Spring 1998", place: "The boathouse", share_details: true)
     expect(photo.owned_photo).not_to eq(replaced)
     expect(replaced.reload).to be_ready_to_serve
+  end
+
+  it "keeps both when a replaced photo is chosen again from Your photos, with one cover between them" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    photo_described(memory, "The pier").update!(cover: true)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    replace_photo(1, with: files("sharper.jpg").sole)
+    expect(page).to have_css("img[src^='blob:']", count: 1)
+
+    click_button form_text("add.own")
+    find("#photo-chooser").check "The pier"
+    find("#photo-chooser [data-photo-chooser-target='add']").click
+
+    expect(page).to have_css("[data-photo-face]", count: 2)
+    expect(page).to have_css("[data-photo-cover-mark]", count: 1)
+    expect(page).to have_css("[data-cover] img[src^='blob:']")
+    from_the_menu_of(2, "remove_one")
+    click_button undo_removing
+    expect(page).to have_css("[data-photo-face]", count: 2)
+    expect(page).to have_css("img[src^='blob:']", count: 1)
   end
 
   it "hands a replaced photo's tags and names to the one that ends up in its place" do

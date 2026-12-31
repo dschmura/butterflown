@@ -6,7 +6,7 @@ const TICKS_FROM = 4
 // The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
 // those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "asking"]
+  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "undoWhat", "asking"]
   static values = { words: Object }
 
   connect() {
@@ -263,12 +263,13 @@ export default class extends Controller {
 
   // The last one first.
   putBack() {
-    const removed = this.blocks.filter((photo) => photo.hidden)
-    const photo = this.takenOut?.findLast((other) => removed.includes(other)) ?? removed.at(-1)
+    const photo = this.lastOf(this.blocks.filter((other) => other.hidden))
     this.setRemoved(photo, false)
     const replacement = this.replacements?.get(photo)
     if (replacement) this.dispatch("replaced", { detail: { photo: replacement, added: photo } })
     replacement?.remove()
+    this.replacements?.delete(photo)
+    this.leaveOneCover(photo)
     this.dispatch("removed")
     this.changed()
     const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
@@ -276,16 +277,31 @@ export default class extends Controller {
     this.say(this.wordsValue.put_back)
   }
 
-  // Chosen again from Your photos, one taken out comes back as it was.
+  // Chosen again from Your photos, one taken out comes back as it was, beside any put in its place.
   bringBack({ detail: { photo } }) {
     this.setRemoved(photo, false)
+    this.replacements?.delete(photo)
+    this.leaveOneCover(photo)
     this.say(this.wordsValue.put_back)
+  }
+
+  // Another may have been made the cover meanwhile.
+  leaveOneCover(back) {
+    if (this.photos.some((photo) => photo !== back && this.isCover(photo))) this.coverOf(back).value = "0"
   }
 
   // One never saved isn't kept anywhere, so only the others are said to stay.
   removedWords(photos) {
-    const count = this.counted("removed", photos.length)
-    return photos.some((photo) => this.field(photo, "_destroy")) ? `${count} ${this.wordsValue.removed_stay}` : count
+    const replaced = photos.filter((photo) => this.replacements?.has(photo))
+    const counts = [["removed", photos.length - replaced.length], ["replaced", replaced.length]]
+    const said = counts.filter(([, count]) => count > 0).map(([key, count]) => this.counted(key, count))
+    if (photos.some((photo) => this.field(photo, "_destroy"))) said.push(this.wordsValue.removed_stay)
+    return said.join(" ")
+  }
+
+  // The one Undo brings back: the last taken out.
+  lastOf(removed) {
+    return this.takenOut?.findLast((photo) => removed.includes(photo)) ?? removed.at(-1)
   }
 
   setRemoved(photo, removed) {
@@ -302,6 +318,7 @@ export default class extends Controller {
     const removed = this.blocks.filter((photo) => photo.hidden)
     this.removedTarget.hidden = removed.length === 0
     this.removedCountTarget.textContent = this.removedWords(removed)
+    this.undoWhatTarget.textContent = this.wordsValue[this.replacements?.has(this.lastOf(removed)) ? "undo_replacing" : "undo_what"]
   }
 
   // Script fills the fields silently, and a page that refreshes itself keeps only a form it knows was changed.
