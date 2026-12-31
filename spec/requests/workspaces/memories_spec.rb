@@ -453,6 +453,21 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(attributes.join(" ")).not_to match(/1998|1999|north field|chapel/)
     end
 
+    it "puts a shown date and place under a photo that stands large, as its contributor's form shows it" do
+      community = lakeside
+      author = member_in(community)
+      under = -> { Nokogiri::HTML(response.body).at_css("[data-memory-body]").css("[data-photo-when-where]").map { |line| line.text.strip } }
+      shown, kept = [ true, false ].map do |share|
+        memory_by(author, community: community, body: "Graduation.").tap { |memory| photo_on(memory, by: author, taken_on: "May 1999", place: "The chapel", share_details: share) }
+      end
+      sign_in(author)
+
+      get workspace_memory_path(community, shown)
+      expect(under.call).to eq([ "May 1999 · The chapel" ])
+      get workspace_memory_path(community, kept)
+      expect(under.call).to be_empty
+    end
+
     it "names a person mentioned on it once they approved, as the community credits them" do
       community = lakeside
       author = member_in(community)
