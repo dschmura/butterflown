@@ -103,7 +103,7 @@ module Workspaces
     def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 
     def resource_params
-      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words photo photo_id alt_text taken_on place share_details cover position _destroy])[:own_resources_attributes] || {}).to_h)
+      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: %i[id kind body words place_key photo photo_id alt_text taken_on place share_details cover position _destroy])[:own_resources_attributes] || {}).to_h)
         .transform_values { |attrs| attrs["id"].present? ? attrs.except(*Memory::Composing::CHOSEN_ONCE) : attrs }
     end
 

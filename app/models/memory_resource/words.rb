@@ -7,6 +7,10 @@ class MemoryResource < ApplicationRecord
     included do
       include WrittenWords
 
+      # What the form calls a part it is adding, for the words to name.
+      attr_accessor :place_key
+      attr_reader :names_new_parts
+
       before_validation :take_plain_body_into_words, unless: :kind_photo?
       validate :words_hold_no_attachments, unless: :kind_photo?
       validate :words_present, if: -> { !kind_photo? && attachment_nodes.empty? }
@@ -16,6 +20,14 @@ class MemoryResource < ApplicationRecord
     class_methods do
       # Drawn for one placed in words and since removed: nothing.
       def to_missing_attachable_partial_path = "memory_resources/placed_elsewhere"
+
+      # Once what was sent with the words is saved, they name it as they do any other part.
+      def name_new_parts!(parts)
+        parts.select(&:names_new_parts).each do |written|
+          sent = parts.select { |part| part.place_key.present? && part.persisted? && part.contributor_id == written.contributor_id }
+          written.name_new_parts!(sent.index_by { |part| "#{WrittenWords::NEW_PART}#{part.place_key}" })
+        end
+      end
 
       # A form's parts, with body kept for photo captions only: written words come in as words.
       def captions_only(parts)
@@ -42,11 +54,26 @@ class MemoryResource < ApplicationRecord
       end
     end
 
-    # Each once: what the same person added to the same memory, and only in writing, since a file's words are the file.
+    # Each once: what the same person added to the same memory, or is adding now, and only in writing, since a file's
+    # words are the file.
     def markers_to_keep(markers)
-      ids = kind_written_reflection? ? markers.filter_map { |marker| part_named(marker) } : []
+      return [] unless kind_written_reflection?
+
+      ids = markers.filter_map { |marker| part_named(marker) }
       theirs = ids.any? ? MemoryResource.where(id: ids, memory_id: memory_id, contributor_id: contributor_id, kind: %w[photo file]).ids : []
-      markers.select { |marker| theirs.include?(part_named(marker)) }.uniq { |marker| part_named(marker) }
+      kept = markers.select { |marker| new_part?(marker) || theirs.include?(part_named(marker)) }.uniq { |marker| part_named(marker) || marker["sgid"] }
+      @names_new_parts = kept.any? { |marker| new_part?(marker) }
+      kept
+    end
+
+    # One that never came is dropped. Everything else was checked as the form was saved.
+    def name_new_parts!(sent)
+      fragment = Nokogiri::HTML5.fragment(words.body.to_html)
+      markers_in(fragment).select { |marker| new_part?(marker) }.each do |marker|
+        sent.key?(marker["sgid"]) ? marker["sgid"] = sent[marker["sgid"]].attachable_sgid : marker.remove
+      end
+      self.words = fragment.to_html
+      save!(validate: false)
     end
 
     # As a marker draws it anywhere but on its memory's own page: nothing.
@@ -55,6 +82,8 @@ class MemoryResource < ApplicationRecord
     def attachable_plain_text_representation(_caption = nil) = ""
 
     private
+
+    def new_part?(marker) = marker["sgid"].to_s.start_with?(WrittenWords::NEW_PART)
 
     def emptied?(block) = block.text.blank? && block.css(ActionText::Attachment.tag_name).none?
 
