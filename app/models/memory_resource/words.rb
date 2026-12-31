@@ -14,6 +14,9 @@ class MemoryResource < ApplicationRecord
     end
 
     class_methods do
+      # Drawn for one placed in words and since removed: nothing.
+      def to_missing_attachable_partial_path = "memory_resources/placed_elsewhere"
+
       # A form's parts, with body kept for photo captions only: written words come in as words.
       def captions_only(parts)
         parts.transform_values { |attrs| attrs.key?("words") || attrs["kind"] == "written_reflection" ? attrs.except("body") : attrs }
@@ -28,6 +31,17 @@ class MemoryResource < ApplicationRecord
     # The photos and files these words place, in their order: named by a marker, never held. See /docs/developer/memories.
     def placed_ids = attachment_nodes.select { |node| marker?(node) }.filter_map { |marker| part_named(marker) }
 
+    # The words cut after each block that places something, with the ids of what goes there: never inside a list or a paragraph.
+    def words_by_place
+      blocks = Nokogiri::HTML5.fragment(words.body&.to_html.to_s).children.to_a
+      blocks.slice_after { |block| markers_in(block).any? }.map do |run|
+        markers = run.flat_map { |block| markers_in(block) }
+        markers.each(&:remove)
+        run.pop if markers.any? && emptied?(run.last)
+        [ (ActionText::Content.new(run.map(&:to_html).join) if run.any?), markers.filter_map { |marker| part_named(marker) } ]
+      end
+    end
+
     # Each once: what the same person added to the same memory, and only in writing, since a file's words are the file.
     def markers_to_keep(markers)
       ids = kind_written_reflection? ? markers.filter_map { |marker| part_named(marker) } : []
@@ -41,6 +55,10 @@ class MemoryResource < ApplicationRecord
     def attachable_plain_text_representation(_caption = nil) = ""
 
     private
+
+    def emptied?(block) = block.text.blank? && block.css(ActionText::Attachment.tag_name).none?
+
+    def markers_in(block) = [ block, *block.css(ActionText::Attachment.tag_name) ].select { |node| node.element? && marker?(node) }
 
     def words_writer_id = contributor_id
 
