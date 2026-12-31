@@ -2,6 +2,7 @@
 <%# A draft keeps words, never photos or files: nothing in here goes into one. `files` are [ part, index ]. %>
 <%= tag.div class: "space-y-4", data: { **editor_messages_data(Current.workspace, asks: true), controller: "editor-messages memory-files",
       memory_files_url_value: workspace_word_uploads_url(Current.workspace),
+      memory_files_words_value: { added: t("workspaces.memories.form.file_added"), removed: t("workspaces.memories.form.file_removed") },
       action: "memory-form:files@window->memory-files#take lexxy:file-accept->editor-messages#refuse lexxy:upload-end->editor-messages#uploaded " \
               "input->memory-files#captioned keydown.enter->memory-files#stay click->memory-files#remove memory-files:changed->memory-form#refresh" } do %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
@@ -114,7 +115,7 @@
 </section>
 <p class="sr-only" role="status" data-memory-files-target="status"></p>
 <%# Outside the section, which steps aside while there is nothing in it. %>
-<div role="status" class="empty:hidden" data-editor-messages-target="status"></div>
+<div role="status" class="empty:m-0" data-editor-messages-target="status"></div>
 <template data-editor-messages-target="message">
   <%= render UI::AlertComponent.new(tone: :warning, description: " ", class: "mt-2") %>
 </template>
