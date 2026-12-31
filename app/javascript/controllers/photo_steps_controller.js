@@ -18,7 +18,7 @@ export default class extends Controller {
     this.showRemoved()
     this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
-    this.photos.forEach((photo) => this.offerSharing(photo))
+    this.photos.forEach((photo) => this.writeOut(photo))
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
 
@@ -392,11 +392,14 @@ export default class extends Controller {
 
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
-    const details = ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean)
-    photo.querySelector("[data-photo-meta]").textContent = details.join(" · ")
+    photo.querySelector("[data-photo-meta]").textContent = this.detailsOf(photo)
     photo.querySelector("[data-photo-needs-words]").hidden = Boolean(description)
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
       description ? this.fill("change", { number, description }) : this.fill("describe_photo", { number }))
+  }
+
+  detailsOf(photo) {
+    return ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean).join(" · ")
   }
 
   // One taken out leaves no gap: the errors a save brings back count from the first.
@@ -414,12 +417,23 @@ export default class extends Controller {
 
   // Nothing to show until there is a date or a place. One already ticked stays, to be unticked.
   offerSharing(photo) {
-    const filled = ["taken_on", "place"].some((name) => this.field(photo, name).value.trim())
-    photo.querySelector("[data-photo-share]").hidden = !filled && !this.field(photo, "share_details").checked
+    photo.querySelector("[data-photo-share]").hidden = !this.detailsOf(photo) && !this.field(photo, "share_details").checked
   }
 
   written({ target }) {
-    this.offerSharing(target.closest("fieldset"))
+    this.writeOut(target.closest("fieldset"))
+  }
+
+  writeOut(photo) {
+    this.offerSharing(photo)
+    this.showAsSeen(photo)
+  }
+
+  // What others will read under it: the words for this memory or else its own, then when and where if they are shown.
+  showAsSeen(photo) {
+    const words = ["body", "alt_text"].map((name) => this.field(photo, name).value.trim()).find(Boolean)
+    photo.querySelector("[data-photo-seen-words]").textContent = words ?? ""
+    photo.querySelector("[data-photo-seen-details]").textContent = this.field(photo, "share_details").checked ? this.detailsOf(photo) : ""
   }
 
   // ---------- the photos ----------
