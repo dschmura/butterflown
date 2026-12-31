@@ -343,22 +343,20 @@ en:
         saved: "Your changes are saved."
   homes:
     show:
-      change: "Change"
       drafts:
-        empty: "No drafts. A memory you keep to yourself shows here until you share it."
-        heading: "Your drafts"
+        empty: "Nothing waiting. A memory you keep to yourself shows here until you share it."
+        heading: "Not shared yet (%{total})"
         lede: "Memories only you can see, in each of your communities."
       go_share: "Add a memory in one of your communities"
       heading: "Your memories"
+      keep_writing: "Keep writing"
       lede: "Everything you’ve written, across your communities. Only you see this page."
       nothing_yet: "Nothing here yet. Whatever you write, shared or kept to yourself, will wait for you here."
-      open: "Open"
       shared:
         empty: "Nothing shared yet."
-        heading: "What you’ve shared"
+        heading: "Shared (%{total})"
         lede: "Memories you’ve shared with a community, or with people you chose."
       title: "Your memories"
-      untitled: "A memory"
       your_photos: "Your photos"
 
   photos:

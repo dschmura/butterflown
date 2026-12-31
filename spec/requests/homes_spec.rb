@@ -31,8 +31,58 @@ RSpec.describe "Your memories", type: :request, community_members: true do
     expect(rows(:shared)).to eq([ shared.id ])
     expect(section(:drafts).text).to include("Lakeside School", "Hillcrest Camp")
     expect(response.body).not_to include("Someone else", "Shared with me by name.", "Deleted.")
-    expect(section(:drafts).at_css("a[href='#{edit_workspace_memory_path(lakeside_school, draft)}']")).to be_present
+    expect(section(:drafts).at_css("a[href='#{edit_workspace_memory_path(lakeside_school, draft)}']").text.squish).to match(/\AKeep writing .+A draft at Lakeside/)
     expect(section(:shared).at_css("a[href='#{workspace_memory_path(lakeside_school, shared)}']")).to be_present
+  end
+
+  it "heads each list itself, with no heading over both" do
+    community = lakeside
+    me = member_in(community)
+    posted(community, me, "A draft.")
+    sign_in(me)
+
+    get home_path
+
+    expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Not shared yet (1)", "Shared (0)" ])
+  end
+
+  it "shows each on the community page's card, saying when it happened" do
+    community = lakeside
+    me = member_in(community)
+    memory = posted(community, me, "By the lake.", visibility: "community", title: "The regatta", happened: "1984")
+    sign_in(me)
+
+    get home_path
+
+    card = section(:shared).at_css("[data-memory-card='#{memory.id}']")
+    expect(card.at_css("[data-memory-when-where]").text).to include("1984")
+    expect(card.css("a").map { it["href"] }).to eq([ workspace_memory_path(community, memory) ])
+  end
+
+  it "names the community on a card only for someone in more than one" do
+    community = lakeside
+    me = member_in(community)
+    posted(community, me, "By the lake.", visibility: "community")
+    sign_in(me)
+
+    get home_path
+    expect(section(:shared).text).not_to include("Lakeside School")
+
+    create(:membership, workspace: lakeside(name: "Hillcrest Camp"), user: me)
+    get home_path
+    expect(section(:shared).at_css("[data-memory-community]").text).to eq("Lakeside School")
+  end
+
+  it "keeps what is under a content warning off the card" do
+    community = lakeside
+    me = member_in(community)
+    posted(community, me, "The day we lost him.", content_warning: "Loss")
+    sign_in(me)
+
+    get home_path
+
+    expect(section(:drafts).text).to include("Loss")
+    expect(section(:drafts).text).not_to include("The day we lost him.")
   end
 
   it "leaves out what I wrote but can no longer see, in a community I left" do
@@ -71,6 +121,24 @@ RSpec.describe "Your memories", type: :request, community_members: true do
 
     expect(first.size).to eq(20)
     expect(rows(:drafts).size).to eq(1)
+  end
+
+  it "comes to everything not shared yet before what is shared, however old it is" do
+    community = lakeside
+    me = member_in(community)
+    draft = posted(community, me, "An old draft.")
+    20.times { |n| posted(community, me, "Shared #{n}.", visibility: "community") }
+    sign_in(me)
+
+    get home_path
+
+    expect(rows(:drafts)).to eq([ draft.id ])
+    expect(rows(:shared).size).to eq(19)
+    expect(section(:shared).at_css("h2").text).to eq("Shared (20)")
+
+    get home_path(page: 2)
+    expect(section(:drafts)).to be_nil
+    expect(rows(:shared).size).to eq(1)
   end
 
   it "welcomes someone with nothing yet, and points them to their communities" do
