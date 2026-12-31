@@ -1,4 +1,4 @@
-# Picks a two-second video through the memory form's chooser.
+# Lets a two-second video go in the memory form's writing.
 module VideoPickingHelpers
   def clip(name)
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
@@ -9,7 +9,7 @@ module VideoPickingHelpers
 
   def add_video(path)
     expect(page).to have_button(form_text("add.button"))
-    find("[data-memory-form-target='picker']", visible: :all).set(path)
+    drop_into_the_words(path, "video/webm")
   end
 end
 
