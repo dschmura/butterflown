@@ -22,7 +22,7 @@ class Memory
       validate :keeps_its_own_resource, on: :update
       validate :photos_at_a_time, :each_photo_once
       validate :photos_described, on: :update, if: :will_save_change_to_visibility?
-      before_validation :load_files_of_changed_photos, :load_what_goes_with_removed_photos, on: :update
+      before_validation :load_files_of_changed_parts, :load_what_goes_with_removed_parts, on: :update
       before_validation :label_own_parts, if: -> { defined?(@content_warning) }
       # Shared with anyone but named people, the names go, so an old grant never comes back on its own.
       before_save :let_named_people_go, unless: -> { visibility == "specific_people" }
@@ -60,23 +60,23 @@ class Memory
 
     # Everything their form shows of what is saved, read at once however many photos there are.
     def load_own_parts
-      written, photos = own_parts.partition(&:kind_written_reflection?)
-      { rich_text_words: written, Photo::ON_A_MEMORY => photos }.each do |association, records|
+      photos, others = own_parts.partition(&:kind_photo?)
+      { rich_text_words: others, Photo::ON_A_MEMORY => photos }.each do |association, records|
         ActiveRecord::Associations::Preloader.new(records: records, associations: association).call if records.any?
       end
     end
 
     private
 
-    # Checking a changed photo reads its files; several are read at once.
-    def load_files_of_changed_photos
-      changed = own_resources.target.select { |part| part.kind_photo? && part.persisted? && part.changed? && !part.marked_for_destruction? }
+    # Checking a changed photo or file reads both photo attachments; several are read at once.
+    def load_files_of_changed_parts
+      changed = own_resources.target.select { |part| (part.kind_file? ? part.changed_for_autosave? : part.kind_photo? && part.changed?) && part.persisted? && !part.marked_for_destruction? }
       ActiveRecord::Associations::Preloader.new(records: changed, associations: %i[photo_attachment photo_original_attachment]).call if changed.any?
     end
 
     # What is destroyed with each is read at once, however many go.
-    def load_what_goes_with_removed_photos
-      removed = own_resources.target.select { |part| part.kind_photo? && part.marked_for_destruction? }
+    def load_what_goes_with_removed_parts
+      removed = own_resources.target.select { |part| !part.kind_written_reflection? && part.marked_for_destruction? }
       dependents = MemoryResource.reflect_on_all_associations(:has_many).select { |found| found.options[:dependent] == :destroy }.map(&:name)
       ActiveRecord::Associations::Preloader.new(records: removed, associations: dependents).call if removed.any?
     end
