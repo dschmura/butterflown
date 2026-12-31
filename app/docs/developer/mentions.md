@@ -6,7 +6,7 @@ keywords: mention mentions mentioned pending approved unnamed typed name consent
 
 # Mentions
 
-A mention links one person, or a typed name, to one resource: one photo or written reflection inside a memory ([Memories](memories)). It only ever decides whether a name shows; it never hides or changes the resource. Naming someone in a reflection's words is not a mention. Keywords and context ("Spring Musical", "1998") are [tags](tags), a separate thing that needs no consent and grants nothing.
+A mention links one person, or a typed name, to one resource: one photo, file or written reflection inside a memory ([Memories](memories)). It only ever decides whether a name shows; it never hides or changes the resource. Naming someone in a reflection's words is not a mention. Keywords and context ("Spring Musical", "1998") are [tags](tags), a separate thing that needs no consent and grants nothing.
 
 ## States
 
