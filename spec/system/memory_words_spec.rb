@@ -58,6 +58,15 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     expect(page).to have_css("[data-memory-words] u", text: "boldly")
   end
 
+  def drop_into_the_words(path, type)
+    page.execute_script(<<~JS, Base64.strict_encode64(File.binread(path)), File.basename(path), type)
+      const bytes = Uint8Array.from(atob(arguments[0]), (letter) => letter.charCodeAt(0))
+      const dropped = new DataTransfer()
+      dropped.items.add(new File([bytes], arguments[1], { type: arguments[2] }))
+      document.querySelector("lexxy-editor [contenteditable]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dropped }))
+    JS
+  end
+
   it "uploads an image and audio into the words through the community's route, and shows them on the memory once they are ready" do
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
     community = lakeside
@@ -69,9 +78,9 @@ RSpec.describe "Writing a memory's words", :photos, type: :system, community_mem
     sign_in_via_form(author)
     visit new_workspace_memory_path(community)
     write_words label, with: "The dock at dawn. "
-    find("[data-memory-add-target='picker']", visible: :all).set(jpeg_tempfile)
+    drop_into_the_words(jpeg_tempfile, "image/jpeg")
     expect(page).to have_css("lexxy-editor action-text-attachment img, lexxy-editor .attachment img", wait: 10)
-    find("[data-memory-add-target='picker']", visible: :all).set(audio)
+    find("[data-memory-form-target='picker']", visible: :all).set(audio)
     expect(page).to have_css("lexxy-editor .attachment--file, lexxy-editor action-text-attachment[content-type^='audio']", wait: 10)
     expect_aaa_in_both_themes
     click_button I18n.t("workspaces.memories.form.audience_line.save_only_me")
