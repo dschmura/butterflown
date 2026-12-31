@@ -32,15 +32,15 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     JS
   end
 
-  it "offers every kind from one button, with its limits, and gives focus back on Escape" do
+  it "offers every kind of file in one choice, with their limits, and gives focus back on Escape" do
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
     writing
 
     click_button form_text("add.button")
 
     expect(all("[role='menuitem']").map { |item| item.find("[data-add-name]").text })
-      .to eq(%w[photos video audio pdf link].map { |kind| form_text("add.#{kind}") })
-    expect(page).to have_text(form_text("add.recording_hint", minutes: 10, size: "500 MB"))
+      .to eq(%w[photos link].map { |kind| form_text("add.#{kind}") })
+    expect(page).to have_text("Up to 10 photos together, video up to 10 minutes and 500 MB, sound up to 30 minutes and 100 MB, and PDFs up to 50 MB")
     expect_aaa_in_both_themes
     find(":focus").send_keys(:escape)
     expect(page).to have_no_css("[role='menuitem']")
@@ -135,9 +135,9 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
 
     click_button form_text("add.button")
 
-    expect(page).to have_css("[role='menuitem']", text: form_text("add.photos"))
-    expect(page).to have_no_css("[role='menuitem']", text: form_text("add.video"))
-    expect(page).to have_no_css("[role='menuitem']", text: form_text("add.pdf"))
+    offer = find("[role='menuitem']", text: form_text("add.photos"))
+    expect(offer).to have_text("Up to 10 photos together")
+    expect(offer).to have_no_text(/video|PDF/)
   end
 
   it "is on a reflection too" do
