@@ -47,6 +47,8 @@ module WrittenWords
       address = node["url"]
       super.tap do
         node["url"] = address if attachable.is_a?(ActiveStorage::Blob) && attachable.metadata[UPLOADED_BY].present?
+        # The editor drops one with nothing to show; the form draws it.
+        node["content"] = "…" if node["sgid"].to_s.start_with?(NEW_PART)
       end
     end
   end
