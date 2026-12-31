@@ -60,9 +60,9 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
     page.refresh
 
     click_button form_text("add.button")
-    expect(page).to have_text(form_text("add.recording_hint", minutes: 90, size: "1000 MB"))
-    find("[role='menuitem']", text: form_text("add.video")).click
-    find("[data-memory-add-target='picker']", visible: :all).set(clip("concert.webm"))
+    expect(page).to have_text("90 minutes and 1000 MB")
+    find(":focus").send_keys(:escape)
+    add_video clip("concert.webm")
 
     expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "concert.webm", wait: 10)
   end

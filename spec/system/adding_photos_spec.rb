@@ -51,6 +51,31 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt")
   end
 
+  it "sorts photos and other files chosen in one go, as when they are dropped" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+
+    pick_photos(*photos_named("pier.jpg"), Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s, *photos_named("dock.jpg"))
+
+    expect(page).to have_css("[data-memory-new-photo]", count: 2)
+    expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
+    expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "PDF", count: 1, wait: 10)
+  end
+
+  it "offers photos and every other kind the community takes in its chooser" do
+    community = lakeside
+    community.update!(file_limits: { "pdf" => { "enabled" => false } })
+    allow(StoredFile::MediaTools).to receive(:available?).and_return(true)
+    sign_in_via_form(member_in(community))
+
+    visit new_workspace_memory_path(community)
+
+    offered = find("[data-memory-form-target='picker']", visible: :all)["accept"].split(",")
+    expect(offered).to include("image/jpeg", ".heic", "video/*", "audio/*")
+    expect(offered).not_to include("application/pdf")
+  end
+
   it "keeps the page when photos are dropped beside the box, and leaves the writing its own drops" do
     community = lakeside
     sign_in_via_form(member_in(community))
@@ -164,8 +189,26 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
     expect(page).to have_text(form_text("photos_picked.left_out_one"))
     expect(page).to have_button(form_text("add_photos"), disabled: true)
+  end
+
+  it "still opens the chooser for other files once there is no room for a photo" do
+    stub_const("Memory::Composing::PHOTOS_AT_A_TIME", 1)
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pick_photos(*photos_named("pier.jpg"))
+    expect(page).to have_button(form_text("add_photos"), disabled: true)
+    page.execute_script(<<~JS)
+      document.querySelector("[data-memory-form-target='picker']").addEventListener("click", (event) => {
+        event.preventDefault()
+        window.chooserOpened = true
+      })
+    JS
+
     click_button form_text("add.button")
-    expect(page).to have_css("[role='menuitem'][aria-disabled='true']", text: form_text("add.photos"))
+    find("[role='menuitem']:not([aria-disabled='true'])", text: form_text("add.photos")).click
+
+    expect(page.evaluate_script("window.chooserOpened")).to be(true)
   end
 
   it "puts a photo picked again back with its description after a refused save" do

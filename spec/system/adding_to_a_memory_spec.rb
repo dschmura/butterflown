@@ -15,10 +15,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     find("[role='menuitem']", text: form_text("add.#{kind}")).click
   end
 
-  def pick_into_the_words(kind, *paths)
-    choose_to_add(kind)
-    find("[data-memory-add-target='picker']", visible: :all).set(paths)
-  end
+  def pick(path) = find("[data-memory-form-target='picker']", visible: :all).set(path)
 
   def recording(extension, *source)
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
@@ -35,15 +32,17 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     JS
   end
 
-  it "offers every kind from one button, with its limits, and gives focus back on Escape" do
+  it "offers every kind of file in one choice, with their limits, and gives focus back on Escape" do
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
     writing
 
     click_button form_text("add.button")
 
     expect(all("[role='menuitem']").map { |item| item.find("[data-add-name]").text })
-      .to eq(%w[photos video audio pdf link].map { |kind| form_text("add.#{kind}") })
-    expect(page).to have_text(form_text("add.recording_hint", minutes: 10, size: "500 MB"))
+      .to eq(%w[photos link].map { |kind| form_text("add.#{kind}") })
+    expect(page).to have_text("Up to 10 photos together, video up to 10 minutes and 500 MB, sound up to 30 minutes and 100 MB, and PDFs up to 50 MB")
+    offer, writing_box = [ first("[role='menuitem']"), find("lexxy-editor") ].map { |part| part.evaluate_script("this.getBoundingClientRect().width") }
+    expect(offer).to be < writing_box * 0.7
     expect_aaa_in_both_themes
     find(":focus").send_keys(:escape)
     expect(page).to have_no_css("[role='menuitem']")
@@ -69,7 +68,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     video = recording("mp4", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15:duration=2", "-pix_fmt", "yuv420p")
     writing
 
-    pick_into_the_words "video", video
+    pick video
     expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "tape.mp4", wait: 10)
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
@@ -86,7 +85,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     path = File.join(Dir.mktmpdir, "notes.txt").tap { |file| File.write(file, "x") }
     writing
 
-    pick_into_the_words "pdf", path
+    pick path
 
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt")
   end
@@ -138,9 +137,9 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
 
     click_button form_text("add.button")
 
-    expect(page).to have_css("[role='menuitem']", text: form_text("add.photos"))
-    expect(page).to have_no_css("[role='menuitem']", text: form_text("add.video"))
-    expect(page).to have_no_css("[role='menuitem']", text: form_text("add.pdf"))
+    offer = find("[role='menuitem']", text: form_text("add.photos"))
+    expect(offer).to have_text("Up to 10 photos together")
+    expect(offer).to have_no_text(/video|PDF/)
   end
 
   it "is on a reflection too" do
