@@ -72,12 +72,17 @@ class MemoryResource < ApplicationRecord
     # The author's own words on the original hidden by moderation, as a hide of the whole memory also does.
     def held_by_moderation? = memory.resources.where(contributor_id: memory.author_id).where.not(hidden_at: nil).exists?
 
-    def written_part = { kind: "written_reflection", words: words_to_keep }
+    # What the words place goes by its key here until its copy is saved. See Words.name_new_parts!
+    def written_part
+      fragment = Nokogiri::HTML5.fragment(words_to_keep)
+      markers_in(fragment).each { |marker| marker["sgid"] = "#{WrittenWords::NEW_PART}#{part_named(marker)}" }
+      { kind: "written_reflection", words: fragment.to_html }
+    end
 
     # The files beside their words, each copied as those in the words are.
     def file_parts
       MemoryResource.visible_to(contributor).kind_file.where(memory_id: memory_id, contributor_id: contributor_id, hidden_at: nil).order(:id)
-        .filter_map { |file| file.words_to_keep.presence&.then { |words| { kind: "file", words: words } } }
+        .filter_map { |file| file.words_to_keep.presence&.then { |words| { kind: "file", words: words, place_key: file.id } } }
     end
 
     # A copy is made from the original, so one whose original is gone starts again from its cleaned file.
@@ -90,7 +95,7 @@ class MemoryResource < ApplicationRecord
     # Their own photos on the original, out of moderation's reach: the same photos, used once more.
     def photo_parts
       memory.resources.where(contributor_id: contributor_id, kind: "photo", hidden_at: nil).includes(owned_photo: :image_attachment)
-        .select(&:ready_to_serve?).map { |photo| { kind: "photo", photo_id: record_of(photo).id, share_details: photo.share_details } }
+        .select(&:ready_to_serve?).map { |photo| { kind: "photo", photo_id: record_of(photo).id, share_details: photo.share_details, place_key: photo.id } }
     end
 
     # One added while the app was being updated has none yet; saving it makes one.
