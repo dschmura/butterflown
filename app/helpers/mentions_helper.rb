@@ -18,11 +18,12 @@ module MentionsHelper
   # the space above it.
   def notice_card_classes(class: nil) = token_list(binding.local_variable_get(:class) || "mt-8", NOTICE_CARD)
 
-  # The part someone is mentioned on, in a line: a photo by its description, words by their opening. Nothing of
-  # what they hid for themselves.
+  # The part someone is mentioned on, in a line: a photo or a file by its description, words by their opening.
+  # Nothing of what they hid for themselves.
   def mentioned_part(resource, hidden:)
     return t("mentions.part.hidden") if hidden
     return t("mentions.part.photo", alt: photo_alt(resource)) if resource.kind_photo?
+    return file_name(resource) if resource.kind_file?
 
     excerpt = words_excerpt(resource, length: 120)
     resource.reflection? ? t("mentions.part.reflection", credit: credit_label(resource.credit), words: excerpt) : excerpt
@@ -31,9 +32,17 @@ module MentionsHelper
   # Which part of a memory, as the People page names it.
   def part_heading(resource)
     return t("workspaces.memories.mentions.part.photo", alt: photo_name(resource)) if resource.kind_photo?
+    return file_name(resource) if resource.kind_file?
     return t("workspaces.memories.mentions.part.reflection", credit: credit_label(resource.credit)) if resource.reflection?
 
     t("workspaces.memories.mentions.part.words")
+  end
+
+  # A file that is a part of its own, by what it is and says; one that says nothing goes by its number among its contributor's.
+  def file_name(part)
+    kind = files_said([ part ])
+    said = part.word_file_descriptions.values.first.to_h.values.compact.first
+    said ? t("memories.file_described", kind: kind, description: said) : t("memories.file_numbered", number: part.number_among_its_files, kind: kind)
   end
 
   # The form's errors, each linked to the choice it is about.
