@@ -8,6 +8,8 @@ module WrittenWords
   FILE_TYPES = (ApplicationRecord::IMAGE_CONTENT_TYPES + %w[application/pdf] + AUDIO_TYPES).freeze
   # On a file from before stored files: who uploaded it, set by the upload route alone.
   UPLOADED_BY = "word_upload_by".freeze
+  # The content type of a marker, which places a photo or file of the same memory in the words by naming it.
+  MARKER = "application/vnd.butterflown.part".freeze
   REFUSED = "img, picture, figure, video, audio, iframe, object, embed, svg".freeze
 
   # A file from before stored files that the community's upload route made, of a type the words take, whose upload finished.
@@ -24,7 +26,9 @@ module WrittenWords
   module Assigning
     def words=(html)
       fragment = Nokogiri::HTML5.fragment(html.to_s)
-      refused = fragment.css(REFUSED).to_a + files_not_for_words(fragment.css(ActionText::Attachment.tag_name).to_a)
+      markers, files = fragment.css(ActionText::Attachment.tag_name).partition { |node| marker?(node) }
+      settle_markers(markers)
+      refused = fragment.css(REFUSED).to_a + files_not_for_words(files)
       @words_held_attachment = refused.any?
       @words_written = true
       refused.each(&:remove)
@@ -134,7 +138,34 @@ module WrittenWords
     fragment.to_html
   end
 
-  def word_file_nodes = words.body ? words.body.fragment.find_all(ActionText::Attachment.tag_name) : []
+  def word_file_nodes = attachment_nodes.reject { |node| marker?(node) }
+
+  def attachment_nodes = words.body ? words.body.fragment.find_all(ActionText::Attachment.tag_name) : []
+
+  def marker?(node) = node["content-type"] == MARKER
+
+  # Read from the marker alone, so naming a part since removed is no error.
+  def part_named(marker) = model_id(marker["sgid"], MemoryResource)
+
+  # One that names nothing they may place goes without a word, since it may have been removed; a comment places nothing.
+  def settle_markers(markers)
+    kept = try(:markers_to_keep, markers).to_a
+    (markers - kept).each(&:remove)
+    kept.each do |marker|
+      marker.remove_attribute("content")
+      set_between_paragraphs(marker) if marker.parent.name == "p"
+    end
+  end
+
+  # The editor leaves one inside the paragraph it was put in, with whatever is typed after it.
+  def set_between_paragraphs(marker)
+    before = marker.parent
+    after = before.dup(0)
+    marker.xpath("following-sibling::node()").each { |node| after.add_child(node) }
+    before.add_next_sibling(marker)
+    marker.add_next_sibling(after)
+    [ before, after ].each { |half| half.remove if half.text.blank? && half.css(ActionText::Attachment.tag_name).none? }
+  end
 
   # Only the writer's own, wherever it is copied from: a file is never moved into someone else's words.
   def copy_decision(stored_file, by)
@@ -158,7 +189,7 @@ module WrittenWords
   # Only the writer's own uploads, of those from before stored files.
   def words_hold_no_attachments
     others = words.body&.attachables.to_a.any? do |file|
-      next if file.is_a?(StoredFile) || file.is_a?(ActionText::Attachables::MissingAttachable)
+      next if file.is_a?(StoredFile) || file.is_a?(MemoryResource) || file.is_a?(ActionText::Attachables::MissingAttachable)
 
       !file.is_a?(ActiveStorage::Blob) || file.metadata[UPLOADED_BY] != words_writer_id
     end
