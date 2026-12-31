@@ -228,7 +228,7 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
     it "finds an anonymous memory by its words without its author's name, and never by that name" do
       community = lakeside
       cleo = person_in(community, "Cleo", "Marsh")
-      viewer = member_in(community)
+      viewer = person_in(community, "Ana", "Ruiz")
       anonymous = community_memory(community, cleo, body: "The regatta, in the rain.", anonymous: true)
       sign_in(viewer)
 
@@ -245,7 +245,7 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
       cleo = person_in(community, "Cléo", "Marsh", arrived_year: 1985, left_year: 1989)
       person_in(community, "Tomas", "Cleaver")
       community_memory(community, cleo, body: "The regatta.", anonymous: true)
-      sign_in(member_in(community))
+      sign_in(person_in(community, "Ana", "Ruiz"))
 
       get workspace_search_path(community, q: "cleo")
 
@@ -271,7 +271,7 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
     it "starts a part of a name after a space, a hyphen or an apostrophe, and nowhere else" do
       community = lakeside
       [ %w[Anne-Marie Holt], [ "Cleo", "O’Neil" ], %w[Rosemarie Winsnow], %w[Oneida Snow] ].each { |name| person_in(community, *name) }
-      sign_in(member_in(community))
+      sign_in(person_in(community, "Ana", "Ruiz"))
       people = lambda do |query|
         get workspace_search_path(community, q: query)
         parsed_page.css("[data-found-person] a > span:not([data-initials])").map(&:text)
@@ -293,9 +293,9 @@ RSpec.describe "Browsing and searching a community", type: :request, community_m
         parsed_page.css("[data-found-people]").size
       end
 
-      expect(shown.call(member_in(community))).to eq(0)
+      expect(shown.call(person_in(community, "Ana", "Ruiz"))).to eq(0)
       person_in(community, "Cleo", "Lind")
-      expect([ shown.call(member_in(community)), shown.call(member_in(community, :viewer)) ]).to eq([ 1, 0 ])
+      expect([ shown.call(person_in(community, "Ana", "Ruiz")), shown.call(person_in(community, "Ben", "Okafor", :viewer)) ]).to eq([ 1, 0 ])
     end
 
     it "asks for a longer search than one letter, as a status, and says when nothing matched" do
