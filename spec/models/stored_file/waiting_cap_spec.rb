@@ -14,8 +14,8 @@ RSpec.describe StoredFile do
   end
 
   describe "the waiting cap of audio" do
-    it "is ten, where video stays at two" do
-      expect(StoredFile::WAITING_LIMITS).to eq("audio" => 10, "video" => 2)
+    it "is ten, and so is video's" do
+      expect(StoredFile::WAITING_LIMITS).to eq("audio" => 10, "video" => 10)
     end
 
     it "takes a tenth recording and refuses the eleventh, naming the kind and the count" do

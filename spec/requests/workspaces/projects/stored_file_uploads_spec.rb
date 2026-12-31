@@ -484,7 +484,7 @@ RSpec.describe "Project stored file uploads", type: :request do
   end
 
   describe "a video" do
-    def videos_waiting_for(user, project) = 2.times { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace, state: "processing") }
+    def videos_waiting_for(user, project) = StoredFile::VIDEOS_WAITING_LIMIT.times { create(:stored_file, kind: "video", uploader: user, workspace: project.workspace, state: "processing") }
 
     it "creates a waiting video for an MP4 declared video/mp4, named upload in the answer, while the app has video on" do
       user, project = project_with(role: "editor")
@@ -553,7 +553,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect(response.parsed_body["error"]).to eq(I18n.t("direct_uploads.too_large", max: "500 MB"))
     end
 
-    it "refuses a third video while the writer has two waiting or processing, storing neither blob nor file" do
+    it "refuses one video more than the writer may have waiting or processing, storing neither blob nor file" do
       user, project = project_with(role: "editor")
       switch_video_on
       videos_waiting_for(user, project)
@@ -565,7 +565,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
     end
 
-    it "counts videos declared and not sent yet, so a third is refused before any bytes are" do
+    it "counts videos declared and not sent yet, so one too many is refused before any bytes are" do
       user, project = project_with(role: "editor")
       switch_video_on
       sign_in(user)
@@ -590,7 +590,7 @@ RSpec.describe "Project stored file uploads", type: :request do
       expect { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }.to raise_error(ActiveRecord::RecordInvalid) { expect(it.record).to be(refused) }
     end
 
-    it "still takes an image from a writer with two videos waiting" do
+    it "still takes an image from a writer with as many videos waiting as they may have" do
       user, project = project_with(role: "editor")
       switch_video_on
       videos_waiting_for(user, project)
