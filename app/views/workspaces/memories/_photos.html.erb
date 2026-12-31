@@ -1,5 +1,9 @@
 <%# locals: (f:, owner:, photos:, numbered:, alt_hint:, files: [], arranged: false) -%>
 <%# A draft keeps words, never photos or files: nothing in here goes into one. `files` are [ part, index ]. %>
+<%= tag.div class: "space-y-4", data: { **editor_messages_data(Current.workspace, asks: true), controller: "editor-messages memory-files",
+      memory_files_url_value: workspace_word_uploads_url(Current.workspace),
+      action: "memory-form:files@window->memory-files#take lexxy:file-accept->editor-messages#refuse lexxy:upload-end->editor-messages#uploaded " \
+              "input->memory-files#captioned click->memory-files#remove memory-files:changed->memory-form#refresh" } do %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
          data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
@@ -97,3 +101,13 @@
     </details>
   </div>
 </section>
+<p class="sr-only" role="status" data-memory-files-target="status"></p>
+<%# Outside the section, which steps aside while there is nothing in it. %>
+<div role="status" class="empty:hidden" data-editor-messages-target="status"></div>
+<template data-editor-messages-target="message">
+  <%= render UI::AlertComponent.new(tone: :warning, description: " ", class: "mt-2") %>
+</template>
+<template data-editor-messages-target="ask">
+  <%= ui :link, t("longer_videos.ask"), href: new_workspace_longer_video_request_path(Current.workspace), external: true, class: "inline-flex min-h-input items-center" %>
+</template>
+<% end %>

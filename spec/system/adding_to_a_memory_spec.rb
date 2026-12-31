@@ -1,7 +1,7 @@
 require "rails_helper"
 
 # One button under the writing adds photos, video, sound, a PDF or a link. See /docs/developer/screens.
-RSpec.describe "Adding things to a memory", :photos, type: :system, community_members: true, taking_part: true do
+RSpec.describe "Adding things to a memory", :photos, type: :system, community_members: true, taking_part: true, word_files: true do
   def writing(community = lakeside)
     author = member_in(community)
     sign_in_via_form(author)
@@ -64,40 +64,94 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     expect(focused_text).to eq(undo_removing)
   end
 
-  it "puts a video in the words, though nothing is written, and plays it once it is ready" do
+  def beside_the_photos(name) = find("[data-memory-file]", text: name, wait: 10)
+
+  it "puts a video beside the photos, though nothing is written, and plays it once it is ready" do
     video = recording("mp4", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15:duration=2", "-pix_fmt", "yuv420p")
     writing
 
     pick video
-    expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "tape.mp4", wait: 10)
+    within(beside_the_photos("tape.mp4")) { fill_in form_text("caption_label"), with: "The last race" }
+    expect(page).to have_no_text(form_text("file_adding"), wait: 10)
+    expect(page).to have_no_css("lexxy-editor .attachment")
+    expect_aaa_in_both_themes
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     2.times { perform_enqueued_jobs(only: StoredFile::ProcessJob) }
     page.refresh
 
-    expect(page).to have_css("[data-memory-words] video[controls][src*='/files/'][poster*='/files/']")
+    expect(page).to have_css("video[controls][src*='/files/'][poster*='/files/']")
+    expect(page).to have_text("The last race")
     expect_aaa_in_both_themes
     visit home_path
     expect(page).to have_css("[data-home-memory]", text: I18n.t("memories.word_files.video", count: 1))
   end
 
-  it "says why a file the words don't take was left out" do
+  it "says why a file of a kind it doesn't take was left out" do
     path = File.join(Dir.mktmpdir, "notes.txt").tap { |file| File.write(file, "x") }
     writing
 
     pick path
 
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt")
+    expect(page).to have_no_css("[data-memory-file]")
   end
 
-  it "takes a recording let go beside the writing into the words" do
+  it "says why a file that couldn't be sent was left out, and takes its place away" do
+    writing
+    allow(StoredFiles.config).to receive(:workspace_storage).and_return(0)
+
+    drop_beside_the_writing("song.mp3", "audio/mpeg")
+
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "song.mp3", wait: 10)
+    expect(page).to have_no_css("[data-memory-file]")
+  end
+
+  it "waits for a file still on its way rather than saving without it" do
+    writing
+    page.execute_script("window.XMLHttpRequest = class extends XMLHttpRequest { send() {} }")
+    drop_beside_the_writing("song.mp3", "audio/mpeg")
+    beside_the_photos("song.mp3")
+
+    click_button form_text("audience_line.save_only_me")
+
+    expect(focused_text).to include(form_text("file_adding"))
+    expect(page).to have_css("[data-memory-file]")
+  end
+
+  it "changes the caption of a file the memory already holds" do
+    community = lakeside
+    author = member_in(community)
+    file = file_part(uploaded_into(community, by: author), caption: "The programme")
+    memory = community.post_memory(author:, visibility: "only_me", resources: [ file ]).tap(&:save!)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    fill_in form_text("caption_label"), with: "The 1979 programme"
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_text("The 1979 programme")
+  end
+
+  it "takes a file off again before it is saved, and gives focus back" do
+    writing
+    drop_beside_the_writing("song.mp3", "audio/mpeg")
+
+    within(beside_the_photos("song.mp3")) { click_button form_text("remove_file") }
+
+    expect(page).to have_no_css("[data-memory-file]")
+    expect(page).to have_no_css("#memory-photos-heading")
+    expect(focused_text).to eq(form_text("add.button"))
+  end
+
+  it "takes a recording let go beside the writing" do
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
     writing
 
     drop_beside_the_writing("song.mp3", "audio/mpeg")
 
-    expect(page).to have_css("lexxy-editor .attachment", wait: 10)
-    expect(page).to have_no_css("[data-memory-new-photo]")
+    expect(beside_the_photos("song.mp3")).to have_css("[data-file-icon='audio']")
+    expect(page).to have_no_css("[data-memory-new-photo], lexxy-editor .attachment")
   end
 
   it "adds a link by its address alone, and asks again for one that isn't an address" do
