@@ -418,6 +418,23 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       expect(response.body).not_to include("/rails/active_storage/")
     end
 
+    it "shows a photo's own words under it, said once, unless this memory has a caption for it" do
+      community = lakeside
+      author = member_in(community)
+      own = memory_by(author, community: community, body: "Boats.")
+      photo_on(own, by: author, alt_text: "Six canoes by the door")
+      captioned = memory_by(author, community: community, body: "More boats.")
+      photo_on(captioned, by: author, alt_text: "Two canoes on the beach", body: "Before the regatta")
+      sign_in(member_in(community))
+      under = -> { Nokogiri::HTML(response.body).css("[data-photo-caption]").map { |words| [ words.text, words["aria-hidden"] ] }.uniq }
+
+      get workspace_memory_path(community, own)
+      expect(under.call).to eq([ [ "Six canoes by the door", "true" ] ])
+
+      get workspace_memory_path(community, captioned)
+      expect(under.call).to eq([ [ "Before the regatta", nil ] ])
+    end
+
     it "shows a photo's date and place only when its contributor shared them, and never in an attribute" do
       community = lakeside
       author = member_in(community)

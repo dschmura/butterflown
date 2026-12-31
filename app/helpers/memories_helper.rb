@@ -23,6 +23,14 @@ module MemoriesHelper
   # A photo's description, or words that say it has none yet: only its author sees one like that.
   def photo_alt(photo) = photo.alt_text.presence || t("memories.photo_undescribed")
 
+  # The words under a photo: this memory's caption for it, or its own, which a screen reader has just said for the picture.
+  def photo_caption(photo, margin: nil)
+    words = photo.body.presence || photo.alt_text.presence or return
+
+    tag.p words, class: [ "max-w-prose font-serif text-base italic wrap-anywhere text-text-heading", margin ],
+          data: { photo_caption: "" }, aria: { hidden: (true if photo.body.blank?) }
+  end
+
   # A written part's opening words or, when it holds only files, what they are.
   def words_excerpt(part, length:)
     text = part.body.to_s.squish
