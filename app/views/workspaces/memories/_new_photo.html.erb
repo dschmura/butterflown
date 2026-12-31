@@ -8,6 +8,7 @@
     <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: number) %></legend>
     <%= p.hidden_field :kind %>
     <%= p.hidden_field :photo_id, value: own, data: { photo_own: "" } %>
+    <%= p.hidden_field :replaces_id, data: { photo_replaces: "" } if arranged %>
     <%= render "workspaces/memories/photo_menu", p: p, index: index, number: number if arranged %>
     <div class="flex flex-col gap-4 group-data-[mode=grid]/photos:block sm:flex-row group-data-[mode=one]/photos:flex-col group-data-[mode=one]/photos:@xl/photos:grid group-data-[mode=one]/photos:@xl/photos:grid-cols-[2fr_3fr] group-data-[mode=one]/photos:@xl/photos:items-start group-data-[mode=one]/photos:@xl/photos:gap-6">
       <div class="shrink-0" data-photo-side>
