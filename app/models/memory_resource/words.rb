@@ -1,15 +1,14 @@
 class MemoryResource < ApplicationRecord
-  # A written part's words, or a file's: the file alone (WrittenWords). A photo's caption stays plain in body. See /docs/developer/memories.
+  # A written part's words (WrittenWords). A photo's caption stays plain in body. See /docs/developer/memories.
   module Words
     extend ActiveSupport::Concern
 
     included do
       include WrittenWords
 
-      before_validation :take_plain_body_into_words, unless: :kind_photo?
-      validate :words_hold_no_attachments, unless: :kind_photo?
-      validate :words_present, if: -> { !kind_photo? && word_file_nodes.empty? }
-      validate :words_are_one_file, if: :kind_file?
+      before_validation :take_plain_body_into_words, if: :kind_written_reflection?
+      validate :words_hold_no_attachments, if: :kind_written_reflection?
+      validate :words_present, if: -> { kind_written_reflection? && word_file_nodes.empty? }
     end
 
     class_methods do
@@ -28,10 +27,6 @@ class MemoryResource < ApplicationRecord
 
     def words_writer_id = contributor_id
 
-    def words_are_one_file
-      errors.add(:words, :attachment) if word_file_nodes.many? || plain_words.present?
-    end
-
     # The seeds hand a new written part plain text, which becomes its words. Otherwise body is dropped, so it can
     # never replace the words or hide their refusal.
     def take_plain_body_into_words
@@ -39,7 +34,7 @@ class MemoryResource < ApplicationRecord
       return if plain.nil?
 
       write_attribute(:body, nil)
-      return if persisted? || words.present? || word_file_nodes.any?
+      return if persisted? || words.present?
 
       self.words = WrittenWords.from_plain(plain)
     end
