@@ -56,4 +56,50 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_field(id: find("[data-file-caption]")[:id], with: "Page 1 of 2")
     expect(memory.reload.own_resources.find_by(kind: "photo").place).to be_nil
   end
+
+  def drop_onto_the_page(path, type)
+    page.execute_script(<<~JS, Base64.strict_encode64(File.binread(path)), File.basename(path), type)
+      const bytes = Uint8Array.from(atob(arguments[0]), (letter) => letter.charCodeAt(0))
+      const dropped = new DataTransfer()
+      dropped.items.add(new File([bytes], arguments[1], { type: arguments[2] }))
+      document.querySelector("main").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dropped }))
+    JS
+  end
+
+  { "photo" => [ "avatar.png", "image/png", "[data-photo-face]" ], "PDF" => [ "stored_files/sample.pdf", "application/pdf", "[data-memory-file]" ] }.each do |kind, (file, type, shown)|
+    it "keeps a #{kind} dropped onto the page when the page refreshes itself" do
+      community = lakeside
+      sign_in_via_form(member_in(community))
+      visit new_workspace_memory_path(community)
+      expect(page).to have_button(form_text("add.button"))
+
+      drop_onto_the_page(Rails.root.join("spec/fixtures/files", file), type)
+      expect(page).to have_css(shown)
+      refresh_this_page
+
+      expect(page).to have_css(shown)
+    end
+  end
+
+  it "says a file wasn't added when its upload was left behind, and lets the memory be saved" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script("Object.assign(XMLHttpRequest.prototype, { send() {} })")
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+    expect(page).to have_text(form_text("file_adding"))
+    click_button form_text("placing.put")
+    click_link "Timeline", match: :first
+    expect(page).to have_css("h1", text: "Timeline")
+
+    page.execute_script("history.back()")
+
+    expect(page).to have_text("sample.pdf couldn't be added.")
+    expect(page).to have_no_css("[data-memory-file]")
+    write_words form_text("words_label"), with: "The letters."
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.sole.resources.sole.words.body.to_html).to eq("<p>The letters.</p>")
+  end
 end
