@@ -20,6 +20,31 @@ RSpec.describe MemoryResource, "and its contributor's own photo", :photos, type:
     expect([ photo.image.blob, photo.image_original.blob ]).to eq([ part.photo.blob, part.photo_original.blob ])
   end
 
+  it "is no longer named by the part once the save that made it is undone, so its file is asked for again" do
+    part = nil
+
+    MemoryResource.transaction do
+      part = photo_in_a_memory
+      raise ActiveRecord::Rollback
+    end
+
+    expect(Photo.count).to eq(0)
+    expect(part).to have_attributes(new_record?: true, photo_id: nil, chosen_photo?: false)
+    expect(part.photo.filename.to_s).to eq("stage.jpg")
+  end
+
+  it "stays named by a part that chose it when that save is undone" do
+    used = photo_in_a_memory
+    again = MemoryResource.new(memory: create(:memory, workspace: used.memory.workspace, author: used.contributor), contributor: used.contributor, kind: "photo", photo_id: used.photo_id)
+
+    MemoryResource.transaction do
+      again.save!
+      raise ActiveRecord::Rollback
+    end
+
+    expect(again).to have_attributes(new_record?: true, photo_id: used.photo_id)
+  end
+
   it "follows a change to the description, date or place" do
     part = photo_in_a_memory
 
