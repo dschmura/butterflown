@@ -1,4 +1,4 @@
 # How much each person may keep in Your photos that no memory uses, originals and cleaned copies together.
 # Change the number here and deploy; nothing else holds a copy. See /docs/developer/memories.
 shared:
-  megabytes: 500
+  megabytes: 1024
