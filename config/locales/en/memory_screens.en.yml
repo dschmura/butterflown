@@ -187,7 +187,7 @@ en:
           left_out_one: "1 photo didn’t fit. Save, then come back to add it."
           left_out_other: "%{count} photos didn’t fit. Save, then come back to add them."
           too_big: "“%{name}” is 20 MB or more, so it wasn’t added."
-        photos_heading: "Photos"
+        photos_heading: "Media"
         person_detail: "%{name} (%{role}, joined %{year})"
         place_hint: "Like “The boathouse”."
         place_label: "Where"

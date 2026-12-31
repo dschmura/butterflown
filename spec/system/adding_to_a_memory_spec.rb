@@ -71,6 +71,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     writing
 
     pick video
+    expect(page).to have_css("h2", text: "Media", exact_text: true)
     within(beside_the_photos("tape.mp4")) { fill_in form_text("caption_label"), with: "The last race" }
     expect(page).to have_no_text(form_text("file_adding"), wait: 10)
     expect(page).to have_no_css("lexxy-editor .attachment")
