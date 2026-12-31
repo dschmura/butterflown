@@ -1,8 +1,13 @@
-<%# locals: (arranged:) -%>
+<%# locals: (p:, arranged:) -%>
 <%# Under a photo opened larger: what can be done with the whole of it. Only the script opens one. %>
+<%# What the writing calls it, sent from _photo_menu where there is one. %>
+<% key = p.object.place_key.presence || p.object_name[/(\w+)\]\z/, 1] %>
+<%= p.hidden_field :place_key, value: key if p.object.new_record? && !arranged %>
 <div class="mt-4 hidden flex-wrap items-center justify-between gap-x-2 gap-y-4 group-data-[mode=one]/photos:flex">
   <% if arranged %>
     <button type="button" class="btn-secondary btn-touch-target" data-photo-cover-button data-action="photo-steps#chooseCover"><%= t("workspaces.memories.form.photo_steps.use_cover") %></button>
   <% end %>
+  <%= tag.button t("workspaces.memories.form.placing.put"), type: "button", class: "btn-secondary btn-touch-target", hidden: true,
+        data: { place: (p.object.new_record? ? "#{WrittenWords::NEW_PART}#{key}" : p.object.attachable_sgid), action: "part-placing#toggle" } %>
   <button type="button" class="btn-outline-danger btn-touch-target" data-action="photo-steps#remove"><%= t("workspaces.memories.form.photo_steps.remove_one") %></button>
 </div>
