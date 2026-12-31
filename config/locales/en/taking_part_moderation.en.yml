@@ -10,8 +10,6 @@ en:
       removed: "Removed."
       changed: "Changed."
   homes:
-    show:
-      yours: "Yours"
     needs_you:
       heading: "Needs you"
       asked:

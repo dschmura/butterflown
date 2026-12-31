@@ -35,6 +35,17 @@ RSpec.describe "Your memories", type: :request, community_members: true do
     expect(section(:shared).at_css("a[href='#{workspace_memory_path(lakeside_school, shared)}']")).to be_present
   end
 
+  it "heads each list itself, with no heading over both" do
+    community = lakeside
+    me = member_in(community)
+    posted(community, me, "A draft.")
+    sign_in(me)
+
+    get home_path
+
+    expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Your drafts", "What you’ve shared" ])
+  end
+
   it "leaves out what I wrote but can no longer see, in a community I left" do
     community = lakeside
     me = member_in(community)
