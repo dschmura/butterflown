@@ -36,7 +36,7 @@ en:
   workspaces:
     memories:
       audience:
-        only_me: "Only you"
+        only_me: "Only you can see this"
         specific_people: "Specific people"
       blocked_fold: "Hidden because you blocked this person"
       blocked_fold_show: "Show"

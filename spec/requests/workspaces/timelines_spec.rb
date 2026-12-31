@@ -205,10 +205,12 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     sign_in(author)
 
     shown(community)
-    expect(parsed_page.at_css("[data-memory-card]").text).to include(I18n.t("workspaces.memories.audience.only_me"))
+    badge = parsed_page.at_css("[data-memory-card] [data-variant]")
+    expect(badge.text.squish).to eq("Only you can see this")
+    expect(badge.at_css("svg[aria-hidden=true]")).to be_present
 
     shown(community, year: "1988")
-    expect(parsed_page.at_css("[data-memory-card]").text).not_to include(I18n.t("workspaces.memories.audience.only_me"))
+    expect(parsed_page.at_css("[data-memory-card]").text).not_to include("Only you can see this")
   end
 
   it "pages a year's memories in order, and offers the first page when there is nothing on one" do
