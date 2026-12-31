@@ -92,6 +92,25 @@ RSpec.describe "Files on the memory form", :photos, type: :request, community_me
     expect(parsed_page.css("[role=alert] a, [data-slot=error-summary] a").map { |link| link["href"] }).to include("##{field["id"]}")
   end
 
+  it "keeps files sent with a reflection, shows them on its form, and takes one off" do
+    community = lakeside
+    ben = member_in(community)
+    memory = memory_with_files(community, member_in(community))
+    written = { kind: "written_reflection", words: "<p>I was there.</p>" }
+    parts = Array.new(2) { |n| file_part(uploaded_into(community, by: ben), caption: "Page #{n + 1}") }
+    sign_in(ben)
+
+    post workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: { "0" => written, "1" => parts.first, "2" => parts.last } } }
+    first, second = files_of(memory)
+    get edit_workspace_memory_reflection_path(community, memory)
+    shown = parsed_page.css("[data-memory-files] [data-file-caption]").map { |caption| caption["value"] }
+    patch workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: { "1" => { id: first.id, _destroy: "1" } } } }
+
+    expect(shown).to eq([ "Page 1", "Page 2" ])
+    expect(files_of(memory)).to eq([ second ])
+    expect(second.contributor).to eq(ben)
+  end
+
   it "keeps nothing of a file that is someone else's, or of writing sent as a file" do
     community = lakeside
     ana = member_in(community)

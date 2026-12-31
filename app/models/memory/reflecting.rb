@@ -1,5 +1,5 @@
 class Memory
-  # One person's reflection as they write it: their words and the photos they add to someone's memory, saved
+  # One person's reflection as they write it: their words, and the photos and files they add to someone's memory, saved
   # or deleted together, and never anyone else's parts. ReflectionPolicy decides who may. /docs/developer/screens
   class Reflecting
     include ActiveModel::Model
@@ -48,8 +48,8 @@ class Memory
           ActiveModel::Type::Boolean.new.cast(attrs["_destroy"]) ? part.mark_for_destruction : part.assign_attributes(attrs.except("id", "_destroy", *Composing::CHOSEN_ONCE))
         elsif attrs["kind"] == "written_reflection"
           words.assign_attributes(attrs.slice("body", "words"))
-        elsif attrs["kind"] == "photo" && !Composing::UNTOUCHED.call(attrs)
-          own_resources << new_part("photo").tap { |photo| photo.assign_attributes(attrs.except("id", "_destroy", "kind")) }
+        elsif attrs["kind"].in?(%w[photo file]) && !Composing::UNTOUCHED.call(attrs)
+          own_resources << new_part(attrs["kind"]).tap { |part| part.assign_attributes(attrs.except("id", "_destroy", "kind")) }
         end
       end
     end
