@@ -86,6 +86,7 @@ export default class extends Controller {
   takeAll(files) {
     const photos = files.filter((file) => this.isPhoto(file))
     const others = files.filter((file) => !photos.includes(file))
+    this.say([])
     if (others.length > 0) this.dispatch("files", { detail: { files: others } })
     if (photos.length === 0) return
 
@@ -98,6 +99,21 @@ export default class extends Controller {
       leftOut.length > 0 && this.counted("left_out", leftOut.length)
     ])
     this.refresh()
+  }
+
+  // Each is counted once it is in, beside the photos it was picked with. Its own name has been read out already.
+  fileAdded({ detail: { error } }) {
+    if (error) return
+
+    this.filesAdded += 1
+    const line = this.pickedTarget.querySelector("[data-files-added]") ?? this.pickedTarget.appendChild(document.createElement("p"))
+    line.dataset.filesAdded = ""
+    line.ariaHidden = "true"
+    line.textContent = this.counted("files_added", this.filesAdded)
+  }
+
+  fileTakenOff({ target }) {
+    if (target.closest("[data-file-remove]")) this.say([])
   }
 
   // As a photo's own file field takes them.
@@ -325,6 +341,7 @@ export default class extends Controller {
   }
 
   say(lines) {
+    this.filesAdded = 0
     this.pickedTarget.replaceChildren(...lines.filter(Boolean).map((line) => {
       const paragraph = document.createElement("p")
       paragraph.textContent = line

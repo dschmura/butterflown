@@ -200,6 +200,8 @@ en:
         photos_picked:
           added_one: "1 photo added."
           added_other: "%{count} photos added."
+          files_added_one: "1 file added."
+          files_added_other: "%{count} files added."
           left_out_one: "1 photo didn’t fit. Save, then come back to add it."
           left_out_other: "%{count} photos didn’t fit. Save, then come back to add them."
           too_big: "“%{name}” is 20 MB or more, so it wasn’t added."
