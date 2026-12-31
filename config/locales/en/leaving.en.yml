@@ -59,7 +59,7 @@ en:
         other: "They’re kept here until %{date} (%{count} days left) for you to download. Only the community’s admins can delete them. After that, memories only you could see are deleted."
       empty: "There’s nothing of yours left here."
       download: "Download your words as a web page"
-      download_hint: "One page with your memories and what you added to other people’s, to save and open in any browser. Download each photo below."
+      download_hint: "One page with your memories and what you added to other people’s, to save and open in any browser. Download each photo and file below."
       memories_heading:
         one: "Your memory"
         other: "Your memories (%{count})"
@@ -74,6 +74,7 @@ en:
         community: "the community"
       photo: "Photo: %{description}"
       photo_download: "Download original photo"
+      file_download: "Download original file"
       item_named: "“%{opening}”"
       item_numbered: "%{name}, %{number}"
       item_dated: "your memory from %{date}"

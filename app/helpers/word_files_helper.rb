@@ -8,6 +8,12 @@ module WordFilesHelper
     workspace_word_file_path(workspace, blob.signed_id) if workspace
   end
 
+  # The original of the file a part holds, for whoever its holder gives it to: its uploader, while moderation has it in sight.
+  def original_file_path(part, viewer:)
+    file = part.stored_files.where(parent_id: nil).first
+    stored_file_original_path(file.signed_id(purpose: :stored_file)) if file&.original_for?(viewer)
+  end
+
   private
 
   def workspace_holding(blob)

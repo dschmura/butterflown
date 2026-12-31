@@ -13,6 +13,14 @@
       <% end %>
     </div>
   <% else %>
-    <p class="mt-2 text-sm text-text-muted" data-exit-file="<%= part.id %>"><%= file_name(part) %></p>
+    <% name = file_name(part) %>
+    <div class="mt-2 flex flex-wrap items-center gap-x-3" data-exit-file="<%= part.id %>">
+      <p class="text-sm text-text-muted"><%= name %></p>
+      <% if (original = original_file_path(part, viewer: Current.user)) %>
+        <%= link_to original, class: quiet_link_classes(flush: true), data: { turbo: false } do %>
+          <%= t("exits.show.file_download") %><span class="sr-only">: <%= name %></span>
+        <% end %>
+      <% end %>
+    </div>
   <% end %>
 <% end %>
