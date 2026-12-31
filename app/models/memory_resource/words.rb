@@ -43,14 +43,16 @@ class MemoryResource < ApplicationRecord
     # The photos and files these words place, in their order: named by a marker, never held. See /docs/developer/memories.
     def placed_ids = attachment_nodes.select { |node| marker?(node) }.filter_map { |marker| part_named(marker) }
 
-    # The words cut after each block that places something, with the ids of what goes there: never inside a list or a paragraph.
-    def words_by_place
+    # The words cut after each block that places one of those drawn, with the ids of what goes there: never inside a list
+    # or a paragraph. A marker for anything else goes without a trace.
+    def words_by_place(drawn)
       blocks = Nokogiri::HTML5.fragment(words.body&.to_html.to_s).children.to_a
-      blocks.slice_after { |block| markers_in(block).any? }.map do |run|
-        markers = run.flat_map { |block| markers_in(block) }
-        markers.each(&:remove)
-        run.pop if markers.any? && emptied?(run.last)
-        [ (ActionText::Content.new(run.map(&:to_html).join) if run.any?), markers.filter_map { |marker| part_named(marker) } ]
+      blocks.slice_after { |block| ids_placed_in(block).intersect?(drawn) }.map do |run|
+        ids = run.flat_map { |block| ids_placed_in(block) } & drawn
+        placing = run.select { |block| markers_in(block).any? }
+        placing.flat_map { |block| markers_in(block) }.each(&:remove)
+        run -= placing.select { |block| emptied?(block) }
+        [ (ActionText::Content.new(run.map(&:to_html).join) if run.any?), ids ]
       end
     end
 
@@ -89,6 +91,8 @@ class MemoryResource < ApplicationRecord
     def emptied?(block) = block.text.blank? && block.css(ActionText::Attachment.tag_name).none?
 
     def markers_in(block) = [ block, *block.css(ActionText::Attachment.tag_name) ].select { |node| node.element? && marker?(node) }
+
+    def ids_placed_in(block) = markers_in(block).filter_map { |marker| part_named(marker) }
 
     def words_writer_id = contributor_id
 

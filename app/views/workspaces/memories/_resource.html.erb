@@ -17,7 +17,7 @@
       </figure>
     <% end %>
   <% else %>
-    <% (placed.any? ? resource.words_by_place : [ [ resource.words, [] ] ]).each do |written, ids| %>
+    <% (resource.placed_ids.any? ? resource.words_by_place(placed.keys) : [ [ resource.words, [] ] ]).each do |written, ids| %>
       <% if written %>
         <div class="prose max-w-prose font-serif text-text-heading" data-memory-words>
           <%= written %>
