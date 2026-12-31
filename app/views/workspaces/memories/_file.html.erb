@@ -14,10 +14,6 @@
       <% end %>
     </div>
     <div class="min-w-0 flex-1 space-y-3">
-      <div class="space-y-2 rounded-md focus-ring" tabindex="-1" data-file-adding hidden>
-        <p class="text-base text-text-body"><%= t("workspaces.memories.form.file_adding") %></p>
-        <progress class="block w-full" max="1" value="0" aria-hidden="true"></progress>
-      </div>
       <div class="noscript:hidden">
         <%= render UI::FormFieldComponent.new(label: t("workspaces.memories.form.caption_label"), hint: t("workspaces.memories.form.file_caption_hint"),
               error: part.errors.full_messages_for(:words).first, id: p.field_id(:words)) do |field| %>
@@ -30,6 +26,11 @@
       <% else %>
         <%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %>
       <% end %>
+      <%# Last, so nothing a person is about to press moves as it goes. %>
+      <div class="space-y-2 rounded-md focus-ring" tabindex="-1" data-file-adding hidden>
+        <p class="text-base text-text-body"><%= t("workspaces.memories.form.file_adding") %></p>
+        <progress class="block w-full" max="1" value="0" aria-hidden="true"></progress>
+      </div>
     </div>
   </div>
 <% end %>

@@ -20,6 +20,21 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_no_text("Page 1")
   end
 
+  it "leaves a file's buttons where they are when it has been added" do
+    community = lakeside
+    ana = member_in(community)
+    memory = community.post_memory(author: ana, resources: [ file_part(uploaded_into(community, by: ana), caption: "Page 1") ]).tap(&:save!)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+    top = -> { find("label", text: form_text("remove_file")).evaluate_script("this.getBoundingClientRect().top") }
+
+    added = top.call
+    find("[data-file-adding]", visible: :all).execute_script("this.hidden = false")
+
+    expect(page).to have_text(form_text("file_adding"))
+    expect(top.call).to eq(added)
+  end
+
   it "never sends the memory when Enter is pressed in a file's caption, or in a photo's boxes while all are shown" do
     community = lakeside
     ana = member_in(community)
