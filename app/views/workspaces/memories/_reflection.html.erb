@@ -13,9 +13,10 @@
     <%= render layout: "workspaces/memories/fold", locals: { folded: reading.folded?(resource) } do %>
       <%= render "workspaces/memories/resource", resource: resource, named: reading.named_on(resource), viewer: viewer %>
       <%= removal_requested_notice(resource, reading.open_requests_on(resource)) %>
-      <% if reflection.photos.any? %>
+      <% beside_words = [ *reflection.photos, *reflection.files ] %>
+      <% if beside_words.any? %>
         <div class="mt-6 space-y-6">
-          <%= render "workspaces/memories/parts", parts: reflection.photos, reading: reading, viewer: viewer %>
+          <%= render "workspaces/memories/parts", parts: beside_words, reading: reading, viewer: viewer %>
         </div>
       <% end %>
       <%= render "workspaces/memories/tags_in_place", target: resource, tags: reading.tags_on(resource), workspace: memory.workspace,
