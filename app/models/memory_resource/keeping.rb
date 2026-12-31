@@ -1,6 +1,6 @@
 class MemoryResource < ApplicationRecord
   # A reflection whose original was deleted or withdrawn, kept by its writer as a memory of their own: their
-  # words and the photos they added, nothing of the original author's. See /docs/developer/memories.
+  # words and the photos and files they added, nothing of the original author's. See /docs/developer/memories.
   module Keeping
     extend ActiveSupport::Concern
 
@@ -26,10 +26,22 @@ class MemoryResource < ApplicationRecord
         lock!
         raise NotKeepable unless keepable_by?(contributor)
 
-        memory.workspace.post_memory(author: contributor, resources: [ written_part, *photo_parts ], visibility: visibility).tap do |kept|
+        memory.workspace.post_memory(author: contributor, resources: [ written_part, *photo_parts, *file_parts ], visibility: visibility).tap do |kept|
           kept.save! unless kept.persisted?
           update!(kept_as_memory: kept)
           follow_the_original(kept)
+        end
+      end
+    end
+
+    protected
+
+    # A ready file is copied as the new words are saved. One that failed has nothing to bring, so it stays behind.
+    def words_to_keep
+      words_changing_files do |node, stored_file|
+        if stored_file.nil? || stored_file.state == "failed" then node.remove
+        elsif stored_file.state != "ready" then raise FilesNotReady, "stored file #{stored_file.id} is #{stored_file.state}"
+        elsif stored_file.original_removed? then node["sgid"] = upload_of_cleaned(stored_file).attachable_sgid
         end
       end
     end
@@ -62,14 +74,10 @@ class MemoryResource < ApplicationRecord
 
     def written_part = { kind: "written_reflection", words: words_to_keep }
 
-    # A ready file is copied as the new words are saved. One that failed has nothing to bring, so it stays behind.
-    def words_to_keep
-      words_changing_files do |node, stored_file|
-        if stored_file.nil? || stored_file.state == "failed" then node.remove
-        elsif stored_file.state != "ready" then raise FilesNotReady, "stored file #{stored_file.id} is #{stored_file.state}"
-        elsif stored_file.original_removed? then node["sgid"] = upload_of_cleaned(stored_file).attachable_sgid
-        end
-      end
+    # The files beside their words, each copied as those in the words are.
+    def file_parts
+      MemoryResource.visible_to(contributor).kind_file.where(memory_id: memory_id, contributor_id: contributor_id, hidden_at: nil).order(:id)
+        .filter_map { |file| file.words_to_keep.presence&.then { |words| { kind: "file", words: words } } }
     end
 
     # A copy is made from the original, so one whose original is gone starts again from its cleaned file.
