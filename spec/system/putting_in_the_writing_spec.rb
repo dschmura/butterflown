@@ -1,0 +1,83 @@
+require "rails_helper"
+
+# A memory's photos and files, placed inside its writing from its form. See /docs/developer/screens.
+RSpec.describe "Putting media in a memory's writing", :photos, type: :system, community_members: true, taking_part: true, word_files: true do
+  def placing(key) = form_text("placing.#{key}")
+
+  # The name each shows by in the writing.
+  def in_the_writing = all("lexxy-editor action-text-attachment").map(&:text)
+
+  def a_pdf = Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+
+  def on_a_new_memory
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+  end
+
+  it "puts a file being added in the writing by its caption, and shows it there once saved" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "She wrote to us."
+    pick_photos a_pdf
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+
+    click_button placing("put")
+
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "sample.pdf")
+    expect(page).to have_css("[role='status']", text: placing("placed"), visible: :all)
+    expect(page).to have_button(placing("take"), focused: true)
+    fill_in form_text("caption_label"), with: "The letter home."
+    find("[data-file-caption]").send_keys(:tab)
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The letter home.")
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    parts = Memory.sole.resources
+    expect(parts.kind_written_reflection.sole.placed_ids).to eq([ parts.kind_file.sole.id ])
+  end
+
+  it "takes one out of the writing by its button, or by taking it off the memory" do
+    community = lakeside
+    ana = member_in(community)
+    files = Array.new(2) { |n| file_part(uploaded_into(community, by: ana), caption: "Page #{n + 1}") }
+    memory = community.post_memory(author: ana, visibility: "community", resources: [ { kind: "written_reflection", body: "The letters." }, *files ]).tap(&:save!)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+
+    first, second = all("[data-memory-file]", count: 2).to_a
+    [ first, second ].each { |file| file.click_button placing("put") }
+    expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
+    first.click_button placing("take")
+    expect(page).to have_css("lexxy-editor action-text-attachment", count: 1, text: "Page 2")
+    expect(first).to have_button(placing("put"), focused: true)
+    second.check form_text("remove_file")
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+    first.click_button placing("put")
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_current_path(workspace_memory_path(community, memory))
+    expect(memory.resources.kind_written_reflection.sole.placed_ids).to eq([ memory.resources.kind_file.sole.id ])
+    expect(memory.resources.kind_file.sole.word_file_descriptions.values.sole[:caption]).to eq("Page 1")
+  end
+
+  it "keeps a file's place when the save doesn't go through" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "She wrote to us."
+    pick_photos a_pdf
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+    fill_in form_text("caption_label"), with: "The letter home."
+    click_button placing("put")
+    page.execute_script("document.querySelector('[name=\"memory[place]\"]').removeAttribute('maxlength')")
+    fill_in form_text("where.label"), with: "a" * 300
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_css("[data-slot='error-summary']")
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The letter home.")
+    fill_in form_text("where.label"), with: "Jones Hall"
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.sole.resources.kind_written_reflection.sole.placed_ids).to eq([ Memory.sole.resources.kind_file.sole.id ])
+  end
+end

@@ -189,6 +189,12 @@ en:
           too_big: "“%{name}” is 20 MB or more, so it wasn’t added."
         photos_heading: "Media"
         person_detail: "%{name} (%{role}, joined %{year})"
+        placing:
+          mark: "In the writing"
+          placed: "Put in the writing."
+          put: "Put in the writing"
+          take: "Take out of the writing"
+          taken: "Taken out of the writing."
         place_hint: "Like “The boathouse”."
         place_label: "Where"
         reflect_rule:

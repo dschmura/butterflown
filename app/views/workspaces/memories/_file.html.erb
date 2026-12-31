@@ -3,9 +3,14 @@
     words of a memory do, and the script writes the caption into it. %>
 <% fresh = part.new_record? %>
 <% kind = part.word_file_kinds.first %>
+<%# What the writing calls it: its own name, or until it has one a key sent with it, kept if the save doesn't go through. %>
+<% key = part.place_key.presence || p.object_name[/(\w+)\]\z/, 1] %>
 <%= tag.fieldset class: "min-w-0 rounded-lg border border-border bg-surface-raised p-4 sm:p-6", data: { memory_file: "" } do %>
   <legend class="px-1 text-base font-medium wrap-anywhere text-text-heading" data-file-name><%= t("memories.file_numbered", number: number, kind: files_said([ part ])) %></legend>
-  <%= p.hidden_field :kind if fresh %>
+  <% if fresh %>
+    <%= p.hidden_field :kind %>
+    <%= p.hidden_field :place_key, value: key %>
+  <% end %>
   <%= p.hidden_field :words, value: part.words.body&.to_html, id: nil, data: { file_words: "" } %>
   <div class="flex flex-col gap-4 sm:flex-row">
     <div class="flex aspect-square w-24 shrink-0 self-start items-center justify-center overflow-hidden rounded-md bg-surface-sunken text-text-muted sm:w-32" data-file-picture>
@@ -21,6 +26,8 @@
                 data: { file_caption: "" }, **field.html_input_attrs %>
         <% end %>
       </div>
+      <%= tag.button t("workspaces.memories.form.placing.put"), type: "button", class: "btn-secondary btn-touch-target", hidden: true,
+            data: { place: (fresh ? "#{WrittenWords::NEW_PART}#{key}" : part.attachable_sgid), action: "part-placing#toggle" } %>
       <% if fresh %>
         <button type="button" class="btn-secondary btn-touch-target" data-file-remove><%= t("workspaces.memories.form.remove_file") %></button>
       <% else %>
