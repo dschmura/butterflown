@@ -83,7 +83,7 @@ en:
           photos: "Photos and files"
           photos_hint: "Up to %{count} photos together"
           video_hint: "video up to %{minutes} minutes and %{size}"
-        add_photos: "Add more photos"
+        add_photos: "Add more"
         add_photo: "Choose the photo"
         about_photo: "About the photo (optional)"
         alt_hint: "For someone who can’t see it. Needed once you share the memory."
