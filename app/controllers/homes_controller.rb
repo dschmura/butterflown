@@ -12,7 +12,7 @@ class HomesController < ApplicationController
     @pagy, page = pagy(mine, limit: 20)
     entries = Memory::Feed.new(page, viewer: Current.user).entries
     @drafts, @shared = entries.partition { |entry| entry.memory.visibility == "only_me" }
-      .map { |group| group.group_by { |entry| entry.memory.workspace } }
+    @several_communities = Current.user.workspaces.kept.where(personal: false).many?
     @taking_part = MyButterflown.new(Current.user)
     @exit_pages = ExitPage.all_for(Current.user)
   end
