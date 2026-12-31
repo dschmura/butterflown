@@ -25,7 +25,7 @@ RSpec.describe "A memory's files", :photos, type: :request, community_members: t
     shown = "img[src='#{served_path(letter, size: StoredFile::DOCUMENT_SIZE)}']"
     expect(parsed_page.at_css(shown)).to be_present
     expect(parsed_page.at_css("main").text).to include("The letter home.")
-    expect(order_on_page("[data-memory-words] p", "main img[alt='The dock at dusk']", shown).last).to eq(2)
+    expect(order_on_page("main img[alt='The dock at dusk']", "[data-memory-words] p", shown)).to eq([ 0, 1, 2 ])
   end
 
   it "shows a file with the reflection it came with" do

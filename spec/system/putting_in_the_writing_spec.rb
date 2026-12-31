@@ -125,6 +125,24 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(drafted.to_s).not_to include("data:image")
   end
 
+  it "puts a photo where the cursor was, and lets Backspace take it out again" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Before."
+    find(":focus").send_keys(:enter)
+    page.driver.browser.keyboard.type("After.")
+    find(":focus").send_keys(:up, :end)
+    pick_photos jpeg_tempfile, jpeg_tempfile
+
+    from_menu(1, placing("put"))
+
+    expect(page).to have_css("lexxy-editor p:has(action-text-attachment) + p", text: "After.")
+    find("lexxy-editor action-text-attachment").click
+    find(":focus").send_keys(:backspace)
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+    expect(page).to have_no_css("[data-photo-placed-mark]")
+    expect(page).to have_css("[data-photo-face]", count: 2)
+  end
+
   it "takes a photo out of the writing when it is removed from the memory" do
     community = lakeside
     ana = member_in(community)
