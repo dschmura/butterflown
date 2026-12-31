@@ -3,6 +3,8 @@ import { Controller } from "@hotwired/stimulus"
 const MARKER = "application/vnd.butterflown.part"
 // Lexical's own: the writing changes without taking the focus.
 const QUIETLY = { tag: "skip-dom-selection" }
+// No step of its own to undo: undoing it would put back what the form no longer has.
+const IN_PASSING = { tag: ["skip-dom-selection", "history-merge"] }
 
 // Puts a photo or file of a memory's form in its writing, where the cursor was, or takes it out again. The writing alone
 // says what is placed; each button or tick follows it. See /docs/developer/screens.
@@ -32,8 +34,28 @@ export default class extends Controller {
     this.editor.contents.insertDOM(page, QUIETLY)
   }
 
-  takeOut(nodes) {
-    this.editor.editor.update(() => nodes.forEach((node) => node.remove()), QUIETLY)
+  takeOut(nodes, how = QUIETLY) {
+    this.editor.editor.update(() => nodes.forEach((node) => node.remove()), how)
+  }
+
+  // With what it stood between, for a removal that is undone.
+  letGo(nodes) {
+    this.places ??= new Map()
+    this.editor.editor.read(() => nodes.forEach((node) => {
+      this.places.set(node.sgid, { node, before: node.getPreviousSibling(), after: node.getNextSibling(), parent: node.getParent() })
+    }))
+    this.takeOut(nodes, IN_PASSING)
+  }
+
+  putBack(button) {
+    const { node: { contentType, constructor }, before, after, parent } = this.places.get(button.dataset.place)
+    this.places.delete(button.dataset.place)
+    this.editor.editor.update(() => {
+      const node = new constructor({ sgid: button.dataset.place, contentType, innerHtml: this.draw(button) })
+      if (before?.isAttached()) before.getLatest().insertAfter(node)
+      else if (after?.isAttached()) after.getLatest().insertBefore(node)
+      else if (parent.isAttached()) parent.getLatest().append(node)
+    }, IN_PASSING)
   }
 
   // What was taken off the form goes from the writing too, but for a photo until its replacement is there.
@@ -43,7 +65,9 @@ export default class extends Controller {
     const buttons = this.buttons
     const here = buttons.map((button) => button.dataset.place)
     const gone = this.placed.filter((node) => !here.includes(node.sgid))
-    if (gone.length > 0) this.takeOut(gone)
+    if (gone.length > 0) this.letGo(gone)
+    const back = [...this.places?.keys() ?? []].map((place) => buttons.find((button) => button.dataset.place === place)).filter(Boolean)
+    back.forEach((button) => this.putBack(button))
 
     buttons.forEach((button) => {
       const nodes = this.nodesOf(button)
