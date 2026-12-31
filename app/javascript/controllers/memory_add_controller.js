@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // "Add photos, video and more", under the writing: all but photos goes into the words, through the editor's own upload.
 // See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["menu", "picker", "link", "address", "invalid"]
+  static targets = ["menu", "link", "address", "invalid"]
 
   connect() {
     this.setUp()
@@ -14,25 +14,9 @@ export default class extends Controller {
     this.menuTarget.hidden = false
   }
 
-  choose({ params: { accept } }) {
-    this.pickerTarget.accept = accept
-    this.pickerTarget.click()
-  }
-
-  picked() {
-    const files = [...this.pickerTarget.files]
-    this.pickerTarget.value = ""
-    this.upload(files)
-  }
-
-  // What was let go beside the writing and isn't a photo.
-  dropped({ detail: { files } }) {
-    this.upload(files)
-  }
-
-  // The editor asks for each file whether it may come in, and says why one may not.
-  upload(files) {
-    if (files.length > 0) this.editor.contents.uploadFiles(files, { selectLast: true })
+  // What was chosen, or let go beside the writing, and isn't a photo. The editor says why one may not come in.
+  takeFiles({ detail: { files } }) {
+    this.editor.contents.uploadFiles(files, { selectLast: true })
   }
 
   askForLink() {
