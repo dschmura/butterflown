@@ -1,5 +1,5 @@
 <%# locals: (parts:) -%>
-<%# Their own parts only: words as they wrote them, a photo by its description with its original to download. -%>
+<%# Their own parts only: words as they wrote them, a photo by its description with its original to download, a file by its own. -%>
 <% parts.each do |part| %>
   <% if part.kind_written_reflection? %>
     <div class="mt-2 max-w-prose font-serif text-lg leading-relaxed text-text-body"><%= part.words %></div>
@@ -12,5 +12,7 @@
         <% end %>
       <% end %>
     </div>
+  <% else %>
+    <p class="mt-2 text-sm text-text-muted" data-exit-file="<%= part.id %>"><%= file_name(part) %></p>
   <% end %>
 <% end %>

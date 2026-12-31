@@ -201,6 +201,23 @@ RSpec.describe "Exit pages", type: :request, community_members: true, taking_par
     end
   end
 
+  it "names the files they added, on the page and in the one they download" do
+    community = lakeside
+    ana = person_in(community, "Ana", "Ruiz")
+    community.post_memory(author: ana, resources: [ { alt: "The letter home" }, {}, {} ].map { |node|
+      { kind: "file", words: file_node(uploaded_into(community, by: ana), **node) }
+    }).save!
+    membership_of(ana, community).leave!
+    sign_in(ana)
+
+    get exit_path(community)
+    listed = parsed_page.css("[data-exit-file]").map(&:text)
+    get exit_download_path(community)
+
+    expect(listed).to eq([ "A picture: The letter home", "File 2: A picture", "File 3: A picture" ])
+    expect(parsed_page.css("article .meta").map(&:text)).to include(*listed)
+  end
+
   it "downloads their own words from one community as a page to keep, never anyone else's" do
     community = lakeside
     ana = person_in(community, "Ana", "Ruiz")
