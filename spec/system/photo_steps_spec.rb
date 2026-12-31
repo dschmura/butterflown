@@ -33,16 +33,16 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
   def tops = page.evaluate_script("[...document.querySelectorAll('[data-photo-face]')].map((face) => Math.round(face.getBoundingClientRect().top))")
 
-  it "keeps the photos small, marks those described, and adds more from the end of the row" do
+  it "keeps the photos small, says which need a few words, and adds more from the end of the row" do
     new_form_with(4)
     expect(tops.uniq.size).to eq(1)
-    expect(page).to have_no_css("[data-photo-described]")
+    expect(page).to have_text(step_text("needs_words"), count: 4)
 
     click_button step_text("describe_photo", number: 1)
     description.send_keys("Skates")
     click_button step_text("done")
 
-    expect(page).to have_css("[data-photo-described]", count: 1)
+    expect(page).to have_text(step_text("needs_words"), count: 3)
     expect(page).to have_button(step_text("describe_more_other", count: 3))
     expect(page).to have_css("[data-photo-steps-target='list'] button", text: form_text("add_photos"), count: 1)
     expect(page).to have_button(form_text("add_photos"), count: 1)

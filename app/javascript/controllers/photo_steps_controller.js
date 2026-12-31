@@ -342,7 +342,7 @@ export default class extends Controller {
     const description = this.field(photo, "alt_text").value.trim()
     const details = ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean)
     photo.querySelector("[data-photo-meta]").textContent = details.join(" · ")
-    photo.querySelector("[data-photo-described]").hidden = !description
+    photo.querySelector("[data-photo-needs-words]").hidden = Boolean(description)
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
       description ? this.fill("change", { number, description }) : this.fill("describe_photo", { number }))
   }

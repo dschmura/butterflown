@@ -1,15 +1,14 @@
 <%# locals: (number:) -%>
-<%# A photo as a thumbnail. Pressing it opens it larger with its fields, as does the button in its corner, a pencil
-    until it is described and a tick after. The script fills in the words; without it no thumbnail shows. %>
+<%# A photo as a thumbnail. Pressing it opens it larger with its fields, as does the button in its corner. The script
+    fills in the words; without it no thumbnail shows. %>
 <div class="hidden group-data-[mode=grid]/photos:block">
   <div class="absolute inset-x-0 top-0 aspect-square cursor-pointer" data-photo-face data-action="click->photo-steps#open">
     <span class="absolute start-1 bottom-1 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading shadow-sm" data-photo-cover-mark hidden><%= t("workspaces.memories.form.photo_steps.cover") %></span>
   </div>
   <div class="pointer-events-none absolute inset-x-0 top-0 aspect-square">
-    <button type="button" class="group/open pointer-events-auto absolute end-0 bottom-0 flex size-11 cursor-pointer items-center justify-center rounded-lg focus-ring" data-photo-open data-action="photo-steps#open">
+    <button type="button" class="pointer-events-auto absolute end-0 bottom-0 flex size-11 cursor-pointer items-center justify-center rounded-lg focus-ring" data-photo-open data-action="photo-steps#open">
       <span class="flex size-8 items-center justify-center rounded-full bg-surface-overlay text-text-heading shadow-sm">
-        <%= icon :pencil, size: :sm, class: "group-has-[[data-photo-described]:not([hidden])]/open:hidden" %>
-        <span data-photo-described hidden><%= icon :check_circle %></span>
+        <%= icon :pencil, size: :sm %>
       </span>
     </button>
   </div>
@@ -20,5 +19,6 @@
     </span>
   </label>
   <p class="px-1 py-1 text-sm text-text-body empty:hidden" data-photo-meta></p>
+  <p class="px-1 py-1 text-sm text-text-body" data-photo-needs-words hidden><%= t("workspaces.memories.form.photo_steps.needs_words") %></p>
   <p class="hidden px-1 py-1 text-sm text-text-body [fieldset:has([data-placed])_&]:block" data-photo-placed-mark><%= t("workspaces.memories.form.placing.mark") %></p>
 </div>
