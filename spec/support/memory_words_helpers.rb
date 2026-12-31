@@ -48,6 +48,16 @@ module MemoryWordsHelpers
     find("[data-memory-form-target='picker']", visible: :all).set(paths)
   end
 
+  # As a person drags a file from their desktop into the writing itself.
+  def drop_into_the_words(path, type)
+    page.execute_script(<<~JS, Base64.strict_encode64(File.binread(path)), File.basename(path), type)
+      const bytes = Uint8Array.from(atob(arguments[0]), (letter) => letter.charCodeAt(0))
+      const dropped = new DataTransfer()
+      dropped.items.add(new File([bytes], arguments[1], { type: arguments[2] }))
+      document.querySelector("lexxy-editor [contenteditable]").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dropped }))
+    JS
+  end
+
   def form_row(name) = find("[data-memory-row='#{name}']")
 
   # Once it has finished opening, so what is measured in it holds still.
