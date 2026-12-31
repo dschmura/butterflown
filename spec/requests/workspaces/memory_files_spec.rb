@@ -58,6 +58,20 @@ RSpec.describe "A memory's files", :photos, type: :request, community_members: t
     expect(streams).to include(Turbo::StreamsChannel.signed_stream_name(file))
   end
 
+  it "says on the memory's card which files it holds, and nothing of them behind a content warning" do
+    community = lakeside
+    ana = member_in(community)
+    open, covered = [ nil, "Hospital" ].map do |warning|
+      memory_holding(community, ana, *Array.new(2) { file_part(uploaded_into(community, by: ana)).merge(content_warning: warning) })
+    end
+    sign_in(member_in(community))
+
+    get workspace_path(community)
+
+    said = [ open, covered ].map { |memory| parsed_page.at_css("[data-memory-card='#{memory.id}'] [data-memory-files]")&.text }
+    expect(said).to eq([ I18n.t("memories.word_files.image", count: 2), nil ])
+  end
+
   it "serves the file to nobody who can't see the memory" do
     community = lakeside
     ana = member_in(community)

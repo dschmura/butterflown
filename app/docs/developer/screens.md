@@ -25,6 +25,7 @@ Inside a community the footer is one quiet line: Privacy, Contact and the copyri
 - A resource with a content warning shows only its label in the feed. The words and photo wait for the memory's page.
 - What its author hasn't shared yet ("Only me") stays out of the feed. The link to Your memories says how many of theirs here are waiting. Filtered by a tag, the feed shows theirs too, so a tag finds everything they put it on.
 - A card says "Only you can see this", with a lock, or "Specific people" when the memory isn't shared with the whole community, so an author can tell a draft at a glance.
+- A card says under its words which files the memory holds beside them ("A video, 2 PDFs"), except behind a content warning. Files inside the writing are named only when it has no text.
 - A card shows its counts only when there is something to count, read as a phrase ("1 other memory of it, 2 comments").
 - The whole card opens the memory. Its link is the title, or who it's from when there is none, and carries the rest of its name for a screen reader after the visible words: who it's from, the date, any content warning, or the opening words. Anything else to press on a card sits above the link (`relative z-20`).
 - Every day shown, here and on the other pages, is the reader's own: `viewer_day(time)`, in the time zone kept from their browser, or UTC until one is known. A time's own `to_date` is UTC's day, which is already tomorrow in the American evening; `days_are_the_readers_own_spec.rb` catches it.

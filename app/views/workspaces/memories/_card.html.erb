@@ -35,6 +35,9 @@
                                   photo ? "line-clamp-3 text-base leading-relaxed" : title ? "line-clamp-6 text-lg leading-relaxed" : "line-clamp-6 text-2xl leading-snug",
                                   "lg:line-clamp-6 lg:text-lg": lead) %>"><%= words_excerpt(entry.words, length: 320) %></p>
       <% end %>
+      <% if entry.files.any? %>
+        <p class="order-3 mt-2 text-sm text-text-body" data-memory-files><%= files_said(entry.files) %></p>
+      <% end %>
     <% end %>
 
     <% if title %>
