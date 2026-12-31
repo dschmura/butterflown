@@ -60,7 +60,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
 
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
-    expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "PDF", count: 1, wait: 10)
+    expect(page).to have_css("[data-memory-file]", text: "sample.pdf", count: 1)
   end
 
   it "offers photos and every other kind the community takes in its chooser" do
