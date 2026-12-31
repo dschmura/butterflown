@@ -170,6 +170,8 @@ en:
           removed_one: "1 photo removed."
           removed_other: "%{count} photos removed."
           removed_stay: "Any you’d saved before stay in Your photos."
+          replace: "Replace photo"
+          replaced: "Photo replaced. Its words are still here."
           select: "Select photo %{number}"
           select_all: "Select all"
           select_none: "Select none"

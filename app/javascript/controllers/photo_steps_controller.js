@@ -184,6 +184,51 @@ export default class extends Controller {
     return photo.querySelector("[data-photo-place]")
   }
 
+  // ---------- replacing ----------
+
+  // A file field of its own: the form's chooser takes several, of any kind.
+  replace({ currentTarget }) {
+    const photo = currentTarget.closest("fieldset")
+    const { accept } = this.element.querySelector("[data-memory-form-target='photoTemplate']").content.querySelector("input[type=file]")
+    const picker = Object.assign(document.createElement("input"), { type: "file", accept, hidden: true })
+    picker.dataset.photoReplacement = ""
+    picker.addEventListener("change", (event) => {
+      event.stopPropagation()
+      picker.remove()
+      this.putInPlaceOf(photo, picker.files)
+    })
+    this.element.querySelector("[data-photo-replacement]")?.remove()
+    this.element.append(picker)
+    picker.click()
+  }
+
+  // The new one comes in as any photo chosen does, once the old one has made room for it, and takes its place and words.
+  putInPlaceOf(photo, files) {
+    const before = this.blocks
+    this.keepPlaces()
+    this.setRemoved(photo, true)
+    const chooser = this.element.querySelector("[data-memory-form-target='picker']")
+    chooser.files = files
+    chooser.dispatchEvent(new Event("input"))
+    const added = this.blocks.find((block) => !before.includes(block))
+    if (added) this.replaced(photo, added)
+    else this.setRemoved(photo, false)
+    this.dispatch("removed")
+  }
+
+  replaced(photo, added) {
+    ;["alt_text", "body", "taken_on", "place"].forEach((name) => { this.field(added, name).value = this.field(photo, name).value })
+    this.field(added, "share_details").checked = this.field(photo, "share_details").checked
+    this.placeOf(added).value = this.placeOf(photo).value
+    this.coverOf(added).value = this.coverOf(photo).value
+    this.replacements = (this.replacements ?? new Map()).set(photo, added)
+    this.takenOut = [...(this.takenOut ?? []).filter((other) => other !== photo), photo]
+    this.arrange()
+    this.changed()
+    added.querySelector("[aria-haspopup]").focus()
+    this.say(this.wordsValue.replaced)
+  }
+
   // ---------- removing ----------
 
   // Out of sight at once and out of the memory when the form is saved. One still being added is only left unsent.
@@ -205,6 +250,7 @@ export default class extends Controller {
     const removed = this.blocks.filter((photo) => photo.hidden)
     const photo = this.takenOut?.findLast((other) => removed.includes(other)) ?? removed.at(-1)
     this.setRemoved(photo, false)
+    this.replacements?.get(photo)?.remove()
     this.dispatch("removed")
     this.changed()
     const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
