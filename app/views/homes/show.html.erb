@@ -14,15 +14,16 @@
     </div>
   <% end %>
 
-  <% if @drafts.empty? && @shared.empty? && @pagy.page == 1 && !@taking_part.anything? %>
+  <% if @totals.values.sum.zero? && !@taking_part.anything? %>
     <div class="mt-12">
       <%= render "shared/empty_state", message: t(".nothing_yet"), action_text: t(".go_share"), action_url: workspaces_path %>
     </div>
   <% else %>
     <%= render "homes/needs_you", mine: @taking_part if @taking_part.needs_you? %>
 
-    <% [ [ :drafts, @drafts, t(".drafts.heading"), t(".drafts.lede"), t(".drafts.empty") ],
-         [ :shared, @shared, t(".shared.heading"), t(".shared.lede"), t(".shared.empty") ] ].each do |section, groups, heading, lede, empty| %>
+    <% [ [ :drafts, @drafts, t(".drafts.heading", total: @totals[:drafts]), t(".drafts.lede"), t(".drafts.empty") ],
+         [ :shared, @shared, t(".shared.heading", total: @totals[:shared]), t(".shared.lede"), t(".shared.empty") ] ].each do |section, groups, heading, lede, empty| %>
+      <% next if groups.empty? && (@totals[section].positive? || @pagy.page > 1) %>
       <section class="mt-12" aria-labelledby="home-<%= section %>-heading" data-home-section="<%= section %>">
         <h2 id="home-<%= section %>-heading" class="font-serif text-2xl text-text-heading"><%= heading %></h2>
         <% if groups.empty? %>

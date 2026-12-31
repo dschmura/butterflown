@@ -43,7 +43,7 @@ RSpec.describe "Your memories", type: :request, community_members: true do
 
     get home_path
 
-    expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Not shared yet", "Shared" ])
+    expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Not shared yet (1)", "Shared (0)" ])
   end
 
   it "leaves out what I wrote but can no longer see, in a community I left" do
@@ -95,6 +95,11 @@ RSpec.describe "Your memories", type: :request, community_members: true do
 
     expect(rows(:drafts)).to eq([ draft.id ])
     expect(rows(:shared).size).to eq(19)
+    expect(section(:shared).at_css("h2").text).to eq("Shared (20)")
+
+    get home_path(page: 2)
+    expect(section(:drafts)).to be_nil
+    expect(rows(:shared).size).to eq(1)
   end
 
   it "welcomes someone with nothing yet, and points them to their communities" do
