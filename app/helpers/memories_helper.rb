@@ -28,7 +28,12 @@ module MemoriesHelper
     text = part.body.to_s.squish
     return text.truncate(length, separator: " ") if text.present?
 
-    part.word_file_kinds.tally.map { |kind, count| word_files_label(kind, count) }.join(", ")
+    files_said([ part ])
+  end
+
+  # What kinds of file some parts hold, and how many of each: "A video, 2 PDFs".
+  def files_said(parts)
+    parts.flat_map(&:word_file_kinds).tally.map { |kind, count| word_files_label(kind, count) }.join(", ")
   end
 
   # The same where several are told apart: one not described yet goes by its number among its contributor's.
