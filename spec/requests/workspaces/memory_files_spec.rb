@@ -72,6 +72,22 @@ RSpec.describe "A memory's files", :photos, type: :request, community_members: t
     expect(said).to eq([ I18n.t("memories.word_files.image", count: 2), nil ])
   end
 
+  it "shows them in the gallery, the memory's own and its reflections', and none behind a content warning" do
+    community = lakeside
+    ana, ben = member_in(community), member_in(community)
+    letter, covered, bens = [ ana, ana, ben ].map { |writer| uploaded_into(community, by: writer) }
+    memory = memory_holding(community, ana, file_part(letter, alt: "The letter home"))
+    memory_holding(community, ana, file_part(covered, alt: "The ward").merge(content_warning: "Hospital"))
+    memory.resources.create!(contributor: ben, kind: "written_reflection", body: "I was there.")
+    memory.resources.create!(contributor: ben, **file_part(bens, alt: "The envelope"))
+    [ letter, covered, bens ].each { |file| finish_preparing(file) }
+    sign_in(member_in(community))
+
+    get workspace_gallery_path(community)
+
+    expect(parsed_page.css("main img").map { |image| image["alt"] }).to eq([ "The letter home", "The envelope" ])
+  end
+
   it "serves the file to nobody who can't see the memory" do
     community = lakeside
     ana = member_in(community)
