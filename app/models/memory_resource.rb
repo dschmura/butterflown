@@ -1,6 +1,6 @@
-# One piece of a memory: a written reflection or a photo. See /docs/developer/memories.
+# One piece of a memory: a written reflection, a photo or a file. See /docs/developer/memories.
 class MemoryResource < ApplicationRecord
-  KINDS = %w[written_reflection photo].freeze
+  KINDS = %w[written_reflection photo file].freeze
 
   include Mentioning
   include Visibility
