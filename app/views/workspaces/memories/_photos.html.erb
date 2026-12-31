@@ -81,8 +81,10 @@
       <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="chooseOwn"
               data-action="memory-form#chooseOwn" hidden><%= t("workspaces.memories.form.add.own") %></button>
     <% end %>
-    <input type="file" multiple hidden accept="<%= MemoryResource::Photo::PICKER_ACCEPTS %>"
-           aria-label="<%= t("workspaces.memories.form.add_photos") %>"
+    <% taken = RichTextUploadsController.editor_limits(Current.workspace) %>
+    <% others = { video: "video/*", audio: "audio/*", pdf: "application/pdf" }.select { |kind, _| taken[kind].positive? }.values %>
+    <input type="file" multiple hidden accept="<%= [ MemoryResource::Photo::PICKER_ACCEPTS, *others ].join(",") %>"
+           aria-label="<%= t("workspaces.memories.form.add.photos") %>"
            data-memory-form-target="picker" data-action="memory-form#photosPicked">
     <details class="open:basis-full">
       <summary class="inline-flex min-h-input cursor-pointer items-center gap-2 text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded"><%= t("workspaces.memories.form.photo_files") %><%= fold_chevron %></summary>
