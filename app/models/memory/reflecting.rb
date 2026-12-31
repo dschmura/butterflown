@@ -76,6 +76,7 @@ class Memory
         # Looked up again, since one could have been deleted while the others were cleaned.
         kept.select(&:chosen_photo?).each { |part| part.association(:owned_photo).reset }
         kept.each(&:save!)
+        MemoryResource.name_new_parts!(kept)
       end
       @own_resources = nil
       true
