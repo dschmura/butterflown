@@ -37,8 +37,11 @@ class MemoryResource < ApplicationRecord
 
     # A written part reads as its plain words wherever text is excerpted; a photo's caption is its body.
     def body
-      kind_written_reflection? && (words.present? || word_file_nodes.any?) ? plain_words : super
+      kind_written_reflection? && (attachment_nodes.any? || words.present?) ? plain_words : super
     end
+
+    # Anything of their own to quote, beyond the photos and files they place.
+    def quotable? = body.present? || word_file_nodes.any?
 
     # The photos and files these words place, in their order: named by a marker, never held. See /docs/developer/memories.
     def placed_ids = attachment_nodes.select { |node| marker?(node) }.filter_map { |marker| part_named(marker) }

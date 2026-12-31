@@ -25,8 +25,8 @@ class Memory
       photos = own.select(&:ready_to_serve?).sort_by(&:place_in_order)
       files = own.select(&:kind_file?)
       shown = [ own.find(&:kind_written_reflection?), photos.first ]
-      Entry.new(memory: memory, description: descriptions[memory.id], words: shown.first, photo: shown.last, photo_count: photos.size, files: files,
-        warning: [ *shown, *files ].compact.filter_map(&:content_warning).first,
+      Entry.new(memory: memory, description: descriptions[memory.id], words: (shown.first if shown.first&.quotable?), photo: shown.last, photo_count: photos.size,
+        files: files, warning: [ *shown, *files ].compact.filter_map(&:content_warning).first,
         reflection_count: reflection_counts.fetch(memory.id, 0), comment_count: comment_counts.fetch(memory.id, 0))
     end
 

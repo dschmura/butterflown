@@ -31,12 +31,12 @@ module MemoriesHelper
           data: { photo_caption: "" }, aria: { hidden: (true if photo.body.blank?) }
   end
 
-  # A written part's opening words or, when it holds only files, what they are.
+  # A written part's opening words or, when it holds only files, what they are; one that only places a photo or a file, that.
   def words_excerpt(part, length:)
     text = part.body.to_s.squish
     return text.truncate(length, separator: " ") if text.present?
 
-    files_said([ part ])
+    files_said([ part ]).presence || first_placed(part)
   end
 
   # What kinds of file some parts hold, and how many of each: "A video, 2 PDFs".
@@ -157,6 +157,14 @@ module MemoriesHelper
   end
 
   private
+
+  def first_placed(part)
+    ids = part.placed_ids
+    placed = MemoryResource.visible_to(Current.user).where(id: ids).reject { it.content_warning.present? }.min_by { ids.index(it.id) } if ids.any?
+    return "" unless placed
+
+    placed.kind_photo? ? photo_alt(placed) : files_said([ placed ])
+  end
 
   def word_files_label(kind, count)
     case kind
