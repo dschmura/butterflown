@@ -2,8 +2,6 @@ require "rails_helper"
 
 # A file that is a part of its own, beside the words and the photos. See /docs/developer/memories.
 RSpec.describe "A memory's files", :photos, type: :request, community_members: true, taking_part: true do
-  def file_part(file, **node) = { kind: "file", words: file_node(file, **node) }
-
   def memory_holding(community, author, *parts)
     community.post_memory(author: author, visibility: "community", resources: [ { kind: "written_reflection", body: "The dock." }, *parts ]).tap(&:save!)
   end

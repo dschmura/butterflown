@@ -47,7 +47,7 @@ An author may give the whole memory a title, when it happened and where (`Memory
 
 ## Resources
 
-`MemoryResource` is named apart from the template's `Resource`, which belongs to exactly one project. A written reflection needs words and carries no image; a photo needs an image (the app's `IMAGE_CONTENT_TYPES`, under 20 MB) and may carry a caption in the same column. A file is a video, a recording, a PDF or an image of its own: its `words` hold that one [stored file](#words), with its caption, and nothing else, so everything below about files in the words holds for it too. A memory's page shows the files after the words and the photos. A content warning is a short label of 60 characters or fewer.
+`MemoryResource` is named apart from the template's `Resource`, which belongs to exactly one project. A written reflection needs words and carries no image; a photo needs an image (the app's `IMAGE_CONTENT_TYPES`, under 20 MB) and may carry a caption in the same column. A file is a video, a recording, a PDF or an image of its own: its `words` hold that one [stored file](#words), with its caption, and nothing else, so everything below about files in the words holds for it too. The memory form sends one as `kind: "file"` with that file's node as its `words`; its caption is in the node, so changing it sends the node again. A memory's page shows the files after the words and the photos. A content warning is a short label of 60 characters or fewer.
 
 ### Words
 

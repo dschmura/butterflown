@@ -18,6 +18,9 @@ module WordFileHelpers
     ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: file.attachable_sgid, "content-type": "image/jpeg", **attributes)
   end
 
+  # A file as a part of its own, as the form sends it.
+  def file_part(file, **node) = { kind: "file", words: file_node(file, **node) }
+
   def words_with(*files, text: "The dock.") = "<p>#{text}</p>#{files.map { |file| file_node(file) }.join}"
 
   def memory_with_words(community, author, words, visibility: "community")
