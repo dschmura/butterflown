@@ -111,7 +111,10 @@ export default class extends Controller {
     return error.endsWith("Status: 507") ? storage_full : upload_failed
   }
 
+  // A video handed back once it is measured still belongs with what it came with.
   #joinDrop(file) {
+    if (this.batchOf.has(file)) return
+
     if (!this.dropTimer) {
       this.batch += 1
       this.dropTimer = setTimeout(() => { this.dropTimer = null })
