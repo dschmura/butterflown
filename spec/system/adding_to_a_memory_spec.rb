@@ -41,6 +41,8 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     expect(all("[role='menuitem']").map { |item| item.find("[data-add-name]").text })
       .to eq(%w[photos link].map { |kind| form_text("add.#{kind}") })
     expect(page).to have_text("Up to 10 photos together, video up to 10 minutes and 500 MB, sound up to 30 minutes and 100 MB, and PDFs up to 50 MB")
+    offer, writing_box = [ first("[role='menuitem']"), find("lexxy-editor") ].map { |part| part.evaluate_script("this.getBoundingClientRect().width") }
+    expect(offer).to be < writing_box * 0.7
     expect_aaa_in_both_themes
     find(":focus").send_keys(:escape)
     expect(page).to have_no_css("[role='menuitem']")

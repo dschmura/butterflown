@@ -6,7 +6,7 @@
       <% menu.with_trigger do %><%= icon :plus, size: :sm, class: "me-2 shrink-0" %><%= t("workspaces.memories.form.add.button") %><% end %>
       <% memory_adds(Current.workspace).each do |offer| %>
         <% menu.with_item(data: offer.data) do %>
-          <span class="flex flex-col py-1 text-start">
+          <span class="flex max-w-md flex-col py-1 text-start">
             <span class="text-base font-medium text-text-heading" data-add-name><%= offer.label %></span>
             <span class="text-sm text-text-body"><%= offer.hint %></span>
           </span>
