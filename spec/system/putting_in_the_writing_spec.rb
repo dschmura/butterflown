@@ -80,4 +80,45 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(Memory.sole.resources.kind_written_reflection.sole.placed_ids).to eq([ Memory.sole.resources.kind_file.sole.id ])
   end
+
+  def from_menu(number, choice)
+    click_button step_text("more", number: number)
+    find("[role='menuitem']", text: choice, exact_text: true).click
+  end
+
+  it "puts a photo being added in the writing by its picture and description, and shows it there once saved" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile, jpeg_tempfile
+    expect(page).to have_css("[data-photo-face]", count: 2)
+
+    from_menu(2, placing("put"))
+
+    expect(page).to have_css("lexxy-editor action-text-attachment img[src^='data:image/jpeg']")
+    expect(page).to have_css("[data-photo-placed-mark]", count: 1)
+    describe_photo(2, "The dock")
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The dock")
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    dock = Memory.sole.resources.kind_photo.find { |photo| photo.alt_text == "The dock" }
+    expect(Memory.sole.resources.kind_written_reflection.sole.placed_ids).to eq([ dock.id ])
+    expect(page).to have_css("[data-memory-words] + div img[alt='The dock']")
+    expect_aaa_in_both_themes
+  end
+
+  it "takes a photo out of the writing when it is removed from the memory" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", "The pier", community: community, author: ana)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_menu(1, placing("put"))
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The dock")
+    from_menu(1, step_text("remove_one"))
+
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+  end
 end
