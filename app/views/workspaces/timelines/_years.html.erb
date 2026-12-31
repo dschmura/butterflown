@@ -2,6 +2,12 @@
 <nav aria-label="<%= t("workspaces.timelines.show.years_label") %>" data-timeline-years>
   <% if timeline.years.any? %>
     <%= render "workspaces/timelines/ruler", workspace: workspace, timeline: timeline, year: year %>
+    <% if timeline.unshared.any? %>
+      <p class="mt-2 flex items-center gap-2 text-sm text-text-body" data-timeline-key>
+        <svg width="14" height="14" class="shrink-0 border-2 border-text-muted forced-colors:border-[CanvasText]" aria-hidden="true"></svg>
+        <%= t("workspaces.timelines.show.hollow") %>
+      </p>
+    <% end %>
     <%= render "workspaces/timelines/go_to_year", workspace: workspace, timeline: timeline, year: year %>
   <% end %>
   <% if timeline.undated_count.positive? %>

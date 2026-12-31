@@ -157,6 +157,22 @@ RSpec.describe "A community's timeline", type: :request, community_members: true
     expect(bars.call).to eq("1987, 2 memories" => [ [ false, "32" ] ])
   end
 
+  it "explains the hollow bars to someone who has them, and to nobody else" do
+    community = lakeside
+    author = member_in(community)
+    happened(community, author, "1987")
+    private_memory(community, author).update!(happened: "1995")
+    key = -> { parsed_page.at_css("[data-timeline-years] [data-timeline-key]")&.text&.squish }
+    sign_in(author)
+
+    shown(community)
+    expect(key.call).to eq("Hollow bars are memories only you can see.")
+
+    sign_in(member_in(community))
+    shown(community)
+    expect(key.call).to be_nil
+  end
+
   it "shows twenty years at least, and skips the middle of a gap longer than a lifetime" do
     travel_to Time.zone.local(2026, 6, 1)
     community = lakeside

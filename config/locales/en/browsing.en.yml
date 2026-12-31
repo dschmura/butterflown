@@ -62,6 +62,7 @@ en:
         go_to_year: "Go to a year"
         go: "Go"
         year_without: "%{year}, none you can see"
+        hollow: "Hollow bars are memories only you can see."
         only_you: "%{number} only you can see"
         undated: "No date"
         undated_lede: "Memories shared without a date, or whose date you can’t see, newest first."
