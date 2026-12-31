@@ -46,6 +46,31 @@ RSpec.describe "Your memories", type: :request, community_members: true do
     expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Not shared yet (1)", "Shared (0)" ])
   end
 
+  it "shows each on the community page's card, saying when it happened" do
+    community = lakeside
+    me = member_in(community)
+    memory = posted(community, me, "By the lake.", visibility: "community", title: "The regatta", happened: "1984")
+    sign_in(me)
+
+    get home_path
+
+    card = section(:shared).at_css("[data-memory-card='#{memory.id}']")
+    expect(card.at_css("[data-memory-when-where]").text).to include("1984")
+    expect(card.at_css("a[href='#{edit_workspace_memory_path(community, memory)}']").text.squish).to include("The regatta")
+  end
+
+  it "keeps what is under a content warning off the card" do
+    community = lakeside
+    me = member_in(community)
+    posted(community, me, "The day we lost him.", content_warning: "Loss")
+    sign_in(me)
+
+    get home_path
+
+    expect(section(:drafts).text).to include("Loss")
+    expect(section(:drafts).text).not_to include("The day we lost him.")
+  end
+
   it "leaves out what I wrote but can no longer see, in a community I left" do
     community = lakeside
     me = member_in(community)

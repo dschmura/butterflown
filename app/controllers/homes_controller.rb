@@ -7,7 +7,7 @@ class HomesController < ApplicationController
 
   def show
     mine = Memory.visible_to(Current.user).where(author: Current.user)
-      .includes(:workspace).in_order_of(:visibility, %w[only_me], filter: false).order(created_at: :desc, id: :desc)
+      .includes(:author, workspace: :memberships).in_order_of(:visibility, %w[only_me], filter: false).order(created_at: :desc, id: :desc)
     @totals = { drafts: mine.where(visibility: "only_me").count, shared: mine.where.not(visibility: "only_me").count }
     @pagy, page = pagy(mine, limit: 20)
     entries = Memory::Feed.new(page, viewer: Current.user).entries

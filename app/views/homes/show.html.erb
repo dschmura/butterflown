@@ -1,6 +1,5 @@
 <% content_for(:title) { t(".title") } %>
-<% link = "-ml-2 inline-flex min-h-input min-w-11 items-center px-2 text-sm font-medium text-interactive hover:text-interactive-hover focus-ring rounded" %>
-<div class="mx-auto max-w-3xl px-6 pt-4 pb-10 lg:pb-16">
+<div class="mx-auto max-w-6xl px-6 pt-4 pb-10 lg:pb-16">
   <header class="mt-6">
     <h1 class="font-serif text-3xl sm:text-4xl text-text-heading"><%= t(".heading") %></h1>
     <p class="mt-3 max-w-prose text-text-body"><%= t(".lede") %></p>
@@ -19,7 +18,7 @@
       <%= render "shared/empty_state", message: t(".nothing_yet"), action_text: t(".go_share"), action_url: workspaces_path %>
     </div>
   <% else %>
-    <%= render "homes/needs_you", mine: @taking_part if @taking_part.needs_you? %>
+    <div class="max-w-3xl"><%= render "homes/needs_you", mine: @taking_part if @taking_part.needs_you? %></div>
 
     <% [ [ :drafts, @drafts, t(".drafts.heading", total: @totals[:drafts]), t(".drafts.lede"), t(".drafts.empty") ],
          [ :shared, @shared, t(".shared.heading", total: @totals[:shared]), t(".shared.lede"), t(".shared.empty") ] ].each do |section, groups, heading, lede, empty| %>
@@ -33,18 +32,15 @@
           <% groups.each do |community, entries| %>
             <h3 class="mt-6 text-base font-medium text-text-heading"><%= link_to community.name, workspace_path(community),
                   class: "text-interactive hover:text-interactive-hover focus-ring rounded" %></h3>
-            <ol role="list" class="mt-3 space-y-3">
+            <ol role="list" class="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <% entries.each do |entry| %>
-                <li class="rounded-lg border border-border bg-surface-raised p-4" data-home-memory="<%= entry.memory.id %>">
-                  <p class="text-sm text-text-body"><%= posted_on(entry.memory) %></p>
-                  <p class="mt-2 font-serif text-base text-text-heading">
-                    <%= entry.description&.title || (entry.words ? words_excerpt(entry.words, length: 160) : (entry.photo ? photo_alt(entry.photo) : t(".untitled"))) %>
-                  </p>
-                  <div class="mt-2 flex flex-wrap gap-x-2">
-                    <%= link_to t(".open"), workspace_memory_path(community, entry.memory), class: link %>
-                    <%= link_to t(".change"), edit_workspace_memory_path(community, entry.memory), class: link.sub("-ml-2 ", "") %>
-                  </div>
-                </li>
+                <% change = capture do %>
+                  <%= link_to edit_workspace_memory_path(community, entry.memory), class: quiet_link_classes(flush: true) do %>
+                    <% title = entry.description&.title unless entry.warning %>
+                    <span><%= t(".change") %><span class="sr-only"> <%= title || credit_label(entry.memory.credit) %><%= memory_card_context(entry, title: title, added: true) %></span></span>
+                  <% end %>
+                <% end %>
+                <li data-home-memory="<%= entry.memory.id %>"><%= render "workspaces/memories/card", entry: entry, workspace: community, footer: change %></li>
               <% end %>
             </ol>
           <% end %>
@@ -53,6 +49,6 @@
     <% end %>
     <div class="mt-10"><%= render "shared/pagination", pagy: @pagy %></div>
 
-    <%= render "homes/set_aside", mine: @taking_part if @taking_part.set_aside? %>
+    <div class="max-w-3xl"><%= render "homes/set_aside", mine: @taking_part if @taking_part.set_aside? %></div>
   <% end %>
 </div>
