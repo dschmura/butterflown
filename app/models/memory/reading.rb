@@ -2,7 +2,7 @@ class Memory
   # One memory as one viewer reads it: its own resources, its reflections with their comments, and its comments,
   # all through what that viewer may see. See /docs/developer/screens.
   class Reading
-    Reflection = Data.define(:resource, :photos, :comments)
+    Reflection = Data.define(:resource, :photos, :files, :comments)
 
     attr_reader :memory
 
@@ -22,8 +22,8 @@ class Memory
 
     def reflections
       resources.select(&:reflection?).map do |resource|
-        photos = resources.select { |photo| photo.kind_photo? && photo.contributor_id == resource.contributor_id }
-        Reflection.new(resource: resource, photos: photos, comments: comments_on(resource))
+        photos, files = %i[kind_photo? kind_file?].map { |kind| resources.select { |part| part.public_send(kind) && part.contributor_id == resource.contributor_id } }
+        Reflection.new(resource: resource, photos: photos, files: files, comments: comments_on(resource))
       end
     end
 
@@ -78,9 +78,9 @@ class Memory
       @tags_on.fetch([ record.class.name, record.id ], []).map(&:tag).sort_by(&:normalized_name)
     end
 
-    # The written parts and comments on the page with a file still being prepared, which the page listens to until it is ready.
+    # The parts and comments on the page with a file still being prepared, which the page listens to until it is ready.
     def preparing_files
-      written = resources.select(&:kind_written_reflection?) + all_comments
+      written = resources.reject(&:kind_photo?) + all_comments
       waiting = StoredFile.where(holder: written, state: "processing").distinct.pluck(:holder_type, :holder_id).to_set
       written.select { |record| waiting.include?([ record.class.polymorphic_name, record.id ]) }
     end
@@ -111,7 +111,7 @@ class Memory
       @resources ||= MemoryResource.visible_to(@viewer).where(memory_id: memory.id).includes(:memory).order(:id).to_a.tap do |found|
         found.each { |resource| resource.seen_by!(@viewer) && resource.memory.seen_by!(@viewer) }
         preload(found.select(&:kind_photo?), Photo::ON_A_MEMORY)
-        preload(found.select(&:kind_written_reflection?), :rich_text_words)
+        preload(found.reject(&:kind_photo?), :rich_text_words)
         preload(found.select(&:reflection?), [ :contributor, { memory: { workspace: :memberships } } ])
       end
     end
