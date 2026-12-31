@@ -1,7 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 
-// "Add photos, video and more", under the writing: all but photos goes into the words, through the editor's own upload.
-// See /docs/developer/screens.
+// "Add photos, video and more", under the writing. See /docs/developer/screens.
 export default class extends Controller {
   static targets = ["menu", "link", "address", "invalid"]
 
@@ -12,11 +11,6 @@ export default class extends Controller {
   // Also after a refused save, whose page Turbo morphs in: the server draws the button hidden for a browser without script.
   setUp() {
     this.menuTarget.hidden = false
-  }
-
-  // What was chosen, or let go beside the writing, and isn't a photo. The editor says why one may not come in.
-  takeFiles({ detail: { files } }) {
-    this.editor.contents.uploadFiles(files, { selectLast: true })
   }
 
   askForLink() {
