@@ -5,10 +5,10 @@ RSpec.describe Photo::Allowance, :photos, type: :model, community_members: true,
 
   def bytes_of(photo) = photo.image.blob.byte_size + photo.image_original.blob.byte_size
 
-  it "is 500 MB a person" do
+  it "is 1 GB a person" do
     allowance = described_class.new(create(:user))
 
-    expect(allowance).to have_attributes(total: 500.megabytes, used: 0, left: 500.megabytes)
+    expect(allowance).to have_attributes(total: 1.gigabyte, used: 0, left: 1.gigabyte)
   end
 
   it "counts the original and the copy of each photo in no memory, and nobody else's" do
@@ -20,7 +20,7 @@ RSpec.describe Photo::Allowance, :photos, type: :model, community_members: true,
     expect(described_class.new(me).used).to eq(bytes_of(loose))
 
     in_a_memory.parts.sole.destroy!
-    expect(described_class.new(me)).to have_attributes(used: bytes_of(loose) + bytes_of(in_a_memory), left: 500.megabytes - bytes_of(loose) - bytes_of(in_a_memory))
+    expect(described_class.new(me)).to have_attributes(used: bytes_of(loose) + bytes_of(in_a_memory), left: 1.gigabyte - bytes_of(loose) - bytes_of(in_a_memory))
   end
 
   it "has none left, never less, once photos off memories pass it" do

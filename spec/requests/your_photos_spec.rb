@@ -165,10 +165,10 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     sign_in(me)
     line = -> { get(photos_path).then { parsed_page.at_css("[data-photo-allowance]").text } }
 
-    expect(line.call).to eq(I18n.t("photos.index.allowance", total: "500 MB"))
+    expect(line.call).to eq(I18n.t("photos.index.allowance", total: "1 GB"))
 
     part.destroy!
-    expect(line.call).to match(/\APhotos that aren’t in a memory take up \d+(\.\d+)? (Bytes|KB) of your 500 MB\.\z/)
+    expect(line.call).to match(/\APhotos that aren’t in a memory take up \d+(\.\d+)? (Bytes|KB) of your 1 GB\.\z/)
   end
 
   it "says so when there are none yet" do
