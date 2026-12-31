@@ -43,7 +43,7 @@ RSpec.describe "Your memories", type: :request, community_members: true do
 
     get home_path
 
-    expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Your drafts", "What you’ve shared" ])
+    expect(Nokogiri::HTML(response.body).css("main h2").map { it.text.squish }).to eq([ "Not shared yet", "Shared" ])
   end
 
   it "leaves out what I wrote but can no longer see, in a community I left" do
