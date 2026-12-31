@@ -19,26 +19,34 @@
       <% earlier, later = timeline_neighbours(@timeline, @year) %>
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 id="timeline-year-heading" tabindex="-1" class="scroll-mt-24 rounded-md font-serif text-4xl text-text-heading focus-ring sm:text-5xl"><%= place %></h2>
-        <% if earlier || later %>
-          <nav class="flex gap-2" aria-label="<%= t(".neighbours_label") %>">
-            <% if earlier %>
-              <%= link_to timeline_path_to(@workspace, earlier), class: "btn-secondary btn-touch-target gap-2" do %>
-                <span aria-hidden="true">‹</span><span><%= t(".earlier_html", year: earlier) %></span>
+        <div class="flex flex-wrap gap-2">
+          <% if earlier || later %>
+            <nav class="flex gap-2" aria-label="<%= t(".neighbours_label") %>">
+              <% if earlier %>
+                <%= link_to timeline_path_to(@workspace, earlier), class: "btn-secondary btn-touch-target gap-2" do %>
+                  <span aria-hidden="true">‹</span><span><%= t(".earlier_html", year: earlier) %></span>
+                <% end %>
               <% end %>
-            <% end %>
-            <% if later %>
-              <%= link_to timeline_path_to(@workspace, later), class: "btn-secondary btn-touch-target gap-2" do %>
-                <span><%= t(".later_html", year: later) %></span><span aria-hidden="true">›</span>
+              <% if later %>
+                <%= link_to timeline_path_to(@workspace, later), class: "btn-secondary btn-touch-target gap-2" do %>
+                  <span><%= t(".later_html", year: later) %></span><span aria-hidden="true">›</span>
+                <% end %>
               <% end %>
-            <% end %>
-          </nav>
-        <% end %>
+            </nav>
+          <% end %>
+          <% if @may_add && @timeline.years.key?(@year) %>
+            <%= link_to t(".add_from", year: @year), new_workspace_memory_path(@workspace, year: @year), class: "btn-secondary btn-touch-target" %>
+          <% end %>
+        </div>
       </div>
       <% if @feed.empty? && @pagy.count.positive? %>
         <p class="mt-4 text-base text-text-body"><%= t(".none_on_page") %></p>
         <%= link_to t(".first_page"), timeline_path_to(@workspace, @year), class: quiet_link_classes(flush: true, class: "mt-2") %>
       <% elsif @feed.empty? %>
-        <p class="mt-4 text-base text-text-body"><%= @year ? t(".none_in_year") : t(".none_undated") %></p>
+        <p class="mt-4 text-base text-text-body"><%= @year ? t(".none_in_year", year: @year) : t(".none_undated") %></p>
+        <% if @may_add %>
+          <%= link_to t(".add_from", year: @year), new_workspace_memory_path(@workspace, year: @year), class: "btn-primary btn-touch-target mt-4" %>
+        <% end %>
       <% else %>
         <% unless @year %><p class="mt-2 max-w-prose text-base text-text-body"><%= t(".undated_lede") %></p><% end %>
         <ol role="list" class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -23,7 +23,7 @@ RSpec.describe "A community's timeline", type: :system, community_members: true,
 
     find("[data-timeline-ruler] [data-year='1998']").click
     expect(page).to have_css("#timeline-year-heading:focus", text: "1998")
-    expect(page).to have_text(I18n.t("workspaces.timelines.show.none_in_year"))
+    expect(page).to have_text(I18n.t("workspaces.timelines.show.none_in_year", year: 1998))
     expect_aaa_in_both_themes
 
     within("[data-timeline-years]") { click_link "No date" }
@@ -112,5 +112,21 @@ RSpec.describe "A community's timeline", type: :system, community_members: true,
 
     expect(page).to have_no_field(I18n.t("workspaces.timelines.show.go_to_year"))
     expect(page).to have_css("form.noscript\\:flex select", visible: :all)
+  end
+
+  it "adds a memory from an empty year, which the form already has" do
+    community = lakeside
+    community_memory(community, member_in(community)).update!(happened: "1986")
+    sign_in_via_form(member_in(community))
+    visit workspace_timeline_path(community)
+
+    find("[data-timeline-ruler] [data-year='1994']").click
+    click_link I18n.t("workspaces.timelines.show.add_from", year: 1994)
+    expect(page).to have_field(form_text("when.year"), with: "1994")
+    write_words form_text("words_label"), with: "The new boathouse opened."
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.order(:id).last.happened).to eq("1994")
   end
 end
