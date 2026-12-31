@@ -30,6 +30,8 @@ module RemovalRequestsHelper
   def removal_request_part_label(part)
     if part.kind_photo?
       t("workspaces.removal_requests.form.part_photo", alt: photo_name(part))
+    elsif part.kind_file?
+      file_name(part)
     else
       t("workspaces.removal_requests.form.part_words", words: part.body.to_s.truncate(80, separator: " "))
     end

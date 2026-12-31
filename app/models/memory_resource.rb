@@ -50,6 +50,11 @@ class MemoryResource < ApplicationRecord
     Memory::Credit.of(contributor, community: memory.workspace, anonymous: memory.anonymous? && !perspective?)
   end
 
+  # Its place among the files its contributor has on the memory, from one.
+  def number_among_its_files
+    self.class.kind_file.where(memory_id: memory_id, contributor_id: contributor_id, id: ..id).count
+  end
+
   private
 
   def photo_attached_to_a_photo

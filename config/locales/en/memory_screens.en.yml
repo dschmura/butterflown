@@ -17,6 +17,8 @@ en:
         autumn: "fall"
         winter: "winter"
       within: "%{period} %{year}"
+    file_described: "%{kind}: %{description}"
+    file_numbered: "File %{number}: %{kind}"
     photo_numbered: "Photo %{number}"
     photo_numbered_undescribed: "Photo %{number}, not described yet"
     photo_undescribed: "A photo, not described yet"
