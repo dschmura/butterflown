@@ -7,7 +7,7 @@ class HomesController < ApplicationController
 
   def show
     mine = Memory.visible_to(Current.user).where(author: Current.user)
-      .includes(:workspace).order(created_at: :desc, id: :desc)
+      .includes(:workspace).in_order_of(:visibility, %w[only_me], filter: false).order(created_at: :desc, id: :desc)
     @pagy, page = pagy(mine, limit: 20)
     entries = Memory::Feed.new(page, viewer: Current.user).entries
     @drafts, @shared = entries.partition { |entry| entry.memory.visibility == "only_me" }

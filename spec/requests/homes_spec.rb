@@ -84,6 +84,19 @@ RSpec.describe "Your memories", type: :request, community_members: true do
     expect(rows(:drafts).size).to eq(1)
   end
 
+  it "comes to everything not shared yet before what is shared, however old it is" do
+    community = lakeside
+    me = member_in(community)
+    draft = posted(community, me, "An old draft.")
+    20.times { |n| posted(community, me, "Shared #{n}.", visibility: "community") }
+    sign_in(me)
+
+    get home_path
+
+    expect(rows(:drafts)).to eq([ draft.id ])
+    expect(rows(:shared).size).to eq(19)
+  end
+
   it "welcomes someone with nothing yet, and points them to their communities" do
     sign_in(create(:user))
 
