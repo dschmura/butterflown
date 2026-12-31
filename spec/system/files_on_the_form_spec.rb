@@ -194,4 +194,30 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt can't be added.")
   end
+
+  it "says when someone has as many videos waiting as one person can, and adds the rest" do
+    community = lakeside
+    ana = member_in(community)
+    (StoredFile::VIDEOS_WAITING_LIMIT - 1).times { create(:stored_file, kind: "video", state: "waiting", uploader: ana) }
+    sign_in_via_form(ana)
+    visit new_workspace_memory_path(community)
+
+    pick_photos clip("dock.webm"), clip("pier.webm")
+
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "couldn't be added. You already have as many videos waiting as one person can.", wait: 10)
+    expect(page).to have_css("[data-memory-file]", count: 1)
+    expect_aaa_in_both_themes
+  end
+
+  it "says when someone has added too many files in a few minutes" do
+    community = lakeside
+    ana = member_in(community)
+    allow_any_instance_of(Workspaces::WordUploadsController).to receive(:create) { |uploads| uploads.head(:too_many_requests) }
+    sign_in_via_form(ana)
+    visit new_workspace_memory_path(community)
+
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "That's a lot of files in a few minutes.")
+  end
 end

@@ -101,14 +101,16 @@ export default class extends Controller {
   uploaded(event) {
     const { file, error } = event.detail
     const batch = this.batchOf.get(file) ?? this.batch
-    if (error) this.#show(this.#format(this.#failure(error), { name: file.name }), batch)
+    if (error) this.#show(this.#format(this.#failure(error, file), { name: file.name }), batch)
     else this.#clearBefore(batch)
   }
 
   // Active Storage passes on the server's status, never its words.
-  #failure(error) {
-    const { storage_full, upload_failed } = this.messagesValue
-    return error.endsWith("Status: 507") ? storage_full : upload_failed
+  #failure(error, file) {
+    const { storage_full, upload_failed, too_many_files, audios_waiting, videos_waiting } = this.messagesValue
+    if (/^Error creating .*Status: 409$/.test(error)) return file.type.startsWith("audio/") ? audios_waiting : videos_waiting
+
+    return { 429: too_many_files, 507: storage_full }[error.match(/Status: (\d+)$/)?.[1]] ?? upload_failed
   }
 
   // A video handed back once it is measured still belongs with what it came with.
