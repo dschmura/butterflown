@@ -15,10 +15,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     find("[role='menuitem']", text: form_text("add.#{kind}")).click
   end
 
-  def pick_into_the_words(kind, *paths)
-    choose_to_add(kind)
-    find("[data-memory-add-target='picker']", visible: :all).set(paths)
-  end
+  def pick(path) = find("[data-memory-form-target='picker']", visible: :all).set(path)
 
   def recording(extension, *source)
     require_media_tools("ffmpeg", "ffprobe", "exiftool")
@@ -69,7 +66,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     video = recording("mp4", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15:duration=2", "-pix_fmt", "yuv420p")
     writing
 
-    pick_into_the_words "video", video
+    pick video
     expect(page).to have_css("lexxy-editor .attachment:not(:has(progress))", text: "tape.mp4", wait: 10)
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
@@ -86,7 +83,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     path = File.join(Dir.mktmpdir, "notes.txt").tap { |file| File.write(file, "x") }
     writing
 
-    pick_into_the_words "pdf", path
+    pick path
 
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt")
   end
