@@ -53,7 +53,7 @@ RSpec.describe "Dragging a photo on a memory's form", :photos, type: :system, co
     expect(page).to have_no_css("[data-dragged], [data-drop-here]")
   end
 
-  it "works for four or more, which can be ticked too, and says how" do
+  it "works for four or more, and says how" do
     editing("The pier", "The dock", "The lake", "The shore")
 
     drag(4, 1)
