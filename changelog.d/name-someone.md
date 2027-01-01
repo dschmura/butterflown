@@ -1,3 +1,3 @@
 ### Changed
 
-- "Mention someone" is now "Name someone who was there".
+- "Mention someone" is now "Add people".
