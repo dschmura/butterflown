@@ -41,8 +41,7 @@ RSpec.describe StoredFile do
 
     it "counts no copy that is ready or failed" do
       writer = create(:user)
-      video_copy(copied_by: writer, state: "ready")
-      video_copy(copied_by: writer, state: "failed")
+      StoredFile::VIDEOS_WAITING_LIMIT.times { |n| video_copy(copied_by: writer, state: n.even? ? "ready" : "failed") }
 
       expect(StoredFile.waiting_full?(writer, "video")).to be(false)
     end
