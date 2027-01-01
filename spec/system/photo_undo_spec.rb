@@ -49,6 +49,18 @@ RSpec.describe "Keeping what was chosen for a memory's photos", :photos, type: :
     expect(page).to have_css("[data-photo-face]", count: 2)
   end
 
+  it "opens the photo put back while another is open, so the keyboard stays in view" do
+    editing("The pier", "The dock", "The lake")
+    from_the_menu_of(1, "remove_one")
+    click_button step_text("change", number: 1, description: "The dock")
+
+    click_button undo_removing
+
+    expect(page).to have_field(form_text("alt_label"), with: "The pier", focused: true)
+    expect(page).to have_text(step_text("position", number: 1, total: 3))
+    expect_aaa_in_both_themes
+  end
+
   it "puts a photo back where it was after the others have moved, and saves the order shown" do
     memory = editing("The pier", "The dock", "The lake")
     photo_described(memory, "The lake").update!(position: 1)
