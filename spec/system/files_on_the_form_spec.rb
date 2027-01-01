@@ -44,6 +44,27 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(memory.resources.kind_file.sole.word_file_descriptions.values.sole[:caption]).to eq("Page 2")
   end
 
+  it "asks when and where of a file, and shows them to others only if its author says so" do
+    community = lakeside
+    ana = member_in(community)
+    memory = community.post_memory(author: ana, visibility: "community", resources: [ file_part(uploaded_into(community, by: ana), caption: "Page 1") ]).tap(&:save!)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+
+    file = find("[data-memory-file]")
+    file.find("summary", text: step_text("when_and_where")).click
+    file.fill_in form_text("when.year"), with: "1998"
+    file.select "May", from: form_text("when.part")
+    file.fill_in form_text("place_label"), with: "The pond"
+    file.check form_text("share_details_label")
+    expect(file).to have_no_text(form_text("own_caption"))
+    expect_aaa_in_both_themes
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-file-when-where]", text: "May 1998 · The pond")
+    expect(memory.resources.kind_file.sole).to have_attributes(taken_on: "1998-05", share_details: true)
+  end
+
   it "sends nothing of a file taken off while it is still being added, and doesn't wait for it" do
     community = lakeside
     sign_in_via_form(member_in(community))
