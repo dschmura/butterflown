@@ -37,6 +37,29 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(form_text("add.drag"))
   end
 
+  it "offers a place under the writing to drop media, which opens the chooser when it is pressed" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    place = find_button(form_text("add.media"))
+    page.execute_script(<<~JS)
+      document.querySelector("[data-memory-form-target='picker']").addEventListener("click", (event) => {
+        event.preventDefault()
+        window.chooserOpened = true
+      })
+    JS
+
+    place.send_keys(:enter)
+    expect(page.evaluate_script("window.chooserOpened")).to be(true)
+    page.execute_script("document.querySelector('h1').dispatchEvent(Object.assign(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: (() => { const held = new DataTransfer(); held.items.add(new File(['x'], 'pier.jpg', { type: 'image/jpeg' })); return held })() })))")
+    expect(place).to match_css("[data-dragging]")
+    expect_aaa_in_both_themes
+    drop_on("[data-memory-form-target~='dropPlace']", %w[pier.jpg image/jpeg])
+
+    expect(page).to have_css("[data-memory-new-photo]", count: 1)
+    expect(place).to match_css(":not([data-dragging])")
+  end
+
   it "takes several dragged in together, and says which file can't be kept" do
     community = lakeside
     sign_in_via_form(member_in(community))
