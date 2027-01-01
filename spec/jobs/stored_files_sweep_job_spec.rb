@@ -58,8 +58,20 @@ RSpec.describe StoredFilesSweepJob do
     expect(stored_file.upload).to be_attached
   end
 
-  it "fails as stuck a file whose processing started 31 minutes ago and never finished, and purges its upload" do
+  it "queues a file whose processing started 31 minutes ago and never finished once more, keeping its upload" do
     stored_file = started_and_died(travel_to(40.minutes.ago) { claimed_by_a_holder }, 31.minutes.ago)
+
+    2.times { described_class.perform_now }
+
+    expect(StoredFile::ProcessJob).to have_been_enqueued.with(stored_file, stored_file.revision).once
+    expect(stored_file.reload).to have_attributes(state: "processing", processing_started_at: nil)
+    expect(stored_file.upload).to be_attached
+  end
+
+  it "fails such a file as stuck once its second try never finished either, and purges its upload" do
+    stored_file = started_and_died(travel_to(80.minutes.ago) { claimed_by_a_holder }, 70.minutes.ago)
+    travel_to(35.minutes.ago) { described_class.perform_now }
+    started_and_died(stored_file.reload, 31.minutes.ago)
 
     described_class.perform_now
 
