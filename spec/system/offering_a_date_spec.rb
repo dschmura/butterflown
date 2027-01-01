@@ -77,4 +77,16 @@ RSpec.describe "Offering a date already given on a memory's form", :photos, type
 
     expect(page).to have_no_css("[data-date-offer]")
   end
+
+  it "still offers the last given once it was used and cleared on another" do
+    editing("1985", nil, nil)
+    open_photo(3)
+    date_the_open_one "1999"
+    click_button step_text("previous")
+    click_button offer("1999")
+
+    click_button form_text("when.clear")
+
+    expect(page).to have_button(offer("1999"))
+  end
 end
