@@ -1,4 +1,4 @@
-# What the button under a memory's writing offers: only what the community takes. See /docs/developer/screens.
+# What the menu in the toolbar of a memory's writing offers: only what the community takes. See /docs/developer/screens.
 module MemoryAddsHelper
   Offer = Data.define(:label, :hint, :data)
 
