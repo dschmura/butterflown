@@ -207,4 +207,25 @@ RSpec.describe "What a memory's words place", :photos, type: :request, community
     expect(response).to have_http_status(:unprocessable_content)
     expect(drawn_in_the_text_box.transform_values { |drawn| drawn.text.squish }).to match(dock.attachable_sgid => "The dock", "new-5" => be_present)
   end
+
+  it "shows a photo sent with a reflection where its words place it, and keeps the place when it is changed" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    ben = member_in(community)
+    sign_in(ben)
+
+    post workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: {
+      "0" => { kind: "written_reflection", words: "<p>I steered.</p>#{marker_for("1")}<p>Badly.</p>" },
+      "1" => { kind: "photo", photo: jpeg_upload, alt_text: "The dock", place_key: "1" },
+      "2" => { kind: "photo", photo: jpeg_upload, alt_text: "The pier", place_key: "2" }
+    } } }
+
+    expect(response).to redirect_to(workspace_memory_path(community, memory))
+    story = memory.resources.kind_written_reflection.find_by(contributor: ben)
+    get workspace_memory_path(community, memory)
+    shown = parsed_page.at_css("[data-reflection='#{story.id}']").tap { |body| body.css("dialog").remove }
+    expect(order(shown).compact_blank).to eq([ "I steered.", "The dock", "Badly.", "The pier" ])
+    get edit_workspace_memory_reflection_path(community, memory)
+    expect(drawn_in_the_text_box.values.sole.text.squish).to eq("The dock")
+  end
 end
