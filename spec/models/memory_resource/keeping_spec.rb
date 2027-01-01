@@ -95,7 +95,7 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       memory = community_memory(community, author)
       reflection = memory.add_reflection(by: writer, body: "I steered.")
       letter, map, broken, theirs = [ writer, writer, writer, author ].map do |person|
-        uploaded_into(community, by: person).tap { |file| memory.resources.create!(contributor: person, **file_part(file, caption: "Page")) }
+        uploaded_into(community, by: person).tap { |file| memory.resources.create!(contributor: person, taken_on: "1998-05", place: "The pond", share_details: true, **file_part(file, caption: "Page")) }
       end
       [ letter, map, theirs ].each { |file| finish_preparing(file) }
       broken.reload.update_columns(state: "failed")
@@ -108,6 +108,7 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(copies).to all(have_attributes(uploader: writer))
       expect(copies & [ letter, map, theirs ]).to be_empty
       expect(kept.resources.kind_file.map { |part| part.word_file_descriptions.values.sole[:caption] }).to eq(%w[Page Page])
+      expect(kept.resources.kind_file).to all(have_attributes(taken_on: "1998-05", place: "The pond", share_details: true))
     end
 
     it "keeps each photo and file in its place in the writing, one that failed excepted" do

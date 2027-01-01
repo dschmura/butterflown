@@ -82,7 +82,7 @@ class MemoryResource < ApplicationRecord
     # The files beside their words, each copied as those in the words are.
     def file_parts
       MemoryResource.visible_to(contributor).kind_file.where(memory_id: memory_id, contributor_id: contributor_id, hidden_at: nil).order(:id)
-        .filter_map { |file| file.words_to_keep.presence&.then { |words| { kind: "file", words: words, place_key: file.id } } }
+        .filter_map { |file| file.words_to_keep.presence&.then { |words| { kind: "file", words: words, place_key: file.id, **file.slice(:taken_on, :place, :share_details) } } }
     end
 
     # A copy is made from the original, so one whose original is gone starts again from its cleaned file.
