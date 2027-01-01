@@ -1,0 +1,118 @@
+import { Controller } from "@hotwired/stimulus"
+
+const MARKER = "application/vnd.butterflown.part"
+// Lexical's own: the writing changes without taking the focus.
+const QUIETLY = { tag: "skip-dom-selection" }
+
+// Puts a photo or file of a memory's form in its writing, where the cursor was, or takes it out again. The writing alone
+// says what is placed; each button follows it. See /docs/developer/screens.
+export default class extends Controller {
+  static targets = ["chip", "status"]
+  static values = { words: Object }
+
+  connect() {
+    this.follow()
+  }
+
+  toggle({ target }) {
+    const button = target.closest("[data-place]")
+    const placed = this.nodesOf(button)
+    if (placed.length > 0) this.takeOut(placed)
+    else this.putIn(button)
+    this.statusTarget.textContent = placed.length > 0 ? this.wordsValue.taken : this.wordsValue.placed
+    this.follow()
+    button.focus()
+  }
+
+  putIn(button) {
+    const node = document.createElement("action-text-attachment")
+    Object.entries({ sgid: button.dataset.place, "content-type": MARKER, content: this.draw(button) }).forEach(([name, value]) => node.setAttribute(name, value))
+    const page = document.implementation.createHTMLDocument()
+    page.body.append(node)
+    this.editor.contents.insertDOM(page, QUIETLY)
+  }
+
+  takeOut(nodes) {
+    this.editor.editor.update(() => nodes.forEach((node) => node.remove()), QUIETLY)
+  }
+
+  // What was taken off the form goes from the writing too.
+  follow() {
+    const buttons = this.buttons
+    const here = buttons.map((button) => button.dataset.place)
+    const gone = this.placed.filter((node) => !here.includes(node.sgid))
+    if (gone.length > 0) this.takeOut(gone)
+
+    buttons.forEach((button) => {
+      const nodes = this.nodesOf(button)
+      const words = nodes.length > 0 ? this.wordsValue.take : this.wordsValue.put
+      if (button.textContent !== words) button.textContent = words
+      button.hidden = false
+      button.toggleAttribute("data-placed", nodes.length > 0)
+      nodes.filter((node) => node.innerHtml === "…").forEach((node) => this.redraw(node, button))
+    })
+  }
+
+  // Its caption or description is its name in the writing.
+  renamed({ target }) {
+    const button = target.matches("[data-file-caption], [name$='[alt_text]']") && target.closest("fieldset")?.querySelector("[data-place]")
+    if (button) this.nodesOf(button).forEach((node) => this.redraw(node, button))
+  }
+
+  redraw({ sgid, contentType, constructor, __key }, button) {
+    const innerHtml = this.draw(button)
+    this.editor.editor.update(() => {
+      this.placed.find((node) => node.__key === __key)?.replace(new constructor({ sgid, contentType, innerHtml }))
+    }, QUIETLY)
+  }
+
+  draw(button) {
+    const block = button.closest("fieldset")
+    const chip = this.chipTarget.content.firstElementChild.cloneNode(true)
+    const [picture, name] = [chip.querySelector("img"), chip.querySelector("[data-chip-name]")]
+    const shown = this.pictureOf(block)
+    if (shown) picture.src = shown
+    else picture.remove()
+    name.textContent = this.nameOf(block)
+    return chip.outerHTML
+  }
+
+  nameOf(block) {
+    const said = block.querySelector("[data-file-caption], [name$='[alt_text]']")?.value.trim()
+    return said || block.querySelector("[data-file-name], [data-photo-name]")?.textContent.trim() || block.querySelector("legend").textContent.trim()
+  }
+
+  // The writing takes no address of a file still in the browser, so it is given a small copy.
+  pictureOf(block) {
+    const shown = block.querySelector("[data-photo-side] img, [data-file-picture] video:not([hidden])")
+    const [width, height] = [shown?.naturalWidth || shown?.videoWidth, shown?.naturalHeight || shown?.videoHeight]
+    if (!width) return null
+    if (!shown.src.startsWith("blob:")) return shown.getAttribute("src")
+
+    const scale = Math.min(1, 480 / width)
+    const copy = Object.assign(document.createElement("canvas"), { width: width * scale, height: height * scale })
+    copy.getContext("2d").drawImage(shown, 0, 0, copy.width, copy.height)
+    return copy.toDataURL("image/jpeg", 0.7)
+  }
+
+  nodesOf(button) {
+    return this.placed.filter((node) => node.sgid === button.dataset.place)
+  }
+
+  get placed() {
+    const state = this.editor?.editor?.getEditorState()
+    return state ? state.read(() => [...state._nodeMap.values()].filter((node) => node.contentType === MARKER && node.isAttached())) : []
+  }
+
+  // Those of photos and files staying on the form.
+  get buttons() {
+    return [...this.element.querySelectorAll("[data-place]")].filter((button) => {
+      const block = button.closest("fieldset")
+      return !("removed" in block.dataset) && !block.querySelector("[type=checkbox][name$='[_destroy]']")?.checked
+    })
+  }
+
+  get editor() {
+    return this.element.querySelector("lexxy-editor[data-memory-words]")
+  }
+}
