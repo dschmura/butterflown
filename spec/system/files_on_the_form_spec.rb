@@ -287,7 +287,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
 
     page.execute_script("window.letAnUploadGo()")
     expect(page).to have_css("[data-memory-file]", count: 1)
-    expect(page).to have_css("[data-file-caption]:focus")
+    expect(page).to have_css("[data-memory-file] [aria-haspopup]:focus")
     page.execute_script("window.letAnUploadGo()")
 
     expect(page).to have_no_css("[data-memory-file]")
