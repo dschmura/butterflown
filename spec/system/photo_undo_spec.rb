@@ -49,6 +49,21 @@ RSpec.describe "Keeping what was chosen for a memory's photos", :photos, type: :
     expect(page).to have_css("[data-photo-face]", count: 2)
   end
 
+  it "says only of photos that they stay in Your photos", :word_files do
+    community = lakeside
+    author = member_in(community)
+    photo = { kind: "photo", photo: Rack::Test::UploadedFile.new(jpeg_tempfile, "image/jpeg"), alt_text: "The pier" }
+    file = file_part(uploaded_into(community, by: author), caption: "The programme")
+    memory = community.post_memory(author: author, resources: [ { kind: "written_reflection", body: "Flat calm." }, photo, file ]).tap(&:save!)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    from_the_menu_of(1, "remove_one")
+    from_the_menu_on(find("[data-memory-file] legend").text, step_text("remove_one"))
+
+    expect(page).to have_text("2 removed. Any photo you’d saved before stays in Your photos.")
+  end
+
   it "opens the photo put back while another is open, so the keyboard stays in view" do
     editing("The pier", "The dock", "The lake")
     from_the_menu_of(1, "remove_one")

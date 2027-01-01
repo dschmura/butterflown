@@ -173,7 +173,7 @@ en:
           remove_one: "Remove"
           removed_one: "1 removed."
           removed_other: "%{count} removed."
-          removed_stay: "Any you’d saved before stay in Your photos."
+          removed_stay: "Any photo you’d saved before stays in Your photos."
           replace: "Replace photo"
           replace_choose: "Choose a photo"
           replace_keep: "Keep this one"
