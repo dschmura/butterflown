@@ -226,6 +226,30 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
   end
 
+  it "moves on to the next file when one is refused while its caption is written" do
+    community = lakeside
+    allow_any_instance_of(Workspaces::WordUploadsController).to receive(:create) { |uploads| uploads.head(:too_many_requests) }
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS)
+      const { send } = XMLHttpRequest.prototype
+      const held = []
+      Object.assign(XMLHttpRequest.prototype, { send(body) { held.push(() => send.call(this, body)) } })
+      window.letAnUploadGo = () => held.shift()()
+    JS
+    pick_photos(*Array.new(2) { Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s })
+    first("[data-file-caption]").send_keys("The letter")
+
+    page.execute_script("window.letAnUploadGo()")
+    expect(page).to have_css("[data-memory-file]", count: 1)
+    expect(page).to have_css("[data-file-caption]:focus")
+    page.execute_script("window.letAnUploadGo()")
+
+    expect(page).to have_no_css("[data-memory-file]")
+    expect(page).to have_button(form_text("add.button"), focused: true)
+  end
+
   it "says when someone has as many videos waiting as one person can, and adds the rest" do
     community = lakeside
     ana = member_in(community)
