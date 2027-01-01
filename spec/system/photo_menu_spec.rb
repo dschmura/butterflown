@@ -81,6 +81,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
     all("[data-photo-face]").first.click
+    expect(page).to have_no_button(step_text("remove_one"))
     expect_aaa_in_both_themes
 
     from_the_menu_of(1, "move_later")
