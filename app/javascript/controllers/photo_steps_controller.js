@@ -166,7 +166,8 @@ export default class extends Controller {
     const cover = this.isCover(photo)
     photo.toggleAttribute("data-cover", cover)
     photo.querySelector("[data-photo-cover-mark]").hidden = !cover
-    ;[item("cover"), photo.querySelector("[data-photo-cover-button]")].forEach((choice) => { choice.textContent = this.wordsValue[cover ? "no_cover" : "use_cover"] })
+    item("cover").textContent = this.wordsValue[cover ? "no_cover" : "use_cover"]
+    photo.querySelector("[data-photo-cover-tick]").checked = cover
     const first = cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))
     ;[item("first"), item("earlier")].forEach((choice) => choice.setAttribute("aria-disabled", String(first)))
     item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
