@@ -89,7 +89,7 @@ export default class extends Controller {
     this.say([])
     if (others.length > 0) this.dispatch("files", { detail: { files: others } })
     if (photos.length > 0) this.takePhotos(photos)
-    if (this.element.querySelector("[data-file-adding]:not([hidden])")) this.countFiles()
+    this.keepRoomToCount()
   }
 
   takePhotos(photos) {
@@ -113,6 +113,10 @@ export default class extends Controller {
   }
 
   // Blank until one is in, so its buttons don't move under a finger as it is counted.
+  keepRoomToCount() {
+    if (this.element.querySelector("[data-file-adding]:not([hidden])")) this.countFiles()
+  }
+
   countFiles() {
     const line = this.pickedTarget.querySelector("[data-files-added]") ?? this.pickedTarget.appendChild(document.createElement("p"))
     line.dataset.filesAdded = ""
@@ -121,7 +125,10 @@ export default class extends Controller {
   }
 
   fileTakenOff({ target }) {
-    if (target.closest("[data-file-remove]")) this.say([])
+    if (!target.closest("[data-file-remove]")) return
+
+    this.say([])
+    this.keepRoomToCount()
   }
 
   // As a photo's own file field takes them.
