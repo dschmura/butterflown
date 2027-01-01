@@ -352,6 +352,31 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_button(form_text("add.button"), focused: true)
   end
 
+  it "passes over one taken off when the one being captioned is refused" do
+    community = lakeside
+    allow_any_instance_of(Workspaces::WordUploadsController).to receive(:create) { |uploads| uploads.head(:too_many_requests) }
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS)
+      const { send } = XMLHttpRequest.prototype
+      const held = []
+      Object.assign(XMLHttpRequest.prototype, { send(body) { held.push(() => send.call(this, body)) } })
+      window.letAnUploadGo = () => held.shift()()
+    JS
+    pick_photos(*Array.new(3) { Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s })
+    expect(page).to have_css("[data-memory-file]", count: 3)
+    within(all("[data-memory-file]")[1]) { find("[aria-haspopup]").click }
+    find("[role='menuitem']", text: step_text("remove_one"), exact_text: true).click
+    first("[data-memory-file] [data-photo-open]").click
+    first("[data-file-caption]").send_keys("The letter")
+
+    page.execute_script("window.letAnUploadGo()")
+
+    expect(page).to have_css("[data-memory-file]", count: 1)
+    expect(page).to have_css("[data-memory-file] [aria-haspopup]:focus")
+  end
+
   it "says when someone has as many videos waiting as one person can, and adds the rest" do
     community = lakeside
     ana = member_in(community)

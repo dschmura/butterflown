@@ -155,7 +155,9 @@ export default class extends Controller {
   // One refused may go while its caption is being written.
   takeOff(block) {
     const moveFocus = block.contains(document.activeElement)
-    const next = (block.nextElementSibling ?? block.previousElementSibling)?.querySelector("[aria-haspopup]")
+    const staying = [...block.parentElement.children].filter((other) => other === block || !("removed" in other.dataset))
+    const at = staying.indexOf(block)
+    const next = (staying[at + 1] ?? staying[at - 1])?.querySelector("[aria-haspopup]")
     block.remove()
     this.dispatch("changed")
     if (moveFocus) (next ?? this.form.querySelector("[data-memory-add-target='menu'] button")).focus()
