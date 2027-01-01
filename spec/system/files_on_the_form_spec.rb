@@ -195,6 +195,37 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt can't be added.")
   end
 
+  it "keeps saying why a video was refused when a file picked after it goes in" do
+    community = lakeside
+    community.update!(file_limits: { "video" => { "seconds" => 1 } })
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS)
+      const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src")
+      const reading = []
+      Object.defineProperty(HTMLMediaElement.prototype, "src", { ...src, set(value) { reading.push(() => src.set.call(this, value)) } })
+      window.readVideos = () => reading.splice(0).forEach((read) => read())
+      const { send } = XMLHttpRequest.prototype
+      const sending = (send) => Object.assign(XMLHttpRequest.prototype, { send })
+      const held = []
+      sending(function (body) { held.push(() => send.call(this, body)) })
+      window.letUploadsGo = () => { sending(send); held.forEach((go) => go()) }
+    JS
+    pick_photos clip("concert.webm")
+    expect(page).to have_css("[data-memory-file]", text: "concert.webm")
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+    expect(page).to have_css("[data-memory-file]", text: "sample.pdf")
+    page.execute_script("window.readVideos()")
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
+
+    page.execute_script("window.letUploadsGo()")
+
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+    expect(page).to have_text(form_text("photos_picked.files_added_one"))
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
+  end
+
   it "says when someone has as many videos waiting as one person can, and adds the rest" do
     community = lakeside
     ana = member_in(community)
