@@ -26,10 +26,12 @@ export default class extends Controller {
     button.focus()
   }
 
-  // Pressed in the writing, it opens larger with its fields, as from its thumbnail.
+  // Pressed in the writing, it opens larger with its fields, as from its thumbnail. Beside it is still the writing.
   open({ target }) {
-    const key = target.closest("[data-lexical-node-key]")?.dataset.lexicalNodeKey
-    const node = this.placed.find((placed) => placed.__key === key)
+    const line = target.closest("[data-lexical-node-key]")
+    const node = this.placed.find((placed) => placed.__key === line?.dataset.lexicalNodeKey)
+    if (node && target === line) return this.standAfter(node)
+
     const photo = this.buttons.find((button) => button.dataset.place === node?.sgid)?.closest("fieldset")
     if (!photo) return
 

@@ -251,6 +251,21 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(find("[data-current]")).to have_css("[data-file-caption]:focus")
   end
 
+  it "takes a press beside one as the writing's, and stands after it" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile, jpeg_tempfile
+    describe_photo(1, "The dock")
+    from_menu(1, placing("put"))
+    line = find("lexxy-editor action-text-attachment", text: "The dock")
+
+    line.click(x: line.evaluate_script("this.offsetWidth") - 120, y: 20)
+    page.driver.browser.keyboard.type("Then rain.")
+
+    expect(page).to have_css("lexxy-editor p", exact_text: "Flat calm.\nThe dock\nThen rain.")
+    expect(page).to have_no_css("[data-current]")
+  end
+
   it "shows a pencil over one in the writing, as over its thumbnail" do
     on_a_new_memory
     write_words form_text("words_label"), with: "Flat calm."
