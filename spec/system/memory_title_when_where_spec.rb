@@ -31,6 +31,27 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     expect_aaa_in_both_themes
   end
 
+  it "clears the whole date in one press, once there is some of one" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_no_button(form_text("when.clear"))
+
+    select "February", from: form_text("when.part")
+    expect(page).to have_button(form_text("when.clear"))
+    fill_in form_text("when.year"), with: "1987"
+    fill_in form_text("when.day"), with: "14"
+    expect_aaa_in_both_themes
+    click_button form_text("when.clear")
+
+    expect(page).to have_field(form_text("when.year"), with: "", focused: true)
+    expect(page).to have_field(form_text("when.part"), with: "")
+    expect(page).to have_no_field(form_text("when.day"))
+    expect(page).to have_no_button(form_text("when.clear"))
+    select "February", from: form_text("when.part")
+    expect(page).to have_field(form_text("when.day"), with: "")
+  end
+
   it "fits a phone on one row, day and all, and keeps a date in the draft" do
     community = lakeside
     sign_in_via_form(member_in(community))

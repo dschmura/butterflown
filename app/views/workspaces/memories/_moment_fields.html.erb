@@ -6,7 +6,7 @@
 <% described = ->(name) { faults.any? { |attribute, _| attribute == name } ? error_id : nil } %>
 <% label = "mb-1 text-sm font-normal text-text-body" %>
 <%= f.fields_for :moment, moment do |m| %>
-  <%= tag.fieldset class: "group/when", data: { moment: t("memories.moment").merge(day: t("date.formats").fetch(:long)) } do %>
+  <%= tag.fieldset class: "group/when relative", data: { controller: "date-fields", moment: t("memories.moment").merge(day: t("date.formats").fetch(:long)) } do %>
     <legend class="text-base leading-none font-medium text-text-heading"><%= heading %></legend>
     <div class="mt-2 flex flex-wrap gap-2">
       <div class="w-18 shrink-0">
@@ -34,5 +34,7 @@
         <%= m.checkbox :around, label: t("workspaces.memories.form.when.around") %>
       </div>
     </div>
+    <button type="button" class="btn-text btn-text-interactive btn-touch-target absolute end-0 -top-3.5 hidden noscript:hidden! group-has-[[data-year]:not(:placeholder-shown)]/when:inline-flex group-has-[option:checked:not([value=''])]/when:inline-flex"
+            data-action="date-fields#clear"><%= t("workspaces.memories.form.when.clear") %></button>
   <% end %>
 <% end %>

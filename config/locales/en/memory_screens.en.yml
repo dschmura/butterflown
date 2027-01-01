@@ -225,6 +225,7 @@ en:
         title_label: "Title, if you like"
         when:
           around: "Around then"
+          clear: "Clear date"
           day: "Day"
           heading: "When"
           hint: "Just the year is fine."
