@@ -154,7 +154,6 @@ en:
           done: "Done"
           done_hint: "What you write here is kept when you save or share."
           drag: "Drag photos to change their order."
-          in_this_memory: "In this memory"
           needs_words: "Needs a few words"
           next: "Next"
           more: "More for photo %{number}"
