@@ -155,19 +155,23 @@ export default class extends Controller {
     const menu = photo.querySelector("[data-photo-menu]")
     menu.hidden = false
     menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
-    if (this.placeOf(photo)) this.offerPlaces(photo, number)
+    // Out of sight in an open photo's menu, and passed over by its keys.
+    const open = Boolean(this.current)
+    menu.querySelector("[data-place]").setAttribute("aria-disabled", String(open))
+    if (this.placeOf(photo)) this.offerPlaces(photo, number, open)
   }
 
   // Only a memory's own photos have a cover and an order, not a reflection's.
-  offerPlaces(photo, number) {
+  offerPlaces(photo, number, open) {
     const item = (name) => photo.querySelector(`[data-photo-do='${name}']`)
     const cover = this.isCover(photo)
     photo.toggleAttribute("data-cover", cover)
     photo.querySelector("[data-photo-cover-mark]").hidden = !cover
     item("cover").textContent = this.wordsValue[cover ? "no_cover" : "use_cover"]
-    const first = cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))
+    item("cover").setAttribute("aria-disabled", String(open))
+    const first = open || cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))
     ;[item("first"), item("earlier")].forEach((choice) => choice.setAttribute("aria-disabled", String(first)))
-    item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
+    item("later").setAttribute("aria-disabled", String(open || cover || number === this.photos.length))
   }
 
   isCover(photo) {
