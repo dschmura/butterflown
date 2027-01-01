@@ -1,2 +1,5 @@
 <%# locals: (photo:) -%>
+<%# When and where only once they are shown to others, for its contributor too: opened large, it tells them the rest. %>
 <%= photo_caption(photo, margin: "mt-3") %>
+<% details = [ photo.taken_on, photo.place ].compact_blank if photo.share_details? %>
+<% if details.present? %><p class="mt-1 text-sm text-text-body" data-photo-when-where><%= details.join(" · ") %></p><% end %>
