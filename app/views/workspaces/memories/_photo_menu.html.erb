@@ -17,6 +17,7 @@
     <% menu.with_item(data: { action: "photo-steps#moveFirst", photo_do: "first" }) do %><%= t("workspaces.memories.form.photo_steps.move_first") %><% end %>
     <% menu.with_item(data: { action: "photo-steps#moveEarlier", photo_do: "earlier" }) do %><%= t("workspaces.memories.form.photo_steps.move_earlier") %><% end %>
     <% menu.with_item(data: { action: "photo-steps#moveLater", photo_do: "later" }) do %><%= t("workspaces.memories.form.photo_steps.move_later") %><% end %>
+    <% menu.with_item(data: { action: "photo-steps#replace" }) do %><%= t("workspaces.memories.form.photo_steps.replace") %><% end %>
     <% menu.with_item(tone: :danger, data: { action: "photo-steps#remove" }) do %><%= t("workspaces.memories.form.photo_steps.remove_one") %><% end %>
   <% end %>
 </div>

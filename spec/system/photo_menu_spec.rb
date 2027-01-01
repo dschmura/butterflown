@@ -100,6 +100,63 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(memory.resources.reload.select(&:kind_photo?).map(&:alt_text)).to eq([ "The dock", "The lake" ])
   end
 
+  def replace_photo(number, with:)
+    from_the_menu_of(number, "replace")
+    find("[data-photo-replacement]", visible: :all).set(with)
+  end
+
+  it "replaces a photo where it stands, keeping its words, its place and the cover, and can undo it" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
+    photo_described(memory, "The pier").update!(cover: true, body: "Ours", taken_on: "Spring 1998", place: "The boathouse", share_details: true)
+    replaced = photo_described(memory, "The pier").owned_photo
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    replace_photo(1, with: files("sharper.jpg").sole)
+
+    expect(page).to have_css("[role=status]", text: step_text("replaced"), visible: :all)
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
+    expect(page).to have_css("[data-cover] img[src^='blob:']")
+    expect(photos_on_the_form).to eq([ "The pier", "The pier", "The dock", "The lake" ])
+    expect_aaa_in_both_themes
+    click_button undo_removing
+    expect(page).to have_no_css("img[src^='blob:']")
+    expect(photos_on_the_form).to eq([ "The pier", "The dock", "The lake" ])
+    replace_photo(1, with: files("sharper.jpg").sole)
+    replace_photo(2, with: files("dock.jpg").sole)
+    expect(page).to have_css("img[src^='blob:']", count: 2)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("[data-memory-cover] img[alt='The pier']")
+    expect(order_on_the_page).to eq([ "The pier", "The dock", "The lake" ])
+    photo = photo_described(memory.reload, "The pier")
+    expect(photo).to have_attributes(cover: true, body: "Ours", taken_on: "Spring 1998", place: "The boathouse", share_details: true)
+    expect(photo.owned_photo).not_to eq(replaced)
+    expect(replaced.reload).to be_ready_to_serve
+  end
+
+  it "replaces one still being added when the form can take no more, and keeps it when the new one is too big" do
+    stub_const("Memory::Composing::PHOTOS_AT_A_TIME", 2)
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pick_photos(*files("one.jpg", "two.jpg"))
+    describe_photo(1, "The pier")
+
+    replace_photo(1, with: files("three.jpg").sole)
+    expect(page).to have_css("[data-photo-name]", text: "three.jpg", visible: :all)
+    expect(page).to have_css("[data-photo-face]", count: 2)
+    expect(photos_on_the_form.first).to eq("The pier")
+    page.execute_script("document.querySelector('[data-memory-form-max-bytes-value]').dataset.memoryFormMaxBytesValue = 1")
+    replace_photo(1, with: files("four.jpg").sole)
+
+    expect(page).to have_text(form_text("photos_picked.too_big", name: "four.jpg"))
+    expect(page).to have_css("[data-photo-face]", count: 2)
+    expect(page).to have_no_button(undo_removing)
+  end
+
   it "leaves a removed photo where it was when the form is left without saving" do
     community = lakeside
     author = member_in(community)
