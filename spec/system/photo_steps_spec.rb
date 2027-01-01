@@ -128,8 +128,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
       (() => {
         const photo = document.querySelector("[data-current]")
         const box = (selector) => photo.querySelector(selector).getBoundingClientRect()
-        const [picture, field] = [box("[data-photo-side]"), box("input[name$='[alt_text]']")]
-        return field.left >= picture.right && field.top < picture.bottom
+        return ["[data-memory-form-target='description']", "[role=group]"].every((fields) => box(fields).left >= box("[data-photo-side]").right)
       })()
     JS
   end
@@ -145,6 +144,8 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
     [ 1, 2 ].each do |number|
       click_button step_text("describe_photo", number: number)
+      expect(page).to have_css("h3", text: step_text("appears"), exact_text: true)
+      expect(find("[data-current]")).to have_css("[role=group]", text: step_text("in_this_memory"))
       expect(beside_its_fields?).to be(true)
       with_viewport(390, 844) do
         expect(beside_its_fields?).to be(false)
