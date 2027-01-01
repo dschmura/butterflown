@@ -343,11 +343,11 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     new_form_with(5)
     click_button step_text("describe_photo", number: 2)
 
-    click_button step_text("remove_one")
+    from_the_menu_of(2, "remove_one")
 
     expect(page).to have_no_button(step_text("describe_photo", number: 5))
     click_button step_text("describe_photo", number: 4)
-    click_button step_text("remove_one")
+    from_the_menu_of(4, "remove_one")
     expect(page).to have_css("[data-photo-face]", count: 3)
     expect(page).to have_no_button(step_text("describe_photo", number: 4))
   end
@@ -374,7 +374,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     with_viewport(320, 720) do
       visit edit_workspace_memory_path(community, memory)
       click_button step_text("describe_photo", number: 4)
-      click_button step_text("remove_one")
+      from_the_menu_of(4, "remove_one")
 
       expect(page).to have_text(step_text("removed_one"))
       expect(page).to have_button(step_text("describe_other", count: 3))
