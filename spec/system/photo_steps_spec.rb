@@ -31,6 +31,31 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_button(step_text("describe_photo", number: 2), focused: true)
   end
 
+  it "shows one pencil over the whole picture, to a mouse and to the keyboard" do
+    new_form_with(2)
+    cue = "[data-photo-open] [aria-hidden] > .rounded-full"
+    expect(page).to have_no_css(cue)
+
+    all("[data-photo-face]").last.hover
+    expect(page).to have_css(cue, count: 1)
+    centres = page.evaluate_script(<<~JS)
+      ["[data-photo-face]", "[data-photo-open] [aria-hidden] > .rounded-full"].map((shown) => {
+        const { left, width, top, height } = [...document.querySelectorAll(shown)].at(-1).getBoundingClientRect()
+        return [Math.round(left + width / 2), Math.round(top + height / 2)]
+      })
+    JS
+    expect(centres.uniq.size).to eq(1)
+    expect_aaa_in_both_themes
+
+    find_field(type: "text", match: :first).hover
+    expect(page).to have_no_css(cue)
+    find_button(step_text("more", number: 1)).send_keys(:tab)
+    expect(page).to have_button(step_text("describe_photo", number: 1), focused: true)
+    expect(page).to have_css(cue, count: 1)
+    page.driver.browser.keyboard.type(:enter)
+    expect(page).to have_text(step_text("position", number: 1, total: 2))
+  end
+
   def tops = page.evaluate_script("[...document.querySelectorAll('[data-photo-face]')].map((face) => Math.round(face.getBoundingClientRect().top))")
 
   it "keeps the photos small, says which need a few words, and adds more from the end of the row" do

@@ -1,16 +1,14 @@
 <%# locals: (number:) -%>
-<%# A photo as a thumbnail. Pressing it opens it larger with its fields, as does the button in its corner. The script
-    fills in the words; without it no thumbnail shows. %>
+<%# A photo as a thumbnail. The whole picture opens it larger with its fields. It is no button itself, since Firefox lets
+    nothing be dragged by one: the button is a corner of it, whose pencil spans the picture. %>
 <div class="hidden group-data-[mode=grid]/photos:block">
-  <div class="absolute inset-x-0 top-0 aspect-square cursor-pointer" data-photo-face data-action="click->photo-steps#open">
-    <span class="absolute start-1 bottom-1 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading shadow-sm" data-photo-cover-mark hidden><%= t("workspaces.memories.form.photo_steps.cover") %></span>
-  </div>
-  <div class="pointer-events-none absolute inset-x-0 top-0 aspect-square">
-    <button type="button" class="pointer-events-auto absolute end-0 bottom-0 flex size-11 cursor-pointer items-center justify-center rounded-lg focus-ring" data-photo-open data-action="photo-steps#open">
-      <span class="flex size-8 items-center justify-center rounded-full bg-surface-overlay text-text-heading shadow-sm">
-        <%= icon :pencil, size: :sm %>
-      </span>
+  <div class="group absolute inset-x-0 top-0 flex aspect-square cursor-pointer items-end justify-end rounded-lg has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-interactive-focus"
+       data-photo-face data-action="click->photo-steps#open">
+    <button type="button" class="group grid size-11 cursor-pointer place-items-center focus-visible:outline-2 focus-visible:outline-transparent" data-photo-open>
+      <%= render "shared/image_edit_cue" %>
+      <span class="grid size-8 place-items-center rounded-full bg-surface-overlay text-text-heading opacity-0 shadow-sm pointer-coarse:opacity-100"><%= icon :pencil, size: :sm %></span>
     </button>
+    <span class="absolute start-1 bottom-1 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading shadow-sm" data-photo-cover-mark hidden><%= t("workspaces.memories.form.photo_steps.cover") %></span>
   </div>
   <label class="absolute start-1 top-1 hidden size-11 cursor-pointer items-center justify-center group-data-[ticks]/photos:flex">
     <span class="flex size-8 items-center justify-center rounded-md bg-surface-raised">

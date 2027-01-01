@@ -269,8 +269,8 @@ The `id` keeps the dialog open when [the page refreshes itself](/docs/developer/
 
 ### Editable images
 
-Any image you click to replace (avatar, workspace logo, identity picker
-preview) shows the same cue: `render "shared/image_edit_cue"` (`shape: :circle`
+Any image you click to change (avatar, workspace logo, identity picker
+preview, a photo on a memory's form) shows the same cue: `render "shared/image_edit_cue"` (`shape: :circle`
 for round avatars, `size: :sm` for small ones) inside a `relative` box, in a
 host with the `group` class. It dims the image with `bg-scrim` and shows a
 pencil disc on hover and on keyboard focus.
