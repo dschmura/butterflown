@@ -1,4 +1,3 @@
-<%# locals: (number:) -%>
 <%# A photo as a thumbnail. The whole picture opens it larger with its fields. It is no button itself, since Firefox lets
     nothing be dragged by one: the button is a corner of it, whose pencil spans the picture. %>
 <div class="hidden group-data-[mode=grid]/photos:block">
@@ -10,12 +9,6 @@
     </button>
     <span class="absolute start-1 bottom-1 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading shadow-sm" data-photo-cover-mark hidden><%= t("workspaces.memories.form.photo_steps.cover") %></span>
   </div>
-  <label class="absolute start-1 top-1 hidden size-11 cursor-pointer items-center justify-center group-data-[ticks]/photos:flex">
-    <span class="flex size-8 items-center justify-center rounded-md bg-surface-raised">
-      <input type="checkbox" class="<%= UI::FormBuilder::CHECKBOX_CLASSES %>" data-photo-tick
-             aria-label="<%= t("workspaces.memories.form.photo_steps.select", number: number) %>" data-action="photo-steps#ticked">
-    </span>
-  </label>
   <p class="px-1 py-1 text-sm text-text-body empty:hidden" data-photo-meta></p>
   <p class="px-1 py-1 text-sm text-text-body" data-photo-needs-words hidden><%= t("workspaces.memories.form.photo_steps.needs_words") %></p>
   <p class="hidden px-1 py-1 text-sm text-text-body [fieldset:has([data-placed])_&]:block" data-photo-placed-mark><%= t("workspaces.memories.form.placing.mark") %></p>

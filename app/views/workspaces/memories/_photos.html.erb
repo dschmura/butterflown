@@ -48,7 +48,7 @@
         <% end %>
         <%= render "workspaces/memories/photo_as_seen" %>
         </div>
-        <%= render "workspaces/memories/photo_tile", number: n + 1 %>
+        <%= render "workspaces/memories/photo_tile" %>
         <div class="mt-4 min-w-0 space-y-4 group-data-[mode=grid]/photos:hidden group-data-[mode=one]/photos:@xl/photos:mt-0">
         <%= render "workspaces/memories/photo_shared", p: p, shown: shared %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: shared %>
