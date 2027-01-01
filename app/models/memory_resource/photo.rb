@@ -46,10 +46,11 @@ class MemoryResource < ApplicationRecord
 
     def moment = @moment || Memory::Moment.parse(taken_on)
 
-    # From the form. One it can't take is kept to show again, and what was saved stays.
+    # From the form. One it can't take is kept to show again, and what was saved stays. One cleared is blank, not nil:
+    # a photo chosen from Your photos takes its own date for nil.
     def moment_attributes=(attributes)
       @moment = Memory::Moment.new(attributes)
-      self.taken_on = @moment.to_edtf if @moment.valid?
+      self.taken_on = @moment.to_edtf.to_s if @moment.valid?
     end
 
     # As its contributor gave them, the date in words.
