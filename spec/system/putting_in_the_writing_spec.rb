@@ -142,7 +142,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_css(placed, count: 1, text: "The dock")
     expect(page).to have_css("#{placed} img[src^='data:image/jpeg']")
     expect(page).to have_css("[data-photo-placed-mark]", count: 1)
-    click_button undo_removing
+    click_button "#{step_text("undo")} #{step_text("undo_replacing")}"
     expect(page).to have_css("#{placed} img:not([src^='data:'])")
     replace_photo(1)
     click_button form_text("audience_line.save_changes")
