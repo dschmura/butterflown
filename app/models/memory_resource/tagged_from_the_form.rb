@@ -12,6 +12,8 @@ class MemoryResource
 
       validate :tag_words_can_be_held, if: :tag_words_changed?
       after_save :tag_from_the_form, if: :tag_words_changed?
+      after_rollback { @tag_words, self.tag_words_shown = @typed_tags if @typed_tags }
+      after_commit { @typed_tags = nil }
     end
 
     # A tag with a comma in it would come back as two, so the line leaves it out and the Tags page changes it.
@@ -51,6 +53,8 @@ class MemoryResource
 
     def tag_from_the_form
       names, gone = new_tag_words, taggings_taken_off
+      # For the form to show again, should the save they are part of not go through.
+      @typed_tags = [ @tag_words, tag_words_shown ]
       @tag_words = self.tag_words_shown = nil
       taggings.destroy(gone) if gone.any?
       names.each { |name| tag_with(name, by: perspective? ? contributor : memory.author) }
