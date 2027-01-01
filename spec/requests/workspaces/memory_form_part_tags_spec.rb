@@ -58,6 +58,17 @@ RSpec.describe "Tags on a photo or file from a memory's form", :photos, :word_fi
     expect(words_on(photo)).to eq([ "pier" ])
   end
 
+  it "asks for the photo when only its tags came, and keeps them in sight" do
+    community = lakeside
+    sign_in(member_in(community))
+    words = { kind: "written_reflection", words: "<p>Flat calm.</p>" }
+
+    post workspace_memories_path(community), params: { memory: { own_resources_attributes: { "0" => words, "1" => { kind: "photo", tag_words: "Pier", tag_words_shown: "" } } } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(parsed_page.css("details[open] input[name$='[tag_words]']").map { |line| line["value"] }).to eq([ "Pier" ])
+  end
+
   it "takes none from an author whose membership may no longer tag" do
     community = lakeside
     author = member_in(community)

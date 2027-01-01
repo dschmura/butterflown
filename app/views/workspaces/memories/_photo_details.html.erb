@@ -4,7 +4,7 @@
 <% file = p.object.kind_file? %>
 <% owner = p.options[:parent_builder].object %>
 <% taggable = owner.respond_to?(:tags) ? policy(owner).tag? : may_tag?(owner.memory) %>
-<%= tag.details class: "rounded-md border border-border group-data-[mode=one]/photos:border-0", open: open || p.object.errors.include?(:tag_words), data: { photo_details: "" } do %>
+<%= tag.details class: "rounded-md border border-border group-data-[mode=one]/photos:border-0", open: open || p.object.errors.include?(:tag_words) || (taggable && p.object.tag_words.present?), data: { photo_details: "" } do %>
   <summary class="group-data-[mode=one]/photos:hidden flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-base font-medium text-text-heading focus-ring">
     <%= file ? t("workspaces.memories.form.photo_steps.when_and_where") : t("workspaces.memories.form.about_photo") %>
     <%= fold_chevron %>

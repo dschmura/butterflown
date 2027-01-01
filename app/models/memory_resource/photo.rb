@@ -15,7 +15,7 @@ class MemoryResource < ApplicationRecord
     # Nothing filled in, as an empty slot comes back.
     def self.unsaid?(attrs)
       date = attrs["moment_attributes"].to_h.stringify_keys
-      [ *attrs.slice("photo", "photo_id", "alt_text", "place").values, *date.slice("year", "part", "day").values ].all?(&:blank?)
+      [ *attrs.slice("photo", "photo_id", "alt_text", "place", "tag_words").values, *date.slice("year", "part", "day").values ].all?(&:blank?)
     end
 
     included do
