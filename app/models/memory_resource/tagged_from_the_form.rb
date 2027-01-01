@@ -37,7 +37,11 @@ class MemoryResource
     # Those its contributor put on it, and all of them on a memory of theirs.
     def changeable_taggings = taggings_with_words.select { |tagging| !perspective? || tagging.added_by_id == contributor_id }
 
+    # One put in place of another is handed that one's as it is saved.
     def taggings_with_words
+      going = the_one_it_replaces
+      return going.taggings.includes(:tag) if going
+
       ActiveRecord::Associations::Preloader.new(records: [ self ], associations: { taggings: :tag }).call unless new_record? || taggings.loaded?
       taggings
     end
@@ -48,7 +52,7 @@ class MemoryResource
 
     def tag_words_can_be_held
       errors.add(:tag_words, :too_long, count: Tag::NAME_LIMIT) if new_tag_words.any? { |name| name.length > Tag::NAME_LIMIT }
-      errors.add(:tag_words, :too_many, count: Tagging::PER_ITEM) if taggings.size - taggings_taken_off.size + new_tag_words.size > Tagging::PER_ITEM
+      errors.add(:tag_words, :too_many, count: Tagging::PER_ITEM) if taggings_with_words.size - taggings_taken_off.size + new_tag_words.size > Tagging::PER_ITEM
     end
 
     def tag_from_the_form

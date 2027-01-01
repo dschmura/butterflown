@@ -71,6 +71,13 @@ class MemoryResource < ApplicationRecord
 
     private
 
+    # Until it is saved, and has what the other had.
+    def the_one_it_replaces
+      return unless new_record? && replaces_id.present?
+
+      association(:memory).target&.own_resources&.target.to_a.find { |part| part.id.to_s == replaces_id.to_s && part.marked_for_destruction? }
+    end
+
     # Before what goes with it does. Moved, not made again, so a name taken off stays off.
     def hand_over_to_its_replacement
       new_one = association(:memory).target&.own_resources&.target.to_a.find { |part| part.new_record? && part.kind_photo? && part.replaces_id.to_s == id.to_s }
