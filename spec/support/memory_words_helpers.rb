@@ -46,7 +46,9 @@ module MemoryWordsHelpers
     click_button step_text("done")
   end
 
+  # Once it is in: what is said under it goes then, which shortens the page, and a press near its end misses.
   def open_the_file(name)
+    expect(page).to have_no_css("[data-memory-file] [data-file-adding]:not([hidden])", visible: :all, wait: 10)
     find("[data-memory-file] [data-photo-open][aria-label^='#{step_text("open_file", name: name)}']").click
   end
 
