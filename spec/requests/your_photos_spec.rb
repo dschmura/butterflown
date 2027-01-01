@@ -24,7 +24,7 @@ RSpec.describe "Your photos", :photos, type: :request, community_members: true, 
     school = lakeside
     club = create(:workspace, name: "Harbor Rowing", max_members: 20)
     [ school, club ].each { |community| member_in(community, user: me) }
-    regatta = photo_in(school, by: me, title: "The regatta", alt_text: "Boats at the start", taken_on: "May 1998", place: "The pond")
+    regatta = photo_in(school, by: me, title: "The regatta", alt_text: "Boats at the start", taken_on: "1998-05", place: "The pond")
     draft = photo_in(club, by: me, visibility: "only_me", alt_text: nil)
     theirs = photo_in(school, by: member_in(school), alt_text: "Somebody else's")
     sign_in(me)

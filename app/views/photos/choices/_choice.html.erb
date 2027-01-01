@@ -1,6 +1,6 @@
 <%# locals: (photo:, places:) -%>
 <%# The whole card is the box's label. What the form needs to show the photo goes with it. %>
-<% details = [ photo.taken_on, photo.place ].compact_blank %>
+<% details = photo.when_and_where %>
 <% used_in = places.of(photo).map { |memory| t("photos.choices.place", memory: photo_memory_name(memory, places), community: memory.workspace.name) } %>
 <li>
   <label class="relative flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border border-border bg-surface-raised has-checked:ring-4 has-checked:ring-interactive has-disabled:cursor-default">
