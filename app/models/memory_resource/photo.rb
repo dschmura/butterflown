@@ -50,14 +50,22 @@ class MemoryResource < ApplicationRecord
 
     private
 
-    # Before what goes with it does. Moved, not made again, so a name keeps its answer and its notification.
+    # Before what goes with it does. Moved, not made again, so a name taken off stays off.
     def hand_over_to_its_replacement
       new_one = association(:memory).target&.own_resources&.target.to_a.find { |part| part.new_record? && part.kind_photo? && part.replaces_id.to_s == id.to_s }
       return unless new_one
 
       new_one.save!(validate: false)
+      ask_again_who_agreed
       mentions.update_all(memory_resource_id: new_one.id)
       taggings.update_all(taggable_id: new_one.id)
+    end
+
+    # Their yes was to the other picture.
+    def ask_again_who_agreed
+      mentions.approved.where.not(mentioned_user: nil).includes(:mentioned_user).each do |mention|
+        mention.update_columns(state_changed_at: Time.current, **opening_state(mention.mentioned_user, memory.author))
+      end
     end
 
     def cover_is_the_authors_photo

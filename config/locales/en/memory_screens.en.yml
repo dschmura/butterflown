@@ -179,7 +179,7 @@ en:
           replace: "Replace photo"
           replace_choose: "Choose a photo"
           replace_keep: "Keep this one"
-          replace_moves: "The tags and names on it will go to the new photo. If any don’t fit, take them off on the memory’s page once you’ve saved."
+          replace_moves: "The tags and names on it will go to the new photo. Anyone who approves their own mentions is asked again before their name shows. If any don’t fit, take them off on the memory’s page once you’ve saved."
           replace_title: "Replace this photo?"
           replaced: "Photo replaced. Its words are still here."
           replaced_one: "1 photo replaced."
