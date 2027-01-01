@@ -61,8 +61,10 @@ export default class extends Controller {
     if (!message && (!video || this.measured.has(file))) return
 
     event.preventDefault()
-    if (video) event.detail.reading = this.#measure(file, message, event.target)
-    else this.#show(message, this.batchOf.get(file))
+    if (!video) return this.#show(message, this.batchOf.get(file))
+
+    const reading = this.#measure(file, message, event.target)
+    if (!message) event.detail.reading = reading
   }
 
   // The editor asks for an answer at once and a length takes a moment, so a video that may come in is handed back to it.

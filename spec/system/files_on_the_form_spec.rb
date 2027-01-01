@@ -183,6 +183,25 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_no_css("[data-memory-file]")
   end
 
+  it "gives no place to a video already known to be too big" do
+    community = lakeside
+    community.update!(file_limits: { "video" => { "size" => 1 } })
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS, "[data-memory-files-target='status']")
+      const status = document.querySelector(arguments[0])
+      window.said = []
+      new MutationObserver(() => window.said.push(status.textContent)).observe(status, { childList: true })
+    JS
+
+    pick_photos clip("dock.webm")
+
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "Videos can be up to")
+    expect(page).to have_no_css("[data-memory-file]")
+    expect(page.evaluate_script("window.said")).to be_empty
+  end
+
   it "keeps saying why one file was refused once the video picked with it is in" do
     community = lakeside
     sign_in_via_form(member_in(community))
