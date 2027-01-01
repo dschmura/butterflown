@@ -70,7 +70,8 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     end
     find("lexxy-editor [contenteditable]").click
     cdp_press("shift+Tab")
-    cdp_press("ArrowRight") until add.matches_css?(":focus", wait: 0)
+    all("lexxy-toolbar button").size.times { cdp_press("ArrowRight") unless add.matches_css?(":focus", wait: 0) }
+    expect(page).to have_button(form_text("add.button"), focused: true)
     expect(page).to name.call("1")
     cdp_press("ArrowDown")
     expect(page).to have_css("[role='menuitem']:focus", text: form_text("add.photos"))
