@@ -1,8 +1,7 @@
 <%# locals: (p:, arranged:) -%>
 <%# Among the choices of a photo opened larger: what can be done with the whole of it. Only the script opens one. %>
-<%# What the writing calls it, sent from _photo_menu where there is one. %>
+<%# What the writing calls it, sent from _photo_menu. %>
 <% key = p.object.place_key.presence || p.object_name[/(\w+)\]\z/, 1] %>
-<%= p.hidden_field :place_key, value: key if p.object.new_record? && !arranged %>
 <% heading = p.field_id(:cover, "choices") %>
 <div class="hidden space-y-2 pt-2 group-data-[mode=one]/photos:block" role="group" aria-labelledby="<%= heading %>">
   <p id="<%= heading %>" class="text-base font-medium text-text-heading"><%= t("workspaces.memories.form.photo_steps.in_this_memory") %></p>

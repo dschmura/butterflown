@@ -1,25 +1,31 @@
 <%# locals: (p:, index:, number:, arranged:) -%>
-<%# A photo's place among the others and whether it is the cover, kept in its hidden fields. The script shows the menu. %>
+<%# What can be done with a photo. Where photos are arranged, its place among them and whether it is the cover are kept in
+    its hidden fields. The script shows the menu. %>
+<% words = "workspaces.memories.form.photo_steps" %>
+<%# What the writing calls it: its own name, or until it has one a key sent with it, as for a file. %>
+<% key = p.object.place_key.presence || index %>
+<%= p.hidden_field :place_key, value: key if p.object.new_record? %>
 <% if arranged %>
   <%= p.hidden_field :position, data: { photo_place: "" } %>
-  <%# What the writing calls it: its own name, or until it has one a key sent with it, as for a file. %>
-  <% key = p.object.place_key.presence || index %>
-  <%= p.hidden_field :place_key, value: key if p.object.new_record? %>
   <%= p.hidden_field :cover, value: (p.object.cover? ? "1" : "0"), data: { photo_cover: "" } %>
-  <div class="flex items-center justify-end gap-2 group-data-[mode=grid]/photos:absolute group-data-[mode=grid]/photos:end-1 group-data-[mode=grid]/photos:top-1 group-data-[mode=grid]/photos:z-10 group-data-[mode=one]/photos:absolute group-data-[mode=one]/photos:end-3 group-data-[mode=one]/photos:top-3 group-data-[mode=one]/photos:z-10"
-       data-photo-menu hidden>
-    <%= render UI::DropdownMenuComponent.new(id: "photo-menu-#{index}", align: :end, aria_label: t("workspaces.memories.form.photo_steps.more", number: number),
-          trigger_class: "inline-flex min-w-11 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-surface-overlay text-text-heading hover:bg-surface-sunken") do |menu| %>
-      <% menu.with_trigger do %>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
-      <% end %>
-      <% menu.with_item(data: { action: "photo-steps#chooseCover", photo_do: "cover" }) do %><%= t("workspaces.memories.form.photo_steps.use_cover") %><% end %>
-      <% menu.with_item(data: { action: "part-placing#toggle", place: (p.object.new_record? ? "#{WrittenWords::NEW_PART}#{key}" : p.object.attachable_sgid) }) do %><%= t("workspaces.memories.form.placing.put") %><% end %>
-      <% menu.with_item(data: { action: "photo-steps#moveFirst", photo_do: "first" }) do %><%= t("workspaces.memories.form.photo_steps.move_first") %><% end %>
-      <% menu.with_item(data: { action: "photo-steps#moveEarlier", photo_do: "earlier" }) do %><%= t("workspaces.memories.form.photo_steps.move_earlier") %><% end %>
-      <% menu.with_item(data: { action: "photo-steps#moveLater", photo_do: "later" }) do %><%= t("workspaces.memories.form.photo_steps.move_later") %><% end %>
-      <% menu.with_item(data: { action: "photo-steps#replace" }) do %><%= t("workspaces.memories.form.photo_steps.replace") %><% end %>
-      <% menu.with_item(tone: :danger, data: { action: "photo-steps#remove" }) do %><%= t("workspaces.memories.form.photo_steps.remove_one") %><% end %>
-    <% end %>
-  </div>
 <% end %>
+<div class="flex items-center justify-end gap-2 group-data-[mode=grid]/photos:absolute group-data-[mode=grid]/photos:end-1 group-data-[mode=grid]/photos:top-1 group-data-[mode=grid]/photos:z-10 group-data-[mode=one]/photos:absolute group-data-[mode=one]/photos:end-3 group-data-[mode=one]/photos:top-3 group-data-[mode=one]/photos:z-10"
+     data-photo-menu hidden>
+  <%= render UI::DropdownMenuComponent.new(id: "photo-menu-#{index}", align: :end, aria_label: t("#{words}.more", number: number),
+        trigger_class: "inline-flex min-w-11 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-surface-overlay text-text-heading hover:bg-surface-sunken") do |menu| %>
+    <% menu.with_trigger do %>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+    <% end %>
+    <% if arranged %>
+      <% menu.with_item(data: { action: "photo-steps#chooseCover", photo_do: "cover" }) do %><%= t("#{words}.use_cover") %><% end %>
+    <% end %>
+    <% menu.with_item(data: { action: "part-placing#toggle", place: (p.object.new_record? ? "#{WrittenWords::NEW_PART}#{key}" : p.object.attachable_sgid) }) do %><%= t("workspaces.memories.form.placing.put") %><% end %>
+    <% if arranged %>
+      <% { first: "moveFirst", earlier: "moveEarlier", later: "moveLater" }.each do |way, action| %>
+        <% menu.with_item(data: { action: "photo-steps##{action}", photo_do: way }) do %><%= t("#{words}.move_#{way}") %><% end %>
+      <% end %>
+      <% menu.with_item(data: { action: "photo-steps#replace" }) do %><%= t("#{words}.replace") %><% end %>
+    <% end %>
+    <% menu.with_item(tone: :danger, data: { action: "photo-steps#remove" }) do %><%= t("#{words}.remove_one") %><% end %>
+  <% end %>
+</div>
