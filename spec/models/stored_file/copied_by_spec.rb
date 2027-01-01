@@ -27,7 +27,7 @@ RSpec.describe StoredFile do
     it "counts a writer's own upload and their copy together" do
       writer = create(:user)
       create(:stored_file, kind: "video", uploader: writer, state: "waiting")
-      video_copy(copied_by: writer)
+      (StoredFile::VIDEOS_WAITING_LIMIT - 1).times { video_copy(copied_by: writer) }
 
       expect(StoredFile.waiting_full?(writer, "video")).to be(true)
     end

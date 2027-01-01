@@ -29,9 +29,8 @@ class StoredFile < ApplicationRecord
   # Room over the largest upload for the nonce and tag the sealer adds.
   SEALING_ROOM = 1.kilobyte
   MAX_COPIES_PER_WRITE = 20
-  # One video can hold the one video worker for half an hour, so one writer keeps at most this many waiting.
-  VIDEOS_WAITING_LIMIT = 2
-  # Audio's worker takes about ten seconds for a long recording, so it allows more.
+  # One video can hold the one video worker for half an hour, so one writer keeps only so many waiting.
+  VIDEOS_WAITING_LIMIT = 10
   AUDIO_WAITING_LIMIT = 10
   WAITING_LIMITS = { "video" => VIDEOS_WAITING_LIMIT, "audio" => AUDIO_WAITING_LIMIT }.freeze
   # A waiting row holds no worker time, and an abandoned upload stays until the sweep, so it counts only this long.
