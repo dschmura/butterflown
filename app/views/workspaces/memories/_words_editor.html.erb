@@ -1,7 +1,7 @@
 <%# locals: (form:, part:, label:, hint: nil, id: nil, adds: false, stuck: false) -%>
 <% id ||= "#{form.object_name.to_s.gsub(/\]\[|\[|\]/, '_').delete_suffix('_')}_words" %>
-<%# With the button that adds everything beside it, the toolbar's own file buttons would be a second way in. %>
-<%= tag.div data: { memory_writing: "", controller: ("memory-add" if adds), action: "click->part-placing#open turbo:morph@document->memory-add#setUp" }, class: class_names("group/words", "[&_lexxy-toolbar_button[name=file]]:hidden! [&_lexxy-toolbar_button[name=image]]:hidden!": adds) do %>
+<%# With the button that adds everything in the toolbar, its own file buttons would be a second way in. %>
+<%= tag.div data: { memory_writing: "", controller: ("memory-add" if adds), action: "click->part-placing#open lexxy:initialize->memory-add#setUp turbo:morph@document->memory-add#setUp" }, class: class_names("group/words", "[&_lexxy-toolbar_button[name=file]]:hidden! [&_lexxy-toolbar_button[name=image]]:hidden!": adds) do %>
 <%= render UI::FormFieldComponent.new(label: label, hint: hint, error: part.errors.full_messages_for(:words).first, id: id) do |field| %>
   <% attrs = field.html_input_attrs %>
   <% attrs["aria-describedby"] = [ attrs["aria-describedby"], "#{id}-keys" ].compact.join(" ") %>
@@ -21,8 +21,8 @@
 <% end %>
 <%= render "workspaces/memories/stuck", first: label if stuck %>
 <% if adds %>
+  <%= render "workspaces/memories/add_menu" %>
   <div class="mt-4 space-y-3">
-    <%= render "workspaces/memories/add_menu" %>
     <button type="button" hidden
             class="focus-ring flex min-h-input w-full flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-border-control px-4 py-3 text-base hover:bg-surface-raised data-dragging:border-interactive data-dragging:bg-surface-raised pointer-fine:py-8"
             data-memory-form-target="addPhotos dropPlace" data-action="memory-form#choosePhotos">

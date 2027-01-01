@@ -1,16 +1,24 @@
 import { Controller } from "@hotwired/stimulus"
 
-// "Add photos, video and more", under the writing. See /docs/developer/screens.
+// "Add photos, video and more", in the writing's toolbar. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["menu", "link", "address", "invalid"]
+  static targets = ["source", "menu", "link", "address", "invalid"]
 
   connect() {
     this.setUp()
   }
 
-  // Also after a refused save, whose page Turbo morphs in: the server draws the button hidden for a browser without script.
+  // Once the toolbar is drawn, and again after a refused save, whose page Turbo morphs in. No button of Lexxy's, it is
+  // never moved into the "…", and as a panel its menu is left out of the toolbar's own arrow keys.
   setUp() {
-    this.menuTarget.hidden = false
+    const toolbar = this.editor.querySelector("lexxy-toolbar")
+    if (!toolbar?.editor || this.hasMenuTarget) return
+
+    const menu = this.sourceTarget.content.firstElementChild.cloneNode(true)
+    menu.querySelector("[role=menu]").dataset.dropdownPanel = ""
+    menu.querySelector("button").tabIndex = -1
+    toolbar.querySelector("lexxy-link-dropdown").before(menu)
+    toolbar.requestOverflowRefresh()
   }
 
   askForLink() {
