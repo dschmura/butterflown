@@ -1,4 +1,4 @@
-<%# locals: (f:, moment:, heading:, described_by: nil) -%>
+<%# locals: (f:, moment:, heading:, hint: t("workspaces.memories.form.when.hint"), described_by: nil) -%>
 <%# When it happened, from roughly to exactly: whoever knows only the year stops there. CSS alone shows the day beside a
     month, and "Around then" once there is a year, so both work without script. Script reads what they say in the words they carry. -%>
 <% error_id, hint_id = %w[error hint].map { |name| f.field_id(:moment, name) } %>
@@ -7,7 +7,7 @@
 <% label = "mb-1 text-sm font-normal text-text-body" %>
 <%= f.fields_for :moment, moment do |m| %>
   <%= tag.fieldset class: "group/when relative", data: { controller: "date-fields", moment: t("memories.moment").merge(day: t("date.formats").fetch(:long)) } do %>
-    <legend class="text-base leading-none font-medium text-text-heading"><%= heading %></legend>
+    <legend class="text-base leading-none font-medium text-text-heading group-data-[mode=one]/photos:sr-only"><%= heading %></legend>
     <div class="mt-2 flex flex-wrap gap-2">
       <div class="w-18 shrink-0">
         <%= render UI::LabelComponent.new(t("workspaces.memories.form.when.year"), for: m.field_id(:year), class: label) %>
@@ -28,13 +28,13 @@
     <% if faults.any? %>
       <p id="<%= error_id %>" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= faults.map(&:last).to_sentence %></p>
     <% end %>
-    <div class="flex min-h-input items-center">
-      <p id="<%= hint_id %>" class="text-base text-text-muted group-has-[[data-year]:not(:placeholder-shown)]/when:hidden"><%= t("workspaces.memories.form.when.hint") %></p>
+    <div class="flex min-h-input items-center group-data-[mode=one]/photos:group-has-[[data-month]:checked]/when:group-has-[[data-day]:not(:placeholder-shown)]/when:hidden">
+      <p id="<%= hint_id %>" class="text-base text-text-muted group-has-[[data-year]:not(:placeholder-shown)]/when:hidden"><%= hint %></p>
       <div class="hidden group-has-[[data-year]:not(:placeholder-shown)]/when:block group-has-[[data-month]:checked]/when:group-has-[[data-day]:not(:placeholder-shown)]/when:hidden!">
         <%= m.checkbox :around, label: t("workspaces.memories.form.when.around") %>
       </div>
     </div>
-    <button type="button" class="btn-text btn-text-interactive btn-touch-target absolute end-0 -top-3.5 hidden noscript:hidden! group-has-[[data-year]:not(:placeholder-shown)]/when:inline-flex group-has-[option:checked:not([value=''])]/when:inline-flex"
+    <button type="button" class="btn-text btn-text-interactive btn-touch-target absolute end-0 -top-3.5 group-data-[mode=one]/photos:-top-12.5 hidden noscript:hidden! group-has-[[data-year]:not(:placeholder-shown)]/when:inline-flex group-has-[option:checked:not([value=''])]/when:inline-flex"
             data-action="date-fields#clear"><%= t("workspaces.memories.form.when.clear") %></button>
   <% end %>
 <% end %>

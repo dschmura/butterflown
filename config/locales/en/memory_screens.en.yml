@@ -183,6 +183,8 @@ en:
           undo_replacing: "replacing a photo"
           undo_what: "removing a photo"
           use_cover: "Use as the cover"
+          when_and_where: "When and where (optional)"
+          when_hint: "Only if it’s different from the memory’s."
         photos_picked:
           added_one: "1 photo added."
           added_other: "%{count} photos added."
@@ -199,8 +201,7 @@ en:
           put: "Put in the writing"
           take: "Take out of the writing"
           taken: "Taken out of the writing."
-        place_hint: "Like “The boathouse”."
-        place_label: "Where"
+        place_label: "Where, like “The boathouse”"
         reflect_rule:
           author: "Nobody else"
           hint: "Their own memory of the same moment, beside yours."

@@ -185,7 +185,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
 
     find("summary", text: form_text("own_caption"), exact_text: true).click
     fill_in form_text("own_caption_label"), with: "Where we said goodbye"
-    expect(find("[data-current]").text.index(form_text("own_caption"))).to be < find("[data-current]").text.index(form_text("about_photo"))
+    expect(find("[data-current]").text.index(form_text("own_caption"))).to be < find("[data-current]").text.index(step_text("when_and_where"))
     expect_aaa_in_both_themes
     click_button step_text("done")
     click_button form_text("audience_line.save_only_me")
@@ -233,6 +233,21 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
       click_button step_text("done")
       expect(page).to have_css("[data-photo-meta]", text: Memory::Moment.parse(kept).to_s, exact_text: true)
     end
+  end
+
+  it "leaves no gap under a whole date in an open photo" do
+    new_form_with(1)
+    click_button step_text("describe_photo", number: 1)
+    gap = -> { page.evaluate_script("document.querySelector('[data-current] input[name$=\"[place]\"]').getBoundingClientRect().top - document.querySelector('[data-current] [data-year]').getBoundingClientRect().bottom") }
+    expect(find("[data-current]")).to have_text(step_text("when_hint"))
+    date_the_open_photo year: "1987", part: "May"
+    expect(page).to have_field(form_text("when.around"))
+    roomy = gap.call
+
+    date_the_open_photo year: "1987", part: "May", day: "2"
+
+    expect(page).to have_no_field(form_text("when.around"))
+    expect(gap.call).to be < roomy - 40
   end
 
   def as_seen = find("[data-current] [data-photo-as-seen]", visible: :all).text
