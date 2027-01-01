@@ -114,7 +114,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     community = lakeside
     author = member_in(community)
     memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
-    photo_described(memory, "The pier").update!(cover: true, body: "Ours", taken_on: "Spring 1998", place: "The boathouse", share_details: true)
+    photo_described(memory, "The pier").update!(cover: true, body: "Ours", taken_on: "1998-21", place: "The boathouse", share_details: true)
     replaced = photo_described(memory, "The pier").owned_photo
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
@@ -141,7 +141,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(page).to have_css("[data-memory-cover] img[alt='The pier']")
     expect(order_on_the_page).to eq([ "The pier", "The dock", "The lake" ])
     photo = photo_described(memory.reload, "The pier")
-    expect(photo).to have_attributes(cover: true, body: "Ours", taken_on: "Spring 1998", place: "The boathouse", share_details: true)
+    expect(photo).to have_attributes(cover: true, body: "Ours", taken_on: "1998-21", place: "The boathouse", share_details: true)
     expect(photo.owned_photo).not_to eq(replaced)
     expect(replaced.reload).to be_ready_to_serve
   end

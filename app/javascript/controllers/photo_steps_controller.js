@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { copyDate, dateOf } from "controllers/photo_date"
 
 // The photos on a form: thumbnails that open larger with their fields, a cover and an order. See /docs/developer/screens.
 export default class extends Controller {
@@ -225,7 +226,8 @@ export default class extends Controller {
   }
 
   replaced(photo, added) {
-    ;["alt_text", "body", "taken_on", "place"].forEach((name) => { this.field(added, name).value = this.field(photo, name).value })
+    ;["alt_text", "body", "place"].forEach((name) => { this.field(added, name).value = this.field(photo, name).value })
+    copyDate(photo, added)
     this.field(added, "body").closest("details").open = this.field(photo, "body").value !== ""
     this.field(added, "share_details").checked = this.field(photo, "share_details").checked
     this.placeOf(added).value = this.placeOf(photo).value
@@ -366,7 +368,7 @@ export default class extends Controller {
   }
 
   detailsOf(photo) {
-    return ["taken_on", "place"].map((name) => this.field(photo, name).value.trim()).filter(Boolean).join(" · ")
+    return [dateOf(photo), this.field(photo, "place").value.trim()].filter(Boolean).join(" · ")
   }
 
   // One taken out leaves no gap: the errors a save brings back count from the first.
@@ -387,7 +389,7 @@ export default class extends Controller {
   }
 
   written({ target }) {
-    this.writeOut(target.closest("fieldset"))
+    this.writeOut(target.closest("[data-memory-photo], [data-memory-new-photo]"))
   }
 
   writeOut(photo) {
