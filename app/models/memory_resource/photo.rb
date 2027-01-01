@@ -75,10 +75,15 @@ class MemoryResource < ApplicationRecord
       new_one = association(:memory).target&.own_resources&.target.to_a.find { |part| part.new_record? && part.kind_photo? && part.replaces_id.to_s == id.to_s }
       return unless new_one
 
+      line = new_one.tag_words
+      new_one.tag_words = nil
       new_one.save!(validate: false)
       ask_again_who_agreed
       mentions.update_all(memory_resource_id: new_one.id)
       taggings.update_all(taggable_id: new_one.id)
+      # Its line is about the tags that have just come, and is done when the memory saves it in its turn.
+      new_one.taggings.reset
+      new_one.tag_words = line
     end
 
     # Their yes was to the other picture.
