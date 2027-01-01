@@ -15,10 +15,19 @@ export default class extends Controller {
     this.form = this.element.closest("form")
     this.waitForUploads = this.waitForUploads.bind(this)
     this.form.addEventListener("submit", this.waitForUploads, { capture: true })
+    this.letGoOfTheLeftBehind()
   }
 
   disconnect() {
     this.form.removeEventListener("submit", this.waitForUploads, { capture: true })
+  }
+
+  // A page gone back to shows an upload that stopped when it was left.
+  letGoOfTheLeftBehind() {
+    this.stillAdding.filter((block) => !this.uploading?.has(block)).forEach((block) => {
+      this.takeOff(block)
+      this.tell("lexxy:upload-end", { file: { name: block.querySelector("[data-file-name]").textContent }, error: "left" })
+    })
   }
 
   take({ detail: { files } }) {
@@ -33,12 +42,14 @@ export default class extends Controller {
     const block = this.place(file)
     const adding = block.querySelector("[data-file-adding]")
     adding.hidden = false
+    this.uploading = (this.uploading ?? new Set()).add(block)
     this.statusTarget.textContent = `${file.name}: ${adding.textContent.trim()}`
 
     const progress = { directUploadWillStoreFileWithXHR: ({ upload }) => {
       upload.addEventListener("progress", ({ loaded, total }) => { adding.querySelector("progress").value = loaded / total })
     } }
     new DirectUpload(file, this.urlValue, progress).create((error, uploaded) => {
+      this.uploading.delete(block)
       if (!block.isConnected) return
 
       if (error) this.takeOff(block)
@@ -122,12 +133,16 @@ export default class extends Controller {
 
   // Saved now, the file would be left out.
   waitForUploads(event) {
-    const adding = this.listTarget.querySelector("[data-file-adding]:not([hidden])")
-    if (!adding) return
+    const [block] = this.stillAdding
+    if (!block) return
 
     event.preventDefault()
     event.stopImmediatePropagation()
-    adding.focus()
+    block.querySelector("[data-file-adding]").focus()
+  }
+
+  get stillAdding() {
+    return [...this.listTarget.querySelectorAll("[data-memory-file]:has([data-file-adding]:not([hidden]))")]
   }
 
   // False when editor-messages said no.

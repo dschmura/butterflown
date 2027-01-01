@@ -72,6 +72,8 @@ export default class extends Controller {
 
     event.preventDefault()
     this.takeAll([...event.dataTransfer.files])
+    // As a file field says it: a page that refreshes itself keeps only a form it knows was changed.
+    this.photoSectionTarget.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
   // The writing box and a file field each take what is dropped on them.
