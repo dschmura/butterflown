@@ -6,7 +6,7 @@ const stem = (name) => name.replace(/\.[^.]+$/, "")
 // The memory form's small helps: warning preview, several photos picked at once, and their descriptions asked for
 // while the browser still has the files. Without script one photo is added each save. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "addPhotos", "picker", "chooseOwn", "picked", "description"]
+  static targets = ["warning", "preview", "photos", "photoTemplate", "photoSection", "dropPlace", "addPhotos", "picker", "picked", "description"]
   static values = { limit: Number, maxBytes: Number, words: Object }
 
   connect() {
@@ -17,7 +17,6 @@ export default class extends Controller {
   // controller connected, and puts back what the server drew.
   setUp() {
     this.addPhotosTargets.forEach((button) => { button.hidden = false })
-    this.chooseOwnTargets.forEach((button) => { button.hidden = false })
     this.newPhotos().forEach((block) => {
       if (this.holdsAnothers(block)) this.fileInput(block).value = ""
       if (this.fileOf(block)) this.showPhoto(block)
