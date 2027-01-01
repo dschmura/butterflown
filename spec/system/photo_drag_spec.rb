@@ -59,7 +59,7 @@ RSpec.describe "Dragging a photo on a memory's form", :photos, type: :system, co
     drag(4, 1)
 
     expect(photos_on_the_form).to eq([ "The shore", "The pier", "The dock", "The lake" ])
-    expect(page).to have_text(step_text("drag"))
+    expect(page).to have_text("#{step_text("press")} #{step_text("drag")}")
     expect_aaa_in_both_themes
   end
 end
