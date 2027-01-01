@@ -237,7 +237,7 @@ export default class extends Controller {
     this.replacements = (this.replacements ?? new Map()).set(photo, added)
     this.takenOut = [...(this.takenOut ?? []).filter((other) => other !== photo), photo]
     this.dispatch("replaced", { detail: { photo, added } })
-    this.arrange()
+    photo.hasAttribute("data-current") ? this.setCurrent(added) : this.arrange()
     this.changed()
     added.querySelector("[aria-haspopup]").focus()
     this.say(this.wordsValue.replaced)
