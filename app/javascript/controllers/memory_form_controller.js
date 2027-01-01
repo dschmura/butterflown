@@ -82,7 +82,7 @@ export default class extends Controller {
       !event.target.closest?.("lexxy-editor, input[type=file]")
   }
 
-  // What isn't a photo goes into the words, where the editor takes it or says why not.
+  // What isn't a photo goes beside the photos as a file, or is refused with the reason.
   takeAll(files) {
     const photos = files.filter((file) => this.isPhoto(file))
     const others = files.filter((file) => !photos.includes(file))
