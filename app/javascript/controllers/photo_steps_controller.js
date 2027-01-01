@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { copyDate, dateOf } from "controllers/photo_date"
+import { copyDate, dateField, dateOf } from "controllers/photo_date"
 
 // The photos on a form: thumbnails that open larger with their fields, a cover and an order. See /docs/developer/screens.
 export default class extends Controller {
@@ -18,6 +18,7 @@ export default class extends Controller {
     this.files.forEach((file) => this.showMenu(file, this.fill("more_file", { name: this.nameOf(file) })))
     this.files.forEach((file) => { file.querySelector("[data-photo-name]").textContent = this.nameOf(file) })
     this.media.forEach((photo) => this.writeOut(photo))
+    this.offerDates()
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
 
@@ -425,7 +426,39 @@ export default class extends Controller {
   }
 
   written({ target }) {
-    this.writeOut(target.closest("fieldset[data-memory-photo], fieldset[data-memory-new-photo], fieldset[data-memory-file]"))
+    const photo = target.closest("fieldset[data-memory-photo], fieldset[data-memory-new-photo], fieldset[data-memory-file]")
+    if (target.closest("[data-moment]")) this.lastDated = photo
+    this.writeOut(photo)
+    this.offerDates()
+  }
+
+  // ---------- a date already given ----------
+
+  // Only to one with no date at all, so it never takes the place of one.
+  offerDates() {
+    const dated = this.dated
+    this.media.forEach((photo) => {
+      const from = dateOf(photo) ? undefined : this.dateFor(photo, dated)
+      const button = photo.querySelector("[data-date-offer]")
+      button.hidden = !from
+      button.textContent = from ? this.fill("use_date", { date: dateOf(from) }) : ""
+    })
+  }
+
+  // The last one given, or else the nearest before it.
+  dateFor(photo, dated = this.dated) {
+    if (dated.includes(this.lastDated)) return this.lastDated
+
+    const before = this.media.slice(0, this.media.indexOf(photo))
+    return dated.findLast((other) => before.includes(other))
+  }
+
+  useDate({ currentTarget }) {
+    const photo = currentTarget.closest("fieldset")
+    copyDate(this.dateFor(photo), photo)
+    ;["input", "change"].forEach((type) => dateField(photo).dispatchEvent(new Event(type, { bubbles: true })))
+    dateField(photo).focus()
+    this.say(this.fill("date_used", { date: dateOf(photo) }))
   }
 
   writeOut(photo) {
@@ -457,6 +490,10 @@ export default class extends Controller {
   // What is staying, in the order it is stepped through.
   get media() {
     return [...this.photos, ...this.files.filter((file) => !this.leaving(file))]
+  }
+
+  get dated() {
+    return this.media.filter((photo) => /^\d{4}$/.test(dateField(photo).value.trim()))
   }
 
   isFile(block) {

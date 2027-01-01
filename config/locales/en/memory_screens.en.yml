@@ -145,6 +145,7 @@ en:
           cover: "Cover"
           cover_chosen: "This is the cover. It goes above your words, unless it’s in the writing."
           cover_off: "No cover now."
+          date_used: "Date filled in: %{date}."
           describe_one: "Describe 1 photo"
           describe_other: "Describe %{count} photos"
           describe_more_one: "Describe 1 more photo"
@@ -185,6 +186,7 @@ en:
           undo_replacing: "replacing a photo"
           undo_what: "removing"
           use_cover: "Use as the cover"
+          use_date: "Use “%{date}”"
           when_and_where: "When and where (optional)"
           when_hint: "Only if it’s different from the memory’s."
         photos_picked:
