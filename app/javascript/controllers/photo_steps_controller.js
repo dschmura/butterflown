@@ -433,7 +433,7 @@ export default class extends Controller {
 
   written({ target }) {
     const photo = target.closest("fieldset[data-memory-photo], fieldset[data-memory-new-photo], fieldset[data-memory-file]")
-    if (target.closest("[data-moment]")) this.lastDated = photo
+    if (target.closest("[data-moment]")) this.given = [...(this.given ?? []).filter((other) => other !== photo), photo]
     this.writeOut(photo)
     this.offerDates()
   }
@@ -451,9 +451,10 @@ export default class extends Controller {
     })
   }
 
-  // The last one given, or else the nearest before it.
+  // The last one given that is still there, or else the nearest before it.
   dateFor(photo, dated = this.dated) {
-    if (dated.includes(this.lastDated)) return this.lastDated
+    const given = this.given?.findLast((other) => dated.includes(other))
+    if (given) return given
 
     const before = this.media.slice(0, this.media.indexOf(photo))
     return dated.findLast((other) => before.includes(other))
