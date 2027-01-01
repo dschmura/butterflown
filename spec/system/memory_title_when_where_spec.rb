@@ -52,6 +52,27 @@ RSpec.describe "Giving a memory a title, when and where", type: :system, communi
     expect(page).to have_field(form_text("when.day"), with: "")
   end
 
+  it "clears what was wrong with a date along with it, and that it was around then" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    fill_in form_text("when.year"), with: "198"
+    check form_text("when.around")
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_css("[data-date-fields-target='error']")
+    expect(page).to have_css("[data-year][aria-invalid='true']")
+
+    click_button form_text("when.clear")
+
+    expect(page).to have_no_css("[data-date-fields-target='error']")
+    expect(page).to have_css("[data-year][aria-invalid='false']:focus")
+    described = find("[data-year]")["aria-describedby"].split
+    expect(described).to all(satisfy { |id| page.has_css?("##{id}", visible: :all) })
+    fill_in form_text("when.year"), with: "1990"
+    expect(page).to have_unchecked_field(form_text("when.around"))
+    expect_aaa_in_both_themes
+  end
+
   it "fits a phone on one row, day and all, and keeps a date in the draft" do
     community = lakeside
     sign_in_via_form(member_in(community))
