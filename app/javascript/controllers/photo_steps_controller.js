@@ -31,9 +31,12 @@ export default class extends Controller {
     this.goTo(target.closest("fieldset"))
   }
 
-  // Sharing needs this photo's description: the form is about to put the cursor there.
+  // Sharing needs this photo's description, and the form is about to put the cursor there, or it was pressed in the writing.
   reveal({ detail }) {
-    if (this.mode !== "list") this.goTo(detail.photo)
+    if (this.mode === "list") return
+
+    this.goTo(detail.photo)
+    this.goBack = detail.goBack
   }
 
   previous() {
@@ -55,9 +58,9 @@ export default class extends Controller {
   }
 
   done() {
-    const last = this.current
+    const [last, goBack] = [this.current, this.goBack]
     this.setCurrent(null)
-    last?.querySelector("[data-photo-open]").focus()
+    goBack ? goBack() : last?.querySelector("[data-photo-open]").focus()
   }
 
   step(by) {
@@ -73,6 +76,7 @@ export default class extends Controller {
   setCurrent(photo) {
     this.everything.forEach((block) => block.toggleAttribute("data-current", block === photo))
     if (photo) photo.querySelector("[data-photo-details]").open = true
+    else this.goBack = null
     this.arrange()
   }
 

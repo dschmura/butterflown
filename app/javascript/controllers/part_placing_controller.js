@@ -33,8 +33,17 @@ export default class extends Controller {
     const photo = this.buttons.find((button) => button.dataset.place === node?.sgid)?.closest("fieldset")
     if (!photo) return
 
-    this.dispatch("opened", { detail: { photo } })
+    this.dispatch("opened", { detail: { photo, goBack: () => this.standAfter(node) } })
     photo.querySelector("[data-file-caption], [name$='[alt_text]']").focus()
+  }
+
+  // After it, not on it, where the next key would take it out. Renamed or replaced meanwhile, it is found by its place.
+  standAfter({ __key, sgid }) {
+    this.editor.focus()
+    this.editor.editor.update(() => {
+      const node = this.placed.find((placed) => placed.__key === __key) ?? this.placed.find((placed) => placed.sgid === sgid)
+      node?.selectNext()
+    })
   }
 
   putIn(button) {
