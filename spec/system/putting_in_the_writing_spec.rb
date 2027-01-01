@@ -315,6 +315,17 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_css("[data-photo-open]:focus")
   end
 
+  it "goes to the thumbnails with All media, though the one open was pressed in the writing" do
+    on_a_new_memory
+    pick_photos jpeg_tempfile, jpeg_tempfile
+    from_menu(2, placing("put"))
+
+    press_in_the_writing(/dock/)
+    click_button step_text("all")
+
+    expect(page).to have_css("[data-photo-open]:focus")
+  end
+
   # Each line of the writing, one placed there by the name it shows.
   def lines_of_the_writing
     page.evaluate_script("[...document.querySelector('lexxy-editor[data-memory-words] [contenteditable]').children].map((line) => line.textContent.trim()).filter(Boolean)")
