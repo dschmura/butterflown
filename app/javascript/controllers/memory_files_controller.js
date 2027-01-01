@@ -127,7 +127,7 @@ export default class extends Controller {
     const adding = block.querySelector("[data-file-adding]")
     const waited = adding.contains(document.activeElement)
     adding.hidden = true
-    if (waited) (this.stillAdding[0]?.querySelector("[data-file-adding]") ?? this.pressed ?? block.querySelector("[data-file-caption]")).focus()
+    if (waited) (this.stillAdding[0]?.querySelector("[data-file-adding]") ?? this.pressed ?? block.querySelector("[aria-haspopup]")).focus()
   }
 
   write(block, node) {
@@ -152,18 +152,10 @@ export default class extends Controller {
     if (!event.isComposing && event.target.matches("input[type=text]")) event.preventDefault()
   }
 
-  remove({ target }) {
-    const button = target.closest("[data-file-remove]")
-    if (!button) return
-
-    const block = button.closest("[data-memory-file]")
-    this.takeOff(block, { moveFocus: true })
-    this.say(this.wordsValue.removed.replace("%{name}", () => this.nameOf(block)))
-  }
-
   // One refused may go while its caption is being written.
-  takeOff(block, { moveFocus = block.contains(document.activeElement) } = {}) {
-    const next = (block.nextElementSibling ?? block.previousElementSibling)?.querySelector("[data-file-caption]")
+  takeOff(block) {
+    const moveFocus = block.contains(document.activeElement)
+    const next = (block.nextElementSibling ?? block.previousElementSibling)?.querySelector("[aria-haspopup]")
     block.remove()
     this.dispatch("changed")
     if (moveFocus) (next ?? this.form.querySelector("[data-memory-add-target='menu'] button")).focus()

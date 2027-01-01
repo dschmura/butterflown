@@ -2,9 +2,9 @@
 <%# A draft keeps words, never photos or files: nothing in here goes into one. `files` are [ part, index ]. %>
 <%= tag.div class: "space-y-4", data: { **editor_messages_data(Current.workspace, asks: true), controller: "editor-messages memory-files",
       memory_files_url_value: workspace_word_uploads_url(Current.workspace),
-      memory_files_words_value: { added: t("workspaces.memories.form.file_added"), removed: t("workspaces.memories.form.file_removed") },
+      memory_files_words_value: { added: t("workspaces.memories.form.file_added") },
       action: "memory-form:files@window->memory-files#take lexxy:file-accept->editor-messages#refuse lexxy:upload-end->editor-messages#uploaded lexxy:upload-end->memory-form#fileAdded " \
-              "input->memory-files#captioned keydown.enter->memory-files#stay click->memory-files#remove memory-files:changed->memory-form#refresh" } do %>
+              "input->memory-files#captioned keydown.enter->memory-files#stay memory-files:changed->memory-form#refresh" } do %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
          data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#takenOff photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
