@@ -181,7 +181,8 @@ export default class extends Controller {
       link.href = askAddress
       alert.querySelector("[data-slot='alert-description']").append(link)
     }
-    alert.dataset.batch = batch
+    // A reason that comes late lasts until something is added after it was shown.
+    alert.dataset.batch = this.batch
     this.statusTarget.append(alert)
   }
 
