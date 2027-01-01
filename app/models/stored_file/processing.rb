@@ -83,11 +83,8 @@ class StoredFile < ApplicationRecord
       file.variant(cropping) if cropping
     end
 
-    # A file whose job never started is queued once more before it is failed.
-    def sweep_stuck
-      never_started = processing_started_at.nil? && details.to_h["requeued_revision"] != revision
-      never_started ? requeue : fail_stuck!(revision)
-    end
+    # Queued once more before it is failed, whether its job never started or a deploy cut it short.
+    def sweep_stuck = details.to_h["requeued_revision"] == revision ? fail_stuck!(revision) : requeue
 
     # The same guarded refusal, so a job that finishes first wins.
     def fail_stuck!(revision) = refuse(revision, "stuck")
@@ -136,6 +133,7 @@ class StoredFile < ApplicationRecord
     # Marked only once queued, so a job the queue refused is tried again at the next sweep. A second job for a file already cleaned writes nothing.
     def requeue
       queued_at = revision
+      end_attempt(queued_at)
       return unless ProcessJob.perform_later(self, queued_at)
 
       with_lock do
