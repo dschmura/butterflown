@@ -34,6 +34,12 @@ module MemoryWordsHelpers
     find("[role='menuitem']", text: step_text(choice), exact_text: true).click
   end
 
+  # On a file, by the name it goes by on the form.
+  def from_the_menu_on(name, choice)
+    click_button step_text("more_file", name: name)
+    find("[role='menuitem']", text: choice, exact_text: true).click
+  end
+
   # Its whole name: the writing's toolbar can show an Undo of its own.
   def undo_removing = "#{step_text('undo')} #{step_text('undo_what')}"
 

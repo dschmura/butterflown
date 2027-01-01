@@ -137,12 +137,12 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
   it "takes a file off again before it is saved, and gives focus back" do
     writing
     drop_beside_the_writing("song.mp3", "audio/mpeg")
+    expect(page).to have_text(form_text("photos_picked.files_added_one"), wait: 10)
 
-    within(beside_the_photos("song.mp3")) { click_button form_text("remove_file") }
+    from_the_menu_on("song.mp3", step_text("remove_one"))
 
     expect(page).to have_no_css("[data-memory-file]")
-    expect(page).to have_no_css("#memory-photos-heading")
-    expect(focused_text).to eq(form_text("add.button"))
+    expect(focused_text).to eq(undo_removing)
   end
 
   it "takes a recording let go beside the writing" do
