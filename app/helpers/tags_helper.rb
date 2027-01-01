@@ -2,7 +2,7 @@
 module TagsHelper
   Choice = Data.define(:id, :name)
 
-  # What a tag is on, as a heading: the memory itself, or whose reflection.
+  # What a tag is on, as a heading: the memory itself, a photo or a file, or whose reflection.
   def tag_target_heading(target)
     return t("workspaces.memories.tags.target.memory") if target.is_a?(Memory)
     if target.kind_photo?
@@ -11,11 +11,19 @@ module TagsHelper
       return t("workspaces.memories.tags.target.photo", description: photo_description(target))
     end
 
+    return t("workspaces.memories.tags.target.file", description: file_description(target)) if target.kind_file?
+
     t("workspaces.memories.tags.target.reflection", credit: credit_label(target.credit))
   end
 
   def photo_description(photo)
     photo.alt_text.presence&.truncate(60, separator: " ") || t("memories.photo_numbered", number: photo_number(photo))
+  end
+
+  # Its caption, or its number and kind until it has one, as on the form.
+  def file_description(file)
+    file.word_file_descriptions.values.first.to_h[:caption]&.truncate(60, separator: " ") ||
+      t("memories.file_numbered", number: file.number_among_its_files, kind: files_said([ file ]))
   end
 
   # The same, inside a sentence.
