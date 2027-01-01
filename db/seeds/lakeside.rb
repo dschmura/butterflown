@@ -68,7 +68,7 @@ module LakesideSeeds
 
     regatta = post(community, ben, "community", "Regatta day, our last spring. We came in fourth and celebrated like we'd won.",
       photo: { alt_text: "Two canoes pulled up on a pebble beach at dawn", body: "The north shore, before the start",
-               taken_on: "May 1997", place: "The north shore", share_details: true })
+               taken_on: "1997-05", place: "The north shore", share_details: true })
     regatta.resources.first.mention(by: ben, person: cleo).approve!
 
     porch = post(community, cleo, "community", "The three of us on the porch of Birch House, the night before graduation.")
