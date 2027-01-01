@@ -46,6 +46,21 @@ RSpec.describe "Offering a date already given on a memory's form", :photos, type
     expect(memory.reload.own_parts.reject(&:kind_written_reflection?).map(&:taken_on)).to eq([ "1987-24~" ] * 3)
   end
 
+  it "never offers the memory's own date, nor fills in the place with a date" do
+    editing(nil, nil, date: "1979")
+    open_photo(1)
+    expect(page).to have_css("[data-current] [data-year]")
+    expect(page).to have_no_css("[data-date-offer]")
+    date_the_open_one "1987"
+    within("[data-current]") { fill_in form_text("place_label"), with: "The boathouse" }
+    click_button step_text("next")
+
+    click_button offer("1987")
+
+    expect(page).to have_css("[data-current] [data-year]:focus")
+    expect(find("[data-current]")).to have_field(form_text("place_label"), with: "")
+  end
+
   it "offers the nearest before it until one is given, and never over a date already there" do
     editing("1985", "1986-05-02", nil, "1990")
     open_photo(3)

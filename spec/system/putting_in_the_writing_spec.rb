@@ -25,6 +25,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
 
     expect(page).to have_css("lexxy-editor action-text-attachment", text: "sample.pdf")
     expect(page).to have_css("[role='status']", text: placing("placed"), visible: :all)
+    expect(page).to have_button(step_text("more_file", name: "sample.pdf"), focused: true)
     caption_the_file("sample.pdf", "The letter home.")
     expect(page).to have_css("lexxy-editor action-text-attachment", text: "The letter home.")
     expect_aaa_in_both_themes
