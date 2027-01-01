@@ -63,6 +63,20 @@ RSpec.describe "Choosing from Your photos", :photos, type: :request, community_m
     expect(photo.parts.map(&:memory)).to include(other)
   end
 
+  it "takes the date off a chosen photo whose date was cleared, and leaves it on one sent without" do
+    community = lakeside
+    me = member_in(community)
+    cleared, kept = Array.new(2) { own_photo(community, by: me, alt_text: "Boats", taken_on: "1998-05", place: "The pond") }
+    nothing = { year: "", part: "", day: "", around: "0" }
+    sign_in(me)
+
+    post workspace_memories_path(community), params: { memory: { title: "Race day", own_resources_attributes: chosen(cleared, alt_text: "Boats", moment_attributes: nothing) } }
+    post workspace_memories_path(community), params: { memory: { title: "Race night", own_resources_attributes: chosen(kept, alt_text: "Boats") } }
+
+    expect([ cleared.reload, *cleared.parts ].map { |photo| photo.taken_on.to_s }).to all(eq(""))
+    expect([ kept.reload, *kept.parts ].map(&:taken_on)).to all(eq("1998-05"))
+  end
+
   it "uses a chosen photo in a reflection" do
     community = lakeside
     me = member_in(community)
