@@ -101,6 +101,19 @@ RSpec.describe "What a memory's words place", :photos, type: :request, community
     body = read_by(member_in(community), memory)
 
     expect(order(body)).to eq([ "One. Two." ])
+    expect(response.body).not_to include(WrittenWords::MARKER)
+  end
+
+  it "closes up around one that is hidden, beside one that is shown" do
+    community = lakeside
+    memory = memory_with("The dock", "The pier", community: community, author: member_in(community))
+    write(memory, "<p>One.</p>#{marker(photo_described(memory, "The dock"))}<p>Two.</p>#{marker(photo_described(memory, "The pier"))}")
+    photo_described(memory, "The dock").update_columns(hidden_at: Time.current)
+
+    body = read_by(member_in(community), memory)
+
+    expect(order(body)).to eq([ "One. Two.", "The pier" ])
+    expect(response.body).not_to include(WrittenWords::MARKER)
   end
 
   def marker_for(key) = %(<action-text-attachment sgid="new-#{key}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>)
