@@ -1,5 +1,5 @@
 <%# locals: (p:, part:, number:) -%>
-<%# A file beside the photos: what it is, a caption, and a way to take it off. The hidden field holds the file as the
+<%# A file beside the photos: what it is, a caption, and its menu. The hidden field holds the file as the
     words of a memory do, and the script writes the caption into it. %>
 <% fresh = part.new_record? %>
 <% kind = part.word_file_kinds.first %>
@@ -26,12 +26,8 @@
                 data: { file_caption: "" }, **field.html_input_attrs %>
         <% end %>
       </div>
-      <%= tag.button t("workspaces.memories.form.placing.put"), type: "button", class: "btn-secondary btn-touch-target", hidden: true,
-            data: { place: (fresh ? "#{WrittenWords::NEW_PART}#{key}" : part.attachable_sgid), action: "part-placing#toggle" } %>
-      <% if fresh %>
-        <button type="button" class="btn-secondary btn-touch-target" data-file-remove><%= t("workspaces.memories.form.remove_file") %></button>
-      <% else %>
-        <%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %>
+      <% unless fresh %>
+        <div class="group-has-[[data-mode=grid]]/form:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %></div>
       <% end %>
       <%# Last, so nothing a person is about to press moves as it goes. %>
       <div class="space-y-2 rounded-md focus-ring" tabindex="-1" data-file-adding hidden>
