@@ -76,6 +76,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     click_button step_text("done")
 
     expect(page).to have_text(step_text("needs_words"), count: 3)
+    expect(page).to have_css("[data-photo-words]", text: "Skates", count: 1)
     expect(page).to have_button(step_text("describe_more_other", count: 3))
     expect(page).to have_css("[data-photo-steps-target='list'] button", text: form_text("add_photos"), count: 1)
     expect(page).to have_button(form_text("add_photos"), count: 1)
