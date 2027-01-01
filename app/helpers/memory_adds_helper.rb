@@ -5,9 +5,8 @@ module MemoryAddsHelper
   def memory_adds(workspace)
     [
       Offer.new(t("workspaces.memories.form.add.photos"), file_limits_said(workspace), { action: "memory-form#choosePhotos" }),
-      (Offer.new(t("workspaces.memories.form.add.own"), t("workspaces.memories.form.add.own_hint"), { action: "memory-form#chooseOwn" }) if photos_to_choose_from?),
       Offer.new(t("workspaces.memories.form.add.link"), t("workspaces.memories.form.add.link_hint"), { action: "memory-add#askForLink" })
-    ].compact
+    ]
   end
 
   private

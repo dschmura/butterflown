@@ -79,7 +79,6 @@ en:
           link_label: "Web address"
           pdf_hint: "PDFs up to %{size}"
           own: "Choose from Your photos"
-          own_hint: "Any you’ve added before, in any community"
           photos: "Photos and files"
           photos_hint: "Up to %{count} photos together"
           video_hint: "video up to %{minutes} minutes and %{size}"

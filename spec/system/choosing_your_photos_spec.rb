@@ -93,6 +93,18 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     expect(page.evaluate_script("document.activeElement.textContent")).to include(form_text("add.own"))
   end
 
+  it "is left out of the menu of new things to add" do
+    community = lakeside
+    me = member_in(community)
+    own_photo(community, by: me, alt_text: "Boats at the start")
+    sign_in_via_form(me)
+    visit new_workspace_memory_path(community)
+    click_button form_text("add.button")
+
+    expect(all("[role='menuitem'] [data-add-name]").map(&:text)).to eq([ form_text("add.photos"), form_text("add.link") ])
+    expect(page).to have_button(form_text("add.own"), count: 1)
+  end
+
   it "stays as it is while the page behind redraws itself" do
     community = lakeside
     me = member_in(community)
