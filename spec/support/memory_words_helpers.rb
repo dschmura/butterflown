@@ -41,7 +41,13 @@ module MemoryWordsHelpers
   end
 
   def caption_the_file(name, words)
-    find("[data-memory-file]", text: name).fill_in form_text("caption_label"), with: words
+    open_the_file(name)
+    fill_in form_text("caption_label"), with: words
+    click_button step_text("done")
+  end
+
+  def open_the_file(name)
+    find("[data-memory-file] [data-photo-open][aria-label^='#{step_text("open_file", name: name)}']").click
   end
 
   # Its whole name: the writing's toolbar can show an Undo of its own.

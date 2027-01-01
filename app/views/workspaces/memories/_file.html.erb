@@ -1,25 +1,30 @@
 <%# locals: (p:, part:, number:, block:) -%>
-<%# A file beside the photos: what it is, a caption, and its menu. The hidden field holds the file as the
+<%# A file among the photos, which opens larger as they do. The hidden field holds the file as the
     words of a memory do, and the script writes the caption into it. %>
 <% fresh = part.new_record? %>
 <% kind = part.word_file_kinds.first %>
 <%# What the writing calls it: its own name, or until it has one a key sent with it, kept if the save doesn't go through. %>
 <% key = part.place_key.presence || p.object_name[/(\w+)\]\z/, 1] %>
-<%= tag.fieldset class: [ "col-span-full p-4 group-data-[mode=grid]/photos:p-4! sm:p-6", block ], data: { memory_file: "" } do %>
-  <legend class="px-1 text-base font-medium wrap-anywhere text-text-heading" data-file-name><%= t("memories.file_numbered", number: number, kind: files_said([ part ])) %></legend>
+<%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_file: "", photo_refused: ("" if part.errors.any?) } do %>
+  <legend class="px-1 text-base font-medium wrap-anywhere text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only" data-file-name><%= t("memories.file_numbered", number: number, kind: files_said([ part ])) %></legend>
   <% if fresh %>
     <%= p.hidden_field :kind %>
   <% end %>
   <%= p.hidden_field :words, value: part.words.body&.to_html, id: nil, data: { file_words: "" } %>
   <%= render "workspaces/memories/photo_menu", p: p, index: key, number: number, arranged: false %>
-  <div class="flex flex-col gap-4 sm:flex-row">
-    <div class="flex aspect-square w-24 shrink-0 self-start items-center justify-center overflow-hidden rounded-md bg-surface-sunken text-text-muted sm:w-32" data-file-picture>
-      <% { "video" => :play, "audio" => :musical_note, "pdf" => :document_text }.each do |shown, drawing| %>
-        <%= tag.span icon(drawing, class: "w-10 h-10"), data: { file_icon: shown }, hidden: shown != kind %>
-      <% end %>
+  <div class="flex flex-col gap-4 group-data-[mode=grid]/photos:block sm:flex-row group-data-[mode=one]/photos:flex-col group-data-[mode=one]/photos:@xl/photos:grid group-data-[mode=one]/photos:@xl/photos:grid-cols-[2fr_3fr] group-data-[mode=one]/photos:@xl/photos:items-start group-data-[mode=one]/photos:@xl/photos:gap-6">
+    <div class="shrink-0">
+      <div class="flex aspect-square w-24 items-center justify-center overflow-hidden rounded-md bg-surface-sunken text-text-muted group-data-[mode=grid]/photos:w-full sm:w-32 group-data-[mode=one]/photos:@xl/photos:w-full" data-file-picture>
+        <% { "video" => :play, "audio" => :musical_note, "pdf" => :document_text }.each do |shown, drawing| %>
+          <%= tag.span icon(drawing, class: "w-10 h-10"), data: { file_icon: shown }, hidden: shown != kind %>
+        <% end %>
+      </div>
+      <p class="mt-3 hidden text-base wrap-anywhere text-text-body group-data-[mode=one]/photos:block" data-photo-name></p>
+      <%= render "workspaces/memories/photo_as_seen" %>
     </div>
-    <div class="min-w-0 flex-1 space-y-3">
-      <div class="noscript:hidden">
+    <%= render "workspaces/memories/photo_tile" %>
+    <div class="min-w-0 flex-1 space-y-3 group-data-[mode=grid]/photos:hidden">
+      <div class="noscript:hidden group-data-[mode=one]/photos:@xl/photos:[&_[data-slot=label]]:min-h-8">
         <%= render UI::FormFieldComponent.new(label: t("workspaces.memories.form.caption_label"), hint: t("workspaces.memories.form.file_caption_hint"),
               error: part.errors.full_messages_for(:words).first, id: p.field_id(:words)) do |field| %>
           <%= tag.input type: "text", value: part.word_file_descriptions.values.first.to_h[:caption], class: "form-input w-full", autocomplete: "off",
@@ -28,13 +33,13 @@
       </div>
       <%= render "workspaces/memories/photo_details", p: p, open: part.when_and_where.any? || (part.errors.attribute_names & %i[taken_on place]).any? %>
       <% unless fresh %>
-        <div class="group-has-[[data-mode=grid]]/form:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %></div>
+        <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %></div>
       <% end %>
-      <%# Last, so nothing a person is about to press moves as it goes. %>
-      <div class="space-y-2 rounded-md focus-ring" tabindex="-1" data-file-adding hidden>
-        <p class="text-base text-text-body"><%= t("workspaces.memories.form.file_adding") %></p>
-        <progress class="block w-full" max="1" value="0" aria-hidden="true"></progress>
-      </div>
     </div>
+  </div>
+  <%# Last, so nothing a person is about to press moves as it goes. %>
+  <div class="mt-2 space-y-2 rounded-md px-1 pb-1 focus-ring" tabindex="-1" data-file-adding hidden>
+    <p class="text-base text-text-body"><%= t("workspaces.memories.form.file_adding") %></p>
+    <progress class="block w-full" max="1" value="0" aria-hidden="true"></progress>
   </div>
 <% end %>
