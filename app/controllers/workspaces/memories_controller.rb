@@ -92,18 +92,20 @@ module Workspaces
       permitted.delete(:anonymous) unless @workspace.anonymous_posting?
       # A form from before a month and a season were one choice says its date in words this one doesn't know.
       permitted.delete(:moment_attributes) unless permitted[:moment_attributes]&.key?(:part)
-      asked = policy(@memory || @workspace.draft_memory(by: Current.user))
       permitted = permitted.except(:author_was_there, :who_ids, :who_others) unless asked.name_people?
       permitted = permitted.except(:tag_marks, :tag_others) unless asked.tag?
       permitted.to_h.symbolize_keys
     end
+
+    def asked = @asked ||= policy(@memory || @workspace.draft_memory(by: Current.user))
 
     # "Keep as a private draft" keeps a new memory to its author, whatever audience the form had picked.
     # The people picked go too, so none of them (a blocked one, say) can refuse the draft.
     def as_draft = params[:draft].present? ? { visibility: "only_me", person_ids: [] } : {}
 
     def resource_params
-      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: [ *MemoryResource::Photo::SENT, *%i[id kind body words place_key replaces_id cover position _destroy] ])[:own_resources_attributes] || {}).to_h)
+      tags = asked.tag? ? MemoryResource::TaggedFromTheForm::TAG_FIELDS : []
+      MemoryResource.captions_only((memory_params.permit(own_resources_attributes: [ *MemoryResource::Photo::SENT, *tags, *%i[id kind body words place_key replaces_id cover position _destroy] ])[:own_resources_attributes] || {}).to_h)
         .transform_values { |attrs| attrs["id"].present? ? attrs.except(*Memory::Composing::CHOSEN_ONCE) : attrs }
     end
 

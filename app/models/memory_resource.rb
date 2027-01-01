@@ -5,6 +5,7 @@ class MemoryResource < ApplicationRecord
   include Mentioning
   include Visibility
   include Taggable
+  include TaggedFromTheForm
   include Reflection
   include Photo
   include OwnedPhoto
