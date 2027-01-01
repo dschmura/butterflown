@@ -2,7 +2,9 @@
 <%# In a photo opened larger the script opens this for good, under a plain line instead of a box to press. A file's only
     words, its caption, are asked for before it. %>
 <% file = p.object.kind_file? %>
-<%= tag.details class: "rounded-md border border-border group-data-[mode=one]/photos:border-0", open: open, data: { photo_details: "" } do %>
+<% owner = p.options[:parent_builder].object %>
+<% taggable = owner.respond_to?(:tags) && policy(owner).tag? %>
+<%= tag.details class: "rounded-md border border-border group-data-[mode=one]/photos:border-0", open: open || p.object.errors.include?(:tag_words), data: { photo_details: "" } do %>
   <summary class="group-data-[mode=one]/photos:hidden flex min-h-input cursor-pointer items-center justify-between gap-3 px-4 text-base font-medium text-text-heading focus-ring">
     <%= file ? t("workspaces.memories.form.photo_steps.when_and_where") : t("workspaces.memories.form.about_photo") %>
     <%= fold_chevron %>
@@ -24,5 +26,11 @@
       </div>
     </div>
     <div class="[&_[data-slot=description]]:ps-8" data-photo-share><%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %></div>
+    <% if taggable %>
+      <div class="border-t border-border pt-4" data-photo-tags>
+        <%= p.hidden_field :tag_words_shown, value: p.object.tag_words_shown || p.object.tag_words %>
+        <%= p.text_field :tag_words, label: t("workspaces.memories.form.tags.heading"), help: t("workspaces.memories.form.tags.hint"), autocomplete: "off" %>
+      </div>
+    <% end %>
   </div>
 <% end %>
