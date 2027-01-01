@@ -282,6 +282,31 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(memory.resources.kind_written_reflection.sole.placed_ids).to eq([ photo_described(memory, "The dock").id ])
   end
 
+  it "puts two photos that stood side by side back in their order" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", "The pier", community: community, author: ana)
+    placed = [ "The dock", "The pier" ].map do |alt|
+      ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: photo_described(memory, alt).attachable_sgid, "content-type": WrittenWords::MARKER)
+    end
+    memory.resources.kind_written_reflection.sole.update!(words: "#{placed.join}<p>Two.</p>")
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+    expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
+    [ 1, 0 ].each do |left|
+      from_menu(1, step_text("remove_one"))
+      expect(page).to have_css("lexxy-editor action-text-attachment", count: left)
+    end
+
+    [ 1, 2 ].each do |back|
+      find("[data-photo-steps-target='undo']").click
+      expect(page).to have_css("lexxy-editor action-text-attachment", count: back)
+    end
+
+    expect(in_the_writing).to eq([ "The dock", "The pier" ])
+    expect(lines_of_the_writing.last).to eq("Two.")
+  end
+
   it "undoes what was written before a photo was taken off, without bringing the photo back" do
     on_a_new_memory
     write_words form_text("words_label"), with: "Flat calm."

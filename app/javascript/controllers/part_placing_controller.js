@@ -38,23 +38,23 @@ export default class extends Controller {
     this.editor.editor.update(() => nodes.forEach((node) => node.remove()), how)
   }
 
-  // With what it stood between, for a removal that is undone.
+  // With what it stood between, for a removal that is undone, and its turn there, should both of those go too.
   letGo(nodes) {
     this.places ??= new Map()
     this.editor.editor.read(() => nodes.forEach((node) => {
-      this.places.set(node.sgid, { node, before: node.getPreviousSibling(), after: node.getNextSibling(), parent: node.getParent() })
+      this.places.set(node.sgid, { node, before: node.getPreviousSibling(), after: node.getNextSibling(), parent: node.getParent(), turn: node.getIndexWithinParent() })
     }))
     this.takeOut(nodes, IN_PASSING)
   }
 
   putBack(button) {
-    const { node: { contentType, constructor }, before, after, parent } = this.places.get(button.dataset.place)
+    const { node: { contentType, constructor }, before, after, parent, turn } = this.places.get(button.dataset.place)
     this.places.delete(button.dataset.place)
     this.editor.editor.update(() => {
       const node = new constructor({ sgid: button.dataset.place, contentType, innerHtml: this.draw(button) })
       if (before?.isAttached()) before.getLatest().insertAfter(node)
       else if (after?.isAttached()) after.getLatest().insertBefore(node)
-      else if (parent.isAttached()) parent.getLatest().append(node)
+      else if (parent.isAttached()) parent.getLatest().splice(Math.min(turn, parent.getLatest().getChildrenSize()), 0, [node])
     }, IN_PASSING)
   }
 
