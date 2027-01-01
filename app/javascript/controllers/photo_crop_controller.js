@@ -9,7 +9,7 @@ const within = (value, least, most) => Math.min(Math.max(value, least), most)
 // Chooses the part of the open photo that its memory shows: a frame over all of it, in a dialog. Its place is held as
 // shares of the photo, turned as it stands. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["dialog", "lost", "stage", "whole", "picture", "frame", "use", "status"]
+  static targets = ["dialog", "lost", "stage", "view", "whole", "zoom", "picture", "frame", "use", "status"]
   static values = { words: Object }
 
   async open() {
@@ -25,7 +25,7 @@ export default class extends Controller {
 
       await this.drawWhole(drawn)
       this.found(true)
-      this.place(part.map((share) => share / WHOLE))
+      this.show(part.map((share) => share / WHOLE))
     } catch {
       this.lostTarget.hidden = photo !== this.photo
     }
@@ -43,7 +43,36 @@ export default class extends Controller {
   }
 
   startOver() {
-    this.place([0, 0, 1, 1])
+    this.show([0, 0, 1, 1])
+  }
+
+  // With all of the photo in view, or as near as a small frame needs to be taken hold of.
+  show(part) {
+    Object.assign(this.pictureTarget.style, { width: "", maxWidth: "", maxHeight: "" })
+    this.viewTarget.style.height = ""
+    // Not its box on the screen, which is smaller while the dialog opens.
+    this.fitted = { width: this.pictureTarget.offsetWidth, height: this.pictureTarget.offsetHeight }
+    this.viewTarget.style.height = `${this.fitted.height}px`
+    const needed = Math.max(SMALLEST_SHOWN / (part[2] * this.fitted.width), SMALLEST_SHOWN / (part[3] * this.fitted.height))
+    this.zoomTarget.value = part[2] === 1 && part[3] === 1 ? 100 : Math.ceil(needed * 10) * 10
+    this.enlarge()
+    this.place(part)
+  }
+
+  // The photo grows under the frame, which stays as large as it was and so holds less of it.
+  zoom() {
+    const before = this.enlarged
+    this.enlarge()
+    const [left, top, ...sides] = this.part
+    const held = sides.map((side) => within((side * before) / this.enlarged, SMALLEST_KEPT, 1))
+    const starts = [left, top].map((start, way) => within(start + (sides[way] - held[way]) / 2, 0, 1 - held[way]))
+    this.place([...starts, ...held])
+  }
+
+  enlarge() {
+    this.enlarged = this.zoomTarget.value / 100
+    this.zoomTarget.setAttribute("aria-valuetext", `${this.zoomTarget.value}%`)
+    Object.assign(this.pictureTarget.style, { width: `${this.fitted.width * this.enlarged}px`, maxWidth: "none", maxHeight: "none" })
   }
 
   use() {
@@ -100,5 +129,14 @@ export default class extends Controller {
   place(part) {
     this.part = part
     ;["left", "top", "width", "height"].forEach((side, n) => { this.frameTarget.style[side] = `${part[n] * 100}%` })
+    this.follow()
+  }
+
+  // What is zoomed past the edges comes into view as the frame reaches it.
+  follow() {
+    const [view, frame] = [this.viewTarget, this.frameTarget]
+    const seen = (from, start, length, room) => (length > room ? start + (length - room) / 2 : within(from, start + length - room, start))
+    view.scrollLeft = seen(view.scrollLeft, frame.offsetLeft, frame.offsetWidth, view.clientWidth)
+    view.scrollTop = seen(view.scrollTop, frame.offsetTop, frame.offsetHeight, view.clientHeight)
   }
 }

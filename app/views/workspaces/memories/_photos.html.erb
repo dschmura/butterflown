@@ -89,7 +89,7 @@
   <%= ui :dialog, title: t("workspaces.memories.form.photo_crop.title"), description: t("workspaces.memories.form.photo_crop.hint"), id: "crop-photo", size: :lg, data: { photo_crop_target: "dialog", action: "photo-crop:opening->modal#open photo-crop:cropped->modal#close" } do |dialog| %>
     <p class="text-base text-text-heading" role="alert" data-photo-crop-target="lost" hidden><%= t("workspaces.memories.form.photo_crop.lost") %></p>
     <div class="space-y-3" data-photo-crop-target="stage" hidden>
-      <div class="overflow-hidden rounded-md border-8 border-scrim">
+      <div class="box-content overflow-hidden rounded-md border-8 border-scrim" data-photo-crop-target="view">
         <div class="relative mx-auto w-fit overflow-hidden" data-photo-crop-target="whole">
           <img alt="<%= t("workspaces.memories.form.photo_crop.whole") %>" draggable="false" class="block max-h-[50dvh] max-w-full select-none" data-photo-crop-target="picture">
           <%# What is outside the frame is darkened by its shadow. %>
@@ -102,7 +102,12 @@
           </div>
         </div>
       </div>
-      <button type="button" class="btn-secondary btn-touch-target" data-action="photo-crop#startOver"><%= t("workspaces.memories.form.photo_crop.start_over") %></button>
+      <div class="flex items-center gap-3">
+        <label for="photo-crop-zoom" class="text-base text-text-heading"><%= t("workspaces.memories.form.photo_crop.zoom") %></label>
+        <%= render UI::RangeComponent.new(min: 100, max: 500, step: 10, value: 100, id: "photo-crop-zoom", class: "min-w-0",
+              data: { photo_crop_target: "zoom", action: "input->photo-crop#zoom:stop change->photo-crop#zoom:stop" }) %>
+        <button type="button" class="btn-secondary btn-touch-target shrink-0" data-action="photo-crop#startOver"><%= t("workspaces.memories.form.photo_crop.start_over") %></button>
+      </div>
     </div>
     <% dialog.with_footer do %>
       <button type="button" class="btn-secondary btn-touch-target" data-action="modal#close"><%= t("workspaces.memories.form.photo_crop.cancel") %></button>

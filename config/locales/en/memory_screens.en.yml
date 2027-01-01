@@ -150,6 +150,7 @@ en:
           title: "Crop this photo"
           use: "Use this crop"
           whole: "All of the photo"
+          zoom: "Zoom"
         photo_steps:
           all: "All media"
           appears: "How it appears"

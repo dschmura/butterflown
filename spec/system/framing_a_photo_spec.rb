@@ -179,6 +179,44 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(framing_kept).to eq([ 90, 0, 0, 10_000, 10_000 ])
   end
 
+  def zoom_to(percent)
+    find_field(crop_text("zoom")).evaluate_script("(this.value = #{percent}, this.dispatchEvent(new Event('input', { bubbles: true })))")
+  end
+
+  def frame_as_shown
+    page.evaluate_script("(({ width, height }) => [width, height])(document.querySelector('[data-photo-crop-target=frame]').getBoundingClientRect())")
+  end
+
+  it "zooms in on a photo under its frame, which can go on to the parts out of view" do
+    edit_a_photo
+    open_the_photo
+    crop_the_photo
+    before = frame_as_shown
+
+    zoom_to 200
+    expect(frame_as_shown).to match(before.map { |side| be_within(2).of(side) })
+    expect(find_field(crop_text("zoom"))["aria-valuetext"]).to eq("200%")
+    expect_aaa_in_both_themes
+    drag_the_frame(by: [ 0.3, 0.3 ])
+    click_button crop_text("use")
+
+    expect_shape(400, 200)
+    expect(framing_kept).to be_about(0, 5000, 5000, 5000, 5000)
+  end
+
+  it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
+    edit_a_photo(framing: "0 9000 9000 500 500")
+    open_the_photo
+    crop_the_photo
+    expect(find_field(crop_text("zoom")).value.to_i).to be > 100
+
+    click_button crop_text("start_over")
+
+    expect(find_field(crop_text("zoom")).value).to eq("100")
+    click_button crop_text("use")
+    expect(framing_kept).to eq([ 0, 0, 0, 10_000, 10_000 ])
+  end
+
   it "leaves a photo as it was when cropping is cancelled, or all of it can't be fetched" do
     edit_a_photo
     open_the_photo
