@@ -26,7 +26,7 @@
       </div>
     </div>
     <% if faults.any? %>
-      <p id="<%= error_id %>" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= faults.map(&:last).to_sentence %></p>
+      <p id="<%= error_id %>" data-date-fields-target="error" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= faults.map(&:last).to_sentence %></p>
     <% end %>
     <div class="flex min-h-input items-center group-data-[mode=one]/photos:group-has-[[data-month]:checked]/when:group-has-[[data-day]:not(:placeholder-shown)]/when:hidden">
       <p id="<%= hint_id %>" class="text-base text-text-muted group-has-[[data-year]:not(:placeholder-shown)]/when:hidden"><%= hint %></p>
