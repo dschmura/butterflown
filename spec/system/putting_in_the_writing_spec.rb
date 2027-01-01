@@ -108,6 +108,23 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect_aaa_in_both_themes
   end
 
+  it "keeps the place of a photo in the tab's draft, and no copy of its picture" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "The dock at dusk."
+    pick_photos jpeg_tempfile, jpeg_tempfile
+    from_menu(1, placing("put"))
+    expect(page).to have_css("lexxy-editor action-text-attachment img[src^='data:image/']")
+
+    drafted = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("controllers/form_draft_controller").then((m) => done(m.serializeForm(document.getElementById("memory-draft-form"))))
+    JS
+
+    words = drafted.fetch("memory[own_resources_attributes][0][words]")
+    expect(words).to include("The dock at dusk.", 'sgid="new-')
+    expect(drafted.to_s).not_to include("data:image")
+  end
+
   it "takes a photo out of the writing when it is removed from the memory" do
     community = lakeside
     ana = member_in(community)
