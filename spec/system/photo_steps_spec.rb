@@ -14,6 +14,15 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
 
   def description = find_field(form_text("alt_label"))
 
+  def date_the_open_photo(**) = within("[data-current] [data-moment]") { give_a_date(**) }
+
+  def give_a_date(year:, part: nil, day: nil, around: false)
+    fill_in form_text("when.year"), with: year
+    select part, from: form_text("when.part") if part
+    fill_in form_text("when.day"), with: day if day
+    check form_text("when.around") if around
+  end
+
   def saved_photos = Memory.sole.own_parts.select(&:kind_photo?)
 
   it "shows any number as thumbnails, and opens the one pressed larger, with its fields" do
@@ -160,9 +169,9 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     click_button step_text("describe_photo", number: 1)
     expect(page).to have_no_field(form_text("share_details_label"))
 
-    fill_in form_text("taken_on_label"), with: "Winter 1987"
+    date_the_open_photo year: "1987", part: I18n.t("memories.moment.seasons.winter")
     check form_text("share_details_label")
-    fill_in form_text("taken_on_label"), with: ""
+    date_the_open_photo year: "", part: ""
 
     expect(page).to have_checked_field(form_text("share_details_label"))
     uncheck form_text("share_details_label")
@@ -189,6 +198,44 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     expect(page).to have_field(form_text("own_caption_label"), with: "Where we said goodbye")
   end
 
+  it "says why a photo's date can't be taken, and shows one that was the next time" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The dock", community: community, author: author)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    click_button step_text("change", number: 1, description: "The dock")
+    date_the_open_photo year: "1987", part: "February", day: "30"
+    expect_aaa_in_both_themes
+    click_button step_text("done")
+    click_button form_text("audience_line.save_changes")
+
+    reason = I18n.t("activemodel.errors.models.memory/moment.attributes.day.not_a_day")
+    expect(page).to have_css("[data-photo-refused] [data-moment]", text: reason)
+    expect_aaa_in_both_themes
+    click_link text: reason
+    within("[data-photo-refused] [data-moment]") { give_a_date year: "1987", part: I18n.t("memories.moment.seasons.winter"), around: true }
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("h1")
+    expect(memory.reload.own_parts.find(&:kind_photo?).taken_on).to eq("1987-24~")
+    visit edit_workspace_memory_path(community, memory)
+    expect(page).to have_css("[data-photo-meta]", text: "Around winter 1987")
+  end
+
+  it "says a photo's date under it as the page will, as exactly as it is known" do
+    new_form_with(4)
+    dates = { { year: "1987", part: "May", day: "2" } => "1987-05-02", { year: "1987", part: "May" } => "1987-05",
+              { year: "1987", part: I18n.t("memories.moment.seasons.winter"), around: true } => "1987-24~", { year: "1987", around: true } => "1987~" }
+
+    dates.each.with_index(1) do |(given, kept), number|
+      click_button step_text("describe_photo", number: number)
+      date_the_open_photo(**given)
+      click_button step_text("done")
+      expect(page).to have_css("[data-photo-meta]", text: Memory::Moment.parse(kept).to_s, exact_text: true)
+    end
+  end
+
   def as_seen = find("[data-current] [data-photo-as-seen]", visible: :all).text
 
   it "shows under an open photo what others will read there, as it is written" do
@@ -197,7 +244,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     expect(as_seen).to eq("")
 
     description.send_keys("The dock")
-    fill_in form_text("taken_on_label"), with: "Winter 1987"
+    date_the_open_photo year: "1987", part: I18n.t("memories.moment.seasons.winter")
     find("[data-current]").fill_in form_text("place_label"), with: "The pond"
     expect(as_seen).to eq("The dock")
     check form_text("share_details_label")
@@ -217,7 +264,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     click_button step_text("describe_photo", number: 1)
     find("summary", text: form_text("own_caption"), exact_text: true).click
 
-    %w[own_caption_label taken_on_label place_label].each { |label| find("[data-current]").find_field(form_text(label)).send_keys("1987", :enter) }
+    %w[own_caption_label when.year place_label].each { |label| find("[data-current]").find_field(form_text(label)).send_keys("1987", :enter) }
 
     expect(page).to have_text(step_text("position", number: 1, total: 2))
     expect(page).to have_field(form_text("place_label"), with: "1987", focused: true)
