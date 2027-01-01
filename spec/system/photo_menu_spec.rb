@@ -175,7 +175,10 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     memory = memory_with("The pier", community: community, author: author)
     pier = photo_described(memory, "The pier")
     pier.tag_with("Boats", by: author)
-    named = pier.mention(by: author, person: ben)
+    named = pier.mention(by: author, person: ben).tap(&:approve!)
+    easy = member_in(community).tap { |person| community.memberships.find_by(user: person).update!(mention_setting: "okay") }
+    others = [ pier.mention(by: author, person: easy), pier.mention(by: author, person: author), pier.mention(by: author, name: "Old Mr Hale") ]
+    declined = pier.mention(by: author, person: member_in(community)).tap(&:unname!)
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
 
@@ -200,8 +203,12 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     photo = photo_described(memory.reload, "The pier")
     expect(photo).not_to eq(pier)
     expect(Tagging.where(taggable: photo).sole.tag.name).to eq("Boats")
-    expect(named.reload.memory_resource).to eq(photo)
-    expect(Mention.count).to eq(1)
+    expect(Mention.where(memory_resource: photo)).to match_array([ named, *others, declined ])
+    expect(Mention.count).to eq(5)
+    expect(named.reload).to be_pending
+    expect(named.expires_at).to be_within(1.hour).of(14.days.from_now)
+    expect(others.map { it.reload.state }.uniq).to eq([ "approved" ])
+    expect(declined.reload).to be_unnamed
   end
 
   it "replaces one still being added when the form can take no more, and keeps it when the new one is too big" do
