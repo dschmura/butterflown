@@ -39,7 +39,7 @@
     <%= f.fields_for :own_resources, photo, child_index: n + 1 do |p| %>
       <%= tag.fieldset class: [ "p-4 sm:p-6", block ], data: { memory_photo: photo.id, photo_id: photo.photo_id, photo_carries: ("" if carrying.include?(photo.id)), cover: ("" if photo.cover?), photo_refused: ("" if photo.errors.any?) } do %>
         <legend class="px-1 text-base font-medium text-text-heading group-data-[mode=grid]/photos:sr-only group-data-[mode=one]/photos:sr-only"><%= t("workspaces.memories.form.photo_number", number: n + 1) %></legend>
-        <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1 if arranged %>
+        <%= render "workspaces/memories/photo_menu", p: p, index: n + 1, number: n + 1, arranged: arranged %>
         <div class="group-data-[mode=one]/photos:@xl/photos:grid group-data-[mode=one]/photos:@xl/photos:grid-cols-[2fr_3fr] group-data-[mode=one]/photos:@xl/photos:items-start group-data-[mode=one]/photos:@xl/photos:gap-6">
         <div data-photo-side>
         <% if photo.ready_to_serve? %>

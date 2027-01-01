@@ -6,7 +6,7 @@ export default class extends Controller {
   // Only a press on the picture: anywhere else a drag would stop its fields' text from being selected.
   press({ target }) {
     const photo = this.photoAt(target)
-    if (photo?.querySelector("[data-photo-menu]") && target.closest("[data-photo-face]")) photo.draggable = true
+    if (photo?.querySelector("[data-photo-place]") && target.closest("[data-photo-face]")) photo.draggable = true
   }
 
   release({ target }) {
