@@ -61,6 +61,23 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
     expect(page).to have_css("[data-memory-file]", text: "sample.pdf", count: 1)
+    expect(page).to have_text(form_text("photos_picked.files_added_one"), wait: 10)
+    expect_aaa_in_both_themes
+    find("[data-file-remove]").click
+    expect(page).to have_no_text(form_text("photos_picked.files_added_one"))
+  end
+
+  it "counts the files picked without a photo, those of this pick alone" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pdf = Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+
+    pick_photos pdf, pdf
+    expect(page).to have_text(form_text("photos_picked.files_added_other", count: 2), wait: 10)
+    pick_photos pdf
+
+    expect(page).to have_text(form_text("photos_picked.files_added_one"), wait: 10)
   end
 
   it "offers photos and every other kind the community takes in its chooser" do
