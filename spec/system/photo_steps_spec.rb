@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Dating and describing several photos", :photos, type: :system, community_members: true, taking_part: true do
+RSpec.describe "Describing several photos", :photos, type: :system, community_members: true, taking_part: true do
   def several_photos(count, folder: Dir.mktmpdir)
     Array.new(count) { |n| File.join(folder, "lake-#{n + 1}.jpg").tap { |path| File.binwrite(path, jpeg_with_location) } }
   end
@@ -19,7 +19,6 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
   it "shows any number as thumbnails, and opens the one pressed larger, with its fields" do
     new_form_with(2)
     expect(page).to have_no_field(form_text("alt_label"))
-    expect(page).to have_no_field(step_text("select", number: 1))
     expect_aaa_in_both_themes
 
     all("[data-photo-face]").last.click
@@ -245,43 +244,13 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_button(step_text("done"))
   end
 
-  it "shows four or more as a grid, and gives those ticked one date and place" do
+  it "shows four or more as a grid, with nothing to tick and no date to give them together" do
     new_form_with(5)
 
     expect(page).to have_no_field(form_text("alt_label"))
     expect(page).to have_button(step_text("describe_other", count: 5))
-    check step_text("select", number: 1)
-    check step_text("select", number: 3)
-    expect(page).to have_css("[role=status]", text: step_text("selected_other", count: 2), visible: :all)
-    fill_in step_text("when"), with: "Winter 1987"
-    fill_in step_text("where"), with: "The pond"
-    check step_text("share")
+    within("[data-controller='photo-steps']") { expect(page).to have_no_field(type: "checkbox") }
     expect_aaa_in_both_themes
-    click_button step_text("apply_other", count: 2)
-
-    expect(page).to have_text("Winter 1987 · The pond", count: 2)
-    expect(page).to have_no_field(step_text("when"))
-    expect(page).to have_unchecked_field(step_text("select", number: 1))
-    click_button form_text("audience_line.save_only_me")
-    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
-    expect(saved_photos.map(&:taken_on)).to eq([ "Winter 1987", nil, "Winter 1987", nil, nil ].map(&:to_s))
-    expect(saved_photos.map(&:share_details)).to eq([ true, false, true, false, false ])
-  end
-
-  it "leaves what a photo already has when a box is left blank" do
-    new_form_with(4)
-    check step_text("select", number: 1)
-    fill_in step_text("when"), with: "1987"
-    click_button step_text("apply_one")
-    click_button step_text("select_all")
-    expect(page).to have_field(step_text("when"), with: "")
-
-    fill_in step_text("where"), with: "The pond"
-    find_field(step_text("where")).send_keys(:enter)
-
-    expect(page).to have_text("1987 · The pond", count: 1)
-    expect(page).to have_text("The pond", count: 4)
-    expect(Memory.count).to eq(0)
   end
 
   it "describes them one at a time, Enter going on to the next, and back to the grid after the last" do
@@ -323,18 +292,17 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(Memory.count).to eq(0)
   end
 
-  it "numbers the rest again when one is taken out, and leaves dating to each photo at three" do
+  it "numbers the rest again when one is taken out" do
     new_form_with(5)
     click_button step_text("describe_photo", number: 2)
 
     click_button step_text("remove_one")
 
-    expect(page).to have_field(step_text("select", number: 4))
-    expect(page).to have_no_field(step_text("select", number: 5))
+    expect(page).to have_no_button(step_text("describe_photo", number: 5))
     click_button step_text("describe_photo", number: 4)
     click_button step_text("remove_one")
     expect(page).to have_css("[data-photo-face]", count: 3)
-    expect(page).to have_no_field(step_text("select", number: 1))
+    expect(page).to have_no_button(step_text("describe_photo", number: 4))
   end
 
   it "shows every block again after a refused save, so the summary's links lead somewhere" do
@@ -379,7 +347,6 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     visit new_workspace_memory_reflection_path(community, memory)
     write_words I18n.t("workspaces.memories.reflections.form.words_label"), with: "I was there too."
     pick_photos(*several_photos(4))
-    check step_text("select", number: 2)
 
     click_button I18n.t("workspaces.memories.reflections.form.save")
 

@@ -29,7 +29,6 @@
        data-photo-steps-target="list" data-controller="photo-drag"
        data-action="input->photo-steps#written keydown.enter->photo-steps#nextOnEnter photo-drag:dropped->photo-steps#dropped pointerdown->photo-drag#press pointerup->photo-drag#release dragstart->photo-drag#start dragover->photo-drag#over drop->photo-drag#drop dragend->photo-drag#end">
   <% block = "relative min-w-0 rounded-lg border border-border bg-surface-raised group-data-[mode=grid]/photos:p-0 " \
-             "group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-4 group-data-[mode=grid]/photos:has-[[data-photo-tick]:checked]:ring-interactive " \
              "group-data-[mode=one]/photos:[&:not([data-current])]:hidden " \
              "group-data-[mode=grid]/photos:data-cover:col-span-2 group-data-[mode=grid]/photos:data-cover:row-span-2 " \
              "data-dragged:opacity-50 data-drop-here:ring-4 data-drop-here:ring-interactive" %>
@@ -79,7 +78,6 @@
     <button type="button" class="btn-primary btn-touch-target" aria-describedby="photo-done-hint" data-photo-steps-target="done" data-action="photo-steps#done"><%= t("workspaces.memories.form.photo_steps.done") %></button>
     <p id="photo-done-hint" class="basis-full text-base leading-relaxed text-text-muted"><%= t("workspaces.memories.form.photo_steps.done_hint") %></p>
   </div>
-  <%= render "workspaces/memories/photo_dating" %>
   <% if arranged %>
     <%= ui :dialog, title: t("workspaces.memories.form.photo_steps.replace_title"), description: t("workspaces.memories.form.photo_steps.replace_moves"), id: "replace-photo", role: :alertdialog, data: { photo_steps_target: "asking", action: "photo-steps:asking->modal#open" } do |dialog| %>
       <% dialog.with_footer do %>

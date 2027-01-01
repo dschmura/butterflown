@@ -1,12 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Fewer are as quickly dated one by one.
-const TICKS_FROM = 4
-
-// The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
-// those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
+// The photos on a form: thumbnails that open larger with their fields, a cover and an order. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "undoWhat", "asking"]
+  static targets = ["list", "describe", "stepping", "position", "finish", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "undoWhat", "asking"]
   static values = { words: Object }
 
   connect() {
@@ -326,41 +322,6 @@ export default class extends Controller {
     this.element.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
-  // ---------- a date and place for several ----------
-
-  ticked() {
-    this.offerDating()
-    this.say(this.counted("selected", this.chosen.length))
-  }
-
-  tickAll() {
-    const tick = this.chosen.length < this.photos.length
-    this.photos.forEach((photo) => { this.tickOf(photo).checked = tick })
-    this.ticked()
-  }
-
-  applyOnEnter(event) {
-    if (event.target.type !== "text") return
-
-    event.preventDefault()
-    this.apply()
-  }
-
-  // A box left blank leaves what each photo has.
-  apply() {
-    const chosen = this.chosen
-    chosen.forEach((photo) => {
-      if (this.whenTarget.value.trim()) this.field(photo, "taken_on").value = this.whenTarget.value.trim()
-      if (this.whereTarget.value.trim()) this.field(photo, "place").value = this.whereTarget.value.trim()
-      this.field(photo, "share_details").checked = this.shareTarget.checked
-      this.field(photo, "taken_on").closest("details").open = true
-      this.tickOf(photo).checked = false
-    })
-    this.arrange()
-    this.say(this.counted("applied", chosen.length))
-    this.allTarget.focus()
-  }
-
   // ---------- showing ----------
 
   show(mode) {
@@ -368,14 +329,12 @@ export default class extends Controller {
     this.steppingTarget.hidden = this.finishTarget.hidden = mode !== "one"
     this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
     this.leadOn()
-    this.offerTicks(mode)
     this.offerDescribing(mode)
     if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
     if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.photos.indexOf(this.current) + 1, total: this.photos.length })
     if (mode !== "grid") return
 
     this.photos.forEach((photo, index) => this.caption(photo, index + 1))
-    this.offerDating()
   }
 
   // The main button goes to the next photo until there is none. At either end a step goes grey, not away, so that
@@ -398,27 +357,6 @@ export default class extends Controller {
     this.describeTarget.textContent = this.counted(left < this.photos.length ? "describe_more" : "describe", left)
   }
 
-  offerTicks(mode) {
-    const enough = this.photos.length >= TICKS_FROM
-    this.listTarget.toggleAttribute("data-ticks", enough)
-    this.datingTarget.hidden = mode !== "grid" || !enough
-    if (!enough) this.chosen.forEach((photo) => { this.tickOf(photo).checked = false })
-  }
-
-  offerDating() {
-    const chosen = this.chosen
-    const starting = this.fieldsTarget.hidden
-    this.countTarget.textContent = chosen.length === 0 ? this.wordsValue.tick_some : this.counted("selected", chosen.length)
-    this.allTarget.textContent = this.wordsValue[chosen.length === this.photos.length ? "select_none" : "select_all"]
-    this.applyTarget.textContent = this.counted("apply", chosen.length)
-    this.fieldsTarget.hidden = chosen.length === 0
-    if (!starting || chosen.length === 0) return
-
-    this.whenTarget.value = ""
-    this.whereTarget.value = ""
-    this.shareTarget.checked = chosen.every((photo) => this.field(photo, "share_details").checked)
-  }
-
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
     photo.querySelector("[data-photo-meta]").textContent = this.detailsOf(photo)
@@ -434,7 +372,6 @@ export default class extends Controller {
   // One taken out leaves no gap: the errors a save brings back count from the first.
   number(photo, number) {
     photo.querySelector("legend").textContent = this.fill("number", { number })
-    this.tickOf(photo).setAttribute("aria-label", this.fill("select", { number }))
     const remove = photo.querySelector("[data-photo-remove]")
     if (remove) remove.textContent = this.fill("remove", { number })
     this.offerMenu(photo, number)
@@ -487,14 +424,6 @@ export default class extends Controller {
 
   get mode() {
     return this.listTarget.dataset.mode
-  }
-
-  get chosen() {
-    return this.photos.filter((photo) => this.tickOf(photo).checked)
-  }
-
-  tickOf(photo) {
-    return photo.querySelector("[data-photo-tick]")
   }
 
   field(photo, name) {
