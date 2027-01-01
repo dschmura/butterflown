@@ -55,7 +55,7 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
       post workspace_memories_path(community), params: form(moment_attributes: { year: "87", part: "2", day: "14" })
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(parsed_page.at_css("#memory-when-error").text).to eq("Year needs four digits, like 1987")
+      expect(parsed_page.at_css("#memory_moment_error").text).to eq("Year needs four digits, like 1987")
       expect(parsed_page.at_css("#memory_moment_attributes_day")["value"]).to eq("14")
       expect(parsed_page.at_css("#memory_moment_attributes_year").to_h).to include("value" => "87", "aria-invalid" => "true")
       expect(parsed_page.css("a[href='#memory_moment_attributes_year']").map(&:text)).to eq([ "Year needs four digits, like 1987" ])
@@ -209,7 +209,7 @@ RSpec.describe "A memory's title, when and where", type: :request, community_mem
     started_with = lambda do |year|
       get new_workspace_memory_path(community, year: year)
       expect(response).to have_http_status(:ok)
-      expect(parsed_page.css("#memory-when-error")).to be_empty
+      expect(parsed_page.css("#memory_moment_error")).to be_empty
       parsed_page.at_css("input[name='memory[moment_attributes][year]']")["value"].presence
     end
 

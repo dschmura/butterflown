@@ -45,7 +45,7 @@
 
       <section aria-labelledby="memory-details-heading" class="min-w-0 space-y-6">
         <h2 id="memory-details-heading" class="sr-only"><%= t("workspaces.memories.form.details_heading") %></h2>
-        <%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment %>
+        <%= render "workspaces/memories/moment_fields", f: f, moment: memory.moment, heading: t("workspaces.memories.form.when.heading") %>
         <div class="[&_[data-slot=label]]:text-base [&_[data-slot=label]]:text-text-heading">
           <%= f.text_field :place, label: t("workspaces.memories.form.where.label"), help: t("workspaces.memories.form.where.hint"), maxlength: 200,
                 autocomplete: "off", data: { form_draft_content: "" } %>
