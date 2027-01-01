@@ -31,6 +31,29 @@ RSpec.describe "Tags on a photo or file on the memory form", :photos, :word_file
     expect(memory.resources.kind_file.sole.tags.map(&:name)).to eq([ "Letters" ])
   end
 
+  it "offers the community's words to press into the line, and out of it again" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    %w[Summer regatta].each { |name| memory.tag_with(name, by: author) }
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    click_button step_text("change", number: 1, description: "The pier")
+
+    tags_box.fill_in with: "pier, summer"
+    expect(page).to have_css("[data-current] button[aria-pressed=true]", text: "Summer")
+    click_button "regatta"
+    expect(tags_box.value).to eq("pier, summer, regatta")
+    expect_aaa_in_both_themes
+    click_button "Summer"
+    expect(tags_box.value).to eq("pier, regatta")
+    click_button step_text("done")
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_current_path(workspace_memory_path(community, memory))
+    expect(photo_described(memory, "The pier").tags.map(&:name)).to contain_exactly("pier", "regatta")
+  end
+
   it "tags a photo just chosen, and brings back what was typed when a tag is refused" do
     community = lakeside
     sign_in_via_form(member_in(community))
