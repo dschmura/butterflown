@@ -15,6 +15,7 @@ export default class extends Controller {
     this.showRemoved()
     this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
+    this.files.forEach((file) => this.showMenu(file, this.fill("more_file", { name: file.querySelector("legend").textContent.trim() })))
     this.photos.forEach((photo) => this.writeOut(photo))
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
@@ -152,13 +153,17 @@ export default class extends Controller {
   }
 
   offerMenu(photo, number) {
-    const menu = photo.querySelector("[data-photo-menu]")
-    menu.hidden = false
-    menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
-    // Out of sight in an open photo's menu, and passed over by its keys.
     const open = Boolean(this.current)
-    menu.querySelector("[data-place]").setAttribute("aria-disabled", String(open))
+    this.showMenu(photo, this.fill("more", { number }))
     if (this.placeOf(photo)) this.offerPlaces(photo, number, open)
+  }
+
+  showMenu(block, label) {
+    const menu = block.querySelector("[data-photo-menu]")
+    menu.hidden = false
+    menu.querySelector("[aria-haspopup]").setAttribute("aria-label", label)
+    // Out of sight in an open photo's menu, and passed over by its keys.
+    menu.querySelector("[data-place]").setAttribute("aria-disabled", String(Boolean(this.current)))
   }
 
   // Only a memory's own photos have a cover and an order, not a reflection's.
@@ -260,12 +265,12 @@ export default class extends Controller {
     // After a refused save a saved photo stays in view, with its box ticked.
     const next = photo.hidden ? this.undoTarget : this.field(photo, "_destroy")
     next.focus()
-    this.say(this.removedWords(this.blocks.filter((other) => this.leaving(other))))
+    this.say(this.removedWords(this.everything.filter((other) => this.leaving(other))))
   }
 
   // The last one first.
   putBack() {
-    const photo = this.lastOf(this.blocks.filter((other) => other.hidden))
+    const photo = this.lastOf(this.everything.filter((other) => other.hidden))
     this.setRemoved(photo, false)
     const replacement = this.replacements?.get(photo)
     if (replacement) this.dispatch("replaced", { detail: { photo: replacement, added: photo } })
@@ -274,7 +279,7 @@ export default class extends Controller {
     this.leaveOneCover(photo)
     this.dispatch("removed")
     this.changed()
-    const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
+    const back = this.isFile(photo) ? photo.querySelector("[aria-haspopup]") : this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
     back.focus()
     this.say(this.wordsValue.put_back)
   }
@@ -289,7 +294,7 @@ export default class extends Controller {
 
   // Another may have been made the cover meanwhile.
   leaveOneCover(back) {
-    if (this.photos.some((photo) => photo !== back && this.isCover(photo))) this.coverOf(back).value = "0"
+    if (this.coverOf(back) && this.photos.some((photo) => photo !== back && this.isCover(photo))) this.coverOf(back).value = "0"
   }
 
   // One never saved isn't kept anywhere, so only the others are said to stay.
@@ -297,7 +302,7 @@ export default class extends Controller {
     const replaced = photos.filter((photo) => this.replacements?.has(photo))
     const counts = [["removed", photos.length - replaced.length], ["replaced", replaced.length]]
     const said = counts.filter(([, count]) => count > 0).map(([key, count]) => this.counted(key, count))
-    if (photos.some((photo) => this.field(photo, "_destroy"))) said.push(this.wordsValue.removed_stay)
+    if (photos.some((photo) => !this.isFile(photo) && this.field(photo, "_destroy"))) said.push(this.wordsValue.removed_stay)
     return said.join(" ")
   }
 
@@ -316,8 +321,8 @@ export default class extends Controller {
   // From the fields themselves, so it is right after a refused save or a page brought back by the browser too.
   showRemoved() {
     const refused = this.refused
-    this.blocks.forEach((photo) => { photo.hidden = this.leaving(photo) && (photo.disabled || !refused) })
-    const removed = this.blocks.filter((photo) => photo.hidden)
+    this.everything.forEach((photo) => { photo.hidden = this.leaving(photo) && (photo.disabled || !refused) })
+    const removed = this.everything.filter((photo) => photo.hidden)
     this.removedTarget.hidden = removed.length === 0
     this.removedCountTarget.textContent = this.removedWords(removed)
     this.undoWhatTarget.textContent = this.wordsValue[this.replacements?.has(this.lastOf(removed)) ? "undo_replacing" : "undo_what"]
@@ -413,6 +418,18 @@ export default class extends Controller {
 
   get blocks() {
     return [...this.listTarget.querySelectorAll("[data-memory-photo], [data-memory-new-photo]")]
+  }
+
+  get files() {
+    return [...this.element.querySelectorAll("[data-memory-file]")]
+  }
+
+  get everything() {
+    return [...this.blocks, ...this.files]
+  }
+
+  isFile(block) {
+    return "memoryFile" in block.dataset
   }
 
   // The empty place offered without script isn't one.

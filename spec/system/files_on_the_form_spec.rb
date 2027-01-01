@@ -20,6 +20,50 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_no_text("Page 1")
   end
 
+  def from_the_menu_on(name, choice)
+    click_button step_text("more_file", name: name)
+    find("[role='menuitem']", text: choice, exact_text: true).click
+  end
+
+  it "has a menu on each file, to put it in the writing or take it off, which Undo brings back" do
+    community = lakeside
+    ana = member_in(community)
+    files = Array.new(2) { |n| file_part(uploaded_into(community, by: ana), caption: "Page #{n + 1}") }
+    memory = community.post_memory(author: ana, visibility: "community", resources: [ { kind: "written_reflection", body: "The letters." }, *files ]).tap(&:save!)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+    names = all("[data-memory-file] legend").map(&:text)
+
+    from_the_menu_on(names.first, form_text("placing.put"))
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "Page 1")
+    names.each { |name| from_the_menu_on(name, step_text("remove_one")) }
+    expect(page).to have_text(step_text("removed_other", count: 2))
+    expect(page).to have_no_text(step_text("removed_stay"))
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+    expect_aaa_in_both_themes
+    click_button undo_removing
+    expect(page).to have_button(step_text("more_file", name: names.last), focused: true)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_current_path(workspace_memory_path(community, memory))
+    expect(memory.resources.kind_file.sole.word_file_descriptions.values.sole[:caption]).to eq("Page 2")
+  end
+
+  it "sends nothing of a file taken off while it is still being added, and doesn't wait for it" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    write_words form_text("words_label"), with: "The letters."
+    page.execute_script("Object.assign(XMLHttpRequest.prototype, { send() {} })")
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+
+    from_the_menu_on("sample.pdf", step_text("remove_one"))
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.sole.resources.map(&:kind)).to eq([ "written_reflection" ])
+  end
+
   it "leaves a file's buttons where they are when it has been added" do
     community = lakeside
     ana = member_in(community)
