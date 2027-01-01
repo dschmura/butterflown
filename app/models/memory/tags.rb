@@ -15,13 +15,13 @@ class Memory
 
     def targets = @targets ||= [ memory, part ].compact
 
-    # The reflection or photo on this memory the page was opened from, when the viewer can see it. The author's own
+    # The reflection, photo or file on this memory the page was opened from, when the viewer can see it. The author's own
     # words are the memory's, tagged as the memory.
     def part
       return @part if defined?(@part)
 
       found = (MemoryResource.visible_to(viewer).where(memory_id: memory.id).find_by(id: @part_id) if @part_id.present?)
-      @part = found if found && (found.reflection? || found.kind_photo?)
+      @part = found if found && (found.reflection? || found.kind_photo? || found.kind_file?)
     end
 
     # The author's photos, to show what a tag on the memory covers. None once the page is about one part.
