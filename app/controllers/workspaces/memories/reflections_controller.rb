@@ -52,10 +52,11 @@ module Workspaces
         @reflecting = Memory::Reflecting.new(memory: @memory, writer: Current.user)
       end
 
-      # Words and photo fields only; a part's kind only when it is added, and never anyone's ids but the writer's,
+      # Words and photo fields only, and tags from whoever may tag there; a part's kind only when it is added, and never anyone's ids but the writer's,
       # which Memory::Reflecting checks against their own parts.
       def resource_params
-        MemoryResource.captions_only((params.require(:reflection).permit(own_resources_attributes: [ *MemoryResource::Photo::SENT, *%i[id kind body words place_key _destroy] ])[:own_resources_attributes] || {}).to_h)
+        tags = policy(Tagging.new(taggable: @memory, added_by: Current.user)).create? ? MemoryResource::TaggedFromTheForm::TAG_FIELDS : []
+        MemoryResource.captions_only((params.require(:reflection).permit(own_resources_attributes: [ *MemoryResource::Photo::SENT, *tags, *%i[id kind body words place_key _destroy] ])[:own_resources_attributes] || {}).to_h)
       end
 
       def refuse_while_held
