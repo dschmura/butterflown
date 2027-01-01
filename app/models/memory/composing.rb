@@ -8,7 +8,7 @@ class Memory
     PHOTOS_AT_A_TIME = 10
 
     # An empty slot the form always offers, sent back untouched.
-    UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "words", "photo", "photo_id", "alt_text", "taken_on", "place").values.all?(&:blank?) }
+    UNTOUCHED = ->(attrs) { attrs["id"].blank? && attrs.slice("body", "words").values.all?(&:blank?) && MemoryResource::Photo.unsaid?(attrs) }
 
     # A part's kind and its photo are chosen when it is added; the photo may be in other memories too.
     CHOSEN_ONCE = %w[kind photo photo_id].freeze
