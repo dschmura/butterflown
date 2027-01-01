@@ -213,6 +213,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     expect(page).to have_css("[data-photo-refused] [data-moment]", text: reason)
     expect_aaa_in_both_themes
     click_link text: reason
+    expect(page).to have_css("[data-photo-refused] [data-day]:focus")
     within("[data-photo-refused] [data-moment]") { give_a_date year: "1987", part: I18n.t("memories.moment.seasons.winter"), around: true }
     click_button form_text("audience_line.save_changes")
 
