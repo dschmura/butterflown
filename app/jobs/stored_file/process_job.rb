@@ -4,6 +4,7 @@ class StoredFile::ProcessJob < ApplicationJob
   QUEUES = { "audio" => :stored_files_media, "video" => :stored_files_video }.freeze
 
   queue_as { QUEUES.fetch(arguments.first.kind, :stored_files) }
+  queue_with_priority { arguments.first.turn }
   limits_concurrency to: 1, key: ->(stored_file, _revision) { stored_file }, duration: StoredFile::STUCK_AFTER
   # Pinned, not left to load_defaults: a fork on older defaults would run the job before its claim commits.
   self.enqueue_after_transaction_commit = true

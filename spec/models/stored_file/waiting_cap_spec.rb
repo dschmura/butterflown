@@ -95,4 +95,35 @@ RSpec.describe StoredFile do
       travel_to(3.days.from_now) { expect(StoredFile.waiting_full?(uploader, "video")).to be(true) }
     end
   end
+
+  describe "whose turn it is" do
+    def enqueued_priority(stored_file)
+      StoredFile::ProcessJob.perform_later(stored_file, stored_file.revision)
+      enqueued_jobs.last["priority"]
+    end
+
+    it "puts someone's second and third video behind another person's first" do
+      eager, other = create_list(:user, 2)
+      first, second, third = Array.new(3) { queued("video", 1, uploader: eager).sole.then { |video| [ video, enqueued_priority(video) ] } }.map(&:last)
+      theirs = enqueued_priority(queued("video", 1, uploader: other).sole)
+
+      expect([ first, second, third, theirs ]).to eq([ 0, 1, 2, 0 ])
+    end
+
+    it "counts neither what is ready, nor what no save has taken up, nor another kind" do
+      uploader = create(:user)
+      create(:stored_file, kind: "video", uploader:, state: "ready")
+      create(:stored_file, kind: "video", uploader:, state: "waiting")
+      queued("audio", 1, uploader:)
+
+      expect(enqueued_priority(queued("video", 1, uploader:).sole)).to eq(0)
+    end
+
+    it "gives everything that isn't a recording the same turn" do
+      uploader = create(:user)
+      queued("image", 2, uploader:)
+
+      expect(enqueued_priority(queued("image", 1, uploader:).sole)).to eq(0)
+    end
+  end
 end
