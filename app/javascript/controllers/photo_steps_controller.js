@@ -6,7 +6,7 @@ const TICKS_FROM = 4
 // The photos on a form: thumbnails that open larger with their fields, a cover, an order, and one date and place for
 // those ticked. Each photo's own fields are the only ones sent. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo"]
+  static targets = ["list", "describe", "count", "stepping", "position", "finish", "dating", "all", "fields", "when", "where", "share", "apply", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "asking"]
   static values = { words: Object }
 
   connect() {
@@ -187,9 +187,18 @@ export default class extends Controller {
 
   // ---------- replacing ----------
 
-  // A file field of its own: the form's chooser takes several, of any kind.
+  // Its tags and names may not fit the new one, so whoever replaces it is told they go there.
   replace({ currentTarget }) {
-    const photo = currentTarget.closest("fieldset")
+    this.replacing = currentTarget.closest("fieldset")
+    if (!("photoCarries" in this.replacing.dataset)) return this.chooseReplacement()
+
+    this.replacing.querySelector("[aria-haspopup]").focus()
+    this.dispatch("asking", { target: this.askingTarget })
+  }
+
+  // A file field of its own: the form's chooser takes several, of any kind.
+  chooseReplacement() {
+    const photo = this.replacing
     const { accept } = this.element.querySelector("[data-memory-form-target='photoTemplate']").content.querySelector("input[type=file]")
     const picker = Object.assign(document.createElement("input"), { type: "file", accept, hidden: true })
     picker.dataset.photoReplacement = ""
