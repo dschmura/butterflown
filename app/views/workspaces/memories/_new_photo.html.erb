@@ -39,7 +39,6 @@
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: own.present? %>
         <%= render "workspaces/memories/photo_details", p: p, shared: own.present?,
               open: [ photo.body, photo.taken_on, photo.place ].any?(&:present?) || photo.share_details || (photo.errors.attribute_names & %i[body taken_on place]).any? %>
-        <%= render "workspaces/memories/photo_tools", p: p, arranged: arranged %>
       </div>
     </div>
   <% end %>

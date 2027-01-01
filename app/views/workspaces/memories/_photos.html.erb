@@ -53,7 +53,6 @@
         <%= render "workspaces/memories/photo_shared", p: p, shown: shared %>
         <%= render "workspaces/memories/photo_description", p: p, hint: alt_hint, shared: shared %>
         <%= render "workspaces/memories/photo_details", p: p, open: photo.errors.any?, shared: shared %>
-        <%= render "workspaces/memories/photo_tools", p: p, arranged: arranged %>
         <div class="group-data-[mode=one]/photos:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_photo") %></div>
         </div>
         </div>
