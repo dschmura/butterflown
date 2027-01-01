@@ -8,7 +8,7 @@
       <div data-photo-viewer-target="slide" hidden>
         <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer, warned_above: true,
               image_class: "mx-auto max-h-[65dvh]" %>
-        <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: reading.memory.workspace %>
+        <%= render "workspaces/memories/part_tags", part: photo, reading: reading, workspace: reading.memory.workspace %>
       </div>
     <% end %>
     <% dialog.with_footer do %>
