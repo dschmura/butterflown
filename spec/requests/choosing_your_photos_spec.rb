@@ -15,14 +15,14 @@ RSpec.describe "Choosing from Your photos", :photos, type: :request, community_m
   it "offers the person's own photos, with what the form needs of each and where it is used" do
     community = lakeside
     me = member_in(community)
-    photo = own_photo(community, by: me, title: "The regatta", alt_text: "Boats at the start", taken_on: "May 1998", place: "The pond")
+    photo = own_photo(community, by: me, title: "The regatta", alt_text: "Boats at the start", taken_on: "1998-05", place: "The pond")
     own_photo(community, by: member_in(community), alt_text: "Somebody else's")
     sign_in(me)
 
     get photo_choices_path, headers: as_the_dialog
 
     expect(boxes.sole.to_h).to include("value" => photo.id.to_s, "data-src" => photo_path(photo, size: "small"), "data-description" => "Boats at the start",
-      "data-taken-on" => "May 1998", "data-place" => "The pond")
+      "data-taken-on" => "1998-05", "data-place" => "The pond")
     expect(boxes.sole.parent.parent.text.squish).to include("Boats at the start", "May 1998 · The pond", I18n.t("photos.choices.used_in", places: "“The regatta”, Lakeside School"))
   end
 
