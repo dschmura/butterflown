@@ -72,7 +72,8 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
 
     pick video
     expect(page).to have_css("h2", text: "Media", exact_text: true)
-    within(beside_the_photos("tape.mp4")) { fill_in form_text("caption_label"), with: "The last race" }
+    beside_the_photos("tape.mp4")
+    caption_the_file("tape.mp4", "The last race")
     expect(page).to have_no_text(form_text("file_adding"), wait: 10)
     expect(page).to have_no_css("lexxy-editor .attachment")
     expect_aaa_in_both_themes
@@ -128,7 +129,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     sign_in_via_form(author)
     visit edit_workspace_memory_path(community, memory)
 
-    fill_in form_text("caption_label"), with: "The 1979 programme"
+    caption_the_file(find("[data-memory-file] legend").text, "The 1979 programme")
     click_button form_text("audience_line.save_changes")
 
     expect(page).to have_text("The 1979 programme")

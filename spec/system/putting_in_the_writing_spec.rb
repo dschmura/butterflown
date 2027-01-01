@@ -25,8 +25,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
 
     expect(page).to have_css("lexxy-editor action-text-attachment", text: "sample.pdf")
     expect(page).to have_css("[role='status']", text: placing("placed"), visible: :all)
-    fill_in form_text("caption_label"), with: "The letter home."
-    find("[data-file-caption]").send_keys(:tab)
+    caption_the_file("sample.pdf", "The letter home.")
     expect(page).to have_css("lexxy-editor action-text-attachment", text: "The letter home.")
     expect_aaa_in_both_themes
     click_button form_text("audience_line.save_only_me")
@@ -64,7 +63,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     write_words form_text("words_label"), with: "She wrote to us."
     pick_photos a_pdf
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
-    fill_in form_text("caption_label"), with: "The letter home."
+    caption_the_file("sample.pdf", "The letter home.")
     from_the_menu_on("sample.pdf", placing("put"))
     page.execute_script("document.querySelector('[name=\"memory[place]\"]').removeAttribute('maxlength')")
     fill_in form_text("where.label"), with: "a" * 300

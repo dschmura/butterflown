@@ -40,6 +40,10 @@ module MemoryWordsHelpers
     find("[role='menuitem']", text: choice, exact_text: true).click
   end
 
+  def caption_the_file(name, words)
+    find("[data-memory-file]", text: name).fill_in form_text("caption_label"), with: words
+  end
+
   # Its whole name: the writing's toolbar can show an Undo of its own.
   def undo_removing = "#{step_text('undo')} #{step_text('undo_what')}"
 
