@@ -114,12 +114,12 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       sign_in(member_in(community))
 
       post workspace_memories_path(community), params: form(words: "Something private.", content_warning: "Grief",
-        photo: { photo: upload, alt_text: "Ana at the door", taken_on: "1998", place: "Birch House" })
+        photo: { photo: upload, alt_text: "Ana at the door", moment_attributes: { year: "1998" }, place: "Birch House" })
 
       logged = request.filtered_parameters["memory"]
       expect(logged["content_warning"]).to eq("[FILTERED]")
       expect(logged["own_resources_attributes"]["0"]["words"]).to eq("[FILTERED]")
-      expect(logged["own_resources_attributes"]["1"].slice("alt_text", "taken_on", "place").values).to all(eq("[FILTERED]"))
+      expect(logged["own_resources_attributes"]["1"].values_at("alt_text", "moment_attributes", "place")).to all(eq("[FILTERED]"))
     end
 
     it "saves a photo cleaned, with its alt text, caption, and details private unless shared" do
@@ -127,12 +127,26 @@ RSpec.describe "Posting a memory", :photos, type: :request, community_members: t
       sign_in(member_in(community))
 
       post workspace_memories_path(community), params: form(visibility: "community",
-        photo: { photo: upload, alt_text: "The pier at dusk", body: "Last summer", taken_on: "June 1998", place: "The pier" })
+        photo: { photo: upload, alt_text: "The pier at dusk", body: "Last summer", moment_attributes: { year: "1998", part: "6" }, place: "The pier" })
 
       photo = latest.own_parts.sole
-      expect(photo).to have_attributes(kind: "photo", alt_text: "The pier at dusk", body: "Last summer", share_details: false)
+      expect(photo).to have_attributes(kind: "photo", alt_text: "The pier at dusk", body: "Last summer", taken_on: "1998-06", place: "The pier", share_details: false)
       expect(embedded_location?(photo.photo.download)).to be(false)
       expect(flash[:notice]).to eq(I18n.t("workspaces.memories.create.saved"))
+    end
+
+    # As a browser without script sends it: the empty place for a photo goes along.
+    it "takes a photo and its date, and passes over a place for one left empty" do
+      community = lakeside
+      sign_in(member_in(community))
+      empty = { kind: "photo", alt_text: "", body: "", place: "", share_details: "0", moment_attributes: { year: "", part: "", day: "", around: "0" } }
+      sent = form(words: "Flat calm.", photo: { photo: upload, alt_text: "The pier", moment_attributes: { year: "1987", part: "winter", day: "", around: "1" } })
+      sent[:memory][:own_resources_attributes]["2"] = empty
+
+      post workspace_memories_path(community), params: sent
+
+      expect(response).to redirect_to(workspace_memory_path(community, latest))
+      expect(latest.own_parts.select(&:kind_photo?).map(&:taken_on)).to eq([ "1987-24~" ])
     end
 
     def refused_photo(reason)
