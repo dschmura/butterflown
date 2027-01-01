@@ -326,6 +326,18 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_css("[data-photo-open]:focus")
   end
 
+  it "goes back to where it stood in the writing when it was replaced meanwhile" do
+    with_a_photo_between_two_lines
+    press_in_the_writing("The dock")
+    replace_photo(1)
+
+    click_button step_text("done")
+    expect(page).to have_css("lexxy-editor [contenteditable]:focus")
+    page.driver.browser.keyboard.type("Then wind.")
+
+    expect(lines_of_the_writing.join(" ")).to match(/One\. The dock.*Then wind\..*Two\./)
+  end
+
   # Each line of the writing, one placed there by the name it shows.
   def lines_of_the_writing
     page.evaluate_script("[...document.querySelector('lexxy-editor[data-memory-words] [contenteditable]').children].map((line) => line.textContent.trim()).filter(Boolean)")

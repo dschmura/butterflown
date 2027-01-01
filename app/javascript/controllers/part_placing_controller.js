@@ -35,11 +35,12 @@ export default class extends Controller {
     const photo = this.buttons.find((button) => button.dataset.place === node?.sgid)?.closest("fieldset")
     if (!photo) return
 
-    this.dispatch("opened", { detail: { photo, goBack: () => this.standAfter(node) } })
+    this.opened = node
+    this.dispatch("opened", { detail: { photo, goBack: () => this.standAfter(this.opened) } })
     photo.querySelector("[data-file-caption], [name$='[alt_text]']").focus()
   }
 
-  // After it, not on it, where the next key would take it out. Renamed or replaced meanwhile, it is found by its place.
+  // After it, not on it, where the next key would take it out. Taken out and put back meanwhile, it is found by its place.
   standAfter({ __key, sgid }) {
     this.editor.focus()
     this.editor.editor.update(() => {
@@ -118,7 +119,8 @@ export default class extends Controller {
   redraw({ contentType, constructor, __key }, button, how = QUIETLY) {
     const [sgid, innerHtml] = [button.dataset.place, this.draw(button)]
     this.editor.editor.update(() => {
-      this.placed.find((node) => node.__key === __key)?.replace(new constructor({ sgid, contentType, innerHtml }))
+      const drawn = this.placed.find((node) => node.__key === __key)?.replace(new constructor({ sgid, contentType, innerHtml }))
+      if (drawn && this.opened?.__key === __key) this.opened = drawn
     }, how)
   }
 
