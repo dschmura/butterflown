@@ -155,15 +155,16 @@ export default class extends Controller {
     if (!button) return
 
     const block = button.closest("[data-memory-file]")
-    const next = (block.nextElementSibling ?? block.previousElementSibling)?.querySelector("[data-file-caption]")
-    this.takeOff(block)
+    this.takeOff(block, { moveFocus: true })
     this.say(this.wordsValue.removed.replace("%{name}", () => this.nameOf(block)))
-    ;(next ?? this.form.querySelector("[data-memory-add-target='menu'] button")).focus()
   }
 
-  takeOff(block) {
+  // One refused may go while its caption is being written.
+  takeOff(block, { moveFocus = block.contains(document.activeElement) } = {}) {
+    const next = (block.nextElementSibling ?? block.previousElementSibling)?.querySelector("[data-file-caption]")
     block.remove()
     this.dispatch("changed")
+    if (moveFocus) (next ?? this.form.querySelector("[data-memory-add-target='menu'] button")).focus()
   }
 
   // Saved now, the file would be left out.

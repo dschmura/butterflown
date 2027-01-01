@@ -35,7 +35,7 @@ module Workspaces
       return [ seen.find(params[:memory_resource_id]) ] if params[:memory_resource_id].present?
 
       memory = Memory.visible_to(Current.user).where(workspace: @workspace).find(params[:memory_id])
-      seen.where(memory: memory, contributor_id: memory.author_id).includes(:memory).order(:id).to_a.presence || raise(ActiveRecord::RecordNotFound)
+      seen.where(memory: memory, contributor_id: memory.author_id).includes(:memory, :contributor, :rich_text_words).order(:id).to_a.presence || raise(ActiveRecord::RecordNotFound)
     end
 
     # What they hid for themselves still counts as theirs to ask about. Anything else they can't see is nil, and

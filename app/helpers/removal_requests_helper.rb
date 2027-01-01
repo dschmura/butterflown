@@ -33,7 +33,7 @@ module RemovalRequestsHelper
     elsif part.kind_file?
       file_name(part)
     else
-      t("workspaces.removal_requests.form.part_words", words: part.body.to_s.truncate(80, separator: " "))
+      t("workspaces.removal_requests.form.part_words", words: words_excerpt(part, length: 80))
     end
   end
 end

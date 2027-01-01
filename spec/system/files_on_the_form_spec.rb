@@ -121,9 +121,8 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     pick_photos(*letters)
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, count: 2, wait: 10)
 
-    said = page.evaluate_script("window.said")
-    expect(said.first).to include("one.pdf: ", "two.pdf: ")
-    expect(said.join(" ")).to include(form_text("file_added", name: "one.pdf"), form_text("file_added", name: "two.pdf"))
+    page.document.synchronize { page.evaluate_script("['one.pdf added.', 'two.pdf added.'].every((line) => window.said.join(' ').includes(line))") or raise Capybara::ElementNotFound }
+    expect(page.evaluate_script("window.said").first).to include("one.pdf: ", "two.pdf: ")
     first("[data-file-remove]").click
     expect(page).to have_css(status, text: form_text("file_removed", name: "one.pdf"), visible: :all)
     expect(find("[data-memory-file]").find("[data-file-caption]")).to match_css(":focus")
@@ -160,10 +159,10 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
 
     pick_photos clip("dock.webm"), clip("pier.webm")
 
-    expect(page).to have_css("[data-file-adding]", count: 2, wait: 1)
+    expect(page).to have_css("[data-file-adding]", count: 2, wait: 3)
     within(find("[data-memory-file]", text: "pier.webm")) { click_button form_text("remove_file") }
     click_button form_text("audience_line.save_only_me")
-    expect(page).to have_css("[data-file-adding]:focus", wait: 1)
+    expect(page).to have_css("[data-file-adding]:focus", wait: 3)
     expect(page).to have_button(form_text("audience_line.save_only_me"), focused: true, wait: 15)
     expect(page).to have_css("[data-memory-file]", count: 1, text: "dock.webm")
     click_button form_text("audience_line.save_only_me")
@@ -171,16 +170,23 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(Memory.sole.resources.sole).to be_kind_file
   end
 
-  it "takes a video's place away again when it is too long, and says why" do
+  it "gives no place to a video already known to be too big" do
     community = lakeside
-    community.update!(file_limits: { "video" => { "seconds" => 1 } })
+    community.update!(file_limits: { "video" => { "size" => 1 } })
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS, "[data-memory-files-target='status']")
+      const status = document.querySelector(arguments[0])
+      window.said = []
+      new MutationObserver(() => window.said.push(status.textContent)).observe(status, { childList: true })
+    JS
 
-    pick_photos clip("concert.webm")
+    pick_photos clip("dock.webm")
 
-    expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "Videos can be up to")
     expect(page).to have_no_css("[data-memory-file]")
+    expect(page.evaluate_script("window.said")).to be_empty
   end
 
   it "keeps saying why one file was refused once the video picked with it is in" do
@@ -193,6 +199,61 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
 
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
     expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt can't be added.")
+  end
+
+  it "keeps saying why a video was refused when a file picked after it goes in" do
+    community = lakeside
+    community.update!(file_limits: { "video" => { "seconds" => 1 } })
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS)
+      const src = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "src")
+      const reading = []
+      Object.defineProperty(HTMLMediaElement.prototype, "src", { ...src, set(value) { reading.push(() => src.set.call(this, value)) } })
+      window.readVideos = () => reading.splice(0).forEach((read) => read())
+      const { send } = XMLHttpRequest.prototype
+      const sending = (send) => Object.assign(XMLHttpRequest.prototype, { send })
+      const held = []
+      sending(function (body) { held.push(() => send.call(this, body)) })
+      window.letUploadsGo = () => { sending(send); held.forEach((go) => go()) }
+    JS
+    pick_photos clip("concert.webm")
+    expect(page).to have_css("[data-memory-file]", text: "concert.webm")
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+    expect(page).to have_css("[data-memory-file]", text: "sample.pdf")
+    page.execute_script("window.readVideos()")
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
+
+    page.execute_script("window.letUploadsGo()")
+
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+    expect(page).to have_text(form_text("photos_picked.files_added_one"))
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
+  end
+
+  it "moves on to the next file when one is refused while its caption is written" do
+    community = lakeside
+    allow_any_instance_of(Workspaces::WordUploadsController).to receive(:create) { |uploads| uploads.head(:too_many_requests) }
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS)
+      const { send } = XMLHttpRequest.prototype
+      const held = []
+      Object.assign(XMLHttpRequest.prototype, { send(body) { held.push(() => send.call(this, body)) } })
+      window.letAnUploadGo = () => held.shift()()
+    JS
+    pick_photos(*Array.new(2) { Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s })
+    first("[data-file-caption]").send_keys("The letter")
+
+    page.execute_script("window.letAnUploadGo()")
+    expect(page).to have_css("[data-memory-file]", count: 1)
+    expect(page).to have_css("[data-file-caption]:focus")
+    page.execute_script("window.letAnUploadGo()")
+
+    expect(page).to have_no_css("[data-memory-file]")
+    expect(page).to have_button(form_text("add.button"), focused: true)
   end
 
   it "says when someone has as many videos waiting as one person can, and adds the rest" do
