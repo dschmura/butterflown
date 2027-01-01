@@ -58,6 +58,7 @@ RSpec.describe "Who was there", type: :system, community_members: true, taking_p
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     choose_audience "community"
+    expect(audience_line).to have_text(form_text("audience_line.community"))
     before = [ audience_line.text, "You" ]
     on_the_form = -> { [ audience_line.text, who.all("li [data-words]").map(&:text).join(", ") ] }
 
