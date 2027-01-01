@@ -35,6 +35,9 @@ class MemoryResource < ApplicationRecord
 
     def details_shown_to?(viewer) = share_details? || (viewer.present? && contributor_id == viewer.id)
 
+    # As its contributor gave them, the date in words.
+    def when_and_where = [ Memory::Moment.parse(taken_on).to_s.presence || taken_on, place ].compact_blank
+
     # For those it is shown to: on a memory only its author sees, it can wait until the memory is shared.
     def description_needed? = kind_photo? && (memory.nil? || memory.visibility != "only_me" || perspective?)
 
