@@ -225,6 +225,8 @@ export default class extends Controller {
     this.field(added, "share_details").checked = this.field(photo, "share_details").checked
     this.placeOf(added).value = this.placeOf(photo).value
     this.coverOf(added).value = this.coverOf(photo).value
+    // One replaced twice stands in for the saved one, whose tags and names it takes on.
+    added.querySelector("[data-photo-replaces]").value = photo.dataset.memoryPhoto ?? photo.querySelector("[data-photo-replaces]").value
     this.replacements = (this.replacements ?? new Map()).set(photo, added)
     this.takenOut = [...(this.takenOut ?? []).filter((other) => other !== photo), photo]
     this.dispatch("replaced", { detail: { photo, added } })

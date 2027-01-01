@@ -141,6 +141,29 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(replaced.reload).to be_ready_to_serve
   end
 
+  it "hands a replaced photo's tags and names to the one that ends up in its place" do
+    community = lakeside
+    author, ben = member_in(community), member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    pier = photo_described(memory, "The pier")
+    pier.tag_with("Boats", by: author)
+    named = pier.mention(by: author, person: ben)
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+
+    replace_photo(1, with: files("sharper.jpg").sole)
+    expect(page).to have_css("img[src^='blob:']", count: 1)
+    replace_photo(1, with: files("sharpest.jpg").sole)
+    expect(page).to have_css("[data-photo-name]", text: "sharpest.jpg", visible: :all)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_css("#memory-heading")
+    photo = photo_described(memory.reload, "The pier")
+    expect(photo).not_to eq(pier)
+    expect(Tagging.where(taggable: photo).sole.tag.name).to eq("Boats")
+    expect(named.reload.memory_resource).to eq(photo)
+  end
+
   it "replaces one still being added when the form can take no more, and keeps it when the new one is too big" do
     stub_const("Memory::Composing::PHOTOS_AT_A_TIME", 2)
     community = lakeside

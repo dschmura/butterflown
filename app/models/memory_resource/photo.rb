@@ -13,6 +13,10 @@ class MemoryResource < ApplicationRecord
     included do
       include CleansPhotoUpload
 
+      # The saved photo a new one is put in place of, which goes in the same save.
+      attr_accessor :replaces_id
+      before_destroy :hand_over_to_its_replacement, prepend: true, if: :kind_photo?
+
       # Ciphertext only, attached by cleaning or shared with the contributor's own photo, which keeps it.
       has_one_attached :photo_original
 
@@ -45,6 +49,16 @@ class MemoryResource < ApplicationRecord
     def ready_to_serve? = kind_photo? && photo.attached? && photo_cleaned_at.present?
 
     private
+
+    # Before what goes with it does. Moved, not made again, so a name keeps its answer and its notification.
+    def hand_over_to_its_replacement
+      new_one = association(:memory).target&.own_resources&.target.to_a.find { |part| part.new_record? && part.kind_photo? && part.replaces_id.to_s == id.to_s }
+      return unless new_one
+
+      new_one.save!(validate: false)
+      mentions.update_all(memory_resource_id: new_one.id)
+      taggings.update_all(taggable_id: new_one.id)
+    end
 
     def cover_is_the_authors_photo
       errors.add(:cover, :photos_only) if cover? && (!kind_photo? || perspective?)
