@@ -2,6 +2,8 @@ class Photo < ApplicationRecord
   # A photo turned by quarters, then cut to a part of itself, kept as its turn and that part's left, top, width and
   # height in ten-thousandths of the turned photo. Its file never changes. See /docs/developer/memories.
   class Framing
+    class CannotBeMade < StandardError; end
+
     WHOLE = 10_000
     SMALLEST = 500
     TURNS = [ 0, 90, 180, 270 ].freeze
@@ -38,7 +40,22 @@ class Photo < ApplicationRecord
       { rotate: (turn if turn.positive?), crop: ([ *part_of(across, @left, @width), *part_of(down, @top, @height) ].values_at(0, 2, 1, 3) if cropped?) }.compact
     end
 
+    # Made the first time it is asked for, then kept. Never the whole photo instead: that may hold what was cut out.
+    def copy_of(image, **smaller)
+      width, height = size_of(image)
+      raise CannotBeMade, "the photo gives no size" unless width && height
+
+      image.variant(**cuts(width:, height:), **smaller, saver: { strip: true }).processed.download
+    rescue *SmallCopy::FAILURES.filter_map(&:safe_constantize) => error
+      raise CannotBeMade, error.message
+    end
+
     private
+
+    def size_of(image)
+      image.blob.analyze unless image.blob.metadata.values_at("width", "height").all?
+      image.blob.metadata.values_at("width", "height")
+    end
 
     def cropped? = [ @width, @height ] != [ WHOLE, WHOLE ]
 

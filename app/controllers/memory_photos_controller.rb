@@ -12,6 +12,6 @@ class MemoryPhotosController < ApplicationController
     # A member still joining sees no photo of that community, as they see no page of it: one answer for both.
     return head :not_found unless resource&.ready_to_serve? && !joining_unfinished_in?(resource.memory.workspace)
 
-    send_photo(resource.image)
+    send_photo(resource.image, framing: resource.framing)
   end
 end
