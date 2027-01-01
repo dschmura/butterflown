@@ -9,9 +9,9 @@
   <legend class="px-1 text-base font-medium wrap-anywhere text-text-heading" data-file-name><%= t("memories.file_numbered", number: number, kind: files_said([ part ])) %></legend>
   <% if fresh %>
     <%= p.hidden_field :kind %>
-    <%= p.hidden_field :place_key, value: key %>
   <% end %>
   <%= p.hidden_field :words, value: part.words.body&.to_html, id: nil, data: { file_words: "" } %>
+  <%= render "workspaces/memories/photo_menu", p: p, index: key, number: number, arranged: false %>
   <div class="flex flex-col gap-4 sm:flex-row">
     <div class="flex aspect-square w-24 shrink-0 self-start items-center justify-center overflow-hidden rounded-md bg-surface-sunken text-text-muted sm:w-32" data-file-picture>
       <% { "video" => :play, "audio" => :musical_note, "pdf" => :document_text }.each do |shown, drawing| %>

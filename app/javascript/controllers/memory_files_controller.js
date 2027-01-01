@@ -73,6 +73,8 @@ export default class extends Controller {
 
       if (error) this.letGo(block)
       else this.keep(block, uploaded)
+      if ("removed" in block.dataset) return
+
       this.tell("lexxy:upload-end", { file, error: error ? String(error) : null })
     })
   }
@@ -111,7 +113,7 @@ export default class extends Controller {
     node.setAttribute("content-type", content_type)
     this.write(block, node)
     this.stopWaiting(block)
-    this.say(this.wordsValue.added.replace("%{name}", () => this.nameOf(block)))
+    if (!("removed" in block.dataset)) this.say(this.wordsValue.added.replace("%{name}", () => this.nameOf(block)))
   }
 
   letGo(block) {
@@ -179,7 +181,7 @@ export default class extends Controller {
   }
 
   get stillAdding() {
-    return [...this.listTarget.querySelectorAll("[data-memory-file]:has([data-file-adding]:not([hidden]))")]
+    return [...this.listTarget.querySelectorAll("[data-memory-file]:not([data-removed]):has([data-file-adding]:not([hidden]))")]
   }
 
   nameOf(block) {
