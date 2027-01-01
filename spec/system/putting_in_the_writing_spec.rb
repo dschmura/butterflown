@@ -266,6 +266,19 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_no_css("[data-current]")
   end
 
+  it "shows nothing under one that was pressed but the writing" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile, jpeg_tempfile
+    describe_photo(1, "The dock")
+    from_menu(1, placing("put"))
+
+    press_in_the_writing("The dock")
+
+    held = find("lexxy-editor action-text-attachment .lexxy-fake-selection", visible: :all)
+    expect(held.evaluate_script("this.offsetHeight")).to eq(1)
+  end
+
   it "shows a pencil over one in the writing, as over its thumbnail" do
     on_a_new_memory
     write_words form_text("words_label"), with: "Flat calm."
