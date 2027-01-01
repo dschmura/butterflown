@@ -6,14 +6,17 @@ class MemoryResource < ApplicationRecord
 
     DETAILS = %i[alt_text taken_on place].freeze
     # What a form may send of one, a memory's or a reflection's.
-    SENT = [ :photo, :photo_id, *DETAILS, :share_details ].freeze
+    SENT = [ :photo, :photo_id, :alt_text, :place, :share_details, { moment_attributes: %i[year part day around] } ].freeze
     # Checked on the upload's declared size before anything copies or reads it, and on the stored file.
     MAX_BYTES = 20.megabytes
     # What the form's file chooser offers; what is taken is decided by the file's contents.
     PICKER_ACCEPTS = "image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif".freeze
 
     # Nothing filled in, as an empty slot comes back.
-    def self.unsaid?(attrs) = attrs.slice("photo", "photo_id", *DETAILS.map(&:to_s)).values.all?(&:blank?)
+    def self.unsaid?(attrs)
+      date = attrs["moment_attributes"].to_h.stringify_keys
+      [ *attrs.slice("photo", "photo_id", "alt_text", "place").values, *date.slice("year", "part", "day").values ].all?(&:blank?)
+    end
 
     included do
       include CleansPhotoUpload
@@ -33,12 +36,21 @@ class MemoryResource < ApplicationRecord
       validates :alt_text, length: { maximum: 1000 }, if: :kind_photo?
       validates :taken_on, length: { maximum: 40 }
       validates :place, length: { maximum: 200 }
+      validate :date_from_the_form, if: -> { @moment }
       validate :details_only_on_a_photo, :cover_is_the_authors_photo
 
       cleans_photo :photo, original: :photo_original, owner_id: :contributor_id, cleaned_at: :photo_cleaned_at, if: :kind_photo?
     end
 
     def details_shown_to?(viewer) = share_details? || (viewer.present? && contributor_id == viewer.id)
+
+    def moment = @moment || Memory::Moment.parse(taken_on)
+
+    # From the form. One it can't take is kept to show again, and what was saved stays.
+    def moment_attributes=(attributes)
+      @moment = Memory::Moment.new(attributes)
+      self.taken_on = @moment.to_edtf if @moment.valid?
+    end
 
     # As its contributor gave them, the date in words.
     def when_and_where = [ Memory::Moment.parse(taken_on).to_s.presence || taken_on, place ].compact_blank
@@ -74,6 +86,12 @@ class MemoryResource < ApplicationRecord
       mentions.approved.where.not(mentioned_user: nil).includes(:mentioned_user).each do |mention|
         mention.update_columns(state_changed_at: Time.current, **opening_state(mention.mentioned_user, memory.author))
       end
+    end
+
+    def date_from_the_form
+      return if @moment.valid?
+
+      @moment.errors.each { |error| errors.add(:taken_on, error.message) }
     end
 
     def cover_is_the_authors_photo
