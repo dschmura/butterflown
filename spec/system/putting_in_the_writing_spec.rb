@@ -213,7 +213,9 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
 
     from_the_menu_on("sample.pdf", placing("put"))
     first("[data-photo-open]").click
-    expect(find("[data-current]")).to have_no_field(placing("put"))
+    click_button step_text("more", number: 1)
+    expect(all("[role='menuitem']", minimum: 1).map(&:text)).to eq([ step_text("remove_one") ])
+    page.driver.browser.keyboard.type(:escape)
     fill_in form_text("alt_label"), with: "The dock"
     click_button step_text("done")
     from_menu(1, placing("put"))

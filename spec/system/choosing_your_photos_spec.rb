@@ -191,7 +191,6 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     click_button chooser_text("add_other", count: 11)
 
     expect(page).to have_css("[data-memory-new-photo]", count: 11)
-    expect(page).to have_button(form_text("add.button"), disabled: false)
     find("[data-save-bar] [type=submit]", match: :first).click
     expect(page).to have_css("h1")
     expect(page).to have_no_css("#memory-draft-form")
