@@ -324,7 +324,7 @@ RSpec.describe StoredFile do
   end
 
   it "never answers that no one's videos fill the queue, however many wait" do
-    2.times { uploaded_video(uploader: nil) }
+    StoredFile::VIDEOS_WAITING_LIMIT.times { uploaded_video(uploader: nil) }
 
     expect(StoredFile.waiting_full?(nil, "video")).to be(false)
   end
