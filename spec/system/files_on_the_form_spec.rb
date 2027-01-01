@@ -102,4 +102,52 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
     expect(Memory.sole.resources.sole.words.body.to_html).to eq("<p>The letters.</p>")
   end
+
+  def status = "[data-memory-files-target='status']"
+
+  it "says each file by name as it is being added, once it is, and when one is taken off" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS, status)
+      window.said = []
+      const status = document.querySelector(arguments[0])
+      new MutationObserver(() => window.said.push(status.textContent)).observe(status, { childList: true })
+    JS
+    folder = Dir.mktmpdir
+    letters = %w[one.pdf two.pdf].map { |name| File.join(folder, name).tap { |path| FileUtils.cp(Rails.root.join("spec/fixtures/files/stored_files/sample.pdf"), path) } }
+
+    pick_photos(*letters)
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, count: 2, wait: 10)
+
+    said = page.evaluate_script("window.said")
+    expect(said.first).to include("one.pdf: ", "two.pdf: ")
+    expect(said.join(" ")).to include(form_text("file_added", name: "one.pdf"), form_text("file_added", name: "two.pdf"))
+    first("[data-file-remove]").click
+    expect(page).to have_css(status, text: form_text("file_removed", name: "one.pdf"), visible: :all)
+    expect(find("[data-memory-file]").find("[data-file-caption]")).to match_css(":focus")
+    find("[data-file-remove]").click
+    expect(page).to have_button(form_text("add.button"), focused: true)
+  end
+
+  it "goes back to the save button once the file it waited for is there" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    expect(page).to have_button(form_text("add.button"))
+    page.execute_script(<<~JS)
+      const { send } = XMLHttpRequest.prototype
+      const sending = (send) => Object.assign(XMLHttpRequest.prototype, { send })
+      sending(function (body) { window.letGo = () => { sending(send); send.call(this, body) } })
+    JS
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+    expect(page).to have_text(form_text("file_adding"))
+
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_css("[data-file-adding]:focus")
+    page.document.synchronize { page.evaluate_script("window.letGo ? (window.letGo(), true) : false") or raise Capybara::ElementNotFound }
+
+    expect(page).to have_button(form_text("audience_line.save_only_me"), focused: true, wait: 10)
+  end
 end

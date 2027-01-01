@@ -13,7 +13,7 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
     [ community, member ]
   end
 
-  def refusal = find("[data-editor-messages-target='status']")
+  def refusal = find("[data-editor-messages-target='status']", text: /\S/)
 
   it "says so before anything is sent, and leads to asking, with the length and size filled in" do
     switch_longer_videos_on

@@ -7,7 +7,7 @@ const KINDS = { "application/pdf": "pdf" }
 // It asks editor-messages about each file as an editor does, with an editor's events. See /docs/developer/screens.
 export default class extends Controller {
   static targets = ["list", "template", "status"]
-  static values = { url: String }
+  static values = { url: String, words: Object }
 
   connect() {
     // A video's length takes a moment to read; one short enough is handed back this way.
@@ -26,7 +26,7 @@ export default class extends Controller {
   letGoOfTheLeftBehind() {
     this.stillAdding.filter((block) => !this.uploading?.has(block)).forEach((block) => {
       this.takeOff(block)
-      this.tell("lexxy:upload-end", { file: { name: block.querySelector("[data-file-name]").textContent }, error: "left" })
+      this.tell("lexxy:upload-end", { file: { name: this.nameOf(block) }, error: "left" })
     })
   }
 
@@ -43,7 +43,7 @@ export default class extends Controller {
     const adding = block.querySelector("[data-file-adding]")
     adding.hidden = false
     this.uploading = (this.uploading ?? new Set()).add(block)
-    this.statusTarget.textContent = `${file.name}: ${adding.textContent.trim()}`
+    this.say(`${file.name}: ${adding.textContent.trim()}`)
 
     const progress = { directUploadWillStoreFileWithXHR: ({ upload }) => {
       upload.addEventListener("progress", ({ loaded, total }) => { adding.querySelector("progress").value = loaded / total })
@@ -90,8 +90,16 @@ export default class extends Controller {
     node.setAttribute("sgid", attachable_sgid)
     node.setAttribute("content-type", content_type)
     this.write(block, node)
-    block.querySelector("[data-file-adding]").hidden = true
-    this.statusTarget.textContent = ""
+    this.stopWaiting(block)
+    this.say(this.wordsValue.added.replace("%{name}", () => this.nameOf(block)))
+  }
+
+  // Whoever pressed Save too soon was brought here: on to the next one still being added, or back to what they pressed.
+  stopWaiting(block) {
+    const adding = block.querySelector("[data-file-adding]")
+    const waited = adding.contains(document.activeElement)
+    adding.hidden = true
+    if (waited) (this.stillAdding[0]?.querySelector("[data-file-adding]") ?? this.pressed ?? block.querySelector("[data-file-caption]")).focus()
   }
 
   write(block, node) {
@@ -120,14 +128,15 @@ export default class extends Controller {
     const button = target.closest("[data-file-remove]")
     if (!button) return
 
-    this.takeOff(button.closest("[data-memory-file]"))
-    const next = [...this.listTarget.querySelectorAll("[data-file-remove]")].at(-1) ?? this.form.querySelector("[data-memory-add-target='menu'] button")
-    next.focus()
+    const block = button.closest("[data-memory-file]")
+    const next = (block.nextElementSibling ?? block.previousElementSibling)?.querySelector("[data-file-caption]")
+    this.takeOff(block)
+    this.say(this.wordsValue.removed.replace("%{name}", () => this.nameOf(block)))
+    ;(next ?? this.form.querySelector("[data-memory-add-target='menu'] button")).focus()
   }
 
   takeOff(block) {
     block.remove()
-    this.statusTarget.textContent = ""
     this.dispatch("changed")
   }
 
@@ -138,11 +147,25 @@ export default class extends Controller {
 
     event.preventDefault()
     event.stopImmediatePropagation()
+    this.pressed = event.submitter
     block.querySelector("[data-file-adding]").focus()
   }
 
   get stillAdding() {
     return [...this.listTarget.querySelectorAll("[data-memory-file]:has([data-file-adding]:not([hidden]))")]
+  }
+
+  nameOf(block) {
+    return block.querySelector("[data-file-name]").textContent
+  }
+
+  // Together when they come together, or only the last would be heard.
+  say(sentence) {
+    if (!this.saying) setTimeout(() => {
+      this.statusTarget.textContent = this.saying.join(" ")
+      this.saying = null
+    })
+    this.saying = [...this.saying ?? [], sentence]
   }
 
   // False when editor-messages said no.
