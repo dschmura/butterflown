@@ -40,6 +40,9 @@ class Photo < ApplicationRecord
   # What it takes up, known before it is stored.
   def bytes_kept = [ image, image_original ].select(&:attached?).sum { |file| file.blob.byte_size }
 
+  # As its owner gave them, the date in words.
+  def when_and_where = [ Memory::Moment.parse(taken_on).to_s.presence || taken_on, place ].compact_blank
+
   def ready_to_serve? = image.attached? && cleaned_at.present?
 
   # Files a memory's photo has already cleaned and sealed, held by both; each goes once neither holds it. Written
