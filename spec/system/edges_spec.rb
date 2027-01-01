@@ -8,7 +8,7 @@ RSpec.describe "The edges of what can be pressed or typed in", type: :system, ph
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     field = "#memory_title"
-    expect(page).to have_css(".btn-secondary")
+    expect(page).to have_css(field)
 
     expect(painted("#memory-link-address", "border-top-color")).to eq(painted(field, "border-top-color"))
     expect(painted(".btn-secondary", "border-top-color")).not_to eq(painted(field, "border-top-color"))
