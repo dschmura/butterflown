@@ -6,8 +6,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
 
   def choose_from_yours
     expect(page).to have_button(form_text("add.button"))
-    click_button form_text("add.button")
-    find("[role='menuitem']", text: form_text("add.own")).click
+    click_button form_text("add.own")
     expect(page).to have_css("#photo-chooser [data-photo-chooser-target='choice']")
   end
 
@@ -91,7 +90,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     click_button chooser_text("add_other", count: 2)
 
     expect(page).to have_css("[data-memory-new-photo]", count: 2)
-    expect(page.evaluate_script("document.activeElement.textContent")).to include(form_text("add.button"))
+    expect(page.evaluate_script("document.activeElement.textContent")).to include(form_text("add.own"))
   end
 
   it "stays as it is while the page behind redraws itself" do
@@ -119,8 +118,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     expect(page).to have_button(form_text("add.button"))
     page.execute_script("const send = window.fetch; window.fetch = (...sent) => { window.fetch = send; return Promise.reject(new TypeError('offline')) }")
 
-    click_button form_text("add.button")
-    find("[role='menuitem']", text: form_text("add.own")).click
+    click_button form_text("add.own")
     expect(page).to have_css("#photo-chooser [role='alert']", text: I18n.t("photos.choices.lost"))
     expect(page).to have_no_text(I18n.t("photos.choices.loading"))
     click_button I18n.t("photos.choices.ask_again")
@@ -177,7 +175,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     click_button chooser_text("add_other", count: 11)
 
     expect(page).to have_css("[data-memory-new-photo]", count: 11)
-    expect(page).to have_button(form_text("add_photos"), disabled: false)
+    expect(page).to have_button(form_text("add.button"), disabled: false)
     find("[data-save-bar] [type=submit]", match: :first).click
     expect(page).to have_css("h1")
     expect(page).to have_no_css("#memory-draft-form")

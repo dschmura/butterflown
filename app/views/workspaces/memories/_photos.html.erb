@@ -95,10 +95,6 @@
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 group-has-[[data-mode=one]]/form:hidden!">
     <button type="button" class="btn-secondary btn-touch-target group-has-[[data-mode=grid]]/form:hidden!" data-memory-form-target="addPhotos"
             data-action="memory-form#choosePhotos" hidden><%= t("workspaces.memories.form.add_photos") %></button>
-    <% if photos_to_choose_from? %>
-      <button type="button" class="btn-secondary btn-touch-target" data-memory-form-target="chooseOwn"
-              data-action="memory-form#chooseOwn" hidden><%= t("workspaces.memories.form.add.own") %></button>
-    <% end %>
     <% taken = RichTextUploadsController.editor_limits(Current.workspace) %>
     <% others = { video: "video/*", audio: "audio/*", pdf: "application/pdf" }.select { |kind, _| taken[kind].positive? }.values %>
     <input type="file" multiple hidden accept="<%= [ MemoryResource::Photo::PICKER_ACCEPTS, *others ].join(",") %>"
