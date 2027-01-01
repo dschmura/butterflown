@@ -7,7 +7,7 @@
               "input->memory-files#captioned keydown.enter->memory-files#stay memory-files:changed->memory-form#refresh" } do %>
 <section aria-labelledby="memory-photos-heading" class="space-y-6" data-form-draft-ignore data-memory-form-target="photoSection"
          data-controller="photo-steps" data-photo-steps-words-value="<%= t("workspaces.memories.form.photo_steps").to_json %>"
-         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#takenOff photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
+         data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal part-placing:opened@window->photo-steps#reveal photo-steps:removed->memory-form#takenOff photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
   <div class="space-y-1">
     <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
     <p class="hidden text-base text-text-body group-has-[[data-mode=grid]]/form:block"><%= t("workspaces.memories.form.photo_steps.press") %>

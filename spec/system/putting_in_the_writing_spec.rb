@@ -133,8 +133,8 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     from_menu(1, placing("put"))
 
     expect(page).to have_css("lexxy-editor p:has(action-text-attachment) + p", text: "After.")
-    find("lexxy-editor action-text-attachment").click
-    find(":focus").send_keys(:backspace)
+    find("lexxy-editor p", text: "After.").click
+    find(":focus").send_keys(:home, :backspace, :backspace, :backspace)
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
     expect(page).to have_no_css("[data-photo-placed-mark]")
     expect(page).to have_css("[data-photo-face]", count: 2)
@@ -227,6 +227,26 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     visit edit_workspace_memory_reflection_path(community, memory)
     expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
     expect(page).to have_css("[data-photo-placed-mark]")
+  end
+
+  def press_in_the_writing(name) = find("lexxy-editor action-text-attachment", text: name).click
+
+  it "opens a photo or file larger when it is pressed in the writing" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile, jpeg_tempfile, a_pdf
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+    describe_photo(2, "The dock")
+    from_menu(2, placing("put"))
+    from_the_menu_on("sample.pdf", placing("put"))
+
+    press_in_the_writing("The dock")
+    expect(find("[data-current]")).to have_field(form_text("alt_label"), with: "The dock", focused: true)
+    expect_aaa_in_both_themes
+    click_button step_text("done")
+    press_in_the_writing("sample.pdf")
+
+    expect(find("[data-current]")).to have_css("[data-file-caption]:focus")
   end
 
   # Each line of the writing, one placed there by the name it shows.

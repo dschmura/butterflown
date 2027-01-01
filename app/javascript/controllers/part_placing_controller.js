@@ -26,6 +26,17 @@ export default class extends Controller {
     button.focus()
   }
 
+  // Pressed in the writing, it opens larger with its fields, as from its thumbnail.
+  open({ target }) {
+    const key = target.closest("[data-lexical-node-key]")?.dataset.lexicalNodeKey
+    const node = this.placed.find((placed) => placed.__key === key)
+    const photo = this.buttons.find((button) => button.dataset.place === node?.sgid)?.closest("fieldset")
+    if (!photo) return
+
+    this.dispatch("opened", { detail: { photo } })
+    photo.querySelector("[data-file-caption], [name$='[alt_text]']").focus()
+  }
+
   putIn(button) {
     const node = document.createElement("action-text-attachment")
     Object.entries({ sgid: button.dataset.place, "content-type": MARKER, content: this.draw(button) }).forEach(([name, value]) => node.setAttribute(name, value))
