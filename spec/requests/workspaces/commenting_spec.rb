@@ -76,7 +76,7 @@ RSpec.describe "Commenting", type: :request, community_members: true, taking_par
     names = parsed_page.css("[data-actions] summary, [data-actions] a, [data-actions] button").map { |node| node.text.squish }
     expect(names.select { |name| name.start_with?(I18n.t("workspaces.memories.actions.more")) }.uniq.size)
       .to eq(parsed_page.css("[data-actions] summary").size)
-    expect(names).to include("#{I18n.t('workspaces.memories.actions.mention')} in what Dev Mehta remembers, from #{date}")
+    expect(names).to include("#{I18n.t('workspaces.memories.actions.mention')} to what Dev Mehta remembers, from #{date}")
     expect(names.group_by(&:itself).values.map(&:size)).to all(eq(1))
   end
 

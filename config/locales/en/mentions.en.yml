@@ -80,9 +80,9 @@ en:
   workspaces:
     memories:
       actions:
-        mention: "Name someone who was there"
+        mention: "Add people"
         about:
-          in: " in %{item}"
+          in: " to %{item}"
       people_filter:
         label: "Find a person"
         hint: "Type part of their name."
@@ -110,7 +110,7 @@ en:
           remove_who: "the mention of %{name} on %{item}"
           back: "Back to the memory"
           form:
-            heading: "Name someone who was there"
+            heading: "Add people"
             part_legend: "Which part are they in?"
             people_legend: "Who is it?"
             people_hint_author: "Anyone in the community. Someone who can’t see this memory yet will be able to once you mention them; you’ll be asked first."
