@@ -36,6 +36,16 @@ RSpec.describe "Adding a video past the usual length", type: :system, community_
     expect(LongerVideoRequest.sole).to have_attributes(seconds: 2, note: "The spring concert")
   end
 
+  it "says so of one picked with the photos, and adds nothing" do
+    writing
+
+    pick_photos clip("concert.webm")
+
+    expect(refusal).to have_text("concert.webm is 1 minute long")
+    expect(page).to have_no_css("[data-memory-file]")
+    expect(StoredFile.count).to eq(0)
+  end
+
   it "says so and offers nothing while asking is off" do
     writing
 

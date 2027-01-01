@@ -37,7 +37,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(form_text("add.drag"))
   end
 
-  it "takes several dragged in together, and leaves what isn't a photo to the writing" do
+  it "takes several dragged in together, and says which file can't be kept" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
