@@ -139,4 +139,31 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     from_menu(1, placing("take"))
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
   end
+
+  it "puts a photo and a file being added in a reflection's writing, and keeps them there when it is changed" do
+    community = lakeside
+    memory = community_memory(community, member_in(community))
+    ben = member_in(community)
+    sign_in_via_form(ben)
+    visit new_workspace_memory_reflection_path(community, memory)
+    write_words I18n.t("workspaces.memories.reflections.form.words_label"), with: "I steered."
+    pick_photos jpeg_tempfile, a_pdf
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+
+    find("[data-memory-file]").click_button placing("put")
+    first("[data-photo-open]").click
+    fill_in form_text("alt_label"), with: "The dock"
+    click_button placing("put")
+    expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
+    expect_aaa_in_both_themes
+    click_button step_text("done")
+    click_button I18n.t("workspaces.memories.reflections.form.save")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.reflections.create.saved"))
+    theirs = memory.resources.where(contributor: ben)
+    expect(theirs.kind_written_reflection.sole.placed_ids).to match_array(theirs.where(kind: %w[photo file]).ids)
+    visit edit_workspace_memory_reflection_path(community, memory)
+    expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
+    expect(page).to have_css("[data-photo-placed-mark]")
+  end
 end
