@@ -107,10 +107,16 @@ module MemoriesHelper
     parts = indexed_parts.flat_map do |part, index, number|
       part.errors.map do |error|
         message = number ? t("workspaces.memories.form.photo_error", number: number, message: error.full_message) : error.full_message
-        { message: message, href: "##{scope}_own_resources_attributes_#{index}_#{error.attribute}" }
+        { message: message, href: "##{scope}_own_resources_attributes_#{index}_#{part_error_field(part, error.attribute)}" }
       end
     end
     own + named + parts
+  end
+
+  # A photo's date is asked for in several boxes: the one at fault.
+  def part_error_field(part, attribute)
+    fault = part.moment.errors.attribute_names.first if attribute == :taken_on
+    fault ? "moment_attributes_#{fault}" : attribute
   end
 
   # A picked person's error is a whole sentence of its own, about the person rather than a field.
