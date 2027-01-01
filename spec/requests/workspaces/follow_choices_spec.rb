@@ -5,6 +5,8 @@ require "rails_helper"
 RSpec.describe "Finding a memory to follow from", type: :request, community_members: true, taking_part: true do
   def offered = parsed_page.css("select#memory_follows_memory_id option").map { |option| option["value"] }.compact_blank.map(&:to_i)
 
+  def placing(photo) = %(<action-text-attachment sgid="#{photo.attachable_sgid}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>)
+
   def as_frame = { "Turbo-Frame" => "follow-choices" }
 
   it "offers the memories whose words match, an older one past the form's newest included" do
@@ -20,6 +22,19 @@ RSpec.describe "Finding a memory to follow from", type: :request, community_memb
     expect(response).to have_http_status(:ok)
     expect(offered).to eq([ older.id ])
     expect(parsed_page.at_css("[data-follow-status]")["data-follow-status"]).to eq(I18n.t("workspaces.follow_choices.found", count: 1))
+  end
+
+  it "names a memory whose words only place a photo by that photo", :photos do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The boathouse", community: community, author: author)
+    memory.resources.kind_written_reflection.sole.update!(words: placing(photo_described(memory, "The boathouse")))
+    sign_in(author)
+
+    get workspace_follow_choices_path(community, q: "boathouse"), headers: as_frame
+
+    expect(offered).to eq([ memory.id ])
+    expect(parsed_page.css("select#memory_follows_memory_id option").last.text).to start_with("Photo: The boathouse")
   end
 
   it "keeps the one already chosen, and never offers the memory being changed" do

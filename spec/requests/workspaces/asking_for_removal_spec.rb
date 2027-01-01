@@ -23,6 +23,19 @@ RSpec.describe "Asking for something to be removed", type: :request, community_m
     expect(MemoryResource.visible_to(member_in(community))).to include(words)
   end
 
+  it "names words that only place a photo by that photo", :photos do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The boathouse", community: community, author: author)
+    words = memory.resources.kind_written_reflection.sole
+    words.update!(words: %(<action-text-attachment sgid="#{photo_described(memory, "The boathouse").attachable_sgid}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>))
+    sign_in(member_in(community))
+
+    get new_workspace_removal_request_path(community, memory_id: memory.id)
+
+    expect(response.body).to include("The words: “The boathouse”")
+  end
+
   it "takes the request only through the allowed fields" do
     community = lakeside
     author = member_in(community, user: create(:user, first_name: "Ana", last_name: "Ruiz"))
