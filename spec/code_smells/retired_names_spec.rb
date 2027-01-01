@@ -8,7 +8,7 @@ RSpec.describe "Code smell: the app's words use its current names" do
     /\bshare a memory\b/i => "Add a memory",
     /\bmy (?:%\{app_name\}|butterflown)/i => "Your memories",
     /\breflect(?:s|ions?)?\b/i => "Add what you remember",
-    /\bmention someone\b/i => "Name someone who was there"
+    /\b(?:mention|name) someone\b/i => "Add people"
   }
 
   def strings_in(value) = value.is_a?(Hash) ? value.values.flat_map { strings_in(it) } : Array(value).flatten.grep(String)
