@@ -5,10 +5,15 @@ class MemoryResource < ApplicationRecord
     extend ActiveSupport::Concern
 
     DETAILS = %i[alt_text taken_on place].freeze
+    # What a form may send of one, a memory's or a reflection's.
+    SENT = [ :photo, :photo_id, *DETAILS, :share_details ].freeze
     # Checked on the upload's declared size before anything copies or reads it, and on the stored file.
     MAX_BYTES = 20.megabytes
     # What the form's file chooser offers; what is taken is decided by the file's contents.
     PICKER_ACCEPTS = "image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif".freeze
+
+    # Nothing filled in, as an empty slot comes back.
+    def self.unsaid?(attrs) = attrs.slice("photo", "photo_id", *DETAILS.map(&:to_s)).values.all?(&:blank?)
 
     included do
       include CleansPhotoUpload
