@@ -69,6 +69,27 @@ RSpec.describe "Tags on a photo or file from a memory's form", :photos, :word_fi
     expect(parsed_page.css("details[open] input[name$='[tag_words]']").map { |line| line["value"] }).to eq([ "Pier" ])
   end
 
+  it "counts the tags a replaced photo hands on towards what the new one holds" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    old = photo_described(memory, "The pier")
+    (1..20).each { |name| old.tag_with(name.to_s, by: author) }
+    shown = old.tag_words
+    replacing = ->(line) do
+      added = { kind: "photo", photo: fixture_file_upload("avatar.png", "image/png"), alt_text: "The pier", replaces_id: old.id, tag_words: line, tag_words_shown: shown }
+      { own_resources_attributes: { "0" => { id: old.id, _destroy: "1" }, "1" => added } }
+    end
+    sign_in(author)
+
+    too_many = Memory.find(memory.id).tap { |found| found.assign_attributes(replacing.call("#{shown}, regatta")) }.own_resources.target.find(&:new_record?)
+    expect(too_many.tap(&:valid?).errors.of_kind?(:tag_words, :too_many)).to be(true)
+    patch workspace_memory_path(community, memory), params: { memory: replacing.call("#{shown.delete_prefix("1, ")}, regatta") }
+
+    expect(response).to redirect_to(workspace_memory_path(community, memory))
+    expect(words_on(memory.resources.reload.kind_photo.sole)).to match_array([ *("2".."20"), "regatta" ])
+  end
+
   it "takes none from an author whose membership may no longer tag" do
     community = lakeside
     author = member_in(community)
