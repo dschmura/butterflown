@@ -8,13 +8,10 @@
         <% menu.with_item(data: offer.data) do %>
           <span class="flex max-w-md flex-col py-1 text-start">
             <span class="text-base font-medium text-text-heading" data-add-name><%= offer.label %></span>
-            <span class="text-sm text-text-body"><%= offer.hint %></span>
+            <% if offer.hint %><span class="text-sm text-text-body"><%= offer.hint %></span><% end %>
           </span>
         <% end %>
       <% end %>
-    <% end %>
-    <% if photos_to_choose_from? %>
-      <button type="button" class="btn-secondary btn-touch-target" data-action="memory-form#chooseOwn"><%= t("workspaces.memories.form.add.own") %></button>
     <% end %>
     <p class="text-base leading-relaxed text-text-body pointer-coarse:hidden"><%= t("workspaces.memories.form.add.drag") %></p>
   </div>
