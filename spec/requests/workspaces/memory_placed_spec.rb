@@ -228,4 +228,25 @@ RSpec.describe "What a memory's words place", :photos, type: :request, community
     get edit_workspace_memory_reflection_path(community, memory)
     expect(drawn_in_the_text_box.values.sole.text.squish).to eq("The dock")
   end
+
+  it "belongs to a memory's writing alone: a document takes none, and draws none for anyone else" do
+    community = lakeside
+    ana = member_in(community)
+    photo = photo_on(community_memory(community, ana), by: ana, alt_text: "The dock")
+    project = create(:project)
+    document = create(:resource, project:, resourceable: create(:document))
+    sign_in(project.created_by)
+
+    patch workspace_project_resource_path(project.workspace, project, document),
+          params: { resource: { title: "Notes" }, document: { body: "<p>One.</p>#{marker(photo)}" } }
+    expect(document.reload.resourceable.body.body.to_html).to eq("<p>One.</p>")
+    patch workspace_project_resource_path(project.workspace, project, document),
+          params: { resource: { title: "" }, document: { body: "<p>One.</p>#{marker(photo)}" } }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.body).not_to include("The dock")
+    document.resourceable.update!(body: marker(photo))
+    get edit_workspace_project_resource_path(project.workspace, project, document)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include("The dock")
+  end
 end

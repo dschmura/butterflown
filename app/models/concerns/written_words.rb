@@ -107,6 +107,9 @@ module WrittenWords
 
   private
 
+  # Those it may not are already gone, as the words were assigned.
+  def places_parts? = true
+
   # Found by id: several parts are read together, and only the one with files asks for its writer.
   def words_writer = User.find_by(id: words_writer_id)
 
