@@ -182,4 +182,16 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_css("[data-editor-messages-target='status']", text: "concert.webm is 1 minute long")
     expect(page).to have_no_css("[data-memory-file]")
   end
+
+  it "keeps saying why one file was refused once the video picked with it is in" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    notes = File.join(Dir.mktmpdir, "notes.txt").tap { |path| File.write(path, "Notes.") }
+
+    pick_photos notes, clip("dock.webm")
+
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+    expect(page).to have_css("[data-editor-messages-target='status']", text: "notes.txt can't be added.")
+  end
 end
