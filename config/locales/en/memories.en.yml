@@ -72,6 +72,7 @@ en:
         content_warning: "Content warning"
         place: "Where"
         taken_on: "When"
+        tag_words: "Tags"
     errors:
       models:
         memory:
@@ -162,6 +163,10 @@ en:
               too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
             taken_on:
               needs_a_year: "needs a year with the month or season"
+            tag_words:
+              format: "%{message}"
+              too_long: "A tag can be up to %{count} characters. Put a comma between tags."
+              too_many: "A photo or file can hold %{count} tags. Take some off."
             photo_original:
               not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
               must_be_uploaded: "must be uploaded with the memory"
