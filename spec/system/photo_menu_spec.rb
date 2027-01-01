@@ -219,6 +219,30 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(declined.reload).to be_unnamed
   end
 
+  it "keeps what was typed about a photo's tags when it is replaced" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with("The pier", community: community, author: author)
+    pier = photo_described(memory, "The pier")
+    %w[Boats summer].each { |name| pier.tag_with(name, by: author) }
+    sign_in_via_form(author)
+    visit edit_workspace_memory_path(community, memory)
+    find("[data-photo-face]").click
+    fill_in form_text("tags.heading"), with: "Boats, regatta"
+
+    from_the_menu_of(1, "replace")
+    click_button step_text("replace_choose")
+    expect(page).to have_no_css("#replace-photo[open]")
+    find("[data-photo-replacement]", visible: :all).set(files("sharper.jpg").sole)
+    expect(page).to have_css("[data-memory-new-photo][data-current]")
+    expect(page).to have_field(form_text("tags.heading"), with: "Boats, regatta")
+    click_button step_text("done")
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_current_path(workspace_memory_path(community, memory))
+    expect(memory.resources.kind_photo.sole.tags.map(&:name)).to contain_exactly("Boats", "regatta")
+  end
+
   it "replaces one still being added when the form can take no more, and keeps it when the new one is too big" do
     stub_const("Memory::Composing::PHOTOS_AT_A_TIME", 2)
     community = lakeside

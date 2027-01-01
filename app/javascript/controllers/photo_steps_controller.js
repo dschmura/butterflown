@@ -238,6 +238,7 @@ export default class extends Controller {
   replaced(photo, added) {
     ;["alt_text", "body", "place"].forEach((name) => { this.field(added, name).value = this.field(photo, name).value })
     copyDate(photo, added)
+    this.copyTags(photo, added)
     this.field(added, "body").closest("details").open = this.field(photo, "body").value !== ""
     this.field(added, "share_details").checked = this.field(photo, "share_details").checked
     this.placeOf(added).value = this.placeOf(photo).value
@@ -251,6 +252,16 @@ export default class extends Controller {
     this.changed()
     added.querySelector("[aria-haspopup]").focus()
     this.say(this.wordsValue.replaced)
+  }
+
+  // Its tags go to the new one as the form is saved, so their line says so already. Only whoever may tag has one.
+  copyTags(photo, added) {
+    if (!this.field(photo, "tag_words")) return
+
+    const shown = "input[name$='[tag_words_shown]']"
+    added.querySelector(shown).value = photo.querySelector(shown).value
+    this.field(added, "tag_words").value = this.field(photo, "tag_words").value
+    this.field(added, "tag_words").dispatchEvent(new Event("input", { bubbles: true }))
   }
 
   // ---------- removing ----------
