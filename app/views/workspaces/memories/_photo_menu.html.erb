@@ -2,6 +2,8 @@
 <%# What can be done with a photo. Where photos are arranged, its place among them and whether it is the cover are kept in
     its hidden fields. The script shows the menu. %>
 <% words = "workspaces.memories.form.photo_steps" %>
+<%# Where a photo goes is chosen among the others, not once it is open. %>
+<% placing = "group-data-[mode=one]/photos:hidden" %>
 <%# What the writing calls it: its own name, or until it has one a key sent with it, as for a file. %>
 <% key = p.object.place_key.presence || index %>
 <%= p.hidden_field :place_key, value: key if p.object.new_record? %>
@@ -17,12 +19,12 @@
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="size-5"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
     <% end %>
     <% if arranged %>
-      <% menu.with_item(data: { action: "photo-steps#chooseCover", photo_do: "cover" }) do %><%= t("#{words}.use_cover") %><% end %>
+      <% menu.with_item(class: placing, data: { action: "photo-steps#chooseCover", photo_do: "cover" }) do %><%= t("#{words}.use_cover") %><% end %>
     <% end %>
-    <% menu.with_item(data: { action: "part-placing#toggle", place: (p.object.new_record? ? "#{WrittenWords::NEW_PART}#{key}" : p.object.attachable_sgid) }) do %><%= t("workspaces.memories.form.placing.put") %><% end %>
+    <% menu.with_item(class: placing, data: { action: "part-placing#toggle", place: (p.object.new_record? ? "#{WrittenWords::NEW_PART}#{key}" : p.object.attachable_sgid) }) do %><%= t("workspaces.memories.form.placing.put") %><% end %>
     <% if arranged %>
       <% { first: "moveFirst", earlier: "moveEarlier", later: "moveLater" }.each do |way, action| %>
-        <% menu.with_item(data: { action: "photo-steps##{action}", photo_do: way }) do %><%= t("#{words}.move_#{way}") %><% end %>
+        <% menu.with_item(class: placing, data: { action: "photo-steps##{action}", photo_do: way }) do %><%= t("#{words}.move_#{way}") %><% end %>
       <% end %>
       <% menu.with_item(data: { action: "photo-steps#replace" }) do %><%= t("#{words}.replace") %><% end %>
     <% end %>

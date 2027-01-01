@@ -54,7 +54,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(wide.call).to eq([ false, false, false ])
   end
 
-  it "has the same menu on a photo opened larger, where one put in its place opens instead" do
+  it "only replaces or removes a photo opened larger, where one put in its place opens instead" do
     community = lakeside
     author = member_in(community)
     memory = memory_with("The pier", "The dock", "The lake", community: community, author: author)
@@ -63,16 +63,20 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     all("[data-photo-face]").first.click
     expect(page).to have_no_button(step_text("remove_one"))
     expect(page).to have_no_field(step_text("use_cover"))
+    click_button step_text("more", number: 1)
+    expect(all("[role='menuitem']").map(&:text)).to eq([ step_text("replace"), step_text("remove_one") ])
+    expect(page).to have_css("[role='menuitem']:focus", text: step_text("replace"))
     expect_aaa_in_both_themes
+    page.driver.browser.keyboard.type(:up)
+    expect(page).to have_css("[role='menuitem']:focus", text: step_text("remove_one"))
+    page.driver.browser.keyboard.type(:escape)
 
-    from_the_menu_of(1, "move_later")
-    expect(page).to have_text(step_text("position", number: 2, total: 3))
-    replace_photo(2, with: files("sharper.jpg").sole)
+    replace_photo(1, with: files("sharper.jpg").sole)
     expect(page).to have_css("[data-memory-new-photo][data-current]")
     expect(page).to have_field(form_text("alt_label"), with: "The pier")
-    expect(page).to have_button(step_text("more", number: 2), focused: true)
+    expect(page).to have_button(step_text("more", number: 1), focused: true)
     expect_aaa_in_both_themes
-    from_the_menu_of(2, "remove_one")
+    from_the_menu_of(1, "remove_one")
 
     expect(page).to have_css("[data-photo-face]", count: 2)
     expect(page).to have_button(undo_removing, focused: true)
