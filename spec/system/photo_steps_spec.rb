@@ -178,6 +178,7 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
 
     find("summary", text: form_text("own_caption"), exact_text: true).click
     fill_in form_text("own_caption_label"), with: "Where we said goodbye"
+    expect(find("[data-current]").text.index(form_text("own_caption"))).to be < find("[data-current]").text.index(form_text("about_photo"))
     expect_aaa_in_both_themes
     click_button step_text("done")
     click_button form_text("audience_line.save_only_me")
