@@ -15,8 +15,9 @@ export default class extends Controller {
     this.showRemoved()
     this.putInOrder()
     this.photos.forEach((photo, index) => this.number(photo, index + 1))
-    this.files.forEach((file) => this.showMenu(file, this.fill("more_file", { name: file.querySelector("legend").textContent.trim() })))
-    this.photos.forEach((photo) => this.writeOut(photo))
+    this.files.forEach((file) => this.showMenu(file, this.fill("more_file", { name: this.nameOf(file) })))
+    this.files.forEach((file) => { file.querySelector("[data-photo-name]").textContent = this.nameOf(file) })
+    this.media.forEach((photo) => this.writeOut(photo))
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
 
@@ -48,9 +49,9 @@ export default class extends Controller {
     if (this.mode !== "one" || event.isComposing || !event.target.matches("input[type=text]")) return
 
     event.preventDefault()
-    if (!event.target.name.endsWith("[alt_text]")) return
+    if (event.target !== this.wordsField(this.current)) return
 
-    this.current === this.photos.at(-1) ? this.done() : this.next()
+    this.current === this.media.at(-1) ? this.done() : this.next()
   }
 
   done() {
@@ -60,17 +61,17 @@ export default class extends Controller {
   }
 
   step(by) {
-    const photos = this.photos
-    this.goTo(photos.at((photos.indexOf(this.current) + by) % photos.length))
+    const media = this.media
+    this.goTo(media.at((media.indexOf(this.current) + by) % media.length))
   }
 
   goTo(photo) {
     this.setCurrent(photo)
-    photo.querySelector("input[name$='[alt_text]']").focus()
+    this.wordsField(photo).focus()
   }
 
   setCurrent(photo) {
-    this.blocks.forEach((block) => block.toggleAttribute("data-current", block === photo))
+    this.everything.forEach((block) => block.toggleAttribute("data-current", block === photo))
     if (photo) photo.querySelector("[data-photo-details]").open = true
     this.arrange()
   }
@@ -279,7 +280,7 @@ export default class extends Controller {
     this.leaveOneCover(photo)
     this.dispatch("removed")
     this.changed()
-    const back = this.isFile(photo) ? photo.querySelector("[aria-haspopup]") : this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")
+    const back = this.mode === "list" ? this.wordsField(photo) : photo.querySelector("[data-photo-open]")
     back.focus()
     this.say(this.wordsValue.put_back)
   }
@@ -338,27 +339,28 @@ export default class extends Controller {
   show(mode) {
     this.listTarget.dataset.mode = mode
     this.steppingTarget.hidden = this.finishTarget.hidden = mode !== "one"
-    this.severalTargets.forEach((button) => { button.hidden = this.photos.length < 2 })
+    this.severalTargets.forEach((button) => { button.hidden = this.media.length < 2 })
     this.leadOn()
     this.offerDescribing(mode)
     if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
-    if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.photos.indexOf(this.current) + 1, total: this.photos.length })
+    if (mode === "one") this.positionTarget.textContent = this.fill("position", { number: this.media.indexOf(this.current) + 1, total: this.media.length })
     if (mode !== "grid") return
 
     this.photos.forEach((photo, index) => this.caption(photo, index + 1))
+    this.files.forEach((file) => this.captionFile(file))
   }
 
   // The main button goes to the next photo until there is none. At either end a step goes grey, not away, so that
   // pressing Next twice never lands on Previous; Done stands apart from both.
   leadOn() {
-    const last = this.current === this.photos.at(-1)
+    const last = this.current === this.media.at(-1)
     for (const [button, main] of [[this.nextTarget, !last], [this.doneTarget, last]]) {
       button.classList.toggle("btn-primary", main)
       button.classList.toggle("btn-secondary", !main)
     }
-    this.previousTarget.disabled = this.current === this.photos[0]
+    this.previousTarget.disabled = this.current === this.media[0]
     this.nextTarget.disabled = last
-    this.doneTarget.classList.toggle("ms-auto", this.photos.length > 1)
+    this.doneTarget.classList.toggle("ms-auto", this.media.length > 1)
   }
 
   // One alone is as quickly opened by pressing it.
@@ -375,6 +377,14 @@ export default class extends Controller {
     photo.querySelector("[data-photo-needs-words]").hidden = Boolean(description)
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
       description ? this.fill("change", { number, description }) : this.fill("describe_photo", { number }))
+  }
+
+  // A caption can wait, so a file goes by its name until it has one.
+  captionFile(file) {
+    const [name, words] = [this.nameOf(file), this.wordsField(file).value.trim()]
+    file.querySelector("[data-photo-words]").textContent = words || name
+    file.querySelector("[data-photo-meta]").textContent = this.detailsOf(file)
+    file.querySelector("[data-photo-open]").setAttribute("aria-label", this.fill("open_file", { name: words ? `${name}: ${words}` : name }))
   }
 
   detailsOf(photo) {
@@ -399,8 +409,7 @@ export default class extends Controller {
   }
 
   written({ target }) {
-    const photo = target.closest("[data-memory-photo], [data-memory-new-photo]")
-    if (photo) this.writeOut(photo)
+    this.writeOut(target.closest("fieldset[data-memory-photo], fieldset[data-memory-new-photo], fieldset[data-memory-file]"))
   }
 
   writeOut(photo) {
@@ -410,7 +419,7 @@ export default class extends Controller {
 
   // What others will read under it: the words for this memory or else its own, then when and where if they are shown.
   showAsSeen(photo) {
-    const words = ["body", "alt_text"].map((name) => this.field(photo, name).value.trim()).find(Boolean)
+    const words = [this.field(photo, "body"), this.wordsField(photo)].map((field) => field?.value.trim()).find(Boolean)
     photo.querySelector("[data-photo-seen-words]").textContent = words ?? ""
     photo.querySelector("[data-photo-seen-details]").textContent = this.field(photo, "share_details").checked ? this.detailsOf(photo) : ""
   }
@@ -429,8 +438,22 @@ export default class extends Controller {
     return [...this.blocks, ...this.files]
   }
 
+  // What is staying, in the order it is stepped through.
+  get media() {
+    return [...this.photos, ...this.files.filter((file) => !this.leaving(file))]
+  }
+
   isFile(block) {
     return "memoryFile" in block.dataset
+  }
+
+  nameOf(file) {
+    return file.querySelector("legend").textContent.trim()
+  }
+
+  // A photo's description or a file's caption.
+  wordsField(block) {
+    return block.querySelector("input[name$='[alt_text]'], [data-file-caption]")
   }
 
   // The empty place offered without script isn't one.
@@ -440,11 +463,11 @@ export default class extends Controller {
 
   // The server sent one back: every block shows, so the summary's links lead to what each needs.
   get refused() {
-    return this.photos.some((photo) => "photoRefused" in photo.dataset || ("photoLost" in photo.dataset && photo.querySelector("input[type=file]").files.length === 0))
+    return this.media.some((photo) => "photoRefused" in photo.dataset || ("photoLost" in photo.dataset && photo.querySelector("input[type=file]").files.length === 0))
   }
 
   get current() {
-    return this.photos.find((photo) => photo.hasAttribute("data-current"))
+    return this.media.find((photo) => photo.hasAttribute("data-current"))
   }
 
   get mode() {

@@ -10,7 +10,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     sign_in_via_form(ana)
 
     visit edit_workspace_memory_path(community, memory)
-    expect(page).to have_field(form_text("caption_label"), with: "Page 1")
+    expect(page).to have_css("[data-photo-words]", text: "Page 1")
     expect_aaa_in_both_themes
     from_the_menu_on(first("[data-memory-file] legend").text, step_text("remove_one"))
     click_button form_text("audience_line.save_changes")
@@ -37,11 +37,44 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
     expect_aaa_in_both_themes
     click_button undo_removing
-    expect(page).to have_button(step_text("more_file", name: names.last), focused: true)
+    expect(page).to have_button(step_text("open_file", name: "#{names.last}: Page 2"), focused: true)
     click_button form_text("audience_line.save_changes")
 
     expect(page).to have_current_path(workspace_memory_path(community, memory))
     expect(memory.resources.kind_file.sole.word_file_descriptions.values.sole[:caption]).to eq("Page 2")
+  end
+
+  it "opens a file larger to caption it, after the photos, and goes back to them all with Done" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pick_photos jpeg_tempfile, clip("dock.webm")
+    expect(page).to have_text(form_text("photos_picked.files_added_one"), wait: 10)
+    expect(page).to have_css("[data-memory-file] [data-photo-words]", text: "dock.webm")
+    expect_aaa_in_both_themes
+
+    click_button step_text("describe_photo", number: 1)
+    click_button step_text("next")
+    expect(page).to have_text(step_text("position", number: 2, total: 2))
+    expect(page).to have_field(form_text("caption_label"), focused: true)
+    expect(page).to have_css("[data-photo-name]", text: "dock.webm")
+    expect(page).to have_no_button(form_text("audience_line.save_only_me"))
+    expect_aaa_in_both_themes
+    with_viewport(390, 844) do
+      click_button step_text("previous")
+      click_button step_text("next")
+      expect(page).to have_css("[data-photo-name]", text: "dock.webm")
+      expect(page.evaluate_script("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    end
+    fill_in form_text("caption_label"), with: "The last race"
+    expect(page).to have_css("[data-photo-seen-words]", text: "The last race")
+    find("[data-file-caption]").send_keys(:enter)
+
+    expect(page).to have_css("[data-memory-file] [data-photo-words]", text: "The last race")
+    expect(page).to have_button(step_text("open_file", name: "dock.webm: The last race"), focused: true)
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(Memory.sole.resources.kind_file.sole.word_file_descriptions.values.sole[:caption]).to eq("The last race")
   end
 
   it "asks when and where of a file, and shows them to others only if its author says so" do
@@ -51,14 +84,16 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     sign_in_via_form(ana)
     visit edit_workspace_memory_path(community, memory)
 
+    open_the_file(find("[data-memory-file] legend").text)
     file = find("[data-memory-file]")
-    file.find("summary", text: step_text("when_and_where")).click
     file.fill_in form_text("when.year"), with: "1998"
     file.select "May", from: form_text("when.part")
     file.fill_in form_text("place_label"), with: "The pond"
     file.check form_text("share_details_label")
     expect(file).to have_no_text(form_text("own_caption"))
     expect_aaa_in_both_themes
+    click_button step_text("done")
+    expect(page).to have_css("[data-memory-file] [data-photo-meta]", text: "May 1998 · The pond")
     click_button form_text("audience_line.save_changes")
 
     expect(page).to have_css("[data-file-when-where]", text: "May 1998 · The pond")
@@ -103,7 +138,8 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     photo_on(memory, by: ana, alt_text: "The pier")
     sign_in_via_form(ana)
     visit edit_workspace_memory_path(community, memory)
-    find("[data-file-caption]").send_keys(" of 2", :enter)
+    open_the_file(find("[data-memory-file] legend").text)
+    fill_in(form_text("caption_label"), with: "Page 1 of 2").send_keys(:enter)
     click_button step_text("change", number: 1, description: "The pier")
     find("[data-current]").fill_in form_text("place_label"), with: "a" * 201
     click_button step_text("done")
@@ -304,6 +340,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
       window.letAnUploadGo = () => held.shift()()
     JS
     pick_photos(*Array.new(2) { Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s })
+    first("[data-memory-file] [data-photo-open]").click
     first("[data-file-caption]").send_keys("The letter")
 
     page.execute_script("window.letAnUploadGo()")
