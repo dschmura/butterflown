@@ -1,8 +1,11 @@
-<div data-memory-add-target="menu" hidden>
-  <%= render UI::DropdownMenuComponent.new(id: "memory-add", trigger_class: "btn-secondary btn-touch-target") do |menu| %>
-    <% menu.with_trigger do %><%= icon :plus, size: :sm, class: "me-2 shrink-0" %><%= t("workspaces.memories.form.add.button") %><% end %>
+<%# A template, since script draws the toolbar it goes into, before the button for a link. %>
+<template data-memory-add-target="source">
+<div class="group/add font-sans" style="anchor-name: --memory-add-name" data-memory-add-target="menu">
+  <%= render UI::DropdownMenuComponent.new(id: "memory-add", aria_label: t("workspaces.memories.form.add.button"),
+        trigger_class: "lexxy-editor__toolbar-button [&_svg]:fill-none! aria-expanded:bg-surface-raised") do |menu| %>
+    <% menu.with_trigger do %><%= icon :photo %><% end %>
     <% memory_adds(Current.workspace).each do |offer| %>
-      <% menu.with_item(data: offer.data) do %>
+      <% menu.with_item(class: "w-full! px-3! hover:bg-surface-sunken! focus-visible:bg-surface-sunken!", data: offer.data) do %>
         <span class="flex max-w-md flex-col py-1 text-start">
           <span class="text-base font-medium text-text-heading" data-add-name><%= offer.label %></span>
           <% if offer.hint %><span class="text-sm text-text-body"><%= offer.hint %></span><% end %>
@@ -10,4 +13,8 @@
       <% end %>
     <% end %>
   <% end %>
+  <%= tag.span t("workspaces.memories.form.add.button"), aria: { hidden: true }, style: "position-anchor: --memory-add-name",
+        data: { controller: "floating", action: "keydown.esc@window->floating#dismiss mouseout@window->floating#clearDismissed focusout@window->floating#clearDismissed" },
+        class: [ UI::TooltipComponent.bubble_classes(side: :bottom_right), "group-has-[button:hover]/add:opacity-100 group-has-[button:focus-visible]/add:opacity-100 group-has-[[aria-expanded=true]]/add:opacity-0! data-dismissed:opacity-0!" ] %>
 </div>
+</template>

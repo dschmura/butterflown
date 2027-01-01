@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# One button under the writing adds photos, video, sound, a PDF or a link. See /docs/developer/screens.
+# One button in the writing's toolbar adds photos, video, sound, a PDF or a link. See /docs/developer/screens.
 RSpec.describe "Adding things to a memory", :photos, type: :system, community_members: true, taking_part: true, word_files: true do
   def writing(community = lakeside)
     author = member_in(community)
@@ -46,7 +46,36 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     expect_aaa_in_both_themes
     find(":focus").send_keys(:escape)
     expect(page).to have_no_css("[role='menuitem']")
-    expect(focused_text).to eq(form_text("add.button"))
+    expect(page).to have_button(form_text("add.button"), focused: true)
+  end
+
+  it "stands before the link in the toolbar at any width, and says its name to a pointer and to the keyboard" do
+    writing
+    add = find_button(form_text("add.button"))
+    name = ->(opacity) { have_css("span[aria-hidden]", text: form_text("add.button"), style: { "opacity" => opacity }, visible: :all) }
+
+    expect(page).to name.call("0")
+    add.hover
+    expect(page).to name.call("1")
+    find("body").send_keys(:escape)
+    expect(page).to name.call("0")
+    find("h1").hover
+    with_viewport(390, 844) do
+      # Both at once, and until they hold: the toolbar is drawn again as the window narrows.
+      expect(page).to have_css("lexxy-toolbar button[name='link']") { |button|
+        plus, link = button.evaluate_script("[this.closest('lexxy-toolbar').querySelector('[data-memory-add-target=menu] button'), this].map((one) => one.getBoundingClientRect().toJSON())")
+        plus.values_at("top", "width", "height") == link.values_at("top", "width", "height") && (link["left"] - plus["right"]).between?(0, 8)
+      }
+      expect_aaa_in_both_themes
+    end
+    find("lexxy-editor [contenteditable]").click
+    cdp_press("shift+Tab")
+    cdp_press("ArrowRight") until add.matches_css?(":focus", wait: 0)
+    expect(page).to name.call("1")
+    cdp_press("ArrowDown")
+    expect(page).to have_css("[role='menuitem']:focus", text: form_text("add.photos"))
+    cdp_press("ArrowRight")
+    expect(page).to have_css("[role='menuitem']:focus", text: form_text("add.photos"))
   end
 
   it "leaves the photos out of view until there is one, and the writing's own file buttons out altogether" do
@@ -182,7 +211,7 @@ RSpec.describe "Adding things to a memory", :photos, type: :system, community_me
     find_field(form_text("add.link_label")).send_keys("club.example", :escape)
 
     expect(page).to have_no_field(form_text("add.link_label"))
-    expect(focused_text).to eq(form_text("add.button"))
+    expect(page).to have_button(form_text("add.button"), focused: true)
     expect(page).to have_no_css("lexxy-editor a")
   end
 
