@@ -1,17 +1,18 @@
-<%# locals: (f:, moment:) -%>
+<%# locals: (f:, moment:, heading:, described_by: nil) -%>
 <%# When it happened, from roughly to exactly: whoever knows only the year stops there. CSS alone shows the day beside a
-    month, and "Around then" once there is a year, so both work without script. -%>
+    month, and "Around then" once there is a year, so both work without script. Script reads what they say in the words they carry. -%>
+<% error_id, hint_id = %w[error hint].map { |name| f.field_id(:moment, name) } %>
 <% faults = moment.errors.map { |error| [ error.attribute, error.full_message ] } %>
-<% described = ->(name) { faults.any? { |attribute, _| attribute == name } ? "memory-when-error" : nil } %>
+<% described = ->(name) { faults.any? { |attribute, _| attribute == name } ? error_id : nil } %>
 <% label = "mb-1 text-sm font-normal text-text-body" %>
 <%= f.fields_for :moment, moment do |m| %>
-  <fieldset class="group/when">
-    <legend class="text-base leading-none font-medium text-text-heading"><%= t("workspaces.memories.form.when.heading") %></legend>
+  <%= tag.fieldset class: "group/when", data: { moment: t("memories.moment").merge(day: t("date.formats").fetch(:long)) } do %>
+    <legend class="text-base leading-none font-medium text-text-heading"><%= heading %></legend>
     <div class="mt-2 flex flex-wrap gap-2">
       <div class="w-18 shrink-0">
         <%= render UI::LabelComponent.new(t("workspaces.memories.form.when.year"), for: m.field_id(:year), class: label) %>
         <%= render UI::InputComponent.new(id: m.field_id(:year), name: m.field_name(:year), value: moment.year, inputmode: "numeric", maxlength: 4, placeholder: " ",
-              autocomplete: "off", invalid: described.(:year).present?, describedby: [ described.(:year), "memory-when-hint" ].compact.join(" "), data: { year: "", form_draft_content: "" }) %>
+              autocomplete: "off", invalid: described.(:year).present?, describedby: [ described.(:year), described_by, hint_id ].compact.join(" "), data: { year: "", form_draft_content: "" }) %>
       </div>
       <div class="min-w-28 flex-1">
         <%= render UI::LabelComponent.new(t("workspaces.memories.form.when.part"), for: m.field_id(:part), class: label) %>
@@ -25,13 +26,13 @@
       </div>
     </div>
     <% if faults.any? %>
-      <p id="memory-when-error" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= faults.map(&:last).to_sentence %></p>
+      <p id="<%= error_id %>" class="mt-2 <%= UI::FormFieldComponent::ERROR_CLASSES %>"><%= faults.map(&:last).to_sentence %></p>
     <% end %>
     <div class="flex min-h-input items-center">
-      <p id="memory-when-hint" class="text-base text-text-muted group-has-[[data-year]:not(:placeholder-shown)]/when:hidden"><%= t("workspaces.memories.form.when.hint") %></p>
+      <p id="<%= hint_id %>" class="text-base text-text-muted group-has-[[data-year]:not(:placeholder-shown)]/when:hidden"><%= t("workspaces.memories.form.when.hint") %></p>
       <div class="hidden group-has-[[data-year]:not(:placeholder-shown)]/when:block group-has-[[data-month]:checked]/when:group-has-[[data-day]:not(:placeholder-shown)]/when:hidden!">
         <%= m.checkbox :around, label: t("workspaces.memories.form.when.around") %>
       </div>
     </div>
-  </fieldset>
+  <% end %>
 <% end %>
