@@ -48,6 +48,23 @@ RSpec.describe Memory::Feed, :photos, community_members: true, taking_part: true
     expect(entry.photo.alt_text).to eq("A pier")
   end
 
+  it "shows no words when they only place a photo, which it finds out without looking one up, and keeps their warning" do
+    community = lakeside
+    author = member_in(community)
+    memory = shared_memory(author, community)
+    photo = photo_on(memory, by: author)
+    marker = %(<action-text-attachment sgid="#{photo.attachable_sgid}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>)
+    words = memory.resources.find(&:kind_written_reflection?)
+    words.update!(words: marker, content_warning: "Grief")
+
+    entry = entry_for(memory, member_in(community))
+
+    expect(entry).to have_attributes(words: nil, photo: photo, warning: "Grief")
+    written = MemoryResource.find(words.id)
+    written.words.body
+    expect(count_queries_touching("memory_resources") { written.body }).to eq(0)
+  end
+
   it "counts only the reflections and comments the viewer may see" do
     community = lakeside
     author = member_in(community)
