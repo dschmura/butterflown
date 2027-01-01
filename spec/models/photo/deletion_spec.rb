@@ -117,6 +117,23 @@ RSpec.describe Photo, "deleted for good", :photos, type: :model, community_membe
     expect(Photo.find(photo.id).delete_for_good).to be(true)
   end
 
+  it "stays while the writing beside it only places it, and goes once there are words or another photo" do
+    community = lakeside
+    me = member_in(community)
+    memory = community_memory(community, me)
+    part = photo_on(memory, by: me)
+    story = memory.resources.reload.find(&:kind_written_reflection?)
+    placed = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: part.attachable_sgid, "content-type": WrittenWords::MARKER)
+    story.update!(words: placed)
+
+    expect(refused(Photo.find(part.photo_id))).to eq(:all_there_is_in_a_memory)
+
+    another = photo_on(memory, by: me)
+    expect(Photo.find(another.photo_id).delete_for_good).to be(true)
+    story.update!(words: "<p>One.</p>#{placed}")
+    expect(Photo.find(part.photo_id).delete_for_good).to be(true)
+  end
+
   it "comes off none of its memories when one of them can't change" do
     community = lakeside
     me = member_in(community)

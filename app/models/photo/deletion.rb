@@ -31,9 +31,14 @@ class Photo < ApplicationRecord
     # A memory keeps something of its author's until they delete it, as its form asks.
     def all_its_author_has?(part)
       memory = part.memory
-      memory.author_id == owner_id && !memory.discarded? &&
-        MemoryResource.where(memory: memory, contributor_id: owner_id).where("photo_id IS NULL OR photo_id <> ?", id).none?
+      return false if memory.author_id != owner_id || memory.discarded?
+
+      others = MemoryResource.where(memory: memory, contributor_id: owner_id).where("photo_id IS NULL OR photo_id <> ?", id)
+      others.where.not(kind: "written_reflection").none? && others.kind_written_reflection.none? { |writing| stands_alone?(writing) }
     end
+
+    # Writing that only places photos and files is empty without them.
+    def stands_alone?(writing) = writing.plain_words.present? || writing.word_file_kinds.any?
 
     # What is still open about it is settled first, as when a memory is purged. Read on its own, so its files go with it.
     def take_off(part)
