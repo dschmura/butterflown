@@ -88,8 +88,11 @@ export default class extends Controller {
     const others = files.filter((file) => !photos.includes(file))
     this.say([])
     if (others.length > 0) this.dispatch("files", { detail: { files: others } })
-    if (photos.length === 0) return
+    if (photos.length > 0) this.takePhotos(photos)
+    if (this.element.querySelector("[data-file-adding]:not([hidden])")) this.countFiles()
+  }
 
+  takePhotos(photos) {
     const tooBig = photos.filter((file) => file.size >= this.maxBytesValue)
     const leftOut = photos.filter((file) => !tooBig.includes(file)).filter((file) => !this.take(file))
     const added = photos.length - tooBig.length - leftOut.length
@@ -106,10 +109,15 @@ export default class extends Controller {
     if (error) return
 
     this.filesAdded += 1
+    this.countFiles()
+  }
+
+  // Blank until one is in, so its buttons don't move under a finger as it is counted.
+  countFiles() {
     const line = this.pickedTarget.querySelector("[data-files-added]") ?? this.pickedTarget.appendChild(document.createElement("p"))
     line.dataset.filesAdded = ""
     line.ariaHidden = "true"
-    line.textContent = this.counted("files_added", this.filesAdded)
+    line.textContent = this.filesAdded > 0 ? this.counted("files_added", this.filesAdded) : "\u00A0"
   }
 
   fileTakenOff({ target }) {
