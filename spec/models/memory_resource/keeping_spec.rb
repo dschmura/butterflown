@@ -110,6 +110,27 @@ RSpec.describe MemoryResource, "kept as its writer's own memory", type: :model, 
       expect(kept.resources.kind_file.map { |part| part.word_file_descriptions.values.sole[:caption] }).to eq(%w[Page Page])
     end
 
+    it "keeps each photo and file in its place in the writing, one that failed excepted" do
+      community = lakeside
+      writer = member_in(community)
+      memory = community_memory(community, member_in(community))
+      reflection = memory.add_reflection(by: writer, body: "Before")
+      photo = photo_on(memory, by: writer, alt_text: "The pit band")
+      letter, lost = Array.new(2) { uploaded_into(community, by: writer) }
+      file, failed = [ letter, lost ].map { |upload| memory.resources.create!(contributor: writer, **file_part(upload)) }
+      finish_preparing(letter)
+      lost.update_columns(state: "failed")
+      markers = [ file, failed, photo ].map { |part| %(<action-text-attachment sgid="#{part.attachable_sgid}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>) }
+      reflection.update!(words: "<p>Before.</p>#{markers.join("<p>Then.</p>")}<p>After.</p>")
+      memory.discard!
+
+      kept = keep(reflection: MemoryResource.find(reflection.id))
+
+      written = kept.resources.kind_written_reflection.sole
+      expect(written.placed_ids).to eq([ kept.resources.kind_file.sole.id, kept.resources.kind_photo.sole.id ])
+      expect(written.body.squish).to eq("Before. Then. Then. After.")
+    end
+
     it "leaves behind the original's text, mentions, tags and comments" do
       community = create(:workspace, max_members: 30)
       author = member_in(community)
