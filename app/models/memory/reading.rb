@@ -70,9 +70,9 @@ class Memory
       memory.author_was_there ? [ memory.credit, *others ] : others
     end
 
-    # The tags on the memory, one of its reflections or one of its photos, by name, read once for the page.
+    # The tags on the memory, one of its reflections, photos or files, by name, read once for the page.
     def tags_on(record)
-      @tags_on ||= Tagging.visible_to(@viewer).where(taggable: [ memory, *resources.select { |part| part.reflection? || part.kind_photo? } ])
+      @tags_on ||= Tagging.visible_to(@viewer).where(taggable: [ memory, *resources.select { |part| part.reflection? || part.kind_photo? || part.kind_file? } ])
         .includes(:tag).to_a
         .group_by { |tagging| [ tagging.taggable_type, tagging.taggable_id ] }
       @tags_on.fetch([ record.class.name, record.id ], []).map(&:tag).sort_by(&:normalized_name)

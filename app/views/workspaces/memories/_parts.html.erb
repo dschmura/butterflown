@@ -6,6 +6,13 @@
 <% in_words = [ *photos, *files ].index_by(&:id).values_at(*words.flat_map(&:placed_ids)).compact %>
 <% cover, rest = (photos - in_words).sort_by(&:place_in_order).partition(&:cover?).then { |chosen, unchosen| [ chosen.first, unchosen ] } %>
 <% in_viewer = [ cover, *(in_words & photos), *rest ].compact %>
+<% drawn_files = {} %>
+<% files.each do |file| %>
+  <% drawn_files[file.id] = capture do %>
+    <%= render "workspaces/memories/resource", resource: file, named: reading.named_on(file), viewer: viewer, warned_above: warned_above %>
+    <%= render "workspaces/memories/part_tags", part: file, reading: reading, workspace: reading.memory.workspace %>
+  <% end %>
+<% end %>
 <% placed = {} %>
 <% in_words.each do |part| %>
   <% placed[part.id] = capture do %>
@@ -13,7 +20,7 @@
       <%= render "workspaces/memories/photo_button", photo: part, number: in_viewer.index(part) + 1, total: photos.size, wide: true %>
       <%= render "workspaces/memories/photo_caption", photo: part %>
     <% else %>
-      <%= render "workspaces/memories/resource", resource: part, named: reading.named_on(part), viewer: viewer, warned_above: warned_above %>
+      <%= drawn_files[part.id] %>
     <% end %>
   <% end %>
 <% end %>
@@ -39,7 +46,7 @@
   <%= written %>
 <% end %>
 <% (files - in_words).each do |file| %>
-  <%= render "workspaces/memories/resource", resource: file, named: reading.named_on(file), viewer: viewer, warned_above: warned_above %>
+  <div><%= drawn_files[file.id] %></div>
 <% end %>
 <% covered.each do |photo| %>
   <div>
