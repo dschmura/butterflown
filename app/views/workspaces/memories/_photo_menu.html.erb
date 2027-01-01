@@ -7,7 +7,12 @@
 <%# What the writing calls it: its own name, or until it has one a key sent with it, as for a file. %>
 <% key = p.object.place_key.presence || index %>
 <%= p.hidden_field :place_key, value: key if p.object.new_record? %>
-<%= p.hidden_field :framing, data: { photo_framing: "" } if p.object.kind_photo? %>
+<% if p.object.kind_photo? %>
+  <%# The whole photo is for framing it again. What the server drew may be older, after a refused save. One refused may be someone else's. %>
+  <% theirs = p.object.owned_photo if p.object.errors[:photo].none? %>
+  <%= p.hidden_field :framing, data: { photo_framing: "", drawn: (p.object.new_record? ? theirs&.framing : p.object.framing_was),
+        whole: (photo_path(theirs, size: "small", whole: true) if theirs) } %>
+<% end %>
 <% if arranged %>
   <%= p.hidden_field :position, data: { photo_place: "" } %>
   <%= p.hidden_field :cover, value: (p.object.cover? ? "1" : "0"), data: { photo_cover: "" } %>
