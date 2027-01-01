@@ -1,5 +1,4 @@
-<div class="group/add flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg outline-2 outline-offset-4 outline-transparent data-dragging:outline-dashed data-dragging:outline-interactive"
-     data-memory-add-target="menu" data-memory-form-target="dropPlace" hidden>
+<div data-memory-add-target="menu" hidden>
   <%= render UI::DropdownMenuComponent.new(id: "memory-add", trigger_class: "btn-secondary btn-touch-target") do |menu| %>
     <% menu.with_trigger do %><%= icon :plus, size: :sm, class: "me-2 shrink-0" %><%= t("workspaces.memories.form.add.button") %><% end %>
     <% memory_adds(Current.workspace).each do |offer| %>
@@ -11,5 +10,4 @@
       <% end %>
     <% end %>
   <% end %>
-  <p class="text-base leading-relaxed text-text-body pointer-coarse:hidden"><%= t("workspaces.memories.form.add.drag") %></p>
 </div>
