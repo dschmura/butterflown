@@ -130,6 +130,25 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     expect(top.call).to eq(added)
   end
 
+  it "keeps the page as long as it is when a file has been added, among the thumbnails or open" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    page.execute_script("Object.assign(XMLHttpRequest.prototype, { send() {} })")
+    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
+    length_as_it_is_added = -> {
+      adding = find("[data-file-adding]")
+      [ false, true ].map { |gone| adding.evaluate_script("(this.hidden = #{gone}, document.documentElement.scrollHeight)") }.tap { adding.execute_script("this.hidden = false") }
+    }
+
+    expect(find("[data-file-adding] [data-adding-words]").text).to eq(form_text("file_adding_short"))
+    expect(length_as_it_is_added.call.uniq.size).to eq(1)
+    find("[data-memory-file] [data-photo-open]").click
+    expect(page).to have_field(form_text("caption_label"))
+
+    expect(length_as_it_is_added.call.uniq.size).to eq(1)
+  end
+
   it "never sends the memory when Enter is pressed in a file's caption, or in a photo's boxes while all are shown" do
     community = lakeside
     ana = member_in(community)
