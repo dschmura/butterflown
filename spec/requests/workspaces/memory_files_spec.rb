@@ -28,6 +28,21 @@ RSpec.describe "A memory's files", :photos, type: :request, community_members: t
     expect(order_on_page("main img[alt='The dock at dusk']", "[data-memory-words] p", shown)).to eq([ 0, 1, 2 ])
   end
 
+  it "shows when and where under a file to whoever added it, and to others once they are shared" do
+    community = lakeside
+    ana = member_in(community)
+    dock, pier = Array.new(2) { uploaded_into(community, by: ana) }
+    memory = memory_holding(community, ana, file_part(dock).merge(taken_on: "1998-05", place: "The pond"), file_part(pier).merge(taken_on: "1999-21~", share_details: true))
+    shown = lambda do |viewer|
+      sign_in(viewer)
+      get workspace_memory_path(community, memory)
+      parsed_page.css("[data-file-when-where]").map(&:text)
+    end
+
+    expect(shown.call(ana)).to eq([ "May 1998 · The pond", "Around spring 1999" ])
+    expect(shown.call(member_in(community))).to eq([ "Around spring 1999" ])
+  end
+
   it "shows a file with the reflection it came with" do
     community = lakeside
     ben = member_in(community)
