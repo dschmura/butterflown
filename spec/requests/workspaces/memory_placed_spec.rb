@@ -63,7 +63,7 @@ RSpec.describe "What a memory's words place", :photos, type: :request, community
 
     body = read_by(member_in(community), memory)
 
-    expect(body.text.squish.scan("The letter home.").size).to eq(1)
+    expect(body.css("figcaption").map { |caption| caption.text.squish }).to eq([ "The letter home." ])
     expect(body.at_css("ol").css("li").map(&:text)).to eq([ "One.", "Two.", "Three." ])
     expect(body.text.squish).to match(/Three\. .*The letter home\..* Four\./)
   end

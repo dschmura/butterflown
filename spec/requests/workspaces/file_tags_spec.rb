@@ -24,4 +24,23 @@ RSpec.describe "Tags on a file", :word_files, type: :request, community_members:
     expect(headings.last).to include("2")
     expect(letter.tags.map(&:name)).to eq([ "Letters" ])
   end
+
+  it "shows its tags under it on the memory, with Tags for it, in the writing or after it" do
+    community = lakeside
+    author = member_in(community)
+    memory = memory_with_files(community, author, "The letter", "The reply")
+    files = memory.resources.order(:id).to_a
+    files.each { |file| file.tag_with("Letters", by: author) }
+    marker = %(<action-text-attachment sgid="#{files.first.attachable_sgid}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>)
+    memory.resources.create!(contributor: author, kind: "written_reflection", words: "<p>They wrote.</p>#{marker}")
+    sign_in(author)
+
+    get workspace_memory_path(community, memory)
+
+    [ "The letter", "The reply" ].zip(files) do |caption, file|
+      lists = parsed_page.css("[data-memory-tags][aria-label='#{I18n.t('workspaces.memories.tag_list.on_file', description: caption)}']")
+      expect(lists.map { |list| list.at_css("a").text.squish }).to eq([ "Letters #{I18n.t('workspaces.memories.tag_list.leads_to')}" ])
+      expect(parsed_page.css("[data-actions='file-#{file.id}'] a").map { |link| link["href"] }).to eq([ workspace_memory_tags_path(community, memory, part: file.id) ])
+    end
+  end
 end
