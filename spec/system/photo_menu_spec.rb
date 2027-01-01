@@ -120,6 +120,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(page).to have_button(step_text("more", number: 1), focused: true)
     expect(page).to have_css("[data-cover] img[src^='blob:']")
     expect(photos_on_the_form).to eq([ "The pier", "The pier", "The dock", "The lake" ])
+    expect(page).to have_css("[data-memory-new-photo] details[data-photo-own-caption][open]", visible: :all)
     expect_aaa_in_both_themes
     click_button undo_removing
     expect(page).to have_no_css("img[src^='blob:']")

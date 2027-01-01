@@ -220,6 +220,7 @@ export default class extends Controller {
 
   replaced(photo, added) {
     ;["alt_text", "body", "taken_on", "place"].forEach((name) => { this.field(added, name).value = this.field(photo, name).value })
+    this.field(added, "body").closest("details").open = this.field(photo, "body").value !== ""
     this.field(added, "share_details").checked = this.field(photo, "share_details").checked
     this.placeOf(added).value = this.placeOf(photo).value
     this.coverOf(added).value = this.coverOf(photo).value

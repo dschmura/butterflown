@@ -158,7 +158,6 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
   it "asks whether to show when and where only once there is one to show" do
     new_form_with(2)
     click_button step_text("describe_photo", number: 1)
-    expect(page).to have_field(form_text("caption_label"))
     expect(page).to have_no_field(form_text("share_details_label"))
 
     fill_in form_text("taken_on_label"), with: "Winter 1987"
@@ -170,12 +169,32 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_no_field(form_text("share_details_label"))
   end
 
+  it "offers a caption for this memory alone, folded away until there is one" do
+    new_form_with(2)
+    click_button step_text("describe_photo", number: 1)
+    description.send_keys("The dock")
+    expect(page).to have_no_field(form_text("own_caption_label"))
+
+    find("summary", text: form_text("own_caption"), exact_text: true).click
+    fill_in form_text("own_caption_label"), with: "Where we said goodbye"
+    expect_aaa_in_both_themes
+    click_button step_text("done")
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    expect(saved_photos.map(&:body)).to contain_exactly("Where we said goodbye", be_blank)
+    visit edit_workspace_memory_path(Memory.sole.workspace, Memory.sole)
+    click_button step_text("change", number: 1, description: "The dock")
+    expect(page).to have_field(form_text("own_caption_label"), with: "Where we said goodbye")
+  end
+
   it "never sends the memory when Enter is pressed in an open photo's other boxes" do
     new_form_with(2)
     choose_audience "only_me"
     click_button step_text("describe_photo", number: 1)
+    find("summary", text: form_text("own_caption"), exact_text: true).click
 
-    %w[caption_label taken_on_label place_label].each { |label| find("[data-current]").find_field(form_text(label)).send_keys("1987", :enter) }
+    %w[own_caption_label taken_on_label place_label].each { |label| find("[data-current]").find_field(form_text(label)).send_keys("1987", :enter) }
 
     expect(page).to have_text(step_text("position", number: 1, total: 2))
     expect(page).to have_field(form_text("place_label"), with: "1987", focused: true)
