@@ -189,6 +189,28 @@ RSpec.describe "Dating and describing several photos", :photos, type: :system, c
     expect(page).to have_field(form_text("own_caption_label"), with: "Where we said goodbye")
   end
 
+  def as_seen = find("[data-current] [data-photo-as-seen]", visible: :all).text
+
+  it "shows under an open photo what others will read there, as it is written" do
+    new_form_with(2)
+    click_button step_text("describe_photo", number: 1)
+    expect(as_seen).to eq("")
+
+    description.send_keys("The dock")
+    fill_in form_text("taken_on_label"), with: "Winter 1987"
+    find("[data-current]").fill_in form_text("place_label"), with: "The pond"
+    expect(as_seen).to eq("The dock")
+    check form_text("share_details_label")
+    expect(as_seen).to eq("The dock\nWinter 1987 · The pond")
+    find("summary", text: form_text("own_caption"), exact_text: true).click
+    fill_in form_text("own_caption_label"), with: "Where we said goodbye"
+
+    expect(as_seen).to eq("Where we said goodbye\nWinter 1987 · The pond")
+    expect_aaa_in_both_themes
+    click_button step_text("next")
+    expect(as_seen).to eq("")
+  end
+
   it "never sends the memory when Enter is pressed in an open photo's other boxes" do
     new_form_with(2)
     choose_audience "only_me"

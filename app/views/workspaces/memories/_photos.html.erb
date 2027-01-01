@@ -45,6 +45,7 @@
           <%= image_tag memory_photo_path(photo, size: "small"), alt: photo_alt(photo), draggable: "false", loading: "lazy",
                 class: "max-h-56 rounded-md group-data-[mode=grid]/photos:aspect-square group-data-[mode=grid]/photos:max-h-none group-data-[mode=grid]/photos:w-full group-data-[mode=grid]/photos:object-cover group-data-[mode=one]/photos:@xl/photos:max-h-[28rem]" %>
         <% end %>
+        <%= render "workspaces/memories/photo_as_seen" %>
         </div>
         <%= render "workspaces/memories/photo_tile", number: n + 1 %>
         <div class="mt-4 min-w-0 space-y-4 group-data-[mode=grid]/photos:hidden group-data-[mode=one]/photos:@xl/photos:mt-0">
