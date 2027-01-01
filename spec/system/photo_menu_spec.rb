@@ -164,7 +164,8 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     replace_photo(1, with: files("sharper.jpg").sole)
     expect(page).to have_css("img[src^='blob:']", count: 1)
 
-    click_button form_text("add.own")
+    click_button form_text("add.button")
+    find("[role='menuitem']", text: form_text("add.own")).click
     find("#photo-chooser").check "The pier"
     find("#photo-chooser [data-photo-chooser-target='add']").click
 
