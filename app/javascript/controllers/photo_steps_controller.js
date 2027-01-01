@@ -64,6 +64,12 @@ export default class extends Controller {
     goBack ? goBack() : last?.querySelector("[data-photo-open]").focus()
   }
 
+  // To all the thumbnails, wherever this one was opened from.
+  showAll() {
+    this.goBack = null
+    this.done()
+  }
+
   step(by) {
     const media = this.media
     this.goTo(media.at((media.indexOf(this.current) + by) % media.length))
