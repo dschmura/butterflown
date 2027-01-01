@@ -54,26 +54,6 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(wide.call).to eq([ false, false, false ])
   end
 
-  it "chooses the cover from the photo opened larger, and stays there" do
-    community = lakeside
-    author = member_in(community)
-    memory = memory_with("The pier", "The dock", community: community, author: author)
-    sign_in_via_form(author)
-    visit edit_workspace_memory_path(community, memory)
-    all("[data-photo-face]").last.click
-
-    check step_text("use_cover")
-
-    expect(page).to have_checked_field(step_text("use_cover"), focused: true)
-    expect_aaa_in_both_themes
-    page.driver.browser.keyboard.type(:space)
-    expect(page).to have_unchecked_field(step_text("use_cover"), focused: true)
-    check step_text("use_cover")
-    click_button step_text("done")
-    click_button form_text("audience_line.save_changes")
-    expect(page).to have_css("[data-memory-cover] img[alt='The dock']")
-  end
-
   it "has the same menu on a photo opened larger, where one put in its place opens instead" do
     community = lakeside
     author = member_in(community)
@@ -82,6 +62,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     visit edit_workspace_memory_path(community, memory)
     all("[data-photo-face]").first.click
     expect(page).to have_no_button(step_text("remove_one"))
+    expect(page).to have_no_field(step_text("use_cover"))
     expect_aaa_in_both_themes
 
     from_the_menu_of(1, "move_later")

@@ -83,9 +83,8 @@ export default class extends Controller {
     if (this.photos.some((other) => !this.placeOf(other).value)) this.keepPlaces()
     this.blocks.forEach((other) => { this.coverOf(other).value = chosen && other === photo ? "1" : "0" })
     this.arrange()
-    // It has moved to the front, which takes the focus off whatever was pressed.
-    const pressed = this.mode === "grid" ? photo.querySelector("[aria-haspopup]") : currentTarget
-    pressed.focus({ preventScroll: true })
+    // It has moved to the front, which takes the focus off its menu.
+    photo.querySelector("[aria-haspopup]").focus({ preventScroll: true })
     photo.scrollIntoView({ block: "nearest" })
     this.changed()
     this.say(this.wordsValue[chosen ? "cover_chosen" : "cover_off"])
@@ -166,7 +165,6 @@ export default class extends Controller {
     photo.toggleAttribute("data-cover", cover)
     photo.querySelector("[data-photo-cover-mark]").hidden = !cover
     item("cover").textContent = this.wordsValue[cover ? "no_cover" : "use_cover"]
-    photo.querySelector("[data-photo-cover-tick]").checked = cover
     const first = cover || number === 1 || (number === 2 && this.isCover(this.photos[0]))
     ;[item("first"), item("earlier")].forEach((choice) => choice.setAttribute("aria-disabled", String(first)))
     item("later").setAttribute("aria-disabled", String(cover || number === this.photos.length))
