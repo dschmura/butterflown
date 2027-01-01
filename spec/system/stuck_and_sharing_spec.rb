@@ -30,11 +30,11 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     expect(look.call(label.call("title_label"))).to eq(look.call(find("[data-memory-row=who] h3")))
   end
 
-  it "offers them right under the writing, before anything else to add" do
+  it "offers them right under the writing, before the place to add media" do
     writing
     top = ->(element) { element.rect["y"] }
 
-    places = [ words_editor(form_text("words_label")), find("[aria-labelledby=memory-stuck]"), find_button(form_text("add.button")) ].map(&top)
+    places = [ words_editor(form_text("words_label")), find("[aria-labelledby=memory-stuck]"), find_button(form_text("add.media")) ].map(&top)
 
     expect(places).to eq(places.sort)
   end

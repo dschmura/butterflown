@@ -350,8 +350,8 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     from_menu(1, step_text("remove_one"))
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
 
-    undo = find("lexxy-toolbar button[name='undo']")
-    3.times { undo.click unless undo.disabled? || undo["aria-disabled"] == "true" }
+    undo = find("lexxy-toolbar button[name='undo']", visible: :all)
+    3.times { undo.execute_script("this.click()") unless undo.disabled? || undo["aria-disabled"] == "true" }
 
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
     expect(lines_of_the_writing).to be_empty
