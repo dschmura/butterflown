@@ -11,6 +11,9 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends ffmpeg libimage-exiftool-perl && \
     rm -rf /var/lib/apt/lists/*
 
+# Nothing here loads Ruby's own copy of the debug gem, and it had critical advisories (CVE-2026-162279, CVE-2026-162280).
+RUN gem uninstall debug --install-dir "$(ruby -e 'print Gem.default_dir')" --all --executables --force
+
 # The same user as the image cell's, so the app's group-add admits it to both cells' sockets.
 RUN groupadd --gid 10001 hotcell && \
     useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin hotcell

@@ -1,0 +1,3 @@
+<%= ui :form_field, id: "demo_photos", label: "Photos" do |f| %>
+  <%= ui :file_input, name: "demo_photos[]", multiple: true, preview: true, **f.input_attrs %>
+<% end %>

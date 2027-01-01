@@ -177,6 +177,10 @@ RSpec.describe "A document's stored files", type: :request do
       [ workspace_project_resource_path(project.workspace, project, resource), stored_files ]
     end
 
+    def make_recordings(stored_files)
+      stored_files.each { |stored_file| stored_file.update!(kind: "audio", transcript: "<p>Words #{stored_file.id}</p>") }
+    end
+
     def other_uploaders(count) = Array.new(count) { create(:user) }
 
     def details_hrefs = page.css("a").map { |link| link["href"] }.select { |href| href.end_with?("/details") }
@@ -194,6 +198,47 @@ RSpec.describe "A document's stored files", type: :request do
 
       expect(reads_for_three).to eq(reads_for_one)
       expect(details_hrefs).to be_empty
+    end
+
+    it "reads no more attachments for three files than for one" do
+      project = create(:project)
+      reader = create(:project_membership, :viewer, project:).user
+      one_file, = document_with_files_by(project, other_uploaders(1))
+      three_files, = document_with_files_by(project, other_uploaders(3))
+      sign_in(reader)
+      get one_file
+
+      reads_for_one = count_selects_touching('"active_storage_attachments"') { get one_file }
+      reads_for_three = count_selects_touching('"active_storage_attachments"') { get three_files }
+
+      expect(reads_for_one).to be_positive
+      expect(reads_for_three).to eq(reads_for_one)
+    end
+
+    it "reads no more transcripts for three recordings than for one, and draws each its own" do
+      project = create(:project)
+      reader = create(:project_membership, :viewer, project:).user
+      one_file, recordings = document_with_files_by(project, other_uploaders(1))
+      three_files, more_recordings = document_with_files_by(project, other_uploaders(3))
+      make_recordings(recordings + more_recordings)
+      sign_in(reader)
+      get one_file
+
+      reads_for_one = count_selects_touching('"action_text_rich_texts"') { get one_file }
+      reads_for_three = count_selects_touching('"action_text_rich_texts"') { get three_files }
+
+      expect(reads_for_three).to eq(reads_for_one)
+      expect(page.css(".attachment__transcript").map { |transcript| transcript.text[/Words \d+/] }).to eq(more_recordings.map { |recording| "Words #{recording.id}" })
+    end
+
+    it "gives someone the details link of each of the files they uploaded" do
+      project = create(:project)
+      path, stored_files = document_with_files_by(project, [ project.created_by ] * 3)
+      sign_in(project.created_by)
+
+      get path
+
+      expect(details_hrefs).to match_array(stored_files.map { |stored_file| stored_file_details_path(stored_file.signed_id(purpose: :stored_file)) })
     end
 
     it "gives a reader the details link of the one file they uploaded among others' files, and no other" do

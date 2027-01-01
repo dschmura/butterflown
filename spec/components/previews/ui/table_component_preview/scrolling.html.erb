@@ -1,7 +1,7 @@
 <%= ui :table, caption: "Every column of the widget ledger", scroll: :horizontal do |t| %>
   <% t.with_toolbar do %>
     <p class="text-sm text-text-body">Stays put while the columns scroll</p>
-    <a href="#" class="inline-flex min-h-11 items-center text-sm underline text-text-body focus-ring">Clear filters</a>
+    <a href="#" class="inline-flex min-h-input items-center text-sm underline text-text-body focus-ring">Clear filters</a>
   <% end %>
   <% t.with_header do %>
     <% ["Name", "Owner", "Workspace", "Created", "Updated", "Status", "Revision", "Notes"].each do |label| %>

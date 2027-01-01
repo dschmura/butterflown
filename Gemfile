@@ -4,7 +4,7 @@ ruby file: ".tool-versions"
 
 # Rails main at a full commit, moved by hand; Dependabot ignores it.
 # See /docs/developer/architecture (Rails comes from a pinned commit).
-gem "rails", github: "rails/rails", ref: "7a78da5a5576d7ab7549b10fb13156788478ba35"
+gem "rails", github: "rails/rails", ref: "2b5bb109106e129bd59ae377140ccea8cd35ba37"
 # Security floor: resolv < 0.7.2 carries CVE-2026-80212. Ruby 4.0.9 ships 0.7.2
 # as the default gem; the pin keeps a fork's fresh resolve from landing below it.
 gem "resolv", ">= 0.7.2"
@@ -97,7 +97,7 @@ group :development, :test do
   # Detects missing and unused locale keys. Driven from spec/i18n_spec.rb so it
   # runs in the normal suite rather than as a separate CI step that Lefthook
   # would have to mirror.
-  gem "i18n-tasks", "~> 1.0", require: false
+  gem "i18n-tasks", "~> 1.3", require: false
 
   # bin/release: the next → release/<name> → main flow [https://github.com/dschmura/release_flow]
   gem "release_flow", "~> 0.3.0", require: false
@@ -167,7 +167,7 @@ group :development do
   # moment the branch moves). Dev-only, so no production/runtime impact.
   # Setup: run `rails g modelrails_ui:agent_rules` to scaffold your local agent rules
   # (.modelrails_ui/ + a CLAUDE.md import — kept local, like CLAUDE.md itself).
-  gem "modelrails_ui", git: "https://github.com/dschmura/modelrails_ui.git", tag: "v0.30.1"
+  gem "modelrails_ui", git: "https://github.com/dschmura/modelrails_ui.git", tag: "v0.31.0"
 
   # Living documentation / component explorer for the vendored UI::* components
   # (scaffolded by `rails g modelrails_ui:lookbook`). Mounted at /lookbook in

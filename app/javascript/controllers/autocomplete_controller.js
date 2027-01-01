@@ -45,6 +45,8 @@ export default class extends Controller {
   navigate(event) {
     // These keys belong to an input method. In Safari only the code 229 says so, for the last Enter.
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+    // An open list that scrolls would be a Tab stop of its own, before the next field.
+    if (event.key === "Tab") return this.close()
     if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
 
     if (["ArrowDown", "ArrowUp"].includes(event.key)) this.#move(event)

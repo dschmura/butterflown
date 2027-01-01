@@ -1,0 +1,11 @@
+<div class="max-w-xl space-y-6">
+  <%= ui :quote, to: "quote_dont_field" do %>
+    <p class="text-text-body">We left at six and walked until dark.</p>
+  <% end %>
+  <%= ui :quote, to: "quote_dont_field" do %>
+    <p class="text-text-body">It rained on the second day, so we stayed in.</p>
+  <% end %>
+  <%= ui :form_field, id: "quote_dont_field", label: "Reply" do |f| %>
+    <%= ui :textarea, name: "reply", rows: 8, **f.input_attrs %>
+  <% end %>
+</div>

@@ -16,9 +16,13 @@ class StoredFile < ApplicationRecord
     included do
       has_rich_text :transcript, encrypted: true
       validate :transcript_holds_words_alone, if: -> { association(:rich_text_transcript).loaded? && rich_text_transcript&.changed? }
-    end
 
-    def transcript? = transcript.to_plain_text.present?
+      # Here, since has_rich_text puts its own on the class.
+      def transcript?
+        load_with_others(:rich_text_transcript) { |stored_file| stored_file.recording? && stored_file.state == "ready" }
+        rich_text_transcript.present?
+      end
+    end
 
     def write_transcript!(html, by:)
       raise NotOwner unless owner && by == owner

@@ -1,0 +1,14 @@
+<%# This page loads itself again for the card. Your app would point src: at a page of its own. %>
+<% if params[:part] == "card" %>
+  <%= tag.turbo_frame(id: "author_card-content") do %>
+    <p class="font-semibold text-text-heading">Kim Lee</p>
+    <p class="text-text-body">Writes about long walks.</p>
+    <%= link_to "View profile", "#", class: "inline-flex min-h-input items-center underline text-text-body focus-ring" %>
+  <% end %>
+<% else %>
+  <div class="p-16 text-center">
+    <%= ui :hover_card, id: "author_card", src: "#{request.path}?part=card" do |card| %>
+      <% card.with_trigger { link_to "Kim Lee", "#", class: "inline-flex min-h-input items-center underline text-text-body focus-ring" } %>
+    <% end %>
+  </div>
+<% end %>

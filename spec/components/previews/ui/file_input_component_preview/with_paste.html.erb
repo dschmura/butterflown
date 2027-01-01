@@ -1,0 +1,5 @@
+<form>
+  <%= ui :form_field, id: "demo_screenshot", label: "Screenshot" do |f| %>
+    <%= ui :file_input, name: "demo_screenshot", accept: "image/*", paste: true, preview: true, **f.input_attrs %>
+  <% end %>
+</form>

@@ -89,6 +89,8 @@ module UI
             class: LIST,
             id: list_id,
             role: "listbox",
+            # Firefox makes a list that scrolls a Tab stop, and the keys don't work there.
+            tabindex: "-1",
             "aria-label": I18n.t("modelrails_ui.command.list_label", default: "Commands"),
             data: { command_target: "list" }) {
             concat content

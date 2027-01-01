@@ -83,12 +83,14 @@ export default class extends Controller {
     if (!this.#loaded) this.#say(this.statusTarget, this.loadingValue)
   }
 
-  loaded({ target }) {
+  loaded({ target, type }) {
     if (target !== this.frameTarget) return
-    if (this.#sentBackToPage) {
+    // Turbo may have drawn this answer before the controller was here to see it.
+    if (this.#sentBackToPage || holdsPlaceholder(target)) {
       this.#sentBackToPage = false
       return this.#gotNothing()
     }
+    if (type && !this.#shown && !target.hasChildNodes()) return this.#askAgain()
 
     this.#loaded = true
     // A page refresh reloads a "morph" frame instead of emptying it. An eager one still follows

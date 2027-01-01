@@ -346,6 +346,17 @@ controller needs the same care as any other: sign-in, records found through
 
 After a form in the part saves, redirect to the part's own address, not to the page around it.
 
+A `ui :hover_card` can load what it shows in the same way, when it first opens:
+
+```erb
+<%= ui :hover_card, id: dom_id(comment, :author), src: user_card_path(comment.author) do |card| %>
+  <% card.with_trigger { link_to comment.author.name, comment.author } %>
+<% end %>
+```
+
+The frame in the answer has the card's id with `-content` after it. The page sends that id in the
+`Turbo-Frame` header, so the view can use `turbo_frame_tag turbo_frame_request_id`.
+
 ## Text and Code People Read
 
 `ui :markdown` shows text that someone typed in a plain field, such as a comment:
@@ -362,6 +373,16 @@ the length when you save, because a very long text makes a very large page:
 ```ruby
 validates :body, length: { maximum: 20_000 }
 ```
+
+`ui :quote` lets people quote a text, or the part they select, in a field on the same page:
+
+```erb
+<%= ui :quote, to: "comment_body", author: @comment.author.name do %>
+  <%= ui :markdown, text: @comment.body, level: 3 %>
+<% end %>
+```
+
+`to:` is the field's id. The field can be a text area or the rich text editor.
 
 Text from the rich text editor is HTML, not Markdown. Show that with Action Text.
 

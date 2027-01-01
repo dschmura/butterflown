@@ -28,6 +28,9 @@ RUN apt-get update && \
 # A fork's own tools go on a RUN here, apart from the line above so upstream's changes to it merge cleanly.
 # RUN apt-get update && apt-get install -y --no-install-recommends <tools> && rm -rf /var/lib/apt/lists/*
 
+# Nothing here loads Ruby's own copy of the debug gem, and it had critical advisories (CVE-2026-162279, CVE-2026-162280).
+RUN gem uninstall debug --install-dir "$(ruby -e 'print Gem.default_dir')" --all --executables --force
+
 # The cell's user: no home directory and no shell. Pick a uid your host does not also use for a person —
 # without user namespace remapping this uid is the host's uid, and Debian's own range runs to 60000, so
 # 10001 is not outside it. What isolates the cell is the container, not the number.

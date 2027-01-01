@@ -51,6 +51,61 @@ RSpec.describe "File input component selection display", type: :system do
     end
   end
 
+  describe "pictures of the chosen files" do
+    it "shows an image and a name, and passes AAA in both themes" do
+      visit "/rails/view_components/ui/file_input_component/with_pictures"
+
+      attach_file "Photos", [ avatar_fixture, Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s ]
+
+      expect(page).to have_css("li", text: "avatar.png")
+      expect(page).to have_css("li", text: "sample.pdf")
+      expect(page).to have_css("li img", count: 1)
+      expect(page.evaluate_async_script("document.querySelector('li img').decode().then(() => arguments[0](true), () => arguments[0](false))")).to be(true)
+      expect_aaa_in_both_themes(include: [ "body" ])
+    end
+
+    it "takes a removed file out of the field" do
+      visit "/rails/view_components/ui/file_input_component/with_pictures"
+      attach_file "Photos", [ avatar_fixture, bmp_fixture ]
+
+      click_button "Remove avatar.png"
+
+      expect(page).to have_no_css("li", text: "avatar.png")
+      expect(page.evaluate_script("[...document.querySelector('input[type=file]').files].map((file) => file.name)")).to eq([ "unfuzzed.bmp" ])
+    end
+  end
+
+  describe "a pasted file" do
+    # The page gets the event a real paste sends, because a test can't fill the clipboard with a file.
+    def paste(bytes, type)
+      page.execute_script(<<~JS, Base64.strict_encode64(bytes), type)
+        const data = new DataTransfer()
+        data.items.add(new File([Uint8Array.from(atob(arguments[0]), (c) => c.charCodeAt(0))], "image", { type: arguments[1] }))
+        document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+      JS
+    end
+
+    it "is chosen and shown, and passes AAA in both themes" do
+      visit "/rails/view_components/ui/file_input_component/with_paste"
+
+      paste(File.binread(avatar_fixture), "image/png")
+
+      expect(page).to have_css("li img")
+      expect(page.evaluate_script("document.querySelector('input[type=file]').files.length")).to eq(1)
+      expect_aaa_in_both_themes(include: [ "body" ])
+    end
+
+    it "is refused with a message when the field doesn't take its kind, and passes AAA in both themes" do
+      visit "/rails/view_components/ui/file_input_component/with_paste"
+
+      paste("hello", "text/plain")
+
+      expect(page).to have_css("[role=alert]", text: UI::FileInputComponent::DEFAULT_SELECTION_LABELS.fetch(:refused))
+      expect(page).to have_no_css("li")
+      expect_aaa_in_both_themes(include: [ "body" ])
+    end
+  end
+
   describe "selection display (file-input#update)" do
     it "shows one pill per selected file, un-hides the list, and announces the selection" do
       visit preview

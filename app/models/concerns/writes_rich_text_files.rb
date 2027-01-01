@@ -123,7 +123,12 @@ module WritesRichTextFiles
     rewrite(named, decided, copies_by_source(decided, workspace:, by:))
   end
 
-  def claim_waiting(decided) = decided.each { |stored_file, verb| stored_file.claim!(holder: self) if verb == :claim }
+  def claim_waiting(decided)
+    claimed = decided.filter_map { |stored_file, verb| stored_file if verb == :claim }
+    # For claim!'s count of each uploader's waiting recordings; an image has no such limit.
+    preload(claimed.select { |stored_file| stored_file.kind.in?(StoredFile::WAITING_LIMITS) }, :uploader)
+    claimed.each { |stored_file| stored_file.claim!(holder: self) }
+  end
 
   # A slot's file and every child belong to the holder or a parent, never to the field, so a write never releases them.
   def release_unnamed(decided)

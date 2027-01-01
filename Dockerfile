@@ -26,6 +26,9 @@ RUN apt-get update -qq && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
+# Nothing here loads Ruby's own copy of the debug gem, and it had critical advisories (CVE-2026-162279, CVE-2026-162280).
+RUN gem uninstall debug --install-dir "$(ruby -e 'print Gem.default_dir')" --all --executables --force
+
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 # Thruster's two timeouts (seconds) let a slow upload arrive and be answered; keep them under StoredFile::DeclaredUpload::LIFETIME.
 # Its body limit (bytes) covers every request, signed in or not: /docs/developer/deployment (Large uploads).

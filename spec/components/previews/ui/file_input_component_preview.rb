@@ -53,6 +53,12 @@ module UI
     # the native control alone only shows a count ("3 files").
     def show_selection; end
 
+    # `preview:` shows each chosen image, with a button to remove it. Other files show their name.
+    def with_pictures; end
+
+    # `paste:` takes a pasted file too, such as a screenshot, anywhere in the field's form.
+    def with_paste; end
+
     # @!endgroup
 
     # @!group Reference
