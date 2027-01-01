@@ -63,7 +63,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_css("[data-memory-file]", text: "sample.pdf", count: 1)
     expect(page).to have_text(form_text("photos_picked.files_added_one"), wait: 10)
     expect_aaa_in_both_themes
-    find("[data-file-remove]").click
+    from_the_menu_on("sample.pdf", step_text("remove_one"))
     expect(page).to have_no_text(form_text("photos_picked.files_added_one"))
   end
 
@@ -91,10 +91,11 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
       sending(function (body) { held.push(() => send.call(this, body)) })
       window.letUploadsGo = () => { sending(send); held.forEach((go) => go()) }
     JS
-    top = -> { find("[data-file-remove]").evaluate_script("this.getBoundingClientRect().top + window.scrollY") }
+    top = -> { find("[data-memory-file] [aria-haspopup]").evaluate_script("this.getBoundingClientRect().top + window.scrollY") }
     pick_photos(*Array.new(2) { Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s })
     expect(page).to have_css("[data-file-adding]", count: 2)
-    first("[data-file-remove]").click
+    first("[data-memory-file] [aria-haspopup]").click
+    find("[role='menuitem']", text: step_text("remove_one")).click
     expect(page).to have_css("[data-file-adding]", count: 1)
     adding = top.call
 

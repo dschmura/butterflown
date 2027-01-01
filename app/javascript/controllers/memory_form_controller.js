@@ -124,11 +124,12 @@ export default class extends Controller {
     line.textContent = this.filesAdded > 0 ? this.counted("files_added", this.filesAdded) : "\u00A0"
   }
 
-  fileTakenOff({ target }) {
-    if (!target.closest("[data-file-remove]")) return
-
-    this.say([])
+  // One said to be added may be the one taken off.
+  takenOff() {
+    this.filesAdded = 0
+    this.pickedTarget.querySelector("[data-files-added]")?.remove()
     this.keepRoomToCount()
+    this.refresh()
   }
 
   // As a photo's own file field takes them.
