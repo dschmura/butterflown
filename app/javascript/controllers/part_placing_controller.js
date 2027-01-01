@@ -5,7 +5,7 @@ const MARKER = "application/vnd.butterflown.part"
 const QUIETLY = { tag: "skip-dom-selection" }
 
 // Puts a photo or file of a memory's form in its writing, where the cursor was, or takes it out again. The writing alone
-// says what is placed; each button follows it. See /docs/developer/screens.
+// says what is placed; each button or tick follows it. See /docs/developer/screens.
 export default class extends Controller {
   static targets = ["chip", "status"]
   static values = { words: Object }
@@ -48,7 +48,8 @@ export default class extends Controller {
     buttons.forEach((button) => {
       const nodes = this.nodesOf(button)
       const words = nodes.length > 0 ? this.wordsValue.take : this.wordsValue.put
-      if (button.textContent !== words) button.textContent = words
+      if (button.type === "checkbox") button.checked = nodes.length > 0
+      else if (button.textContent !== words) button.textContent = words
       button.hidden = false
       button.toggleAttribute("data-placed", nodes.length > 0)
       nodes.filter((node) => node.innerHtml === "…").forEach((node) => this.redraw(node, button))

@@ -169,7 +169,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(parts.kind_written_reflection.sole.placed_ids).to eq([ parts.kind_photo.sole.id ])
   end
 
-  it "puts an open photo in the writing by its own button, which its menu follows" do
+  it "puts an open photo in the writing with a tick, which its menu follows" do
     community = lakeside
     ana = member_in(community)
     memory = memory_with("The dock", "The pier", community: community, author: ana)
@@ -177,14 +177,16 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     visit edit_workspace_memory_path(community, memory)
 
     first("[data-photo-open]").click
-    click_button placing("put")
+    check placing("put")
 
     expect(page).to have_css("lexxy-editor action-text-attachment", count: 1, text: "The dock")
-    expect(page).to have_button(placing("take"), focused: true)
+    expect(page).to have_checked_field(placing("put"), focused: true)
     expect_aaa_in_both_themes
     click_button step_text("done")
     from_menu(1, placing("take"))
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
+    first("[data-photo-open]").click
+    expect(page).to have_unchecked_field(placing("put"))
   end
 
   it "puts a photo and a file being added in a reflection's writing, and keeps them there when it is changed" do
@@ -200,7 +202,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     find("[data-memory-file]").click_button placing("put")
     first("[data-photo-open]").click
     fill_in form_text("alt_label"), with: "The dock"
-    click_button placing("put")
+    check placing("put")
     expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
     expect_aaa_in_both_themes
     click_button step_text("done")
