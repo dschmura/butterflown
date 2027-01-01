@@ -36,7 +36,8 @@ class RichTextUploadsController < DirectUploadsController
   rescue ActiveRecord::RecordInvalid => error
     raise unless error.record.is_a?(StoredFile) && error.record.waiting_refused?
 
-    render json: { error: StoredFile.waiting_sentence(error.record.kind) }, status: :unprocessable_content
+    # A status of its own: Active Storage hands the editor nothing else.
+    render json: { error: StoredFile.waiting_sentence(error.record.kind) }, status: :conflict
   end
 
   private

@@ -561,7 +561,7 @@ RSpec.describe "Project stored file uploads", type: :request do
 
       expect_no_blob_or_stored_file_created { upload(project, content_type: "video/mp4", byte_size: 1.kilobyte) }
 
-      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).to have_http_status(:conflict)
       expect(response.parsed_body["error"]).to eq(I18n.t("stored_files.videos_waiting", count: StoredFile::VIDEOS_WAITING_LIMIT))
     end
 

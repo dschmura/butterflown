@@ -153,6 +153,9 @@ en:
         two_words_connector: " or "
         last_word_connector: " or "
       storage_full: "%{name} couldn't be added because this %{workspace} has no room for it. Remove files it no longer needs, or ask an admin."
+      videos_waiting: "%{name} couldn't be added. You already have as many videos waiting as one person can. Save, then add it once one of them is ready."
+      audios_waiting: "%{name} couldn't be added. You already have as many recordings waiting as one person can. Save, then add it once one of them is ready."
+      too_many_files: "%{name} couldn't be added. That's a lot of files in a few minutes. Wait a few minutes, then add it again."
       upload_failed: "%{name} couldn't be added. Try again, or add a smaller file of a supported type."
     captions:
       create:
