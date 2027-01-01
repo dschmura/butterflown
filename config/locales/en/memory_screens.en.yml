@@ -214,7 +214,7 @@ en:
         save: "Save memory"
         save_draft: "Keep as a private draft"
         share_details_hint: "Otherwise only you see them."
-        share_details_label: "Show when and where with the photo"
+        share_details_label: "Show when and where to others"
         tags:
           add: "Add a tag"
           heading: "Tags"

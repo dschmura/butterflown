@@ -26,6 +26,7 @@
                 data: { file_caption: "" }, **field.html_input_attrs %>
         <% end %>
       </div>
+      <%= render "workspaces/memories/photo_details", p: p, open: part.when_and_where.any? || (part.errors.attribute_names & %i[taken_on place]).any? %>
       <% unless fresh %>
         <div class="group-has-[[data-mode=grid]]/form:hidden"><%= p.checkbox :_destroy, label: t("workspaces.memories.form.remove_file") %></div>
       <% end %>
