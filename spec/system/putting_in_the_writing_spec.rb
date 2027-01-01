@@ -21,11 +21,10 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     pick_photos a_pdf
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
 
-    click_button placing("put")
+    from_the_menu_on("sample.pdf", placing("put"))
 
     expect(page).to have_css("lexxy-editor action-text-attachment", text: "sample.pdf")
     expect(page).to have_css("[role='status']", text: placing("placed"), visible: :all)
-    expect(page).to have_button(placing("take"), focused: true)
     fill_in form_text("caption_label"), with: "The letter home."
     find("[data-file-caption]").send_keys(:tab)
     expect(page).to have_css("lexxy-editor action-text-attachment", text: "The letter home.")
@@ -37,7 +36,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(parts.kind_written_reflection.sole.placed_ids).to eq([ parts.kind_file.sole.id ])
   end
 
-  it "takes one out of the writing by its button, or by taking it off the memory" do
+  it "takes one out of the writing by its menu, or by taking it off the memory" do
     community = lakeside
     ana = member_in(community)
     files = Array.new(2) { |n| file_part(uploaded_into(community, by: ana), caption: "Page #{n + 1}") }
@@ -45,15 +44,14 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     sign_in_via_form(ana)
     visit edit_workspace_memory_path(community, memory)
 
-    first, second = all("[data-memory-file]", count: 2).to_a
-    [ first, second ].each { |file| file.click_button placing("put") }
+    first, second = all("[data-memory-file] legend", count: 2).map(&:text)
+    [ first, second ].each { |file| from_the_menu_on(file, placing("put")) }
     expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
-    first.click_button placing("take")
+    from_the_menu_on(first, placing("take"))
     expect(page).to have_css("lexxy-editor action-text-attachment", count: 1, text: "Page 2")
-    expect(first).to have_button(placing("put"), focused: true)
-    second.check form_text("remove_file")
+    from_the_menu_on(second, step_text("remove_one"))
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
-    first.click_button placing("put")
+    from_the_menu_on(first, placing("put"))
     click_button form_text("audience_line.save_changes")
 
     expect(page).to have_current_path(workspace_memory_path(community, memory))
@@ -67,7 +65,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     pick_photos a_pdf
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
     fill_in form_text("caption_label"), with: "The letter home."
-    click_button placing("put")
+    from_the_menu_on("sample.pdf", placing("put"))
     page.execute_script("document.querySelector('[name=\"memory[place]\"]').removeAttribute('maxlength')")
     fill_in form_text("where.label"), with: "a" * 300
     click_button form_text("audience_line.save_only_me")
@@ -214,7 +212,7 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     pick_photos jpeg_tempfile, a_pdf
     expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
 
-    find("[data-memory-file]").click_button placing("put")
+    from_the_menu_on("sample.pdf", placing("put"))
     first("[data-photo-open]").click
     expect(find("[data-current]")).to have_no_field(placing("put"))
     fill_in form_text("alt_label"), with: "The dock"

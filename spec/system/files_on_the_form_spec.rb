@@ -12,17 +12,12 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     visit edit_workspace_memory_path(community, memory)
     expect(page).to have_field(form_text("caption_label"), with: "Page 1")
     expect_aaa_in_both_themes
-    within("fieldset", text: "File 1") { check form_text("remove_file") }
+    from_the_menu_on(first("[data-memory-file] legend").text, step_text("remove_one"))
     click_button form_text("audience_line.save_changes")
 
     expect(page).to have_current_path(workspace_memory_path(community, memory))
     expect(page).to have_text("Page 2")
     expect(page).to have_no_text("Page 1")
-  end
-
-  def from_the_menu_on(name, choice)
-    click_button step_text("more_file", name: name)
-    find("[role='menuitem']", text: choice, exact_text: true).click
   end
 
   it "has a menu on each file, to put it in the writing or take it off, which Undo brings back" do
@@ -70,7 +65,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     memory = community.post_memory(author: ana, resources: [ file_part(uploaded_into(community, by: ana), caption: "Page 1") ]).tap(&:save!)
     sign_in_via_form(ana)
     visit edit_workspace_memory_path(community, memory)
-    top = -> { find("label", text: form_text("remove_file")).evaluate_script("this.getBoundingClientRect().top") }
+    top = -> { find("[data-memory-file] [aria-haspopup]").evaluate_script("this.getBoundingClientRect().top") }
 
     added = top.call
     find("[data-file-adding]", visible: :all).execute_script("this.hidden = false")
@@ -133,7 +128,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     page.execute_script("Object.assign(XMLHttpRequest.prototype, { send() {} })")
     pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
     expect(page).to have_text(form_text("file_adding"))
-    click_button form_text("placing.put")
+    from_the_menu_on("sample.pdf", form_text("placing.put"))
     click_link "Timeline", match: :first
     expect(page).to have_css("h1", text: "Timeline")
 
@@ -149,7 +144,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
 
   def status = "[data-memory-files-target='status']"
 
-  it "says each file by name as it is being added, once it is, and when one is taken off" do
+  it "says each file by name as it is being added and once it is, and offers Undo for one taken off" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -167,11 +162,10 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
 
     page.document.synchronize { page.evaluate_script("['one.pdf added.', 'two.pdf added.'].every((line) => window.said.join(' ').includes(line))") or raise Capybara::ElementNotFound }
     expect(page.evaluate_script("window.said").first).to include("one.pdf: ", "two.pdf: ")
-    first("[data-file-remove]").click
-    expect(page).to have_css(status, text: form_text("file_removed", name: "one.pdf"), visible: :all)
-    expect(find("[data-memory-file]").find("[data-file-caption]")).to match_css(":focus")
-    find("[data-file-remove]").click
-    expect(page).to have_button(form_text("add.button"), focused: true)
+    from_the_menu_on("one.pdf", step_text("remove_one"))
+    expect(page).to have_css("[role='status']", text: step_text("removed_one"), visible: :all)
+    expect(page).to have_button(undo_removing, focused: true)
+    expect(page).to have_css("[data-memory-file]", count: 1, text: "two.pdf")
   end
 
   it "goes back to the save button once the file it waited for is there" do
@@ -204,7 +198,7 @@ RSpec.describe "Files on the memory form", :photos, type: :system, community_mem
     pick_photos clip("dock.webm"), clip("pier.webm")
 
     expect(page).to have_css("[data-file-adding]", count: 2, wait: 3)
-    within(find("[data-memory-file]", text: "pier.webm")) { click_button form_text("remove_file") }
+    from_the_menu_on("pier.webm", step_text("remove_one"))
     click_button form_text("audience_line.save_only_me")
     expect(page).to have_css("[data-file-adding]:focus", wait: 3)
     expect(page).to have_button(form_text("audience_line.save_only_me"), focused: true, wait: 15)
