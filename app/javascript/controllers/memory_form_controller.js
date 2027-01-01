@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
+import { dateField, fillDate } from "controllers/photo_date"
 
 const stem = (name) => name.replace(/\.[^.]+$/, "")
 
@@ -264,9 +265,11 @@ export default class extends Controller {
     block.dataset.photoId = photo.id
     block.querySelector("[data-photo-own]").value = photo.id
     const note = block.querySelector("[data-photo-shared]")
-    ;["alt_text", "taken_on", "place"].forEach((name) => {
-      const field = block.querySelector(`input[name$='[${name}]']`)
-      field.value = photo[name]
+    const [description, place] = ["alt_text", "place"].map((name) => block.querySelector(`input[name$='[${name}]']`))
+    description.value = photo.alt_text
+    place.value = photo.place
+    fillDate(block, photo.taken_on)
+    ;[description, dateField(block), place].forEach((field) => {
       field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), note.id].filter(Boolean).join(" "))
     })
     block.querySelector("[data-photo-preview] img").src = photo.src

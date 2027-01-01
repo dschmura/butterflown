@@ -18,7 +18,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
   it "adds those ticked to a new memory, described as they are, and changes their words everywhere" do
     community = lakeside
     me = member_in(community)
-    boats = own_photo(community, by: me, alt_text: "Boats at the start", taken_on: "May 1998")
+    boats = own_photo(community, by: me, alt_text: "Boats at the start", taken_on: "1998-05")
     dock = own_photo(community, by: me, alt_text: "The dock")
     sign_in_via_form(me)
     visit new_workspace_memory_path(community)
@@ -45,7 +45,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
 
     expect(page).to have_css("img[alt='Eight boats']")
     expect(boats.parts.reload.map(&:alt_text)).to eq([ "Eight boats" ] * 2)
-    expect(boats.reload.taken_on).to eq("May 1998")
+    expect(boats.reload.taken_on).to eq("1998-05")
   end
 
   it "marks what is here already, and brings back one just removed instead of adding it again" do
@@ -133,7 +133,7 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
   it "fits a phone" do
     community = lakeside
     me = member_in(community)
-    own_photo(community, by: me, alt_text: "Boats at the start", taken_on: "May 1998")
+    own_photo(community, by: me, alt_text: "Boats at the start", taken_on: "1998-05")
     cdp_resize(390, 844)
     sign_in_via_form(me)
     visit new_workspace_memory_path(community)
