@@ -91,7 +91,7 @@ class MemoryResource < ApplicationRecord
     def date_from_the_form
       return if @moment.valid?
 
-      @moment.errors.each { |error| errors.add(:taken_on, error.message) }
+      @moment.errors.each { |error| errors.add(:taken_on, error.type == :blank ? :needs_a_year : error.message) }
     end
 
     def cover_is_the_authors_photo
