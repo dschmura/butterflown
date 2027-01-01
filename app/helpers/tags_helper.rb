@@ -39,6 +39,12 @@ module TagsHelper
   # The community's words the box suggests: those the item doesn't carry already.
   def tag_suggestions(tags, target) = tags.choices.map(&:name) - tags.on(target).map { |tagging| tagging.tag.name }
 
+  # The community's words used most that the viewer can see, to press into a line of tags: a few, since a photo's larger
+  # view has them under each line. One with a comma in it would go in as two.
+  def tag_words_used_here
+    @tag_words_used_here ||= Tag.most_used_by(Current.user, community: Current.workspace, limit: 8).map(&:name).reject { |name| name.include?(",") }
+  end
+
   # The community's words, after a first choice that picks none of them, so someone who means to type a new
   # one is never stuck with a word they chose.
   def tag_choices(tags) = [ Choice.new(id: "", name: t("workspaces.memories.tags.index.form.none")), *tags.choices ]

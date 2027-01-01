@@ -27,9 +27,16 @@
     </div>
     <div class="[&_[data-slot=description]]:ps-8" data-photo-share><%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %></div>
     <% if taggable %>
-      <div class="border-t border-border pt-4" data-photo-tags>
+      <div class="space-y-3 border-t border-border pt-4" data-photo-tags data-controller="tag-words" data-action="input->tag-words#show turbo:morph@document->tag-words#show">
         <%= p.hidden_field :tag_words_shown, value: p.object.tag_words_shown || p.object.tag_words %>
-        <%= p.text_field :tag_words, label: t("workspaces.memories.form.tags.heading"), help: t("workspaces.memories.form.tags.hint"), autocomplete: "off" %>
+        <%= p.text_field :tag_words, label: t("workspaces.memories.form.tags.heading"), help: t("workspaces.memories.form.tags.hint"), autocomplete: "off", data: { tag_words_target: "line" } %>
+        <% if tag_words_used_here.any? %>
+          <div role="group" aria-label="<%= t("workspaces.memories.form.tags.legend") %>" class="flex flex-wrap gap-2" data-tag-words-target="words" hidden>
+            <% tag_words_used_here.each do |word| %>
+              <button type="button" aria-pressed="false" class="inline-flex min-h-input max-w-full cursor-pointer items-center rounded-full border border-border-strong px-4 text-base text-text-body wrap-anywhere hover:text-text-heading focus-ring aria-pressed:border-interactive aria-pressed:bg-surface-sunken aria-pressed:text-text-heading" data-tag-words-target="word" data-action="tag-words#press"><%= word %></button>
+            <% end %>
+          </div>
+        <% end %>
       </div>
     <% end %>
   </div>
