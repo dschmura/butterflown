@@ -102,4 +102,70 @@ RSpec.describe "What a memory's words place", :photos, type: :request, community
 
     expect(order(body)).to eq([ "One. Two." ])
   end
+
+  def marker_for(key) = %(<action-text-attachment sgid="new-#{key}" content-type="#{WrittenWords::MARKER}"></action-text-attachment>)
+
+  it "places a photo and a file sent with the words of a new memory" do
+    community = lakeside
+    ana = member_in(community)
+    words = "<p>One.</p>#{marker_for("b")}<p>Two.</p>#{marker_for("a")}#{marker_for("never-sent")}"
+    sign_in(ana)
+
+    post workspace_memories_path(community), params: { memory: { visibility: "only_me", own_resources_attributes: {
+      "0" => { kind: "written_reflection", words: words },
+      "1" => { kind: "photo", photo: jpeg_upload, alt_text: "The dock", place_key: "a" },
+      "2" => { place_key: "b", **file_part(uploaded_into(community, by: ana)) }
+    } } }
+
+    parts = Memory.sole.resources
+    expect(parts.kind_written_reflection.sole.placed_ids).to eq([ parts.kind_file.sole.id, parts.kind_photo.sole.id ])
+    expect(parts.kind_written_reflection.sole.words.body.to_html).not_to include("new-")
+  end
+
+  it "places a photo added to a saved memory, beside one already there" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The pier", community: community, author: ana)
+    pier, story = photo_described(memory, "The pier"), memory.resources.kind_written_reflection.sole
+    sign_in(ana)
+
+    patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: {
+      "0" => { id: story.id, words: "<p>One.</p>#{marker_for("1")}#{marker(pier)}" },
+      "1" => { kind: "photo", photo: jpeg_upload, alt_text: "The dock", place_key: "1" }
+    } } }
+
+    expect(response).to redirect_to(workspace_memory_path(community, memory))
+    expect(MemoryResource.find(story.id).placed_ids).to eq([ photo_described(memory, "The dock").id, pier.id ])
+  end
+
+  it "saves a memory whose words only place its photo" do
+    community = lakeside
+    sign_in(member_in(community))
+
+    post workspace_memories_path(community), params: { memory: { visibility: "only_me", own_resources_attributes: {
+      "0" => { kind: "written_reflection", words: marker_for("a") },
+      "1" => { kind: "photo", photo: jpeg_upload, alt_text: "The dock", place_key: "a" }
+    } } }
+
+    expect(response).to redirect_to(workspace_memory_path(community, Memory.sole))
+    expect(Memory.sole.resources.kind_written_reflection.sole.placed_ids.size).to eq(1)
+  end
+
+  it "saves again with a photo and a file already placed, as its form sends them" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", community: community, author: ana)
+    photo, story = photo_described(memory, "The dock"), memory.resources.kind_written_reflection.sole
+    file = memory.resources.create!(contributor: ana, **file_part(uploaded_into(community, by: ana), caption: "The letter home."))
+    sign_in(ana)
+
+    patch workspace_memory_path(community, memory), params: { memory: { own_resources_attributes: {
+      "0" => { id: story.id, words: "<p>One.</p>#{marker(file)}#{marker(photo)}" },
+      "1" => { id: photo.id, alt_text: "The dock" },
+      "2" => { id: file.id, words: file.words.body.to_html }
+    } } }
+
+    expect(response).to redirect_to(workspace_memory_path(community, memory))
+    expect(MemoryResource.find(story.id).placed_ids).to eq([ file.id, photo.id ])
+  end
 end

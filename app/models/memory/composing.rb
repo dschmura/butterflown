@@ -28,6 +28,7 @@ class Memory
       before_save :let_named_people_go, unless: -> { visibility == "specific_people" }
       before_save :one_cover
       after_save { @naming_people = false }
+      after_save { MemoryResource.name_new_parts!((resources.target | own_resources.target).reject(&:destroyed?)) }
     end
 
     # While moderation holds it, or hides any of the author's own parts, the author can't change it; deleting
@@ -68,9 +69,9 @@ class Memory
 
     private
 
-    # Checking a changed photo or file reads both photo attachments; several are read at once.
+    # Checking a changed part, whatever its kind, reads both photo attachments; several are read at once.
     def load_files_of_changed_parts
-      changed = own_resources.target.select { |part| (part.kind_file? ? part.changed_for_autosave? : part.kind_photo? && part.changed?) && part.persisted? && !part.marked_for_destruction? }
+      changed = own_resources.target.select { |part| (part.kind_photo? ? part.changed? : part.changed_for_autosave?) && part.persisted? && !part.marked_for_destruction? }
       ActiveRecord::Associations::Preloader.new(records: changed, associations: %i[photo_attachment photo_original_attachment]).call if changed.any?
     end
 

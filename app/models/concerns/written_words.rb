@@ -10,6 +10,8 @@ module WrittenWords
   UPLOADED_BY = "word_upload_by".freeze
   # The content type of a marker, which places a photo or file of the same memory in the words by naming it.
   MARKER = "application/vnd.butterflown.part".freeze
+  # Before the key of a photo or file sent with the words, in place of the id it has yet to get.
+  NEW_PART = "new-".freeze
   REFUSED = "img, picture, figure, video, audio, iframe, object, embed, svg".freeze
 
   # A file from before stored files that the community's upload route made, of a type the words take, whose upload finished.
