@@ -221,7 +221,6 @@ en:
           label: "Tags for this memory"
           legend: "Tags used here"
           others_label: "Any others"
-        taken_on_hint: "Like “Spring 1998”."
         taken_on_label: "When"
         title_label: "Title, if you like"
         when:
