@@ -430,7 +430,9 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     expect(page).to have_field(form_text("alt_label"), focused: true)
     expect(page).to have_text(form_text("alt_missing"))
     expect(page).to have_no_button(I18n.t("workspaces.memories.reflections.form.save"))
+    expect(page).to have_no_text(step_text("press"))
     click_button step_text("done")
+    expect(page).to have_text(step_text("press"))
     expect(page).to have_button(I18n.t("workspaces.memories.reflections.form.save"))
   end
 end

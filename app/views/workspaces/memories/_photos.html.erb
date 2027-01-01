@@ -10,9 +10,8 @@
          data-action="memory-form:changed@window->photo-steps#arrange memory-form:missing@window->photo-steps#reveal photo-steps:removed->memory-form#refresh photo-chooser:chosen@window->memory-form#takeOwn memory-form:returned@window->photo-steps#bringBack dragover@window->memory-form#dragPhotos dragleave@window->memory-form#dragLeft drop@window->memory-form#dropPhotos">
   <div class="space-y-1">
     <h2 id="memory-photos-heading" class="font-serif text-2xl text-text-heading"><%= t("workspaces.memories.form.photos_heading") %></h2>
-    <% if arranged %>
-      <p class="text-base text-text-body pointer-coarse:hidden" data-photo-steps-target="hint" hidden><%= t("workspaces.memories.form.photo_steps.drag") %></p>
-    <% end %>
+    <p class="hidden text-base text-text-body group-has-[[data-mode=grid]]/form:block"><%= t("workspaces.memories.form.photo_steps.press") %>
+      <% if arranged %><span class="pointer-coarse:hidden" data-photo-steps-target="hint" hidden><%= t("workspaces.memories.form.photo_steps.drag") %></span><% end %></p>
   </div>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="stepping" hidden>
     <h3 class="basis-full font-serif text-xl text-text-heading sm:me-auto sm:basis-auto"><%= t("workspaces.memories.form.photo_steps.appears") %></h3>
