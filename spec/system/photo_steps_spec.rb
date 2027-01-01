@@ -235,6 +235,21 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     end
   end
 
+  it "names an open photo's file only where the browser can't draw it" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    unreadable = File.join(Dir.mktmpdir, "fog.jpg").tap { |path| File.binwrite(path, "no picture") }
+    pick_photos(*several_photos(1), unreadable)
+    expect(page).to have_css("[data-photo-undrawn]", text: "fog.jpg")
+
+    click_button step_text("describe_photo", number: 1)
+    expect(find("[data-current]")).to have_no_text("lake-1.jpg")
+    click_button step_text("next")
+
+    expect(find("[data-current]")).to have_text("fog.jpg")
+  end
+
   it "leaves no gap under a whole date in an open photo" do
     new_form_with(1)
     click_button step_text("describe_photo", number: 1)
