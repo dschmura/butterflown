@@ -207,12 +207,14 @@ export default class extends Controller {
     const before = this.blocks
     this.keepPlaces()
     this.setRemoved(photo, true)
+    this.element.toggleAttribute("data-replacing", true)
     const chooser = this.element.querySelector("[data-memory-form-target='picker']")
     chooser.files = files
     chooser.dispatchEvent(new Event("input"))
     const added = this.blocks.find((block) => !before.includes(block))
     if (added) this.replaced(photo, added)
     else this.setRemoved(photo, false)
+    this.element.removeAttribute("data-replacing")
     this.dispatch("removed")
   }
 
@@ -223,6 +225,7 @@ export default class extends Controller {
     this.coverOf(added).value = this.coverOf(photo).value
     this.replacements = (this.replacements ?? new Map()).set(photo, added)
     this.takenOut = [...(this.takenOut ?? []).filter((other) => other !== photo), photo]
+    this.dispatch("replaced", { detail: { photo, added } })
     this.arrange()
     this.changed()
     added.querySelector("[aria-haspopup]").focus()
@@ -250,7 +253,9 @@ export default class extends Controller {
     const removed = this.blocks.filter((photo) => photo.hidden)
     const photo = this.takenOut?.findLast((other) => removed.includes(other)) ?? removed.at(-1)
     this.setRemoved(photo, false)
-    this.replacements?.get(photo)?.remove()
+    const replacement = this.replacements?.get(photo)
+    if (replacement) this.dispatch("replaced", { detail: { photo: replacement, added: photo } })
+    replacement?.remove()
     this.dispatch("removed")
     this.changed()
     const back = this.mode === "list" ? this.field(photo, "alt_text") : photo.querySelector("[data-photo-open]")

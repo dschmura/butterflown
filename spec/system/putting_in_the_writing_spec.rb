@@ -122,6 +122,53 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
   end
 
+  def replace_photo(number)
+    from_menu(number, step_text("replace"))
+    find("[data-photo-replacement]", visible: :all).set(jpeg_tempfile.to_s)
+    expect(page).to have_css("[role=status]", text: step_text("replaced"), visible: :all)
+  end
+
+  it "keeps a photo's place in the writing when it is replaced, and when that is undone" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", "The pier", community: community, author: ana)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+    from_menu(1, placing("put"))
+    placed = "lexxy-editor action-text-attachment"
+    expect(page).to have_css("#{placed} img:not([src^='data:'])")
+
+    replace_photo(1)
+    expect(page).to have_css(placed, count: 1, text: "The dock")
+    expect(page).to have_css("#{placed} img[src^='data:image/jpeg']")
+    expect(page).to have_css("[data-photo-placed-mark]", count: 1)
+    click_button undo_removing
+    expect(page).to have_css("#{placed} img:not([src^='data:'])")
+    replace_photo(1)
+    click_button form_text("audience_line.save_changes")
+
+    expect(page).to have_current_path(workspace_memory_path(community, memory))
+    dock = memory.resources.reload.kind_photo.find { |photo| photo.alt_text == "The dock" }
+    expect(memory.resources.kind_written_reflection.sole.placed_ids).to eq([ dock.id ])
+  end
+
+  it "keeps the place of one still being added, even when the form can take no more" do
+    stub_const("Memory::Composing::PHOTOS_AT_A_TIME", 1)
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile
+    describe_photo(1, "The dock")
+    from_menu(1, placing("put"))
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The dock")
+
+    replace_photo(1)
+    click_button form_text("audience_line.save_only_me")
+
+    expect(page).to have_text(I18n.t("workspaces.memories.create.saved_private"))
+    parts = Memory.sole.resources
+    expect(parts.kind_written_reflection.sole.placed_ids).to eq([ parts.kind_photo.sole.id ])
+  end
+
   it "puts an open photo in the writing by its own button, which its menu follows" do
     community = lakeside
     ana = member_in(community)

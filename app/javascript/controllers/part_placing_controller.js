@@ -36,8 +36,10 @@ export default class extends Controller {
     this.editor.editor.update(() => nodes.forEach((node) => node.remove()), QUIETLY)
   }
 
-  // What was taken off the form goes from the writing too.
+  // What was taken off the form goes from the writing too, but for a photo until its replacement is there.
   follow() {
+    if (this.element.querySelector("[data-replacing]")) return
+
     const buttons = this.buttons
     const here = buttons.map((button) => button.dataset.place)
     const gone = this.placed.filter((node) => !here.includes(node.sgid))
@@ -53,17 +55,25 @@ export default class extends Controller {
     })
   }
 
+  // The new photo's picture may still be on its way: it is drawn by its name until then.
+  swap({ detail: { photo, added } }) {
+    const button = added.querySelector("[data-place]")
+    this.nodesOf(photo.querySelector("[data-place]")).forEach((node) => this.redraw(node, button, { ...QUIETLY, discrete: true }))
+    const picture = added.querySelector("[data-photo-side] img")
+    if (!picture?.complete) picture?.addEventListener("load", () => this.nodesOf(button).forEach((node) => this.redraw(node, button)), { once: true })
+  }
+
   // Its caption or description is its name in the writing.
   renamed({ target }) {
     const button = target.matches("[data-file-caption], [name$='[alt_text]']") && target.closest("fieldset")?.querySelector("[data-place]")
     if (button) this.nodesOf(button).forEach((node) => this.redraw(node, button))
   }
 
-  redraw({ sgid, contentType, constructor, __key }, button) {
-    const innerHtml = this.draw(button)
+  redraw({ contentType, constructor, __key }, button, how = QUIETLY) {
+    const [sgid, innerHtml] = [button.dataset.place, this.draw(button)]
     this.editor.editor.update(() => {
       this.placed.find((node) => node.__key === __key)?.replace(new constructor({ sgid, contentType, innerHtml }))
-    }, QUIETLY)
+    }, how)
   }
 
   draw(button) {
