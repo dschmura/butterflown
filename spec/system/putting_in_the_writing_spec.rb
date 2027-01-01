@@ -249,6 +249,24 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(find("[data-current]")).to have_css("[data-file-caption]:focus")
   end
 
+  it "shows a pencil over one in the writing, as over its thumbnail" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile, a_pdf
+    expect(page).to have_css("[data-file-words][value*='sgid']", visible: :all, wait: 10)
+    from_menu(1, placing("put"))
+    from_the_menu_on("sample.pdf", placing("put"))
+    pencil_over = ->(name) do
+      have_css("lexxy-editor action-text-attachment > span", text: name) { |media| media.evaluate_script("getComputedStyle(this, '::after').opacity") == "1" }
+    end
+
+    [ /dock/, /sample/ ].permutation.each do |one, other|
+      find("lexxy-editor action-text-attachment", text: one).hover
+      expect(page).to pencil_over.call(one)
+      expect(page).not_to pencil_over.call(other)
+    end
+  end
+
   it "goes back to the writing when the one opened from there is done" do
     on_a_new_memory
     write_words form_text("words_label"), with: "Flat calm."
