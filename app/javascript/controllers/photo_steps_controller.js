@@ -284,8 +284,9 @@ export default class extends Controller {
     this.say(this.removedWords(this.everything.filter((other) => this.leaving(other))))
   }
 
-  // The last one first.
+  // The last one first. While another is open it opens instead, since only the open one is in view.
   putBack() {
+    const open = Boolean(this.current)
     const photo = this.lastOf(this.everything.filter((other) => other.hidden))
     this.setRemoved(photo, false)
     const replacement = this.replacements?.get(photo)
@@ -295,8 +296,8 @@ export default class extends Controller {
     this.leaveOneCover(photo)
     this.dispatch("removed")
     this.changed()
-    const back = this.mode === "list" ? this.wordsField(photo) : photo.querySelector("[data-photo-open]")
-    back.focus()
+    if (open) this.goTo(photo)
+    else (this.mode === "list" ? this.wordsField(photo) : photo.querySelector("[data-photo-open]")).focus()
     this.say(this.wordsValue.put_back)
   }
 
