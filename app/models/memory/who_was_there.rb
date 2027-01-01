@@ -72,10 +72,10 @@ class Memory
       other_names.reject { |name| typed.include?(plain(name)) }
     end
 
-    # Taking a photo off takes its mentions with it, yet the people were there all the same.
+    # Taking a photo off takes its mentions with it, yet the people were there all the same. A replaced one hands them on.
     def hold_names_on_parts_going
       @author_unticked = author_was_there_changed?(to: false)
-      going = own_parts.select(&:marked_for_destruction?).map(&:id)
+      going = own_parts.select(&:marked_for_destruction?).map(&:id) - own_parts.map { |own| own.replaces_id.to_i }
       leaving, staying = authors_mentions.partition { |mention| going.include?(mention.memory_resource_id) }
       @names_held = leaving.select { |mention| still_named?(mention) && staying.none? { |other| same_person?(other, mention) } }
         .uniq { |mention| mention.mentioned_user_id || plain(mention.typed_name) }

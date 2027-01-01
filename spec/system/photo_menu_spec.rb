@@ -200,6 +200,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(photo).not_to eq(pier)
     expect(Tagging.where(taggable: photo).sole.tag.name).to eq("Boats")
     expect(named.reload.memory_resource).to eq(photo)
+    expect(Mention.count).to eq(1)
   end
 
   it "replaces one still being added when the form can take no more, and keeps it when the new one is too big" do
