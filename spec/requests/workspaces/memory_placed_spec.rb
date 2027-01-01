@@ -168,4 +168,43 @@ RSpec.describe "What a memory's words place", :photos, type: :request, community
     expect(response).to redirect_to(workspace_memory_path(community, memory))
     expect(MemoryResource.find(story.id).placed_ids).to eq([ file.id, photo.id ])
   end
+
+  # What the text box is given for each marker in the words, by the marker.
+  def drawn_in_the_text_box
+    value = Nokogiri::HTML5(response.body).at_css("lexxy-editor[data-memory-words]")["value"]
+    Nokogiri::HTML5.fragment(value).css("action-text-attachment").to_h { |node| [ node["sgid"], Nokogiri::HTML5.fragment(node["content"].to_s) ] }
+  end
+
+  it "shows its author each one in the text box, by picture and name" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", community: community, author: ana)
+    photo = photo_described(memory, "The dock")
+    file = memory.resources.create!(contributor: ana, **file_part(uploaded_into(community, by: ana), caption: "The letter home."))
+    write(memory, "<p>One.</p>#{marker(photo)}#{marker(file)}")
+    sign_in(ana)
+
+    get edit_workspace_memory_path(community, memory)
+
+    drawn = drawn_in_the_text_box
+    expect(drawn[photo.attachable_sgid].text.squish).to eq("The dock")
+    expect(drawn[photo.attachable_sgid].at_css("img")["src"]).to eq(memory_photo_path(photo, size: "small"))
+    expect(drawn[file.attachable_sgid].text.squish).to eq("The letter home.")
+  end
+
+  it "keeps one in the text box after a save that didn't go through, and nothing of one since removed" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", "The pier", community: community, author: ana)
+    dock, pier, story = photo_described(memory, "The dock"), photo_described(memory, "The pier"), memory.resources.kind_written_reflection.sole
+    write(memory, "<p>One.</p>#{marker(dock)}#{marker(pier)}")
+    pier.destroy!
+    sign_in(ana)
+
+    patch workspace_memory_path(community, memory), params: { memory: { title: "a" * 500, own_resources_attributes: {
+      "0" => { id: story.id, words: "<p>One.</p>#{marker(dock)}#{marker(pier)}#{marker_for("5")}" } } } }
+
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(drawn_in_the_text_box.transform_values { |drawn| drawn.text.squish }).to match(dock.attachable_sgid => "The dock", "new-5" => be_present)
+  end
 end

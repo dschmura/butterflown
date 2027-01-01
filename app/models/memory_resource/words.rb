@@ -78,6 +78,7 @@ class MemoryResource < ApplicationRecord
 
     # As a marker draws it anywhere but on its memory's own page: nothing.
     def to_attachable_partial_path = "memory_resources/placed_elsewhere"
+    def to_editor_content_attachment_partial_path = "memory_resources/placed_in_editor"
     def attachable_content_type = WrittenWords::MARKER
     def attachable_plain_text_representation(_caption = nil) = ""
 
