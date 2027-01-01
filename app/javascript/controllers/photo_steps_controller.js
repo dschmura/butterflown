@@ -152,14 +152,16 @@ export default class extends Controller {
     sorted.reduce((before, photo) => (before.after(photo), photo))
   }
 
-  // Only a memory's own photos have the menu, not a reflection's.
   offerMenu(photo, number) {
     const menu = photo.querySelector("[data-photo-menu]")
-    if (!menu) return
-
-    const item = (name) => menu.querySelector(`[data-photo-do='${name}']`)
     menu.hidden = false
     menu.querySelector("[aria-haspopup]").setAttribute("aria-label", this.fill("more", { number }))
+    if (this.placeOf(photo)) this.offerPlaces(photo, number)
+  }
+
+  // Only a memory's own photos have a cover and an order, not a reflection's.
+  offerPlaces(photo, number) {
+    const item = (name) => photo.querySelector(`[data-photo-do='${name}']`)
     const cover = this.isCover(photo)
     photo.toggleAttribute("data-cover", cover)
     photo.querySelector("[data-photo-cover-mark]").hidden = !cover

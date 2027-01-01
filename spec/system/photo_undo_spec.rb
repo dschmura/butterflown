@@ -103,18 +103,21 @@ RSpec.describe "Keeping what was chosen for a memory's photos", :photos, type: :
     expect(page.evaluate_script("document.querySelector('[data-cover] input[name$=\"[alt_text]\"]').value")).to eq("The dock")
   end
 
-  it "removes and undoes on a reflection's form too, which has no cover or menu" do
+  it "removes and undoes on a reflection's form too, whose photos have no cover or order" do
     community = lakeside
     memory = community_memory(community, member_in(community))
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_reflection_path(community, memory)
     pick_photos(*files("pier.jpg", "dock.jpg"))
     expect(page).to have_css("[data-photo-face]", count: 2)
-    expect(page).to have_no_button(step_text("more", number: 1))
+    click_button step_text("more", number: 1)
+    expect(all("[role='menuitem']").map(&:text)).to eq([ form_text("placing.put"), step_text("remove_one") ])
+    expect_aaa_in_both_themes
+    find("[role='menuitem']", text: form_text("placing.put")).click
+    expect(page).to have_css("lexxy-editor [data-chip-name]")
 
-    click_button step_text("describe_photo", number: 1)
-    expect(page).to have_no_field(step_text("use_cover"))
-    click_button step_text("remove_one")
+    click_button step_text("more", number: 1)
+    find("[role='menuitem']", text: step_text("remove_one")).click
     expect(page).to have_css("[data-photo-face]", count: 1)
     expect(page).to have_text(step_text("removed_one"))
     expect(page).to have_no_text(step_text("removed_stay"))
