@@ -35,6 +35,16 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       expect(build(:memory_resource, memory: memory, contributor: author, alt_text: "x")).not_to be_valid
       expect(build(:memory_resource, memory: memory, contributor: author, place: "Jones Hall")).not_to be_valid
     end
+
+    it "takes when and where on a file too, but not alt text, which is in its own node" do
+      author = create(:user)
+      file = build(:memory_resource, memory: create(:memory, author: author), contributor: author, kind: "file", body: nil, taken_on: "1998-05", place: "Jones Hall", alt_text: "x")
+
+      file.validate
+
+      expect(file.errors.attribute_names).to include(:alt_text)
+      expect(file.errors.attribute_names).not_to include(:taken_on, :place)
+    end
   end
 
   describe "the date taken and the place" do

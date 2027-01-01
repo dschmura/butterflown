@@ -1,6 +1,6 @@
 class MemoryResource < ApplicationRecord
-  # A photo: alt text apart from its caption, private details, an upload cleaned before anything is stored, and
-  # the original kept encrypted for its contributor alone. See /docs/developer/memories.
+  # A photo: alt text apart from its caption, an upload cleaned before anything is stored, and the original kept
+  # encrypted for its contributor alone. Its private details, when and where, are a file's too. See /docs/developer/memories.
   module Photo
     extend ActiveSupport::Concern
 
@@ -101,7 +101,7 @@ class MemoryResource < ApplicationRecord
     def details_only_on_a_photo
       return if kind_photo?
 
-      DETAILS.each { |detail| errors.add(detail, :only_on_a_photo) if self[detail].present? }
+      (kind_file? ? [ :alt_text ] : DETAILS).each { |detail| errors.add(detail, :only_on_a_photo) if self[detail].present? }
     end
   end
 end
