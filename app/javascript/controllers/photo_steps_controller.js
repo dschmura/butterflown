@@ -399,7 +399,8 @@ export default class extends Controller {
   }
 
   written({ target }) {
-    this.writeOut(target.closest("[data-memory-photo], [data-memory-new-photo]"))
+    const photo = target.closest("[data-memory-photo], [data-memory-new-photo]")
+    if (photo) this.writeOut(photo)
   }
 
   writeOut(photo) {

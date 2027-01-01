@@ -1,11 +1,11 @@
-<%# locals: (p:, part:, number:) -%>
+<%# locals: (p:, part:, number:, block:) -%>
 <%# A file beside the photos: what it is, a caption, and its menu. The hidden field holds the file as the
     words of a memory do, and the script writes the caption into it. %>
 <% fresh = part.new_record? %>
 <% kind = part.word_file_kinds.first %>
 <%# What the writing calls it: its own name, or until it has one a key sent with it, kept if the save doesn't go through. %>
 <% key = part.place_key.presence || p.object_name[/(\w+)\]\z/, 1] %>
-<%= tag.fieldset class: "min-w-0 rounded-lg border border-border bg-surface-raised p-4 sm:p-6", data: { memory_file: "" } do %>
+<%= tag.fieldset class: [ "col-span-full p-4 group-data-[mode=grid]/photos:p-4! sm:p-6", block ], data: { memory_file: "" } do %>
   <legend class="px-1 text-base font-medium wrap-anywhere text-text-heading" data-file-name><%= t("memories.file_numbered", number: number, kind: files_said([ part ])) %></legend>
   <% if fresh %>
     <%= p.hidden_field :kind %>

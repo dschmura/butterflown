@@ -63,10 +63,10 @@
       <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block, arranged: arranged %>
     <% end %>
   </div>
+  <div class="contents" data-memory-files data-memory-files-target="list"><% files.each.with_index(1) do |(part, index), number| %><%= f.fields_for :own_resources, part, child_index: index do |p| %><%= render "workspaces/memories/file", p: p, part: part, number: number, block: block %><% end %><% end %></div>
   </div>
   </div>
   <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="describe" data-action="photo-steps#describeAll" hidden></button>
-  <div class="space-y-6 empty:hidden group-has-[[data-mode=one]]/form:hidden" data-memory-files data-memory-files-target="list"><% files.each.with_index(1) do |(part, index), number| %><%= f.fields_for :own_resources, part, child_index: index do |p| %><%= render "workspaces/memories/file", p: p, part: part, number: number %><% end %><% end %></div>
   <%# Where the open photo's fields end. The form's own buttons stay away until it is done: they send the whole memory. %>
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="finish" hidden>
     <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several previous" data-action="photo-steps#previous"><%= t("workspaces.memories.form.photo_steps.previous") %></button>
@@ -87,7 +87,7 @@
   </template>
   <template data-memory-files-target="template">
     <% blank = owner.new_part("file") %>
-    <%= f.fields_for :own_resources, blank, child_index: "NEW_FILE" do |p| %><%= render "workspaces/memories/file", p: p, part: blank, number: "NEW_NUMBER" %><% end %>
+    <%= f.fields_for :own_resources, blank, child_index: "NEW_FILE" do |p| %><%= render "workspaces/memories/file", p: p, part: blank, number: "NEW_NUMBER", block: block %><% end %>
   </template>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 group-has-[[data-mode=one]]/form:hidden!">
     <button type="button" class="btn-secondary btn-touch-target group-has-[[data-mode=grid]]/form:hidden!" data-memory-form-target="addPhotos"
