@@ -121,4 +121,22 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
 
     expect(page).to have_no_css("lexxy-editor action-text-attachment")
   end
+
+  it "puts an open photo in the writing by its own button, which its menu follows" do
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", "The pier", community: community, author: ana)
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+
+    first("[data-photo-open]").click
+    click_button placing("put")
+
+    expect(page).to have_css("lexxy-editor action-text-attachment", count: 1, text: "The dock")
+    expect(page).to have_button(placing("take"), focused: true)
+    expect_aaa_in_both_themes
+    click_button step_text("done")
+    from_menu(1, placing("take"))
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+  end
 end
