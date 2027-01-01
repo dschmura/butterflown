@@ -16,6 +16,7 @@
   <div class="flex flex-wrap items-center gap-2" data-photo-steps-target="stepping" hidden>
     <h3 class="basis-full font-serif text-xl text-text-heading sm:me-auto sm:basis-auto"><%= t("workspaces.memories.form.photo_steps.appears") %></h3>
     <p class="me-auto text-base text-text-body sm:me-2" data-photo-steps-target="position"></p>
+    <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="framer" data-action="photo-steps#turn" hidden><%= t("workspaces.memories.form.photo_steps.turn") %></button>
     <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="several" data-action="photo-steps#showAll"><%= t("workspaces.memories.form.photo_steps.all") %></button>
   </div>
   <p class="sr-only" role="status" data-photo-steps-target="status"></p>

@@ -1,9 +1,12 @@
 import { Controller } from "@hotwired/stimulus"
 import { copyDate, dateField, dateOf } from "controllers/photo_date"
 
+const WHOLE = 10000
+const LONGEST_DRAWN = 1200
+
 // The photos on a form: thumbnails that open larger with their fields, a cover and an order. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["list", "describe", "stepping", "position", "finish", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "undoWhat", "asking"]
+  static targets = ["list", "describe", "stepping", "position", "finish", "status", "hint", "several", "previous", "next", "done", "removed", "removedCount", "undo", "undoWhat", "asking", "framer"]
   static values = { words: Object }
 
   connect() {
@@ -18,6 +21,7 @@ export default class extends Controller {
     this.files.forEach((file) => this.showMenu(file, this.fill("more_file", { name: this.nameOf(file) })))
     this.files.forEach((file) => { file.querySelector("[data-photo-name]").textContent = this.nameOf(file) })
     this.media.forEach((photo) => this.writeOut(photo))
+    this.photos.forEach((photo) => this.draw(photo).catch(() => {}))
     this.offerDates()
     this.show(this.refused ? "list" : this.current ? "one" : "grid")
   }
@@ -357,12 +361,100 @@ export default class extends Controller {
     this.element.dispatchEvent(new Event("change", { bubbles: true }))
   }
 
+  // ---------- turning ----------
+
+  // A quarter to the right, what was cut from it turning too. Its file stays as it is: see Photo::Framing.
+  async turn() {
+    const photo = this.current
+    const field = this.framingOf(photo)
+    const [turn, left, top, width, height] = this.numbersOf(field.value)
+    field.value = [(turn + 90) % 360, WHOLE - top - height, left, height, width].join(" ")
+    this.changed()
+    try {
+      await this.draw(photo)
+      this.say(this.fill("turned", { number: (turn + 90) % 360 }))
+    } catch {
+      field.value = this.drawnAs(photo)
+      this.say(this.wordsValue.turn_failed)
+    }
+  }
+
+  // As its field says, which after a refused save may not be how the server drew it.
+  async draw(photo) {
+    const framing = this.framingOf(photo)?.value
+    if (!framing || framing === this.drawnAs(photo) || !this.framable(photo)) return
+
+    const canvas = this.framed(await this.wholeOf(photo), this.numbersOf(framing))
+    const drawn = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.9))
+    if (framing !== this.framingOf(photo).value) return
+
+    const picture = this.pictureOf(photo)
+    const before = this.drawings?.get(photo)
+    picture.src = URL.createObjectURL(drawn)
+    this.drawings = (this.drawings ?? new Map()).set(photo, { framing, src: picture.src })
+    if (before) URL.revokeObjectURL(before.src)
+    await picture.decode()
+    this.dispatch("replaced", { detail: { photo, added: photo } })
+  }
+
+  framed(image, [turn, left, top, width, height]) {
+    const sides = [image.naturalWidth, image.naturalHeight]
+    const [across, down] = turn % 180 === 0 ? sides : sides.toReversed()
+    const cut = [width * across, height * down].map((side) => side / WHOLE)
+    const scale = Math.min(1, LONGEST_DRAWN / Math.max(...cut))
+    const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(cut[0] * scale), height: Math.round(cut[1] * scale) })
+    const pen = canvas.getContext("2d")
+    pen.scale(scale, scale)
+    pen.translate(across / 2 - (left * across) / WHOLE, down / 2 - (top * down) / WHOLE)
+    pen.rotate((turn * Math.PI) / 180)
+    pen.drawImage(image, -sides[0] / 2, -sides[1] / 2)
+    return canvas
+  }
+
+  // The file just chosen, or the saved photo with nothing cut from it.
+  async wholeOf(photo) {
+    const file = photo.querySelector("input[type=file]")?.files[0]
+    const image = new Image()
+    image.src = file ? URL.createObjectURL(file) : this.framingOf(photo).dataset.whole
+    try {
+      await image.decode()
+    } finally {
+      if (file) URL.revokeObjectURL(image.src)
+    }
+    return image
+  }
+
+  // Not one the browser can't draw, nor one of someone else's.
+  framable(photo) {
+    const undrawn = photo.querySelector("[data-photo-undrawn]")
+    return Boolean(this.framingOf(photo) && this.pictureOf(photo) && (!undrawn || undrawn.hidden) && (this.framingOf(photo).dataset.whole || photo.querySelector("input[type=file]")?.files[0]))
+  }
+
+  // How the picture now showing is framed: as it was last drawn here, or else by the server.
+  drawnAs(photo) {
+    const drawn = this.drawings?.get(photo)
+    return drawn?.src === this.pictureOf(photo).src ? drawn.framing : (this.framingOf(photo).dataset.drawn ?? "")
+  }
+
+  numbersOf(framing) {
+    return framing ? framing.split(" ").map(Number) : [0, 0, 0, WHOLE, WHOLE]
+  }
+
+  framingOf(photo) {
+    return photo.querySelector("[data-photo-framing]")
+  }
+
+  pictureOf(photo) {
+    return photo.querySelector("[data-photo-side] img")
+  }
+
   // ---------- showing ----------
 
   show(mode) {
     this.listTarget.dataset.mode = mode
     this.steppingTarget.hidden = this.finishTarget.hidden = mode !== "one"
     this.severalTargets.forEach((button) => { button.hidden = this.media.length < 2 })
+    this.framerTargets.forEach((button) => { button.hidden = !this.current || !this.framable(this.current) })
     this.leadOn()
     this.offerDescribing(mode)
     if (this.hasHintTarget) this.hintTarget.hidden = mode !== "grid" || this.photos.length < 2
