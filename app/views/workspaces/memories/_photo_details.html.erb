@@ -12,7 +12,7 @@
     <% end %>
     <p class="hidden pt-2 text-base font-medium text-text-heading group-data-[mode=one]/photos:block"><%= t("workspaces.memories.form.about_photo") %></p>
     <div class="grid gap-4 sm:grid-cols-2">
-      <%= p.text_field :taken_on, label: t("workspaces.memories.form.taken_on_label"), help: t("workspaces.memories.form.taken_on_hint"), "aria-describedby": (photo_shared_id(p) if shared) %>
+      <%= p.text_field :taken_on, label: t("workspaces.memories.form.taken_on_label"), help: t("workspaces.memories.form.when.hint"), "aria-describedby": (photo_shared_id(p) if shared) %>
       <%= p.text_field :place, label: t("workspaces.memories.form.place_label"), help: t("workspaces.memories.form.place_hint"), "aria-describedby": (photo_shared_id(p) if shared) %>
     </div>
     <div data-photo-share><%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %></div>
