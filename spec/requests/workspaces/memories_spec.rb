@@ -439,14 +439,14 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       community = lakeside
       author = member_in(community)
       memory = memory_by(author, community: community, body: "Graduation.")
-      photo_on(memory, by: author, alt_text: "The field at noon", taken_on: "June 1998", place: "The north field")
-      photo_on(memory, by: author, alt_text: "The stage, empty", taken_on: "May 1999", place: "The chapel", share_details: true)
+      photo_on(memory, by: author, alt_text: "The field at noon", taken_on: "1998-06", place: "The north field")
+      photo_on(memory, by: author, alt_text: "The stage, empty", taken_on: "1999-05", place: "The chapel", share_details: true)
       sign_in(member_in(community))
 
       get workspace_memory_path(community, memory)
 
       expect(page_text).to include("May 1999", "The chapel")
-      expect(response.body).not_to include("June 1998")
+      expect(response.body).not_to match(/June 1998|1998-06/)
       expect(response.body).not_to include("The north field")
       attributes = Nokogiri::HTML(response.body).css("img").flat_map { |image| [ image["alt"], image["title"] ] }.compact
       expect(attributes).to include("The field at noon", "The stage, empty")
@@ -458,12 +458,12 @@ RSpec.describe "Community memories", :photos, type: :request, community_members:
       author = member_in(community)
       under = -> { Nokogiri::HTML(response.body).at_css("[data-memory-body]").css("[data-photo-when-where]").map { |line| line.text.strip } }
       shown, kept = [ true, false ].map do |share|
-        memory_by(author, community: community, body: "Graduation.").tap { |memory| photo_on(memory, by: author, taken_on: "May 1999", place: "The chapel", share_details: share) }
+        memory_by(author, community: community, body: "Graduation.").tap { |memory| photo_on(memory, by: author, taken_on: "1999-21~", place: "The chapel", share_details: share) }
       end
       sign_in(author)
 
       get workspace_memory_path(community, shown)
-      expect(under.call).to eq([ "May 1999 · The chapel" ])
+      expect(under.call).to eq([ "Around spring 1999 · The chapel" ])
       get workspace_memory_path(community, kept)
       expect(under.call).to be_empty
     end
