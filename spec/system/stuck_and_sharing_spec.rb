@@ -105,7 +105,7 @@ RSpec.describe "Getting started on a memory, and sharing it after", :photos, typ
     write_words form_text("words_label_photos"), with: "All from one weekend."
 
     click_button step_text("describe_photo", number: 1)
-    click_button step_text("remove_one")
+    from_the_menu_of(1, "remove_one")
 
     expect(page).to have_text(step_text("removed_one"))
     expect(page).to have_css("label", text: form_text("words_label_photos"), exact_text: true)

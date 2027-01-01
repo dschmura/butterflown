@@ -110,9 +110,9 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     expect(page).to have_button(undo_removing, focused: true)
     expect_aaa_in_both_themes
     all("[data-photo-face]").last.click
-    click_button step_text("remove_one")
+    from_the_menu_of(3, "remove_one")
     all("[data-photo-face]").last.click
-    click_button step_text("remove_one")
+    from_the_menu_of(2, "remove_one")
     expect(page).to have_text(step_text("removed_other", count: 3))
     expect(memory.resources.reload.count(&:kind_photo?)).to eq(3)
     click_button undo_removing
