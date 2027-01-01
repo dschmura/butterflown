@@ -215,4 +215,51 @@ RSpec.describe "Putting media in a memory's writing", :photos, type: :system, co
     expect(page).to have_css("lexxy-editor action-text-attachment", count: 2)
     expect(page).to have_css("[data-photo-placed-mark]")
   end
+
+  # Each line of the writing, one placed there by the name it shows.
+  def lines_of_the_writing
+    page.evaluate_script("[...document.querySelector('lexxy-editor[data-memory-words] [contenteditable]').children].map((line) => line.textContent.trim()).filter(Boolean)")
+  end
+
+  def with_a_photo_between_two_lines
+    community = lakeside
+    ana = member_in(community)
+    memory = memory_with("The dock", "The pier", community: community, author: ana)
+    placed = ActionController::Base.helpers.content_tag("action-text-attachment", "", sgid: photo_described(memory, "The dock").attachable_sgid, "content-type": WrittenWords::MARKER)
+    memory.resources.kind_written_reflection.sole.update!(words: "<p>One.</p>#{placed}<p>Two.</p>")
+    sign_in_via_form(ana)
+    visit edit_workspace_memory_path(community, memory)
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The dock")
+    memory
+  end
+
+  it "puts a photo back where it stood in the writing when its removal is undone" do
+    memory = with_a_photo_between_two_lines
+
+    from_menu(1, step_text("remove_one"))
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+    click_button undo_removing
+
+    expect(page).to have_css("lexxy-editor action-text-attachment", text: "The dock")
+    expect(lines_of_the_writing).to eq([ "One.", "The dock", "Two." ])
+    click_button form_text("audience_line.save_changes")
+    expect(page).to have_css("#memory-heading")
+    expect(memory.resources.kind_written_reflection.sole.placed_ids).to eq([ photo_described(memory, "The dock").id ])
+  end
+
+  it "undoes what was written before a photo was taken off, without bringing the photo back" do
+    on_a_new_memory
+    write_words form_text("words_label"), with: "Flat calm."
+    pick_photos jpeg_tempfile
+    from_menu(1, placing("put"))
+    expect(page).to have_css("lexxy-editor action-text-attachment")
+    from_menu(1, step_text("remove_one"))
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+
+    undo = find("lexxy-toolbar button[name='undo']")
+    3.times { undo.click unless undo.disabled? || undo["aria-disabled"] == "true" }
+
+    expect(page).to have_no_css("lexxy-editor action-text-attachment")
+    expect(lines_of_the_writing).to be_empty
+  end
 end
