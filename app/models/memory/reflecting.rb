@@ -24,10 +24,14 @@ class Memory
       @own_resources ||= MemoryResource.where(memory: memory, contributor: writer).order(:id).includes(:rich_text_words).to_a
     end
 
-    # For the form, which shows each saved photo.
+    # For the form, which shows each saved photo. The tags are read at once, or Bullet calls them unused where the
+    # writer may not tag.
     def own_parts
       photos = own_resources.select { |part| part.kind_photo? && part.persisted? }
       ActiveRecord::Associations::Preloader.new(records: photos, associations: Photo::ON_A_MEMORY).call if photos.any?
+      tagged = own_resources.select { |part| part.persisted? && !part.kind_written_reflection? && part.tag_words_shown.nil? }
+      ActiveRecord::Associations::Preloader.new(records: tagged, associations: { taggings: :tag }).call if tagged.any?
+      tagged.each(&:tag_words)
       own_resources
     end
 

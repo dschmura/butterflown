@@ -40,6 +40,20 @@ RSpec.describe "Tags on a photo or file from a reflection's form", :photos, :wor
     expect(photo.reload.tags.map(&:name)).to eq([ "summer" ])
   end
 
+  it "reads the tags once, however many photos there are" do
+    community = lakeside
+    writer = member_in(community)
+    memory = community_memory(community, member_in(community))
+    reflection_with_a_photo(memory, by: writer).tag_with("pier", by: writer)
+    sign_in(writer)
+    read = -> { count_queries_touching(:taggings) { get edit_workspace_memory_reflection_path(community, memory) } }
+
+    few = read.call
+    2.times { photo_on(memory, by: writer, alt_text: "The dock").tag_with("dock", by: writer) }
+
+    expect(read.call).to eq(few)
+  end
+
   it "neither offers nor takes them when only the memory's author may tag" do
     community = lakeside
     writer = member_in(community)
