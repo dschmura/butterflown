@@ -164,7 +164,7 @@ en:
           no_cover: "Don’t use as the cover"
           number: "Photo %{number}"
           position: "%{number} of %{total}"
-          press: "Press a photo to describe it."
+          press: "Press a photo or file to describe it."
           previous: "Previous"
           put_back: "Put back."
           remove: "Remove photo %{number}"
