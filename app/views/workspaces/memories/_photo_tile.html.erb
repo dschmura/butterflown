@@ -9,6 +9,8 @@
     </button>
     <span class="absolute start-1 bottom-1 rounded-full bg-surface-overlay px-3 py-1 text-sm font-medium text-text-heading shadow-sm" data-photo-cover-mark hidden><%= t("workspaces.memories.form.photo_steps.cover") %></span>
   </div>
+  <%# Its button says the words too. %>
+  <p class="line-clamp-2 px-1 pt-1 text-sm font-medium wrap-anywhere text-text-heading empty:hidden" data-photo-words aria-hidden="true"></p>
   <p class="px-1 py-1 text-sm text-text-body empty:hidden" data-photo-meta></p>
   <p class="px-1 py-1 text-sm text-text-body" data-photo-needs-words hidden><%= t("workspaces.memories.form.photo_steps.needs_words") %></p>
   <p class="hidden px-1 py-1 text-sm text-text-body [fieldset:has([data-placed])_&]:block" data-photo-placed-mark><%= t("workspaces.memories.form.placing.mark") %></p>

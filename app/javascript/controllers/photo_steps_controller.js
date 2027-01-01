@@ -365,6 +365,7 @@ export default class extends Controller {
 
   caption(photo, number) {
     const description = this.field(photo, "alt_text").value.trim()
+    photo.querySelector("[data-photo-words]").textContent = description
     photo.querySelector("[data-photo-meta]").textContent = this.detailsOf(photo)
     photo.querySelector("[data-photo-needs-words]").hidden = Boolean(description)
     photo.querySelector("[data-photo-open]").setAttribute("aria-label",
