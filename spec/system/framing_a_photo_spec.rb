@@ -116,6 +116,85 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect_shape(400, 800, of: placed)
   end
 
+  def crop_text(key) = form_text("photo_crop.#{key}")
+
+  def crop_the_photo
+    click_button crop_text("open")
+    dialog = opened_form_dialog("crop-photo")
+    expect(dialog).to have_css("[data-photo-crop-target='frame']")
+    dialog
+  end
+
+  # As shares of the whole photo as it is shown, from a corner of the frame or from its middle.
+  def drag_the_frame(by:, corner: nil)
+    held = corner ? "[data-corner='#{corner}']" : "[data-photo-crop-target='frame']"
+    x, y, width, height = page.evaluate_script(<<~JS)
+      (() => {
+        const [held, whole] = [#{held.to_json}, "[data-photo-crop-target='whole']"].map((part) => document.querySelector(part).getBoundingClientRect())
+        return [held.x + held.width / 2, held.y + held.height / 2, whole.width, whole.height]
+      })()
+    JS
+    mouse = page.driver.browser.mouse
+    mouse.move(x: x, y: y).down.move(x: x + (by[0] * width), y: y + (by[1] * height), steps: 4).up
+  end
+
+  def framing_kept = find("[data-photo-framing]", visible: :all).value.split.map(&:to_i)
+
+  def be_about(*numbers) = match(numbers.map { |number| be_within(60).of(number) })
+
+  it "crops a photo to what the frame is drawn round, and sends the memory's readers only that" do
+    photo = edit_a_photo
+    open_the_photo
+    crop_the_photo
+    expect_aaa_in_both_themes
+
+    drag_the_frame(by: [ 0.5, 0.25 ], corner: "left top")
+    drag_the_frame(by: [ -0.25, -0.5 ])
+    click_button crop_text("use")
+
+    expect(page).to have_no_css("dialog[open]")
+    expect(page).to have_button(crop_text("open"), focused: true)
+    expect(framing_kept).to be_about(0, 2500, 0, 5000, 7500)
+    expect_shape(400, 300)
+    save_the_changes
+    expect(page).to have_css("h1", text: photo.memory.title)
+    expect(photo.reload.framing).to match(/\A0 2\d{3} 0 \d{4} \d{4}\z/)
+  end
+
+  it "crops a photo as it is turned, and starts over with all of it" do
+    edit_a_photo(framing: "90 0 5000 10000 5000")
+    open_the_photo
+    crop_the_photo
+    expect_shape(400, 800, of: "[data-photo-crop-target='picture']")
+    drag_the_frame(by: [ -0.5, 0 ], corner: "right bottom")
+    click_button crop_text("use")
+    expect_shape(200, 400)
+    expect(framing_kept).to be_about(90, 0, 5000, 5000, 5000)
+
+    crop_the_photo
+    click_button crop_text("start_over")
+    click_button crop_text("use")
+
+    expect_shape(400, 800)
+    expect(framing_kept).to eq([ 90, 0, 0, 10_000, 10_000 ])
+  end
+
+  it "leaves a photo as it was when cropping is cancelled, or all of it can't be fetched" do
+    edit_a_photo
+    open_the_photo
+    crop_the_photo
+    drag_the_frame(by: [ 0.5, 0.25 ], corner: "left top")
+    click_button crop_text("cancel")
+    expect(page).to have_no_css("dialog[open]")
+
+    page.execute_script("document.querySelector('[data-photo-framing]').dataset.whole = '/nowhere'")
+    click_button crop_text("open")
+
+    expect(page).to have_css("dialog[open] [role=alert]", text: crop_text("lost"))
+    expect(page).to have_button(crop_text("use"), disabled: true)
+    expect(find("[data-photo-framing]", visible: :all).value).to eq("")
+  end
+
   it "offers no turning of a photo the browser can't draw" do
     community = lakeside
     sign_in_via_form(member_in(community))
@@ -127,5 +206,6 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
 
     expect(page).to have_css("[data-current]")
     expect(page).to have_no_button(step_text("turn"))
+    expect(page).to have_no_button(crop_text("open"))
   end
 end

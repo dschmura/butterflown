@@ -139,6 +139,17 @@ en:
         photo_shared: "This photo’s words, date and place are the same everywhere you use it. Change them here and they change there too."
         photo_files: "Which photos work"
         photo_files_answer: "JPEG, PNG, GIF, WebP or HEIC, each under 20 MB. Where a photo was taken and the camera’s details are removed from the file before it’s kept."
+        photo_crop:
+          cancel: "Cancel"
+          hint: "Drag the frame, or one of its corners. This memory shows only what’s inside it. The whole photo is kept, where only you can see it."
+          lost: "This photo couldn’t be loaded. Check your connection, then try again."
+          open: "Crop"
+          script:
+            cropped: "Cropped."
+          start_over: "Start over"
+          title: "Crop this photo"
+          use: "Use this crop"
+          whole: "All of the photo"
         photo_steps:
           all: "All media"
           appears: "How it appears"
