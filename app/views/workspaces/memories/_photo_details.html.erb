@@ -10,13 +10,15 @@
       <summary class="flex min-h-input w-fit cursor-pointer items-center gap-2 rounded text-base font-medium text-interactive hover:text-interactive-hover focus-ring"><%= t("workspaces.memories.form.own_caption") %><%= fold_chevron %></summary>
       <%= p.text_field :body, label: t("workspaces.memories.form.own_caption_label"), help: t("workspaces.memories.form.own_caption_hint") %>
     <% end %>
-    <p class="hidden pt-2 text-base font-medium text-text-heading group-data-[mode=one]/photos:block"><%= t("workspaces.memories.form.about_photo") %></p>
+    <p class="hidden border-t border-border pt-4 text-base font-medium text-text-heading group-data-[mode=one]/photos:block"><%= t("workspaces.memories.form.photo_steps.when_and_where") %></p>
     <div class="space-y-4">
       <%= tag.div id: p.field_id(:taken_on), tabindex: -1, class: "rounded-md focus-ring" do %>
-        <%= render "workspaces/memories/moment_fields", f: p, moment: p.object.moment, heading: t("workspaces.memories.form.taken_on_label"), described_by: (photo_shared_id(p) if shared) %>
+        <%= render "workspaces/memories/moment_fields", f: p, moment: p.object.moment, heading: t("workspaces.memories.form.taken_on_label"), hint: t("workspaces.memories.form.photo_steps.when_hint"), described_by: (photo_shared_id(p) if shared) %>
       <% end %>
-      <%= p.text_field :place, label: t("workspaces.memories.form.place_label"), help: t("workspaces.memories.form.place_hint"), "aria-describedby": (photo_shared_id(p) if shared) %>
+      <div class="[&_[data-slot=label]]:font-normal">
+        <%= p.text_field :place, label: t("workspaces.memories.form.place_label"), "aria-describedby": (photo_shared_id(p) if shared) %>
+      </div>
     </div>
-    <div data-photo-share><%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %></div>
+    <div class="[&_[data-slot=description]]:ps-8" data-photo-share><%= p.checkbox :share_details, label: t("workspaces.memories.form.share_details_label"), help: t("workspaces.memories.form.share_details_hint") %></div>
   </div>
 <% end %>
