@@ -64,8 +64,6 @@
       <%= render "workspaces/memories/new_photo", f: f, alt_hint: alt_hint, photo: photo, index: index, number: number, removable: false, block: block, arranged: arranged %>
     <% end %>
   </div>
-  <button type="button" class="hidden aspect-square cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-border-strong text-interactive hover:text-interactive-hover focus-ring disabled:cursor-not-allowed disabled:opacity-50 group-data-[mode=grid]/photos:flex"
-          data-memory-form-target="addPhotos" data-action="memory-form#choosePhotos" hidden><%= icon :plus %><span class="sr-only"><%= t("workspaces.memories.form.add_photos") %></span></button>
   </div>
   </div>
   <button type="button" class="btn-secondary btn-touch-target" data-photo-steps-target="describe" data-action="photo-steps#describeAll" hidden></button>

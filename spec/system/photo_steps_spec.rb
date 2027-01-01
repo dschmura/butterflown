@@ -78,8 +78,8 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     expect(page).to have_text(step_text("needs_words"), count: 3)
     expect(page).to have_css("[data-photo-words]", text: "Skates", count: 1)
     expect(page).to have_button(step_text("describe_more_other", count: 3))
-    expect(page).to have_css("[data-photo-steps-target='list'] button", text: form_text("add_photos"), count: 1)
-    expect(page).to have_button(form_text("add_photos"), count: 1)
+    expect(page).to have_no_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"), count: 1)
     with_viewport(390, 844) do
       expect(tops.uniq.size).to eq(2)
       expect_aaa_in_both_themes
@@ -106,7 +106,6 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     JS
     click_button step_text("done")
     expect(page).to have_button(share)
-    expect(page).to have_button(form_text("add_photos"))
     expect(page).to have_button(step_text("change", number: 1, description: "Skates"), focused: true)
     expect(Memory.count).to eq(0)
   end

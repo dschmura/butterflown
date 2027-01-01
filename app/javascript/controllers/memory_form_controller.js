@@ -147,7 +147,7 @@ export default class extends Controller {
     event.target.closest("[data-memory-new-photo]").remove()
     this.say([])
     this.refresh()
-    const next = this.photoSectionTarget.hidden ? this.dropPlaceTarget.querySelector("button") : this.addPhotosTargets.find((button) => button.checkVisibility())
+    const next = this.addPhotosTarget.checkVisibility() ? this.addPhotosTarget : this.dropPlaceTarget.querySelector("button")
     next.focus()
   }
 

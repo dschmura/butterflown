@@ -229,7 +229,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(form_text("photos_picked.too_big", name: "huge.jpg"))
     expect(page).to have_text(form_text("photos_picked.added_other", count: 2))
     expect(page).to have_text(form_text("photos_picked.left_out_one"))
-    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"))
   end
 
   it "still opens the chooser for other files once there is no room for a photo" do
@@ -238,7 +238,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
     pick_photos(*photos_named("pier.jpg"))
-    expect(page).to have_button(form_text("add_photos"))
+    expect(page).to have_button(form_text("add.button"))
     page.execute_script(<<~JS)
       document.querySelector("[data-memory-form-target='picker']").addEventListener("click", (event) => {
         event.preventDefault()
