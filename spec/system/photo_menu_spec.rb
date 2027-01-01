@@ -122,6 +122,7 @@ RSpec.describe "The menu on each photo of a memory's form", :photos, type: :syst
     replace_photo(1, with: files("sharper.jpg").sole)
 
     expect(page).to have_css("[role=status]", text: step_text("replaced"), visible: :all)
+    expect(page).to have_no_text(form_text("photos_picked.added_one"))
     expect(page).to have_button(step_text("more", number: 1), focused: true)
     expect(page).to have_css("[data-cover] img[src^='blob:']")
     expect(photos_on_the_form).to eq([ "The pier", "The pier", "The dock", "The lake" ])

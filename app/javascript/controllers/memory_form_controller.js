@@ -97,7 +97,7 @@ export default class extends Controller {
     const leftOut = photos.filter((file) => !tooBig.includes(file)).filter((file) => !this.take(file))
     const added = photos.length - tooBig.length - leftOut.length
     this.say([
-      added > 0 && this.counted("added", added),
+      added > 0 && !("replacing" in this.photoSectionTarget.dataset) && this.counted("added", added),
       ...tooBig.map((file) => this.named("too_big", file)),
       leftOut.length > 0 && this.counted("left_out", leftOut.length)
     ])
