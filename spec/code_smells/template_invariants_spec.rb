@@ -67,6 +67,14 @@ RSpec.describe "Template invariants" do
         "expected the Hot Cell image's ARG RUBY_VERSION to equal .tool-versions Ruby (#{tool_versions_ruby})"
     end
 
+    it "takes Ruby's own copy of the debugger out of each shipped image" do
+      dockerfiles = %w[Dockerfile hotcell/Dockerfile hotcell/media/Dockerfile]
+
+      with_the_debugger = dockerfiles.reject { |path| File.read(root.join(path)).match?(/^RUN gem uninstall debug\b/) }
+
+      expect(with_the_debugger).to be_empty
+    end
+
     it "Dockerfile comment references .tool-versions (not the obsolete .ruby-version)" do
       expect(dockerfile).to include(".tool-versions"),
         "expected Dockerfile to reference .tool-versions in its comments"

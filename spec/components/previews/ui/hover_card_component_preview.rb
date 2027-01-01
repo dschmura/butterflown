@@ -24,6 +24,10 @@ module UI
     def basic
     end
 
+    # With `src:`, the content is asked for when the card first opens, and kept after that.
+    def loaded_when_opened
+    end
+
     # @!endgroup
 
     # @!group Reference

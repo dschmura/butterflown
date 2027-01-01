@@ -1,0 +1,13 @@
+<div class="max-w-xl space-y-6">
+  <% { "Ana" => "We left at six and walked until dark.", "Kim" => "It rained on the second day, so we stayed in." }.each do |author, text| %>
+    <div>
+      <p class="font-medium text-text-heading"><%= author %></p>
+      <%= ui :quote, to: "quote_several_field", author: author do %>
+        <p class="text-text-body"><%= text %></p>
+      <% end %>
+    </div>
+  <% end %>
+  <%= ui :form_field, id: "quote_several_field", label: "Reply" do |f| %>
+    <%= ui :textarea, name: "reply", rows: 8, **f.input_attrs %>
+  <% end %>
+</div>

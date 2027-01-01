@@ -174,7 +174,7 @@ class DeployCheck
 
   # One container's environment as Kamal starts it, and the credentials production opens with it.
   class Container
-    UNOPENABLE = [ ActiveSupport::EncryptedFile::MissingKeyError, ActiveSupport::MessageEncryptor::InvalidMessage, ArgumentError ].freeze
+    UNOPENABLE = [ ActiveSupport::EncryptedFile::MissingKeyError, ActiveSupport::EncryptedFile::InvalidKeyLengthError, ActiveSupport::EncryptedConfiguration::DecryptionError ].freeze
 
     # Answers every credentials lookup, so the settings in config/deploy.yml still get checked when credentials can't be read.
     module AssumedCredentials

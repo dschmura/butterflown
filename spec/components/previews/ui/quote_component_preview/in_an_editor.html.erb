@@ -1,0 +1,8 @@
+<div class="max-w-xl space-y-6">
+  <%= ui :quote, to: "quote_editor_field", author: "Ana" do %>
+    <p class="text-text-body">We left at six and walked until dark.</p>
+  <% end %>
+  <%= ui :form_field, id: "quote_editor_field", label: "Comment" do |f| %>
+    <%= ui :wysiwyg, name: "comment", adapter: :lexxy, **f.input_attrs %>
+  <% end %>
+</div>

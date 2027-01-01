@@ -1,3 +1,3 @@
-<%# locals: (memory_resource:) -%>
+<%# locals: (memory_resource:, in_editor: true) -%>
 <%# What stands in the text box for a photo or file placed there, for its own contributor and nobody else. On one line: the text box keeps spaces. %>
 <% if memory_resource.contributor_id == Current.user&.id %><span class="my-2 block w-fit max-w-full rounded-md border border-border bg-surface-raised p-2 text-base text-text-body"><% if memory_resource.kind_photo? %><img src="<%= memory_photo_path(memory_resource, size: "small") %>" alt="" class="m-0! block max-h-48! w-auto! rounded-md"><% end %><span class="block"><%= memory_resource.kind_photo? ? photo_name(memory_resource) : memory_resource.word_file_descriptions.values.first.to_h[:caption] || file_name(memory_resource) %></span></span><% end %>

@@ -2,6 +2,7 @@
 
 require "rails_helper"
 require "action_view/herb_checker"
+require "herb/engine/validators/nesting_validator"
 require "tmpdir"
 
 # Runs `bin/rails herb:check`'s checker on every PR, and the same compile over Lookbook previews, Turbo
@@ -71,6 +72,20 @@ RSpec.describe "Code smell: templates compile through Herb" do
     end
   end
 
+  # A browser moves a block out of a paragraph, so the page isn't the one the template describes. Compiling allows it.
+  def nesting_errors(name, source)
+    validator = Herb::Engine::Validators::NestingValidator.new
+    Herb.parse(source).value.accept(validator)
+    validator.errors.map { |error| "#{name}: #{error.message}" }
+  end
+
+  def template_nesting_errors(resolvers)
+    (html_erb_templates(resolvers) + stream_templates(resolvers)).flat_map do |unbound|
+      template = unbound.bind_locals([])
+      nesting_errors(template.short_identifier, template.source)
+    end
+  end
+
   def gem_name(identifier) = identifier[%r{/gems/([a-z_-]+)-\d}, 1]
 
   it "reads every app template (floor)" do
@@ -101,6 +116,29 @@ RSpec.describe "Code smell: templates compile through Herb" do
   it "parses every static page in public/" do
     expect(static_pages.size).to be >= static_pages_written_against
     expect(static_page_errors(static_pages)).to be_empty
+  end
+
+  it "nests no block directly in a paragraph, link in a link or control directly in a button" do
+    page_errors = static_pages.flat_map { |path| nesting_errors(File.basename(path), File.read(path)) }
+
+    expect(template_nesting_errors(app_paths + spec_paths) + page_errors).to be_empty
+  end
+
+  it "catches each kind of wrong nesting, in a page and in a stream (positive control)" do
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p(File.join(dir, "planted"))
+      {
+        "_block.html" => "<p><div>hi</div></p>",
+        "_link.html" => %(<a href="/a"><span><a href="/b">hi</a></span></a>),
+        "_control.html" => "<button><input></button>",
+        "_stream.turbo_stream" => "<turbo-stream><template><p><ul></ul></p></template></turbo-stream>",
+        "_right.html" => "<div><p>hi</p><button>hi</button></div>"
+      }.each { |name, source| File.write(File.join(dir, "planted", "#{name}.erb"), source) }
+
+      caught = template_nesting_errors([ ActionView::FileSystemResolver.new(dir) ]).map { |error| error[%r{planted/_(\w+)}, 1] }
+
+      expect(caught).to contain_exactly("block", "link", "control", "stream")
+    end
   end
 
   it "catches a mismatched tag, an unclosed element and ERB output in attribute position (positive control)" do

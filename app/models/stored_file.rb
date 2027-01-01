@@ -148,7 +148,14 @@ class StoredFile < ApplicationRecord
   end
 
   # The uploader check spares every other reader a policy query per file; a holder whose owner is not the uploader must change it.
-  def details_link_for?(user) = state == "ready" && !user.nil? && uploader_id == user.id && StoredFilePolicy.new(user, self).update?
+  def details_link_for?(user)
+    return false unless ready_from?(user&.id)
+
+    %i[holder uploader].each { |name| load_with_others(name) { |stored_file| stored_file.ready_from?(user.id) } }
+    StoredFilePolicy.new(user, self).update?
+  end
+
+  def ready_from?(user_id) = state == "ready" && uploaded? && uploader_id == user_id
 
   def shown_details_hash = details.to_h.slice(*shown_details)
 
@@ -160,8 +167,13 @@ class StoredFile < ApplicationRecord
   def to_editor_content_attachment_partial_path = nil
 
   def attachable_content_type
+    load_with_others(:file_attachment, :blob)
+    load_with_others(:upload_attachment, :blob) { |stored_file| !stored_file.file.attached? }
     (file.attached? && file.content_type) || (upload.attached? && upload.content_type != Original::STORED_AS[:content_type] && upload.content_type) || { "pdf" => "application/pdf", "audio" => "audio/*", "video" => "video/*" }.fetch(kind, "image/*")
   end
+
+  # The files Action Text found in the same text. What one of them needs to be drawn is loaded for all, in one query.
+  attr_writer :found_with
 
   def recording? = kind.in?(RECORDING_KINDS)
 
@@ -200,6 +212,13 @@ class StoredFile < ApplicationRecord
   end
 
   private
+
+  def load_with_others(name, nested = nil)
+    return if new_record? || association(name).loaded?
+
+    records = (@found_with || [ self ]).select { |stored_file| !stored_file.association(name).loaded? && (!block_given? || yield(stored_file)) }
+    ActiveRecord::Associations::Preloader.new(records:, associations: { name => nested }).call if records.any?
+  end
 
   # The holder answers for a child as it does for its parent; a file with no parent never loads the association.
   def answered_as = parent_id ? parent : self

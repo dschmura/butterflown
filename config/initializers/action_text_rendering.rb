@@ -55,3 +55,14 @@ editor_url = Module.new do
   end
 end
 Rails.application.config.to_prepare { ActionText::Attachment.prepend(editor_url) }
+
+# Action Text finds a text's files in one query. Each then knows the others, so what draws them is read together too.
+stored_files_found_together = Module.new do
+  def from_attachable_sgids(...)
+    super.tap do |found|
+      stored_files = found.values.grep(StoredFile)
+      stored_files.each { |stored_file| stored_file.found_with = stored_files }
+    end
+  end
+end
+Rails.application.config.to_prepare { ActionText::Attachable.singleton_class.prepend(stored_files_found_together) }

@@ -30,7 +30,11 @@ module UI
 
     # id: card id; label: optional accessible name (→ role=group + aria-label);
     # side: edge :bottom | :top | :left | :right, or corner :top_left | :top_right | :bottom_left | :bottom_right
-    def initialize(id: nil, label: nil, side: :bottom, **html_attrs)
+    # src: an address to load the content from, once the card opens. Needs an id:
+    def initialize(id: nil, label: nil, side: :bottom, src: nil, **html_attrs)
+      raise ArgumentError, "UI::HoverCardComponent src: needs an id:, which the answer is found by" if src && id.blank?
+
+      @src         = src
       @id          = id || "hovercard-#{SecureRandom.hex(4)}"
       @label       = label
       @side        = coerce_enum(:side, side, POSITIONS)
@@ -40,6 +44,7 @@ module UI
 
     def call
       raise ArgumentError, "UI::HoverCardComponent requires a with_trigger slot" unless trigger?
+      raise ArgumentError, "UI::HoverCardComponent takes src: or content, not both" if @src && content.present?
 
       content_tag(:span, **wrapper_attrs) do
         safe_join([ trigger, card ])
@@ -71,7 +76,13 @@ module UI
         attrs[:role] = "group"
         attrs["aria-label"] = @label
       end
-      content_tag(:div, content, **attrs)
+      content_tag(:div, @src ? content_for_later : content, **attrs)
+    end
+
+    # In a template, nothing loads. The controller takes it out when the card opens.
+    def content_for_later
+      deferred = UI::DeferredComponent.new(id: "#{@id}-content", src: @src, loading: :eager)
+      content_tag(:template, render(deferred), data: { floating_target: "later" })
     end
 
     # Takes the caller's data out of attrs. Their controllers and actions run after the card's own.

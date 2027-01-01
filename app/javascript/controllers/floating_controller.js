@@ -18,13 +18,15 @@ const OPEN_LAYERS = [
 // Non-modal: CSS owns positioning; this owns open/close, aria-expanded sync,
 // focus return, and Escape / outside-click dismissal. No focus trap (Tab may leave).
 export default class extends Controller {
-  static targets = ["trigger", "panel"]
+  static targets = ["trigger", "panel", "later"]
   static values = {
     open: { type: Boolean, default: false },
+    showDelay: { type: Number, default: 300 },
     hideDelay: { type: Number, default: 150 }
   }
 
   #mousePressed = false
+  #lastUsedKeys = false
 
   initialize() {
     this.followPanel = this.followPanel.bind(this)
@@ -35,8 +37,10 @@ export default class extends Controller {
     document.addEventListener("keydown", this.#closeCardOnEscape, true)
     document.addEventListener("keydown", this.#closeOnEscapeElsewhere, true)
     this.element.addEventListener("turbo:morph-element", this.followPanel)
+    this.element.addEventListener("turbo:before-morph-element", this.#keepLoaded)
     this.element.addEventListener("keydown", this.#closeOnEscape)
     document.addEventListener("mousedown", this.#noteMousePress, true)
+    document.addEventListener("keydown", this.#noteKeyPress, true)
     this.element.addEventListener("focusout", this.#closeOnFocusOut)
     if (this.openValue) this.open()
     // Turbo's page cache keeps a hover card as it was when its link was followed.
@@ -48,13 +52,12 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.#closeCardOnEscape, true)
     document.removeEventListener("keydown", this.#closeOnEscapeElsewhere, true)
     this.element.removeEventListener("turbo:morph-element", this.followPanel)
+    this.element.removeEventListener("turbo:before-morph-element", this.#keepLoaded)
     this.element.removeEventListener("keydown", this.#closeOnEscape)
     document.removeEventListener("mousedown", this.#noteMousePress, true)
+    document.removeEventListener("keydown", this.#noteKeyPress, true)
     this.element.removeEventListener("focusout", this.#closeOnFocusOut)
-    if (this.hideTimer) {
-      clearTimeout(this.hideTimer)
-      this.hideTimer = null
-    }
+    this.#stopWaiting()
   }
 
   // A panel arrives closed from a refresh, or open but out of the top layer from Turbo's page cache.
@@ -142,7 +145,12 @@ export default class extends Controller {
   // The browser moves focus before the timeout runs.
   #noteMousePress = () => {
     this.#mousePressed = true
+    this.#lastUsedKeys = false
     setTimeout(() => { this.#mousePressed = false })
+  }
+
+  #noteKeyPress = () => {
+    this.#lastUsedKeys = true
   }
 
   // A click on plain text focuses what is around the popover, or nothing. It hasn't left the popover.
@@ -195,21 +203,50 @@ export default class extends Controller {
     return this.element.querySelector(OPEN_LAYERS)
   }
 
-  // Hover-intent for hover_card: closing waits a moment, so the pointer can cross the gap from the
-  // trigger to the card, which CSS :hover can't do.
-  hoverOpen() {
+  // A hover card waits before the mouse opens it, so that it stays shut when the mouse only passes over.
+  // The keyboard opens it at once. A click has focus come from the mouse.
+  hoverOpen({ type } = {}) {
     if (this.escaping) return
-    if (this.hideTimer) {
-      clearTimeout(this.hideTimer)
-      this.hideTimer = null
-    }
+    this.#stopWaiting()
+    if (this.element.dataset.state === "open") return
+    if (type !== "mouseenter" && !this.#mousePressed) return this.#showCard()
+
+    this.showTimer = setTimeout(() => this.#showCard(), this.showDelayValue)
+  }
+
+  #showCard() {
+    if (this.hasLaterTarget && !this.#loadedPart) this.#load()
     this.element.dataset.state = "open"
   }
 
-  hoverClose() {
+  // The links in a loaded card open the whole page, not the card.
+  #load() {
+    const content = this.laterTarget.content.cloneNode(true)
+    content.querySelector("turbo-frame").setAttribute("target", "_top")
+    this.laterTarget.after(content)
+  }
+
+  // Found in the page, because Turbo's page cache brings it back without this controller.
+  get #loadedPart() {
+    return this.laterTarget.nextElementSibling
+  }
+
+  // The server sends a card empty, so a refresh would take away what was loaded.
+  #keepLoaded = (event) => {
+    if (this.hasLaterTarget && event.target === this.#loadedPart && !event.detail.newElement) event.preventDefault()
+  }
+
+  #stopWaiting() {
+    clearTimeout(this.showTimer)
     clearTimeout(this.hideTimer)
+  }
+
+  // Closing waits too, so the pointer can cross the gap from the trigger to the card.
+  hoverClose() {
+    this.#stopWaiting()
+    if (this.element.dataset.state !== "open") return
+
     this.hideTimer = setTimeout(() => {
-      this.hideTimer = null
       if (this.#hasOpenLayer) return this.hoverClose() // closing would hide that too
       if (!this.#hasFocus) this.element.dataset.state = "closed"
     }, this.hideDelayValue)
@@ -221,14 +258,12 @@ export default class extends Controller {
   }
 
   hoverEscape(event) {
+    clearTimeout(this.showTimer)
     if (this.element.dataset.state !== "open" || event?.defaultPrevented || this.#isCovered) return
     if (this.#hasOpenLayer) return
 
     event?.preventDefault()
-    if (this.hideTimer) {
-      clearTimeout(this.hideTimer)
-      this.hideTimer = null
-    }
+    this.#stopWaiting()
     this.element.dataset.state = "closed"
     if (this.hasPanelTarget && this.panelTarget.contains(document.activeElement)) {
       const focusable = "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
@@ -243,7 +278,8 @@ export default class extends Controller {
   }
 
   // Focus put there by the keyboard, or in a text field. A clicked link or button has focus too, but is done with.
+  // Firefox has no :focus-visible for a button that gets focus back when Escape closes what the mouse opened.
   get #hasFocus() {
-    return this.element.querySelector(":focus-visible")
+    return this.element.querySelector(this.#lastUsedKeys ? ":focus" : ":focus-visible")
   }
 }

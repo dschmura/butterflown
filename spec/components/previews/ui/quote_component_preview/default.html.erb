@@ -1,0 +1,11 @@
+<div class="max-w-xl space-y-6">
+  <%= ui :quote, to: "quote_default_field", author: "Ana" do %>
+    <div class="space-y-3 text-text-body">
+      <p>The first day was long. We left at six and walked until dark.</p>
+      <p>The second was short, because of the rain.</p>
+    </div>
+  <% end %>
+  <%= ui :form_field, id: "quote_default_field", label: "Comment" do |f| %>
+    <%= ui :textarea, name: "comment", rows: 8, **f.input_attrs %>
+  <% end %>
+</div>

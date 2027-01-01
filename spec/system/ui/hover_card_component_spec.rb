@@ -45,6 +45,16 @@ RSpec.describe "Hover card component accessibility", type: :system do
     expect_aaa_in_both_themes(include: scope)
   end
 
+  it "asks for its content when it opens, and passes AAA in both themes with it" do
+    visit "/rails/view_components/ui/hover_card_component/loaded_when_opened"
+    expect(page).to have_no_css("turbo-frame", visible: :all)
+
+    find_link("Kim Lee").hover
+
+    expect(page).to have_css("[data-floating-target='panel'] turbo-frame", text: "Writes about long walks.")
+    expect_aaa_in_both_themes(include: [ "[data-floating-target='panel']" ])
+  end
+
   it "closes on Escape and returns focus to the trigger" do
     visit "/rails/view_components/ui/hover_card_component/basic"
 
