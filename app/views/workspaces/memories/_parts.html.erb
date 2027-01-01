@@ -1,18 +1,31 @@
 <%# locals: (parts:, reading:, viewer:, warned_above: false, named_beside: false) -%>
-<%# A memory's or a reflection's own parts: the cover its author chose, the words, the other photos together, the
-    files, then any photo behind a warning of its own. %>
+<%# A memory's or a reflection's own parts: the cover its author chose, the words with whatever they place, the other
+    photos together, the files, then any photo behind a warning of its own. %>
 <% photos, others = parts.partition { |part| photo_in_the_open?(part, warned_above: warned_above) } %>
 <% covered, words, files = others.group_by(&:kind).values_at("photo", "written_reflection", "file").map(&:to_a) %>
-<% cover, rest = photos.sort_by(&:place_in_order).partition(&:cover?).then { |chosen, unchosen| [ chosen.first, unchosen ] } %>
+<% in_words = [ *photos, *files ].index_by(&:id).values_at(*words.flat_map(&:placed_ids)).compact %>
+<% cover, rest = (photos - in_words).sort_by(&:place_in_order).partition(&:cover?).then { |chosen, unchosen| [ chosen.first, unchosen ] } %>
+<% in_viewer = [ cover, *(in_words & photos), *rest ].compact %>
+<% placed = {} %>
+<% in_words.each do |part| %>
+  <% placed[part.id] = capture do %>
+    <% if part.kind_photo? %>
+      <%= render "workspaces/memories/photo_button", photo: part, number: in_viewer.index(part) + 1, total: photos.size, wide: true %>
+      <%= render "workspaces/memories/photo_caption", photo: part %>
+    <% else %>
+      <%= render "workspaces/memories/resource", resource: part, named: reading.named_on(part), viewer: viewer, warned_above: warned_above %>
+    <% end %>
+  <% end %>
+<% end %>
 <% written = capture do %>
   <% words.each do |part| %>
     <%# The side column names who the story names. -%>
     <% named = named_beside && part.content_warning.blank? ? [] : reading.named_on(part) %>
-    <%= render "workspaces/memories/resource", resource: part, named: named, viewer: viewer, warned_above: warned_above %>
+    <%= render "workspaces/memories/resource", resource: part, named: named, viewer: viewer, warned_above: warned_above, placed: placed %>
   <% end %>
 <% end %>
 <% if photos.any? %>
-  <%= render layout: "workspaces/memories/photo_viewer", locals: { photos: [ cover, *rest ].compact, reading: reading, viewer: viewer } do %>
+  <%= render layout: "workspaces/memories/photo_viewer", locals: { photos: in_viewer, reading: reading, viewer: viewer } do %>
     <% if cover %>
       <div data-memory-cover>
         <%= render "workspaces/memories/photo_button", photo: cover, number: 1, total: photos.size, wide: true %>
@@ -20,12 +33,12 @@
       </div>
     <% end %>
     <%= written %>
-    <%= render "workspaces/memories/photo_grid", photos: rest, after: (cover ? 1 : 0) if rest.any? %>
+    <%= render "workspaces/memories/photo_grid", photos: rest, after: in_viewer.size - rest.size if rest.any? %>
   <% end %>
 <% else %>
   <%= written %>
 <% end %>
-<% files.each do |file| %>
+<% (files - in_words).each do |file| %>
   <%= render "workspaces/memories/resource", resource: file, named: reading.named_on(file), viewer: viewer, warned_above: warned_above %>
 <% end %>
 <% covered.each do |photo| %>
