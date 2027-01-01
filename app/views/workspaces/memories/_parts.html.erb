@@ -44,6 +44,6 @@
 <% covered.each do |photo| %>
   <div>
     <%= render "workspaces/memories/resource", resource: photo, named: reading.named_on(photo), viewer: viewer, warned_above: warned_above %>
-    <%= render "workspaces/memories/photo_tags", photo: photo, reading: reading, workspace: reading.memory.workspace %>
+    <%= render "workspaces/memories/part_tags", part: photo, reading: reading, workspace: reading.memory.workspace %>
   </div>
 <% end %>

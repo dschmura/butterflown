@@ -19,10 +19,13 @@ en:
     memories:
       actions:
         tag: "Tags"
+        item:
+          file: "the file “%{description}”"
       tag_list:
         on_memory: "Tags on this memory"
         on_reflection: "Tags on what %{credit} remembers"
         on_photo: "Tags on the photo “%{description}”"
+        on_file: "Tags on the file “%{description}”"
         leads_to: "(memories with this tag)"
       tag_filter:
         label: "Find a tag"

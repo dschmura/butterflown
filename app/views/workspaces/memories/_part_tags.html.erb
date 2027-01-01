@@ -1,0 +1,10 @@
+<%# locals: (part:, reading:, workspace:) -%>
+<%# A photo's or a file's tags under it, and Tags for whoever may tag it. See /docs/developer/tags. -%>
+<% description = part.kind_file? ? file_description(part) : photo_description(part) %>
+<%= render "workspaces/memories/tags_in_place", target: part, tags: reading.tags_on(part), workspace: workspace,
+      label: t("workspaces.memories.tag_list.on_#{part.kind}", description: description) %>
+<% if may_tag?(part) %>
+  <%= render "workspaces/memories/actions", id: "#{part.kind}-#{part.id}", item: t("workspaces.memories.actions.item.#{part.kind}", description: description), tight: true,
+        direct: [ { label: t("workspaces.memories.actions.tag"), href: workspace_memory_tags_path(workspace, reading.memory, part: part.id), about: :on,
+                     frame: tags_frame_id(part) } ] %>
+<% end %>
