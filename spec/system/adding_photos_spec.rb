@@ -80,7 +80,7 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
     expect(page).to have_text(form_text("photos_picked.files_added_one"), wait: 10)
   end
 
-  it "leaves a file's buttons where they are as it is counted" do
+  it "leaves a file's buttons where they are as it is counted, though another was taken off meanwhile" do
     community = lakeside
     sign_in_via_form(member_in(community))
     visit new_workspace_memory_path(community)
@@ -92,8 +92,10 @@ RSpec.describe "Adding photos to a memory", :photos, type: :system, community_me
       window.letUploadsGo = () => { sending(send); held.forEach((go) => go()) }
     JS
     top = -> { find("[data-file-remove]").evaluate_script("this.getBoundingClientRect().top + window.scrollY") }
-    pick_photos Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s
-    expect(page).to have_text(form_text("file_adding"))
+    pick_photos(*Array.new(2) { Rails.root.join("spec/fixtures/files/stored_files/sample.pdf").to_s })
+    expect(page).to have_css("[data-file-adding]", count: 2)
+    first("[data-file-remove]").click
+    expect(page).to have_css("[data-file-adding]", count: 1)
     adding = top.call
 
     page.execute_script("window.letUploadsGo()")
