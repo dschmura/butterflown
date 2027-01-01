@@ -393,4 +393,15 @@ RSpec.describe MemoryResource, "as a photo", :photos, type: :model, community_me
       expect(described_class.metadata_free?(nil)).to be(false)
     end
   end
+
+  it "says what is wrong with a date it can't take, and keeps the one it had" do
+    author = create(:user)
+    photo = photo_on(create(:memory, author: author), by: author, taken_on: "1987")
+    wrong = [ { part: "5" }, { year: "87" }, { year: "1987", part: "2", day: "30" } ]
+
+    said = wrong.map { |date| photo.tap { it.moment_attributes = date }.tap(&:valid?).errors.full_messages_for(:taken_on).sole }
+
+    expect(said).to eq([ "When needs a year with the month or season", "When needs four digits, like 1987", "When isn’t a date on the calendar" ])
+    expect(photo.taken_on).to eq("1987")
+  end
 end

@@ -160,6 +160,8 @@ en:
               only_on_a_photo: "A photo belongs on a photo part, not on written words."
               not_cleaned: "The photo couldn’t be cleaned of its hidden details, so it wasn’t kept. Try a JPEG, PNG, WebP or HEIC copy; everything else you typed is still here."
               too_large: "The photo is over 100 megapixels, so it wasn’t kept. Choose a smaller copy; everything else you typed is still here."
+            taken_on:
+              needs_a_year: "needs a year with the month or season"
             photo_original:
               not_allowed: "is kept by cleaning the photo, and can't be attached any other way"
               must_be_uploaded: "must be uploaded with the memory"
