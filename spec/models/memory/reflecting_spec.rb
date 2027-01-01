@@ -121,6 +121,22 @@ RSpec.describe Memory::Reflecting, :photos, type: :model, community_members: tru
     expect(memory.resources.where(contributor: writer)).to be_empty
   end
 
+  it "keeps a part's tags as they were typed when saving the rest fails part way" do
+    community = lakeside
+    writer = member_in(community)
+    memory = community_memory(community, member_in(community))
+    mine = photo_on(memory, by: writer)
+    chosen = photo_on(community_memory(community, writer), by: writer).owned_photo
+    draft = reflecting(writer:, memory:)
+    draft.own_resources_attributes = { "0" => { "kind" => "written_reflection", "body" => "I steered." }, "1" => { "id" => mine.id.to_s, "tag_words" => "Pier", "tag_words_shown" => "" },
+                                       "2" => { "kind" => "photo", "photo_id" => chosen.id.to_s } }
+    allow(draft).to receive(:valid?).and_wrap_original { |check| check.call.tap { Photo.find(chosen.id).delete_for_good } }
+
+    expect(draft.save).to be(false)
+    expect(draft.own_resources.find { |part| part.id == mine.id }).to have_attributes(tag_words: "Pier", tag_words_shown: "")
+    expect(mine.reload.tags).to be_empty
+  end
+
   it "removes nothing when saving the rest fails part way" do
     community = lakeside
     author = member_in(community)
