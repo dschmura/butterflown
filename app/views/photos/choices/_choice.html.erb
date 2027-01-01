@@ -8,7 +8,8 @@
     <span class="absolute start-2 top-2 flex size-8 items-center justify-center rounded-md bg-surface-raised">
       <%= tag.input type: "checkbox", value: photo.id, class: UI::FormBuilder::CHECKBOX_CLASSES,
             data: { photo_chooser_target: "choice", action: "photo-chooser#tick", src: photo_path(photo, size: "small"),
-                    description: photo.description, taken_on: photo.taken_on, place: photo.place } %>
+                    description: photo.description, taken_on: photo.taken_on, place: photo.place,
+                    framing: photo.framing, whole: photo_path(photo, size: "small", whole: true) } %>
     </span>
     <span class="block space-y-1 p-3 text-sm text-text-body">
       <span class="line-clamp-3 text-base wrap-anywhere text-text-heading"><%= own_photo_name(photo) %></span>
