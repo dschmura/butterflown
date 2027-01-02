@@ -55,7 +55,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     click_button step_text("turn")
     expect_shape(400, 800)
     expect(corner_of("[data-current] [data-photo-side] img")).to be > 200
-    expect(page).to have_css("[role=status]", text: step_text("turned", number: 90), visible: :all)
+    expect(page).to have_css("[role=status]", text: step_text("turned"), visible: :all)
     expect(page).to have_button(step_text("turn"), focused: true)
     expect_aaa_in_both_themes
     click_button step_text("turn")
@@ -66,6 +66,16 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
 
     expect(page).to have_css("img[alt='The pier']")
     expect(Memory.sole.resources.sole.framing).to eq("180 0 0 10000 10000")
+  end
+
+  it "says when four turns have brought a photo back the way it was" do
+    edit_a_photo
+    open_the_photo
+
+    4.times { click_button step_text("turn") }
+
+    expect(page).to have_css("[role=status]", text: step_text("turned_back"), visible: :all)
+    expect_shape(800, 400)
   end
 
   it "turns what was cut from a photo with it" do
@@ -147,7 +157,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(page).to have_css("[role=status]:not(.sr-only)", text: step_text("turning"))
     let_pictures_go
 
-    expect(page).to have_css("[role=status].sr-only", text: step_text("turned", number: 180), visible: :all)
+    expect(page).to have_css("[role=status].sr-only", text: step_text("turned"), visible: :all)
     expect(framing_kept).to eq([ 180, 0, 0, 10_000, 10_000 ])
     expect_shape(800, 400)
     expect(corner_of("[data-current] [data-photo-side] img")).to be < 50
@@ -412,7 +422,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     other = use_elsewhere(photo)
     visit edit_workspace_memory_path(photo.memory.workspace, photo.memory)
     open_the_photo
-    expect(find("[data-current]")).to have_text("Turning or cropping it changes only this memory.")
+    expect(find("[data-current]")).to have_text("Turning or cropping it changes only this memory, unless you tick the box below.")
 
     click_button step_text("turn")
     expect_shape(400, 800)

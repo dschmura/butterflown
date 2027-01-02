@@ -374,11 +374,10 @@ export default class extends Controller {
     const field = framingOf(photo)
     const before = field.value
     field.value = turned(framingNow(photo))
-    const number = parseInt(field.value)
     this.changed()
     try {
       await this.draw(photo)
-      this.say(this.fill("turned", { number }))
+      this.say(this.wordsValue[parseInt(field.value) === 0 ? "turned_back" : "turned"])
     } catch {
       field.value = before
       this.say(this.wordsValue.turn_failed, { shown: true })
