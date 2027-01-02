@@ -214,6 +214,7 @@ en:
           replaced_other: "%{count} photos replaced."
           turn: "Turn"
           turn_failed: "This photo couldn’t be turned. Check your connection, then try again."
+          turning: "Turning the photo…"
           turned: "Turned right, to %{number}°."
           undo: "Undo"
           undo_replacing: "replacing a photo"

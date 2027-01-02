@@ -128,8 +128,29 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
 
     click_button step_text("turn")
 
-    expect(page).to have_css("[role=status]", text: step_text("turn_failed"), visible: :all)
+    expect(page).to have_css("[role=status]:not(.sr-only)", text: step_text("turn_failed"))
+    expect_aaa_in_both_themes
     expect(find("[data-photo-framing]", visible: :all).value).to eq(photo.framing.to_s)
+  end
+
+  # The browser's own picture loading, held back until it is let go.
+  def hold_back_pictures = page.execute_script("window.decodes = HTMLImageElement.prototype.decode; HTMLImageElement.prototype.decode = function () { return new Promise((go) => { window.letGo = go }).then(() => window.decodes.call(this)) }")
+
+  def let_pictures_go = page.execute_script("HTMLImageElement.prototype.decode = window.decodes; window.letGo()")
+
+  it "shows that a slow turn is being made, and turns once for each press" do
+    edit_a_photo
+    open_the_photo
+    hold_back_pictures
+
+    2.times { click_button step_text("turn") }
+    expect(page).to have_css("[role=status]:not(.sr-only)", text: step_text("turning"))
+    let_pictures_go
+
+    expect(page).to have_css("[role=status].sr-only", text: step_text("turned", number: 180), visible: :all)
+    expect(framing_kept).to eq([ 180, 0, 0, 10_000, 10_000 ])
+    expect_shape(800, 400)
+    expect(corner_of("[data-current] [data-photo-side] img")).to be < 50
   end
 
   it "turns the small picture of it in the writing too" do

@@ -84,6 +84,7 @@ export default class extends Controller {
 
   setCurrent(photo) {
     this.everything.forEach((block) => block.toggleAttribute("data-current", block === photo))
+    this.statusTarget.classList.add("sr-only")
     if (photo) photo.querySelector("[data-photo-details]").open = true
     else this.goBack = null
     this.arrange()
@@ -361,9 +362,15 @@ export default class extends Controller {
 
   // ---------- turning ----------
 
-  // A quarter to the right, what was cut from it turning too.
-  async turn() {
+  // One press at a time, so that one which fails leaves the photo as the last one that didn't.
+  turn() {
     const photo = this.current
+    this.turned = (this.turned ?? Promise.resolve()).then(() => this.turnOnce(photo))
+  }
+
+  // A quarter to the right, what was cut from it turning too.
+  async turnOnce(photo) {
+    const slow = setTimeout(() => this.say(this.wordsValue.turning, { shown: true }), 400)
     const field = framingOf(photo)
     const before = field.value
     field.value = turned(framingNow(photo))
@@ -374,7 +381,9 @@ export default class extends Controller {
       this.say(this.fill("turned", { number }))
     } catch {
       field.value = before
-      this.say(this.wordsValue.turn_failed)
+      this.say(this.wordsValue.turn_failed, { shown: true })
+    } finally {
+      clearTimeout(slow)
     }
   }
 
@@ -469,8 +478,9 @@ export default class extends Controller {
     this.offerMenu(photo, number)
   }
 
-  say(sentence) {
+  say(sentence, { shown = false } = {}) {
     this.statusTarget.textContent = sentence
+    this.statusTarget.classList.toggle("sr-only", !shown)
   }
 
   // Nothing to show until there is a date or a place. One already ticked stays, to be unticked.
