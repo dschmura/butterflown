@@ -140,7 +140,10 @@ export default class extends Controller {
 
   photoChosen(event) {
     const block = event.target.closest("[data-memory-new-photo]")
-    if (this.fileOf(block)) this.showPhoto(block)
+    const file = this.fileOf(block)
+    // How it was framed goes only with the photo a refused save lost.
+    if (file && !this.lostAs(block, file)) block.querySelector("[data-photo-framing]").value = ""
+    if (file) this.showPhoto(block)
     this.refresh()
   }
 
@@ -164,15 +167,19 @@ export default class extends Controller {
     return true
   }
 
-  // Cleaning renames a photo to .jpg, so only the name before the extension is compared.
   waitsFor(block, file) {
-    return !this.fileOf(block) && block.dataset.photoLost && stem(block.dataset.photoLost) === stem(file.name)
+    return !this.fileOf(block) && this.lostAs(block, file)
+  }
+
+  // Cleaning renames a photo to .jpg, so only the name before the extension is compared.
+  lostAs(block, file) {
+    return Boolean(block.dataset.photoLost) && stem(block.dataset.photoLost) === stem(file.name)
   }
 
   // Turbo keeps a file field's file while the photo the server draws around it changes.
   holdsAnothers(block) {
     const file = this.fileOf(block)
-    return file && (this.isOwn(block) || (block.dataset.photoLost && stem(block.dataset.photoLost) !== stem(file.name)))
+    return file && (this.isOwn(block) || (block.dataset.photoLost && !this.lostAs(block, file)))
   }
 
   get full() {
