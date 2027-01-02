@@ -42,7 +42,7 @@ RSpec.describe "Offering a date already given on a memory's form", :photos, type
     click_button step_text("done")
     click_button form_text("audience_line.save_changes")
 
-    expect(page).to have_css("h1")
+    expect(page).to have_css("#memory-heading")
     expect(memory.reload.own_parts.reject(&:kind_written_reflection?).map(&:taken_on)).to eq([ "1987-24~" ] * 3)
   end
 
