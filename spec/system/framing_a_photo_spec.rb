@@ -96,6 +96,31 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect_shape(400, 800, of: "[data-photo-refused] [data-photo-side] img")
   end
 
+  it "gives another photo none of the turn of the one a refused save lost" do
+    community = lakeside
+    sign_in_via_form(member_in(community))
+    visit new_workspace_memory_path(community)
+    pier, boat = %w[pier.jpg boat.jpg].map { |name| File.join(Dir.mktmpdir, name).tap { |path| File.binwrite(path, two_halves) } }
+    pick_photos(pier)
+    click_button step_text("describe_photo", number: 1)
+    fill_in form_text("alt_label"), with: "The pier"
+    click_button step_text("turn")
+    expect_shape(400, 800)
+    within("[data-current] [data-moment]") do
+      fill_in form_text("when.year"), with: "1987"
+      select "February", from: form_text("when.part")
+      fill_in form_text("when.day"), with: "30"
+    end
+    click_button step_text("done")
+    click_button form_text("audience_line.save_only_me")
+    expect(page).to have_css("[data-photo-lost='pier.jpg']")
+
+    attach_file form_text("add_photo"), boat
+
+    expect_shape(800, 400, of: "[data-photo-lost] [data-photo-side] img")
+    expect(find("[data-photo-lost] [data-photo-framing]", visible: :all).value).to eq("")
+  end
+
   it "keeps a photo as it was, and says so, when all of it can't be fetched" do
     photo = edit_a_photo
     open_the_photo
