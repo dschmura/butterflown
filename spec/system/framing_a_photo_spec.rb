@@ -229,6 +229,23 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     end
   end
 
+  it "stays open, with its photo, when the page redraws itself" do
+    edit_a_photo
+    open_the_photo
+    crop_the_photo
+
+    page.execute_script(<<~JS)
+      document.head.insertAdjacentHTML("beforeend", '<meta name="turbo-refresh-method" content="morph">')
+      document.addEventListener("turbo:morph", () => { document.documentElement.dataset.refreshed = "" }, { once: true })
+      Turbo.renderStreamMessage('<turbo-stream action="refresh" method="morph"></turbo-stream>')
+    JS
+
+    expect(page).to have_css("html[data-refreshed]")
+    expect(page).to have_css("dialog[open] [data-photo-crop-target='frame']")
+    click_button crop_text("use")
+    expect(page).to have_button(crop_text("open"), focused: true)
+  end
+
   it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
     edit_a_photo(framing: "0 9000 9000 500 500")
     open_the_photo

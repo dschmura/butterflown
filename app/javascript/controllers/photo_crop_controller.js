@@ -32,6 +32,15 @@ export default class extends Controller {
     }
   }
 
+  // The page redraws itself when someone joins, and would draw this empty again.
+  stay(event) {
+    if (this.isOpen) event.preventDefault()
+  }
+
+  get isOpen() {
+    return Boolean(this.dialogTarget.querySelector("dialog[open]"))
+  }
+
   async drawWhole(drawn) {
     URL.revokeObjectURL(this.pictureTarget.src)
     this.pictureTarget.src = URL.createObjectURL(drawn)
