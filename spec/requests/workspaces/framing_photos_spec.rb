@@ -110,6 +110,21 @@ RSpec.describe "Framing a photo on a memory's form", :photos, type: :request, co
     expect(framings(first, second, first.owned_photo)).to eq([ "0 0 0 5000 5000" ] * 3)
   end
 
+  it "leaves its other memories' crops when asked for the same of a photo never framed here" do
+    community = lakeside
+    author = member_in(community)
+    first = photo_described(memory_with("The pier", community: community, author: author), "The pier")
+    sign_in(author)
+    second = use_again(first, community: community, by: author)
+    framed_as(second, "0 5000 0 5000 10000")
+
+    frame_everywhere(first, "")
+    expect(framings(first, second)).to eq([ nil, "0 5000 0 5000 10000" ])
+
+    frame_everywhere(first, "0 0 0 10000 10000")
+    expect(framings(first, second)).to eq([ "0 0 0 10000 10000" ] * 2)
+  end
+
   it "asks each time, and leaves the other memories alone once it isn't asked" do
     community = lakeside
     author = member_in(community)
