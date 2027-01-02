@@ -44,7 +44,8 @@ class MemoryResource < ApplicationRecord
 
     def match_owned_photo
       chosen = saved_change_to_photo_id?
-      everywhere = framed_everywhere?
+      # One never framed here has no way to pass on, and blank would show what another memory leaves out.
+      everywhere = framed_everywhere? && framing.present?
       changed = photo_id.nil? ? COPIED.keys : COPIED.keys.select { |name| saved_change_to_attribute?(name) || (everywhere && name == "framing") }
       return unless chosen || changed.any?
 
