@@ -18,6 +18,12 @@ class Photo < ApplicationRecord
       MemoryResource.where(id: others.map(&:id)).update_all(alt_text: description, taken_on: taken_on, place: place) if others.any?
     end
 
+    # The same way as it was last framed. One they can't change now keeps its own.
+    def frame_other_uses(except:)
+      others = changeable_uses(except: except)
+      MemoryResource.where(id: others.map(&:id)).update_all(framing: framing) if others.any?
+    end
+
     private
 
     def deletable_by_owner?(part) = free_to_change?(part) && may_delete_in?(part.memory.workspace)

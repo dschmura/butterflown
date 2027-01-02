@@ -70,4 +70,55 @@ RSpec.describe "Framing a photo on a memory's form", :photos, type: :request, co
     expect([ first, second ].map { |photo| photo.reload.framing }).to eq([ "0 0 0 5000 5000", "0 5000 5000 5000 5000" ])
     expect(use_again(first, community: community, by: author).framing).to eq("0 5000 5000 5000 5000")
   end
+
+  def frame_everywhere(photo, framing)
+    memory = photo.memory
+    sent = { id: photo.id, framing: framing, framed_everywhere: "1" }
+    patch workspace_memory_path(memory.workspace, memory), params: { memory: { own_resources_attributes: { "0" => sent } } }
+    expect(response).to redirect_to(workspace_memory_path(memory.workspace, memory))
+  end
+
+  def framings(*photos) = photos.map { |photo| photo.reload.framing }
+
+  it "frames a photo the same way in its other memories when asked, changed here or not" do
+    community = lakeside
+    author = member_in(community)
+    first = photo_described(memory_with("The pier", community: community, author: author), "The pier")
+    sign_in(author)
+    second = use_again(first, community: community, by: author)
+
+    frame_everywhere(first, "0 0 0 5000 5000")
+    expect(framings(first, second, first.owned_photo)).to eq([ "0 0 0 5000 5000" ] * 3)
+
+    framed_as(second, "90 0 0 10000 10000")
+    frame_everywhere(first, "0 0 0 5000 5000")
+    expect(framings(first, second, first.owned_photo)).to eq([ "0 0 0 5000 5000" ] * 3)
+  end
+
+  it "asks each time, and leaves the other memories alone once it isn't asked" do
+    community = lakeside
+    author = member_in(community)
+    first = photo_described(memory_with("The pier", community: community, author: author), "The pier")
+    sign_in(author)
+    second = use_again(first, community: community, by: author)
+    frame_everywhere(first, "0 0 0 5000 5000")
+
+    framed_as(first, "90 0 0 10000 10000")
+
+    expect(framings(first, second)).to eq([ "90 0 0 10000 10000", "0 0 0 5000 5000" ])
+  end
+
+  it "keeps the framing of a use its owner can't change now, and never touches another person's photo" do
+    community = lakeside
+    author = member_in(community)
+    first = photo_described(memory_with("The pier", community: community, author: author), "The pier")
+    sign_in(author)
+    held = use_again(first, community: community, by: author)
+    held.update_columns(hidden_at: Time.current)
+    elsewhere = photo_described(memory_with("The pier", community: community, author: member_in(community)), "The pier")
+
+    frame_everywhere(first, "0 0 0 5000 5000")
+
+    expect(framings(first, held, elsewhere)).to eq([ "0 0 0 5000 5000", nil, nil ])
+  end
 end
