@@ -67,6 +67,16 @@ RSpec.describe "Active Storage through a Hot Cell" do
     expect(blob.metadata.slice("width", "height")).to eq("width" => 16, "height" => 16)
   end
 
+  it "turns and cuts a photo through the cell" do
+    image = upload("sample.png", "image/png").then { |blob| Struct.new(:blob) { delegate_missing_to :blob }.new(blob) }
+    framed = nil
+
+    operations = cell_operations { framed = Photo::Framing.parse("90 0 0 5000 10000").copy_of(image, resize_to_limit: [ 1200, 1200 ]) }
+
+    expect(operations).to include("active_storage.transformers.image.vips")
+    expect(Vips::Image.new_from_buffer(framed, "").size).to eq([ 8, 16 ])
+  end
+
   it "classifies broken bytes as a permanent failure" do
     expect { thumbnail(upload("truncated.png", "image/png")) }.to raise_error(HotCell::PermanentFailure)
   end
