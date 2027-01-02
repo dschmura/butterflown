@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { framingOf, numbersOf, pictureDrawn, wholeOf, WHOLE } from "controllers/photo_framing"
+import { framingNow, framingOf, numbersOf, pictureDrawn, wholeOf, WHOLE } from "controllers/photo_framing"
 
 // Room for a finger on each corner of the frame, and between them to move it by.
 const SMALLEST_SHOWN = 100
@@ -15,7 +15,7 @@ export default class extends Controller {
 
   async open() {
     const photo = this.photo = this.element.querySelector("[data-current]")
-    const [turn, ...part] = numbersOf(framingOf(photo).value)
+    const [turn, ...part] = numbersOf(framingNow(photo))
     this.turn = turn
     this.found(false)
     this.lostTarget.hidden = true

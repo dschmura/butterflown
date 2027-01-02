@@ -6,6 +6,9 @@ const LONGEST_DRAWN = 1200
 export const framingOf = (photo) => photo.querySelector("[data-photo-framing]")
 export const pictureOf = (photo) => photo.querySelector("[data-photo-side] img")
 
+// As it is framed on this form, or else as the server drew it.
+export const framingNow = (photo) => framingOf(photo).value || framingOf(photo).dataset.drawn || ""
+
 const fileOf = (photo) => photo.querySelector("input[type=file]")?.files[0]
 export const numbersOf = (framing) => (framing ? framing.split(" ").map(Number) : [0, 0, 0, WHOLE, WHOLE])
 
