@@ -1,6 +1,6 @@
 require "rails_helper"
 
-# An empty field is only its edge, so that edge meets 3:1 (WCAG 1.4.11). axe measures text alone.
+# An empty field is only its edge, so that edge meets 3:1 (WCAG 1.4.11). axe measures text alone. A slider has none.
 RSpec.describe "The edges of empty fields", :photos, type: :system, community_members: true do
   include ContrastMath
 
@@ -9,7 +9,7 @@ RSpec.describe "The edges of empty fields", :photos, type: :system, community_me
   # Each edge against the ground it stands on, by the field it belongs to.
   def edges
     page.evaluate_script(<<~JS).transform_values { |edge, ground| contrast_ratio(rgb(edge), rgb(ground)) }
-      Object.fromEntries(Array.from(document.querySelectorAll("#memory-draft-form :is(input:not([type=hidden]):not([type=file]), select, textarea, lexxy-editor)"), (field) => {
+      Object.fromEntries(Array.from(document.querySelectorAll("#memory-draft-form :is(input:not([type=hidden], [type=file], [type=range]), select, textarea, lexxy-editor)"), (field) => {
         let ground = field.parentElement
         while (getComputedStyle(ground).backgroundColor === "rgba(0, 0, 0, 0)") ground = ground.parentElement
         return [field.id, [getComputedStyle(field).borderBottomColor, getComputedStyle(ground).backgroundColor]]
