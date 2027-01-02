@@ -4,12 +4,13 @@ import { framingOf, numbersOf, pictureDrawn, wholeOf, WHOLE } from "controllers/
 // Room for a finger on each corner of the frame, and between them to move it by.
 const SMALLEST_SHOWN = 100
 const SMALLEST_KEPT = 500 / WHOLE
+const STEP = 0.05
 const within = (value, least, most) => Math.min(Math.max(value, least), most)
 
 // Chooses the part of the open photo that its memory shows: a frame over all of it, in a dialog. Its place is held as
 // shares of the photo, turned as it stands. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["dialog", "lost", "stage", "view", "whole", "zoom", "picture", "frame", "use", "status"]
+  static targets = ["dialog", "lost", "stage", "view", "whole", "zoom", "picture", "frame", "use", "status", "placed"]
   static values = { words: Object }
 
   async open() {
@@ -124,6 +125,22 @@ export default class extends Controller {
       return [moved, end - moved]
     }
     return [start, within(end + by, start + least, 1) - start]
+  }
+
+  // ---------- with buttons ----------
+
+  // A step one way for one of its left, top, width and height. One that reaches the edge as it grows moves back from it.
+  nudge({ params: { side, by } }) {
+    const part = [...this.part]
+    const way = side % 2
+    const step = (by * STEP) / this.enlarged
+    if (side < 2) part[way] = within(part[way] + step, 0, 1 - part[way + 2])
+    else {
+      part[side] = within(part[side] + step, SMALLEST_KEPT, 1)
+      part[way] = Math.min(part[way], 1 - part[side])
+    }
+    this.place(part)
+    this.placedTarget.textContent = this.wordsValue[["across", "below", "wide", "tall"][side]].replace("%{percent}", Math.round(part[side] * 100))
   }
 
   place(part) {

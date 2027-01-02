@@ -217,6 +217,26 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(framing_kept).to eq([ 0, 0, 0, 10_000, 10_000 ])
   end
 
+  it "crops with buttons alone, each saying where the frame now is" do
+    edit_a_photo
+    open_the_photo
+    crop_the_photo
+    find("summary", text: crop_text("without_dragging")).click
+    expect_aaa_in_both_themes
+
+    2.times { click_button crop_text("narrower") }
+    expect(page).to have_css("dialog [role=status]", text: crop_text("script.wide").sub("%{percent}", "90"), visible: :all)
+    click_button crop_text("shorter")
+    click_button crop_text("right")
+    expect(page).to have_css("dialog [role=status]", text: crop_text("script.across").sub("%{percent}", "5"), visible: :all)
+    click_button crop_text("down")
+    click_button crop_text("down")
+    expect(page).to have_button(crop_text("down"), focused: true)
+    click_button crop_text("use")
+
+    expect(framing_kept).to eq([ 0, 500, 500, 9000, 9500 ])
+  end
+
   it "leaves a photo as it was when cropping is cancelled, or all of it can't be fetched" do
     edit_a_photo
     open_the_photo

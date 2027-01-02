@@ -108,6 +108,22 @@
               data: { photo_crop_target: "zoom", action: "input->photo-crop#zoom:stop change->photo-crop#zoom:stop" }) %>
         <button type="button" class="btn-secondary btn-touch-target shrink-0" data-action="photo-crop#startOver"><%= t("workspaces.memories.form.photo_crop.start_over") %></button>
       </div>
+      <%# Each button changes one of the frame's left, top, width and height, numbered from 0. %>
+      <details>
+        <summary class="inline-flex min-h-input cursor-pointer items-center gap-2 text-base font-medium text-interactive hover:text-interactive-hover focus-ring rounded"><%= t("workspaces.memories.form.photo_crop.without_dragging") %><%= fold_chevron %></summary>
+        <div class="mt-2 space-y-3">
+          <% { move: { left: [ 0, -1 ], right: [ 0, 1 ], up: [ 1, -1 ], down: [ 1, 1 ] },
+               size: { narrower: [ 2, -1 ], wider: [ 2, 1 ], shorter: [ 3, -1 ], taller: [ 3, 1 ] } }.each do |group, buttons| %>
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="photo-crop-<%= group %>">
+              <p id="photo-crop-<%= group %>" class="basis-full text-base text-text-heading"><%= t("workspaces.memories.form.photo_crop.#{group}") %></p>
+              <% buttons.each do |name, (side, by)| %>
+                <button type="button" class="btn-secondary btn-touch-target" data-action="photo-crop#nudge" data-photo-crop-side-param="<%= side %>" data-photo-crop-by-param="<%= by %>"><%= t("workspaces.memories.form.photo_crop.#{name}") %></button>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </details>
+      <p class="sr-only" role="status" data-photo-crop-target="placed"></p>
     </div>
     <% dialog.with_footer do %>
       <button type="button" class="btn-secondary btn-touch-target" data-action="modal#close"><%= t("workspaces.memories.form.photo_crop.cancel") %></button>
