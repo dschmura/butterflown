@@ -293,6 +293,24 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(framing_kept).to be_about(0, 4500, 2500, 5000, 5000)
   end
 
+  it "fits the photo again when a phone is turned, and keeps the crop" do
+    edit_a_photo(framing: "0 5000 0 5000 10000")
+    open_the_photo
+    crop_the_photo
+    zoom = find_field(crop_text("zoom")).value
+
+    with_viewport(390, 800) do
+      page.document.synchronize(5, errors: [ Capybara::ExpectationNotMet ]) do
+        whole, view = page.evaluate_script("['whole', 'view'].map((part) => document.querySelector(`[data-photo-crop-target=${part}]`).clientWidth)")
+        raise Capybara::ExpectationNotMet, "the photo is #{whole} wide in #{view}" if whole * 100 / zoom.to_i > view
+      end
+      expect(find_field(crop_text("zoom")).value).to eq(zoom)
+      click_button crop_text("use")
+    end
+
+    expect(framing_kept).to eq([ 0, 5000, 0, 5000, 10_000 ])
+  end
+
   it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
     edit_a_photo(framing: "0 9000 9000 500 500")
     open_the_photo
