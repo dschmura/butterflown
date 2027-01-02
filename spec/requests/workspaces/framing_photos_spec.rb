@@ -27,7 +27,22 @@ RSpec.describe "Framing a photo on a memory's form", :photos, type: :request, co
 
     expect(photo.reload.framing).to eq("90 1000 1000 5000 5000")
     get edit_workspace_memory_path(community, photo.memory)
-    expect(parsed_page.at_css("input[name$='[framing]']")["value"]).to eq("90 1000 1000 5000 5000")
+    expect(parsed_page.at_css("input[name$='[framing]']")["data-drawn"]).to eq("90 1000 1000 5000 5000")
+  end
+
+  it "keeps a later crop when a form opened before it is saved" do
+    community = lakeside
+    author = member_in(community)
+    photo = photo_described(memory_with("The pier", community: community, author: author), "The pier")
+    sign_in(author)
+    framed_as(photo, "0 0 0 9000 9000")
+    get edit_workspace_memory_path(community, photo.memory)
+    sent_by_the_older_form = parsed_page.at_css("input[name$='[framing]']")["value"].to_s
+
+    framed_as(photo, "0 5000 0 5000 10000")
+    framed_as(photo, sent_by_the_older_form)
+
+    expect(photo.reload.framing).to eq("0 5000 0 5000 10000")
   end
 
   it "leaves a photo as it was framed when a form says nothing of it, and shows all of it when asked" do

@@ -10,7 +10,8 @@
 <% if p.object.kind_photo? %>
   <%# The whole photo is for framing it again. What the server drew may be older, after a refused save. One refused may be someone else's. %>
   <% theirs = p.object.owned_photo if p.object.errors[:photo].none? %>
-  <%= p.hidden_field :framing, data: { photo_framing: "", drawn: (p.object.new_record? ? theirs&.framing : p.object.framing_was),
+  <%# Sent only once it is framed here: another form may have cropped it since this one was drawn. %>
+  <%= p.hidden_field :framing, value: (p.object.framing if p.object.new_record? || p.object.framing_changed?), data: { photo_framing: "", drawn: (p.object.new_record? ? theirs&.framing : p.object.framing_was),
         whole: (photo_path(theirs, size: "small", whole: true) if theirs) } %>
 <% end %>
 <% if arranged %>

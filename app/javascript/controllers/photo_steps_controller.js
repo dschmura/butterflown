@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { copyDate, dateField, dateOf } from "controllers/photo_date"
-import { framable, framingOf, pictureDrawn, pictureOf, turned, wholeOf } from "controllers/photo_framing"
+import { framable, framingNow, framingOf, pictureDrawn, pictureOf, turned, wholeOf } from "controllers/photo_framing"
 
 // The photos on a form: thumbnails that open larger with their fields, a cover and an order. See /docs/developer/screens.
 export default class extends Controller {
@@ -365,25 +365,28 @@ export default class extends Controller {
   async turn() {
     const photo = this.current
     const field = framingOf(photo)
-    field.value = turned(field.value)
+    const before = field.value
+    field.value = turned(framingNow(photo))
     const number = parseInt(field.value)
     this.changed()
     try {
       await this.draw(photo)
       this.say(this.fill("turned", { number }))
     } catch {
-      field.value = this.drawnAs(photo)
+      field.value = before
       this.say(this.wordsValue.turn_failed)
     }
   }
 
   // As its field says, which after a refused save may not be how the server drew it.
   async draw(photo) {
-    const framing = framingOf(photo)?.value
-    if (!framing || framing === this.drawnAs(photo) || !framable(photo)) return
+    if (!framable(photo)) return
+
+    const framing = framingNow(photo)
+    if (!framing || framing === this.drawnAs(photo)) return
 
     const drawn = await pictureDrawn(await wholeOf(photo), framing)
-    if (framing !== framingOf(photo).value) return
+    if (framing !== framingNow(photo)) return
 
     const picture = pictureOf(photo)
     const before = this.drawings?.get(photo)
