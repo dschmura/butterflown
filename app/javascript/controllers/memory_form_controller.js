@@ -272,6 +272,9 @@ export default class extends Controller {
     ;[description, dateField(block), place].forEach((field) => {
       field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), note.id].filter(Boolean).join(" "))
     })
+    const framing = block.querySelector("[data-photo-framing]")
+    framing.value = framing.dataset.drawn = photo.framing
+    framing.dataset.whole = photo.whole
     block.querySelector("[data-photo-preview] img").src = photo.src
     block.querySelector("[data-photo-preview]").hidden = false
     block.querySelector("[data-photo-undrawn]").hidden = true

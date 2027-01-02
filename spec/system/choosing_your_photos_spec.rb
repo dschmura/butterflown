@@ -51,6 +51,25 @@ RSpec.describe "Choosing from Your photos", :photos, type: :system, community_me
     expect(boats.reload.taken_on).to eq("1998-05")
   end
 
+  it "starts a chosen photo as it was last framed, with all of it there to frame again" do
+    community = lakeside
+    me = member_in(community)
+    boats = own_photo(community, by: me, alt_text: "Boats at the start")
+    boats.update!(framing: "90 0 0 10000 5000")
+    sign_in_via_form(me)
+    visit new_workspace_memory_path(community)
+
+    choose_from_yours
+    check "Boats at the start", allow_label_click: true
+    click_button chooser_text("add_one", count: 1)
+
+    expect(page).to have_no_css("dialog[open]")
+    framing = find("[data-memory-new-photo] [data-photo-framing]", visible: :all)
+    expect(framing.value).to eq("90 0 0 10000 5000")
+    expect(framing["data-drawn"]).to eq("90 0 0 10000 5000")
+    expect(framing["data-whole"]).to eq(photo_path(boats, size: "small", whole: true))
+  end
+
   it "marks what is here already, and brings back one just removed instead of adding it again" do
     community = lakeside
     me = member_in(community)

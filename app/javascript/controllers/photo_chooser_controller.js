@@ -66,8 +66,9 @@ export default class extends Controller {
   }
 
   tick({ target }) {
-    const { src, description = "", takenOn = "", place = "" } = target.dataset
-    target.checked ? this.ticked.set(target.value, { id: target.value, src, alt_text: description, taken_on: takenOn, place }) : this.ticked.delete(target.value)
+    const { src, description = "", takenOn = "", place = "", framing = "", whole } = target.dataset
+    if (target.checked) this.ticked.set(target.value, { id: target.value, src, alt_text: description, taken_on: takenOn, place, framing, whole })
+    else this.ticked.delete(target.value)
     this.count()
   }
 
