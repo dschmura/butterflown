@@ -415,6 +415,20 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect([ photo, other ].map { |used| used.reload.framing }).to eq([ "90 0 0 10000 10000" ] * 2)
   end
 
+  it "takes turning away once a photo is replaced by one the browser can't draw" do
+    edit_a_photo
+    open_the_photo
+    expect(page).to have_button(step_text("turn"))
+
+    click_button step_text("more", number: 1)
+    find("[role='menuitem']", text: step_text("replace"), exact_text: true).click
+    find("[data-photo-replacement]", visible: :all).set(File.join(Dir.mktmpdir, "fog.jpg").tap { |path| File.binwrite(path, "no picture") })
+
+    expect(page).to have_css("[data-current] [data-photo-name]", text: "fog.jpg")
+    expect(page).to have_no_button(step_text("turn"))
+    expect(page).to have_no_button(crop_text("open"))
+  end
+
   it "offers no turning of a photo the browser can't draw" do
     community = lakeside
     sign_in_via_form(member_in(community))
