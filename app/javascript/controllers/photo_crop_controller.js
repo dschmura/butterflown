@@ -58,15 +58,28 @@ export default class extends Controller {
 
   // With all of the photo in view, or as near as a small frame needs to be taken hold of.
   show(part) {
+    this.fit()
+    const needed = Math.max(SMALLEST_SHOWN / (part[2] * this.fitted.width), SMALLEST_SHOWN / (part[3] * this.fitted.height))
+    this.zoomTarget.value = part[2] === 1 && part[3] === 1 ? 100 : Math.ceil(needed * 10) * 10
+    this.enlarge()
+    this.place(part)
+  }
+
+  // A phone turned, or a window made smaller, with the crop as it was.
+  refit() {
+    if (!this.isOpen || this.stageTarget.hidden) return
+
+    this.fit()
+    this.enlarge()
+    this.place(this.part)
+  }
+
+  fit() {
     Object.assign(this.pictureTarget.style, { width: "", maxWidth: "", maxHeight: "" })
     this.viewTarget.style.height = ""
     // Not its box on the screen, which is smaller while the dialog opens.
     this.fitted = { width: this.pictureTarget.offsetWidth, height: this.pictureTarget.offsetHeight }
     this.viewTarget.style.height = `${this.fitted.height}px`
-    const needed = Math.max(SMALLEST_SHOWN / (part[2] * this.fitted.width), SMALLEST_SHOWN / (part[3] * this.fitted.height))
-    this.zoomTarget.value = part[2] === 1 && part[3] === 1 ? 100 : Math.ceil(needed * 10) * 10
-    this.enlarge()
-    this.place(part)
   }
 
   // The photo grows under the frame, which stays as large as it was and so holds less of it.
