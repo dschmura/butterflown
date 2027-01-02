@@ -26,6 +26,17 @@ RSpec.describe "Photos sent as they are framed", :photos, type: :request, commun
     expect([ large.size, small.size ]).to eq([ [ 1200, 1200 ], [ 1200, 1200 ] ])
     expect([ large.max, small.max ]).to all(be < 20)
     expect(response.headers.to_h).to include("cache-control" => "private, no-store", "content-type" => "image/jpeg")
+  end
+
+  it "sends a cut photo without what its file says of where it was taken" do
+    community = create(:workspace, max_members: 20)
+    photo = framed_photo(community, "0 5000 0 5000 10000", by: member_in(community))
+    photo.image.blob.tap { |blob| blob.upload(StringIO.new(with_location(Vips::Image.black(2400, 1200, bands: 3)).jpegsave_buffer)) }.save!
+    sign_in(member_in(community))
+
+    get memory_photo_path(photo)
+
+    expect(embedded_location?(photo.image.download)).to be(true)
     expect(embedded_location?(response.body)).to be(false)
   end
 
