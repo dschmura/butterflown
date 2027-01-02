@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_12_31_120000) do
+ActiveRecord::Schema[8.2].define(version: 2027_01_01_120000) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -416,6 +416,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_31_120000) do
     t.boolean "cover", default: false, null: false
     t.integer "position"
     t.integer "photo_id"
+    t.string "framing"
     t.index ["contributor_id"], name: "index_memory_resources_on_contributor_id"
     t.index ["kept_as_memory_id"], name: "index_memory_resources_on_kept_as_memory_id"
     t.index ["memory_id", "photo_id"], name: "index_memory_resources_on_memory_id_and_photo_id", unique: true
@@ -527,6 +528,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_12_31_120000) do
     t.string "original_key_fingerprint"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "framing"
     t.index ["original_key_fingerprint"], name: "index_photos_on_original_key_fingerprint"
     t.index ["owner_id"], name: "index_photos_on_owner_id"
   end
