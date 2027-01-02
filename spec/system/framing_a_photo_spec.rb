@@ -221,6 +221,20 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(photo.reload.framing).to match(/\A0 2\d{3} 0 \d{4} \d{4}\z/)
   end
 
+  it "says a photo is cropped once the dialog has closed, so that it is heard" do
+    edit_a_photo
+    open_the_photo
+    crop_the_photo
+    page.execute_script(<<~JS)
+      const said = document.querySelector("[data-photo-crop-target='status']")
+      new MutationObserver(() => { said.dataset.saidBehind = Boolean(document.querySelector("dialog[open]")) }).observe(said, { childList: true })
+    JS
+
+    click_button crop_text("use")
+
+    expect(page).to have_css("[role=status][data-said-behind='false']", text: form_text("photo_crop.script.cropped"), visible: :all)
+  end
+
   it "crops a photo as it is turned, and starts over with all of it" do
     edit_a_photo(framing: "90 0 5000 10000 5000")
     open_the_photo
