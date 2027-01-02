@@ -404,7 +404,9 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     edit_a_photo
     open_the_photo
     crop_the_photo
+    before = frame_as_shown
     drag_the_frame(by: [ 0.5, 0.25 ], corner: "left top")
+    expect(frame_as_shown).to match([ be_within(2).of(before[0] / 2), be_within(2).of(before[1] * 3 / 4) ])
     click_button crop_text("cancel")
     expect(page).to have_no_css("dialog[open]")
 

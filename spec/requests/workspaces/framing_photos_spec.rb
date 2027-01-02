@@ -125,6 +125,21 @@ RSpec.describe "Framing a photo on a memory's form", :photos, type: :request, co
     expect(framings(first, second)).to eq([ "0 0 0 10000 10000" ] * 2)
   end
 
+  it "frames a reflection's photo, and its other memories' when asked" do
+    community = lakeside
+    writer = member_in(community)
+    memory = community_memory(community, member_in(community))
+    memory.add_reflection(by: writer, body: "I was in the pit band that night")
+    photo = photo_on(memory, by: writer)
+    sign_in(writer)
+    other = use_again(photo, community: community, by: writer)
+
+    patch workspace_memory_reflection_path(community, memory), params: { reflection: { own_resources_attributes: { "0" => { id: photo.id, framing: "0 0 0 5000 5000", framed_everywhere: "1" } } } }
+
+    expect(response).to have_http_status(:redirect)
+    expect(framings(photo, other)).to eq([ "0 0 0 5000 5000" ] * 2)
+  end
+
   it "asks each time, and leaves the other memories alone once it isn't asked" do
     community = lakeside
     author = member_in(community)
