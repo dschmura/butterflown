@@ -94,6 +94,19 @@ RSpec.describe "Photos sent as they are framed", :photos, type: :request, commun
     expect(kept.resources.find(&:kind_photo?).framing).to eq("0 5000 0 5000 10000")
   end
 
+  it "keeps a photo shown whole that way, though it was cropped in another memory since" do
+    community = lakeside
+    writer = member_in(community)
+    memory = create(:memory, workspace: community, author: member_in(community), visibility: "community")
+    reflection = memory.add_reflection(by: writer, body: "I was in the pit band that night")
+    photo_on(memory, by: writer).owned_photo.update!(framing: "0 5000 0 5000 10000")
+    memory.discard!
+
+    kept = reflection.keep_as_memory!(visibility: "only_me")
+
+    expect(Photo::Framing.parse(kept.resources.find(&:kind_photo?).framing)).to be_nil
+  end
+
   it "shows whoever reviews a photo what its community was shown" do
     community = lakeside
     author = person_in(community, "Ana", "Ruiz")

@@ -6,6 +6,7 @@ class Photo < ApplicationRecord
 
     WHOLE = 10_000
     SMALLEST = 500
+    ALL_OF_IT = "0 0 0 10000 10000".freeze
     TURNS = [ 0, 90, 180, 270 ].freeze
     KEPT_AS = /\A(\d{1,3}) (\d{1,5}) (\d{1,5}) (\d{1,5}) (\d{1,5})\z/
 
