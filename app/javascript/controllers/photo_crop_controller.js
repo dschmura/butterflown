@@ -96,16 +96,16 @@ export default class extends Controller {
   // ---------- dragging ----------
 
   take(event) {
-    if (event.button !== 0) return
+    if (event.button !== 0 || this.held) return
 
     event.preventDefault()
     this.frameTarget.setPointerCapture(event.pointerId)
     const [across, down] = event.target.dataset.corner?.split(" ") ?? []
-    this.held = { from: this.pointAt(event), part: this.part, across, down }
+    this.held = { finger: event.pointerId, from: this.pointAt(event), part: this.part, across, down }
   }
 
   drag(event) {
-    if (!this.held) return
+    if (event.pointerId !== this.held?.finger) return
 
     const { from, part: [left, top, width, height], across, down } = this.held
     const [x, y] = this.pointAt(event)
@@ -120,8 +120,8 @@ export default class extends Controller {
     return [(clientX - shown.left) / shown.width, (clientY - shown.top) / shown.height]
   }
 
-  letGo() {
-    this.held = null
+  letGo({ pointerId }) {
+    if (pointerId === this.held?.finger) this.held = null
   }
 
   // Along one way: where the frame starts and how long it is, moved whole or by the side held.

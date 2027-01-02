@@ -271,6 +271,28 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(page).to have_button(crop_text("open"), focused: true)
   end
 
+  def touch(type, *points)
+    at = points.map { |id, x, y| { id: id, x: x, y: y } }
+    page.driver.browser.page.command("Input.dispatchTouchEvent", type: type, touchPoints: at)
+  end
+
+  it "follows the finger that took hold of the frame, whatever a second one does" do
+    edit_a_photo(framing: "0 2500 2500 5000 5000")
+    open_the_photo
+    crop_the_photo
+    x, y, width = page.evaluate_script("(({ x, y, width, height }) => [x + width / 2, y + height / 2, width])(document.querySelector('[data-photo-crop-target=frame]').getBoundingClientRect())")
+    first, second = [ [ 1, x, y ], [ 2, x + 40, y + 40 ] ]
+
+    touch("touchStart", first)
+    touch("touchStart", first, second)
+    touch("touchMove", [ 1, x + (width / 5), y ], second)
+    touch("touchMove", [ 1, x + (width * 2 / 5), y ])
+    touch("touchEnd")
+    click_button crop_text("use")
+
+    expect(framing_kept).to be_about(0, 4500, 2500, 5000, 5000)
+  end
+
   it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
     edit_a_photo(framing: "0 9000 9000 500 500")
     open_the_photo
