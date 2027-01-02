@@ -16,6 +16,10 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     photo
   end
 
+  def use_elsewhere(photo)
+    MemoryResource.create!(memory: community_memory(photo.memory.workspace, photo.contributor), contributor: photo.contributor, kind: "photo", photo_id: photo.photo_id)
+  end
+
   def open_the_photo = click_button(step_text("change", number: 1, description: "The pier"))
 
   def expect_shape(width, height, of: "[data-current] [data-photo-side] img")
@@ -251,6 +255,21 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(page).to have_css("dialog[open] [role=alert]", text: crop_text("lost"))
     expect(page).to have_button(crop_text("use"), disabled: true)
     expect(find("[data-photo-framing]", visible: :all).value).to eq("")
+  end
+
+  it "says that turning a photo used elsewhere is for this memory only, and leaves the other as it was" do
+    photo = edit_a_photo
+    other = use_elsewhere(photo)
+    visit edit_workspace_memory_path(photo.memory.workspace, photo.memory)
+    open_the_photo
+    expect(find("[data-current]")).to have_text("Turning or cropping it changes only this memory.")
+
+    click_button step_text("turn")
+    expect_shape(400, 800)
+    save_the_changes
+
+    expect(page).to have_css("h1", text: photo.memory.title)
+    expect([ photo, other ].map { |used| used.reload.framing }).to eq([ "90 0 0 10000 10000", nil ])
   end
 
   it "offers no turning of a photo the browser can't draw" do

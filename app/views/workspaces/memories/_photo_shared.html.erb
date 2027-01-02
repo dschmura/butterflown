@@ -1,4 +1,4 @@
 <%# locals: (p:, shown:) -%>
 <%# A photo has one description, date and place, wherever it is used. Each of those fields is described by this while it
     shows: a screen reader goes straight to the field. %>
-<%= tag.p t("workspaces.memories.form.photo_shared"), id: photo_shared_id(p), class: "text-base leading-relaxed text-text-body", data: { photo_shared: "" }, hidden: !shown %>
+<%= tag.p t("workspaces.memories.form.photo_shared"), id: photo_shared_id(p), class: "text-base leading-relaxed text-text-body group-data-[mode=one]/photos:@xl/photos:pe-14", data: { photo_shared: "" }, hidden: !shown %>
