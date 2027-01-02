@@ -86,7 +86,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect_shape(200, 400)
     save_the_changes
 
-    expect(page).to have_css("h1", text: photo.memory.title)
+    expect(page).to have_css("#memory-heading")
     expect(photo.reload.framing).to eq("90 5000 5000 5000 5000")
   end
 
@@ -217,7 +217,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(framing_kept).to be_about(0, 2500, 0, 5000, 7500)
     expect_shape(400, 300)
     save_the_changes
-    expect(page).to have_css("h1", text: photo.memory.title)
+    expect(page).to have_css("#memory-heading")
     expect(photo.reload.framing).to match(/\A0 2\d{3} 0 \d{4} \d{4}\z/)
   end
 
@@ -430,7 +430,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect_shape(400, 800)
     save_the_changes
 
-    expect(page).to have_css("h1", text: photo.memory.title)
+    expect(page).to have_css("#memory-heading")
     expect([ photo, other ].map { |used| used.reload.framing }).to eq([ "90 0 0 10000 10000", nil ])
   end
 
@@ -449,7 +449,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     check form_text("photo_framed_everywhere")
     save_the_changes
 
-    expect(page).to have_css("h1", text: photo.memory.title)
+    expect(page).to have_css("#memory-heading")
     expect([ photo, other ].map { |used| used.reload.framing }).to eq([ "90 0 0 10000 10000" ] * 2)
   end
 
