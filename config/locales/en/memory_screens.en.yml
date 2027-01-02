@@ -137,6 +137,8 @@ en:
         photo_hint: "Under 20 MB. Its location is removed before it’s kept."
         photo_number: "Photo %{number}"
         photo_shared: "This photo’s words, date and place are the same everywhere you use it. Change them here and they change there too. Turning or cropping it changes only this memory."
+        photo_framed_everywhere: "Turn and crop it the same way in my other memories"
+        photo_framed_everywhere_hint: "Any you can’t change now keep their own, like one in a community you’ve left or one that’s being reviewed."
         photo_files: "Which photos work"
         photo_files_answer: "JPEG, PNG, GIF, WebP or HEIC, each under 20 MB. Where a photo was taken and the camera’s details are removed from the file before it’s kept."
         photo_crop:

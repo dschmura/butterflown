@@ -272,6 +272,25 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect([ photo, other ].map { |used| used.reload.framing }).to eq([ "90 0 0 10000 10000", nil ])
   end
 
+  it "turns a photo the same way in its other memories when that is ticked" do
+    photo = edit_a_photo
+    open_the_photo
+    expect(page).to have_no_field(form_text("photo_framed_everywhere"))
+    other = use_elsewhere(photo)
+    visit edit_workspace_memory_path(photo.memory.workspace, photo.memory)
+    open_the_photo
+    click_button step_text("turn")
+    expect_shape(400, 800)
+    expect(page).to have_unchecked_field(form_text("photo_framed_everywhere"))
+    expect_aaa_in_both_themes
+
+    check form_text("photo_framed_everywhere")
+    save_the_changes
+
+    expect(page).to have_css("h1", text: photo.memory.title)
+    expect([ photo, other ].map { |used| used.reload.framing }).to eq([ "90 0 0 10000 10000" ] * 2)
+  end
+
   it "offers no turning of a photo the browser can't draw" do
     community = lakeside
     sign_in_via_form(member_in(community))

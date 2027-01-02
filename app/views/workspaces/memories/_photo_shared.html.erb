@@ -2,3 +2,5 @@
 <%# A photo has one description, date and place, wherever it is used. Each of those fields is described by this while it
     shows: a screen reader goes straight to the field. %>
 <%= tag.p t("workspaces.memories.form.photo_shared"), id: photo_shared_id(p), class: "text-base leading-relaxed text-text-body group-data-[mode=one]/photos:@xl/photos:pe-14", data: { photo_shared: "" }, hidden: !shown %>
+<%# Off each time the form opens: a crop is for one memory unless this asks for more. %>
+<div class="[[hidden]+&]:hidden [&_[data-slot=description]]:ps-8"><%= p.checkbox :framed_everywhere, label: t("workspaces.memories.form.photo_framed_everywhere"), help: t("workspaces.memories.form.photo_framed_everywhere_hint") %></div>
