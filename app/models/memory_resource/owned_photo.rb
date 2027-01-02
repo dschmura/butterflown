@@ -6,7 +6,7 @@ class MemoryResource < ApplicationRecord
 
     # Ours to its.
     COPIED = { "alt_text" => "description", "taken_on" => "taken_on", "place" => "place", "photo_cleaned_at" => "cleaned_at",
-               "original_content_type" => "original_content_type", "original_key_fingerprint" => "original_key_fingerprint" }.freeze
+               "framing" => "framing", "original_content_type" => "original_content_type", "original_key_fingerprint" => "original_key_fingerprint" }.freeze
 
     WORDS = COPIED.slice("alt_text", "taken_on", "place").freeze
 
@@ -54,7 +54,7 @@ class MemoryResource < ApplicationRecord
       # Only what changed: the rest may be older than the photo's own, after a hold. Checked and cleaned here already,
       # and a photo refuses files that didn't come through its own cleaning.
       own.assign_attributes(COPIED.slice(*changed).to_h { |ours, its| [ its, self[ours] ] })
-      reworded = own.persisted? && own.changed?
+      reworded = own.persisted? && (own.changed & WORDS.values).any?
       own.save!(validate: false)
       own.hold!(image: photo.blob, image_original: photo_original.blob) if new_files
       hold_the_files_of(own) if chosen

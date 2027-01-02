@@ -6,7 +6,7 @@ class MemoryResource < ApplicationRecord
 
     DETAILS = %i[alt_text taken_on place].freeze
     # What a form may send of one, a memory's or a reflection's.
-    SENT = [ :photo, :photo_id, :alt_text, :place, :share_details, { moment_attributes: %i[year part day around] } ].freeze
+    SENT = [ :photo, :photo_id, :alt_text, :place, :share_details, :framing, { moment_attributes: %i[year part day around] } ].freeze
     # Checked on the upload's declared size before anything copies or reads it, and on the stored file.
     MAX_BYTES = 20.megabytes
     # What the form's file chooser offers; what is taken is decided by the file's contents.
@@ -36,6 +36,7 @@ class MemoryResource < ApplicationRecord
       validates :alt_text, length: { maximum: 1000 }, if: :kind_photo?
       validates :taken_on, length: { maximum: 40 }
       validates :place, length: { maximum: 200 }
+      validate -> { errors.add(:framing, :invalid) unless ::Photo::Framing.valid?(framing) }
       validate :date_from_the_form, if: -> { @moment }
       validate :details_only_on_a_photo, :cover_is_the_authors_photo
 
@@ -51,6 +52,11 @@ class MemoryResource < ApplicationRecord
     def moment_attributes=(attributes)
       @moment = Memory::Moment.new(attributes)
       self.taken_on = @moment.to_edtf.to_s if @moment.valid?
+    end
+
+    # Blank says nothing of it. A photo shown whole again says so, with a part that is all of it.
+    def framing=(text)
+      super(text.presence || framing)
     end
 
     # As its contributor gave them, the date in words.

@@ -7,6 +7,7 @@
 <%# What the writing calls it: its own name, or until it has one a key sent with it, as for a file. %>
 <% key = p.object.place_key.presence || index %>
 <%= p.hidden_field :place_key, value: key if p.object.new_record? %>
+<%= p.hidden_field :framing, data: { photo_framing: "" } if p.object.kind_photo? %>
 <% if arranged %>
   <%= p.hidden_field :position, data: { photo_place: "" } %>
   <%= p.hidden_field :cover, value: (p.object.cover? ? "1" : "0"), data: { photo_cover: "" } %>
