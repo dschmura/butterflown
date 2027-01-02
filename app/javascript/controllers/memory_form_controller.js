@@ -218,7 +218,7 @@ export default class extends Controller {
     const undrawn = block.querySelector("[data-photo-undrawn]")
     undrawn.hidden = true
     image.onload = () => URL.revokeObjectURL(url)
-    image.onerror = () => { URL.revokeObjectURL(url); preview.hidden = true; undrawn.hidden = false }
+    image.onerror = () => { URL.revokeObjectURL(url); preview.hidden = true; undrawn.hidden = false; this.refresh() }
     image.src = url
     block.querySelectorAll("[data-photo-name]").forEach((place) => { place.textContent = file.name })
     block.querySelector("[data-photo-file]").hidden = true
