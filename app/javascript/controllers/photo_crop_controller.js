@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 import { framingNow, framingOf, numbersOf, pictureDrawn, wholeOf, WHOLE } from "controllers/photo_framing"
 
-// Room for a finger on each corner of the frame, and between them to move it by.
-const SMALLEST_SHOWN = 100
+// Room for a finger on each corner of the frame, and one between them to move it by: three of 44 pixels.
+const SMALLEST_SHOWN = 132
 const SMALLEST_KEPT = 500 / WHOLE
 const STEP = 0.05
 const within = (value, least, most) => Math.min(Math.max(value, least), most)
