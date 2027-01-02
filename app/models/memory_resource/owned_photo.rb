@@ -12,6 +12,8 @@ class MemoryResource < ApplicationRecord
 
     included do
       belongs_to :owned_photo, class_name: "::Photo", foreign_key: :photo_id, optional: true, inverse_of: :parts
+      # Asked for on a form, for that save alone. An attribute, so that ticking it is a change to save.
+      attribute :framed_everywhere, :boolean
       # It stays theirs once off the memory, so one without a record yet gets it first.
       before_destroy :match_owned_photo, if: -> { kind_photo? && photo_id.nil? }
       after_rollback -> { self.photo_id = nil }, on: :create, if: -> { @photo_made }
@@ -42,7 +44,8 @@ class MemoryResource < ApplicationRecord
 
     def match_owned_photo
       chosen = saved_change_to_photo_id?
-      changed = photo_id.nil? ? COPIED.keys : COPIED.keys.select { |name| saved_change_to_attribute?(name) }
+      everywhere = framed_everywhere?
+      changed = photo_id.nil? ? COPIED.keys : COPIED.keys.select { |name| saved_change_to_attribute?(name) || (everywhere && name == "framing") }
       return unless chosen || changed.any?
 
       new_files = !chosen && (photo_id.nil? || saved_change_to_photo_cleaned_at?)
@@ -59,6 +62,7 @@ class MemoryResource < ApplicationRecord
       own.hold!(image: photo.blob, image_original: photo_original.blob) if new_files
       hold_the_files_of(own) if chosen
       own.reword_other_uses(except: self) if reworded
+      own.frame_other_uses(except: self) if everywhere
       photo_id.nil? ? name_the_photo_made(own) : catch_up_with(own)
       association(:owned_photo).reset
     end

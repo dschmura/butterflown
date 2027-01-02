@@ -6,7 +6,7 @@ class MemoryResource < ApplicationRecord
 
     DETAILS = %i[alt_text taken_on place].freeze
     # What a form may send of one, a memory's or a reflection's.
-    SENT = [ :photo, :photo_id, :alt_text, :place, :share_details, :framing, { moment_attributes: %i[year part day around] } ].freeze
+    SENT = [ :photo, :photo_id, :alt_text, :place, :share_details, :framing, :framed_everywhere, { moment_attributes: %i[year part day around] } ].freeze
     # Checked on the upload's declared size before anything copies or reads it, and on the stored file.
     MAX_BYTES = 20.megabytes
     # What the form's file chooser offers; what is taken is decided by the file's contents.
