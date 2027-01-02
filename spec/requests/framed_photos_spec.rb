@@ -63,6 +63,37 @@ RSpec.describe "Photos sent as they are framed", :photos, type: :request, commun
     expect(sent(memory_photo_path(photo)).size).to eq([ 1200, 1200 ])
   end
 
+  it "shows a person their own photo as they last framed it, and all of it where they frame it" do
+    community = create(:workspace, max_members: 20)
+    author = member_in(community)
+    photo = framed_photo(community, nil, by: author)
+    photo.update!(framing: "0 5000 0 5000 10000")
+    sign_in(author)
+
+    expect(sent(photo_path(photo.photo_id)).size).to eq([ 1200, 1200 ])
+    expect(sent(photo_path(photo.photo_id, whole: true)).size).to eq([ 2400, 1200 ])
+    get edit_workspace_memory_path(community, photo.memory)
+    expect(parsed_page.at_css("[data-photo-framing]").to_h).to include("data-whole" => photo_path(photo.photo_id, size: "small", whole: true), "data-drawn" => "0 5000 0 5000 10000")
+
+    sign_in(member_in(community))
+    get photo_path(photo.photo_id, whole: true)
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it "keeps each photo as it was framed on the memory someone keeps their part of" do
+    community = lakeside
+    writer = member_in(community)
+    memory = create(:memory, workspace: community, author: member_in(community), visibility: "community")
+    reflection = memory.add_reflection(by: writer, body: "I was in the pit band that night")
+    photo = photo_on(memory, by: writer, framing: "0 5000 0 5000 10000")
+    photo.owned_photo.update!(framing: nil)
+    memory.discard!
+
+    kept = reflection.keep_as_memory!(visibility: "only_me")
+
+    expect(kept.resources.find(&:kind_photo?).framing).to eq("0 5000 0 5000 10000")
+  end
+
   it "shows whoever reviews a photo what its community was shown" do
     community = lakeside
     author = person_in(community, "Ana", "Ruiz")

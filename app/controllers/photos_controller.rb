@@ -39,7 +39,7 @@ class PhotosController < ApplicationController
     photo = mine.find_by(id: params[:id])
     return head :not_found unless photo&.ready_to_serve?
 
-    send_photo(photo.image, filename: photo.image.filename.to_s)
+    send_photo(photo.image, framing: (photo.framing unless params[:whole]), filename: photo.image.filename.to_s)
   end
 
   # Whether it can go now is the photo's to say; whose it is, `mine` answers.

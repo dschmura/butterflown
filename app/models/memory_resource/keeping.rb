@@ -95,7 +95,7 @@ class MemoryResource < ApplicationRecord
     # Their own photos on the original, out of moderation's reach: the same photos, used once more.
     def photo_parts
       memory.resources.where(contributor_id: contributor_id, kind: "photo", hidden_at: nil).includes(owned_photo: :image_attachment)
-        .select(&:ready_to_serve?).map { |photo| { kind: "photo", photo_id: record_of(photo).id, share_details: photo.share_details, place_key: photo.id } }
+        .select(&:ready_to_serve?).map { |photo| { kind: "photo", photo_id: record_of(photo).id, framing: photo.framing, share_details: photo.share_details, place_key: photo.id } }
     end
 
     # One added while the app was being updated has none yet; saving it makes one.
