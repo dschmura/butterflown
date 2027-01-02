@@ -91,6 +91,8 @@ en:
       security:
         title: "Data security"
         description: "We implement industry-standard security measures including encrypted passwords, secure session management, rate-limited authentication, and sensitive data filtering in activity logs."
+      # Change it whenever these words change.
+      revised_on: "2026-11-25"
       rights:
         title: "Your rights"
         items:

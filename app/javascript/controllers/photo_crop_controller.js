@@ -107,7 +107,9 @@ export default class extends Controller {
     const [left, top, width, height] = this.part.map((share) => Math.round(share * WHOLE))
     framingOf(this.photo).value = [this.turn, left, top, Math.min(width, WHOLE - left), Math.min(height, WHOLE - top)].join(" ")
     this.photo.dispatchEvent(new Event("change", { bubbles: true }))
-    this.statusTarget.textContent = this.wordsValue.cropped
+    // Behind the open dialog it wouldn't be heard.
+    const said = () => { this.statusTarget.textContent = this.wordsValue.cropped }
+    this.dialogTarget.querySelector("dialog").addEventListener("close", said, { once: true })
     this.dispatch("cropped", { target: this.dialogTarget })
   }
 
