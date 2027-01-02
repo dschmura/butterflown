@@ -116,15 +116,4 @@ en:
           address: "support@butterflown.com"
         bugs:
           title: "Bug reports"
-          description: "Found a bug? Report it on GitHub."
-      community:
-        title: "Community"
-        github:
-          title: "GitHub"
-          description: "Browse the source code, contribute, or star the project."
-        discussions:
-          title: "Discussions"
-          description: "Ask questions and share ideas with the community."
-        docs:
-          title: "Documentation"
-          description: "Browse the technical documentation and guides."
+          description: "Found a bug? Write to %{address} and say what you were doing when it happened."

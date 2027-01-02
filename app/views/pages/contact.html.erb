@@ -23,18 +23,7 @@
                          address: t("pages.contact.methods.email.address")) %>
     <%= render "shared/feature_card",
           title: t("pages.contact.methods.bugs.title"),
-          description: t("pages.contact.methods.bugs.description") %>
-  </div>
-<% end %>
-
-<%= render "shared/section",
-      title: t("pages.contact.community.title"),
-      bg: "bg-surface-raised" do %>
-  <div class="grid sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
-    <% %w[github discussions docs].each do |channel| %>
-      <%= render "shared/feature_card",
-            title: t("pages.contact.community.#{channel}.title"),
-            description: t("pages.contact.community.#{channel}.description") %>
-    <% end %>
+          description: t("pages.contact.methods.bugs.description",
+                         address: t("pages.contact.methods.email.address")) %>
   </div>
 <% end %>

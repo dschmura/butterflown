@@ -79,6 +79,15 @@ RSpec.describe "Static pages", type: :system do
 
       expect(page).to have_text(I18n.t("pages.contact.methods.title"))
     end
+
+    it "takes questions and bug reports by email, and sends nobody to GitHub" do
+      visit page_path(:contact)
+
+      within("main") do
+        expect(page).to have_text(I18n.t("pages.contact.methods.email.address"), count: 2)
+        expect(page).to have_no_text("GitHub")
+      end
+    end
   end
 
   describe "post-navigation focus" do
