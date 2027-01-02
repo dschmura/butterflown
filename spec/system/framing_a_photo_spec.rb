@@ -347,6 +347,16 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(dialog).to have_no_text(crop_text("loading"))
   end
 
+  it "keeps the frame large enough for a finger on each corner, and one between them" do
+    edit_a_photo
+    open_the_photo
+    crop_the_photo
+
+    drag_the_frame(by: [ 0.9, 0.9 ], corner: "left top")
+
+    expect(frame_as_shown).to all(be >= 3 * 44)
+  end
+
   it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
     edit_a_photo(framing: "0 9000 9000 500 500")
     open_the_photo
