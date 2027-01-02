@@ -217,7 +217,7 @@ RSpec.describe "Describing several photos", :photos, type: :system, community_me
     within("[data-photo-refused] [data-moment]") { give_a_date year: "1987", part: I18n.t("memories.moment.seasons.winter"), around: true }
     click_button form_text("audience_line.save_changes")
 
-    expect(page).to have_css("h1")
+    expect(page).to have_css("#memory-heading")
     expect(memory.reload.own_parts.find(&:kind_photo?).taken_on).to eq("1987-24~")
     visit edit_workspace_memory_path(community, memory)
     expect(page).to have_css("[data-photo-meta]", text: "Around winter 1987")
