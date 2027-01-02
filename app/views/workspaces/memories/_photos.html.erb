@@ -88,6 +88,7 @@
     <% end %>
   <% end %>
   <%= ui :dialog, title: t("workspaces.memories.form.photo_crop.title"), description: t("workspaces.memories.form.photo_crop.hint"), id: "crop-photo", size: :lg, data: { photo_crop_target: "dialog", action: "photo-crop:opening->modal#open photo-crop:cropped->modal#close" } do |dialog| %>
+    <p class="text-base text-text-heading" role="status" data-photo-crop-target="loading" hidden><%= t("workspaces.memories.form.photo_crop.loading") %></p>
     <p class="text-base text-text-heading" role="alert" data-photo-crop-target="lost" hidden><%= t("workspaces.memories.form.photo_crop.lost") %></p>
     <div class="space-y-3" data-photo-crop-target="stage" hidden>
       <div class="box-content overflow-hidden rounded-md border-8 border-scrim" data-photo-crop-target="view">

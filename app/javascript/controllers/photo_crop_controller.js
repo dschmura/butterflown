@@ -10,7 +10,7 @@ const within = (value, least, most) => Math.min(Math.max(value, least), most)
 // Chooses the part of the open photo that its memory shows: a frame over all of it, in a dialog. Its place is held as
 // shares of the photo, turned as it stands. See /docs/developer/screens.
 export default class extends Controller {
-  static targets = ["dialog", "lost", "stage", "view", "whole", "zoom", "picture", "frame", "use", "status", "placed"]
+  static targets = ["dialog", "loading", "lost", "stage", "view", "whole", "zoom", "picture", "frame", "use", "status", "placed"]
   static values = { words: Object }
 
   async open() {
@@ -20,15 +20,20 @@ export default class extends Controller {
     this.found(false)
     this.lostTarget.hidden = true
     this.dispatch("opening", { target: this.dialogTarget })
+    this.loadingTarget.hidden = false
     try {
       const drawn = await pictureDrawn(await wholeOf(photo), [turn, 0, 0, WHOLE, WHOLE].join(" "))
       if (photo !== this.photo) return // closed meanwhile, and another opened
 
       await this.drawWhole(drawn)
+      this.loadingTarget.hidden = true
       this.found(true)
       this.show(part.map((share) => share / WHOLE))
     } catch {
-      this.lostTarget.hidden = photo !== this.photo
+      if (photo !== this.photo) return
+
+      this.loadingTarget.hidden = true
+      this.lostTarget.hidden = false
     }
   }
 

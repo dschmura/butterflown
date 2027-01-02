@@ -332,6 +332,21 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(framing_kept).to eq([ 0, 5000, 0, 5000, 10_000 ])
   end
 
+  it "says the photo is loading until it is there to crop" do
+    edit_a_photo
+    open_the_photo
+    hold_back_pictures
+
+    click_button crop_text("open")
+
+    dialog = opened_form_dialog("crop-photo")
+    expect(dialog).to have_css("[role=status]", text: crop_text("loading"))
+    expect_aaa_in_both_themes
+    let_pictures_go
+    expect(dialog).to have_css("[data-photo-crop-target='frame']")
+    expect(dialog).to have_no_text(crop_text("loading"))
+  end
+
   it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
     edit_a_photo(framing: "0 9000 9000 500 500")
     open_the_photo
@@ -377,6 +392,7 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     click_button crop_text("open")
 
     expect(page).to have_css("dialog[open] [role=alert]", text: crop_text("lost"))
+    expect(page).to have_no_text(crop_text("loading"))
     expect(page).to have_button(crop_text("use"), disabled: true)
     expect(find("[data-photo-framing]", visible: :all).value).to eq("")
   end

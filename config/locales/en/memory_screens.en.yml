@@ -146,6 +146,7 @@ en:
           down: "Down"
           hint: "Drag the frame, or one of its corners. This memory shows only what’s inside it. The whole photo is kept, where only you can see it."
           left: "Left"
+          loading: "Loading the photo…"
           lost: "This photo couldn’t be loaded. Check your connection, then try again."
           move: "Move the frame"
           narrower: "Narrower"
