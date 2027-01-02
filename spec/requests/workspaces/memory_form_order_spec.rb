@@ -63,7 +63,7 @@ RSpec.describe "The form for sharing a memory, without script", type: :request, 
 
     get new_workspace_memory_path(community)
 
-    dialogs = parsed_page.css("#memory-draft-form [data-controller=modal]:has(input:not([type=hidden]))")
+    dialogs = parsed_page.css("#memory-draft-form [data-controller=modal]:has(input:not([type=hidden]):not([type=range]))")
     expect(dialogs.map { |place| place.at_css("dialog")["id"] }).to eq(%w[memory-who-dialog memory-tags-dialog memory-more-dialog memory-audience])
     dialogs.each do |row|
       expect(row["class"]).to include("noscript:[&_dialog]:block")
