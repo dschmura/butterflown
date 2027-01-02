@@ -20,7 +20,7 @@ module Workspaces
         return head(:not_found) unless resource&.kind_photo? && resource.ready_to_serve? && item
 
         authorize item, :review?
-        send_photo(resource.image)
+        send_photo(resource.image, framing: resource.framing)
       end
     end
   end
