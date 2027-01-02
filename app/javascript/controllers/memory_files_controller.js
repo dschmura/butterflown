@@ -147,9 +147,9 @@ export default class extends Controller {
     if (node) this.write(block, node)
   }
 
-  // Enter in any box among the photos and files would send the whole memory.
+  // Enter in any box among the photos and files would send the whole memory, and on a slider too.
   stay(event) {
-    if (!event.isComposing && event.target.matches("input[type=text]")) event.preventDefault()
+    if (!event.isComposing && event.target.matches("input[type=text], input[type=range]")) event.preventDefault()
   }
 
   // One refused may go while its caption is being written.

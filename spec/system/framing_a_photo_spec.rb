@@ -208,6 +208,27 @@ RSpec.describe "Framing a photo on a form", :photos, type: :system, community_me
     expect(framing_kept).to be_about(0, 5000, 5000, 5000, 5000)
   end
 
+  it "stays in the crop when Enter is pressed on Zoom, on a memory's form and a reflection's" do
+    community = lakeside
+    writer = member_in(community)
+    memory = community_memory(community, member_in(community))
+    memory.add_reflection(by: writer, body: "I was in the pit band that night")
+    photo_on(memory, by: writer, alt_text: "The pier", bytes: two_halves)
+    own = photo_on(community_memory(community, writer), by: writer, alt_text: "The pier", bytes: two_halves).memory
+    sign_in_via_form(writer)
+
+    [ edit_workspace_memory_path(community, own), edit_workspace_memory_reflection_path(community, memory) ].each do |form|
+      visit form
+      open_the_photo
+      crop_the_photo
+      find_field(crop_text("zoom")).send_keys(:enter)
+      click_button crop_text("use")
+
+      expect(page).to have_button(crop_text("open"), focused: true)
+      expect(framing_kept).to eq([ 0, 0, 0, 10_000, 10_000 ])
+    end
+  end
+
   it "opens a small crop near enough to take hold of, and starts over from far enough to see all of it" do
     edit_a_photo(framing: "0 9000 9000 500 500")
     open_the_photo
